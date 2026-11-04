@@ -183,9 +183,8 @@ class BiometricStorageKeyStore implements BiometricKeyStore {
 
   Future<void> _clear() async {
     try {
-      await const MethodChannel(
-        'io.palladin.mobile/biometric-key-cleanup',
-      ).invokeMethod<void>('deleteKey');
+      await const MethodChannel('io.palladin.mobile/biometric-key-cleanup')
+          .invokeMethod<void>('deleteKey');
     } catch (_) {
       throw const BiometricKeyCleanupException();
     } finally {

@@ -17,6 +17,7 @@ class GrantModel {
     this.agentIconKey,
     this.agentIconColor,
     this.agentPublicKey,
+    this.agentKeySuiteId,
     this.recipientAgentKeyVersion,
     this.agentAccessEpoch,
     this.entryScopes = const [],
@@ -54,6 +55,7 @@ class GrantModel {
   final String? agentIconKey;
   final String? agentIconColor;
   final String? agentPublicKey;
+  final String? agentKeySuiteId;
   final int? recipientAgentKeyVersion;
   final int? agentAccessEpoch;
   final List<GrantEntryScope> entryScopes;
@@ -98,6 +100,7 @@ class GrantModel {
       agentIconKey: json['agentIconKey'] as String?,
       agentIconColor: json['agentIconColor'] as String?,
       agentPublicKey: json['agentPublicKey'] as String?,
+      agentKeySuiteId: json['agentKeySuiteId'] as String?,
       recipientAgentKeyVersion: json['recipientAgentKeyVersion'] as int?,
       agentAccessEpoch: json['agentAccessEpoch'] as int?,
       entryScopes: (json['entryScopes'] as List<dynamic>? ?? const [])
@@ -186,6 +189,7 @@ class GrantModel {
       agentIconKey: agentIconKey,
       agentIconColor: agentIconColor,
       agentPublicKey: agentPublicKey,
+      agentKeySuiteId: agentKeySuiteId,
       recipientAgentKeyVersion: recipientAgentKeyVersion,
       agentAccessEpoch: agentAccessEpoch,
       entryScopes: entryScopes,
