@@ -129,3 +129,19 @@ only; email and joined metadata stay in read-only Details. Preserve permission g
 Root role, member and invitation editors use `pushSettingsEditor`: losing the
 required permission, locking/signing out or closing the owning Cubit removes
 the exact editor route. In-flight settings work ignores results after disposal.
+
+## Emergency Kit (Security)
+
+Security links to `/settings/emergency-kit` (`EmergencyKitSettingsPage`,
+`secret_key` feature). The page requires an unlocked session and shows only a
+masked Secret Key (`PSK2-••••••-••••••-…-••` plus the last four symbols). Before
+re-creating the kit the user re-enters the master password; the cubit derives
+the security-version-2 master key from it and the device Secret Key and
+compares it in constant time with the unlocked session's master key, without a
+network call. A device without a stored Secret Key shows an explanatory state.
+The PDF is built on the device by `EmergencyKitPdfService` and shared through
+the system sheet from a private temporary copy deleted when the sheet closes.
+
+Security also links **Devices** (`/settings/add-device`), which approves a new
+phone or browser by sealing the Secret Key to the code it shows; see
+[secret_key](secret-key.md).
