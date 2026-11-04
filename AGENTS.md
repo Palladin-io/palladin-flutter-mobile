@@ -46,6 +46,7 @@ Before UI changes read `docs/design/mobile-ui-alignment.md` → "Current approve
 | api_keys | `docs/architecture/features/api_keys.md` |
 | autofill | `docs/architecture/features/autofill.md` |
 | secret_key | `docs/architecture/features/secret-key.md` |
+| security_upgrade | `docs/architecture/features/security-upgrade.md` |
 
 ## Explicit variants and contracts
 
