@@ -94,10 +94,7 @@ when it overflows, so offscreen actions remain discoverable before scrolling.
 The footer stays pinned below the scrollable settings list with minimal bottom
 padding inside the device safe area.
 
-Selected Inbox segments reuse `PrimaryButtonGlow`. Navbar icons retain their
-active color without a red glow. Detail tabs
-in Vault, Entry, API keys and Agent use `BrandTabIndicator` for a glowing red
-underline. Inactive and disabled tabs have no glow.
+Selected Inbox/library segments and detail tabs use a neutral outline: dark on light, light on dark. `BrandTabIndicator` owns the detail-tab border; Material tab bars use whole-tab sizing and a 4dp inset. Navbar icons retain their existing active color. These controls have no selection glow.
 
 ## Directional navbar transitions
 

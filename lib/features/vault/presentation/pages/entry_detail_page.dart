@@ -400,12 +400,13 @@ class _EntryDetailAppBar extends StatelessWidget
             labelPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.cardPadding,
             ),
-            labelColor: AppColors.brandRed,
+            labelColor: AppColors.onSurface(brightness),
             unselectedLabelColor: subtle,
             indicator: BrandTabIndicator(
-              glowColor: AppColors.primaryGlow(brightness),
+              color: AppColors.onSurface(brightness),
             ),
-            indicatorSize: TabBarIndicatorSize.label,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorPadding: const EdgeInsets.all(AppSpacing.xs),
             indicatorWeight: 2,
             dividerColor: AppColors.navBorder(brightness),
             labelStyle: const TextStyle(

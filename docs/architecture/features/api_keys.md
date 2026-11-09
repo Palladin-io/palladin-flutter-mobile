@@ -14,7 +14,7 @@ API key list, detail, generate, revoke, delete.
 **Other smells:**
 - `ApiKeyDetailPage` (~line 48) uses `AppBrandBackground + DefaultTabController + Scaffold + AppBar` instead of `AppScreen.appBar(...)`.
 - `api_key_details_tab.dart:303` defines `_DetailRow` (duplicated in `agents`) → extract `LabelValueRow`.
-- `ApiKeyStatusBadge` duplicates `AgentStatusBadge` → extract `StatusPill`.
+- `ApiKeyStatusBadge` reuses `StatusBadge` for the same neutral outline as agents.
 - `_KeysEmpty` duplicates the empty-card pattern → extract `ListEmptyCard`.
 - Three sheets define a private `_SheetHandle` → extract `SheetDragHandle`.
 

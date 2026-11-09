@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
-import 'primary_button_glow.dart';
 
 class AppSegment<T> {
   const AppSegment({
@@ -77,7 +76,7 @@ class _SegmentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final fg = selected
-        ? AppColors.onBrandRed
+        ? AppColors.onSurface(brightness)
         : AppColors.onSurfaceMuted(brightness);
     return Expanded(
       child: Semantics(
@@ -87,11 +86,15 @@ class _SegmentButton extends StatelessWidget {
         child: Tooltip(
           message: icon == null ? '' : label,
           excludeFromSemantics: true,
-          child: PrimaryButtonGlow(
-            enabled: selected,
-            radius: 8,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: selected
+                  ? Border.all(color: AppColors.onSurface(brightness))
+                  : null,
+            ),
             child: Material(
-              color: selected ? AppColors.brandRed : Colors.transparent,
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(8),
               child: InkWell(
                 onTap: onTap,
@@ -121,15 +124,13 @@ class _SegmentButton extends StatelessWidget {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color: selected
-                                ? AppColors.onBrandRed.withValues(alpha: 0.25)
-                                : AppColors.brandRed,
+                            color: AppColors.cardFill(brightness),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             '$badge',
-                            style: const TextStyle(
-                              color: AppColors.onBrandRed,
+                            style: TextStyle(
+                              color: fg,
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                             ),

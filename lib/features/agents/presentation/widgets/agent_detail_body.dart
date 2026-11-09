@@ -276,7 +276,7 @@ class _TabButton extends StatelessWidget {
     final color = disabled
         ? AppColors.onSurfaceSubtle(brightness).withValues(alpha: 0.4)
         : isActive
-        ? AppColors.brandRed
+        ? AppColors.onSurface(brightness)
         : AppColors.onSurfaceSubtle(brightness);
 
     return InkWell(
@@ -288,7 +288,7 @@ class _TabButton extends StatelessWidget {
           vertical: AppSpacing.cardGap,
         ),
         decoration: isActive && !disabled
-            ? BrandTabIndicator(glowColor: AppColors.primaryGlow(brightness))
+            ? BrandTabIndicator(color: AppColors.onSurface(brightness))
             : null,
         child: Text(
           label,

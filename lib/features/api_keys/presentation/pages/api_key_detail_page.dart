@@ -69,12 +69,13 @@ class _ApiKeyDetailView extends StatelessWidget {
             ),
             title: _AppBarTitle(keyId: keyId),
             bottom: TabBar(
-              labelColor: AppColors.brandRed,
+              labelColor: AppColors.onSurface(brightness),
               unselectedLabelColor: AppColors.onSurfaceSubtle(brightness),
               indicator: BrandTabIndicator(
-                glowColor: AppColors.primaryGlow(brightness),
+                color: AppColors.onSurface(brightness),
               ),
-              indicatorSize: TabBarIndicatorSize.label,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicatorPadding: const EdgeInsets.all(AppSpacing.xs),
               indicatorWeight: 2,
               dividerColor: AppColors.navBorder(brightness),
               labelStyle: const TextStyle(

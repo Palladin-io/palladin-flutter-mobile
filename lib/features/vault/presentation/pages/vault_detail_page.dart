@@ -585,12 +585,13 @@ class _DetailAppBar extends StatelessWidget implements PreferredSizeWidget {
             labelPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.cardPadding,
             ),
-            labelColor: AppColors.brandRed,
+            labelColor: AppColors.onSurface(brightness),
             unselectedLabelColor: subtle,
             indicator: BrandTabIndicator(
-              glowColor: AppColors.primaryGlow(brightness),
+              color: AppColors.onSurface(brightness),
             ),
-            indicatorSize: TabBarIndicatorSize.label,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicatorPadding: const EdgeInsets.all(AppSpacing.xs),
             indicatorWeight: 2,
             // Hairline separator below the entire tab row — matches the
             // prototype's `border-bottom: 1px solid rgba(…, 0.06)`.
