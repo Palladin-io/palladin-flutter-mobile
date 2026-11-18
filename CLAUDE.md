@@ -244,7 +244,7 @@ lib/
 | `AppCanvasBackground` | `lib/core/widgets/app_canvas_background.dart` | Authenticated neutral canvas with grain; reuse through AppScreen/AppShell, keep cards opaque |
 | `ActionZone` | `lib/core/widgets/action_zone.dart` | Opaque semantic-border card for warning/danger content. WarningZone and Entry/Vault danger actions compose it |
 | `AppBrandBackground` | `lib/core/widgets/app_brand_background.dart` | Shared full-screen authentication surface: white bloom over the light radial background, neutral glow in dark. `AuthBrandBackground` delegates to it |
-| `BrandGrainOverlay` | `lib/core/widgets/brand_grain_surface.dart` | Static, pointer-transparent grain shared by navigation and dark auth backgrounds; colors from `AppColors` |
+| `BrandGrainOverlay` | `lib/core/widgets/brand_grain_surface.dart` | Cached decorative raster tile with pointer-transparent radial fade; colors from `AppColors` |
 | `BrandGrainSurface` | `lib/core/widgets/brand_grain_surface.dart` | Opaque navigation background with static neutral grain below content; `subtle` softens drawer grain |
 | `BrandTabIndicator` | `lib/core/widgets/brand_tab_indicator.dart` | Shared theme-aware outline for selected detail tabs; pass `color: AppColors.onSurface(brightness)` and use whole-tab indicator size with a 4dp inset |
 | `PrimaryButtonGlow` | `lib/core/widgets/primary_button_glow.dart` | Shared decorative brand shadow for enabled primary actions; no shadow while disabled/loading |
@@ -324,10 +324,10 @@ For the sharing-link ready screen, pin an `AppActionFooter` below the centered m
 | Constant | Value | Usage |
 |----------|-------|-------|
 | `AppColors.darkBackground` | `#15171B` | Dark scaffold background — deep graphite |
-| `AppColors.darkSurface` | `#20242C` | Dark elevated surfaces |
-| `AppColors.mobileSurface` | `#23262C` | Graphite card background (vault list/detail) |
+| `AppColors.darkSurface` | `#191C20` | Dark elevated surfaces |
+| `AppColors.mobileSurface` | `#191C20` | Graphite card background (vault list/detail) |
 | `AppColors.lightBackground` | `#E8EAED` | Light scaffold background — warm cream |
-| `AppColors.lightSurface` | `#DCDEE2` | Light elevated surfaces |
+| `AppColors.lightSurface` | `#FFFFFF` | Light elevated surfaces |
 | `AppColors.brandRed` | `#E54645` | Primary/interactive color: "Vault" wordmark, errors, primary buttons, links, Retry, **active/focused inputs**, loaders. Neutral accent buttons use `onSurface`, not brandRed. |
 | `AppColors.positiveAccent` | `#10B981` | Success / positive green — password-strength "strong/veryStrong", positive states. **Same green as web (`--cv-success`); web↔mobile parity. NEVER use teal (`#48ECDF`) or `#2EC4B6` as the success green.** |
 | `AppColors.onBrandRed` | `#FFFFFF` | Text/icons on brandRed backgrounds (`onPrimary`, `foregroundColor`) |
@@ -482,3 +482,6 @@ fixtures. Run `./design/mobile/serve.sh 5461` and see
 `docs/design/mobile-ui-alignment.md` for supported flows and native limitations.
 Update fixtures and verify the real affected screens before proposing UI changes;
 do not replace them with a separate single-screen component demo.
+
+The browser preview uses a fitted 390×844 phone viewport with matching MediaQuery
+and safe insets. Do not merely constrain width while retaining desktop geometry.

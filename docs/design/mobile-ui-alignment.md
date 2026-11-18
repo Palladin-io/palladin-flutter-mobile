@@ -35,7 +35,9 @@ flutter pub get
 ```
 
 Open http://127.0.0.1:5461. The script refuses to start a duplicate listener.
-Preview width is capped at 430px and follows smaller browser viewports. Use the
+Preview uses a 390×844 phone viewport with matching MediaQuery and safe insets.
+The whole phone scales down to fit smaller browser windows; navigation stays
+inside the visible phone. iOS presentation is selected for this browser preview. Use the
 original Settings drawer to switch theme. Screens use the mobile geometry and
 44dp controls, with panel/extension surface, outlined selection, badge and action
 patterns shared through production widgets.
@@ -74,3 +76,17 @@ FilledButton finder after adoption of ApproveActionButton; the focused approval
 key-ownership suite passed all four tests after correcting that finder. The other
 11 failures are native libsodium loading/SodiumPlatform initialization failures.
 The full suite is not green; this local preview is not release approval.
+
+## Phone preview performance and navigation
+
+Grain now reuses one 128×128 raster tile instead of replaying 5,000 points per
+tile during transitions. The bounded cache holds decorative pixels only.
+A same-browser first Entries transition improved from 2,694 ms to 956 ms with
+this change; the final phone-layout run measured 1,089 ms cold and 608/323 ms
+on repeat. These are local headless-browser measurements, not native benchmarks.
+
+Entry Details opened from the shell uses its nested Navigator, retaining the
+navbar and suppressing the covered list FAB. Outside the shell it retains the
+root-navigation behavior. Full-screen authentication/forms remain separate.
+Phone geometry, detail/back navigation and the existing detail/tab checks passed
+(32 focused tests); a browser check confirmed Home navigation from Entry Details.

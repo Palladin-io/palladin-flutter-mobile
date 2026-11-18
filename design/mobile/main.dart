@@ -13,6 +13,7 @@ import 'package:mobile_palladin/core/analytics/analytics_service.dart';
 import 'package:mobile_palladin/features/privacy/presentation/consent_cubit.dart';
 import 'settings_adapters.dart';
 import 'preview_binding.dart';
+import 'phone_frame.dart';
 import 'bootstrap.dart';
 import 'activity_adapters.dart';
 import 'vault_adapters.dart';
@@ -59,19 +60,14 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
       builder: (context) => MaterialApp.router(
         title: 'Palladin · Mobile design',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
+        theme: AppTheme.light().copyWith(platform: TargetPlatform.iOS),
+        darkTheme: AppTheme.dark().copyWith(platform: TargetPlatform.iOS),
         themeMode: context.watch<ThemeCubit>().state,
         locale: context.watch<LocaleCubit>().state,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: ClipRect(child: child!),
-          ),
-        ),
+        builder: (context, child) => PreviewPhoneFrame(child: child!),
       ),
     ),
   );

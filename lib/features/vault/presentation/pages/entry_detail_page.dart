@@ -1,3 +1,5 @@
+import '../../../../core/widgets/fab_registrar.dart';
+import '../../../shell/presentation/pages/app_shell.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/brand_tab_indicator.dart';
@@ -72,14 +74,29 @@ class EntryDetailPage extends StatelessWidget {
     bool openAgentsTab = false,
     bool showSharing = false,
   }) {
-    return Navigator.of(context, rootNavigator: true).push<EntryDetailResult>(
+    final inShell =
+        context.getInheritedWidgetOfExactType<AppShellScope>() != null;
+    return Navigator.of(
+      context,
+      rootNavigator: !inShell,
+    ).push<EntryDetailResult>(
       MaterialPageRoute(
-        builder: (_) => EntryDetailPage(
-          entry: entry,
-          wrappedVK: wrappedVK,
-          openAgentsTab: openAgentsTab,
-          showSharing: showSharing,
-        ),
+        builder: (_) {
+          final page = EntryDetailPage(
+            entry: entry,
+            wrappedVK: wrappedVK,
+            openAgentsTab: openAgentsTab,
+            showSharing: showSharing,
+          );
+          return inShell
+              ? Column(
+                  children: [
+                    const FabRegistrar(fab: null),
+                    Expanded(child: page),
+                  ],
+                )
+              : page;
+        },
       ),
     );
   }

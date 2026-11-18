@@ -131,3 +131,16 @@ padding above and below the action inside `SafeArea`. The remaining bottom
 system inset is added once, outside that visual padding; an outer SafeArea
 already consuming it must not add a second inset. The Scaffold owns keyboard
 resizing, leaving the same 12dp gap above the keyboard.
+
+## Authenticated canvas and detail navigation
+
+`AppCanvasBackground` owns the authenticated grain surface, independently of
+the authentication bloom. `BrandGrainOverlay` rasterizes its fixed 128dp noise
+tile once and repeats it through an image shader with the existing radial fade.
+It never caches application content.
+
+Entry Details pushes onto the nearest shell Navigator, leaving `AppBottomNav`
+visible and claiming a null shell FAB through `FabRegistrar`. Its own agent
+action stays local to the detail page. Entry navigation without a shell retains
+the root Navigator. Navbar changes can leave an open detail and return to a root
+tab; back returns to the originating list.
