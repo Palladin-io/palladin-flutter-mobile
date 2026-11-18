@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/approve_action_button.dart';
+import '../../../../core/widgets/accent_button.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/presentation/widgets/agent_avatar.dart';
 import '../../../grants/presentation/widgets/org_grant_card.dart'
@@ -265,7 +267,7 @@ class _Footer extends StatelessWidget {
 
   /// Fixed height for every footer slot so buttons line up across cards
   /// regardless of whether they carry a leading icon.
-  static const double _buttonHeight = 36;
+  static const double _buttonHeight = AppSpacing.controlHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -322,26 +324,21 @@ class _Footer extends StatelessWidget {
     );
   }
 
-  Widget _secondaryButton(Brightness brightness) {
-    return SizedBox(
-      height: _buttonHeight,
-      child: OutlinedButton(
-        onPressed: isBusy ? null : onSecondary,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.onSurfaceMuted(brightness),
-          side: BorderSide(color: AppColors.cardBorder(brightness)),
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        child: Text(
-          secondaryLabel ?? '',
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-  }
+  Widget _secondaryButton(Brightness brightness) => AccentButton(
+    label: secondaryLabel ?? '',
+    onPressed: isBusy ? null : onSecondary,
+    height: _buttonHeight,
+  );
 
   Widget _primaryButton() {
+    if (primaryTone == NotificationPrimaryTone.positive) {
+      return ApproveActionButton(
+        label: primaryLabel ?? '',
+        onPressed: onPrimary,
+        isLoading: isBusy,
+        height: _buttonHeight,
+      );
+    }
     final background = switch (primaryTone) {
       NotificationPrimaryTone.positive => AppColors.positiveAccent,
       NotificationPrimaryTone.danger => AppColors.brandRed,

@@ -240,7 +240,10 @@ lib/
 | `IconPickerGrid` | `lib/core/widgets/icon_picker_grid.dart` | Grid of selectable icon tiles (used inside `IconColorBrowserSheet` and vault/entry icon pickers) |
 | `MultiSelectDropdown` | `lib/core/widgets/multi_select_dropdown.dart` | Multi-select with chips, generic `<T>` (used in audit filter sheets) |
 | `UploadIconButton` | `lib/core/widgets/upload_icon_button.dart` | Upload button with brandRed gradient shimmer label. Param: `onPressed`, upload state |
-| `AppBrandBackground` | `lib/core/widgets/app_brand_background.dart` | Shared full-screen auth/app surface: white bloom over the light radial background, neutral glow in dark. `AuthBrandBackground` delegates to it |
+| `AppTheme` | `lib/core/theme/app_theme.dart` | Single light/dark ThemeData composition shared by production and the offline mobile preview |
+| `AppCanvasBackground` | `lib/core/widgets/app_canvas_background.dart` | Authenticated neutral canvas with grain; reuse through AppScreen/AppShell, keep cards opaque |
+| `ActionZone` | `lib/core/widgets/action_zone.dart` | Opaque semantic-border card for warning/danger content. WarningZone and Entry/Vault danger actions compose it |
+| `AppBrandBackground` | `lib/core/widgets/app_brand_background.dart` | Shared full-screen authentication surface: white bloom over the light radial background, neutral glow in dark. `AuthBrandBackground` delegates to it |
 | `BrandGrainOverlay` | `lib/core/widgets/brand_grain_surface.dart` | Static, pointer-transparent grain shared by navigation and dark auth backgrounds; colors from `AppColors` |
 | `BrandGrainSurface` | `lib/core/widgets/brand_grain_surface.dart` | Opaque navigation background with static neutral grain below content; `subtle` softens drawer grain |
 | `BrandTabIndicator` | `lib/core/widgets/brand_tab_indicator.dart` | Shared theme-aware outline for selected detail tabs; pass `color: AppColors.onSurface(brightness)` and use whole-tab indicator size with a 4dp inset |
@@ -471,3 +474,11 @@ This file is **always loaded** into context, so keep it lean. Only guidance usef
 - **Extend this file autonomously** as conventions emerge: a new shared widget, a renamed/changed token, or a new screen contract → add it to the catalog or the relevant section in the same PR that introduces it.
 - **PR reviewers must check whether a code change requires updating `AGENTS.md` or a `docs/architecture/` doc** (new shared widget, changed token/convention, new feature). Doc drift is a review finding.
 - `AGENTS.md` and `CLAUDE.md` are intentionally maintained as complete, byte-for-byte identical copies by product-owner decision. Every instruction change must update both files in the same commit and verify them with `cmp`.
+
+## Interactive mobile preview
+
+`design/mobile/main.dart` uses the production router/pages/widgets with memory-only
+fixtures. Run `./design/mobile/serve.sh 5461` and see
+`docs/design/mobile-ui-alignment.md` for supported flows and native limitations.
+Update fixtures and verify the real affected screens before proposing UI changes;
+do not replace them with a separate single-screen component demo.

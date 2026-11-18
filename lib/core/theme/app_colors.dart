@@ -12,23 +12,24 @@ abstract final class AppColors {
   static const Color darkBackground = Color(0xFF15171B);
 
   /// Dark theme surface — elevated graphite.
-  static const Color darkSurface = Color(0xFF20242C);
+  static const Color darkSurface = Color(0xFF191C20);
 
-  /// Mobile prototype "surface" card background — graphite,
-  /// used by vault detail and list cards (matches `--surface` in the
-  /// Astro prototype).
-  static const Color mobileSurface = Color(0xFF23262C);
+  /// Opaque graphite card surface shared with the panel.
+  static const Color mobileSurface = Color(0xFF191C20);
 
   /// Light theme scaffold background — warm cream.
   static const Color lightBackground = Color(0xFFE8EAED);
 
-  /// Light theme surface — slightly darker cream.
-  static const Color lightSurface = Color(0xFFDCDEE2);
+  /// Opaque white surface for light cards and overlays.
+  static const Color lightSurface = Color(0xFFFFFFFF);
 
   // === Brand ===
 
   /// Brand red — "Vault" wordmark and error states.
   static const Color brandRed = Color(0xFFE54645);
+
+  /// Panel/extension primary action fill, separate from semantic brand text.
+  static const Color primaryAction = Color(0xFFD43E3E);
 
   /// Foreground (text/icon) color used on top of [brandRed] surfaces —
   /// e.g. the destructive "Delete" CTA, the empty-state "New vault"
@@ -53,9 +54,9 @@ abstract final class AppColors {
   /// used inside `const` `BoxShadow` lists.
   static const Color fabShadow = Color(0x59E54645);
 
-  /// Primary CTA glow shared with the web and landing (20–22% brand red).
+  /// Restrained brand glow for enabled primary actions.
   static Color primaryGlow(Brightness b) =>
-      brandRed.withValues(alpha: b == Brightness.dark ? 0.20 : 0.22);
+      brandRed.withValues(alpha: 0.10);
 
   static Color navigationGrain(Brightness b) =>
       (b == Brightness.dark ? onBrandRed : darkBackground).withValues(
@@ -283,6 +284,18 @@ abstract final class AppColors {
 
   static Color get darkAuthGrain => onBrandRed.withValues(alpha: 0.12);
 
+  static LinearGradient canvasGradient(Brightness b) => LinearGradient(
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    colors: b == Brightness.dark
+        ? [darkBackground, mobileSurface, darkBackground]
+        : [onBrandRed, const Color(0xFFF1F0ED), onBrandRed],
+    stops: const [0, 0.55, 1],
+  );
+
+  static Color canvasGrain(Brightness b) =>
+      onSurface(b).withValues(alpha: b == Brightness.dark ? 0.10 : 0.06);
+
   /// Existing dark-auth bloom retained independently from the light surface.
   static RadialGradient get darkAuthBrandGlow => RadialGradient(
     center: const Alignment(0, -0.2),
@@ -311,13 +324,11 @@ abstract final class AppColors {
   static Color onSurfaceSubtle(Brightness b) =>
       b == Brightness.dark ? textTertiary : textTertiaryMobile;
 
-  /// Input fill — `rgba(232, 234, 237,0.04)` in dark,
-  /// `rgba(245, 247, 250,0.70)` in light. Matches the prototype's frosted
-  /// input recipe.
+  /// Translucent neutral input in dark; opaque white in light.
   static Color inputFill(Brightness b) =>
       b == Brightness.dark
           ? const Color(0x0AE8EAED)
-          : const Color(0xB3F5F7FA);
+          : onBrandRed;
 
   /// Input border — `rgba(232, 234, 237,0.08)` in dark,
   /// `rgba(12, 14, 18,0.08)` in light.
@@ -335,19 +346,12 @@ abstract final class AppColors {
   static Color inputHint(Brightness b) =>
       b == Brightness.dark ? textTertiary : textTertiaryMobile;
 
-  /// Glass card fill — `rgba(232, 234, 237,0.04)` in dark,
-  /// `rgba(245, 247, 250,0.65)` in light.
+  /// Opaque cards match the panel and extension; grain stays on the canvas.
   static Color cardFill(Brightness b) =>
-      b == Brightness.dark
-          ? const Color(0x0AE8EAED)
-          : const Color(0xA6F5F7FA);
+      b == Brightness.dark ? mobileSurface : onBrandRed;
 
-  /// Glass card border — `rgba(232, 234, 237,0.06)` in dark,
-  /// `rgba(12, 14, 18,0.06)` in light.
   static Color cardBorder(Brightness b) =>
-      b == Brightness.dark
-          ? const Color(0x0FE8EAED)
-          : const Color(0x0F15171B);
+      onSurface(b).withValues(alpha: 0.10);
 
   /// Neutral OFF-state track for the compact [AppToggle] — a muted grey that
   /// reads clearly as "off" (not disabled) in both themes.
@@ -370,7 +374,7 @@ abstract final class AppColors {
   static Color navBackground(Brightness b) =>
       b == Brightness.dark
           ? bottomNavBackground
-          : const Color(0xFFF5F7FA);
+          : onBrandRed;
 
   /// Bottom nav top border — `rgba(232, 234, 237,0.06)` in dark,
   /// `rgba(12, 14, 18,0.06)` in light.
@@ -379,11 +383,9 @@ abstract final class AppColors {
           ? const Color(0x0FE8EAED)
           : const Color(0x0F15171B);
 
-  /// Modal / drawer background — solid, non-transparent. `#23262C` in
-  /// dark, `#F5F7FA` in light. Use this for bottom sheets and the
-  /// settings drawer so they read as opaque surfaces above the gradient.
+  /// Opaque surface for sheets and drawers above the textured canvas.
   static Color modalBackground(Brightness b) =>
-      b == Brightness.dark ? mobileSurface : const Color(0xFFF5F7FA);
+      b == Brightness.dark ? mobileSurface : onBrandRed;
 
   /// The light settings drawer is a clean white surface without a tint.
   static Color drawerBackground(Brightness b) =>
@@ -391,8 +393,7 @@ abstract final class AppColors {
 
   /// Card / elevated surface — kept for back-compat with code paths that
   /// expect a fully opaque tile (refresh indicators, dropdown menus).
-  /// New surfaces should prefer [cardFill] + [cardBorder] for the glass
-  /// recipe, or [modalBackground] for solid sheets/drawers.
+  /// New surfaces use [cardFill] + [cardBorder].
   static Color cardSurface(Brightness b) =>
       b == Brightness.dark ? mobileSurface : lightSurface;
 

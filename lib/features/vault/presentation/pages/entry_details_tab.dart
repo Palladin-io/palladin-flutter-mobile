@@ -11,6 +11,7 @@ import '../../../../core/utils/secure_clipboard.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_action_footer.dart';
+import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/icon_color_browser_sheet.dart';
 import '../../../../core/widgets/app_toggle.dart';
 import '../../../../core/widgets/warning_zone.dart';
@@ -1323,7 +1324,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                   label: l10n.entryDangerZone,
                   deleteLabel: l10n.entryDeleteAction,
                   onDelete: _confirmDelete,
-                  brightness: brightness,
                 ),
               ],
             ),
@@ -1884,7 +1884,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                       ? l10n.entryDeleting
                       : l10n.entryDeleteAction,
                   onDelete: isBusy ? null : _confirmDelete,
-                  brightness: brightness,
                 ),
               ],
             ),
@@ -2253,65 +2252,18 @@ class _DangerZone extends StatelessWidget {
     required this.label,
     required this.deleteLabel,
     required this.onDelete,
-    required this.brightness,
   });
 
   final String label;
   final String deleteLabel;
   final VoidCallback? onDelete;
-  final Brightness brightness;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.brandRed.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.brandRed.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.brandRed,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            height: 44,
-            child: OutlinedButton(
-              onPressed: onDelete,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.brandRed,
-                disabledForegroundColor: AppColors.brandRed.withValues(
-                  alpha: 0.4,
-                ),
-                side: BorderSide(
-                  color: onDelete != null
-                      ? AppColors.brandRed.withValues(alpha: 0.5)
-                      : AppColors.brandRed.withValues(alpha: 0.2),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: Text(
-                deleteLabel,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return ActionZone(
+      title: label,
+      semanticColor: AppColors.brandRed,
+      child: PrimaryButton(label: deleteLabel, onPressed: onDelete),
     );
   }
 }

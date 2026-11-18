@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'app_brand_background.dart';
+import 'app_canvas_background.dart';
 
 import '../theme/app_spacing.dart';
 import 'list_screen_header.dart';
@@ -120,7 +120,7 @@ class AppScreen extends StatelessWidget {
     final resolvedHeader = title != null
         ? ListScreenHeader(title: title!, subtitle: subtitle, actions: actions)
         : header;
-    return AppBrandBackground(
+    return AppCanvasBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: appBar,

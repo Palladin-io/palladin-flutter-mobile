@@ -1,46 +1,76 @@
-# Mobile UI alignment — local proposal
+# Mobile UI alignment — interactive proposal
 
-Status: prepared for visual review, not approved for release or merged.
-Base: `8e71e91e663db9421bd9e2fff77c409cad7bec51`.
+Status: local visual review in progress; not approved, published or merged.
+Base: mobile main `b6406a35` (includes shared AutoFill changes).
 Worktree: `palladin-mobile-ui-alignment`, branch `design/mobile-ui-alignment`.
 
-This first pass preserves mobile layout, navigation, spacing and 44dp controls.
-It aligns shared detail tabs, Inbox/library segments, agent/API-key badges and
-approval actions with the accepted neutral-outline style. Primary actions,
-background grain, warning zones and authentication are unchanged in this pass.
+## Architecture
 
-- `BrandTabIndicator`: theme-aware outline; the whole Material tab gets a 4dp inset.
-- `AppSegmentedControl`: retains its common track, selection semantics and callbacks.
-- `StatusBadge`: one presentation component reused by both feature badge wrappers.
-  Wrappers retain their localized labels and status mappings.
-- `ApproveActionButton`: neutral fill/border, green label/icon, inherited disabled
-  foreground so disabled controls no longer look enabled.
+`design/mobile/main.dart` runs the production router, shell, pages and shared
+widgets. `AppTheme` is used by both the application and preview. There is no
+parallel HTML/React recreation of mobile screens.
 
-## Preview
+Memory adapters supply synthetic Entries, Vaults, agents, grants, audit, sharing,
+Team, roles, API keys and account preferences. Lists and mutations share the same
+fixture stores. Refresh resets the scenario. Login accepts nonempty demo input;
+lock/unlock and logout remain local. Never enter real credentials.
+
+Unhandled API calls are rejected by the preview Dio interceptor. Native AutoFill
+is reported unsupported; biometric enrollment is unavailable. Crypto operations
+are replaced at the fixture service boundary, not weakened in production. The
+sharing page supports an optional `EntryShareCreationCubitFactory` registration;
+without it the production constructor remains unchanged. The normal application
+entry point never imports `design/mobile`.
+
+Real service logos live in `design/mobile/public` and are copied only into the
+preview build. The original PublicAssetImage renders them through same-origin
+asset URLs. Fonts/Flutter rendering resources may load from their CDNs; no
+Palladin backend, push or analytics is initialized.
+
+## Run
 
 ```sh
 flutter pub get
-flutter run --no-pub -d web-server --web-hostname 127.0.0.1 --web-port 5461 -t lib/design_preview/main.dart
+./design/mobile/serve.sh 5461
 ```
 
-Open http://127.0.0.1:5461. The separate entry point imports actual application
-widgets without bootstrapping authentication, repositories, storage, analytics
-or the API. The sample agent is synthetic. Theme, tabs, segments and the example
-approval state are interactive. The Components tab is a visual catalog, not a
-complete account/Vault simulator. Inter uses the same Google Fonts loader as the
-application (font delivery may require network on first load).
+Open http://127.0.0.1:5461. The script refuses to start a duplicate listener.
+Preview width is capped at 430px and follows smaller browser viewports. Use the
+original Settings drawer to switch theme. Screens use the mobile geometry and
+44dp controls, with panel/extension surface, outlined selection, badge and action
+patterns shared through production widgets.
 
-## Verification / next step
+## Coverage and checkpoint
 
-`flutter analyze --no-pub` passes. Existing segment navigation/widget tests and
-Vault structural budget tests pass. The full suite reached 1,934 passed and 21
-skipped, with ten failures in crypto-dependent tests: two cannot load `libsodium.so`,
-and eight fail during `SodiumPlatform` initialization. Do not report this as a green full suite.
-No native build, mobile CI, publishing or merge has been performed.
+Implemented fixtures: Vaults/Entries list, detail, create/edit, archive/history,
+sharing create/list/protection/revoke; Agents; Inbox decision controls; audit;
+Settings general, Team, roles, API keys, privacy and synthetic security flows.
+Device import/export, real image upload, biometrics, OS AutoFill and real account
+recovery are not simulated end-to-end; this preview does not certify native
+security or device integration.
 
-Next: visual acceptance of this component direction, then check actual mobile
-feature screens before broadening the alignment. The preview does not certify
-native device rendering or all application flows.
+The previous single-screen component catalog was replaced by this router-based
+preview. Next: browser interaction verification, fix any uncovered adapter gaps,
+then owner review of the complete light/dark screens before release work.
 
-Browser smoke at 390×844: light/dark rendering and local approval transition
-verified without page errors. Native device appearance remains unverified.
+## Verified in this iteration
+
+- Production routes rendered at 390×844 in both themes: Entries, Vaults, Agents,
+  Inbox, organization profile, Team, roles, API keys, security and audit.
+- Browser interaction checks: Entry Details → Agents/Logs/History/Sharing/Edit;
+  create form; sharing options → ready link; drawer lock → unlock, logout → email
+  login → dashboard. No backend was used in these checks.
+- Full analyzer passed; focused fixture/navigation/segment/structural-budget
+  checks passed (24 checks), four Vault/icon fixture tests, one current-search
+  regression, and 26 existing Entry Details tests passed.
+- Flutter JavaScript web build passed. Wasm compatibility warnings concern
+  existing dependencies; this preview uses the JavaScript build.
+
+Owner visual acceptance and native-device rendering remain pending. This is a
+local proposal, not a merged/released mobile redesign.
+
+Full-suite run: 2,257 passed, 21 skipped, 12 failures. One was an obsolete
+FilledButton finder after adoption of ApproveActionButton; the focused approval
+key-ownership suite passed all four tests after correcting that finder. The other
+11 failures are native libsodium loading/SodiumPlatform initialization failures.
+The full suite is not green; this local preview is not release approval.

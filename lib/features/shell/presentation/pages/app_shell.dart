@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/widgets/app_brand_background.dart';
+import '../../../../core/widgets/app_canvas_background.dart';
 import '../../../../core/widgets/app_fab_toast.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -135,7 +135,7 @@ class _AppShellState extends State<AppShell> {
       setFab: _setFabRef,
       clearFab: _clearFabRef,
       showFabToast: _showFabToastRef,
-      child: AppBrandBackground(
+      child: AppCanvasBackground(
         child: Scaffold(
           key: _scaffoldKey,
           backgroundColor: Colors.transparent,
