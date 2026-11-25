@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/router/app_router.dart';
@@ -24,6 +25,10 @@ Future<void> main() async {
   await registerVaultPreview();
   registerActivityPreview();
   await registerSettingsPreview();
+  final auth = getIt<AuthBloc>().state;
+  if (auth is AuthAuthenticated) {
+    await getIt<VaultListCubit>().loadVaults(auth.privateKey);
+  }
   runApp(const MobilePreviewApp());
 }
 

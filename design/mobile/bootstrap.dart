@@ -151,6 +151,7 @@ List<RecentEntryEntity> get previewRecentEntries => vaultPreview.records.values
       (entry) => RecentEntryEntity(
         id: entry.id,
         label: entry.label,
+        icon: entry.icon,
         vaultId: entry.vaultId,
         vaultName: vaultPreview.vaults[entry.vaultId]?.name ?? '',
         typeWire: entry.type.toWire(),
@@ -205,6 +206,7 @@ class PreviewSearch extends Cubit<SearchState> implements SearchCubit {
             vaultId: entry.vaultId,
             entryId: entry.id,
             displayName: entry.label,
+            iconReference: entry.icon,
             vaultName: entry.vaultName,
             entryType: entry.typeWire,
             currentRevision: entry.currentRevision,
@@ -237,6 +239,9 @@ class PreviewSearch extends Cubit<SearchState> implements SearchCubit {
     );
     emit(results.isEmpty ? const SearchEmpty() : SearchResults(results));
   }
+
+  @override
+  void selectResult(SearchResultEntity result) {}
 
   @override
   void reset() => emit(const SearchIdle());

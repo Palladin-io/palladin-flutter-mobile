@@ -369,51 +369,12 @@ class _QuickChip extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final fg = selected
-        ? AppColors.brandRed
-        : AppColors.onSurfaceMuted(brightness);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.innerGap),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.brandRed.withValues(alpha: 0.15)
-                : AppColors.cardFill(brightness),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? AppColors.brandRed
-                  : AppColors.cardBorder(brightness),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 14, color: fg),
-                const SizedBox(width: AppSpacing.xs),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ChoiceChip(
+    label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    avatar: icon == null ? null : Icon(icon, size: 14),
+    selected: selected,
+    onSelected: onTap == null ? null : (_) => onTap!(),
+  );
 }
 
 /// Chosen-expiry summary box — relative distance ("Expires in 24h", teal) on

@@ -5,6 +5,6 @@ class BrandTabIndicator extends BoxDecoration {
   BrandTabIndicator({required Color color})
     : super(
         border: Border.all(color: color),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
       );
 }

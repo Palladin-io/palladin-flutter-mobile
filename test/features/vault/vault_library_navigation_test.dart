@@ -261,7 +261,7 @@ void main() {
       expect(savedOffset, greaterThan(0));
 
       // The global action must ask for a Vault before mounting any form.
-      activeFab!.onPressed();
+      activeFab!.onPressed!();
       await tester.pumpAndSettle();
       expect(find.byType(ChooseEntryVaultSheet), findsOneWidget);
       expect(find.byType(AddEntryPage), findsNothing);

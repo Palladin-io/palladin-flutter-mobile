@@ -3,6 +3,16 @@ import 'package:flutter/widgets.dart';
 
 /// Reports unavailable device capabilities without invoking native plugins.
 class PreviewBinding extends WidgetsFlutterBinding {
+  // This binding is used only by the offline design entrypoint. Browser
+  // iframe focus is not a device background event for synthetic fixtures.
+  // Product bindings and their plaintext lifecycle protections are unchanged.
+  @override
+  void handleAppLifecycleStateChanged(AppLifecycleState state) {
+    if (lifecycleState != AppLifecycleState.resumed) {
+      super.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+  }
+
   @override
   BinaryMessenger createBinaryMessenger() =>
       _PreviewMessenger(super.createBinaryMessenger());

@@ -106,6 +106,47 @@ class VaultPreviewMemory implements MemberIndexReader, MemberEntryListLoader {
         icon: 'language',
       );
     }
+    for (var revision = 2; revision <= 3; revision++) {
+      put(
+        id: 'entry-github',
+        vaultId: 'vault-work',
+        label: 'GitHub',
+        type: EntryType.credential,
+        icon: 'language',
+        payload: {
+          ...payloads['entry-github']!,
+          'notes': revision == 2
+              ? 'Personal development account.'
+              : 'Development account with two-factor authentication.',
+          if (revision == 3)
+            'fields': [
+              {
+                'id': 'demo-signin-google',
+                'label': 'Google',
+                'type': 'palladin.signin.v1',
+                'value': {
+                  'provider': 'google',
+                  'account': 'alex@example.test',
+                  'entry': null,
+                },
+              },
+              {
+                'id': 'demo-totp',
+                'label': 'GitHub 2FA',
+                'type': 'totp',
+                'value': {
+                  'secret': 'JBSWY3DPEHPK3PXP',
+                  'algorithm': 'SHA1',
+                  'digits': 6,
+                  'period': 30,
+                  'issuer': 'GitHub',
+                  'account': 'alex@example.test',
+                },
+              },
+            ],
+        },
+      );
+    }
     put(
       id: 'entry-api',
       vaultId: 'vault-personal',

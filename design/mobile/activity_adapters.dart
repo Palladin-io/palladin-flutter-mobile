@@ -190,6 +190,7 @@ class ActivityPreviewStore
       for (final type in [
         AuditEventType.credentialAccessed,
         AuditEventType.grantApproved,
+        AuditEventType.grantExpired,
         AuditEventType.entryUpdated,
         AuditEventType.entryCreated,
       ]) {
@@ -264,11 +265,16 @@ class ActivityPreviewStore
         createdAt: occurredAt ?? DateTime.now(),
         result: AuditResult.succeeded,
         agentName: _agentName('agent-claude'),
-        actorName: 'Alex Morgan',
+        actorName: type == AuditEventType.credentialAccessed
+            ? _agentName('agent-claude')
+            : 'Alex Morgan',
         entryLabel: entryNames[entryId],
         resolvedObjectName: entryNames[entryId] ?? vaultNames[vaultId],
         resolvedVaultName: vaultNames[vaultId],
         localPresentationOnly: true,
+        metadata: type == AuditEventType.grantApproved
+            ? const {'method': 'inject'}
+            : const {},
       ),
     );
     logs.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));

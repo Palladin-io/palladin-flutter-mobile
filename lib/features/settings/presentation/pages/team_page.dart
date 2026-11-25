@@ -1,3 +1,4 @@
+import '../../../../core/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -405,7 +406,7 @@ class TeamMemberCard extends StatelessWidget {
                                   ),
                                 ),
                                 if (member.isOwner)
-                                  _Badge(
+                                  StatusBadge(
                                     label: l10n.teamOwner,
                                     color: AppColors.premiumAmber,
                                   ),
@@ -544,7 +545,7 @@ class _InvitationCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      _Badge(
+                      StatusBadge(
                         label: l10n.teamPending,
                         color: AppColors.vaultBlue,
                       ),
@@ -596,35 +597,6 @@ class _Avatar extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontSize: 15,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.innerGap,
-        vertical: AppSpacing.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
       ),

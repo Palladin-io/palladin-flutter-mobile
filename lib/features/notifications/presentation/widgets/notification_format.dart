@@ -319,6 +319,7 @@ NotificationDestination? notificationDeepLink(InboxNotification n) {
           : NotificationRouteDestination(AppRoutes.agentDetail(agentId));
     case 'grant_pending':
     case 'grant_approved':
+    case 'grant_expired':
     case 'grant_denied':
     case 'grant_revoked':
       final vaultId = _str(n, 'vaultId');
@@ -337,7 +338,8 @@ NotificationDestination? notificationDeepLink(InboxNotification n) {
               : NotificationEntryDestination(
                   vaultId,
                   entryId,
-                  openAgentsTab: true,
+                  openAgentsTab:
+                      n.type != 'grant_approved' && n.type != 'grant_expired',
                 );
         default:
           return null;
@@ -369,10 +371,18 @@ NotificationViewTarget? notificationViewTarget(InboxNotification n) {
     case 'agent_approved':
       return NotificationViewTarget.agent;
     case 'grant_pending':
-    case 'grant_approved':
     case 'grant_denied':
     case 'grant_revoked':
       return NotificationViewTarget.access;
+    case 'grant_approved':
+    case 'grant_expired':
+      return switch (n.metadata['grantType']) {
+        'granular' ||
+        'scriptExecution' ||
+        1 ||
+        3 => NotificationViewTarget.entry,
+        _ => NotificationViewTarget.access,
+      };
     case 'credential_stale':
       return NotificationViewTarget.entry;
     default:

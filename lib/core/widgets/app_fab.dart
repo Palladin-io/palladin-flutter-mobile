@@ -1,3 +1,4 @@
+import '../../features/shell/presentation/pages/app_shell.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -17,18 +18,37 @@ import '../theme/app_spacing.dart';
 /// elevation entirely and paint the prototype's drop shadow ourselves
 /// via a wrapping [DecoratedBox].
 class AppFab extends StatelessWidget {
-  const AppFab({super.key, required this.onPressed, required this.tooltip})
-    : shellInset = false;
+  // Match the shell Add FAB: 16dp scaffold margin + 8dp inset + 14dp
+  // body extension behind the protruding navigation shield.
+  static const double overlayBottom = 38;
+  static const double extent = 44;
+
+  static double scrollClearance(BuildContext context) =>
+      overlayInset(context) + extent + AppSpacing.section;
+
+  static double overlayInset(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppShellScope>() != null
+      ? overlayBottom
+      : AppSpacing.lg + MediaQuery.paddingOf(context).bottom;
+
+  const AppFab({
+    super.key,
+    required this.onPressed,
+    required this.tooltip,
+    this.icon = Icons.add,
+  }) : shellInset = false;
 
   const AppFab.shell({
     super.key,
     required this.onPressed,
     required this.tooltip,
+    this.icon = Icons.add,
   }) : shellInset = true;
 
   final bool shellInset;
+  final IconData icon;
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final String tooltip;
 
   @override
@@ -55,8 +75,8 @@ class AppFab extends StatelessWidget {
           ],
         ),
         child: SizedBox(
-          width: 44,
-          height: 44,
+          width: extent,
+          height: extent,
           child: FloatingActionButton(
             onPressed: onPressed,
             tooltip: tooltip,
@@ -77,7 +97,7 @@ class AppFab extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               side: const BorderSide(color: AppColors.fabBorder, width: 1),
             ),
-            child: const Icon(Icons.add, size: 22),
+            child: Icon(icon, size: 22),
           ),
         ),
       ),

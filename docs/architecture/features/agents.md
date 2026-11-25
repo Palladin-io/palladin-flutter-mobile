@@ -18,3 +18,5 @@ Agent lifecycle: approve pending agents, deactivate, reactivate, edit.
 **Cross-feature deps:** consumed by `grants`, `notifications` (which reuse `AgentAvatar` + the approve/deactivate sheets).
 
 **⚠ Architecture smells:** `agent_detail_body.dart:855` defines `_DetailRow`, duplicated in `api_keys` → extract `LabelValueRow`. `_AgentsEmpty` duplicates the empty-card pattern → extract `ListEmptyCard`. AppBar title duplicates `AppBarTitle`. See the Shared Widget Catalog in [../../../CLAUDE.md](../../../CLAUDE.md).
+
+Agent Details defaults to shared read-only EntryFieldRow presentation. Status sits beside the identity; an Edit FAB opens the existing form on a root Navigator route above bottom navigation, with a pinned Save footer. Successful Save returns to Details. Active-agent deactivation uses CompactDangerZone and retains the existing confirmation flow.

@@ -9,40 +9,127 @@ class ActionZone extends StatelessWidget {
     super.key,
     required this.title,
     required this.semanticColor,
-    required this.child,
+    this.child,
+    this.trailing,
+    this.heading,
+    this.borderColor,
+    this.titleFontSize = 13,
+    this.padding = const EdgeInsets.all(AppSpacing.cardPadding),
   });
 
+  final EdgeInsetsGeometry padding;
+  final Color? borderColor;
+  final double titleFontSize;
   final String title;
+  final String? heading;
   final Color semanticColor;
-  final Widget child;
+  final Widget? child;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
+      padding: padding,
       decoration: BoxDecoration(
         color: AppColors.cardFill(brightness),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: semanticColor.withValues(alpha: 0.35)),
+        border: Border.all(color: borderColor ?? semanticColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: semanticColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: title,
+                        style: TextStyle(color: semanticColor),
+                      ),
+                      if (heading != null) ...[
+                        TextSpan(
+                          text: ' | ',
+                          style: TextStyle(
+                            color: AppColors.onSurfaceSubtle(brightness),
+                          ),
+                        ),
+                        TextSpan(
+                          text: heading,
+                          style: TextStyle(
+                            color: AppColors.onSurface(brightness),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  style: TextStyle(
+                    fontSize: titleFontSize,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                trailing!,
+              ],
+            ],
           ),
-          const SizedBox(height: AppSpacing.innerGap),
-          child,
+          if (child != null) ...[
+            const SizedBox(height: AppSpacing.fieldGap),
+            child!,
+          ],
         ],
       ),
     );
   }
+}
+
+/// Compact destructive action; the owner retains confirmation and permissions.
+class CompactDangerZone extends StatelessWidget {
+  const CompactDangerZone({
+    super.key,
+    required this.title,
+    required this.heading,
+    required this.onPressed,
+    this.icon = Icons.delete_outline,
+    this.actionIcon,
+  });
+  final String title;
+  final String heading;
+  final VoidCallback? onPressed;
+  final IconData icon;
+  final Widget? actionIcon;
+
+  @override
+  Widget build(BuildContext context) => ActionZone(
+    title: title,
+    heading: heading,
+    semanticColor: AppColors.brandRed,
+    borderColor: AppColors.cardBorder(Theme.of(context).brightness),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.md,
+    ),
+    trailing: Tooltip(
+      message: heading,
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        label: heading,
+        child: InkResponse(
+          onTap: onPressed,
+          radius: 16,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xxs),
+            child:
+                actionIcon ?? Icon(icon, size: 22, color: AppColors.brandRed),
+          ),
+        ),
+      ),
+    ),
+  );
 }

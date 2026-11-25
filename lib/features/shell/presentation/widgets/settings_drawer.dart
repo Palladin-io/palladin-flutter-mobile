@@ -1,3 +1,4 @@
+import '../../../../core/widgets/status_badge.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../privacy/presentation/privacy_consent_sheet.dart';
@@ -337,51 +338,16 @@ class _DrawerHeader extends StatelessWidget {
   }
 }
 
-/// Pro badge — amber `workspace_premium` glyph + label, low-alpha
-/// amber pill so the affordance reads as a premium accent next to the
-/// display name.
+/// Premium uses the shared neutral status badge with an amber glyph.
 class _PlanBadgePro extends StatelessWidget {
   const _PlanBadgePro({required this.label});
-
   final String label;
-
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.innerGap,
-        vertical: AppSpacing.xxs,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.premiumAmber.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: AppColors.premiumAmber.withValues(alpha: 0.5),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.workspace_premium,
-            size: 12,
-            color: AppColors.premiumAmber,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.premiumAmber,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => StatusBadge(
+    label: label,
+    color: AppColors.premiumAmber,
+    icon: Icons.workspace_premium,
+  );
 }
 
 /// Free-plan label — muted text, no chrome, sits inline with the

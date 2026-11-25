@@ -55,8 +55,7 @@ abstract final class AppColors {
   static const Color fabShadow = Color(0x59E54645);
 
   /// Restrained brand glow for enabled primary actions.
-  static Color primaryGlow(Brightness b) =>
-      brandRed.withValues(alpha: 0.10);
+  static Color primaryGlow(Brightness b) => brandRed.withValues(alpha: 0.10);
 
   static Color navigationGrain(Brightness b) =>
       (b == Brightness.dark ? onBrandRed : darkBackground).withValues(
@@ -234,11 +233,7 @@ abstract final class AppColors {
   static const RadialGradient authLightPageGradient = RadialGradient(
     center: authLightPageCenter,
     radius: 0.5,
-    colors: [
-      authLightPageStart,
-      authLightPageMid,
-      authLightPageEdge,
-    ],
+    colors: [authLightPageStart, authLightPageMid, authLightPageEdge],
     stops: [0, 0.46, 1],
   );
 
@@ -271,8 +266,12 @@ abstract final class AppColors {
     center: authLightGlowCenter,
     radius: 0.5,
     colors: [
-      Color(0xFAFFFFFF), Color(0xFAFFFFFF), Color(0xADFFFFFF),
-      Color(0x29FFFFFF), Color(0x0EFFFFFF), Color(0x00FFFFFF),
+      Color(0xFAFFFFFF),
+      Color(0xFAFFFFFF),
+      Color(0xADFFFFFF),
+      Color(0x29FFFFFF),
+      Color(0x0EFFFFFF),
+      Color(0x00FFFFFF),
     ],
     stops: [0, 0.14, 0.30, 0.44, 0.54, 0.68],
   );
@@ -293,6 +292,29 @@ abstract final class AppColors {
     stops: const [0, 0.55, 1],
   );
 
+  static LinearGradient navigationGradient(
+    Brightness brightness, {
+    bool bottom = false,
+  }) => LinearGradient(
+    begin: bottom ? Alignment.bottomCenter : Alignment.topCenter,
+    end: bottom ? Alignment.topCenter : Alignment.bottomCenter,
+    colors: [
+      brightness == Brightness.dark
+          ? darkBackground
+          : Color.alphaBlend(
+              onSurface(brightness).withValues(alpha: 0.02),
+              cardFill(brightness),
+            ),
+      cardFill(brightness),
+    ],
+  );
+
+  static RadialGradient get navigationLogoGlow => RadialGradient(
+    center: Alignment.topCenter,
+    radius: 3.4,
+    colors: [onBrandRed.withValues(alpha: 0.035), transparent],
+  );
+
   static Color canvasGrain(Brightness b) =>
       onSurface(b).withValues(alpha: b == Brightness.dark ? 0.10 : 0.06);
 
@@ -300,10 +322,7 @@ abstract final class AppColors {
   static RadialGradient get darkAuthBrandGlow => RadialGradient(
     center: const Alignment(0, -0.2),
     radius: 0.85,
-    colors: [
-      onBrandRed.withValues(alpha: 0.1),
-      transparent,
-    ],
+    colors: [onBrandRed.withValues(alpha: 0.1), transparent],
   );
 
   // ── Brightness-aware semantic colors ─────────────────────────────────
@@ -326,16 +345,12 @@ abstract final class AppColors {
 
   /// Translucent neutral input in dark; opaque white in light.
   static Color inputFill(Brightness b) =>
-      b == Brightness.dark
-          ? const Color(0x0AE8EAED)
-          : onBrandRed;
+      b == Brightness.dark ? const Color(0x0AE8EAED) : onBrandRed;
 
   /// Input border — `rgba(232, 234, 237,0.08)` in dark,
   /// `rgba(12, 14, 18,0.08)` in light.
   static Color inputBorder(Brightness b) =>
-      b == Brightness.dark
-          ? const Color(0x14E8EAED)
-          : const Color(0x1415171B);
+      b == Brightness.dark ? const Color(0x14E8EAED) : const Color(0x1415171B);
 
   /// Input text color — cream in dark, deep navy in light.
   static Color inputText(Brightness b) =>
@@ -350,15 +365,12 @@ abstract final class AppColors {
   static Color cardFill(Brightness b) =>
       b == Brightness.dark ? mobileSurface : onBrandRed;
 
-  static Color cardBorder(Brightness b) =>
-      onSurface(b).withValues(alpha: 0.10);
+  static Color cardBorder(Brightness b) => onSurface(b).withValues(alpha: 0.10);
 
   /// Neutral OFF-state track for the compact [AppToggle] — a muted grey that
   /// reads clearly as "off" (not disabled) in both themes.
   static Color toggleTrackOff(Brightness b) =>
-      b == Brightness.dark
-          ? const Color(0x33E8EAED)
-          : const Color(0x3315171B);
+      b == Brightness.dark ? const Color(0x33E8EAED) : const Color(0x3315171B);
 
   /// Footer overlay on a glass card — nearly transparent navy tint in
   /// light mode (`rgba(12, 14, 18,0.015)`) and a nearly transparent cream
@@ -366,22 +378,16 @@ abstract final class AppColors {
   /// card footer apart from the main card body without introducing a
   /// distinct surface colour.
   static Color cardFooterOverlay(Brightness b) =>
-      b == Brightness.dark
-          ? const Color(0x05E8EAED)
-          : const Color(0x0415171B);
+      b == Brightness.dark ? const Color(0x05E8EAED) : const Color(0x0415171B);
 
   /// Bottom navigation stays opaque beneath its decorative grain.
   static Color navBackground(Brightness b) =>
-      b == Brightness.dark
-          ? bottomNavBackground
-          : onBrandRed;
+      b == Brightness.dark ? bottomNavBackground : onBrandRed;
 
   /// Bottom nav top border — `rgba(232, 234, 237,0.06)` in dark,
   /// `rgba(12, 14, 18,0.06)` in light.
   static Color navBorder(Brightness b) =>
-      b == Brightness.dark
-          ? const Color(0x0FE8EAED)
-          : const Color(0x0F15171B);
+      b == Brightness.dark ? const Color(0x0FE8EAED) : const Color(0x0F15171B);
 
   /// Opaque surface for sheets and drawers above the textured canvas.
   static Color modalBackground(Brightness b) =>
@@ -410,7 +416,6 @@ abstract final class AppColors {
   /// popovers). Slightly stronger in dark mode where the overlay sits on
   /// a darker backdrop and needs more separation. Black at 30% (dark) /
   /// 15% (light) keeps the lift subtle without a hard edge.
-  static Color dropdownShadow(Brightness b) => b == Brightness.dark
-      ? const Color(0x4D000000)
-      : const Color(0x26000000);
+  static Color dropdownShadow(Brightness b) =>
+      b == Brightness.dark ? const Color(0x4D000000) : const Color(0x26000000);
 }

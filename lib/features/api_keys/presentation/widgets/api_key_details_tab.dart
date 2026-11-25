@@ -1,3 +1,4 @@
+import '../../../../core/widgets/action_zone.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -114,7 +115,7 @@ class ApiKeyDetailsTab extends StatelessWidget {
         if (apiKey.isActive && canWrite) ...[
           const SizedBox(height: AppSpacing.section),
           _DangerZone(
-            label: l10n.vaultDangerZone,
+            label: l10n.entryDangerZone,
             actionLabel: isRevoking ? '…' : l10n.apiKeysRevoke,
             icon: isRevoking
                 ? const SizedBox(
@@ -125,7 +126,11 @@ class ApiKeyDetailsTab extends StatelessWidget {
                       color: AppColors.brandRed,
                     ),
                   )
-                : const Icon(Icons.block, size: 14, color: AppColors.brandRed),
+                : const Icon(
+                    Icons.block_outlined,
+                    size: 22,
+                    color: AppColors.brandRed,
+                  ),
             onPressed: isRevoking ? null : onRevoke,
           ),
         ],
@@ -210,7 +215,7 @@ class ApiKeyDetailsTab extends StatelessWidget {
           const SizedBox(height: AppSpacing.cardGap),
           // Danger zone — delete permanently.
           _DangerZone(
-            label: l10n.vaultDangerZone,
+            label: l10n.entryDangerZone,
             actionLabel: isDeleting
                 ? l10n.apiKeysDeleting
                 : l10n.apiKeysDeletePermanently,
@@ -225,7 +230,7 @@ class ApiKeyDetailsTab extends StatelessWidget {
                   )
                 : const Icon(
                     Icons.delete_outline,
-                    size: 14,
+                    size: 22,
                     color: AppColors.brandRed,
                   ),
             onPressed: (isActivating || isDeleting) ? null : onDelete,
@@ -254,49 +259,11 @@ class _DangerZone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.brandRed.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.brandRed,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.innerGap),
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: TextButton.icon(
-              icon: icon,
-              label: Text(
-                actionLabel,
-                style: const TextStyle(
-                  color: AppColors.brandRed,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: TextButton.styleFrom(
-                backgroundColor: AppColors.brandRed.withValues(alpha: 0.12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: onPressed,
-            ),
-          ),
-        ],
-      ),
+    return CompactDangerZone(
+      title: label,
+      heading: actionLabel,
+      actionIcon: icon,
+      onPressed: onPressed,
     );
   }
 }

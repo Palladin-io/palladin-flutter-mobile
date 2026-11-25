@@ -1,3 +1,4 @@
+import '../../../../core/widgets/app_record_list.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -231,11 +232,10 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
     return [
       SliverPadding(
         padding: const EdgeInsets.only(bottom: AppSpacing.listBottom),
-        sliver: SliverList.separated(
+        sliver: AppRecordList(
           itemCount: entries.length,
-          separatorBuilder: (_, _) =>
-              const SizedBox(height: AppSpacing.cardGap),
           itemBuilder: (context, i) => EntryListCard(
+            compact: true,
             key: ValueKey(entries[i].id),
             entry: entries[i],
             isExpanded: _expanded.contains(entries[i].id),

@@ -2,9 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/widgets/brand_tab_indicator.dart';
+import '../../../../core/widgets/app_detail_tabs.dart';
+import '../../../../core/widgets/app_header_surface.dart';
 
-import '../../../../core/widgets/app_brand_background.dart';
+import '../../../../core/widgets/app_canvas_background.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -429,7 +430,7 @@ class _VaultDetailViewState extends State<_VaultDetailView>
           final visibleVault = state is VaultDetailLoaded
               ? state.vault
               : _lastLoadedVault;
-          return AppBrandBackground(
+          return AppCanvasBackground(
             child: Scaffold(
               backgroundColor: Colors.transparent,
               appBar: _DetailAppBar(
@@ -505,7 +506,7 @@ class _DetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onImport;
   final VoidCallback onExport;
 
-  static const double _tabBarHeight = 44;
+  static const double _tabBarHeight = 50;
 
   @override
   Size get preferredSize =>
@@ -520,9 +521,12 @@ class _DetailAppBar extends StatelessWidget implements PreferredSizeWidget {
         ? l10n.vaultEntryCount(loaded.entryCount)
         : '';
     final onSurface = AppColors.onSurface(brightness);
-    final subtle = AppColors.onSurfaceSubtle(brightness);
 
     return AppBar(
+      flexibleSpace: const AppHeaderSurface(
+        showDivider: false,
+        child: SizedBox.expand(),
+      ),
       // Transparent AppBar lets the parent gradient show through —
       // matches the rest of the app's visual language.
       backgroundColor: Colors.transparent,
@@ -575,35 +579,8 @@ class _DetailAppBar extends StatelessWidget implements PreferredSizeWidget {
         preferredSize: const Size.fromHeight(_tabBarHeight),
         child: SizedBox(
           height: _tabBarHeight,
-          child: TabBar(
+          child: AppDetailTabs(
             controller: tabController,
-            // Scrollable so long translated tab labels (e.g. "Ustawienia"
-            // in Polish) are not truncated — user can tap or swipe to
-            // navigate between tabs.
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.cardPadding,
-            ),
-            labelColor: AppColors.onSurface(brightness),
-            unselectedLabelColor: subtle,
-            indicator: BrandTabIndicator(
-              color: AppColors.onSurface(brightness),
-            ),
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicatorPadding: const EdgeInsets.all(AppSpacing.xs),
-            indicatorWeight: 2,
-            // Hairline separator below the entire tab row — matches the
-            // prototype's `border-bottom: 1px solid rgba(…, 0.06)`.
-            dividerColor: AppColors.navBorder(brightness),
-            labelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
             tabs: [
               Tab(text: l10n.vaultTabEntries),
               Tab(text: l10n.vaultTabAgents),
