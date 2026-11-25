@@ -1,3 +1,4 @@
+import '../../../../core/widgets/app_fab.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -46,10 +47,12 @@ class _TeamMemberView extends StatefulWidget {
   const _TeamMemberView({
     required this.userId,
     required this.callerPermissions,
+    this.editing = false,
   });
 
   final String userId;
   final int callerPermissions;
+  final bool editing;
 
   @override
   State<_TeamMemberView> createState() => _TeamMemberViewState();
@@ -59,6 +62,25 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
   Set<String> _selectedRoles = {};
   String _syncedRoles = '';
   bool _attemptedEmpty = false;
+  bool _editorOpen = false;
+
+  Future<void> _edit() async {
+    final cubit = context.read<TeamCubit>();
+    _editorOpen = true;
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: cubit,
+          child: _TeamMemberView(
+            userId: widget.userId,
+            callerPermissions: widget.callerPermissions,
+            editing: true,
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() => _editorOpen = false);
+  }
 
   void _syncRoles(OrganizationMember member) {
     final signature = member.roles.map((role) => role.id).toList()..sort();
@@ -69,6 +91,7 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
   }
 
   void _listen(BuildContext context, TeamState state) {
+    if (_editorOpen) return;
     if (state.actionError == null &&
         state.completedAction != TeamAction.updateMemberRoles) {
       return;
@@ -80,7 +103,11 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+    final saved =
+        state.actionError == null &&
+        state.completedAction == TeamAction.updateMemberRoles;
     context.read<TeamCubit>().acknowledgeActionResult();
+    if (saved && widget.editing) Navigator.of(context).pop();
   }
 
   @override
@@ -103,8 +130,11 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
             : member.displayName;
         if (member != null) _syncRoles(member);
         return AppScreen.appBar(
-          safeAreaBottom: false,
-          floatingActionButton: const FabRegistrar(fab: null),
+          gapAfterHeader: false,
+          safeAreaBottom: !widget.editing,
+          floatingActionButton: widget.editing
+              ? null
+              : const FabRegistrar(fab: null),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
@@ -157,13 +187,92 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
       Localizations.localeOf(context).toLanguageTag(),
     ).format(member.joinedAt.toLocal());
 
+    if (!widget.editing) {
+      return Stack(
+        children: [
+          ListView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.section,
+              AppSpacing.screenH,
+              canEdit ? AppFab.scrollClearance(context) : AppSpacing.section,
+            ),
+            children: [
+              _DetailCard(
+                children: [
+                  _DetailRow(icon: Icons.email_outlined, value: member.email),
+                  const SizedBox(height: AppSpacing.innerGap),
+                  _DetailRow(
+                    icon: Icons.calendar_today_outlined,
+                    value: l10n.teamJoined(joined),
+                  ),
+                  if (member.isOwner) ...[
+                    const SizedBox(height: AppSpacing.innerGap),
+                    _DetailRow(
+                      icon: Icons.workspace_premium_outlined,
+                      value: l10n.teamOwner,
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: AppSpacing.section),
+              _DetailCard(
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final (index, role) in member.roles.indexed) ...[
+                    if (index > 0)
+                      Divider(
+                        height: 1,
+                        color: AppColors.cardBorder(brightness),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: RoleNameRow(
+                        isSystem: role.isSystem,
+                        name: Text(
+                          role.name,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.onSurface(brightness),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (!canEdit) ...[
+                const SizedBox(height: AppSpacing.section),
+                Text(
+                  l10n.teamMemberReadOnly,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceMuted(brightness),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (canEdit)
+            Positioned(
+              right: AppSpacing.screenH,
+              bottom: AppFab.overlayInset(context),
+              child: AppFab(
+                onPressed: _edit,
+                tooltip: l10n.entryEditAction,
+                icon: Icons.edit_outlined,
+              ),
+            ),
+        ],
+      );
+    }
     return Column(
       children: [
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screenH,
-              0,
+              AppSpacing.section,
               AppSpacing.screenH,
               AppSpacing.section,
             ),
@@ -214,7 +323,10 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
                       controlAffinity: ListTileControlAffinity.leading,
                       title: RoleNameRow(
                         isSystem: catalog[index].isSystem,
-                        name: Text(catalog[index].name),
+                        name: Text(
+                          catalog[index].name,
+                          style: const TextStyle(fontSize: 14),
+                        ),
                       ),
                       onChanged: canEdit && catalog[index].canAssign && !busy
                           ? (selected) {

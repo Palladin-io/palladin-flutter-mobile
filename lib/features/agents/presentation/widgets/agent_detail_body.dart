@@ -8,11 +8,10 @@ import '../../../audit/domain/repositories/audit_repository.dart';
 import '../../../audit/presentation/audit_presentation_resolver.dart';
 import '../../../audit/presentation/cubit/audit_log_cubit.dart';
 import '../../../audit/presentation/widgets/audit_log_content.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/action_zone.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/widgets/brand_tab_indicator.dart';
+import '../../../../core/widgets/app_detail_tabs.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/permissions.dart';
@@ -34,16 +33,9 @@ enum _AgentDetailTab { details, grants, logs }
 
 /// Scrollable detail body for a single agent.
 ///
-/// Mirrors the web panel's `AgentDetail`:
-/// 1. **Tab bar** (Details / Grants / Logs). Grants is disabled until
-///    the agent is active. The active tab has a neutral outline.
-/// 2. **Details tab** — hero card (avatar + name + status badge), an
-///    always-visible edit form (name + type + description), a read-only
-///    metadata list (public key, connected on, enrolled, deactivated)
-///    and a status-aware action zone (approve / deactivate / reactivate).
-/// 3. **Grants tab** — empty card placeholder until the grants module
-///    ships its mobile UI.
-/// 4. **Logs tab** — shared audit feed scoped to this agent.
+/// Shared tabs host read-only metadata, grants and an agent-scoped audit feed.
+/// Identity and status belong in the page header; Edit opens a root form.
+/// Pending agents cannot open grants or logs, and audit access stays permission-gated.
 ///
 /// Reused unchanged by both the split-view detail pane and the pushed
 /// full-screen detail page.
@@ -72,7 +64,15 @@ class AgentDetailBody extends StatefulWidget {
   State<AgentDetailBody> createState() => _AgentDetailBodyState();
 }
 
-class _AgentDetailBodyState extends State<AgentDetailBody> {
+class _AgentDetailBodyState extends State<AgentDetailBody>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 3, vsync: this);
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
   _AgentDetailTab _activeTab = _AgentDetailTab.details;
 
   // Bumped after a grant is created so the (self-providing) grants list remounts and reloads.
@@ -121,6 +121,7 @@ class _AgentDetailBodyState extends State<AgentDetailBody> {
     // mounts a single body and only swaps the [agent] prop).
     if (oldWidget.agent.agentId != widget.agent.agentId) {
       _activeTab = _AgentDetailTab.details;
+      _tabs.index = 0;
     }
   }
 
@@ -145,24 +146,32 @@ class _AgentDetailBodyState extends State<AgentDetailBody> {
         ? _AgentDetailTab.details
         : _activeTab;
 
+    if (_activeTab != activeTab) {
+      _activeTab = activeTab;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _tabs.index = _activeTab.index;
+      });
+    }
+
     // Fixed tab bar + scrolling content (Expanded) — so the Grants tab can host its own scrollable
     // list (ContextGrantsTab). The host gives this body a bounded height (split-view pane).
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header (pane title / AppBar) → tab bar: headerGap. Owned here so the
-        // split-view pane and the pushed page share one rhythm.
-        Padding(
-          padding: EdgeInsets.zero,
-          child: _TabBar(
-            active: activeTab,
-            lockedTabs: lockedTabs,
-            canViewLogs: (permissions & Permissions.auditView) != 0,
-            onSelected: (tab) => setState(() => _activeTab = tab),
-          ),
+        AppDetailTabs(
+          controller: _tabs,
+          tabs: [
+            Tab(text: l10n.agentsTabDetails),
+            Tab(text: l10n.agentsTabGrants),
+            Tab(text: l10n.agentsTabLogs),
+          ],
+          disabledIndices: {
+            if (lockedTabs) 1,
+            if (lockedTabs || (permissions & Permissions.auditView) == 0) 2,
+          },
+          onSelected: (index) =>
+              setState(() => _activeTab = _AgentDetailTab.values[index]),
         ),
-        // Match the gap between detail sections.
-        const SizedBox(height: AppSpacing.section),
         Expanded(
           child: switch (activeTab) {
             _AgentDetailTab.details => Stack(
@@ -172,7 +181,7 @@ class _AgentDetailBodyState extends State<AgentDetailBody> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
                       AppSpacing.screenH,
-                      0,
+                      AppSpacing.section,
                       AppSpacing.screenH,
                       canManage && widget.agent.isActive
                           ? AppFab.scrollClearance(context)
@@ -210,6 +219,14 @@ class _AgentDetailBodyState extends State<AgentDetailBody> {
                 ContextGrantsTab(
                   key: ValueKey(_grantsRefresh),
                   agentId: widget.agent.agentId,
+                  contentPadding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenH,
+                    AppSpacing.section,
+                    AppSpacing.screenH,
+                    canManage
+                        ? AppFab.scrollClearance(context)
+                        : AppSpacing.section,
+                  ),
                   emptyTitle: l10n.agentGrantsEmptyTitle,
                   emptyHint: l10n.agentGrantsEmptyHint,
                 ),
@@ -237,9 +254,9 @@ class _AgentDetailBodyState extends State<AgentDetailBody> {
                 showVaultFilter: true,
                 contentPadding: EdgeInsets.fromLTRB(
                   AppSpacing.screenH,
-                  0,
+                  AppSpacing.section,
                   AppSpacing.screenH,
-                  AppSpacing.listBottom,
+                  AppSpacing.section,
                 ),
               ),
             ),
@@ -250,138 +267,6 @@ class _AgentDetailBodyState extends State<AgentDetailBody> {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Tab bar
-// ─────────────────────────────────────────────────────────────────────────
-
-/// Full-width neutral outlined tabs with status-dependent availability.
-class _TabBar extends StatelessWidget {
-  const _TabBar({
-    required this.active,
-    required this.lockedTabs,
-    required this.canViewLogs,
-    required this.onSelected,
-  });
-
-  final _AgentDetailTab active;
-
-  /// When true the Grants and Logs tabs are greyed out and unselectable —
-  /// the agent is still pending so neither has any content yet.
-  final bool lockedTabs;
-  final bool canViewLogs;
-  final ValueChanged<_AgentDetailTab> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-
-    final tabs = <({_AgentDetailTab tab, String label, bool disabled})>[
-      (
-        tab: _AgentDetailTab.details,
-        label: l10n.agentsTabDetails,
-        disabled: false,
-      ),
-      (
-        tab: _AgentDetailTab.grants,
-        label: l10n.agentsTabGrants,
-        disabled: lockedTabs,
-      ),
-      (
-        tab: _AgentDetailTab.logs,
-        label: l10n.agentsTabLogs,
-        disabled: lockedTabs || !canViewLogs,
-      ),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.chipGap),
-      decoration: BoxDecoration(
-        color: AppColors.cardFill(brightness),
-        border: Border(
-          bottom: BorderSide(color: AppColors.cardBorder(brightness)),
-        ),
-      ),
-      child: Row(
-        children: [
-          for (final t in tabs) ...[
-            if (t != tabs.first) const SizedBox(width: AppSpacing.chipGap),
-            Expanded(
-              child: _TabButton(
-                label: t.label,
-                isActive: active == t.tab,
-                disabled: t.disabled,
-                onTap: () => onSelected(t.tab),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _TabButton extends StatelessWidget {
-  const _TabButton({
-    required this.label,
-    required this.isActive,
-    required this.disabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isActive;
-  final bool disabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-
-    final color = disabled
-        ? AppColors.onSurfaceSubtle(brightness).withValues(alpha: 0.4)
-        : isActive
-        ? AppColors.onSurface(brightness)
-        : AppColors.onSurfaceSubtle(brightness);
-
-    return InkWell(
-      onTap: disabled ? null : onTap,
-      overlayColor: AppTheme.tabOverlay(Theme.of(context).brightness),
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.fieldGap,
-          vertical: AppSpacing.innerGap,
-        ),
-        decoration: isActive && !disabled
-            ? BrandTabIndicator(color: AppColors.onSurface(brightness))
-            : null,
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-// Details tab — hero card with edit form + read-only metadata
-// ─────────────────────────────────────────────────────────────────────────
-
-/// Card holding the identity header, the editable form and the read-only
-/// metadata list. Mirrors the web panel `AgentDetail` "Details" tab.
-///
-/// On mobile we take a stricter stance than the web panel: the inline
-/// edit form is only shown for **active** agents. Pending and
-/// deactivated agents render the identity header and metadata list
-/// only — keeping the surface focused on the next available action
-/// (approve / reactivate) which lives in the [_ActionZone] below.
 class _DetailsCard extends StatelessWidget {
   const _DetailsCard({required this.agent});
   final Agent agent;

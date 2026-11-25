@@ -13,9 +13,15 @@ API key list, detail, generate, revoke, delete.
 
 **Other smells:**
 - `ApiKeyDetailPage` (~line 48) uses `AppCanvasBackground + DefaultTabController + Scaffold + AppBar` instead of `AppScreen.appBar(...)`.
-- `api_key_details_tab.dart:303` defines `_DetailRow` (duplicated in `agents`) → extract `LabelValueRow`.
+- API-key Details composes shared `EntryFieldRow.labeled` with full-width separators.
 - `ApiKeyStatusBadge` reuses `StatusBadge` for the same neutral outline as agents.
 - `_KeysEmpty` duplicates the empty-card pattern → extract `ListEmptyCard`.
-- Three sheets define a private `_SheetHandle` → extract `SheetDragHandle`.
+- Revoke/Delete use `ConfirmationSheet`; generation reuses `WarningZone` and `AccentButton`.
 
 See the Shared Widget Catalog in [../../../CLAUDE.md](../../../CLAUDE.md).
+
+## Current presentation contract
+
+See `docs/design/mobile-ui-alignment.md` (Current approved UI contract). Resource
+lists reuse AppRecordList/AppRecordRow; metadata uses read-only details and root
+Edit routes with one pinned AppActionFooter. Preserve existing permission guards.

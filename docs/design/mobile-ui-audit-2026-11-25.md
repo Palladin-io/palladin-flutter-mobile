@@ -1,6 +1,6 @@
 # Mobile UI — audyt spójności, 2026-11-25
 
-Status: propozycje do decyzji właściciela; audyt nie zmienia UI.
+Status: właściciel zaakceptował poprawki; wdrożono lokalnie po punkcie powrotu `fcac3107`.
 Źródło: aktualny worktree `design/mobile-ui-alignment`, podgląd `3a3ca519390c`.
 
 ## Zakres i jakość dowodów
@@ -70,3 +70,15 @@ równoznaczne z obejrzeniem wszystkich ekranów w działającej aplikacji.
 2. Przeniesienie istniejących wzorców na resztę: 05–10, 12–13.
 3. Osobne decyzje: siatka limitów grantu, disabled primary i optyczna wysokość zone.
 4. Po akceptacji porządek dokumentacji; potem realizacja i pełna wizualna macierz.
+
+## Realizacja po akceptacji
+
+- Punkt powrotu: `fcac3107` (pełna wersja przed poprawkami; skan staged Gitleaks czysty).
+- Zakres: 18 pozycji powyżej, bez zmian logiki uprawnień/crypto; zachowujemy Inbox i rytm logów.
+- Wdrożono 01–16 i 18: rytm scrolla, wspólne listy/pola/taby, pełnoekranową edycję skarbca/członka/roli, wspólne potwierdzenia, neutralną reaktywację i disabled CTA, siatkę limitów oraz aktualny kontrakt komponentów.
+- 17: glyphy zachowują przyjęte rozmiary; Copy/Reveal i akcja zone mają 44dp pole dotykowe. Puste pola zachowują wysokość. Zone nie jest sztucznie rozciągany do wysokości wielowierszowego pola — wspólne są osie i rytm.
+- Przegląd niezależny: poprawiono retry zapisu skarbca z zachowaniem oczekiwanego metadata, brak shell scope w edycji root, wyścig Delete/Edit roli, oznaczenie właściciela, semantykę odczytu uprawnień, synchronizację disabled tabów oraz uchwyt potwierdzenia.
+- Testy: pełny `flutter test --no-pub` z lokalnym `PALLADIN_LIBSODIUM_PATH`: 2599 passed, 2 skipped. Scenariusze obejmują role cancel/save w nested Navigator, Vault network failure → retry → success, disabled tab, potwierdzenia i pola dotykowe. Analyzer czysty; notices check i web preview build przeszły.
+- Podgląd: `http://127.0.0.1:5461/?build=f509b931964c`. Sprawdzone wizualnie Team/read/edit/save w dark, API keys/list/details/confirmation w light, Entry Details/TOTP/History oraz Vault Settings. Dane są lokalne i fikcyjne.
+- Nie zmieniano wysokości bottom navbar ani geometrii wystającej tarczy. Nie uruchamiano GitHub CI, nie publikowano i nie mergowano.
+- Ograniczenie: nie jest to certyfikacja wszystkich kombinacji locale/skali tekstu/stanów ani natywnych powierzchni wymienionych powyżej.

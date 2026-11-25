@@ -445,9 +445,9 @@ class EntrySharingListBody extends StatelessWidget {
             const SkeletonBox(height: 180)
           else if (state.loaded && state.items.isEmpty)
             Text(l10n.sharingEmpty, style: textStyle),
-          for (final item in state.items)
+          for (final (index, item) in state.items.indexed)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.cardGap),
+              padding: EdgeInsets.only(top: index == 0 ? 0 : AppSpacing.cardGap),
               child: _ShareCard(
                 item: item,
                 showChangeProtection: onChangeProtection != null,

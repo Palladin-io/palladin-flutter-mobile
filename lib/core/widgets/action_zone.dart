@@ -123,10 +123,12 @@ class CompactDangerZone extends StatelessWidget {
         child: InkResponse(
           onTap: onPressed,
           radius: 16,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xxs),
-            child:
-                actionIcon ?? Icon(icon, size: 22, color: AppColors.brandRed),
+          child: SizedBox.square(
+            dimension: AppSpacing.controlHeight,
+            child: Center(
+              child:
+                  actionIcon ?? Icon(icon, size: 22, color: AppColors.brandRed),
+            ),
           ),
         ),
       ),

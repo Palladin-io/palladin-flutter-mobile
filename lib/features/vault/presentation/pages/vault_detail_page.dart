@@ -41,9 +41,8 @@ import 'import_wizard_page.dart';
 /// Entries, Agents, Logs, Members, Settings. Each tab body lives in
 /// its own widget under `widgets/vault_*_tab.dart`.
 ///
-/// Page-level state (form-data dirty flag, current tab index) is held
-/// here so the AppBar Save action can react without coupling the
-/// settings widget to the cubit.
+/// Metadata is read-only; Edit opens a root form and saves through this
+/// page's cubit, preserving the original metadata for conflict detection.
 class VaultDetailPage extends StatelessWidget {
   const VaultDetailPage({
     super.key,
@@ -301,22 +300,27 @@ class _VaultDetailViewState extends State<_VaultDetailView>
     );
   }
 
-  Future<void> _saveSettings() async {
+  Future<bool> _saveSettings() async {
     final data = _currentFormData;
     final detail = context.read<VaultDetailCubit>().state;
+    final expected = detail is VaultDetailLoaded
+        ? detail.vault
+        : _lastLoadedVault;
     final auth = context.read<AuthBloc>().state;
     if (data == null ||
-        detail is! VaultDetailLoaded ||
+        expected == null ||
+        detail is VaultDetailLoading ||
         auth is! AuthAuthenticated ||
         auth.privateKey == null) {
-      return;
+      return false;
     }
     final privateKey = Uint8List.fromList(auth.privateKey!);
     final localIconPath = data.icon.startsWith('file:')
         ? Uri.parse(data.icon).toFilePath()
         : null;
-    await context.read<VaultDetailCubit>().updateEncrypted(
-      expected: detail.vault,
+    final cubit = context.read<VaultDetailCubit>();
+    await cubit.updateEncrypted(
+      expected: expected,
       name: data.name.trim(),
       description: data.description.trim(),
       icon: data.icon,
@@ -324,6 +328,7 @@ class _VaultDetailViewState extends State<_VaultDetailView>
       memberPrivateKey: privateKey,
       localIconPath: localIconPath,
     );
+    return cubit.state is VaultDetailLoaded;
   }
 
   Future<void> _confirmDelete(VaultEntity vault) async {
@@ -642,15 +647,15 @@ class _LoadedBody extends StatelessWidget {
   final VoidCallback onImport;
   final ValueChanged<VaultFormData> onFormChanged;
   final VoidCallback onDelete;
-  final VoidCallback onSave;
+  final Future<bool> Function() onSave;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      // Tab bar → content: fieldGap (canonical segment/tab → next rhythm).
+      // Each tab owns its leading spacing inside the scrolling content.
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenH,
-        AppSpacing.fieldGap,
+        0,
         AppSpacing.screenH,
         0,
       ),
@@ -666,9 +671,9 @@ class _LoadedBody extends StatelessWidget {
             vaultId: vault.id,
             contentPadding: const EdgeInsets.fromLTRB(
               0,
+              AppSpacing.section,
               0,
-              0,
-              AppSpacing.listBottom,
+              AppSpacing.section,
             ),
           ),
           const VaultMembersTab(),

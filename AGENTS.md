@@ -20,7 +20,9 @@ Repository: [Palladin-io/palladin-flutter-mobile](https://github.com/Palladin-io
 
 ## Architecture Reference Docs
 
-The **shared widget catalog lives in this file** (see "## Shared Widget Catalog" below — always loaded, so reuse is always at hand). `docs/architecture/` holds the per-feature structure docs.
+The **shared widget catalog lives in this file** (see "Shared Widget Catalog" below). `docs/architecture/` holds the per-feature structure docs.
+
+Before UI changes read `docs/design/mobile-ui-alignment.md` → "Current approved UI contract". Dated experiment notes are history, not alternative specifications. Update the interactive preview through shared production components; verify affected screens in both themes.
 
 **Reuse-first rule:** before building any widget, check the **Shared Widget Catalog** section below. If a shared widget exists, use it. If a pattern appears **2+ times**, extract it to `lib/core/widgets/` — duplicating an input/button/card/sheet style inline is a bug. Never inline `Color(0x..)` (use `AppColors.*`) or bare spacing numbers (use `AppSpacing.*`).
 
@@ -222,6 +224,8 @@ lib/
 | `SheetActionButtons` | `lib/core/widgets/sheet_action_buttons.dart` | Cancel (1×) + Confirm (2×) footer band for modal sheets. Params: `onCancel`, `onConfirm`, `confirmLabel`, `confirmColor`, `cancelLabel`, `busy`, `equalActions` (equal widths and natural equal heights, minimum 44; Confirm stays primary) |
 | `AppMenuSheet` | `lib/core/widgets/app_menu_sheet.dart` | `showAppMenuSheet<T>({title, items})` — native bottom-sheet action menu (the mobile "⋯" popover). `AppMenuItem<T>(value, icon, label, trailing?, danger, dividerBefore)`. Use for row/overflow menus instead of hand-rolling a sheet |
 | `WarningZone` | `lib/core/widgets/warning_zone.dart` | Web-parity amber warning: subtle tinted fill, 30% border, 12dp padding. Params: `title` (uppercase), `message` |
+| `AppRecordRow` | `lib/core/widgets/app_record_row.dart` | Shared compact resource identity row: 40dp leading slot, name/subtitle, optional status/action; use inside AppRecordList |
+| `ConfirmationSheet` | `lib/core/widgets/confirmation_sheet.dart` | Shared destructive confirmation layout with SheetDragHandle and SheetActionButtons; owner keeps mutation and confirmation semantics |
 | `AppRecordList` | `lib/core/widgets/app_record_list.dart` | Lazy continuous record list with one neutral surface and full-width row separators; compact Entries and Agents reuse it |
 | `StatusBadge` | `lib/core/widgets/status_badge.dart` | Canonical compact neutral outlined chip, optional icon and semantic text color. Used by grant/team/role/import/plan labels; FilterChip and ChoiceChip use the matching AppTheme chip theme. Features own localization/status mapping; no tinted fill or pill shape |
 | `ApproveActionButton` | `lib/core/widgets/approve_action_button.dart` | Full-width neutral outlined approve CTA with green text. Params: `label`, `onPressed`, `icon`, `isLoading`, `height` (default 44) |
@@ -230,7 +234,7 @@ lib/
 | `AppFabToast` | `lib/core/widgets/app_fab_toast.dart` | Shell action slot: sequential FAB fade-out → localized hint → current FAB return; latest hint wins, supports reduced motion |
 | `AppFormSection` | `lib/core/widgets/app_form_section.dart` | Initially collapsed form group with current-choice summary; opens for a new error and retains feedback when collapsed. Params: `label`, `summary`, `child`, `error` |
 | `AppEmptyState` | `lib/core/widgets/app_empty_state.dart` | Centered icon, title, hint and optional primary action; shared by empty Vault Entries and Sharing. |
-| `CardActionFooter` / `CardRevokeButton` | `lib/core/widgets/card_action_footer.dart` | Shared tinted card-footer band and compact outlined revoke action, used by Grant and Entry-sharing cards. |
+| `CardActionFooter` / `CardRevokeButton` | `lib/core/widgets/card_action_footer.dart` | Shared transparent card-footer band and compact revoke action, used by Grant and Entry-sharing cards. |
 | `SheetDragHandle` | `lib/core/widgets/sheet_drag_handle.dart` | The 36×4 rounded pill at the top of a modal sheet. Use in new sheets; the ~17 inline copies migrate opportunistically |
 | `FabRegistrar` | `lib/core/widgets/fab_registrar.dart` | 0×0 widget that claims the shell FAB slot for the current page. Param: `fab` (null = suppress a covered page's leaked FAB) |
 | `AppBarTitle` | `lib/core/widgets/app_bar_title.dart` | Canonical pushed-screen AppBar title: 16/w700 name + optional 11px subtle subtitle (ellipsised). Params: `title`, `subtitle` (null/empty ⇒ title only). Use in every `AppBar(title:)` — never hand-roll the `Column(start, [Text, Text])` |
@@ -271,7 +275,7 @@ These belong conceptually to `core` but currently sit in a feature folder. Reuse
 | `AuditLogList` | `lib/features/audit/presentation/widgets/audit_log_list.dart` | One bordered audit list surface: lazy `.sliver` for Global/Vault/Entry feeds, regular constructor for bounded Home recent activity; reuses AuditLogRow |
 | `AppBottomNav` | `lib/features/shell/presentation/widgets/app_bottom_nav.dart` | 5-slot bottom navigation bar with badge counts (used by `AppShell`) |
 | `AgentAvatar` | `lib/features/agents/presentation/widgets/agent_avatar.dart` | Agent icon circle (tinted initials fallback or custom icon/color). Reused by grants (`OrgGrantCard`) + notifications (`NotificationCard`) |
-| `AgentStatusBadge` | `lib/features/agents/presentation/widgets/agent_status_badge.dart` | Outlined status badge (pending/active/deactivated), composed from `StatusBadge`. Used by `AgentCard`, `AgentDetailBody` |
+| `AgentStatusBadge` | `lib/features/agents/presentation/widgets/agent_status_badge.dart` | Outlined status badge (pending/active/deactivated), composed from `StatusBadge`. Used by `AgentCard` and the Agent detail header |
 | `ApiKeyStatusBadge` | `lib/features/api_keys/presentation/widgets/api_key_status_badge.dart` | Outlined status badge (active/revoked), composed from `StatusBadge` |
 | `AgentCard` | `lib/features/agents/presentation/widgets/agent_card.dart` | Tappable agent identity/type/status row; lifecycle dates belong in Details |
 | `GrantDetailRow` | `lib/features/grants/presentation/widgets/org_grant_card.dart` (exported) | Fixed 76px label column + value text row. Used by `OrgGrantCard`, `NotificationCard` |
@@ -281,7 +285,7 @@ These belong conceptually to `core` but currently sit in a feature folder. Reuse
 These patterns are duplicated and have **no** shared widget yet. Extract to `lib/core/widgets/` when next touching the affected code, then replace all instances. **Do not add another copy.**
 
 - **Sheet drag handle (×17 files)** — `SheetDragHandle` now exists in `lib/core/widgets/` (used by `export_sheet`); the ~17 inline copies still need migrating: 7 private `_SheetHandle` classes (incl. one inside the core `icon_color_browser_sheet.dart`) + 10 inline 36×4 pills in approval (`approve_grant_sheet`, `deny_grant_sheet`, `grant_access_sheet`, `grant_methods_selector`, `regrant_sheet`), audit (`audit_legend_sheet`, `audit_log_filter_sheet`, `entry_logs_filter_sheet`), grants (`revoke_grant_sheet`), and `vault_list_page`. Replace with the shared widget on next touch.
-- **Label/value rows (×2)** — `_DetailRow` in `api_key_details_tab.dart` + `agent_detail_body.dart` → extract `LabelValueRow`.
+- Read-only metadata reuses `EntryFieldRow.labeled`; do not introduce a second label/value row style.
 - **Empty cards (×3)** — `_AgentsEmpty` (agents_page), `_KeysEmpty` (api_keys_page), `_EmptyCard` (notification_center_page) → extract `ListEmptyCard({icon, title, hint})`.
 
 ### Skeleton reimplementations to replace
@@ -359,7 +363,7 @@ The first control under the title (search bar **or** segment toggle) is a **sing
 
 - **Left/right edge:** horizontal `AppSpacing.screenH` (20) — the same gutter as the search bar. The segment toggle must align flush with the search bar.
 - **Height:** `AppSpacing.controlHeight` (44). `AppSearchField` and the segment toggle are both this tall. Never hardcode a control height — reference `controlHeight`.
-- **Title → control:** `headerGap` (16, owned by `ListScreenHeader`). **Control → content:** `fieldGap` (12).
+- **Title → control:** `headerGap` (12, owned by the scrolling content). **Control → content:** `fieldGap` (12).
 - **Overflow / "more" actions** (when a tab strip has extra destinations, e.g. Inbox → Grants/Preferences) go in a trailing button at the **end of the segment row**, sized `controlHeight × controlHeight`, styled like the segment track — not hidden in an AppBar kebab. Pattern: `Row(children: [Expanded(toggle), SizedBox(sm), _OverflowButton])`.
 
 ### Control scrolls WITH the content — only the title is pinned
@@ -387,7 +391,7 @@ On a list screen the search bar **and** the segment toggle row **scroll together
 |-------|-------|-----|
 | Raw scale | `xxs`=2, `xs`=4, `sm`=8, `md`=12, `lg`=16, `xl`=20, `xxl`=24, `xxxl`=32 | fall back here only when no semantic token fits |
 | `screenH` | 20 | screen horizontal padding (the only screen gutter) |
-| `headerGap` | 16 | header row → first content |
+| `headerGap` | 12 | list header → first scrolling control; detail tabs use section (16) |
 | `section` | 16 | between sections (vertical) |
 | `fieldGap` | 12 | input↔input, search → content |
 | `cardGap` | 10 | between cards / list separators |
@@ -395,7 +399,7 @@ On a list screen the search bar **and** the segment toggle row **scroll together
 | `innerGap` | 8 | elements inside a card |
 | `chipGap` | 6 | between chips |
 | `screenBottom` | 32 | last element → bottom (non-scrolling) |
-| `listBottom` | 96 | scrollable list bottom (clears FAB + bottom nav) |
+| `listBottom` | 96 | legacy list FAB clearance; new overlay details use AppFab.scrollClearance, no-FAB feeds use section |
 | `controlHeight` | 44 | height of an under-title control (search bar, segment toggle, overflow button) |
 
 Prefer the semantic token over a raw step when one fits the context.
@@ -431,7 +435,7 @@ Column(children: [AppSearchField(...), Expanded(child: switch (state) { ... })])
 - `vault_entries_tab.dart`: `_LoadingSliver` after the search `SliverToBoxAdapter`.
 - `notification_center_page.dart`: `_SkeletonSliver` after the leading segment-row + search header sliver.
 
-**Skeleton widget pattern:** `StatefulWidget` with `AnimationController`, `repeat(reverse: true)`, `Tween(0.4 → 0.85)` opacity. Use `SingleTickerProviderStateMixin`. Stagger multiple rows with `Future.delayed(Duration(milliseconds: i * 80))`.
+**Skeleton widget pattern:** reuse `SkeletonBox`, including its optional stagger delay. Never create another opacity animation controller in a screen.
 
 ## Error Handling
 

@@ -14,7 +14,7 @@ Legacy `/settings`, `/api-keys`, and `/audit` links redirect into that namespace
 | Surface | Visibility and mutation boundary | Implementation |
 | --- | --- | --- |
 | General | The organization-name card is visible to every authenticated member; rename requires `OrganizationManagement` (`2`) and Save lives in a pinned full-width footer | `SettingsPage`, `SettingsCubit`, `OrgSettingsSection` |
-| Team | Member list is visible to every member; member cards place the localized role count on the left and joined date on the right of a distinct footer; invitations require `AddUser` (`1`); member-role changes require `OrganizationManagement` (`2`) | `TeamPage`, member/invitation detail pages, `TeamCubit` |
+| Team | Member list is visible to every member; compact member rows show identity; roles and joined date live in Details; invitations require `AddUser` (`1`); member-role changes require `OrganizationManagement` (`2`) | `TeamPage`, member/invitation detail pages, `TeamCubit` |
 | Permissions | Route and drawer item require `OrganizationManagement` (`2`) | `PermissionsPage`, `PermissionRolePage`, `PermissionsCubit` |
 | API Keys | Read requires `ReadApiKey` (`4096`); mutations require `WriteApiKey` (`8192`) | presentation remains in the `api_keys` feature |
 | Audit Logs | Route and drawer item require `AuditView` (`128`) | presentation remains in the `audit` feature |
@@ -116,3 +116,9 @@ sheet and settle on `/settings/security` when dismissed.
 General Save, Team member/invitation Save and editable Permission Role Save use
 `AppActionFooter` for one shared bottom safe-area contract. Their hosts leave
 bottom inset ownership to the footer, so system navigation cannot cover actions.
+
+## Current presentation contract
+
+See `docs/design/mobile-ui-alignment.md` (Current approved UI contract). Resource
+lists reuse AppRecordList/AppRecordRow; metadata uses read-only details and root
+Edit routes with one pinned AppActionFooter. Preserve existing permission guards.

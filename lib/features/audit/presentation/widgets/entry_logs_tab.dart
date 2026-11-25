@@ -27,9 +27,9 @@ class EntryLogsTab extends StatelessWidget {
     this.cubit,
     this.contentPadding = const EdgeInsets.fromLTRB(
       AppSpacing.screenH,
-      AppSpacing.fieldGap,
+      AppSpacing.section,
       AppSpacing.screenH,
-      AppSpacing.listBottom,
+      AppSpacing.section,
     ),
   });
 

@@ -311,7 +311,7 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.fieldGap),
+                  padding: const EdgeInsets.only(top: AppSpacing.section, bottom: AppSpacing.fieldGap),
                   child: Row(
                     children: [
                       Expanded(

@@ -1,5 +1,42 @@
 # Mobile UI alignment — interactive proposal
 
+## Current approved UI contract — 2026-11-25
+
+This section is authoritative. Later dated sections record experiments and
+superseded decisions; never implement an old variant from that history.
+
+- Resource lists use simple list A: one neutral surface, full-width dividers,
+  40dp identity slot, 14dp name, 12dp secondary text, 16dp row padding. Inbox
+  keeps its accepted cards and 44dp footer actions.
+- Detail content starts 16dp below tabs INSIDE its scroll view. No fixed spacer
+  between tabs and the scroll viewport. Horizontal screen gutter is 20dp.
+- Related cards and the final detail card above a FAB use the same 16dp gap.
+  Use AppFab.scrollClearance for FAB clearance; never append a card margin to
+  the last card. Feeds without FAB finish with 16dp, not 96dp.
+- Read-only data uses EntryFieldRow.labeled and full-width separators. Identity
+  belongs in the header. Edit opens a root full-screen route; one AppActionFooter
+  owns Save. Cancel discards drafts; existing permission and mutation gates stay.
+- AppDetailTabs owns framed, full-width, neutral outlined selection, disabled
+  tabs and overflow hints. Never duplicate it per resource.
+- CompactDangerZone is the Entry reference: neutral border, inline title and
+  trailing delete/action icon. Preserve its compact geometry and optical glyph
+  sizing. Copy/reveal/delete use a 44dp touch target with centered glyphs; empty
+  fields preserve the same minimum height. Do not restore a large red button.
+  WarningZone owns warning styling.
+- TOTP has normal value typography, no leading clock, a small countdown ring
+  immediately before Copy, and the same field-row height as neighboring data.
+- PrimaryButton and AppFab use primaryAction; counters stay brandRed. Disabled
+  Save is neutral. ApproveActionButton is the neutral green-accent approval CTA.
+- The bottom shield protrudes above the unchanged navigation height. Canvas
+  continues behind it without a horizontal background strip. FAB placement is
+  shared with Entries Add; do not tune an individual screen's FAB height.
+- Reuse AppRecordList/AppRecordRow, ConfirmationSheet, shared fields/buttons and
+  zones before adding a presentation widget. Symmetry means common alignment
+  axes, baselines and spacing ownership, not arbitrarily equalizing all heights.
+
+## Preview setup and historical implementation notes
+
+
 Status: local visual review in progress; not approved, published or merged.
 Base: mobile main `b6406a35` (includes shared AutoFill changes).
 Worktree: `palladin-mobile-ui-alignment`, branch `design/mobile-ui-alignment`.

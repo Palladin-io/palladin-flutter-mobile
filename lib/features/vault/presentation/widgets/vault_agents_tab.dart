@@ -17,7 +17,7 @@ class VaultAgentsTab extends StatelessWidget {
       vaultId: vaultId,
       emptyTitle: l10n.vaultAgentsEmptyTitle,
       emptyHint: l10n.vaultAgentsEmptyHint,
-      contentPadding: const EdgeInsets.fromLTRB(0, 0, 0, AppSpacing.listBottom),
+      contentPadding: const EdgeInsets.fromLTRB(0, AppSpacing.section, 0, AppSpacing.listBottom),
     );
   }
 }

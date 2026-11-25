@@ -345,7 +345,7 @@ void main() {
     expect((container.decoration! as BoxDecoration).borderRadius, isNotNull);
   });
 
-  testWidgets('team member footer shows roles left and joined date right', (
+  testWidgets('team row shows identity without a duplicated metadata footer', (
     tester,
   ) async {
     final member = OrganizationMember(
@@ -393,19 +393,11 @@ void main() {
       ),
     );
 
-    final roles = find.text('2 roles');
-    final joined = find.text('Joined Sep 1, 2026');
-    expect(
-      find.byKey(const ValueKey('team-member-card-footer')),
-      findsOneWidget,
-    );
-    expect(roles, findsOneWidget);
-    expect(joined, findsOneWidget);
-    expect(tester.getCenter(roles).dx, lessThan(tester.getCenter(joined).dx));
-    final footer = tester.getRect(
-      find.byKey(const ValueKey('team-member-card-footer')),
-    );
-    expect(footer.right - tester.getRect(joined).right, lessThanOrEqualTo(16));
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+    expect(find.text('ada@example.com'), findsOneWidget);
+    expect(find.text('2 roles'), findsNothing);
+    expect(find.text('Joined Sep 1, 2026'), findsNothing);
+    expect(find.byKey(const ValueKey('team-member-card-footer')), findsNothing);
   });
 
   testWidgets('system role marker stays beside the right-aligned role name', (

@@ -107,9 +107,9 @@ class _EntryHistoryTabState extends State<EntryHistoryTab>
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.screenH,
-                AppSpacing.fieldGap,
+                AppSpacing.section,
                 AppSpacing.screenH,
-                AppSpacing.listBottom,
+                AppSpacing.section,
               ),
               sliver: SliverMainAxisGroup(
                 slivers: [
@@ -247,7 +247,7 @@ class _VersionCard extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.cardPadding,
+            horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
           child: Row(
@@ -266,8 +266,7 @@ class _VersionCard extends StatelessWidget {
               SizedBox(
                 width: 96,
                 child: AccentButton(
-                  compact: true,
-                  height: 32,
+                  height: AppSpacing.controlHeight,
                   onPressed: revealing
                       ? null
                       : selected && snapshot != null
@@ -290,47 +289,28 @@ class _VersionCard extends StatelessWidget {
             thickness: 1,
             color: AppColors.cardBorder(brightness),
           ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            child: _HistoricalEntryView(
-              key: ValueKey('entry-history-form-${version.revision}'),
-              entry: entry,
-              snapshot: snapshot!,
-            ),
+          _HistoricalEntryView(
+            key: ValueKey('entry-history-form-${version.revision}'),
+            entry: entry,
+            snapshot: snapshot!,
           ),
           if (!current)
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.cardPadding,
+                AppSpacing.lg,
                 0,
-                AppSpacing.cardPadding,
-                AppSpacing.cardPadding,
+                AppSpacing.lg,
+                AppSpacing.lg,
               ),
               child: Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: restoring ? null : onRestore,
-                  icon: restoring
-                      ? const SizedBox.square(
-                          dimension: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.onBrandRed,
-                          ),
-                        )
-                      : const Icon(Icons.restore, size: 16),
-                  label: Text(
-                    restoring
+                child: SizedBox(
+                  width: 160,
+                  child: AccentButton(
+                    onPressed: restoring ? null : onRestore,
+                    label: restoring
                         ? l10n.entryHistoryRestoring
                         : l10n.entryHistoryRestore,
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brandRed,
-                    foregroundColor: AppColors.onBrandRed,
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
                   ),
                 ),
               ),
@@ -788,9 +768,9 @@ class _HistorySkeleton extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenH,
-        AppSpacing.fieldGap,
+        AppSpacing.section,
         AppSpacing.screenH,
-        AppSpacing.listBottom,
+        AppSpacing.section,
       ),
       children: [
         for (var index = 0; index < 3; index++)

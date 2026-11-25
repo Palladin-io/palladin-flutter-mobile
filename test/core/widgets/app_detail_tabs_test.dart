@@ -3,6 +3,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/widgets/app_detail_tabs.dart';
 
 void main() {
+  testWidgets('disabled destination preserves externally selected tab', (
+    tester,
+  ) async {
+    int? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DefaultTabController(
+          length: 3,
+          initialIndex: 1,
+          child: Scaffold(
+            body: AppDetailTabs(
+              tabs: const [
+                Tab(text: 'Details'),
+                Tab(text: 'Grants'),
+                Tab(text: 'Logs'),
+              ],
+              disabledIndices: const {2},
+              onSelected: (value) => selected = value,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Logs'));
+    await tester.pumpAndSettle();
+    final controller = DefaultTabController.of(
+      tester.element(find.byType(AppDetailTabs)),
+    );
+    expect(controller.index, 1);
+    expect(selected, isNull);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(controller.index, 0);
+    expect(selected, 0);
+  });
+
   testWidgets('fills available width and scrolls long translated labels', (
     tester,
   ) async {

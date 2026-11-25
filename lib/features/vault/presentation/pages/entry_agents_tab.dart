@@ -34,7 +34,7 @@ class EntryAgentsTab extends StatelessWidget {
       emptyHint: l10n.entryAgentsEmptyHint,
       contentPadding: const EdgeInsets.fromLTRB(
         AppSpacing.screenH,
-        AppSpacing.fieldGap,
+        AppSpacing.section,
         AppSpacing.screenH,
         AppSpacing.listBottom,
       ),

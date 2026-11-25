@@ -6,10 +6,18 @@ import 'brand_tab_indicator.dart';
 
 /// Full-width framed tabs; long translations remain horizontally scrollable.
 class AppDetailTabs extends StatefulWidget implements PreferredSizeWidget {
-  const AppDetailTabs({super.key, required this.tabs, this.controller});
+  const AppDetailTabs({
+    super.key,
+    required this.tabs,
+    this.controller,
+    this.disabledIndices = const {},
+    this.onSelected,
+  });
 
   final List<Tab> tabs;
   final TabController? controller;
+  final Set<int> disabledIndices;
+  final ValueChanged<int>? onSelected;
 
   @override
   Size get preferredSize => const Size.fromHeight(50);
@@ -76,6 +84,15 @@ class _AppDetailTabsState extends State<AppDetailTabs> {
                 },
                 child: TabBar(
                   controller: widget.controller,
+                  onTap: (index) {
+                    if (widget.disabledIndices.contains(index)) {
+                      final controller =
+                          widget.controller ?? DefaultTabController.of(context);
+                      controller.index = controller.previousIndex;
+                      return;
+                    }
+                    widget.onSelected?.call(index);
+                  },
                   isScrollable: scrollable,
                   tabAlignment: scrollable
                       ? TabAlignment.start
@@ -95,8 +112,23 @@ class _AppDetailTabsState extends State<AppDetailTabs> {
                   dividerHeight: 0,
                   labelStyle: style,
                   tabs: [
-                    for (final tab in widget.tabs)
-                      Tab(text: tab.text, icon: tab.icon, height: 36),
+                    for (final (index, tab) in widget.tabs.indexed)
+                      Tab(
+                        height: 36,
+                        child: Opacity(
+                          opacity: widget.disabledIndices.contains(index)
+                              ? 0.4
+                              : 1,
+                          child: Semantics(
+                            enabled: !widget.disabledIndices.contains(index),
+                            child:
+                                tab.child ??
+                                (tab.text != null
+                                    ? Text(tab.text!)
+                                    : tab.icon ?? const SizedBox.shrink()),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
-import 'package:mobile_palladin/core/widgets/approve_action_button.dart';
+import 'package:mobile_palladin/core/widgets/card_action_footer.dart';
 import 'package:mobile_palladin/features/notifications/presentation/widgets/notification_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
@@ -36,7 +36,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byType(ApproveActionButton), findsOneWidget);
+      expect(find.byType(CardActionFooter), findsOneWidget);
       await tester.tap(find.text('Accept'));
       expect(accepted, true);
       expect(tester.takeException(), isNull);
@@ -131,7 +131,13 @@ void main() {
       await audit.load();
       expect(audit.state.filtered, isNotEmpty);
       audit.search('GitHub');
-      expect(audit.state.filtered, hasLength(4));
+      expect(
+        audit.state.filtered.map((e) => e.id).toSet(),
+        store.logs
+            .where((e) => e.entryId == 'entry-github')
+            .map((e) => e.id)
+            .toSet(),
+      );
       expect(
         audit.state.filtered.every((e) => e.entryId == 'entry-github'),
         true,

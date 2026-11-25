@@ -86,7 +86,7 @@ class EntryFieldRow extends StatelessWidget {
             ),
       child: Row(
         children: [
-          SizedBox(height: actionIconSize + AppSpacing.xs * 2),
+          const SizedBox(height: AppSpacing.controlHeight),
           if (label == null) ...[
             Icon(icon, size: 12, color: AppColors.onSurfaceSubtle(brightness)),
             const SizedBox(width: AppSpacing.innerGap),
@@ -249,12 +249,14 @@ class EntrySmallIconButton extends StatelessWidget {
       child: InkResponse(
         onTap: onPressed,
         radius: 16,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xs),
-          child: Icon(
-            icon,
-            size: size,
-            color: AppColors.onSurfaceSubtle(brightness),
+        child: SizedBox.square(
+          dimension: AppSpacing.controlHeight,
+          child: Center(
+            child: Icon(
+              icon,
+              size: size,
+              color: AppColors.onSurfaceSubtle(brightness),
+            ),
           ),
         ),
       ),

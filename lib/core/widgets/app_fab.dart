@@ -5,7 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
 /// Shared floating action button styled to match the mobile prototype's
-/// `.fab` recipe — a 36px rounded square in [AppColors.brandRed] with a
+/// `.fab` recipe — a 36px rounded square in [AppColors.primaryAction] with a
 /// subtle white border and a brand-red drop shadow.
 ///
 /// We bump the outer hit/visual size to 44×44 (Flutter's visual scale is
@@ -86,7 +86,7 @@ class AppFab extends StatelessWidget {
             // outgoing page, leaving a shadow artifact on the element
             // sitting beneath the FAB on the destination route.
             heroTag: null,
-            backgroundColor: AppColors.brandRed,
+            backgroundColor: AppColors.primaryAction,
             foregroundColor: AppColors.onBrandRed,
             elevation: 0,
             highlightElevation: 0,
