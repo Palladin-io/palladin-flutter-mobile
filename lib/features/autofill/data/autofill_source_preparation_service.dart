@@ -47,7 +47,8 @@ final class AutoFillSourcePreparationService
   }) async {
     _validatePrepared = null;
     _preparedVaultIds = null;
-    final ticket = await _source.ticket();
+    var ticket = await _source.ticket();
+    final validateSession = _source.captureSessionGuard();
     try {
       final authority = await _authority.captureForPreparation();
       _source.validateAuthority(ticket, authority.claims);
@@ -59,7 +60,14 @@ final class AutoFillSourcePreparationService
         snapshot,
         authority: authority.claims,
       );
+      // Metadata waits for in-flight ciphertext commits. Those commits advance
+      // the source fence, so publish against their settled epoch, retaining the
+      // original session and metadata authority instead of the pre-read epoch.
+      validateSession();
+      ticket = await _source.ticket();
+      validateSession();
       void validate() {
+        validateSession();
         authority.validateCurrent();
         _source.validateAuthority(ticket, authority.claims);
         _metadata.validateAutoFillPublication(snapshot);
