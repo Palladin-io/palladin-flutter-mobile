@@ -70,9 +70,8 @@ class AgentsState {
       status: status ?? this.status,
       agents: agents ?? this.agents,
       error: clearError ? null : (error ?? this.error),
-      mutationError: clearMutationError
-          ? null
-          : (mutationError ?? this.mutationError),
+      mutationError:
+          clearMutationError ? null : (mutationError ?? this.mutationError),
       mutatingAgentId: clearMutatingAgentId
           ? null
           : (mutatingAgentId ?? this.mutatingAgentId),

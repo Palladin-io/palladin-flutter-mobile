@@ -261,6 +261,7 @@
   "entryConflictTitle": "Wpis zmieniony w innym miejscu",
   "entryConflictDraftKept": "Wpis zmienił się w innym miejscu. Twoje zmiany, w tym TOTP, pozostały w formularzu. Kliknij Zapisz ponownie, aby przejść do potwierdzenia nadpisania.",
   "entryConflictOverwrite": "Zapisać cały formularz zamiast najnowszej wersji? Zmiany wprowadzone w innym miejscu, w tym ustawienia dostępu, zostaną zastąpione.",
+
   "totpEntryIncomplete": "Uzupełnij wymagane pola wpisu i zapisz. TOTP nie został jeszcze zapisany.",
   "responseUnknownValue": "Nieznane",
   "@@locale": "pl",
@@ -583,15 +584,9 @@
   "entryScriptImpactMessage": "Ten skrypt jest dostępny dla {effective} agentów: {direct} bezpośrednio i {full} przez dostęp FULL Exec. Zapis odświeży ich pakiet wykonawczy. Nowo wskazane sekrety będą dostępne wyłącznie podczas lokalnego wykonania.",
   "@entryScriptImpactMessage": {
     "placeholders": {
-      "effective": {
-        "type": "int"
-      },
-      "direct": {
-        "type": "int"
-      },
-      "full": {
-        "type": "int"
-      }
+      "effective": {"type": "int"},
+      "direct": {"type": "int"},
+      "full": {"type": "int"}
     }
   },
   "entryScriptImpactConfirm": "Zapisz i odśwież dostęp",
@@ -611,12 +606,8 @@
   "entryScriptFooter": "{interpreter} · {lines, plural, one{1 linia} few{{lines} linie} many{{lines} linii} other{{lines} linii}}",
   "@entryScriptFooter": {
     "placeholders": {
-      "interpreter": {
-        "type": "String"
-      },
-      "lines": {
-        "type": "int"
-      }
+      "interpreter": { "type": "String" },
+      "lines": { "type": "int" }
     }
   },
   "entryFieldTypeMultiline": "Wieloliniowe",
@@ -1121,11 +1112,7 @@
   "dashboardOnboardingSubtitle": "Wykonaj te kroki, aby bezpiecznie zarządzać dostępem",
   "dashboardOnboardingProgress": "Ukończono {completed} z 4",
   "@dashboardOnboardingProgress": {
-    "placeholders": {
-      "completed": {
-        "type": "int"
-      }
-    }
+    "placeholders": { "completed": { "type": "int" } }
   },
   "dashboardOnboardingSkipSetup": "Pomiń konfigurację",
   "dashboardOnboardingStep1Title": "Włącz powiadomienia",
@@ -1144,11 +1131,7 @@
   "dashboardOnboardingStep4Cta": "Zarejestruj agenta",
   "dashboardOnboardingStep": "Krok {n}",
   "@dashboardOnboardingStep": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
+    "placeholders": { "n": { "type": "int" } }
   },
   "dashboardUnknownAgentWarning": "Niezarejestrowany agent",
   "dashboardUnknownAgentDescription": "Tego agenta nie ma jeszcze w systemie. Możesz go zarejestrować i jednocześnie zatwierdzić dostęp.",
@@ -1167,6 +1150,7 @@
   "searchTypeBadgeMember": "Członek",
   "searchTypeBadgeVault": "Vault",
   "searchTypeBadgeEntry": "Wpis",
+
   "importTitle": "Import",
   "importChooseFile": "Wybierz plik",
   "importIntroTitle": "Import z innego menedżera haseł",
@@ -1215,9 +1199,11 @@
   "importColumnMapNeedPassword": "Wybierz przynajmniej kolumnę hasła.",
   "importFormatGeneric": "CSV",
   "importFormatManual": "Własny CSV",
+
   "settingsImport": "Import",
   "vaultActionImport": "Importuj wpisy",
   "vaultActionExport": "Eksportuj sejf",
+
   "exportTitle": "Eksport sejfu",
   "exportFormatCsv": "CSV",
   "exportFormatJson": "JSON",
@@ -1236,6 +1222,7 @@
   "exportIncludeHistory": "Uwzględnij poprzednie wersje",
   "exportDeletionDisclosure": "Palladin usuwa swoją kopię tymczasową po udostępnieniu w miarę możliwości. Kopie utworzone przez wybraną aplikację lub usługę chmurową pozostają pod kontrolą odbiorcy i mogą nadal tam istnieć.",
   "exportErrorTooLarge": "Eksport przekracza lokalny limit bezpieczeństwa. Wybierz mniejszy zakres.",
+
   "authLoginSubtitle": "Zaloguj się adresem e-mail i hasłem głównym.",
   "authEmailLabel": "E-mail",
   "authEmailHint": "ty@przyklad.pl",
@@ -1248,6 +1235,7 @@
   "authSignUpLink": "Zarejestruj się",
   "authRegisterButton": "Zarejestruj się",
   "authOrDivider": "lub",
+
   "authRegisterTitle": "Załóż konto",
   "authRegisterSubtitle": "Hasło główne szyfruje wszystko na urządzeniu. Nigdy go nie widzimy.",
   "authRegisterConfirmLabel": "Potwierdź hasło",
@@ -1260,6 +1248,7 @@
   "authPasswordCheckUnavailable": "Nie udało się sprawdzić wycieków - użyj unikalnego hasła.",
   "authPasswordBreached": "Hasło znaleziono w wycieku - wybierz inne.",
   "authRecoveryWarningTitle": "ZAPISZ KLUCZ ODZYSKIWANIA",
+
   "authVerifyGateSubtitle": "Wysłaliśmy link weryfikacyjny na adres {email}.",
   "authVerifyGateSubtitleNoEmail": "Wysłaliśmy Ci link weryfikacyjny.",
   "authVerifyGateInstruction": "Otwórz go, aby aktywować konto.",
@@ -1279,6 +1268,7 @@
   "authVerifyExpiredSubtitle": "Ten link weryfikacyjny wygasł. Poproś o nowy.",
   "authVerifyInvalidTitle": "Nieprawidłowy link",
   "authVerifyInvalidSubtitle": "Ten link weryfikacyjny jest nieprawidłowy lub został już użyty.",
+
   "authTotpChallengeTitle": "Uwierzytelnianie dwuskładnikowe",
   "authTotpChallengeSubtitle": "Wpisz 6-cyfrowy kod z aplikacji uwierzytelniającej.",
   "authTotpRecoverySubtitle": "Wpisz jeden ze swoich kodów odzyskiwania.",
@@ -1288,6 +1278,7 @@
   "authTotpUseRecovery": "Użyj kodu odzyskiwania",
   "authTotpUseCode": "Użyj kodu z aplikacji",
   "authTotpInvalid": "Nieprawidłowy kod. Spróbuj ponownie.",
+
   "authTotpEnrollTitle": "Skonfiguruj uwierzytelnianie dwuskładnikowe",
   "authTotpEnrollSubtitle": "Zeskanuj kod QR aplikacją uwierzytelniającą lub wpisz klucz konfiguracyjny ręcznie.",
   "authTotpEnrollSecretLabel": "Klucz konfiguracyjny",
@@ -1307,6 +1298,7 @@
   "authTotpEnrollPasswordSubtitle": "Potwierdź bieżące hasło główne, aby skonfigurować uwierzytelnianie dwuskładnikowe.",
   "authTotpEnrollPasswordButton": "Dalej",
   "authTotpEnrollUnavailable": "Uwierzytelnianie dwuskładnikowe jest dostępne tylko dla kont logujących się hasłem.",
+
   "authChangePwTitle": "Zmień hasło główne",
   "authChangePwSubtitle": "To ponownie zaszyfruje klucz sejfu na urządzeniu. Klucz odzyskiwania pozostaje bez zmian.",
   "authChangePwCurrentLabel": "Obecne hasło główne",
@@ -1318,6 +1310,7 @@
   "authChangePwWarning": "Po zmianie hasła musisz ponownie włączyć odblokowanie biometryczne.",
   "authChangePwButton": "Zmień hasło",
   "authChangePwSuccess": "Zmieniono hasło główne.",
+
   "settingsChangePassword": "Zmień hasło główne",
   "entryStateActive": "Aktywne",
   "entryStateArchived": "Archiwum",
@@ -1342,13 +1335,7 @@
   "entryDeletedEmpty": "Brak ostatnio usuniętych wpisów",
   "entryDeletedRestore": "Przywróć",
   "entryDeletedPurgeAt": "Trwałe usunięcie po {date}",
-  "@entryDeletedPurgeAt": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@entryDeletedPurgeAt": {"placeholders": {"date": {"type": "String"}}},
   "entryDeletedPurgeTitle": "Usunąć trwale?",
   "entryDeletedPurgeWarning": "Ta operacja trwale usuwa całą zaszyfrowaną zawartość, klucze i historię. Nie można jej cofnąć.",
   "entryDeletedPurgeConfirm": "Usuń trwale",
@@ -1425,36 +1412,12 @@
   "teamInvite": "Zaproś",
   "teamInviteTitle": "Zaproś członka",
   "teamSeatUsage": "Zajęte: {used} z {limit}",
-  "@teamSeatUsage": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
+  "@teamSeatUsage": { "placeholders": { "used": { "type": "int" }, "limit": { "type": "int" } } },
   "teamSeatUsageLabel": "Wykorzystanie miejsc",
   "teamSeatUsageValue": "{used} / {limit}",
-  "@teamSeatUsageValue": {
-    "placeholders": {
-      "used": {
-        "type": "int"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
+  "@teamSeatUsageValue": { "placeholders": { "used": { "type": "int" }, "limit": { "type": "int" } } },
   "teamSeatsAvailable": "Wolne: {count}",
-  "@teamSeatsAvailable": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@teamSeatsAvailable": { "placeholders": { "count": { "type": "int" } } },
   "teamSeatsUnavailable": "Nie udało się wczytać wykorzystania miejsc.",
   "teamManageSeats": "Zarządzaj miejscami",
   "teamSeatLimitReached": "Organizacja nie ma wolnych miejsc.",
@@ -1621,16 +1584,7 @@
   "autofillPreparationEmpty": "Brak zapisanych haseł do przygotowania. Dodaj login z adresem strony do Vaultu, który zezwala na dostęp offline.",
   "autofillPreparationFailed": "Nie udało się przygotować haseł. Spróbuj ponownie, gdy Palladin jest odblokowany.",
   "autofillPreparationUnknown": "Stan autouzupełniania nie został jeszcze potwierdzony.",
-  "@autofillPreparationProgress": {
-    "placeholders": {
-      "examined": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@autofillPreparationProgress": {"placeholders": {"examined": {"type": "int"}, "total": {"type": "int"}}},
   "autofillPreparationChecking": "Sprawdzamy autouzupełnianie…",
   "autofillPreparationKeepOpen": "Pozostaw Palladina otwartego do zakończenia przygotowania. Praca w tle może zostać wstrzymana.",
   "autofillRequestTitle": "Uzupełnij login",
@@ -1645,16 +1599,10 @@
   "autofillRequestSearchEmptyHint": "Wpisz inną nazwę lub wyczyść wyszukiwanie, aby zobaczyć dostępne loginy.",
   "autofillRequestClearSearch": "Wyczyść wyszukiwanie",
   "unlockFailed": "Nie udało się odblokować Palladina. Spróbuj ponownie.",
-  "autofillRequestUnverifiedWebWarning": "Nie możemy potwierdzić aplikacji {app}. Wybierz wpis tylko, jeśli jej ufasz.",
-  "@autofillRequestUnverifiedWebWarning": {
-    "placeholders": {
-      "app": {
-        "type": "String"
-      }
-    }
-  },
-  "autofillDestinationWarningTitle": "NIEPOTWIERDZONA APLIKACJA",
-  "autofillUsernameUnavailable": "Login niedostępny",
+"autofillRequestUnverifiedWebWarning": "Nie możemy potwierdzić aplikacji {app}. Wybierz wpis tylko, jeśli jej ufasz.",
+"@autofillRequestUnverifiedWebWarning": {"placeholders": {"app": {"type": "String"}}},
+"autofillDestinationWarningTitle": "NIEPOTWIERDZONA APLIKACJA",
+"autofillUsernameUnavailable": "Login niedostępny",
   "entrySignInMethodLabel": "Metoda logowania",
   "entrySignInMethodNotSet": "Nie ustawiono",
   "entrySignInMethodWithAccount": "{provider} · {account}",
@@ -1692,9 +1640,9 @@
   "auditSentenceGrantExpired": "{resource} → {agent}",
   "auditSentenceAccessed": "{resource}, przez {actor}",
   "teamJoinedLabel": "Dołączono",
-  "teamSentLabel": "Wysłano",
-  "teamExpiresLabel": "Wygasa",
-  "teamInvitedByLabel": "Zaprosił",
+"teamSentLabel": "Wysłano",
+"teamExpiresLabel": "Wygasa",
+"teamInvitedByLabel": "Zaprosił",
   "agentKeyProtectionLabel": "Ochrona klucza",
   "agentKeyProtectionHardened": "Wzmocniona",
   "agentKeyProtectionConvenience": "Podstawowa",
