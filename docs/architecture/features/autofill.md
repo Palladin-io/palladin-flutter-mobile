@@ -778,7 +778,11 @@ requests, unlock continuation, and cancellation on leaving the presented flow.
 The picker uses the same AppScreen.titled / ListScreenHeader, Entry count,
 scrolling AppSearchField, skeleton and card/list spacing as Global Entries.
 There is no separate Material AppBar; a header close action cancels selection.
-EntryListCard is reused in selection mode. A single
+AppRecordList supplies the continuous neutral surface and full-width separators,
+with compact EntryListCard selection rows matching the approved Entries layout.
+Rows retain the account username and show the exact destination host when it
+does not repeat the label. This no-FAB picker ends with the standard section
+gap; the security notice remains pinned below the list. A single
 verified host prepopulates the text filter; manual-native requests have no
 invented trusted search origin. Editing/clearing search never expands the native
 verified host set. Rows contain metadata only; no reveal/edit controls are

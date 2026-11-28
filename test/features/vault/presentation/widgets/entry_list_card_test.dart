@@ -56,119 +56,135 @@ void main() {
     expect(opened, 1);
   });
 
-  for (final label in [
-    'example.test',
-    'https://example.test/',
-    'Named account',
-    'https://other.test/',
-    'https://example.test/path',
-  ]) {
-    testWidgets('domain duplication for $label', (tester) async {
-      final entry = EntryEntity(
-        id: 'entry',
-        vaultId: 'vault',
-        label: label,
-        username: 'account',
-        urlDomain: 'example.test',
-        type: EntryType.credential,
-        createdAt: DateTime.utc(2026),
-        updatedAt: DateTime.utc(2026),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: EntryListCard.selection(entry: entry, onSelect: () {}),
-          ),
-        ),
-      );
-      final duplicate =
-          label == 'example.test' || label == 'https://example.test/';
-      expect(
-        find.text('example.test'),
-        label == 'example.test' || !duplicate ? findsOneWidget : findsNothing,
-      );
-      expect(find.text(label), findsOneWidget);
-      expect(find.text('account'), findsOneWidget);
-    });
-  }
-
-  testWidgets(
-    'selection refresh keeps pixels stable while blocking selection',
-    (tester) async {
-      final entry = EntryEntity(
-        id: 'entry',
-        vaultId: 'vault',
-        label: 'example.test',
-        username: 'a-long-synthetic-account-identifier@example.test',
-        urlDomain: 'example.test',
-        type: EntryType.credential,
-        createdAt: DateTime.utc(2026),
-        updatedAt: DateTime.utc(2026),
-      );
-      var enabled = true;
-      var selections = 0;
-      late StateSetter update;
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: StatefulBuilder(
-            builder: (context, setState) {
-              update = setState;
-              return Scaffold(
-                body: SizedBox(
-                  width: 320,
-                  child: RepaintBoundary(
-                    key: const ValueKey('selection-pixels'),
-                    child: EntryListCard.selection(
-                      entry: entry,
-                      enabled: enabled,
-                      onSelect: () => selections++,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      );
-      Future<List<int>> pixels() async {
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find.byKey(const ValueKey('selection-pixels')),
+  for (final compact in [false, true]) {
+    for (final label in [
+      'example.test',
+      'https://example.test/',
+      'Named account',
+      'https://other.test/',
+      'https://example.test/path',
+    ]) {
+      testWidgets('domain duplication compact=$compact for $label', (
+        tester,
+      ) async {
+        final entry = EntryEntity(
+          id: 'entry',
+          vaultId: 'vault',
+          label: label,
+          username: 'account',
+          urlDomain: 'example.test',
+          type: EntryType.credential,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
         );
-        final image = await boundary.toImage();
-        try {
-          return (await image.toByteData())!.buffer.asUint8List().toList();
-        } finally {
-          image.dispose();
-        }
-      }
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: EntryListCard.selection(
+                compact: compact,
+                entry: entry,
+                onSelect: () {},
+              ),
+            ),
+          ),
+        );
+        final duplicate =
+            label == 'example.test' || label == 'https://example.test/';
+        expect(
+          find.text('example.test'),
+          label == 'example.test' || !duplicate ? findsOneWidget : findsNothing,
+        );
+        expect(find.text(label), findsOneWidget);
+        expect(find.text('account'), findsOneWidget);
+      });
+    }
+  }
+  for (final compact in [false, true]) {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'selection refresh compact=$compact $brightness keeps pixels stable while blocking selection',
+        (tester) async {
+          final entry = EntryEntity(
+            id: 'entry',
+            vaultId: 'vault',
+            label: 'example.test',
+            username: 'a-long-synthetic-account-identifier@example.test',
+            urlDomain: 'example.test',
+            type: EntryType.credential,
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          );
+          var enabled = true;
+          var selections = 0;
+          late StateSetter update;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(brightness: brightness),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: StatefulBuilder(
+                builder: (context, setState) {
+                  update = setState;
+                  return Scaffold(
+                    body: SizedBox(
+                      width: 320,
+                      child: RepaintBoundary(
+                        key: const ValueKey('selection-pixels'),
+                        child: EntryListCard.selection(
+                          compact: compact,
+                          entry: entry,
+                          enabled: enabled,
+                          onSelect: () => selections++,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+          Future<List<int>> pixels() async {
+            final boundary = tester.renderObject<RenderRepaintBoundary>(
+              find.byKey(const ValueKey('selection-pixels')),
+            );
+            final image = await boundary.toImage();
+            try {
+              return (await image.toByteData())!.buffer.asUint8List().toList();
+            } finally {
+              image.dispose();
+            }
+          }
 
-      await tester.pumpAndSettle();
-      final beforePixels = await tester.runAsync(pixels);
-      final before = tester.getRect(find.text(entry.username!));
-      update(() => enabled = false);
-      await tester.pumpAndSettle();
-      expect(tester.getRect(find.text(entry.username!)), before);
-      expect(
-        listEquals(await tester.runAsync(pixels), beforePixels),
-        isTrue,
-        reason: 'Disabling selection must not change the rendered card',
+          await tester.pumpAndSettle();
+          final beforePixels = await tester.runAsync(pixels);
+          final before = tester.getRect(find.text(entry.username!));
+          update(() => enabled = false);
+          await tester.pumpAndSettle();
+          expect(tester.getRect(find.text(entry.username!)), before);
+          expect(
+            listEquals(await tester.runAsync(pixels), beforePixels),
+            isTrue,
+            reason: 'Disabling selection must not change the rendered card',
+          );
+          await tester.tap(find.text(entry.username!));
+          expect(selections, 0);
+          await tester.tap(
+            find.byIcon(compact ? Icons.chevron_right : Icons.arrow_forward),
+          );
+          expect(selections, 0);
+          update(() => enabled = true);
+          await tester.pumpAndSettle();
+          expect(tester.getRect(find.text(entry.username!)), before);
+          await tester.tap(
+            find.byIcon(compact ? Icons.chevron_right : Icons.arrow_forward),
+          );
+          expect(selections, 1);
+        },
       );
-      await tester.tap(find.text(entry.username!));
-      expect(selections, 0);
-      await tester.tap(find.byIcon(Icons.arrow_forward));
-      expect(selections, 0);
-      update(() => enabled = true);
-      await tester.pumpAndSettle();
-      expect(tester.getRect(find.text(entry.username!)), before);
-      await tester.tap(find.byIcon(Icons.arrow_forward));
-      expect(selections, 1);
-    },
-  );
-
+    }
+  }
   testWidgets('same-name accounts show usernames and domain, not vault name', (
     tester,
   ) async {
