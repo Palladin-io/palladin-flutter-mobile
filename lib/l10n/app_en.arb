@@ -4642,5 +4642,11 @@
   "auditMethodExec": "Exec",
   "auditMethodInject": "Inject",
   "auditReasonAccess": "Access reason",
-  "auditReasonRequest": "Request reason"
+  "auditReasonRequest": "Request reason",
+  "auditDetailWhen": "When",
+  "auditDetailAgent": "Agent",
+  "auditDetailMethod": "Method",
+  "auditDetailScope": "Scope",
+  "auditScopeVault": "Whole vault",
+  "auditScopeEntry": "This entry"
 }

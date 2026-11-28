@@ -1699,5 +1699,11 @@
   "auditMethodExec": "Polecenie",
   "auditMethodInject": "Formularz",
   "auditReasonAccess": "Powód dostępu",
-  "auditReasonRequest": "Powód prośby"
+  "auditReasonRequest": "Powód prośby",
+  "auditDetailWhen": "Kiedy",
+  "auditDetailAgent": "Agent",
+  "auditDetailMethod": "Metoda",
+  "auditDetailScope": "Zakres",
+  "auditScopeVault": "Cały sejf",
+  "auditScopeEntry": "Ten wpis"
 }

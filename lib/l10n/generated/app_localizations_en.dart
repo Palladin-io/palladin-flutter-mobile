@@ -5275,4 +5275,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditReasonRequest => 'Request reason';
+
+  @override
+  String get auditDetailWhen => 'When';
+
+  @override
+  String get auditDetailAgent => 'Agent';
+
+  @override
+  String get auditDetailMethod => 'Method';
+
+  @override
+  String get auditDetailScope => 'Scope';
+
+  @override
+  String get auditScopeVault => 'Whole vault';
+
+  @override
+  String get auditScopeEntry => 'This entry';
 }

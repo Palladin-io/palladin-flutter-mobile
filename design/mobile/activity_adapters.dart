@@ -308,9 +308,10 @@ class ActivityPreviewStore
         localPresentationOnly: true,
         agentReason: reason,
         metadata: {
-          if (method != null)
-            'method': method
-          else if (type == AuditEventType.grantApproved)
+          if (method != null) ...{
+            'method': method,
+            'grantType': entryId == 'entry-api' ? 'full' : 'granular',
+          } else if (type == AuditEventType.grantApproved)
             'method': 'inject',
         },
       ),

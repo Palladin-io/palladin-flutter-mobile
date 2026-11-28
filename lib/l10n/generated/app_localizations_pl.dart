@@ -5328,4 +5328,22 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get auditReasonRequest => 'Powód prośby';
+
+  @override
+  String get auditDetailWhen => 'Kiedy';
+
+  @override
+  String get auditDetailAgent => 'Agent';
+
+  @override
+  String get auditDetailMethod => 'Metoda';
+
+  @override
+  String get auditDetailScope => 'Zakres';
+
+  @override
+  String get auditScopeVault => 'Cały sejf';
+
+  @override
+  String get auditScopeEntry => 'Ten wpis';
 }

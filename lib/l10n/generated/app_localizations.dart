@@ -9311,6 +9311,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Request reason'**
   String get auditReasonRequest;
+
+  /// No description provided for @auditDetailWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get auditDetailWhen;
+
+  /// No description provided for @auditDetailAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get auditDetailAgent;
+
+  /// No description provided for @auditDetailMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get auditDetailMethod;
+
+  /// No description provided for @auditDetailScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Scope'**
+  String get auditDetailScope;
+
+  /// No description provided for @auditScopeVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole vault'**
+  String get auditScopeVault;
+
+  /// No description provided for @auditScopeEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry'**
+  String get auditScopeEntry;
 }
 
 class _AppLocalizationsDelegate
