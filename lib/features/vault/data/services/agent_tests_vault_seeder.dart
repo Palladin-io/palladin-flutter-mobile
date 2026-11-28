@@ -39,6 +39,7 @@ final class AgentTestsVaultSeeder {
   final Random _random;
   final _requests = StreamController<void>.broadcast(sync: true);
   bool _pending = false;
+  Future<VaultEntity>? _inFlight;
 
   /// Fires when a freshly created default Vault requests seeding.
   Stream<void> get requests => _requests.stream;
@@ -59,10 +60,25 @@ final class AgentTestsVaultSeeder {
     return pending;
   }
 
+  /// Single-flight: the automatic seed and the manual action share one run,
+  /// so concurrent callers never create a second Agent Tests Vault.
   Future<VaultEntity> create({
     required String vaultName,
     required Uint8List memberPrivateKey,
-  }) async {
+  }) => _inFlight ??= _run(vaultName, memberPrivateKey);
+
+  Future<VaultEntity> _run(String vaultName, Uint8List memberPrivateKey) async {
+    try {
+      return await _create(vaultName, memberPrivateKey);
+    } finally {
+      _inFlight = null;
+    }
+  }
+
+  Future<VaultEntity> _create(
+    String vaultName,
+    Uint8List memberPrivateKey,
+  ) async {
     final vault = await _vaults.create(
       name: vaultName,
       memberPrivateKey: memberPrivateKey,

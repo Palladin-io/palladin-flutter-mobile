@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -242,6 +243,46 @@ void main() {
       throwsFormatException,
     );
     verifyNever(() => entries.issueCreationChallenge(any()));
+  });
+
+  test('automatic and manual creation share one run', () async {
+    final pending = Completer<VaultEntity>();
+    when(
+      () => creator.create(
+        name: any(named: 'name'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((_) => pending.future);
+
+    final automatic = seeder.create(
+      vaultName: 'Agent Tests',
+      memberPrivateKey: Uint8List(32),
+    );
+    final manual = seeder.create(
+      vaultName: 'Agent Tests',
+      memberPrivateKey: Uint8List(32),
+    );
+    pending.complete(vault('Agent Tests'));
+
+    expect(await manual, same(await automatic));
+    verify(
+      () => creator.create(
+        name: any(named: 'name'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).called(1);
+    expect(sealedSecrets(), hasLength(2));
+
+    await seeder.create(
+      vaultName: 'Agent Tests',
+      memberPrivateKey: Uint8List(32),
+    );
+    verify(
+      () => creator.create(
+        name: any(named: 'name'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).called(1);
   });
 
   test('a default-Vault request is consumed exactly once', () async {
