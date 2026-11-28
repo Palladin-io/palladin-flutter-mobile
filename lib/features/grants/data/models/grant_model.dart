@@ -15,6 +15,7 @@ class GrantModel {
     required this.createdAt,
     this.agentName,
     this.agentIconKey,
+    this.agentIconColor,
     this.agentPublicKey,
     this.recipientAgentKeyVersion,
     this.agentAccessEpoch,
@@ -51,6 +52,7 @@ class GrantModel {
   final String? agentId;
   final String? agentName;
   final String? agentIconKey;
+  final String? agentIconColor;
   final String? agentPublicKey;
   final int? recipientAgentKeyVersion;
   final int? agentAccessEpoch;
@@ -94,6 +96,7 @@ class GrantModel {
       agentId: json['agentId'] as String?,
       agentName: json['agentName'] as String?,
       agentIconKey: json['agentIconKey'] as String?,
+      agentIconColor: json['agentIconColor'] as String?,
       agentPublicKey: json['agentPublicKey'] as String?,
       recipientAgentKeyVersion: json['recipientAgentKeyVersion'] as int?,
       agentAccessEpoch: json['agentAccessEpoch'] as int?,
@@ -181,6 +184,7 @@ class GrantModel {
       agentId: agentId,
       agentName: agentName,
       agentIconKey: agentIconKey,
+      agentIconColor: agentIconColor,
       agentPublicKey: agentPublicKey,
       recipientAgentKeyVersion: recipientAgentKeyVersion,
       agentAccessEpoch: agentAccessEpoch,

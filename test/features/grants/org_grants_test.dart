@@ -20,6 +20,7 @@ void main() {
         'agentId': 'a-1',
         'agentName': 'Deploy Bot',
         'agentIconKey': 'terminal',
+        'agentIconColor': '#A78BFA',
         'agentPublicKey': 'cHViLWtleQ==',
         'type': 'granular',
         'status': 'consumed',
@@ -40,6 +41,7 @@ void main() {
       expect(entity.scope, GrantScope.granular);
       expect(entity.vaultName, 'Production');
       expect(entity.agentIconKey, 'terminal');
+      expect(entity.agentIconColor, '#A78BFA');
       expect(entity.agentPublicKey, 'cHViLWtleQ==');
       expect(entity.createdByName, 'Alice');
       expect(entity.canRevoke, isFalse);
