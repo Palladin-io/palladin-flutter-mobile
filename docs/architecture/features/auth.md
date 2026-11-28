@@ -95,6 +95,13 @@ OAuth 2.0 login (Google, Apple, X via `flutter_appauth`).
 Light mode uses a warm neutral canvas and the panel's tiled grain across the
 surface, with a broad white grain bloom centered on the shield (approved soft-b10).
 Dark mode keeps its subdued graphite gradient and soft shield-centered bloom.
+`AuthShieldBackdrop` paints the decoration behind the form at the auth-canvas
+boundary, outside nested scroll clips. `AuthShieldSurface` supplies the mounted
+shield anchor; a paint-only Flow transform follows it on scroll and viewport
+resize. Incoming auth heroes replace outgoing transition anchors, and unmount
+removes them. Form clipping, keyboard resizing and hit targets remain unchanged.
+This prevents a narrow unlock viewport from cutting the broad light bloom and
+grain into a visible band. Standalone BrandHero keeps its local decoration.
 `BrandHero` uses bundled Inter variable weight 800 (`PalladinBrand`), not a network
 font, with the same shield, proportions and red .io suffix across authentication.
 The font's OFL attribution is bundled at `assets/fonts/Inter-OFL.txt`.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_colors.dart';
 import 'brand_grain_surface.dart';
+import 'auth_shield_surface.dart';
 
 /// Shared authentication canvas; the hero anchors the light grain to its shield.
 class AuthBrandBackground extends StatelessWidget {
@@ -23,7 +24,7 @@ class AuthBrandBackground extends StatelessWidget {
                 grain: AppColors.onSurface(brightness).withValues(alpha: 0.065),
               ),
             ),
-          child,
+          AuthShieldBackdrop(child: child),
         ],
       ),
     );

@@ -1,4 +1,6 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/widgets/brand_grain_surface.dart';
 import 'package:mobile_palladin/features/shell/presentation/widgets/app_bottom_nav.dart';
@@ -33,6 +35,37 @@ void main() {
         tester.getRect(grain).bottom,
         tester.getRect(find.byType(AppBottomNav)).bottom,
       );
+      if (brightness == Brightness.dark) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)),
+        );
+        await tester.pumpAndSettle();
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.descendant(of: grain, matching: find.byType(RepaintBoundary)),
+        );
+        final maxAlpha = await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          try {
+            final bytes = (await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            ))!.buffer.asUint8List();
+            var maxAlpha = 0;
+            for (var i = 3; i < bytes.length; i += 4) {
+              if (bytes[i] > maxAlpha) maxAlpha = bytes[i];
+            }
+            return maxAlpha;
+          } finally {
+            image.dispose();
+          }
+        });
+        expect(maxAlpha, greaterThan(0), reason: 'Keep visible texture');
+        expect(
+          maxAlpha,
+          lessThanOrEqualTo(6),
+          reason:
+              'Grain must not brighten the dark build-18 base by more than 6/255',
+        );
+      }
       await tester.tap(find.text('Entries'));
       expect(selected, AppBottomNav.tabEntries);
     });

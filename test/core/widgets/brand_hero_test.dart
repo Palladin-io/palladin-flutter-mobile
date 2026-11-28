@@ -27,15 +27,25 @@ void main() {
             (widget.image as AssetImage).assetName == 'assets/images/logo.png',
       ),
     );
-    final gap = tester.widget<SizedBox>(
-      find.descendant(
-        of: find.byType(BrandHero),
-        matching: find.byType(SizedBox),
-      ),
+    final heroColumn = tester.widget<Column>(
+      find
+          .descendant(of: find.byType(BrandHero), matching: find.byType(Column))
+          .first,
     );
+    final gap = heroColumn.children.whereType<SizedBox>().single;
     final wordmark = tester.widget<RichText>(find.byType(RichText));
     final style = wordmark.text.style!;
 
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is ExactAssetImage &&
+            (widget.image as ExactAssetImage).assetName ==
+                'assets/images/panel-grain.png',
+      ),
+      findsNWidgets(2),
+    );
     expect(image.height, 72);
     expect(gap.height, AppSpacing.xxl + AppSpacing.xs);
     expect(style.fontFamily, 'PalladinBrand');

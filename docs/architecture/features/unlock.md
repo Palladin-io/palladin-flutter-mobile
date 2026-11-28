@@ -14,6 +14,8 @@ Master-password unlock with a biometric shortcut.
   Its 40px fingerprint sits inside a 72×72 logical-pixel touch target with a
   localized tooltip/accessibility label. The target is disabled while unlocking.
   The body remains scrollable on compact screens and when the keyboard opens.
+  The shared auth backdrop follows the shield outside the form scroll clip, so
+  the light bloom/grain do not form a hard band when the keyboard opens.
 - **Layering:** full data / domain / presentation split. `IdentityKdfService`
   owns the frozen password-only v1 Argon2id + HKDF contract;
   `UnlockCryptoService` opens the wrapped private key with the derived master
