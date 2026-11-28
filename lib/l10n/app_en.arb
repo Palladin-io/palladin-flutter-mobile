@@ -4650,5 +4650,254 @@
   "auditScopeVault": "Whole vault",
   "auditScopeEntry": "This entry",
   "auditDetailWho": "Who",
-  "auditDetailEvent": "Event"
+  "auditDetailEvent": "Event",
+  "auditEventOrgMemberInvited": "Member invited",
+  "auditEventOrgInvitationResent": "Invitation resent",
+  "auditEventOrgInvitationCancelled": "Invitation cancelled",
+  "auditEventOrgInvitationRoleChanged": "Invitation role changed",
+  "auditEventOrgMemberJoined": "Member joined",
+  "auditEventOrgMemberRemoved": "Member removed",
+  "auditEventOrgMemberRoleChanged": "Member role changed",
+  "auditEventAuditExportRequested": "Audit export requested",
+  "auditEventAgentSubmissionSubmitted": "Submission received",
+  "auditEventAgentSubmissionApproved": "Submission approved",
+  "auditEventAgentSubmissionDenied": "Submission denied",
+  "auditEventAgentSubmissionUsed": "Submission used",
+  "auditEventAgentSubmissionRewrapped": "Submission re-encrypted",
+  "auditEventAgentSubmissionRewrapSourceServed": "Submission source served",
+  "auditEventAgentSubmissionRestored": "Submission restored",
+  "auditEventAgentSubmissionPurged": "Submission purged",
+  "auditSentenceGrantRequested": "{agent} requested {resource}",
+  "@auditSentenceGrantRequested": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "resource": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantDenied": "{resource} → {agent}, denied by {actor}",
+  "@auditSentenceGrantDenied": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantRevoked": "{resource} → {agent}, revoked by {actor}",
+  "@auditSentenceGrantRevoked": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantConsumed": "{resource} → {agent}, used up",
+  "@auditSentenceGrantConsumed": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantSuperseded": "{resource} → {agent}, replaced by a newer grant",
+  "@auditSentenceGrantSuperseded": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAccessDenied": "{resource} denied to {actor}",
+  "@auditSentenceAccessDenied": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceInvitationSent": "Invitation sent by {actor}",
+  "@auditSentenceInvitationSent": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceInvitationResent": "Invitation resent by {actor}",
+  "@auditSentenceInvitationResent": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceInvitationCancelled": "Invitation cancelled by {actor}",
+  "@auditSentenceInvitationCancelled": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceInvitationRoleChanged": "Invitation role changed by {actor}",
+  "@auditSentenceInvitationRoleChanged": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMemberJoined": "{member} joined the organization",
+  "@auditSentenceMemberJoined": {
+    "placeholders": {
+      "member": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMemberRemoved": "{member} removed by {actor}",
+  "@auditSentenceMemberRemoved": {
+    "placeholders": {
+      "member": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMemberRoleChanged": "{member}: role changed by {actor}",
+  "@auditSentenceMemberRoleChanged": {
+    "placeholders": {
+      "member": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAuditExportRequested": "Audit log export requested by {actor}",
+  "@auditSentenceAuditExportRequested": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionSubmitted": "Submission from {agent}",
+  "@auditSentenceSubmissionSubmitted": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionApproved": "Submission from {agent} approved by {actor}",
+  "@auditSentenceSubmissionApproved": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionDenied": "Submission from {agent} denied by {actor}",
+  "@auditSentenceSubmissionDenied": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionUsed": "Submission from {agent} used",
+  "@auditSentenceSubmissionUsed": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionRewrapped": "Submission from {agent} re-encrypted by {actor}",
+  "@auditSentenceSubmissionRewrapped": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionRewrapSourceServed": "Submission from {agent}: source served for re-encryption",
+  "@auditSentenceSubmissionRewrapSourceServed": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionRestored": "Submission from {agent} restored by {actor}",
+  "@auditSentenceSubmissionRestored": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceSubmissionPurged": "Submission from {agent} purged",
+  "@auditSentenceSubmissionPurged": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditObjectMember": "A member",
+  "auditExportEntryCount": "{count, plural, =1{1 entry} other{{count} entries}}",
+  "@auditExportEntryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditExportFiltered": "Filtered export",
+  "auditExportFull": "Full export",
+  "auditDetailMember": "Member",
+  "auditDetailRole": "Role",
+  "auditDetailApiKey": "API key",
+  "auditDetailExport": "Export"
 }

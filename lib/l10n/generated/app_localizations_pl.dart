@@ -5352,4 +5352,202 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get auditDetailEvent => 'Zdarzenie';
+
+  @override
+  String get auditEventOrgMemberInvited => 'Zaproszenie wysłane';
+
+  @override
+  String get auditEventOrgInvitationResent => 'Zaproszenie ponowione';
+
+  @override
+  String get auditEventOrgInvitationCancelled => 'Zaproszenie anulowane';
+
+  @override
+  String get auditEventOrgInvitationRoleChanged =>
+      'Rola w zaproszeniu zmieniona';
+
+  @override
+  String get auditEventOrgMemberJoined => 'Nowy członek';
+
+  @override
+  String get auditEventOrgMemberRemoved => 'Członek usunięty';
+
+  @override
+  String get auditEventOrgMemberRoleChanged => 'Rola członka zmieniona';
+
+  @override
+  String get auditEventAuditExportRequested => 'Eksport dziennika zlecony';
+
+  @override
+  String get auditEventAgentSubmissionSubmitted => 'Zgłoszenie agenta';
+
+  @override
+  String get auditEventAgentSubmissionApproved => 'Zgłoszenie zatwierdzone';
+
+  @override
+  String get auditEventAgentSubmissionDenied => 'Zgłoszenie odrzucone';
+
+  @override
+  String get auditEventAgentSubmissionUsed => 'Zgłoszenie użyte';
+
+  @override
+  String get auditEventAgentSubmissionRewrapped => 'Zgłoszenie przeszyfrowane';
+
+  @override
+  String get auditEventAgentSubmissionRewrapSourceServed =>
+      'Źródło zgłoszenia przekazane';
+
+  @override
+  String get auditEventAgentSubmissionRestored => 'Zgłoszenie przywrócone';
+
+  @override
+  String get auditEventAgentSubmissionPurged => 'Zgłoszenie usunięte trwale';
+
+  @override
+  String auditSentenceGrantRequested(String agent, String resource) {
+    return '$agent prosi o $resource';
+  }
+
+  @override
+  String auditSentenceGrantDenied(String resource, String agent, String actor) {
+    return '$resource → $agent, odmowa: $actor';
+  }
+
+  @override
+  String auditSentenceGrantRevoked(
+    String resource,
+    String agent,
+    String actor,
+  ) {
+    return '$resource → $agent, odebrane przez $actor';
+  }
+
+  @override
+  String auditSentenceGrantConsumed(String resource, String agent) {
+    return '$resource → $agent, wykorzystane';
+  }
+
+  @override
+  String auditSentenceGrantSuperseded(String resource, String agent) {
+    return '$resource → $agent, zastąpione nowszym';
+  }
+
+  @override
+  String auditSentenceAccessDenied(String resource, String actor) {
+    return '$resource, odmowa dla $actor';
+  }
+
+  @override
+  String auditSentenceInvitationSent(String actor) {
+    return 'Zaproszenie wysłane przez $actor';
+  }
+
+  @override
+  String auditSentenceInvitationResent(String actor) {
+    return 'Zaproszenie ponowione przez $actor';
+  }
+
+  @override
+  String auditSentenceInvitationCancelled(String actor) {
+    return 'Zaproszenie anulowane przez $actor';
+  }
+
+  @override
+  String auditSentenceInvitationRoleChanged(String actor) {
+    return 'Rola w zaproszeniu zmieniona przez $actor';
+  }
+
+  @override
+  String auditSentenceMemberJoined(String member) {
+    return '$member dołącza do organizacji';
+  }
+
+  @override
+  String auditSentenceMemberRemoved(String member, String actor) {
+    return '$member: usunięcie z organizacji przez $actor';
+  }
+
+  @override
+  String auditSentenceMemberRoleChanged(String member, String actor) {
+    return '$member: rola zmieniona przez $actor';
+  }
+
+  @override
+  String auditSentenceAuditExportRequested(String actor) {
+    return 'Eksport dziennika zlecony przez $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionSubmitted(String agent) {
+    return 'Zgłoszenie agenta $agent';
+  }
+
+  @override
+  String auditSentenceSubmissionApproved(String agent, String actor) {
+    return 'Zgłoszenie agenta $agent zatwierdzone przez $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionDenied(String agent, String actor) {
+    return 'Zgłoszenie agenta $agent odrzucone przez $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionUsed(String agent) {
+    return 'Zgłoszenie agenta $agent użyte';
+  }
+
+  @override
+  String auditSentenceSubmissionRewrapped(String agent, String actor) {
+    return 'Zgłoszenie agenta $agent przeszyfrowane przez $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionRewrapSourceServed(String agent) {
+    return 'Zgłoszenie agenta $agent: źródło przekazane do przeszyfrowania';
+  }
+
+  @override
+  String auditSentenceSubmissionRestored(String agent, String actor) {
+    return 'Zgłoszenie agenta $agent przywrócone przez $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionPurged(String agent) {
+    return 'Zgłoszenie agenta $agent usunięte trwale';
+  }
+
+  @override
+  String get auditObjectMember => 'Członek';
+
+  @override
+  String auditExportEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wpisu',
+      many: '$count wpisów',
+      few: '$count wpisy',
+      one: '1 wpis',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auditExportFiltered => 'Eksport z filtrami';
+
+  @override
+  String get auditExportFull => 'Pełny eksport';
+
+  @override
+  String get auditDetailMember => 'Członek';
+
+  @override
+  String get auditDetailRole => 'Rola';
+
+  @override
+  String get auditDetailApiKey => 'Klucz API';
+
+  @override
+  String get auditDetailExport => 'Eksport';
 }

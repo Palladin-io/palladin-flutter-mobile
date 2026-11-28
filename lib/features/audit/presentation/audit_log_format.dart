@@ -30,6 +30,21 @@ String auditEventLabel(
     AuditEventType.agentBlocked => l10n.auditEventAgentBlocked,
     AuditEventType.agentReactivated => l10n.auditEventAgentReactivated,
     AuditEventType.agentDeleted => l10n.auditEventAgentDeleted,
+    AuditEventType.agentSubmissionSubmitted =>
+      l10n.auditEventAgentSubmissionSubmitted,
+    AuditEventType.agentSubmissionApproved =>
+      l10n.auditEventAgentSubmissionApproved,
+    AuditEventType.agentSubmissionDenied =>
+      l10n.auditEventAgentSubmissionDenied,
+    AuditEventType.agentSubmissionUsed => l10n.auditEventAgentSubmissionUsed,
+    AuditEventType.agentSubmissionRewrapped =>
+      l10n.auditEventAgentSubmissionRewrapped,
+    AuditEventType.agentSubmissionRewrapSourceServed =>
+      l10n.auditEventAgentSubmissionRewrapSourceServed,
+    AuditEventType.agentSubmissionRestored =>
+      l10n.auditEventAgentSubmissionRestored,
+    AuditEventType.agentSubmissionPurged =>
+      l10n.auditEventAgentSubmissionPurged,
     AuditEventType.vaultCreated => l10n.auditEventVaultCreated,
     AuditEventType.vaultUpdated => l10n.auditEventVaultUpdated,
     AuditEventType.vaultDeleted => l10n.auditEventVaultDeleted,
@@ -53,6 +68,16 @@ String auditEventLabel(
     AuditEventType.apikeyDeleted => l10n.auditEventApiKeyDeleted,
     AuditEventType.orgCreated => l10n.auditEventOrgCreated,
     AuditEventType.orgUpdated => l10n.auditEventOrgUpdated,
+    AuditEventType.orgMemberInvited => l10n.auditEventOrgMemberInvited,
+    AuditEventType.orgInvitationResent => l10n.auditEventOrgInvitationResent,
+    AuditEventType.orgInvitationCancelled =>
+      l10n.auditEventOrgInvitationCancelled,
+    AuditEventType.orgInvitationRoleChanged =>
+      l10n.auditEventOrgInvitationRoleChanged,
+    AuditEventType.orgMemberJoined => l10n.auditEventOrgMemberJoined,
+    AuditEventType.orgMemberRemoved => l10n.auditEventOrgMemberRemoved,
+    AuditEventType.orgMemberRoleChanged => l10n.auditEventOrgMemberRoleChanged,
+    AuditEventType.auditExportRequested => l10n.auditEventAuditExportRequested,
     AuditEventType.userSignedUp => l10n.auditEventUserSignedUp,
     AuditEventType.accountSetupCompleted =>
       l10n.auditEventAccountSetupCompleted,
@@ -79,7 +104,11 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.agentReactivated ||
     AuditEventType.apikeyActivated ||
     AuditEventType.accountSetupCompleted ||
-    AuditEventType.accountRecoveryCompleted => AppColors.positiveAccent,
+    AuditEventType.accountRecoveryCompleted ||
+    AuditEventType.orgMemberJoined ||
+    AuditEventType.agentSubmissionApproved ||
+    AuditEventType.agentSubmissionUsed ||
+    AuditEventType.agentSubmissionRestored => AppColors.positiveAccent,
     // Destructive / denied — red.
     AuditEventType.loginFailed ||
     AuditEventType.entryShareRevoked ||
@@ -92,9 +121,13 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.vaultDeleted ||
     AuditEventType.entryDeleted ||
     AuditEventType.apikeyRevoked ||
-    AuditEventType.apikeyDeleted => AppColors.brandRed,
+    AuditEventType.apikeyDeleted ||
+    AuditEventType.orgInvitationCancelled ||
+    AuditEventType.orgMemberRemoved ||
+    AuditEventType.agentSubmissionDenied => AppColors.brandRed,
     // Pending — peach. Only an outstanding access request is "pending".
-    AuditEventType.grantRequested => AppColors.vaultPeach,
+    AuditEventType.grantRequested ||
+    AuditEventType.agentSubmissionSubmitted => AppColors.vaultPeach,
     // Neutral lifecycle / creation — blue.
     AuditEventType.agentEnrolled ||
     AuditEventType.entryShareCreated ||
@@ -107,14 +140,85 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.apikeyCreated ||
     AuditEventType.orgCreated ||
     AuditEventType.orgUpdated ||
-    AuditEventType.userSignedUp => AppColors.vaultBlue,
+    AuditEventType.userSignedUp ||
+    AuditEventType.orgMemberInvited ||
+    AuditEventType.orgInvitationResent ||
+    AuditEventType.orgInvitationRoleChanged ||
+    AuditEventType.orgMemberRoleChanged ||
+    AuditEventType.agentSubmissionRewrapped ||
+    AuditEventType.agentSubmissionRewrapSourceServed => AppColors.vaultBlue,
     // Terminal / inert — grey.
     AuditEventType.grantConsumed ||
     AuditEventType.entryShareExpired ||
     AuditEventType.entryShareEnded ||
     AuditEventType.grantExpired ||
     AuditEventType.grantSuperseded ||
+    AuditEventType.auditExportRequested ||
+    AuditEventType.agentSubmissionPurged ||
     AuditEventType.unknown => AppColors.textTertiary,
+  };
+}
+
+/// Icon shown on the event chip of an audit row, next to its label.
+IconData auditEventIcon(AuditEventType eventType) {
+  return switch (eventType) {
+    AuditEventType.loginFailed => Icons.login,
+    AuditEventType.grantRequested => Icons.hourglass_empty,
+    AuditEventType.grantCreated ||
+    AuditEventType.grantApproved => Icons.verified_user_outlined,
+    AuditEventType.grantDenied ||
+    AuditEventType.agentBlocked ||
+    AuditEventType.agentSubmissionDenied => Icons.block,
+    AuditEventType.grantRevoked => Icons.remove_moderator_outlined,
+    AuditEventType.grantConsumed ||
+    AuditEventType.agentSubmissionUsed => Icons.done_all,
+    AuditEventType.grantExpired ||
+    AuditEventType.entryShareExpired => Icons.timer_off_outlined,
+    AuditEventType.grantSuperseded => Icons.swap_horiz,
+    AuditEventType.credentialAccessed => Icons.lock_open_outlined,
+    AuditEventType.credentialAccessDenied => Icons.lock_outline,
+    AuditEventType.vaultCreated => Icons.add_moderator_outlined,
+    AuditEventType.entryCreated => Icons.add_circle_outline,
+    AuditEventType.vaultUpdated ||
+    AuditEventType.entryUpdated ||
+    AuditEventType.orgUpdated => Icons.edit_outlined,
+    AuditEventType.vaultDeleted ||
+    AuditEventType.entryDeleted ||
+    AuditEventType.agentDeleted ||
+    AuditEventType.apikeyDeleted => Icons.delete_outline,
+    AuditEventType.vaultExported ||
+    AuditEventType.auditExportRequested => Icons.download_outlined,
+    AuditEventType.entryShareCreated => Icons.link,
+    AuditEventType.entryShareDelivered => Icons.send_outlined,
+    AuditEventType.entryShareConfirmed => Icons.visibility_outlined,
+    AuditEventType.entryShareProtectionChanged => Icons.shield_outlined,
+    AuditEventType.entryShareRevoked ||
+    AuditEventType.entryShareEnded ||
+    AuditEventType.entryShareSourceAccessRemoved => Icons.link_off,
+    AuditEventType.agentEnrolled => Icons.smart_toy_outlined,
+    AuditEventType.agentReactivated => Icons.restart_alt,
+    AuditEventType.agentSubmissionSubmitted => Icons.move_to_inbox_outlined,
+    AuditEventType.agentSubmissionApproved ||
+    AuditEventType.accountSetupCompleted => Icons.task_alt,
+    AuditEventType.agentSubmissionRewrapped => Icons.sync_lock,
+    AuditEventType.agentSubmissionRewrapSourceServed => Icons.outbox_outlined,
+    AuditEventType.agentSubmissionRestored ||
+    AuditEventType.accountRecoveryCompleted => Icons.restore,
+    AuditEventType.agentSubmissionPurged => Icons.delete_forever_outlined,
+    AuditEventType.apikeyCreated => Icons.vpn_key_outlined,
+    AuditEventType.apikeyActivated => Icons.check_circle_outline,
+    AuditEventType.apikeyRevoked => Icons.key_off_outlined,
+    AuditEventType.orgCreated => Icons.corporate_fare,
+    AuditEventType.userSignedUp => Icons.person_add_alt,
+    AuditEventType.orgMemberInvited => Icons.mail_outline,
+    AuditEventType.orgInvitationResent => Icons.forward_to_inbox_outlined,
+    AuditEventType.orgInvitationCancelled =>
+      Icons.cancel_schedule_send_outlined,
+    AuditEventType.orgInvitationRoleChanged ||
+    AuditEventType.orgMemberRoleChanged => Icons.manage_accounts_outlined,
+    AuditEventType.orgMemberJoined => Icons.group_add_outlined,
+    AuditEventType.orgMemberRemoved => Icons.person_remove_outlined,
+    AuditEventType.unknown => Icons.info_outline,
   };
 }
 
@@ -245,8 +349,7 @@ String _mark(String value) =>
 /// Composes a full "who did what to which object" sentence for an audit
 /// [entry], with actor / object / agent names marked for bold rendering.
 ///
-/// Returns `null` for the event types that keep the legacy label+actor
-/// rendering (grant.* / credential.* / unknown) — the row falls back to those.
+/// Returns `null` for unknown events — the row falls back to label + actor.
 /// Every name resolves to a human-readable value (server-denormalized
 /// `actorName` / `agentName` / `entryLabel`, or `metadata.name`/`keyName`),
 /// with a localized generic fallback ("a vault", …) — never an id or a
@@ -272,38 +375,58 @@ List<AuditSentenceSpan>? auditEventSentence(
   final item = obj(l10n.auditObjectEntryNamed, l10n.auditObjectEntry);
   final org = obj(l10n.auditObjectOrgNamed, l10n.auditObjectOrg);
   final apiKey = obj(l10n.auditObjectApiKeyNamed, l10n.auditObjectApiKey);
+  final resource = _mark(objName ?? l10n.auditObjectEntry);
+  final agent = agentName != null ? _mark(agentName) : l10n.auditActorAgent;
+  final memberName = entry.metadata['memberName']?.trim();
+  final member = memberName != null && memberName.isNotEmpty
+      ? _mark(memberName)
+      : l10n.auditObjectMember;
 
   final raw = switch (entry.eventType) {
     AuditEventType.credentialAccessed => l10n.auditSentenceAccessed(
-      _mark(objName ?? l10n.auditObjectEntry),
+      resource,
       actor,
     ),
-    AuditEventType.grantApproved => l10n.auditSentenceGrantApproved(
-      _mark(objName ?? l10n.auditObjectEntry),
-      agentName != null ? _mark(agentName) : l10n.auditActorAgent,
+    AuditEventType.credentialAccessDenied => l10n.auditSentenceAccessDenied(
+      resource,
       actor,
+    ),
+    AuditEventType.grantRequested => l10n.auditSentenceGrantRequested(
+      agent,
+      resource,
+    ),
+    AuditEventType.grantCreated || AuditEventType.grantApproved =>
+      l10n.auditSentenceGrantApproved(resource, agent, actor),
+    AuditEventType.grantDenied => l10n.auditSentenceGrantDenied(
+      resource,
+      agent,
+      actor,
+    ),
+    AuditEventType.grantRevoked => l10n.auditSentenceGrantRevoked(
+      resource,
+      agent,
+      actor,
+    ),
+    AuditEventType.grantConsumed => l10n.auditSentenceGrantConsumed(
+      resource,
+      agent,
     ),
     AuditEventType.grantExpired => l10n.auditSentenceGrantExpired(
-      _mark(objName ?? l10n.auditObjectEntry),
-      agentName != null ? _mark(agentName) : l10n.auditActorAgent,
+      resource,
+      agent,
+    ),
+    AuditEventType.grantSuperseded => l10n.auditSentenceGrantSuperseded(
+      resource,
+      agent,
     ),
     AuditEventType.loginFailed => l10n.auditSentenceLoginFailed,
     AuditEventType.vaultCreated => l10n.auditSentenceCreated(actor, vault),
     AuditEventType.vaultUpdated => l10n.auditSentenceUpdated(actor, vault),
     AuditEventType.vaultDeleted => l10n.auditSentenceDeleted(actor, vault),
     AuditEventType.vaultExported => l10n.auditSentenceExported(actor, vault),
-    AuditEventType.entryCreated => l10n.auditSentenceAccessed(
-      _mark(objName ?? l10n.auditObjectEntry),
-      actor,
-    ),
-    AuditEventType.entryUpdated => l10n.auditSentenceAccessed(
-      _mark(objName ?? l10n.auditObjectEntry),
-      actor,
-    ),
-    AuditEventType.entryDeleted => l10n.auditSentenceAccessed(
-      _mark(objName ?? l10n.auditObjectEntry),
-      actor,
-    ),
+    AuditEventType.entryCreated => l10n.auditSentenceCreated(actor, item),
+    AuditEventType.entryUpdated => l10n.auditSentenceUpdated(actor, item),
+    AuditEventType.entryDeleted => l10n.auditSentenceDeleted(actor, item),
     AuditEventType.entryShareCreated => l10n.auditSentenceEntryShareCreated(
       actor,
       item,
@@ -333,6 +456,45 @@ List<AuditSentenceSpan>? auditEventSentence(
       l10n.auditSentenceEntryShareSourceAccessRemoved(item),
     AuditEventType.orgCreated => l10n.auditSentenceCreated(actor, org),
     AuditEventType.orgUpdated => l10n.auditSentenceUpdated(actor, org),
+    AuditEventType.orgMemberInvited => l10n.auditSentenceInvitationSent(actor),
+    AuditEventType.orgInvitationResent => l10n.auditSentenceInvitationResent(
+      actor,
+    ),
+    AuditEventType.orgInvitationCancelled =>
+      l10n.auditSentenceInvitationCancelled(actor),
+    AuditEventType.orgInvitationRoleChanged =>
+      l10n.auditSentenceInvitationRoleChanged(actor),
+    AuditEventType.orgMemberJoined => l10n.auditSentenceMemberJoined(member),
+    AuditEventType.orgMemberRemoved => l10n.auditSentenceMemberRemoved(
+      member,
+      actor,
+    ),
+    AuditEventType.orgMemberRoleChanged => l10n.auditSentenceMemberRoleChanged(
+      member,
+      actor,
+    ),
+    AuditEventType.auditExportRequested =>
+      l10n.auditSentenceAuditExportRequested(actor),
+    AuditEventType.agentSubmissionSubmitted =>
+      l10n.auditSentenceSubmissionSubmitted(agent),
+    AuditEventType.agentSubmissionApproved =>
+      l10n.auditSentenceSubmissionApproved(agent, actor),
+    AuditEventType.agentSubmissionDenied => l10n.auditSentenceSubmissionDenied(
+      agent,
+      actor,
+    ),
+    AuditEventType.agentSubmissionUsed => l10n.auditSentenceSubmissionUsed(
+      agent,
+    ),
+    AuditEventType.agentSubmissionRewrapped =>
+      l10n.auditSentenceSubmissionRewrapped(agent, actor),
+    AuditEventType.agentSubmissionRewrapSourceServed =>
+      l10n.auditSentenceSubmissionRewrapSourceServed(agent),
+    AuditEventType.agentSubmissionRestored =>
+      l10n.auditSentenceSubmissionRestored(agent, actor),
+    AuditEventType.agentSubmissionPurged => l10n.auditSentenceSubmissionPurged(
+      agent,
+    ),
     AuditEventType.apikeyCreated => l10n.auditSentenceCreated(actor, apiKey),
     AuditEventType.apikeyActivated => l10n.auditSentenceActivated(
       actor,
@@ -346,9 +508,7 @@ List<AuditSentenceSpan>? auditEventSentence(
       agentObj,
     ),
     AuditEventType.agentDeleted => l10n.auditSentenceDeleted(actor, agentObj),
-    AuditEventType.agentEnrolled => l10n.auditSentenceAgentEnrolled(
-      agentName != null ? _mark(agentName) : l10n.auditActorAgent,
-    ),
+    AuditEventType.agentEnrolled => l10n.auditSentenceAgentEnrolled(agent),
     AuditEventType.userSignedUp => l10n.auditSentenceUserSignedUp(actor),
     AuditEventType.accountSetupCompleted =>
       l10n.auditSentenceAccountSetupCompleted(actor),
@@ -379,6 +539,7 @@ String _sentenceActor(
   if (entry.actorType == AuditActorType.externalRecipient) {
     return l10n.auditActorExternalRecipient;
   }
+  if (entry.actorType == AuditActorType.system) return l10n.auditActorSystem;
   final actorName = entry.actorName?.trim();
   // See [auditActorName]: local-only rows receive this value exclusively from
   // the unlocked, client-side member directory.

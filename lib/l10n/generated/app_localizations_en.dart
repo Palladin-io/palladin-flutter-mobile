@@ -5299,4 +5299,199 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditDetailEvent => 'Event';
+
+  @override
+  String get auditEventOrgMemberInvited => 'Member invited';
+
+  @override
+  String get auditEventOrgInvitationResent => 'Invitation resent';
+
+  @override
+  String get auditEventOrgInvitationCancelled => 'Invitation cancelled';
+
+  @override
+  String get auditEventOrgInvitationRoleChanged => 'Invitation role changed';
+
+  @override
+  String get auditEventOrgMemberJoined => 'Member joined';
+
+  @override
+  String get auditEventOrgMemberRemoved => 'Member removed';
+
+  @override
+  String get auditEventOrgMemberRoleChanged => 'Member role changed';
+
+  @override
+  String get auditEventAuditExportRequested => 'Audit export requested';
+
+  @override
+  String get auditEventAgentSubmissionSubmitted => 'Submission received';
+
+  @override
+  String get auditEventAgentSubmissionApproved => 'Submission approved';
+
+  @override
+  String get auditEventAgentSubmissionDenied => 'Submission denied';
+
+  @override
+  String get auditEventAgentSubmissionUsed => 'Submission used';
+
+  @override
+  String get auditEventAgentSubmissionRewrapped => 'Submission re-encrypted';
+
+  @override
+  String get auditEventAgentSubmissionRewrapSourceServed =>
+      'Submission source served';
+
+  @override
+  String get auditEventAgentSubmissionRestored => 'Submission restored';
+
+  @override
+  String get auditEventAgentSubmissionPurged => 'Submission purged';
+
+  @override
+  String auditSentenceGrantRequested(String agent, String resource) {
+    return '$agent requested $resource';
+  }
+
+  @override
+  String auditSentenceGrantDenied(String resource, String agent, String actor) {
+    return '$resource → $agent, denied by $actor';
+  }
+
+  @override
+  String auditSentenceGrantRevoked(
+    String resource,
+    String agent,
+    String actor,
+  ) {
+    return '$resource → $agent, revoked by $actor';
+  }
+
+  @override
+  String auditSentenceGrantConsumed(String resource, String agent) {
+    return '$resource → $agent, used up';
+  }
+
+  @override
+  String auditSentenceGrantSuperseded(String resource, String agent) {
+    return '$resource → $agent, replaced by a newer grant';
+  }
+
+  @override
+  String auditSentenceAccessDenied(String resource, String actor) {
+    return '$resource denied to $actor';
+  }
+
+  @override
+  String auditSentenceInvitationSent(String actor) {
+    return 'Invitation sent by $actor';
+  }
+
+  @override
+  String auditSentenceInvitationResent(String actor) {
+    return 'Invitation resent by $actor';
+  }
+
+  @override
+  String auditSentenceInvitationCancelled(String actor) {
+    return 'Invitation cancelled by $actor';
+  }
+
+  @override
+  String auditSentenceInvitationRoleChanged(String actor) {
+    return 'Invitation role changed by $actor';
+  }
+
+  @override
+  String auditSentenceMemberJoined(String member) {
+    return '$member joined the organization';
+  }
+
+  @override
+  String auditSentenceMemberRemoved(String member, String actor) {
+    return '$member removed by $actor';
+  }
+
+  @override
+  String auditSentenceMemberRoleChanged(String member, String actor) {
+    return '$member: role changed by $actor';
+  }
+
+  @override
+  String auditSentenceAuditExportRequested(String actor) {
+    return 'Audit log export requested by $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionSubmitted(String agent) {
+    return 'Submission from $agent';
+  }
+
+  @override
+  String auditSentenceSubmissionApproved(String agent, String actor) {
+    return 'Submission from $agent approved by $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionDenied(String agent, String actor) {
+    return 'Submission from $agent denied by $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionUsed(String agent) {
+    return 'Submission from $agent used';
+  }
+
+  @override
+  String auditSentenceSubmissionRewrapped(String agent, String actor) {
+    return 'Submission from $agent re-encrypted by $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionRewrapSourceServed(String agent) {
+    return 'Submission from $agent: source served for re-encryption';
+  }
+
+  @override
+  String auditSentenceSubmissionRestored(String agent, String actor) {
+    return 'Submission from $agent restored by $actor';
+  }
+
+  @override
+  String auditSentenceSubmissionPurged(String agent) {
+    return 'Submission from $agent purged';
+  }
+
+  @override
+  String get auditObjectMember => 'A member';
+
+  @override
+  String auditExportEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get auditExportFiltered => 'Filtered export';
+
+  @override
+  String get auditExportFull => 'Full export';
+
+  @override
+  String get auditDetailMember => 'Member';
+
+  @override
+  String get auditDetailRole => 'Role';
+
+  @override
+  String get auditDetailApiKey => 'API key';
+
+  @override
+  String get auditDetailExport => 'Export';
 }

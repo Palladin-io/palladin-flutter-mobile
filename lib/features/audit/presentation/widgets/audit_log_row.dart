@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../core/widgets/sheet_surface.dart';
+import '../../../api_keys/presentation/widgets/api_key_format.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -18,8 +19,9 @@ import '../audit_log_format.dart';
 import '../pages/global_audit_log_page.dart';
 
 /// A single audit log row: the full event sentence (up to two lines), then one
-/// line of chips that collapses into "+N", and the time. Access chips (event,
-/// method) carry a semantic accent; context chips stay neutral. The Reason chip
+/// line of chips that collapses into "+N", and the time. Every chip has an
+/// icon; the event, agent, user and entry chips carry an accent, the rest stay
+/// neutral. The Reason chip
 /// expands the agent's reason in place; tapping the row opens the details
 /// sheet. All values are metadata only — never secrets.
 class AuditLogRow extends StatefulWidget {
@@ -139,14 +141,21 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final brightness = Theme.of(context).brightness;
     final entry = widget.entry;
     final muted = AppColors.onSurfaceMuted(brightness);
+    final user = AppColors.premium(brightness);
     final method = entry.metadata['method'];
     final methodLabel = auditMethodLabel(l10n, method);
     final agentLabel = entry.agentName ?? widget.agentNames[entry.agentId];
+    final actor = auditActorName(l10n, entry, widget.agentNames);
     final hasReason = entry.agentReason?.isNotEmpty == true;
+    final memberName = entry.metadata['memberName'];
+    final role = _roleValue(entry);
+    final keyName = _apiKeyName(entry);
+    final export = _exportLabel(l10n, entry);
     return [
       _AuditChip(
         auditEventLabel(l10n, entry.eventType, entry.rawEventType),
         auditEventColor(entry.eventType),
+        icon: auditEventIcon(entry.eventType),
       ),
       if (hasReason)
         _AuditChip(
@@ -155,16 +164,90 @@ class _AuditLogRowState extends State<AuditLogRow> {
           icon: _reasonOpen ? Icons.expand_less : Icons.chat_bubble_outline,
           onTap: () => setState(() => _reasonOpen = !_reasonOpen),
         ),
-      // Who and what carry an accent; how (method, vault) stays neutral.
-      if (agentLabel?.isNotEmpty == true)
-        _AuditChip(agentLabel!, AppColors.vaultViolet),
+      ...switch (entry.actorType) {
+        AuditActorType.agent => [
+          _AuditChip(actor, AppColors.vaultViolet, icon: _agentIcon),
+        ],
+        AuditActorType.user => [_AuditChip(actor, user, icon: _userIcon)],
+        AuditActorType.system => [
+          _AuditChip(actor, muted, icon: Icons.settings_outlined),
+        ],
+        AuditActorType.externalRecipient => [
+          _AuditChip(actor, muted, icon: Icons.link),
+        ],
+        AuditActorType.unknown => const <_AuditChip>[],
+      },
+      if (agentLabel?.isNotEmpty == true &&
+          entry.actorType != AuditActorType.agent)
+        _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
+      if (memberName?.isNotEmpty == true && memberName != actor)
+        _AuditChip(memberName!, user, icon: _userIcon),
       if (entry.entryLabel?.isNotEmpty == true)
-        _AuditChip(entry.entryLabel!, AppColors.vaultBlue),
+        _AuditChip(
+          entry.entryLabel!,
+          AppColors.vaultBlue,
+          icon: Icons.key_outlined,
+        ),
+      if (entry.entryCurrentLogin?.isNotEmpty == true)
+        _AuditChip(
+          entry.entryCurrentLogin!,
+          muted,
+          icon: Icons.alternate_email,
+        ),
+      if (entry.resolvedVaultName?.isNotEmpty == true)
+        _AuditChip(
+          entry.resolvedVaultName!,
+          muted,
+          icon: Icons.shield_outlined,
+        ),
+      if (entry.metadata['grantType']?.toLowerCase() == 'full')
+        _AuditChip(l10n.auditScopeVault, muted, icon: Icons.layers_outlined),
       if (methodLabel != null)
         _AuditChip(methodLabel, muted, icon: auditMethodIcon(method)),
-      if (entry.resolvedVaultName?.isNotEmpty == true)
-        _AuditChip(entry.resolvedVaultName!, muted),
+      if (keyName != null)
+        _AuditChip(keyName, muted, icon: Icons.vpn_key_outlined),
+      if (role != null)
+        _AuditChip(role, muted, icon: Icons.manage_accounts_outlined),
+      if (export != null)
+        _AuditChip(export, muted, icon: Icons.download_outlined),
     ];
+  }
+
+  static const _agentIcon = Icons.smart_toy_outlined;
+  static const _userIcon = Icons.person_outline;
+
+  String? _apiKeyName(AuditLogEntry entry) {
+    if (entry.eventType.group != AuditEventGroup.apiKeys) return null;
+    final name = entry.metadata['keyName']?.trim();
+    return name == null || name.isEmpty ? null : name;
+  }
+
+  /// The role an invitation or membership change is about; a change shows
+  /// the previous role first.
+  String? _roleValue(AuditLogEntry entry) {
+    final role = (entry.metadata['newRoles'] ?? entry.metadata['role'])?.trim();
+    if (role == null || role.isEmpty) return null;
+    final previous =
+        (entry.metadata['oldRoles'] ?? entry.metadata['previousRole'])?.trim();
+    return previous == null || previous.isEmpty || previous == role
+        ? role
+        : '$previous → $role';
+  }
+
+  String? _exportLabel(AppLocalizations l10n, AuditLogEntry entry) {
+    return switch (entry.eventType) {
+      AuditEventType.vaultExported => switch (int.tryParse(
+        entry.metadata['entryCount'] ?? '',
+      )) {
+        final count? => l10n.auditExportEntryCount(count),
+        null => null,
+      },
+      AuditEventType.auditExportRequested =>
+        entry.metadata['filtersUsed']?.toLowerCase() == 'true'
+            ? l10n.auditExportFiltered
+            : l10n.auditExportFull,
+      _ => null,
+    };
   }
 
   Widget _chipRow(BuildContext context, List<_AuditChip> chips) {
@@ -356,6 +439,11 @@ class _AuditLogRowState extends State<AuditLogRow> {
           agentLabel!,
           onTap: then(() => this.context.push('/agents/${entry.agentId}')),
         ),
+      if (entry.metadata['memberName'] case final member?
+          when member.isNotEmpty)
+        _DetailField(l10n.auditDetailMember, member),
+      if (_roleValue(entry) case final role?)
+        _DetailField(l10n.auditDetailRole, role),
       if (entry.entryLabel?.isNotEmpty == true)
         _DetailField(
           l10n.auditDetailEntry,
@@ -376,6 +464,17 @@ class _AuditLogRowState extends State<AuditLogRow> {
         ),
       if (method != null) _DetailField(l10n.auditDetailMethod, method),
       if (scope != null) _DetailField(l10n.auditDetailScope, scope),
+      if (_apiKeyName(entry) case final keyName?)
+        _DetailField(
+          l10n.auditDetailApiKey,
+          switch (entry.metadata['keySuffix']) {
+            final suffix? when suffix.isNotEmpty =>
+              '$keyName · ${maskedApiKey(suffix)}',
+            _ => keyName,
+          },
+        ),
+      if (_exportLabel(l10n, entry) case final export?)
+        _DetailField(l10n.auditDetailExport, export),
       if (entry.metadata['shareId'] case final shareId?)
         _DetailField(
           l10n.auditDetailSharing,

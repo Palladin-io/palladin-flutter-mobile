@@ -63,6 +63,11 @@ and chips share one content column with separators only between rows.
 The metadata row anchors relative time at the trailing edge, measures shared
 StatusBadge typography with the current text scale, and displays the ordered
 chips that fit. +N expands only the remaining chips; exact date stays in a tooltip.
+Chip order: event (taxonomy colour + event icon), Reason, actor, involved agent,
+member, Entry, login, Vault, whole-vault scope, method, then API key / role /
+export. Every chip has an icon; only agent (vaultViolet), user (premium) and
+Entry (vaultBlue) are accented. System events that carry an agentId keep
+System as the actor and show the agent as a separate chip.
 
 Resource actions put the author last; grant approval names Entry → Agent before
 the approver. Rows show one line, and tapping opens SheetSurface with the full
