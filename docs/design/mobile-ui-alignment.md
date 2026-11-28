@@ -44,7 +44,8 @@ superseded decisions; never implement an old variant from that history.
   version/wordmark footer has a fine top separator and navigation gradient.
   Back from a settings destination restores its originating menu.
 - Bottom navigation retains neutral grain in both themes over its existing
-  background, with the dark gradient and shield glow unchanged. Use the shared
+  background, with the dark build-18 gradient and shield glow unchanged. Dark
+  grain uses 2% opacity to retain that darker appearance; light grain stays at 4%. Use the shared
   optimized BrandGrainOverlay; no additional offscreen composition layer.
 - The bottom shield protrudes above the unchanged navigation height. Canvas
   continues behind it without a horizontal background strip. FAB placement is

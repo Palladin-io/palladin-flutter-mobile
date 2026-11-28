@@ -74,7 +74,8 @@ so a return-tab refresh cannot absorb a required post-mutation refresh.
 but keep the softer light palette. `AuthBrandBackground` selects the more
 defined web-login gray ramp and white bloom for entry screens. Dark stays unchanged.
 `BrandGrainOverlay` adds static neutral texture behind bottom navigation in both
-themes, over the existing dark gradient or opaque light surface. The settings
+themes, over the existing dark gradient or opaque light surface. Dark grain is
+limited to 2% opacity; light remains at 4%, retaining the darker build-18 base. The settings
 drawer uses the opaque application surface and canvas grain;
 the texture is decorative, isolated in a repaint boundary, and never covers
 labels or changes hit targets. Primary CTA glow is shared by the full-width
