@@ -5313,4 +5313,21 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get teamInvitedByLabel => 'Zaprosił';
+
+  @override
+  String get agentKeyProtectionLabel => 'Ochrona klucza';
+
+  @override
+  String get agentKeyProtectionHardened => 'Wzmocniona';
+
+  @override
+  String get agentKeyProtectionConvenience => 'Podstawowa';
+
+  @override
+  String get agentKeyProtectionHardenedHint =>
+      'System, na którym działa Agent, ma bezpieczny magazyn kluczy, np. pęk kluczy macOS albo osobne konto systemowe na Linuksie, więc inne programy nie mogą odczytać klucza Agenta. Poziom zależy od możliwości tego systemu.';
+
+  @override
+  String get agentKeyProtectionConvenienceHint =>
+      'System, na którym działa Agent, np. sandbox hostowanego AI, nie ma bezpiecznego magazynu kluczy, więc klucz Agenta mogą odczytać inne programy w tym środowisku. Poziom zależy od możliwości tego systemu.';
 }

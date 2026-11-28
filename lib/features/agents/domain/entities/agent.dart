@@ -6,6 +6,8 @@
 /// they can access vaults.
 library;
 
+import 'agent_key_protection.dart';
+
 /// Lifecycle status of an agent.
 ///
 /// Mirrors the backend's integer `status` field — `1` / `2` / `3`.
@@ -68,6 +70,7 @@ class Agent {
     this.lastAccessAt,
     this.lastIp,
     this.lastHostname,
+    this.keyProtection,
   });
 
   /// Stable, server-issued identifier.
@@ -140,6 +143,9 @@ class Agent {
   /// Last known hostname the agent connected from, or `null` when not
   /// reported by the agent. Public metadata — safe to display.
   final String? lastHostname;
+
+  /// Key protection declared at pairing, or `null` when not reported.
+  final AgentKeyProtection? keyProtection;
 
   bool get isPending => status == AgentStatus.pending;
 

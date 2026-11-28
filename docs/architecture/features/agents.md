@@ -25,3 +25,5 @@ so loss of manage permission or deactivation disables editing immediately.
 AgentsCubit.updateAgent returns the operation outcome; a transient error being
 acknowledged by the underlying page cannot turn a failed save into success.
 Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
+
+- Agent details show `keyProtection` (Hardened/Convenience) declared at pairing via `AgentKeyProtectionHint`; a tap explains the level and that it depends on the Agent's system. Unknown values are ignored.

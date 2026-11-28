@@ -1,3 +1,4 @@
+import '../../../agents/presentation/widgets/agent_key_protection_row.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -222,6 +223,12 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
                       entryLabel: review?.entryLabel,
                       agentName: review?.agentName,
                     ),
+                    if (grant.agentKeyProtection case final protection?) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      _KeyProtection(
+                        text: agentKeyProtectionText(l10n, protection),
+                      ),
+                    ],
                     if (state.status == GrantApprovalStatus.reviewing) ...[
                       const SizedBox(height: AppSpacing.lg),
                       const Center(child: CircularProgressIndicator()),
@@ -292,6 +299,35 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
 
 /// "Grant {agent} access to {entry} in {vault}." with the names emphasised,
 /// mirroring the web approve dialog's subtitle.
+class _KeyProtection extends StatelessWidget {
+  const _KeyProtection({required this.text});
+
+  final ({String label, String value, String hint}) text;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return AgentKeyProtectionHint(
+      hint: text.hint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            text.label,
+            style: TextStyle(
+              color: AppColors.onSurfaceSubtle(brightness),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.innerGap),
+          Text(text.value),
+        ],
+      ),
+    );
+  }
+}
+
 class _Subtitle extends StatelessWidget {
   const _Subtitle({required this.grant, this.entryLabel, this.agentName});
 

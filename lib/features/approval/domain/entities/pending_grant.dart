@@ -1,3 +1,4 @@
+import '../../../agents/domain/entities/agent_key_protection.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import 'encrypted_reason.dart';
 
@@ -24,6 +25,7 @@ class PendingGrant {
     this.recipientAgentKeyVersion,
     this.requestedMethods = const [],
     this.isAgentRegistered = true,
+    this.agentKeyProtection,
   });
 
   final String grantId;
@@ -41,6 +43,9 @@ class PendingGrant {
   final String? vaultName;
   final String? agentName;
   final String? entryLabel;
+
+  /// Requesting Agent's declared key protection; informational only.
+  final AgentKeyProtection? agentKeyProtection;
 
   /// Ciphertext-only while listed/locked. Decrypted only in an ephemeral
   /// approval review after explicit unlock.

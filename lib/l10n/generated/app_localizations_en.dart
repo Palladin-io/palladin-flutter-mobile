@@ -5260,4 +5260,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamInvitedByLabel => 'Invited by';
+
+  @override
+  String get agentKeyProtectionLabel => 'Key protection';
+
+  @override
+  String get agentKeyProtectionHardened => 'Hardened';
+
+  @override
+  String get agentKeyProtectionConvenience => 'Convenience';
+
+  @override
+  String get agentKeyProtectionHardenedHint =>
+      'The system the Agent runs on offers secure key storage, for example the macOS Keychain or a dedicated Linux account, so other programs cannot read the Agent\'s key. The level depends on what that system supports.';
+
+  @override
+  String get agentKeyProtectionConvenienceHint =>
+      'The system the Agent runs on, for example a hosted AI sandbox, has no secure key storage, so other programs there can read the Agent\'s key. The level depends on what that system supports.';
 }

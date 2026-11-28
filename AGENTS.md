@@ -279,6 +279,7 @@ These belong conceptually to `core` but currently sit in a feature folder. Reuse
 | `AgentStatusBadge` | `lib/features/agents/presentation/widgets/agent_status_badge.dart` | Outlined status badge (pending/active/deactivated), composed from `StatusBadge`. Used by `AgentCard` and the Agent detail header |
 | `ApiKeyStatusBadge` | `lib/features/api_keys/presentation/widgets/api_key_status_badge.dart` | Outlined status badge (active/revoked), composed from `StatusBadge` |
 | `AgentCard` | `lib/features/agents/presentation/widgets/agent_card.dart` | Tappable agent identity/type/status row; lifecycle dates belong in Details |
+| `AgentKeyProtectionHint` + `agentKeyProtectionText` | `lib/features/agents/presentation/widgets/agent_key_protection_row.dart` | Localized key-protection tier (Hardened/Convenience) and tap-to-explain Tooltip. Used by Agent details and the approval sheet; informational only, never a grant restriction |
 | `GrantDetailRow` | `lib/features/grants/presentation/widgets/org_grant_card.dart` (exported) | Fixed 76px label column + value text row. Used by `OrgGrantCard`, `NotificationCard` |
 
 ### Widgets to extract (missing shared widgets)

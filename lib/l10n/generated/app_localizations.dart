@@ -9281,6 +9281,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invited by'**
   String get teamInvitedByLabel;
+
+  /// Agent key protection tier shown in Agent details and approval requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Key protection'**
+  String get agentKeyProtectionLabel;
+
+  /// Agent key protection tier shown in Agent details and approval requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardened'**
+  String get agentKeyProtectionHardened;
+
+  /// Agent key protection tier shown in Agent details and approval requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Convenience'**
+  String get agentKeyProtectionConvenience;
+
+  /// Agent key protection tier shown in Agent details and approval requests.
+  ///
+  /// In en, this message translates to:
+  /// **'The system the Agent runs on offers secure key storage, for example the macOS Keychain or a dedicated Linux account, so other programs cannot read the Agent\'s key. The level depends on what that system supports.'**
+  String get agentKeyProtectionHardenedHint;
+
+  /// Agent key protection tier shown in Agent details and approval requests.
+  ///
+  /// In en, this message translates to:
+  /// **'The system the Agent runs on, for example a hosted AI sandbox, has no secure key storage, so other programs there can read the Agent\'s key. The level depends on what that system supports.'**
+  String get agentKeyProtectionConvenienceHint;
 }
 
 class _AppLocalizationsDelegate
