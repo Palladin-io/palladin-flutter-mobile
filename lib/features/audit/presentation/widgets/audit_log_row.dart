@@ -326,7 +326,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
     // Each follow-up closes the sheet first so it never stacks over the
     // destination screen.
     VoidCallback? then(void Function() open) => () {
-      Navigator.of(context).pop();
+      Navigator.of(context, rootNavigator: true).pop();
       open();
     };
     final fields = <_DetailField>[
@@ -392,6 +392,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final reason = entry.agentReason;
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: AppColors.transparent,
       builder: (sheetContext) => SizedBox(
