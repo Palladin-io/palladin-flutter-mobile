@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'autofill_username_previews.dart';
 import '../../../core/widgets/warning_zone.dart';
+import '../../../core/widgets/app_record_list.dart';
 import '../../../core/widgets/fab_registrar.dart';
 import '../../shell/presentation/pages/app_shell.dart';
 import '../../vault/presentation/widgets/entries_list_view.dart';
@@ -476,15 +477,14 @@ class _AutoFillRequestPageState extends State<AutoFillRequestPage> {
               AppSpacing.screenH,
               0,
               AppSpacing.screenH,
-              AppSpacing.listBottom,
+              AppSpacing.section,
             ),
-            sliver: SliverList.separated(
+            sliver: AppRecordList(
               itemCount: rows.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: AppSpacing.cardGap),
               itemBuilder: (_, index) {
                 final (candidate, host) = rows[index];
                 return EntryListCard.selection(
+                  compact: true,
                   key: ValueKey((
                     candidate.vaultId,
                     candidate.entryId,

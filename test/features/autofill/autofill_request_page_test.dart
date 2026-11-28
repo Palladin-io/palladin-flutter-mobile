@@ -3,6 +3,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/member_index_entr
 
 import 'package:flutter/material.dart';
 import 'package:mobile_palladin/core/widgets/skeleton_box.dart';
+import 'package:mobile_palladin/core/widgets/app_record_list.dart';
 import 'package:mobile_palladin/core/widgets/warning_zone.dart';
 import 'package:mobile_palladin/core/widgets/sheet_action_buttons.dart';
 import 'package:mobile_palladin/core/widgets/app_empty_state.dart';
@@ -219,8 +220,15 @@ void main() {
                 ? syntheticAutoFillReveal()
                 : reveal,
           );
+          if (invalidation == null) {
+            await tester.binding.setSurfaceSize(const Size(390, 844));
+            addTearDown(() => tester.binding.setSurfaceSize(null));
+          }
           await tester.pumpWidget(
             MaterialApp(
+              theme: ThemeData(
+                brightness: locale == 'pl' ? Brightness.light : Brightness.dark,
+              ),
               locale: Locale(locale),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -357,6 +365,11 @@ void main() {
             )!.vaultTabEntries,
           );
           expect(find.byType(EntryListCard), findsOneWidget);
+          expect(find.byType(AppRecordList), findsOneWidget);
+          expect(
+            tester.widget<EntryListCard>(find.byType(EntryListCard)).compact,
+            isTrue,
+          );
           final search = tester.widget<AppSearchField>(
             find.byType(AppSearchField),
           );

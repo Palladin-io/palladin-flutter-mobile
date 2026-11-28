@@ -170,6 +170,20 @@ class EntryListCard extends StatelessWidget {
                                   fontSize: 12,
                                 ),
                               ),
+                            if (selectionOnly &&
+                                entry.urlDomain != null &&
+                                !_labelRepeatsDomain(entry.urlDomain!)) ...[
+                              const SizedBox(height: AppSpacing.xxs),
+                              Text(
+                                entry.urlDomain!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.onSurfaceSubtle(brightness),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
