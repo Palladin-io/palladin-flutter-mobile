@@ -65,12 +65,14 @@ StatusBadge typography with the current text scale, and displays the ordered
 chips that fit. +N expands only the remaining chips; exact date stays in a tooltip.
 Chip order: event (taxonomy colour + event icon), Reason, actor, Entry, login,
 involved agent, member, Vault, whole-vault scope, method, then API key / role /
-export. The reason opens as a vaultBlue ActionZone ("Information | Access
-reason"), also used in the details sheet; details add login, IP address and
-host when present. Sentences use the web panel wording with every name bold;
-full grants name the whole vault. Every chip has an icon; only agent (vaultViolet), user (premium) and
-Entry (vaultBlue) are accented. System events that carry an agentId keep
-System as the actor and show the agent as a separate chip.
+export. Every chip has an icon; only agent (vaultViolet) and Entry (vaultBlue)
+are accented, user and member chips stay neutral. The reason opens as a
+neutral ActionZone ("Details | Access reason"), reused in the details sheet,
+which sizes to its content up to 85% of the screen; details add login, IP
+address and host when present. Sentences use the web panel wording with every
+name bold; full grants name the whole vault and failed sign-ins name the
+target account (local name, else shortened targetUserId). System events that
+carry an agentId keep System as the actor and show the agent as a separate chip.
 
 Resource actions put the author last; grant approval names Entry → Agent before
 the approver. Rows show one line, and tapping opens SheetSurface with the full
