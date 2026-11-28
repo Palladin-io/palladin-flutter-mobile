@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -65,6 +67,80 @@ void main() {
     when(() => reader.validateAutoFillPublication(any())).thenReturn(null);
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  for (final change in [
+    'committed',
+    'pending',
+    'replacement',
+    'authority',
+    'lock',
+    'revoke',
+    'metadata',
+  ]) {
+    test('publication waiting for sync handles $change source', () async {
+      var epoch = 1;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'invalidateSource' ||
+            call.method == 'revokeSourceSession') {
+          return ++epoch;
+        }
+        return epoch;
+      });
+      final reading = Completer<void>();
+      final committed = Completer<void>();
+      when(
+        () => reader.readAutoFillMetadata(
+          vaultIds: any(named: 'vaultIds'),
+          authority: claims,
+        ),
+      ).thenAnswer((_) async {
+        reading.complete();
+        await committed.future;
+        return metadata;
+      });
+      final publication = service.synchronizePrepared(
+        privateKey: Uint8List(32),
+        vaultIds: const [],
+      );
+      final result = expectLater(
+        publication,
+        change == 'committed'
+            ? completes
+            : change == 'metadata'
+            ? throwsA(isA<LocalMemberEntryReadInvalidatedException>())
+            : throwsStateError,
+      );
+      await reading.future;
+      final mutation = await access.invalidate();
+      if (change != 'pending') access.complete(mutation);
+      if (change == 'replacement') {
+        await access.begin(
+          authority: claims,
+          profileBinding: 'b' * 64,
+          accountUnlock: const {},
+        );
+      }
+      if (change == 'authority') authorityRevision++;
+      if (change == 'lock') await access.endSession();
+      if (change == 'revoke') await access.revokeAccess();
+      if (change == 'metadata') {
+        when(
+          () => reader.validateAutoFillPublication(any()),
+        ).thenThrow(const LocalMemberEntryReadInvalidatedException());
+      }
+      committed.complete();
+      await result;
+      expect(
+        calls.where((call) => call == 'activateSource').length,
+        change == 'committed' ? 1 : 0,
+      );
+      expect(
+        service.preparedVaultIds(),
+        change == 'committed' ? isEmpty : isNull,
+      );
+    });
+  }
 
   test(
     'prepared source activates metadata without credential publication',

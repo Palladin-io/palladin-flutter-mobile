@@ -83,6 +83,13 @@ activates reconciled metadata without opening credential bodies. Local writes an
 remote invalidations deny before changing the source; only authoritative completed
 repair can release its own owners. Overlapping or uncertain work stays denied.
 
+Publication captures the session before reading metadata, then obtains the source
+ticket after the metadata reader has waited for in-flight ciphertext commits.
+Using the pre-read epoch rejects a successful concurrent sync as stale. The
+settled ticket does not transfer authority: the original session, independent
+claims, current metadata/leases and every pending mutation owner are rechecked
+before native activation. A later mutation still invalidates that ticket.
+
 Provider authentication and source epochs are separate. A routine ciphertext update
 invalidates a selected plaintext result, but does not erase the original request's
 one-operation authentication. Final handoff checks the captured selected epoch,
