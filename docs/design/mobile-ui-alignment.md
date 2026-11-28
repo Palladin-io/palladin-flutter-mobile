@@ -53,9 +53,16 @@ superseded decisions; never implement an old variant from that history.
 ## Preview setup and historical implementation notes
 
 
-Implementation: `feat/mobile-approved-design` starts at origin/main `fa55af27`.
-The accepted prototype remains the visual reference; implementation preserves
-newer AutoFill and audit attribution behavior. Not published or merged.
+The approved design shipped in PR #169, squash commit `6cd5fbd0`.
+The preview uses the same production components while preserving current AutoFill
+and audit attribution behavior. The original experiment snapshot is archived at
+`archive/mobile-design-approved-reference` (`552ec02c`); it is historical evidence,
+not a branch to merge or an alternative UI specification.
+
+After running `./design/mobile/serve.sh 5461`, open `/startup-compare.html` for
+light/dark startup side by side. `/?screen=startup&theme=light` (or `dark`)
+freezes the real startup cover; omit `screen` for the interactive application.
+`screen=login` and `screen=unlock` preview authentication with synthetic data.
 
 ## Architecture
 

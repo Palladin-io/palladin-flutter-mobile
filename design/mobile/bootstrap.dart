@@ -104,7 +104,9 @@ AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
 class PreviewAuth extends Bloc<AuthEvent, AuthState> implements AuthBloc {
   PreviewAuth()
     : super(
-        Uri.base.queryParameters['screen'] == 'login'
+        Uri.base.queryParameters['screen'] == 'startup'
+            ? const AuthInitial()
+            : Uri.base.queryParameters['screen'] == 'login'
             ? const AuthUnauthenticated()
             : demoSession(
                 locked: Uri.base.queryParameters['screen'] == 'unlock',

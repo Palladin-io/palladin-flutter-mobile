@@ -39,3 +39,16 @@ PR #169 published; CI passed on 41f3681a. Codex round 1 found two valid in-scope
 
 Ruling: retained compact resource-by-actor audit headlines because owner explicitly approved them; event chips preserve event identity. No backend or cryptographic contract changes.
 Ruling: local validation uses PALLADIN_LIBSODIUM_PATH on macOS; initial missing-library failures were environment setup, not waived test failures.
+
+## Closure — 2026-11-28
+
+PR #169 merged as `6cd5fbd0` after clean Codex review and passing CI on
+`0b84ba6c`. Both lifecycle threads were answered and resolved. Startup/privacy
+cover and the iPhone drawer footer use the shared authentication/header surfaces.
+The iPhone 17 simulator was verified in both themes. No store release was part
+of this design task. Earlier checkpoint statements describe intermediate states.
+
+Original prototype refinements and auth experiments are committed at `552ec02c`
+on `archive/mobile-design-approved-reference`; production equivalents are already
+on main. The final startup comparison uses current components, not archived
+patch-based variants.
