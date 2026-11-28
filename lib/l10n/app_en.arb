@@ -4396,7 +4396,6 @@
   "auditDetailRole": "Role",
   "auditDetailApiKey": "API key",
   "auditDetailExport": "Export",
-  "commonInformation": "Information",
   "auditDetailIpAddress": "IP address",
   "auditDetailHost": "Host",
   "auditDetailLogin": "Login",
@@ -4829,7 +4828,7 @@
       }
     }
   },
-  "auditSentenceLoginFailed": "Failed login attempt",
+  "auditSentenceLoginFailed": "Failed sign-in to {object}'s account",
   "auditSentenceVaultExported": "{actor} exported vault {object}",
   "@auditSentenceVaultExported": {
     "placeholders": {
@@ -5038,5 +5037,15 @@
       }
     }
   },
-  "auditObjectUnnamed": "(unnamed)"
+  "auditObjectUnnamed": "(unnamed)",
+  "auditDetailsZone": "Details",
+  "auditDetailAccount": "Account",
+  "@auditSentenceLoginFailed": {
+    "placeholders": {
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceLoginFailedUnknownTarget": "Failed sign-in attempt"
 }

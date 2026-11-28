@@ -12,6 +12,7 @@ class ActionZone extends StatelessWidget {
     this.child,
     this.trailing,
     this.heading,
+    this.headingColor,
     this.borderColor,
     this.titleFontSize = 13,
     this.padding = const EdgeInsets.all(AppSpacing.cardPadding),
@@ -22,6 +23,9 @@ class ActionZone extends StatelessWidget {
   final double titleFontSize;
   final String title;
   final String? heading;
+
+  /// Heading text colour; defaults to onSurface.
+  final Color? headingColor;
   final Color semanticColor;
   final Widget? child;
   final Widget? trailing;
@@ -60,7 +64,8 @@ class ActionZone extends StatelessWidget {
                         TextSpan(
                           text: heading,
                           style: TextStyle(
-                            color: AppColors.onSurface(brightness),
+                            color:
+                                headingColor ?? AppColors.onSurface(brightness),
                           ),
                         ),
                       ],

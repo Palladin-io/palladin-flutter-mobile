@@ -457,8 +457,21 @@ class ActivityPreviewStore
       AuditEventType.loginFailed,
       vaultId: null,
       agentId: null,
-      actorType: AuditActorType.unknown,
+      actorType: AuditActorType.system,
+      objectName: 'Alex Morgan',
       occurredAt: at(),
+      metadata: const {'targetUserId': 'demo-user', 'factor': 'password'},
+    );
+    _log(
+      AuditEventType.loginFailed,
+      vaultId: null,
+      agentId: null,
+      actorType: AuditActorType.system,
+      occurredAt: at(),
+      metadata: const {
+        'targetUserId': '5f0c2a9e-31d4-4b7a-8e6f-0a1b2c3d4e5f',
+        'factor': 'totp',
+      },
     );
     _log(
       AuditEventType.auditExportRequested,

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// Shared sheet chrome that fills its host's bounded height.
+/// Shared sheet chrome that fills its host's bounded height, or with
+/// [fitContent] takes only the height its body needs within that bound.
 /// The host owns height constraints, routing and modal semantics.
 class SheetSurface extends StatelessWidget {
   const SheetSurface({
@@ -12,11 +13,13 @@ class SheetSurface extends StatelessWidget {
     required this.child,
     this.onClose,
     this.showClose = false,
+    this.fitContent = false,
   });
   final String title;
   final Widget child;
   final VoidCallback? onClose;
   final bool showClose;
+  final bool fitContent;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +35,7 @@ class SheetSurface extends StatelessWidget {
             border: Border.all(color: AppColors.navBorder(brightness)),
           ),
           child: Column(
+            mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
@@ -66,7 +70,10 @@ class SheetSurface extends StatelessWidget {
                   ],
                 ),
               ),
-              Expanded(child: child),
+              if (fitContent)
+                Flexible(child: child)
+              else
+                Expanded(child: child),
             ],
           ),
         ),

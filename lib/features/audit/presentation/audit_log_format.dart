@@ -508,7 +508,10 @@ List<AuditSentenceSpan>? auditEventSentence(
       l10n.auditSentenceAccountSetupCompleted(actor),
     AuditEventType.accountRecoveryCompleted =>
       l10n.auditSentenceAccountRecoveryCompleted(actor),
-    AuditEventType.loginFailed => l10n.auditSentenceLoginFailed,
+    AuditEventType.loginFailed => switch (auditLoginTarget(entry)) {
+      final target? => l10n.auditSentenceLoginFailed(_mark(target)),
+      null => l10n.auditSentenceLoginFailedUnknownTarget,
+    },
     AuditEventType.vaultExported => l10n.auditSentenceVaultExported(
       actor,
       object,
@@ -609,6 +612,16 @@ String? _objectName(AuditLogEntry entry) {
   }
   final id = entry.entryId ?? entry.vaultId;
   return entry.localPresentationOnly && id != null ? _shortId(id) : null;
+}
+
+/// The account a failed sign-in targeted: its locally resolved name, else the
+/// shortened `targetUserId`.
+String? auditLoginTarget(AuditLogEntry entry) {
+  if (entry.eventType != AuditEventType.loginFailed) return null;
+  final name = entry.resolvedObjectName?.trim();
+  if (name != null && name.isNotEmpty) return name;
+  final id = entry.metadata['targetUserId']?.trim();
+  return id == null || id.isEmpty ? null : _shortId(id);
 }
 
 String _shortId(String value) => value.length <= 15

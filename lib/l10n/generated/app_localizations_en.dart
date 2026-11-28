@@ -5217,9 +5217,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditDetailExport => 'Export';
 
   @override
-  String get commonInformation => 'Information';
-
-  @override
   String get auditDetailIpAddress => 'IP address';
 
   @override
@@ -5439,7 +5436,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get auditSentenceLoginFailed => 'Failed login attempt';
+  String auditSentenceLoginFailed(String object) {
+    return 'Failed sign-in to $object\'s account';
+  }
 
   @override
   String auditSentenceVaultExported(String actor, String object) {
@@ -5546,4 +5545,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditObjectUnnamed => '(unnamed)';
+
+  @override
+  String get auditDetailsZone => 'Details';
+
+  @override
+  String get auditDetailAccount => 'Account';
+
+  @override
+  String get auditSentenceLoginFailedUnknownTarget => 'Failed sign-in attempt';
 }

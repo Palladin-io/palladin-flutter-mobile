@@ -9290,12 +9290,6 @@ abstract class AppLocalizations {
   /// **'Export'**
   String get auditDetailExport;
 
-  /// No description provided for @commonInformation.
-  ///
-  /// In en, this message translates to:
-  /// **'Information'**
-  String get commonInformation;
-
   /// No description provided for @auditDetailIpAddress.
   ///
   /// In en, this message translates to:
@@ -9569,8 +9563,8 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceLoginFailed.
   ///
   /// In en, this message translates to:
-  /// **'Failed login attempt'**
-  String get auditSentenceLoginFailed;
+  /// **'Failed sign-in to {object}\'s account'**
+  String auditSentenceLoginFailed(String object);
 
   /// No description provided for @auditSentenceVaultExported.
   ///
@@ -9700,6 +9694,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'(unnamed)'**
   String get auditObjectUnnamed;
+
+  /// No description provided for @auditDetailsZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get auditDetailsZone;
+
+  /// No description provided for @auditDetailAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get auditDetailAccount;
+
+  /// No description provided for @auditSentenceLoginFailedUnknownTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed sign-in attempt'**
+  String get auditSentenceLoginFailedUnknownTarget;
 }
 
 class _AppLocalizationsDelegate

@@ -142,7 +142,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final brightness = Theme.of(context).brightness;
     final entry = widget.entry;
     final muted = AppColors.onSurfaceMuted(brightness);
-    final user = AppColors.premium(brightness);
+    final loginTarget = auditLoginTarget(entry);
     final method = entry.metadata['method'];
     final methodLabel = auditMethodLabel(l10n, method);
     final agentLabel = entry.agentName ?? widget.agentNames[entry.agentId];
@@ -169,7 +169,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
         AuditActorType.agent => [
           _AuditChip(actor, AppColors.vaultViolet, icon: _agentIcon),
         ],
-        AuditActorType.user => [_AuditChip(actor, user, icon: _userIcon)],
+        AuditActorType.user => [_AuditChip(actor, muted, icon: _userIcon)],
         AuditActorType.system => [
           _AuditChip(actor, muted, icon: Icons.settings_outlined),
         ],
@@ -194,7 +194,8 @@ class _AuditLogRowState extends State<AuditLogRow> {
           entry.actorType != AuditActorType.agent)
         _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
       if (memberName?.isNotEmpty == true && memberName != actor)
-        _AuditChip(memberName!, user, icon: _userIcon),
+        _AuditChip(memberName!, muted, icon: _userIcon),
+      if (loginTarget != null) _AuditChip(loginTarget, muted, icon: _userIcon),
       if (entry.resolvedVaultName?.isNotEmpty == true)
         _AuditChip(
           entry.resolvedVaultName!,
@@ -440,6 +441,8 @@ class _AuditLogRowState extends State<AuditLogRow> {
           agentLabel!,
           onTap: then(() => this.context.push('/agents/${entry.agentId}')),
         ),
+      if (auditLoginTarget(entry) case final target?)
+        _DetailField(l10n.auditDetailAccount, target),
       if (entry.metadata['memberName'] case final member?
           when member.isNotEmpty)
         _DetailField(l10n.auditDetailMember, member),
@@ -499,10 +502,13 @@ class _AuditLogRowState extends State<AuditLogRow> {
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: AppColors.transparent,
-      builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.65,
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
         child: SheetSurface(
           title: title,
+          fitContent: true,
           showClose: true,
           onClose: () => Navigator.pop(sheetContext),
           child: SingleChildScrollView(
@@ -624,9 +630,11 @@ class _ReasonZone extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     return ActionZone(
-      title: AppLocalizations.of(context)!.commonInformation,
+      title: AppLocalizations.of(context)!.auditDetailsZone,
       heading: heading,
-      semanticColor: AppColors.vaultBlue,
+      semanticColor: AppColors.onSurface(brightness),
+      headingColor: AppColors.onSurfaceMuted(brightness),
+      borderColor: AppColors.cardBorder(brightness),
       child: Text(
         reason,
         style: TextStyle(
