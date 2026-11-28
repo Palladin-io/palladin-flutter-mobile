@@ -19,7 +19,7 @@ import 'vault_creation_service.dart';
 final class AgentTestsVaultSeeder {
   AgentTestsVaultSeeder({
     required VaultCreator vaults,
-    required KeyEntryCreationService entries,
+    required CanonicalEntryCreator entries,
     required OnlineMemberEntryListLoader index,
     Random? random,
   }) : _vaults = vaults,
@@ -40,7 +40,7 @@ final class AgentTestsVaultSeeder {
       '| shasum -a 256\', then report the first 12 characters.';
 
   final VaultCreator _vaults;
-  final KeyEntryCreationService _entries;
+  final CanonicalEntryCreator _entries;
   final OnlineMemberEntryListLoader _index;
   final Random _random;
   final _requests = StreamController<void>.broadcast(sync: true);

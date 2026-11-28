@@ -63,6 +63,12 @@ After running `./design/mobile/serve.sh 5461`, open `/startup-compare.html` for
 light/dark startup side by side. `/?screen=startup&theme=light` (or `dark`)
 freezes the real startup cover; omit `screen` for the interactive application.
 `screen=login` and `screen=unlock` preview authentication with synthetic data.
+`agentTests=partial` (Agent Tests Vault without `Test API key`) or
+`agentTests=complete` pre-seeds the Agent Tests Vault through the production
+seeder; omit it to start without the Vault. Vaults → "⋯" → "Create Agent Tests
+Vault" runs the same idempotent ensure in memory. Seeded values replay the spec
+vectors, so Entry details show `wise-heron-82` and `dd13640e3e66`, for example
+`/?theme=light&agentTests=partial#/vaults`.
 
 ## Architecture
 

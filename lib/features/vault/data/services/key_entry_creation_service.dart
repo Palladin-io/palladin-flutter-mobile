@@ -16,8 +16,32 @@ import 'grant_totp_source.dart';
 import 'new_entry_field_access.dart';
 import 'vault_crypto_service.dart';
 
+/// Canonical Key/Credential creation used by system seeding; the offline
+/// design preview substitutes an in-memory fixture.
+abstract interface class CanonicalEntryCreator {
+  Future<EntryEntity> create({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required Uint8List memberPrivateKey,
+  });
+
+  Future<EntryEntity> createCredential({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required Uint8List memberPrivateKey,
+    required bool exposeUsername,
+    required bool exposeDomain,
+  });
+}
+
 /// Creates one canonical Key revision without exposing plaintext to the server.
-final class KeyEntryCreationService {
+final class KeyEntryCreationService implements CanonicalEntryCreator {
   KeyEntryCreationService({
     required VaultSessionStore sessions,
     required EntryRemoteDatasource entries,
@@ -39,6 +63,7 @@ final class KeyEntryCreationService {
   final EntryV2CryptoService _entryCrypto;
   final AutoFillMutationNotifier _autoFillMutationNotifier;
 
+  @override
   Future<EntryEntity> create({
     required String vaultId,
     required String label,
@@ -60,6 +85,7 @@ final class KeyEntryCreationService {
     discoverDescription: discoverDescription,
   );
 
+  @override
   Future<EntryEntity> createCredential({
     required String vaultId,
     required String label,
