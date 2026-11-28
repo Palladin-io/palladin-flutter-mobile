@@ -199,10 +199,13 @@ class _VaultListViewState extends State<_VaultListView> {
       if (mounted) setState(() => _creatingAgentTests = false);
     }
     if (!mounted) return;
+    // Refresh on every outcome: a Vault created before an Entry failed is not
+    // rolled back, and listing it hides the action so a retry cannot duplicate it.
+    await _refresh();
+    if (!mounted) return;
     switch (agentTests.state) {
       case AgentTestsVaultCreated(:final vault):
-        await _refresh();
-        if (mounted) unawaited(context.push('/vaults/${vault.id}'));
+        unawaited(context.push('/vaults/${vault.id}'));
       case AgentTestsVaultFailed():
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()

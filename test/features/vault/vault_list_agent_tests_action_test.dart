@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -40,6 +41,7 @@ void main() {
   late _AuthBloc authBloc;
   late _VaultListCubit vaultListCubit;
   late _Creator creator;
+  late StreamController<VaultListState> vaultStates;
 
   VaultEntity vault(String id, String name) => VaultEntity(
     id: id,
@@ -68,7 +70,12 @@ void main() {
       ),
     );
     when(() => authBloc.stream).thenAnswer((_) => const Stream.empty());
-    when(() => vaultListCubit.stream).thenAnswer((_) => const Stream.empty());
+    vaultStates = StreamController<VaultListState>.broadcast();
+    addTearDown(vaultStates.close);
+    when(() => vaultListCubit.stream).thenAnswer((_) => vaultStates.stream);
+    when(
+      () => vaultListCubit.loadVaults(any<Uint8List?>()),
+    ).thenAnswer((_) async {});
     when(
       () => vaultListCubit.loadIfNeeded(any<Uint8List?>()),
     ).thenAnswer((_) async {});
@@ -149,5 +156,36 @@ void main() {
       find.byKey(const ValueKey('vault-library-menu')),
     );
     expect(menu.onPressed, isNotNull);
+  });
+
+  testWidgets('a partially created Vault hides the action after refresh', (
+    tester,
+  ) async {
+    final created = vault('v2', 'Agent Tests');
+    when(
+      () => creator.create(
+        name: any(named: 'name'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((_) async => created);
+    await pumpList(tester, [vault('v1', 'Personal')]);
+    when(() => vaultListCubit.loadVaults(any<Uint8List?>())).thenAnswer((
+      _,
+    ) async {
+      final refreshed = VaultListLoaded([vault('v1', 'Personal'), created]);
+      when(() => vaultListCubit.state).thenReturn(refreshed);
+      vaultStates.add(refreshed);
+    });
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+    await tester.tap(find.byKey(const ValueKey('vault-library-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.agentTestsCreateVault));
+    await tester.pumpAndSettle();
+
+    // The Entry step fails because no unlocked Member session is installed.
+    expect(find.text(l10n.vaultErrorUnknown), findsOneWidget);
+    verify(() => vaultListCubit.loadVaults(any<Uint8List?>())).called(1);
+    expect(find.byKey(const ValueKey('vault-library-menu')), findsNothing);
   });
 }
