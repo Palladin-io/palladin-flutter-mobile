@@ -73,8 +73,9 @@ so a return-tab refresh cannot absorb a required post-mutation refresh.
 `AppScreen` and the shell share the background renderer with authentication,
 but keep the softer light palette. `AuthBrandBackground` selects the more
 defined web-login gray ramp and white bloom for entry screens. Dark stays unchanged.
-`BrandGrainSurface` adds static grayscale texture behind the dark bottom navigation
-while the settings drawer uses the opaque application surface and canvas grain. Both keep solid base colors;
+`BrandGrainOverlay` adds static neutral texture behind bottom navigation in both
+themes, over the existing dark gradient or opaque light surface. The settings
+drawer uses the opaque application surface and canvas grain;
 the texture is decorative, isolated in a repaint boundary, and never covers
 labels or changes hit targets. Primary CTA glow is shared by the full-width
 and compact primary buttons; disabled/loading actions have no glow.
@@ -84,7 +85,7 @@ with a low-contrast white bloom tapering across its full radius. Legacy wrappers
 API key detail, recovery and onboarding delegate to the same background so tab
 changes cannot reveal the old gray ramp. Navbar glow originates directly below
 the central shield and fades to both sides in dark mode. The light navbar uses
-a plain opaque surface and a fine top border, without grain or a central bloom.
+an opaque surface with subtle grain and a fine top border, without a central bloom.
 The drawer uses the same graphite surface as application cards in dark mode,
 with subtle canvas grain and a navigation-gradient header. The light drawer uses an
 opaque white surface with subtle canvas grain and no Material surface tint. The localized version and
