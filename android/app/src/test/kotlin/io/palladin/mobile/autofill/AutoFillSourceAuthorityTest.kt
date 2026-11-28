@@ -9,6 +9,53 @@ class AutoFillSourceAuthorityTest {
     private fun rejected(block: () -> Unit) {
         try { block(); fail("Expected stale source rejection") } catch (_: AutoFillSourceException) { }
     }
+    @Test fun `warm activation reads durable authority without rewriting an active fence`() {
+        var reads = 0
+        var writes = 0
+        val source = AutoFillSourceAuthority({ reads++; disk }, { writes++; disk = it })
+        val initial = source.begin("profile", "session")
+        source.activate("session", initial)
+        val beforeReads = reads
+        repeat(20) { assertEquals(initial, source.activate("session", initial)) }
+        assertEquals(beforeReads + 20, reads)
+        assertEquals(2, writes)
+        val next = source.invalidate("session", initial)
+        assertFalse(source.current("profile", "session", next))
+        source.activate("session", next)
+        assertEquals(4, writes)
+        assertTrue(source.current("profile", "session", next))
+    }
+    @Test fun `failed denial cannot use the warm activation fast path`() {
+        var failWrite = false
+        val source = AutoFillSourceAuthority({ disk }, {
+            if (failWrite) error("synthetic write failure")
+            disk = it
+        })
+        val initial = source.begin("profile", "session")
+        source.activate("session", initial)
+        failWrite = true
+        try { source.invalidate("session", initial); fail("Expected write failure") }
+        catch (_: IllegalStateException) { }
+        try { source.activate("session", initial); fail("Expected write failure") }
+        catch (_: IllegalStateException) { }
+        assertFalse(source.current("profile", "session", initial))
+        failWrite = false
+        source.activate("session", initial)
+        assertTrue(source.current("profile", "session", initial))
+    }
+    @Test fun `warm activation rejects an externally replaced or missing durable fence`() {
+        for (missing in listOf(false, true)) {
+            disk = null
+            var writes = 0
+            val source = AutoFillSourceAuthority({ disk }, { writes++; disk = it })
+            val initial = source.begin("profile", "session")
+            source.activate("session", initial)
+            disk = if (missing) null else disk!!.copy(epoch = initial + 1, active = false)
+            rejected { source.activate("session", initial) }
+            assertEquals(2, writes)
+            assertFalse(source.current("profile", "session", initial))
+        }
+    }
     @Test fun `invalidation blocks old activation and handoff until exact repair`() {
         val source = authority()
         val initial = source.begin("profile", "session")
