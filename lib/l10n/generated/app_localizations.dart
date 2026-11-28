@@ -9347,6 +9347,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This entry'**
   String get auditScopeEntry;
+
+  /// No description provided for @auditDetailWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Who'**
+  String get auditDetailWho;
+
+  /// No description provided for @auditDetailEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get auditDetailEvent;
 }
 
 class _AppLocalizationsDelegate

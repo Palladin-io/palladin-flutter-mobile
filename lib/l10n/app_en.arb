@@ -4648,5 +4648,7 @@
   "auditDetailMethod": "Method",
   "auditDetailScope": "Scope",
   "auditScopeVault": "Whole vault",
-  "auditScopeEntry": "This entry"
+  "auditScopeEntry": "This entry",
+  "auditDetailWho": "Who",
+  "auditDetailEvent": "Event"
 }

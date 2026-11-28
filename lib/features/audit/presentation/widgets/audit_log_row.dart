@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/status_badge.dart';
@@ -8,7 +11,11 @@ import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/audit_log_entry.dart';
+import '../../../notifications/data/services/notification_presentation_resolver.dart';
+import '../../../vault/presentation/pages/entry_detail_page.dart';
+import '../audit_filters.dart';
 import '../audit_log_format.dart';
+import '../pages/global_audit_log_page.dart';
 
 /// A single audit log row: the full event sentence (up to two lines), then one
 /// line of chips that collapses into "+N", and the time. Access chips (event,
@@ -105,7 +112,9 @@ class _AuditLogRowState extends State<AuditLogRow> {
                   alignment: Alignment.topCenter,
                   child: _reasonOpen
                       ? Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.innerGap),
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.innerGap,
+                          ),
                           child: _ReasonPanel(
                             label: _reasonLabel(l10n, entry),
                             reason: reason,
@@ -146,16 +155,15 @@ class _AuditLogRowState extends State<AuditLogRow> {
           icon: _reasonOpen ? Icons.expand_less : Icons.chat_bubble_outline,
           onTap: () => setState(() => _reasonOpen = !_reasonOpen),
         ),
+      // Who and what carry an accent; how (method, vault) stays neutral.
+      if (agentLabel?.isNotEmpty == true)
+        _AuditChip(agentLabel!, AppColors.vaultViolet),
+      if (entry.entryLabel?.isNotEmpty == true)
+        _AuditChip(entry.entryLabel!, AppColors.vaultBlue),
       if (methodLabel != null)
-        _AuditChip(
-          methodLabel,
-          auditMethodColor(method, brightness) ?? muted,
-          icon: auditMethodIcon(method),
-        ),
-      if (entry.entryLabel?.isNotEmpty == true) _AuditChip(entry.entryLabel!, muted),
+        _AuditChip(methodLabel, muted, icon: auditMethodIcon(method)),
       if (entry.resolvedVaultName?.isNotEmpty == true)
         _AuditChip(entry.resolvedVaultName!, muted),
-      if (agentLabel?.isNotEmpty == true) _AuditChip(agentLabel!, muted),
     ];
   }
 
@@ -306,22 +314,80 @@ class _AuditLogRowState extends State<AuditLogRow> {
       'granular' => l10n.auditScopeEntry,
       _ => null,
     };
-    final rows = <(String, String)>[
-      (
-        l10n.auditDetailWhen,
-        auditTimestamp(entry.occurredAt, Localizations.localeOf(context).toString()),
+    final actorFilter = switch (entry.actorType) {
+      AuditActorType.agent when entry.agentId != null => AuditLogFilter(
+        agentIds: {entry.agentId!},
       ),
-      if (agentLabel?.isNotEmpty == true) (l10n.auditDetailAgent, agentLabel!),
+      AuditActorType.user when entry.userId != null => AuditLogFilter(
+        userIds: {entry.userId!},
+      ),
+      _ => null,
+    };
+    // Each follow-up closes the sheet first so it never stacks over the
+    // destination screen.
+    VoidCallback? then(void Function() open) => () {
+      Navigator.of(context).pop();
+      open();
+    };
+    final fields = <_DetailField>[
+      _DetailField(
+        l10n.auditDetailWho,
+        actor,
+        onTap: actorFilter == null
+            ? null
+            : then(() => GlobalAuditLogPage.push(this.context, actorFilter)),
+      ),
+      _DetailField(
+        l10n.auditDetailEvent,
+        title,
+        onTap: entry.eventType == AuditEventType.unknown
+            ? null
+            : then(
+                () => GlobalAuditLogPage.push(
+                  this.context,
+                  AuditLogFilter(groups: {entry.eventType.group}),
+                ),
+              ),
+      ),
+      if (agentLabel?.isNotEmpty == true &&
+          entry.actorType != AuditActorType.agent)
+        _DetailField(
+          l10n.auditDetailAgent,
+          agentLabel!,
+          onTap: then(() => this.context.push('/agents/${entry.agentId}')),
+        ),
       if (entry.entryLabel?.isNotEmpty == true)
-        (l10n.auditDetailEntry, entry.entryLabel!),
+        _DetailField(
+          l10n.auditDetailEntry,
+          entry.entryLabel!,
+          onTap: entry.vaultId == null || entry.entryId == null
+              ? null
+              : then(() => _openEntry(entry.vaultId!, entry.entryId!)),
+        ),
       if (entry.entryCurrentLogin != null)
-        (l10n.auditDetailCurrentLogin, entry.entryCurrentLogin!),
+        _DetailField(l10n.auditDetailCurrentLogin, entry.entryCurrentLogin!),
       if (entry.resolvedVaultName?.isNotEmpty == true)
-        (l10n.auditDetailVault, entry.resolvedVaultName!),
-      if (method != null) (l10n.auditDetailMethod, method),
-      if (scope != null) (l10n.auditDetailScope, scope),
+        _DetailField(
+          l10n.auditDetailVault,
+          entry.resolvedVaultName!,
+          onTap: entry.vaultId == null
+              ? null
+              : then(() => this.context.push('/vaults/${entry.vaultId}')),
+        ),
+      if (method != null) _DetailField(l10n.auditDetailMethod, method),
+      if (scope != null) _DetailField(l10n.auditDetailScope, scope),
       if (entry.metadata['shareId'] case final shareId?)
-        (l10n.auditDetailSharing, auditMetadataValue('shareId', shareId)),
+        _DetailField(
+          l10n.auditDetailSharing,
+          auditMetadataValue('shareId', shareId),
+        ),
+      _DetailField(
+        l10n.auditDetailWhen,
+        auditTimestamp(
+          entry.occurredAt,
+          Localizations.localeOf(context).toString(),
+        ),
+      ),
     ];
     final reason = entry.agentReason;
     showModalBottomSheet<void>(
@@ -351,31 +417,29 @@ class _AuditLogRowState extends State<AuditLogRow> {
                 if (reason != null && reason.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.section),
                   _DetailCard(
-                    children: [
-                      EntryFieldRow(
-                        icon: Icons.chat_bubble_outline,
-                        value: reason,
-                        isMasked: false,
-                        revealed: true,
-                        onToggleReveal: null,
-                        onCopy: null,
-                        multiline: true,
-                      ).labeled(_reasonLabel(l10n, entry)),
+                    rows: [
+                      [
+                        EntryFieldRow(
+                          icon: Icons.chat_bubble_outline,
+                          value: reason,
+                          isMasked: false,
+                          revealed: true,
+                          onToggleReveal: null,
+                          onCopy: null,
+                          multiline: true,
+                        ).labeled(_reasonLabel(l10n, entry)),
+                      ],
                     ],
                   ),
                 ],
                 const SizedBox(height: AppSpacing.section),
                 _DetailCard(
-                  children: [
-                    for (final (label, value) in rows)
-                      EntryFieldRow(
-                        icon: Icons.info_outline,
-                        value: value,
-                        isMasked: false,
-                        revealed: true,
-                        onToggleReveal: null,
-                        onCopy: null,
-                      ).labeled(label),
+                  rows: [
+                    for (var i = 0; i < fields.length; i += 2)
+                      [
+                        fields[i].build(context),
+                        if (i + 1 < fields.length) fields[i + 1].build(context),
+                      ],
                   ],
                 ),
               ],
@@ -384,6 +448,21 @@ class _AuditLogRowState extends State<AuditLogRow> {
         ),
       ),
     );
+  }
+
+  Future<void> _openEntry(String vaultId, String entryId) async {
+    final resolved = await getIt<NotificationPresentationResolver>()
+        .resolveEntry(vaultId, entryId);
+    if (!mounted) return;
+    if (resolved == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.entryErrorNotFound),
+        ),
+      );
+      return;
+    }
+    await EntryDetailPage.push(context, entry: resolved);
   }
 
   String _reasonLabel(AppLocalizations l10n, AuditLogEntry entry) =>
@@ -423,7 +502,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
       ],
     );
   }
-
 }
 
 class _AuditChip {
@@ -491,35 +569,88 @@ class _ReasonPanel extends StatelessWidget {
   }
 }
 
-/// Read-only labeled rows on one neutral surface with full-width separators,
-/// matching the other mobile Details screens.
-class _DetailCard extends StatelessWidget {
-  const _DetailCard({required this.children});
+/// One labeled value in the details grid. Fields with [onTap] lead to the
+/// related screen or to the log narrowed to that value.
+class _DetailField {
+  const _DetailField(this.label, this.value, {this.onTap});
 
-  final List<Widget> children;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+
+  Widget build(BuildContext context) {
+    final row = EntryFieldRow(
+      icon: Icons.info_outline,
+      value: value,
+      isMasked: false,
+      revealed: true,
+      onToggleReveal: null,
+      onCopy: null,
+      extraTrailing: onTap == null
+          ? null
+          : Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AppColors.onSurfaceSubtle(Theme.of(context).brightness),
+            ),
+    ).labeled(label);
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: InkWell(onTap: onTap, child: row),
+    );
+  }
+}
+
+/// Read-only labeled values on one neutral surface with full-width
+/// separators, two per row, matching the other mobile Details screens.
+class _DetailCard extends StatelessWidget {
+  const _DetailCard({required this.rows});
+
+  final List<List<Widget>> rows;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final divider = AppColors.cardBorder(brightness);
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.cardFill(brightness),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder(brightness)),
+        border: Border.all(color: divider),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: AppColors.cardBorder(brightness),
-              ),
-            children[i],
+      child: Material(
+        color: AppColors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: divider),
+              // A single value (e.g. the expandable reason) skips the
+              // intrinsic pass, which its LayoutBuilder does not support.
+              if (rows[i].length == 1)
+                rows[i].single
+              else
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var j = 0; j < rows[i].length; j++) ...[
+                        if (j > 0)
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: divider,
+                          ),
+                        Expanded(child: rows[i][j]),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -5346,4 +5346,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get auditScopeEntry => 'Ten wpis';
+
+  @override
+  String get auditDetailWho => 'Kto';
+
+  @override
+  String get auditDetailEvent => 'Zdarzenie';
 }

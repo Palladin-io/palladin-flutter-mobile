@@ -1705,5 +1705,7 @@
   "auditDetailMethod": "Metoda",
   "auditDetailScope": "Zakres",
   "auditScopeVault": "Cały sejf",
-  "auditScopeEntry": "Ten wpis"
+  "auditScopeEntry": "Ten wpis",
+  "auditDetailWho": "Kto",
+  "auditDetailEvent": "Zdarzenie"
 }

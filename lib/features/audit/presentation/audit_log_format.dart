@@ -436,16 +436,6 @@ String? auditMethodLabel(AppLocalizations l10n, String? method) =>
       _ => null,
     };
 
-/// Access accent shared with web: Get is amber because the plaintext enters the
-/// agent's context; Exec uses the script violet and Inject the info blue.
-Color? auditMethodColor(String? method, Brightness brightness) =>
-    switch (method?.toLowerCase()) {
-      'get' => AppColors.premium(brightness),
-      'exec' => AppColors.vaultViolet,
-      'inject' => AppColors.vaultBlue,
-      _ => null,
-    };
-
 IconData? auditMethodIcon(String? method) => switch (method?.toLowerCase()) {
   'get' => Icons.visibility_outlined,
   'exec' => Icons.terminal,

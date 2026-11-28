@@ -5293,4 +5293,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditScopeEntry => 'This entry';
+
+  @override
+  String get auditDetailWho => 'Who';
+
+  @override
+  String get auditDetailEvent => 'Event';
 }
