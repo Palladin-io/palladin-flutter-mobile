@@ -146,6 +146,8 @@ uniforms cannot bleed into another overlay. The original composition remains
 visible during first asset load or if shader loading fails; warm mounts reuse
 the program immediately. Bloom and gradients retain their existing rendering.
 The cache contains only generated decoration, never application content.
+Bottom navigation uses this same overlay in both themes, including the bottom
+safe inset, over its existing background and dark shield glow.
 
 Reference images cover both themes and bloom geometries; the pixel comparison
 allows at most two 8-bit rounding levels per channel because intermediate
