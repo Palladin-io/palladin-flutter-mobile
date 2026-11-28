@@ -105,6 +105,7 @@ class Grant {
     required this.createdAt,
     this.agentName,
     this.agentIconKey,
+    this.agentIconColor,
     this.agentPublicKey,
     this.recipientAgentKeyVersion,
     this.agentAccessEpoch,
@@ -148,6 +149,9 @@ class Grant {
   /// Agent's chosen avatar — a Material glyph name or an uploaded URL. Lets
   /// the org-grant card render the agent's real avatar. `null` → initials.
   final String? agentIconKey;
+
+  /// Hex colour chosen for the agent glyph; `null` uses the glyph default.
+  final String? agentIconColor;
 
   /// Agent's base64 X25519 public key — needed to seal a DEK when re-granting
   /// ("Grant again"). Public by design (it can only seal *to* the agent).

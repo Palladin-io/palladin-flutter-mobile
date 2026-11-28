@@ -4,14 +4,12 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../public_asset_catalog/presentation/widgets/public_asset_image.dart';
 import 'agent_format.dart';
 
-/// Coloured circular avatar for an agent.
-///
-/// When [iconKey] is set the avatar renders the corresponding Material icon
-/// tinted with [agentIconColor], or an uploaded `public-asset:` icon loaded
-/// from the configured API. Otherwise — including any raw URL — it falls back
-/// to up-to-two-letter initials derived from [name], or a `smart_toy` glyph
-/// when unnamed.
-/// The tint for initials/fallback is deterministic per [agentId].
+/// Circular agent avatar shared in style and precedence with web and the
+/// browser extension: an uploaded `public-asset:` icon (neutral border), then
+/// the chosen glyph in [iconColor] or its default colour, then initials (or a
+/// `smart_toy` glyph when unnamed) tinted deterministically from [agentId].
+/// The fill stays neutral; only the glyph/initials and the 1.5dp border carry
+/// the agent colour.
 class AgentAvatar extends StatelessWidget {
   const AgentAvatar({
     super.key,
@@ -28,16 +26,18 @@ class AgentAvatar extends StatelessWidget {
   /// Agent display name, or `null` when unnamed.
   final String? name;
 
-  /// Material icon name chosen for the agent, e.g. `"terminal"`. When set
-  /// the icon is rendered instead of initials.
+  /// Material icon name chosen for the agent, e.g. `"terminal"`, or an
+  /// uploaded `public-asset:` reference.
   final String? iconKey;
 
-  /// Hex color string (e.g. `"#10B981"`) for the icon tint. Overrides
-  /// [agentIconColor]'s deterministic per-icon color when set.
+  /// Hex color string (e.g. `"#10B981"`) for the glyph. Overrides
+  /// [agentIconColor]'s per-icon default when set.
   final String? iconColor;
 
   /// Diameter of the circle in logical pixels.
   final double size;
+
+  static const double _borderWidth = 1.5;
 
   static Color? _parseHex(String? hex) {
     if (hex == null || hex.isEmpty) return null;
@@ -49,14 +49,20 @@ class AgentAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
     final key = iconKey ?? '';
     if (key.startsWith('public-asset:')) {
-      return ClipOval(
-        child: PublicAssetImage(
-          reference: key,
-          width: size,
-          height: size,
-          fallback: _initialsAvatar(),
+      final imageSize = size * 0.625;
+      return _frame(
+        brightness,
+        AppColors.cardBorder(brightness),
+        ClipOval(
+          child: PublicAssetImage(
+            reference: key,
+            width: imageSize,
+            height: imageSize,
+            fallback: _initials(),
+          ),
         ),
       );
     }
@@ -64,45 +70,43 @@ class AgentAvatar extends StatelessWidget {
     // read local files; icon keys are plain glyph names.
     if (key.isNotEmpty && !key.contains(':')) {
       final color = _parseHex(iconColor) ?? agentIconColor(key);
-      return Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color.withValues(alpha: 0.18),
-          border: Border.all(color: color.withValues(alpha: 0.45)),
-        ),
-        child: Icon(agentIconData(key), size: size * 0.5, color: color),
+      return _frame(
+        brightness,
+        color,
+        Icon(agentIconData(key), size: size * 0.5, color: color),
       );
     }
-    return _initialsAvatar();
+    return _frame(brightness, agentAvatarColor(agentId), _initials());
   }
 
-  Widget _initialsAvatar() {
-    final color = agentAvatarColor(agentId);
-    final initials = agentInitials(name);
-
+  Widget _frame(Brightness brightness, Color border, Widget child) {
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.18),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
+        color: AppColors.cardFill(brightness),
+        border: Border.all(color: border, width: _borderWidth),
       ),
-      child: initials.isEmpty
-          ? Icon(Icons.smart_toy_outlined, size: size * 0.5, color: color)
-          : Text(
-              initials,
-              style: TextStyle(
-                color: color,
-                fontSize: size * 0.36,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
-              ),
-            ),
+      child: child,
+    );
+  }
+
+  Widget _initials() {
+    final color = agentAvatarColor(agentId);
+    final initials = agentInitials(name);
+    if (initials.isEmpty) {
+      return Icon(Icons.smart_toy_outlined, size: size * 0.5, color: color);
+    }
+    return Text(
+      initials,
+      style: TextStyle(
+        color: color,
+        fontSize: size * 0.36,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.2,
+      ),
     );
   }
 }

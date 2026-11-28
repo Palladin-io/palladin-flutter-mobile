@@ -144,6 +144,7 @@ class _IdentityRow extends StatelessWidget {
             agentId: grant.agentId ?? '',
             name: grant.agentName,
             iconKey: grant.agentIconKey,
+            iconColor: grant.agentIconColor,
             size: 28,
           ),
           const SizedBox(width: AppSpacing.innerGap),
