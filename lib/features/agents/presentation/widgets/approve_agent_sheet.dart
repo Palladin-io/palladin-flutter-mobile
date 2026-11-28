@@ -157,7 +157,7 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.screenH,
-                AppSpacing.fieldGap,
+                0,
                 AppSpacing.screenH,
                 AppSpacing.xl,
               ),
@@ -165,7 +165,7 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SheetDragHandle(),
+                  const Center(child: SheetDragHandle()),
                   const SizedBox(height: AppSpacing.lg),
                   Text(
                     l10n.agentApproveTitle,
