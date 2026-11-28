@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
@@ -129,5 +130,60 @@ void main() {
 
     expect(contexts.get(vaultId), isNull);
     verify(sync.lock).called(1);
+  });
+
+  group('transient network failure', () {
+    setUp(() {
+      when(
+        () => sync.synchronize(
+          vaultId: any(named: 'vaultId'),
+          vaultKey: any(named: 'vaultKey'),
+          minimumMemberKeyGeneration: any(named: 'minimumMemberKeyGeneration'),
+          authority: any(named: 'authority'),
+          authoritativeMemberVaultKey: any(
+            named: 'authoritativeMemberVaultKey',
+          ),
+        ),
+      ).thenThrow(
+        DioException(
+          requestOptions: RequestOptions(path: '/sync'),
+          type: DioExceptionType.connectionError,
+        ),
+      );
+      when(
+        () => sync.unlockCached(
+          vaultId: any(named: 'vaultId'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          authority: any(named: 'authority'),
+        ),
+      ).thenAnswer((_) async {});
+    });
+
+    test('load falls back to the cached index', () async {
+      await service.load(vaultId: vaultId, memberPrivateKey: Uint8List(32));
+
+      verify(
+        () => sync.unlockCached(
+          vaultId: vaultId,
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          authority: authority,
+        ),
+      ).called(1);
+    });
+
+    test('loadOnline fails instead of using the cache', () async {
+      await expectLater(
+        service.loadOnline(vaultId: vaultId, memberPrivateKey: Uint8List(32)),
+        throwsA(isA<DioException>()),
+      );
+
+      verifyNever(
+        () => sync.unlockCached(
+          vaultId: any(named: 'vaultId'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          authority: any(named: 'authority'),
+        ),
+      );
+    });
   });
 }

@@ -20,7 +20,7 @@ final class AgentTestsVaultSeeder {
   AgentTestsVaultSeeder({
     required VaultCreator vaults,
     required KeyEntryCreationService entries,
-    required MemberEntryListLoader index,
+    required OnlineMemberEntryListLoader index,
     Random? random,
   }) : _vaults = vaults,
        _entries = entries,
@@ -41,7 +41,7 @@ final class AgentTestsVaultSeeder {
 
   final VaultCreator _vaults;
   final KeyEntryCreationService _entries;
-  final MemberEntryListLoader _index;
+  final OnlineMemberEntryListLoader _index;
   final Random _random;
   final _requests = StreamController<void>.broadcast(sync: true);
   bool _pending = false;
@@ -103,7 +103,9 @@ final class AgentTestsVaultSeeder {
     final present = existingVaultId == null
         ? const <(int, String)>{}
         : {
-            for (final entry in await _index.load(
+            // A cached index could be stale and cause duplicates, so a
+            // failed online sync aborts the repair before any create.
+            for (final entry in await _index.loadOnline(
               vaultId: vaultId,
               memberPrivateKey: memberPrivateKey,
             ))

@@ -24,7 +24,7 @@ class _VaultCrypto extends Mock implements VaultCryptoService {}
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
-class _Index extends Mock implements MemberEntryListLoader {}
+class _Index extends Mock implements OnlineMemberEntryListLoader {}
 
 void main() {
   setUpAll(() => registerFallbackValue(Uint8List(0)));

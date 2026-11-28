@@ -209,7 +209,7 @@ reference is `{vaultId, entryId}` with lowercase UUIDs or null.
   client-side creation services. It uses its own `VaultCreationService` so
   the Create Vault sheet retry state stays isolated.
 - `DefaultVaultProvisioner` requests seeding only after it actually created
-  the default Vault (never on 409). `PalladinApp` consumes the one-shot,
+  the default Vault (never on 409). `AgentTestsAutoSeed` (run by `PalladinApp`) consumes the one-shot,
   in-memory request once that session is unlocked; failure is logged by type
   only and never blocks setup.
 - The Vault list overflow menu always offers the manual action once the list
@@ -218,7 +218,11 @@ reference is `{vaultId, entryId}` with lowercase UUIDs or null.
   whose exact type and label (`Test login` Credential, `Test API key` Key)
   are missing from the decrypted MemberIndex, then refreshes the list and
   opens the Vault. A partially seeded Vault is therefore repaired. The
-  automatic and manual paths share one in-flight run. Both paths bypass the multiple-Vaults gate; the
+  missing-Entry decision requires a successful online sync
+  (`MemberEntryListService.loadOnline`); the offline cache is never used, so
+  a failed sync aborts the repair without creating anything. Both the
+  automatic and manual paths refresh the Vault list on every outcome and
+  share one in-flight run. Both paths bypass the multiple-Vaults gate; the
   gate for user-created Vaults is unchanged.
 - Entry Details computes "Expected agent phrase" (URL exactly
   `https://palladin.io/tests/login` and a valid test password) and

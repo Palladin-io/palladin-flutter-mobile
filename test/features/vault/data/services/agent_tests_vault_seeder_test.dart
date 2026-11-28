@@ -31,7 +31,7 @@ class _VaultCrypto extends Mock implements VaultCryptoService {}
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
-class _Index extends Mock implements MemberEntryListLoader {}
+class _Index extends Mock implements OnlineMemberEntryListLoader {}
 
 void main() {
   const vaultId = '22222233-4455-4677-8899-aabbccddeeff';
@@ -201,7 +201,7 @@ void main() {
     expect(await seeder.ensure(memberPrivateKey: Uint8List(32)), vaultId);
 
     verifyNever(
-      () => index.load(
+      () => index.loadOnline(
         vaultId: any(named: 'vaultId'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
@@ -325,7 +325,7 @@ void main() {
     );
 
     void arrangeIndex(List<MemberIndexEntry> rows) => when(
-      () => index.load(
+      () => index.loadOnline(
         vaultId: vaultId,
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
@@ -348,6 +348,25 @@ void main() {
         ),
       );
       expect(sealedSecrets().single.memberLabel, 'Test API key');
+    });
+
+    test('no online sync aborts the repair without creating', () async {
+      when(
+        () => index.loadOnline(
+          vaultId: vaultId,
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).thenThrow(StateError('offline'));
+
+      await expectLater(ensureExisting(), throwsStateError);
+
+      verifyNever(() => entries.issueCreationChallenge(any()));
+      verifyNever(
+        () => creator.create(
+          name: any(named: 'name'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      );
     });
 
     test('complete Vault creates nothing', () async {

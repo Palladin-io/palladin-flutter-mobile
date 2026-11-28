@@ -41,7 +41,7 @@ class _VaultCrypto extends Mock implements VaultCryptoService {}
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
-class _Index extends Mock implements MemberEntryListLoader {}
+class _Index extends Mock implements OnlineMemberEntryListLoader {}
 
 void main() {
   late _AuthBloc authBloc;
@@ -160,7 +160,7 @@ void main() {
 
   testWidgets('complete Vault creates nothing and opens it', (tester) async {
     when(
-      () => index.load(
+      () => index.loadOnline(
         vaultId: 'v2',
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
