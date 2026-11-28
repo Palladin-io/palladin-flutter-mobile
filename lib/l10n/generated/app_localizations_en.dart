@@ -5217,6 +5217,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditDetailExport => 'Export';
 
   @override
+  String get commonInformation => 'Information';
+
+  @override
+  String get auditDetailIpAddress => 'IP address';
+
+  @override
+  String get auditDetailHost => 'Host';
+
+  @override
+  String get auditDetailLogin => 'Login';
+
+  @override
+  String auditLoginCurrent(String login) {
+    return '$login (current)';
+  }
+
+  @override
   String auditSentenceEntryShareCreated(String actor, String entry) {
     return '$actor created a sharing link for $entry';
   }
@@ -5228,7 +5245,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceEntryShareConfirmed(String actor, String entry) {
-    return '$actor confirmed display of $entry in their app — not proof of reading';
+    return '$actor confirmed display of $entry in their app (not proof of reading)';
   }
 
   @override
@@ -5493,27 +5510,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String auditSentenceGrantRequestedFull(String agent, String object) {
+    return '$agent requested access to the whole vault $object';
+  }
+
+  @override
+  String auditSentenceGrantCreatedFull(String agent, String object) {
+    return '$agent was granted access to the whole vault $object';
+  }
+
+  @override
+  String auditSentenceGrantApprovedFull(String agent, String object) {
+    return '$agent request for the whole vault $object approved';
+  }
+
+  @override
+  String auditSentenceGrantDeniedFull(String agent, String object) {
+    return '$agent request for the whole vault $object denied';
+  }
+
+  @override
+  String auditSentenceGrantRevokedFull(String agent, String object) {
+    return '$agent access to the whole vault $object revoked';
+  }
+
+  @override
+  String auditSentenceGrantConsumedFull(String agent, String object) {
+    return '$agent grant for the whole vault $object consumed';
+  }
+
+  @override
+  String auditSentenceGrantExpiredFull(String agent, String object) {
+    return '$agent access to the whole vault $object expired';
+  }
+
+  @override
   String get auditObjectUnnamed => '(unnamed)';
-
-  @override
-  String auditObjectWholeVault(String name) {
-    return 'the whole vault $name';
-  }
-
-  @override
-  String get commonInformation => 'Information';
-
-  @override
-  String get auditDetailIpAddress => 'IP address';
-
-  @override
-  String get auditDetailHost => 'Host';
-
-  @override
-  String get auditDetailLogin => 'Login';
-
-  @override
-  String auditLoginCurrent(String login) {
-    return '$login (current)';
-  }
 }

@@ -4396,6 +4396,18 @@
   "auditDetailRole": "Role",
   "auditDetailApiKey": "API key",
   "auditDetailExport": "Export",
+  "commonInformation": "Information",
+  "auditDetailIpAddress": "IP address",
+  "auditDetailHost": "Host",
+  "auditDetailLogin": "Login",
+  "auditLoginCurrent": "{login} (current)",
+  "@auditLoginCurrent": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
   "auditSentenceEntryShareCreated": "{actor} created a sharing link for {entry}",
   "@auditSentenceEntryShareCreated": {
     "placeholders": {
@@ -4418,7 +4430,7 @@
       }
     }
   },
-  "auditSentenceEntryShareConfirmed": "{actor} confirmed display of {entry} in their app — not proof of reading",
+  "auditSentenceEntryShareConfirmed": "{actor} confirmed display of {entry} in their app (not proof of reading)",
   "@auditSentenceEntryShareConfirmed": {
     "placeholders": {
       "actor": {
@@ -4949,25 +4961,82 @@
       }
     }
   },
-  "auditObjectUnnamed": "(unnamed)",
-  "auditObjectWholeVault": "the whole vault {name}",
-  "@auditObjectWholeVault": {
+  "auditSentenceGrantRequestedFull": "{agent} requested access to the whole vault {object}",
+  "@auditSentenceGrantRequestedFull": {
     "placeholders": {
-      "name": {
+      "agent": {
+        "type": "String"
+      },
+      "object": {
         "type": "String"
       }
     }
   },
-  "commonInformation": "Information",
-  "auditDetailIpAddress": "IP address",
-  "auditDetailHost": "Host",
-  "auditDetailLogin": "Login",
-  "auditLoginCurrent": "{login} (current)",
-  "@auditLoginCurrent": {
+  "auditSentenceGrantCreatedFull": "{agent} was granted access to the whole vault {object}",
+  "@auditSentenceGrantCreatedFull": {
     "placeholders": {
-      "login": {
+      "agent": {
+        "type": "String"
+      },
+      "object": {
         "type": "String"
       }
     }
-  }
+  },
+  "auditSentenceGrantApprovedFull": "{agent} request for the whole vault {object} approved",
+  "@auditSentenceGrantApprovedFull": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantDeniedFull": "{agent} request for the whole vault {object} denied",
+  "@auditSentenceGrantDeniedFull": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantRevokedFull": "{agent} access to the whole vault {object} revoked",
+  "@auditSentenceGrantRevokedFull": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantConsumedFull": "{agent} grant for the whole vault {object} consumed",
+  "@auditSentenceGrantConsumedFull": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantExpiredFull": "{agent} access to the whole vault {object} expired",
+  "@auditSentenceGrantExpiredFull": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditObjectUnnamed": "(unnamed)"
 }

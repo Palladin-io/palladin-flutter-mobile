@@ -9290,6 +9290,36 @@ abstract class AppLocalizations {
   /// **'Export'**
   String get auditDetailExport;
 
+  /// No description provided for @commonInformation.
+  ///
+  /// In en, this message translates to:
+  /// **'Information'**
+  String get commonInformation;
+
+  /// No description provided for @auditDetailIpAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'IP address'**
+  String get auditDetailIpAddress;
+
+  /// No description provided for @auditDetailHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get auditDetailHost;
+
+  /// No description provided for @auditDetailLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Login'**
+  String get auditDetailLogin;
+
+  /// No description provided for @auditLoginCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'{login} (current)'**
+  String auditLoginCurrent(String login);
+
   /// No description provided for @auditSentenceEntryShareCreated.
   ///
   /// In en, this message translates to:
@@ -9305,7 +9335,7 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceEntryShareConfirmed.
   ///
   /// In en, this message translates to:
-  /// **'{actor} confirmed display of {entry} in their app — not proof of reading'**
+  /// **'{actor} confirmed display of {entry} in their app (not proof of reading)'**
   String auditSentenceEntryShareConfirmed(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareProtectionChanged.
@@ -9623,47 +9653,53 @@ abstract class AppLocalizations {
   /// **'A submission from {agent} was permanently deleted'**
   String auditSentenceAgentSubmissionPurged(String agent);
 
+  /// No description provided for @auditSentenceGrantRequestedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} requested access to the whole vault {object}'**
+  String auditSentenceGrantRequestedFull(String agent, String object);
+
+  /// No description provided for @auditSentenceGrantCreatedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} was granted access to the whole vault {object}'**
+  String auditSentenceGrantCreatedFull(String agent, String object);
+
+  /// No description provided for @auditSentenceGrantApprovedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} request for the whole vault {object} approved'**
+  String auditSentenceGrantApprovedFull(String agent, String object);
+
+  /// No description provided for @auditSentenceGrantDeniedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} request for the whole vault {object} denied'**
+  String auditSentenceGrantDeniedFull(String agent, String object);
+
+  /// No description provided for @auditSentenceGrantRevokedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} access to the whole vault {object} revoked'**
+  String auditSentenceGrantRevokedFull(String agent, String object);
+
+  /// No description provided for @auditSentenceGrantConsumedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} grant for the whole vault {object} consumed'**
+  String auditSentenceGrantConsumedFull(String agent, String object);
+
+  /// No description provided for @auditSentenceGrantExpiredFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} access to the whole vault {object} expired'**
+  String auditSentenceGrantExpiredFull(String agent, String object);
+
   /// No description provided for @auditObjectUnnamed.
   ///
   /// In en, this message translates to:
   /// **'(unnamed)'**
   String get auditObjectUnnamed;
-
-  /// No description provided for @auditObjectWholeVault.
-  ///
-  /// In en, this message translates to:
-  /// **'the whole vault {name}'**
-  String auditObjectWholeVault(String name);
-
-  /// No description provided for @commonInformation.
-  ///
-  /// In en, this message translates to:
-  /// **'Information'**
-  String get commonInformation;
-
-  /// No description provided for @auditDetailIpAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'IP address'**
-  String get auditDetailIpAddress;
-
-  /// No description provided for @auditDetailHost.
-  ///
-  /// In en, this message translates to:
-  /// **'Host'**
-  String get auditDetailHost;
-
-  /// No description provided for @auditDetailLogin.
-  ///
-  /// In en, this message translates to:
-  /// **'Login'**
-  String get auditDetailLogin;
-
-  /// No description provided for @auditLoginCurrent.
-  ///
-  /// In en, this message translates to:
-  /// **'{login} (current)'**
-  String auditLoginCurrent(String login);
 }
 
 class _AppLocalizationsDelegate

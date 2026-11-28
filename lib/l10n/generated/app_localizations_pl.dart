@@ -5273,6 +5273,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get auditDetailExport => 'Eksport';
 
   @override
+  String get commonInformation => 'Informacja';
+
+  @override
+  String get auditDetailIpAddress => 'Adres IP';
+
+  @override
+  String get auditDetailHost => 'Host';
+
+  @override
+  String get auditDetailLogin => 'Login';
+
+  @override
+  String auditLoginCurrent(String login) {
+    return '$login (bieżący)';
+  }
+
+  @override
   String auditSentenceEntryShareCreated(String actor, String entry) {
     return '$actor utworzył(a) link udostępnienia wpisu $entry';
   }
@@ -5284,7 +5301,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String auditSentenceEntryShareConfirmed(String actor, String entry) {
-    return '$actor potwierdził wyświetlenie wpisu $entry w aplikacji — nie jest to dowód przeczytania';
+    return '$actor potwierdził wyświetlenie wpisu $entry w aplikacji (to nie dowód przeczytania)';
   }
 
   @override
@@ -5334,32 +5351,32 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String auditSentenceGrantApproved(String agent, String entry) {
-    return 'Prośba $agent o $entry zatwierdzona';
+    return 'Prośba agenta $agent o $entry zatwierdzona';
   }
 
   @override
   String auditSentenceGrantDenied(String agent, String entry) {
-    return 'Prośba $agent o $entry odrzucona';
+    return 'Prośba agenta $agent o $entry odrzucona';
   }
 
   @override
   String auditSentenceGrantRevoked(String agent, String entry) {
-    return 'Dostęp $agent do $entry odebrany';
+    return 'Dostęp agenta $agent do $entry odebrany';
   }
 
   @override
   String auditSentenceGrantConsumed(String agent, String entry) {
-    return 'Dostęp $agent do $entry wykorzystany';
+    return 'Dostęp agenta $agent do $entry wykorzystany';
   }
 
   @override
   String auditSentenceGrantExpired(String agent, String entry) {
-    return 'Dostęp $agent do $entry wygasł';
+    return 'Dostęp agenta $agent do $entry wygasł';
   }
 
   @override
   String auditSentenceGrantSuperseded(String agent, String entry) {
-    return 'Dostęp $agent do $entry zastąpiony dostępem do całego sejfu';
+    return 'Dostęp agenta $agent do $entry zastąpiony dostępem do całego sejfu';
   }
 
   @override
@@ -5549,27 +5566,40 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String auditSentenceGrantRequestedFull(String agent, String object) {
+    return '$agent poprosił o dostęp do całego sejfu $object';
+  }
+
+  @override
+  String auditSentenceGrantCreatedFull(String agent, String object) {
+    return '$agent otrzymał dostęp do całego sejfu $object';
+  }
+
+  @override
+  String auditSentenceGrantApprovedFull(String agent, String object) {
+    return 'Prośba agenta $agent o dostęp do całego sejfu $object zatwierdzona';
+  }
+
+  @override
+  String auditSentenceGrantDeniedFull(String agent, String object) {
+    return 'Prośba agenta $agent o dostęp do całego sejfu $object odrzucona';
+  }
+
+  @override
+  String auditSentenceGrantRevokedFull(String agent, String object) {
+    return 'Dostęp agenta $agent do całego sejfu $object odebrany';
+  }
+
+  @override
+  String auditSentenceGrantConsumedFull(String agent, String object) {
+    return 'Dostęp agenta $agent do całego sejfu $object wykorzystany';
+  }
+
+  @override
+  String auditSentenceGrantExpiredFull(String agent, String object) {
+    return 'Dostęp agenta $agent do całego sejfu $object wygasł';
+  }
+
+  @override
   String get auditObjectUnnamed => '(bez nazwy)';
-
-  @override
-  String auditObjectWholeVault(String name) {
-    return 'cały sejf $name';
-  }
-
-  @override
-  String get commonInformation => 'Informacja';
-
-  @override
-  String get auditDetailIpAddress => 'Adres IP';
-
-  @override
-  String get auditDetailHost => 'Host';
-
-  @override
-  String get auditDetailLogin => 'Login';
-
-  @override
-  String auditLoginCurrent(String login) {
-    return '$login (bieżący)';
-  }
 }

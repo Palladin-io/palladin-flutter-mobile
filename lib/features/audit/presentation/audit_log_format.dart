@@ -366,12 +366,13 @@ List<AuditSentenceSpan>? auditEventSentence(
     _sentenceAgentName(entry, agentNames) ?? l10n.auditActorAgent,
   );
   final object = _mark(objName ?? unnamed);
-  // A full grant covers the whole vault, so its sentence names the vault.
-  final entryName = entry.metadata['grantType']?.toLowerCase() == 'full'
-      ? l10n.auditObjectWholeVault(
-          _mark(entry.resolvedVaultName ?? objName ?? unnamed),
-        )
-      : _mark(objName ?? unnamed);
+  final entryName = _mark(objName ?? unnamed);
+  // Vault-wide grants have no Entry; their sentence names the vault.
+  final vaultWide =
+      entry.entryId == null &&
+      (entry.metadata['grantType']?.toLowerCase() == 'full' ||
+          entry.vaultId != null);
+  final vaultName = _mark(entry.resolvedVaultName ?? objName ?? unnamed);
   final memberName = entry.metadata['memberName']?.trim();
   final member = _mark(
     memberName != null && memberName.isNotEmpty ? memberName : unnamed,
@@ -411,34 +412,34 @@ List<AuditSentenceSpan>? auditEventSentence(
     ),
     AuditEventType.credentialAccessDenied =>
       l10n.auditSentenceCredentialAccessDenied(agent, entryName),
-    AuditEventType.grantRequested => l10n.auditSentenceGrantRequested(
-      agent,
-      entryName,
-    ),
-    AuditEventType.grantCreated => l10n.auditSentenceGrantCreated(
-      agent,
-      entryName,
-    ),
-    AuditEventType.grantApproved => l10n.auditSentenceGrantApproved(
-      agent,
-      entryName,
-    ),
-    AuditEventType.grantDenied => l10n.auditSentenceGrantDenied(
-      agent,
-      entryName,
-    ),
-    AuditEventType.grantRevoked => l10n.auditSentenceGrantRevoked(
-      agent,
-      entryName,
-    ),
-    AuditEventType.grantConsumed => l10n.auditSentenceGrantConsumed(
-      agent,
-      entryName,
-    ),
-    AuditEventType.grantExpired => l10n.auditSentenceGrantExpired(
-      agent,
-      entryName,
-    ),
+    AuditEventType.grantRequested =>
+      vaultWide
+          ? l10n.auditSentenceGrantRequestedFull(agent, vaultName)
+          : l10n.auditSentenceGrantRequested(agent, entryName),
+    AuditEventType.grantCreated =>
+      vaultWide
+          ? l10n.auditSentenceGrantCreatedFull(agent, vaultName)
+          : l10n.auditSentenceGrantCreated(agent, entryName),
+    AuditEventType.grantApproved =>
+      vaultWide
+          ? l10n.auditSentenceGrantApprovedFull(agent, vaultName)
+          : l10n.auditSentenceGrantApproved(agent, entryName),
+    AuditEventType.grantDenied =>
+      vaultWide
+          ? l10n.auditSentenceGrantDeniedFull(agent, vaultName)
+          : l10n.auditSentenceGrantDenied(agent, entryName),
+    AuditEventType.grantRevoked =>
+      vaultWide
+          ? l10n.auditSentenceGrantRevokedFull(agent, vaultName)
+          : l10n.auditSentenceGrantRevoked(agent, entryName),
+    AuditEventType.grantConsumed =>
+      vaultWide
+          ? l10n.auditSentenceGrantConsumedFull(agent, vaultName)
+          : l10n.auditSentenceGrantConsumed(agent, entryName),
+    AuditEventType.grantExpired =>
+      vaultWide
+          ? l10n.auditSentenceGrantExpiredFull(agent, vaultName)
+          : l10n.auditSentenceGrantExpired(agent, entryName),
     AuditEventType.grantSuperseded => l10n.auditSentenceGrantSuperseded(
       agent,
       entryName,
