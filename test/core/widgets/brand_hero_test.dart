@@ -9,8 +9,13 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(body: BrandHero(textColor: AppColors.onBrandRed)),
+      MaterialApp(
+        theme: ThemeData(
+          textTheme: const TextTheme(
+            headlineSmall: TextStyle(fontFamily: 'BrandInter'),
+          ),
+        ),
+        home: const Scaffold(body: BrandHero(textColor: AppColors.onBrandRed)),
       ),
     );
 
@@ -26,6 +31,7 @@ void main() {
 
     expect(image.height, 72);
     expect(gap.height, AppSpacing.xxl + AppSpacing.xs);
+    expect(style.fontFamily, startsWith('Inter'));
     expect(style.fontSize, 28);
     expect(style.fontWeight, FontWeight.w800);
     expect(style.letterSpacing, -0.28);

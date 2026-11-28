@@ -248,7 +248,7 @@ class _VersionCard extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           child: Row(
             children: [
@@ -266,7 +266,8 @@ class _VersionCard extends StatelessWidget {
               SizedBox(
                 width: 96,
                 child: AccentButton(
-                  height: AppSpacing.controlHeight,
+                  height: 32,
+                  compact: true,
                   onPressed: revealing
                       ? null
                       : selected && snapshot != null
@@ -305,8 +306,10 @@ class _VersionCard extends StatelessWidget {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: SizedBox(
-                  width: 160,
+                  width: 120,
                   child: AccentButton(
+                    height: 32,
+                    compact: true,
                     onPressed: restoring ? null : onRestore,
                     label: restoring
                         ? l10n.entryHistoryRestoring

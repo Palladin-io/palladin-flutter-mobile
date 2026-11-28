@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -42,12 +43,32 @@ class BrandHero extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset('assets/images/logo.png', height: 72),
+        Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              width: 360,
+              height: 360,
+              top: (72 - 360) / 2,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: AppColors.authShieldBloom(
+                      Theme.of(context).brightness,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Image.asset('assets/images/logo.png', height: 72),
+          ],
+        ),
         SizedBox(height: logoWordmarkGap),
         RichText(
           textAlign: TextAlign.center,
           text: TextSpan(
-            style: TextStyle(
+            style: GoogleFonts.inter(
               fontSize: wordmarkFontSize,
               fontWeight: FontWeight.w800,
               height: 1.0,

@@ -320,6 +320,10 @@ class ActivityPreviewStore
                 .join(', '),
           'entryId': ?entryId,
           if (entryId != null) 'entryLabel': entryNames[entryId],
+          if (entryId != null && entryId != 'entry-api')
+            'entryUsername': entryId == 'entry-notion'
+                ? 'alex.work@example.test'
+                : 'alex@example.test',
           'actorName': 'Alex Morgan',
           'reason': 'Sign in to complete the requested workspace task.',
           'host': 'studio-mac',

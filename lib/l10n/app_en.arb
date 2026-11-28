@@ -3865,5 +3865,9 @@
   "auditSentenceGrantExpired": "{resource} → {agent}",
   "@auditSentenceGrantExpired": {"placeholders": {"resource": {"type": "String"}, "agent": {"type": "String"}}},
   "auditSentenceAccessed": "{resource} by {actor}",
-  "@auditSentenceAccessed": {"placeholders": {"resource": {"type": "String"}, "actor": {"type": "String"}}}
+  "@auditSentenceAccessed": {"placeholders": {"resource": {"type": "String"}, "actor": {"type": "String"}}},
+  "teamJoinedLabel": "Joined",
+"teamSentLabel": "Sent",
+"teamExpiresLabel": "Expires",
+"teamInvitedByLabel": "Invited by"
 }

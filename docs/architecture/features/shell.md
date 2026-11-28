@@ -74,7 +74,7 @@ so a return-tab refresh cannot absorb a required post-mutation refresh.
 but keep the softer light palette. `AuthBrandBackground` selects the more
 defined web-login gray ramp and white bloom for entry screens. Dark stays unchanged.
 `BrandGrainSurface` adds static grayscale texture behind the dark bottom navigation
-and a weaker version behind the settings drawer. Both keep solid base colors;
+while the settings drawer uses the opaque application surface and canvas grain. Both keep solid base colors;
 the texture is decorative, isolated in a repaint boundary, and never covers
 labels or changes hit targets. Primary CTA glow is shared by the full-width
 and compact primary buttons; disabled/loading actions have no glow.
@@ -85,14 +85,17 @@ API key detail, recovery and onboarding delegate to the same background so tab
 changes cannot reveal the old gray ramp. Navbar glow originates directly below
 the central shield and fades to both sides in dark mode. The light navbar uses
 a plain opaque surface and a fine top border, without grain or a central bloom.
-Drawer grain is weaker and broader in dark mode. The light drawer uses an
-opaque white surface without grain or Material surface tint. The localized version and
+The drawer uses the same graphite surface as application cards in dark mode,
+with subtle canvas grain and a navigation-gradient header. The light drawer uses an
+opaque white surface with subtle canvas grain and no Material surface tint. The localized version and
 Palladin.io share one compact footer line separated by a pipe, without a shield.
 The footer is right-aligned; Palladin uses a bold theme-aware wordmark with a
 brand-red .io suffix. The settings list has a persistent scrollbar and track
 when it overflows, so offscreen actions remain discoverable before scrolling.
-The footer stays pinned below the scrollable settings list with minimal bottom
-padding inside the device safe area.
+The footer stays pinned below the scrollable settings list, separated by a fine
+line and the shared navigation gradient, with symmetric 12dp vertical padding.
+Returning from a drawer destination reopens the menu on its original page,
+provided the same user remains unlocked and navigation returned to that origin.
 
 Selected Inbox/library segments and detail tabs use a neutral outline: dark on light, light on dark. `BrandTabIndicator` owns the detail-tab border; Material tab bars use whole-tab sizing and a 4dp inset. Navbar icons retain their existing active color. These controls have no selection glow.
 

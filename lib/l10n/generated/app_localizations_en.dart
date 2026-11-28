@@ -5239,4 +5239,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String auditSentenceAccessed(String resource, String actor) {
     return '$resource by $actor';
   }
+
+  @override
+  String get teamJoinedLabel => 'Joined';
+
+  @override
+  String get teamSentLabel => 'Sent';
+
+  @override
+  String get teamExpiresLabel => 'Expires';
+
+  @override
+  String get teamInvitedByLabel => 'Invited by';
 }

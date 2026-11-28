@@ -7,7 +7,9 @@ superseded decisions; never implement an old variant from that history.
 
 - Resource lists use simple list A: one neutral surface, full-width dividers,
   40dp identity slot, 14dp name, 12dp secondary text, 16dp row padding. Inbox
-  keeps its accepted cards and 44dp footer actions.
+  keeps its accepted cards and 44dp footer actions. Status badges align with
+  the name in the upper-right of resource rows, never vertically centered
+  beside the full identity block.
 - Detail content starts 16dp below tabs INSIDE its scroll view. No fixed spacer
   between tabs and the scroll viewport. Horizontal screen gutter is 20dp.
 - Related cards and the final detail card above a FAB use the same 16dp gap.
@@ -16,6 +18,9 @@ superseded decisions; never implement an old variant from that history.
 - Read-only data uses EntryFieldRow.labeled and full-width separators. Identity
   belongs in the header. Edit opens a root full-screen route; one AppActionFooter
   owns Save. Cancel discards drafts; existing permission and mutation gates stay.
+- History uses compact 32dp Reveal/Restore controls and an 8dp header inset.
+- Team invitation details use labeled rows and paired Resend/Cancel footer
+  actions. The edit FAB opens the role editor; Save appears only there.
 - AppDetailTabs owns framed, full-width, neutral outlined selection, disabled
   tabs and overflow hints. Never duplicate it per resource.
 - CompactDangerZone is the Entry reference: neutral border, inline title and
@@ -23,10 +28,21 @@ superseded decisions; never implement an old variant from that history.
   sizing. Copy/reveal/delete use a 44dp touch target with centered glyphs; empty
   fields preserve the same minimum height. Do not restore a large red button.
   WarningZone owns warning styling.
+- Member editing contains only role selection; identity metadata stays in Details.
+- Authentication uses the shared app canvas/grain with a soft radial bloom anchored to the shield center, not screen coordinates.
+  BrandHero explicitly loads Inter 800 (GoogleFonts.inter), matching the web
+  wordmark weight and -0.01em tracking; copying a 400-weight font family and
+  changing fontWeight does not load the correct font asset.
+- Compact danger actions use 12dp text and 8dp vertical padding, retaining the
+  common 44dp action target.
 - TOTP has normal value typography, no leading clock, a small countdown ring
   immediately before Copy, and the same field-row height as neighboring data.
 - PrimaryButton and AppFab use primaryAction; counters stay brandRed. Disabled
   Save is neutral. ApproveActionButton is the neutral green-accent approval CTA.
+- Settings menu uses the opaque app surface with subtle grain in both themes
+  and the shared navigation gradient behind its header. The pinned
+  version/wordmark footer has a fine top separator and navigation gradient.
+  Back from a settings destination restores its originating menu.
 - The bottom shield protrudes above the unchanged navigation height. Canvas
   continues behind it without a horizontal background strip. FAB placement is
   shared with Entries Add; do not tune an individual screen's FAB height.
@@ -127,6 +143,14 @@ navbar and suppressing the covered list FAB. Outside the shell it retains the
 root-navigation behavior. Full-screen authentication/forms remain separate.
 Phone geometry, detail/back navigation and the existing detail/tab checks passed
 (32 focused tests); a browser check confirmed Home navigation from Entry Details.
+
+## Inbox account identity
+
+Cards keep four property rows, including placeholders for missing values. Access
+requests show Entry/Vault, Username, Methods and Reason. The design fixture
+provides a synthetic account login; production account resolution remains a
+separate integration step and must use unlocked local Entry data, never add
+plaintext usernames to notification transport or storage.
 
 ## Inbox action hierarchy
 

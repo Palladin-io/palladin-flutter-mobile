@@ -54,7 +54,9 @@ and invitation-safe roles are fetched only for callers with `AddUser`; the
 caller-aware full role catalogue is fetched only with
 `OrganizationManagement`. Supported mutations are invite, cancel, resend,
 change an invitation's initial role, and replace a member's complete role set.
-Invitation-role Save stays in the pinned form footer, while Resend becomes
+Invitation details use EntryFieldRow labels and paired Resend/Cancel actions.
+The edit FAB opens a root full-screen role editor; Save stays in its pinned
+form footer. Canceling the editor discards its draft. Resend becomes
 enabled at the authoritative cooldown deadline without reopening the screen.
 There is intentionally no mobile invitation-acceptance deep link: mobile does
 not yet own an approved contract for replacing the active organization session.
@@ -121,4 +123,5 @@ bottom inset ownership to the footer, so system navigation cannot cover actions.
 
 See `docs/design/mobile-ui-alignment.md` (Current approved UI contract). Resource
 lists reuse AppRecordList/AppRecordRow; metadata uses read-only details and root
-Edit routes with one pinned AppActionFooter. Preserve existing permission guards.
+Edit routes with one pinned AppActionFooter. Member edit contains role selection
+only; email and joined metadata stay in read-only Details. Preserve permission guards.

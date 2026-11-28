@@ -315,6 +315,16 @@ abstract final class AppColors {
     colors: [onBrandRed.withValues(alpha: 0.035), transparent],
   );
 
+  static RadialGradient authShieldBloom(Brightness b) => RadialGradient(
+    center: Alignment.center,
+    radius: 0.5,
+    colors: [
+      onBrandRed.withValues(alpha: b == Brightness.dark ? 0.10 : 0.55),
+      transparent,
+    ],
+    stops: const [0, 1],
+  );
+
   static Color canvasGrain(Brightness b) =>
       onSurface(b).withValues(alpha: b == Brightness.dark ? 0.10 : 0.06);
 

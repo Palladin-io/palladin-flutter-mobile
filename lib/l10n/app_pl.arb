@@ -1635,5 +1635,9 @@
   "entrySignInMethodVisibility": "Widoczna dla agentów",
   "auditSentenceGrantApproved": "{resource} → {agent}, przez {actor}",
   "auditSentenceGrantExpired": "{resource} → {agent}",
-  "auditSentenceAccessed": "{resource}, przez {actor}"
+  "auditSentenceAccessed": "{resource}, przez {actor}",
+  "teamJoinedLabel": "Dołączono",
+"teamSentLabel": "Wysłano",
+"teamExpiresLabel": "Wygasa",
+"teamInvitedByLabel": "Zaprosił"
 }

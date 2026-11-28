@@ -5291,4 +5291,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String auditSentenceAccessed(String resource, String actor) {
     return '$resource, przez $actor';
   }
+
+  @override
+  String get teamJoinedLabel => 'Dołączono';
+
+  @override
+  String get teamSentLabel => 'Wysłano';
+
+  @override
+  String get teamExpiresLabel => 'Wygasa';
+
+  @override
+  String get teamInvitedByLabel => 'Zaprosił';
 }

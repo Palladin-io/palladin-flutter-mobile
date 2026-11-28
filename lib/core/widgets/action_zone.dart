@@ -109,10 +109,11 @@ class CompactDangerZone extends StatelessWidget {
     title: title,
     heading: heading,
     semanticColor: AppColors.brandRed,
+    titleFontSize: 12,
     borderColor: AppColors.cardBorder(Theme.of(context).brightness),
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpacing.lg,
-      vertical: AppSpacing.md,
+      vertical: AppSpacing.sm,
     ),
     trailing: Tooltip(
       message: heading,

@@ -9239,6 +9239,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{resource} by {actor}'**
   String auditSentenceAccessed(String resource, String actor);
+
+  /// No description provided for @teamJoinedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get teamJoinedLabel;
+
+  /// No description provided for @teamSentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get teamSentLabel;
+
+  /// No description provided for @teamExpiresLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get teamExpiresLabel;
+
+  /// No description provided for @teamInvitedByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Invited by'**
+  String get teamInvitedByLabel;
 }
 
 class _AppLocalizationsDelegate
