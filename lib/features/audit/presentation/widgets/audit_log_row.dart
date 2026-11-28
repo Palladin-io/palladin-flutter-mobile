@@ -139,18 +139,18 @@ class _AuditLogRowState extends State<AuditLogRow> {
         auditEventLabel(l10n, entry.eventType, entry.rawEventType),
         auditEventColor(entry.eventType),
       ),
-      if (methodLabel != null)
-        _AuditChip(
-          methodLabel,
-          auditMethodColor(method, brightness) ?? muted,
-          icon: auditMethodIcon(method),
-        ),
       if (hasReason)
         _AuditChip(
           l10n.auditDetailReason,
           _reasonOpen ? AppColors.onSurface(brightness) : muted,
           icon: _reasonOpen ? Icons.expand_less : Icons.chat_bubble_outline,
           onTap: () => setState(() => _reasonOpen = !_reasonOpen),
+        ),
+      if (methodLabel != null)
+        _AuditChip(
+          methodLabel,
+          auditMethodColor(method, brightness) ?? muted,
+          icon: auditMethodIcon(method),
         ),
       if (entry.entryLabel?.isNotEmpty == true) _AuditChip(entry.entryLabel!, muted),
       if (entry.resolvedVaultName?.isNotEmpty == true)
@@ -185,7 +185,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
         final widths = [
           for (final chip in chips)
             StatusBadge.naturalWidth(context, chip.label) +
-                (chip.icon == null ? 0 : 16),
+                (chip.icon == null ? 0 : 18),
         ];
         var visible = chips.length;
         double needed(int count) =>
@@ -208,7 +208,10 @@ class _AuditLogRowState extends State<AuditLogRow> {
                     children: [
                       for (var i = 0; i < visible; i++) ...[
                         if (i > 0) const SizedBox(width: AppSpacing.chipGap),
-                        Flexible(child: chips[i].build()),
+                        if (visible == 1)
+                          Flexible(child: chips[i].build())
+                        else
+                          chips[i].build(),
                       ],
                       if (hidden > 0) ...[
                         const SizedBox(width: AppSpacing.chipGap),
