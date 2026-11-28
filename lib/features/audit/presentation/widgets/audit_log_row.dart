@@ -32,8 +32,6 @@ class AuditLogRow extends StatefulWidget {
 }
 
 class _AuditLogRowState extends State<AuditLogRow> {
-  bool _chipsExpanded = false;
-
   @override
   void initState() {
     super.initState();
@@ -53,7 +51,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final entry = widget.entry;
-    final color = auditEventColor(entry.eventType);
     // Generic events compose a full "who did what to which object" sentence
     // (bold names); grant.* / credential.* / unknown keep the legacy
     // label + actor line.
@@ -65,7 +62,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
       if (entry.entryLabel?.isNotEmpty == true) entry.entryLabel!,
       if (entry.resolvedVaultName?.isNotEmpty == true) entry.resolvedVaultName!,
       if (agentLabel?.isNotEmpty == true) agentLabel!,
-      if (method?.isNotEmpty == true) auditMetadataValue('method', method!),
+      ?auditMethodLabel(l10n, method),
     ];
 
     return Material(
@@ -91,7 +88,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
               if (sentence != null)
                 Text.rich(
                   _sentenceText(sentence, brightness, actor),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 )
               else ...[
@@ -115,7 +112,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
                 ),
               ],
               const SizedBox(height: AppSpacing.innerGap),
-              _metadata(context, contextLabels, color),
+              _summary(context),
             ],
           ),
         ),
@@ -171,6 +168,21 @@ class _AuditLogRowState extends State<AuditLogRow> {
                       ),
                   ],
                 ),
+                if (entry.agentReason?.isNotEmpty == true) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  Text(
+                    entry.eventType == AuditEventType.credentialAccessed
+                        ? l10n.auditReasonAccess
+                        : l10n.auditReasonRequest,
+                    style: TextStyle(
+                      color: AppColors.onSurfaceSubtle(brightness),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.innerGap),
+                  Text(entry.agentReason!),
+                ],
                 _ExpandedDetail(entry: entry),
               ],
             ),
@@ -180,148 +192,66 @@ class _AuditLogRowState extends State<AuditLogRow> {
     );
   }
 
-  Widget _metadata(
-    BuildContext context,
-    List<String> contextLabels,
-    Color color,
-  ) {
+  /// One line under the sentence: event, method, the agent's reason teaser and time.
+  /// Entry, Vault and agent are already named in the sentence; the details
+  /// sheet repeats every label in full.
+  Widget _summary(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final entry = widget.entry;
-    final labels = [
-      auditEventLabel(l10n, entry.eventType, entry.rawEventType),
-      ...contextLabels,
-    ];
-    final date = grantRelativeTime(l10n, entry.occurredAt);
-    final dateStyle = Theme.of(
-      context,
-    ).textTheme.bodyMedium!.copyWith(fontSize: 11, inherit: false);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: date, style: dateStyle),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 1,
-        )..layout();
-        final dateWidth = (painter.width.ceilToDouble() + 1).clamp(
-          0.0,
-          constraints.maxWidth * 0.4,
-        );
-        painter.dispose();
-        final available =
-            constraints.maxWidth - dateWidth - AppSpacing.innerGap;
-        final widths = labels
-            .map((label) => StatusBadge.naturalWidth(context, label))
-            .toList();
-        var visible = labels.length;
-        double needed(int count) =>
-            widths.take(count).fold(0.0, (sum, width) => sum + width) +
-            AppSpacing.chipGap * (count - 1);
-        while (visible > 1 &&
-            needed(visible) +
-                    (visible < labels.length ? 32 + AppSpacing.chipGap : 0) >
-                available) {
-          visible--;
-        }
-        final hidden = labels.length - visible;
-        final chipSpace =
-            available - (hidden > 0 ? 32 + AppSpacing.chipGap : 0);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < visible; i++) ...[
-                        if (i > 0) const SizedBox(width: AppSpacing.chipGap),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: visible == 1
-                                ? chipSpace.clamp(0.0, double.infinity)
-                                : double.infinity,
-                          ),
-                          child: StatusBadge(
-                            label: labels[i],
-                            color: i == 0
-                                ? color
-                                : AppColors.onSurfaceMuted(brightness),
-                          ),
+    final method = entry.metadata['method'];
+    final methodLabel = auditMethodLabel(l10n, method);
+    final reason = entry.agentReason;
+    final subtle = AppColors.onSurfaceSubtle(brightness);
+    return Row(
+      children: [
+        StatusBadge(
+          label: auditEventLabel(l10n, entry.eventType, entry.rawEventType),
+          color: auditEventColor(entry.eventType),
+        ),
+        const SizedBox(width: AppSpacing.chipGap),
+        if (methodLabel != null) ...[
+          StatusBadge(
+            label: methodLabel,
+            icon: auditMethodIcon(method),
+            color: AppColors.onSurfaceMuted(brightness),
+          ),
+          const SizedBox(width: AppSpacing.innerGap),
+        ],
+        Expanded(
+          child: reason == null || reason.isEmpty
+              ? const SizedBox.shrink()
+              : Row(
+                  children: [
+                    Icon(Icons.chat_bubble_outline, size: 13, color: subtle),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        reason,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.onSurfaceMuted(brightness),
+                          fontSize: 12,
                         ),
-                      ],
-                      if (hidden > 0) ...[
-                        const SizedBox(width: AppSpacing.chipGap),
-                        SizedBox(
-                          width: 32,
-                          child: Tooltip(
-                            message: _chipsExpanded
-                                ? l10n.entryShowLess
-                                : l10n.entryShowMore,
-                            child: TextButton(
-                              onPressed: () => setState(
-                                () => _chipsExpanded = !_chipsExpanded,
-                              ),
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.onSurfaceMuted(
-                                  brightness,
-                                ),
-                                minimumSize: const Size(32, 32),
-                                padding: EdgeInsets.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: _chipsExpanded
-                                  ? const Icon(Icons.expand_less, size: 16)
-                                  : Text(
-                                      '+$hidden',
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.innerGap),
-                SizedBox(
-                  width: dateWidth,
-                  child: Tooltip(
-                    message: auditTimestamp(
-                      entry.occurredAt,
-                      Localizations.localeOf(context).toString(),
-                    ),
-                    child: Text(
-                      date,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: dateStyle.copyWith(
-                        color: AppColors.onSurfaceSubtle(brightness),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            if (_chipsExpanded && hidden > 0) ...[
-              const SizedBox(height: AppSpacing.chipGap),
-              Wrap(
-                spacing: AppSpacing.chipGap,
-                runSpacing: AppSpacing.chipGap,
-                children: [
-                  for (final label in labels.skip(visible))
-                    StatusBadge(
-                      label: label,
-                      color: AppColors.onSurfaceMuted(brightness),
-                    ),
-                ],
-              ),
-            ],
-          ],
-        );
-      },
+        ),
+        const SizedBox(width: AppSpacing.innerGap),
+        Tooltip(
+          message: auditTimestamp(
+            entry.occurredAt,
+            Localizations.localeOf(context).toString(),
+          ),
+          child: Text(
+            grantRelativeTime(l10n, entry.occurredAt),
+            maxLines: 1,
+            style: TextStyle(color: subtle, fontSize: 11),
+          ),
+        ),
+      ],
     );
   }
 
@@ -377,10 +307,8 @@ class _ExpandedDetail extends StatelessWidget {
         (l10n.auditDetailEntry, entry.entryLabel!),
       if (entry.entryCurrentLogin != null)
         (l10n.auditDetailCurrentLogin, entry.entryCurrentLogin!),
-      if (entry.agentReason != null && entry.agentReason!.isNotEmpty)
-        (l10n.auditDetailReason, entry.agentReason!),
       ...entry.metadata.entries
-          .where((e) => e.value.isNotEmpty)
+          .where((e) => e.value.isNotEmpty && e.key != 'method')
           .map(
             (e) => (
               e.key == 'shareId' ? l10n.auditDetailSharing : e.key,

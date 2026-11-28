@@ -9281,6 +9281,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invited by'**
   String get teamInvitedByLabel;
+
+  /// No description provided for @auditMethodGet.
+  ///
+  /// In en, this message translates to:
+  /// **'Get'**
+  String get auditMethodGet;
+
+  /// No description provided for @auditMethodExec.
+  ///
+  /// In en, this message translates to:
+  /// **'Exec'**
+  String get auditMethodExec;
+
+  /// No description provided for @auditMethodInject.
+  ///
+  /// In en, this message translates to:
+  /// **'Inject'**
+  String get auditMethodInject;
+
+  /// No description provided for @auditReasonAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Access reason'**
+  String get auditReasonAccess;
+
+  /// No description provided for @auditReasonRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Request reason'**
+  String get auditReasonRequest;
 }
 
 class _AppLocalizationsDelegate

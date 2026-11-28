@@ -247,7 +247,13 @@
   "sharingProtectionPin": "PIN",
   "sharingValidUntil": "Link valid until",
   "sharingOtpCountdown": "Send code in {seconds}s",
-  "@sharingOtpCountdown": {"placeholders": {"seconds": {"type": "int"}}},
+  "@sharingOtpCountdown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "sharingSharedLimitNotice": "This receipt limit is shared by everyone using this link.",
   "sharingReceipts": "Receipts / limit",
   "sharingFirstDelivery": "First delivery",
@@ -262,7 +268,6 @@
   "entryConflictTitle": "Entry changed elsewhere",
   "entryConflictDraftKept": "This entry changed elsewhere. Your changes, including TOTP, are still here. Save again to review the overwrite confirmation.",
   "entryConflictOverwrite": "Save this entire form over the latest version? Changes made elsewhere, including access settings, will be replaced.",
-
   "totpEntryIncomplete": "Complete the required entry fields, then save. Your TOTP has not been saved yet.",
   "responseUnknownValue": "Unknown",
   "@@locale": "en",
@@ -1328,7 +1333,11 @@
   "entryCopiedField": "{field} copied to clipboard",
   "@entryCopiedField": {
     "description": "Snackbar after copying a specific entry field (field = localized field name)",
-    "placeholders": { "field": { "type": "String" } }
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
   },
   "entryCopied": "Copied to clipboard",
   "@entryCopied": {
@@ -1492,9 +1501,15 @@
   "entryScriptImpactMessage": "This Script is available to {effective} Agents: {direct} directly and {full} through FULL Exec access. Saving refreshes their executable package. Newly referenced secrets become available only inside local execution.",
   "@entryScriptImpactMessage": {
     "placeholders": {
-      "effective": {"type": "int"},
-      "direct": {"type": "int"},
-      "full": {"type": "int"}
+      "effective": {
+        "type": "int"
+      },
+      "direct": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      }
     }
   },
   "entryScriptImpactConfirm": "Save and refresh access",
@@ -1551,8 +1566,12 @@
   "@entryScriptFooter": {
     "description": "Script editor footer — interpreter name and line count",
     "placeholders": {
-      "interpreter": { "type": "String" },
-      "lines": { "type": "int" }
+      "interpreter": {
+        "type": "String"
+      },
+      "lines": {
+        "type": "int"
+      }
     }
   },
   "entryFieldTypeMultiline": "Multiline",
@@ -2732,12 +2751,20 @@
   "approvalQuickMinutes": "{count}m",
   "@approvalQuickMinutes": {
     "description": "Quick-pick minutes chip label",
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "approvalQuickHours": "{count}h",
   "@approvalQuickHours": {
     "description": "Quick-pick hours chip label",
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "approvalQuickCustom": "Custom",
   "@approvalQuickCustom": {
@@ -2746,22 +2773,38 @@
   "approvalExpiresInMinutes": "Expires in {count}m",
   "@approvalExpiresInMinutes": {
     "description": "Relative expiry (minutes) in the approve summary",
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "approvalExpiresInHours": "Expires in {count}h",
   "@approvalExpiresInHours": {
     "description": "Relative expiry (hours) in the approve summary",
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "approvalExpiresInDays": "Expires in {count}d",
   "@approvalExpiresInDays": {
     "description": "Relative expiry (days) in the approve summary",
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "approvalExpiresInMonths": "Expires in {count}mo",
   "@approvalExpiresInMonths": {
     "description": "Relative expiry (months) in the approve summary",
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "approvalExpiredAlready": "Expired",
   "@approvalExpiredAlready": {
@@ -2876,9 +2919,13 @@
   "inboxErrorNetwork": "Cannot reach the server. Check your connection.",
   "inboxErrorUnknown": "Could not load notifications. Please try again.",
   "notifUnnamedAgent": "An agent",
-  "@notifUnnamedAgent": { "description": "Fallback for a notification agent name" },
+  "@notifUnnamedAgent": {
+    "description": "Fallback for a notification agent name"
+  },
   "notifUnknownAgent": "Unknown agent",
-  "@notifUnknownAgent": { "description": "Placeholder on agent cards when the agent has no name yet" },
+  "@notifUnknownAgent": {
+    "description": "Placeholder on agent cards when the agent has no name yet"
+  },
   "notifTitleGrantPending": "Access request",
   "notifTitleAgentPending": "New agent",
   "notifTitleAgentApproved": "Agent approved",
@@ -2887,15 +2934,45 @@
   "notifTitleGrantDenied": "Access denied",
   "notifTitleCredentialStale": "Credential not working",
   "notifSubGrantPending": "{agent}",
-  "@notifSubGrantPending": { "placeholders": { "agent": { "type": "String" } } },
+  "@notifSubGrantPending": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
   "notifSubAgentPending": "{agent}",
-  "@notifSubAgentPending": { "placeholders": { "agent": { "type": "String" } } },
+  "@notifSubAgentPending": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
   "notifSubAgentApproved": "{agent}",
-  "@notifSubAgentApproved": { "placeholders": { "agent": { "type": "String" } } },
+  "@notifSubAgentApproved": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
   "notifSubCredentialStale": "reported by {agent}",
-  "@notifSubCredentialStale": { "placeholders": { "agent": { "type": "String" } } },
+  "@notifSubCredentialStale": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
   "notifSubGrantUpdate": "{agent}",
-  "@notifSubGrantUpdate": { "placeholders": { "agent": { "type": "String" } } },
+  "@notifSubGrantUpdate": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
   "notifRowEntry": "Entry",
   "notifRowMethods": "Methods",
   "notifRowReason": "Reason",
@@ -2940,7 +3017,11 @@
   "auditFilterAllAgents": "All agents",
   "multiSelectNSelected": "{count} selected",
   "@multiSelectNSelected": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "multiSelectSearchHint": "Search…",
   "multiSelectNoResults": "No results",
@@ -2979,7 +3060,9 @@
   "auditEventVaultUpdated": "Vault updated",
   "auditEventVaultDeleted": "Vault deleted",
   "auditEventVaultExported": "Vault exported",
-  "@auditEventVaultExported": { "description": "Audit event label — vault entries exported to a file" },
+  "@auditEventVaultExported": {
+    "description": "Audit event label — vault entries exported to a file"
+  },
   "auditEventEntryCreated": "Entry created",
   "auditEventEntryUpdated": "Entry updated",
   "auditEventEntryDeleted": "Entry deleted",
@@ -3005,7 +3088,11 @@
   "auditUserUnknown": "Unknown user",
   "auditUserUnknownShort": "Unknown user ({id})",
   "@auditUserUnknownShort": {
-    "placeholders": { "id": { "type": "String" } }
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
   },
   "auditGroupCredentialAccess": "Accessed",
   "auditGroupGrants": "Grants",
@@ -3018,96 +3105,164 @@
   "auditSentenceCreated": "{object} created by {actor}",
   "@auditSentenceCreated": {
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceUpdated": "{object} updated by {actor}",
   "@auditSentenceUpdated": {
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceDeleted": "{object} deleted by {actor}",
   "@auditSentenceDeleted": {
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceExported": "{object} exported by {actor}",
   "@auditSentenceExported": {
     "description": "Audit sentence — vault exported",
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceActivated": "{object} activated by {actor}",
   "@auditSentenceActivated": {
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceRevoked": "{object} revoked by {actor}",
   "@auditSentenceRevoked": {
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceBlocked": "{object} blocked by {actor}",
   "@auditSentenceBlocked": {
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceReactivated": "{object} reactivated by {actor}",
   "@auditSentenceReactivated": {
     "placeholders": {
-      "actor": { "type": "String" },
-      "object": { "type": "String" }
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
     }
   },
   "auditSentenceUserSignedUp": "{actor} signed up",
   "@auditSentenceUserSignedUp": {
-    "placeholders": { "actor": { "type": "String" } }
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
   },
   "auditSentenceAccountSetupCompleted": "{actor} completed account setup",
   "@auditSentenceAccountSetupCompleted": {
-    "placeholders": { "actor": { "type": "String" } }
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
   },
   "auditSentenceAccountRecoveryCompleted": "{actor} completed account recovery",
   "@auditSentenceAccountRecoveryCompleted": {
-    "placeholders": { "actor": { "type": "String" } }
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
   },
   "auditSentenceLoginFailed": "Failed login attempt",
   "auditSentenceAgentEnrolled": "{agent} enrolled in the system",
   "@auditSentenceAgentEnrolled": {
-    "placeholders": { "agent": { "type": "String" } }
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
   },
   "auditObjectVaultNamed": "vault {name}",
   "@auditObjectVaultNamed": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "auditObjectEntryNamed": "entry {name}",
   "@auditObjectEntryNamed": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "auditObjectOrgNamed": "organization {name}",
   "@auditObjectOrgNamed": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "auditObjectApiKeyNamed": "API key {name}",
   "@auditObjectApiKeyNamed": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "auditObjectAgentNamed": "agent {name}",
   "@auditObjectAgentNamed": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "auditObjectVault": "a vault",
   "auditObjectEntry": "an entry",
@@ -3115,411 +3270,838 @@
   "auditObjectApiKey": "an API key",
   "auditObjectAgent": "an agent",
   "dashboardGoodMorning": "Good morning",
-  "@dashboardGoodMorning": { "description": "Greeting on the dashboard" },
+  "@dashboardGoodMorning": {
+    "description": "Greeting on the dashboard"
+  },
   "dashboardSearchHint": "Agents, vaults, entries…",
-  "@dashboardSearchHint": { "description": "Search placeholder on dashboard" },
+  "@dashboardSearchHint": {
+    "description": "Search placeholder on dashboard"
+  },
   "sharingCopyCreateVault": "Create my personal vault",
   "sharingCopyCreateVaultNotice": "Create an encrypted personal vault without leaving this received copy. Then choose the vault and save the entry. Creating a vault does not save the entry automatically.",
   "sharingCopyCreateVaultError": "The vault could not be created. Retry here while this reception is still available.",
   "defaultVaultName": "Personal",
-  "@defaultVaultName": { "description": "Localized name for the default vault auto-created during onboarding" },
+  "@defaultVaultName": {
+    "description": "Localized name for the default vault auto-created during onboarding"
+  },
   "dashboardOnboardingTitle": "Set up Palladin",
-  "@dashboardOnboardingTitle": { "description": "Title of the onboarding progress card" },
+  "@dashboardOnboardingTitle": {
+    "description": "Title of the onboarding progress card"
+  },
   "dashboardOnboardingSubtitle": "Complete these steps to start managing access securely",
-  "@dashboardOnboardingSubtitle": { "description": "Subtitle of the onboarding progress card" },
+  "@dashboardOnboardingSubtitle": {
+    "description": "Subtitle of the onboarding progress card"
+  },
   "dashboardOnboardingProgress": "{completed} of 4 completed",
   "@dashboardOnboardingProgress": {
     "description": "Progress counter in the onboarding card",
-    "placeholders": { "completed": { "type": "int" } }
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      }
+    }
   },
   "dashboardOnboardingSkipSetup": "Skip setup",
-  "@dashboardOnboardingSkipSetup": { "description": "Link to dismiss the onboarding checklist" },
+  "@dashboardOnboardingSkipSetup": {
+    "description": "Link to dismiss the onboarding checklist"
+  },
   "dashboardOnboardingStep1Title": "Enable notifications",
-  "@dashboardOnboardingStep1Title": { "description": "Step 1 title" },
+  "@dashboardOnboardingStep1Title": {
+    "description": "Step 1 title"
+  },
   "dashboardOnboardingStep1Description": "Respond in seconds — agents wait for your approval. Faster responses mean smoother AI workflows.",
-  "@dashboardOnboardingStep1Description": { "description": "Step 1 description" },
+  "@dashboardOnboardingStep1Description": {
+    "description": "Step 1 description"
+  },
   "dashboardOnboardingStep1Enable": "Enable",
-  "@dashboardOnboardingStep1Enable": { "description": "Enable notifications button" },
+  "@dashboardOnboardingStep1Enable": {
+    "description": "Enable notifications button"
+  },
   "dashboardOnboardingStep1Skip": "Skip",
-  "@dashboardOnboardingStep1Skip": { "description": "Skip notifications step button" },
+  "@dashboardOnboardingStep1Skip": {
+    "description": "Skip notifications step button"
+  },
   "dashboardOnboardingStep1OpenSettings": "Open Settings",
-  "@dashboardOnboardingStep1OpenSettings": { "description": "Button shown instead of Enable when the OS notification permission was denied — opens system app settings" },
+  "@dashboardOnboardingStep1OpenSettings": {
+    "description": "Button shown instead of Enable when the OS notification permission was denied — opens system app settings"
+  },
   "dashboardOnboardingStep2Title": "Add your first entry or import passwords",
-  "@dashboardOnboardingStep2Title": { "description": "Step 2 title — prompts user to add a password entry or import" },
+  "@dashboardOnboardingStep2Title": {
+    "description": "Step 2 title — prompts user to add a password entry or import"
+  },
   "dashboardOnboardingStep2Description": "Your Personal vault is ready — add a password entry manually or import your existing credentials.",
-  "@dashboardOnboardingStep2Description": { "description": "Step 2 description" },
+  "@dashboardOnboardingStep2Description": {
+    "description": "Step 2 description"
+  },
   "dashboardOnboardingStep2Cta": "Go to Vaults",
-  "@dashboardOnboardingStep2Cta": { "description": "Step 2 CTA button — navigates to vault list so user can add first entry" },
+  "@dashboardOnboardingStep2Cta": {
+    "description": "Step 2 CTA button — navigates to vault list so user can add first entry"
+  },
   "dashboardOnboardingStep3Title": "Add an API Key",
-  "@dashboardOnboardingStep3Title": { "description": "Step 3 title" },
+  "@dashboardOnboardingStep3Title": {
+    "description": "Step 3 title"
+  },
   "dashboardOnboardingStep3Description": "Connect Palladin to external services",
-  "@dashboardOnboardingStep3Description": { "description": "Step 3 description" },
+  "@dashboardOnboardingStep3Description": {
+    "description": "Step 3 description"
+  },
   "dashboardOnboardingStep3Cta": "Add API Key",
-  "@dashboardOnboardingStep3Cta": { "description": "Step 3 CTA button" },
+  "@dashboardOnboardingStep3Cta": {
+    "description": "Step 3 CTA button"
+  },
   "dashboardOnboardingStep4Title": "Register an Agent",
-  "@dashboardOnboardingStep4Title": { "description": "Step 4 title" },
+  "@dashboardOnboardingStep4Title": {
+    "description": "Step 4 title"
+  },
   "dashboardOnboardingStep4Description": "Add your first AI agent that can request access",
-  "@dashboardOnboardingStep4Description": { "description": "Step 4 description" },
+  "@dashboardOnboardingStep4Description": {
+    "description": "Step 4 description"
+  },
   "dashboardOnboardingStep4Cta": "Register Agent",
-  "@dashboardOnboardingStep4Cta": { "description": "Step 4 CTA button" },
+  "@dashboardOnboardingStep4Cta": {
+    "description": "Step 4 CTA button"
+  },
   "dashboardOnboardingStep": "Step {n}",
   "@dashboardOnboardingStep": {
     "description": "Step number badge",
-    "placeholders": { "n": { "type": "int" } }
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   },
   "dashboardUnknownAgentWarning": "Unregistered agent",
-  "@dashboardUnknownAgentWarning": { "description": "Warning label on the unknown agent card" },
+  "@dashboardUnknownAgentWarning": {
+    "description": "Warning label on the unknown agent card"
+  },
   "dashboardUnknownAgentDescription": "This agent is not yet in the system. You can register it and approve access at the same time.",
-  "@dashboardUnknownAgentDescription": { "description": "Unknown agent card description" },
+  "@dashboardUnknownAgentDescription": {
+    "description": "Unknown agent card description"
+  },
   "dashboardUnknownAgentRegisterAndApprove": "Register & Approve",
-  "@dashboardUnknownAgentRegisterAndApprove": { "description": "Register & Approve button label" },
+  "@dashboardUnknownAgentRegisterAndApprove": {
+    "description": "Register & Approve button label"
+  },
   "dashboardUnknownAgentReject": "Reject",
-  "@dashboardUnknownAgentReject": { "description": "Reject button label on unknown agent card" },
+  "@dashboardUnknownAgentReject": {
+    "description": "Reject button label on unknown agent card"
+  },
   "dashboardRequestRejected": "Request rejected",
-  "@dashboardRequestRejected": { "description": "Snackbar confirmation shown after the owner rejects an unknown-agent access request" },
+  "@dashboardRequestRejected": {
+    "description": "Snackbar confirmation shown after the owner rejects an unknown-agent access request"
+  },
   "dashboardPendingApprovals": "Pending Approvals",
-  "@dashboardPendingApprovals": { "description": "Pending approvals section header" },
+  "@dashboardPendingApprovals": {
+    "description": "Pending approvals section header"
+  },
   "dashboardRecentActivity": "Recent Activity",
-  "@dashboardRecentActivity": { "description": "Recent activity section header" },
+  "@dashboardRecentActivity": {
+    "description": "Recent activity section header"
+  },
   "dashboardNoActivity": "No activity yet",
-  "@dashboardNoActivity": { "description": "Empty state message for activity section" },
+  "@dashboardNoActivity": {
+    "description": "Empty state message for activity section"
+  },
   "dashboardRecentlyModified": "Recently added / modified",
-  "@dashboardRecentlyModified": { "description": "Section header for recently added or updated entries on the dashboard" },
+  "@dashboardRecentlyModified": {
+    "description": "Section header for recently added or updated entries on the dashboard"
+  },
   "dashboardSeeAll": "See all",
-  "@dashboardSeeAll": { "description": "See all link in section headers" },
+  "@dashboardSeeAll": {
+    "description": "See all link in section headers"
+  },
   "dashboardSearchRecent": "Recent",
-  "@dashboardSearchRecent": { "description": "Header for the focus-driven recent-entries suggestions shown under the dashboard search field" },
+  "@dashboardSearchRecent": {
+    "description": "Header for the focus-driven recent-entries suggestions shown under the dashboard search field"
+  },
   "searchResultsEmpty": "No results for this search",
-  "@searchResultsEmpty": { "description": "Empty state shown in search results" },
+  "@searchResultsEmpty": {
+    "description": "Empty state shown in search results"
+  },
   "searchResultsError": "Search failed. Please try again.",
-  "@searchResultsError": { "description": "Error state for search results" },
+  "@searchResultsError": {
+    "description": "Error state for search results"
+  },
   "searchTypeBadgeAgent": "Agent",
   "searchTypeBadgeMember": "Member",
-  "@searchTypeBadgeAgent": { "description": "Type badge label for agent search results" },
+  "@searchTypeBadgeAgent": {
+    "description": "Type badge label for agent search results"
+  },
   "searchTypeBadgeVault": "Vault",
-  "@searchTypeBadgeVault": { "description": "Type badge label for vault search results" },
+  "@searchTypeBadgeVault": {
+    "description": "Type badge label for vault search results"
+  },
   "searchTypeBadgeEntry": "Entry",
-  "@searchTypeBadgeEntry": { "description": "Type badge label for entry search results" },
-
+  "@searchTypeBadgeEntry": {
+    "description": "Type badge label for entry search results"
+  },
   "importTitle": "Import",
-  "@importTitle": { "description": "Title of the import wizard" },
+  "@importTitle": {
+    "description": "Title of the import wizard"
+  },
   "importChooseFile": "Choose file",
-  "@importChooseFile": { "description": "Button to pick the export file to import" },
+  "@importChooseFile": {
+    "description": "Button to pick the export file to import"
+  },
   "importIntroTitle": "Import from another password manager",
-  "@importIntroTitle": { "description": "Heading on the import wizard intro step" },
+  "@importIntroTitle": {
+    "description": "Heading on the import wizard intro step"
+  },
   "importIntroBody": "Pick an export file from Chrome, Bitwarden, 1Password, LastPass, and more. Everything is parsed and encrypted on your device.",
-  "@importIntroBody": { "description": "Body copy on the import wizard intro step" },
+  "@importIntroBody": {
+    "description": "Body copy on the import wizard intro step"
+  },
   "importSupportedFormats": "Supported: CSV, JSON, XML, and ZIP (.1pux) exports",
-  "@importSupportedFormats": { "description": "Hint listing the supported import file types" },
+  "@importSupportedFormats": {
+    "description": "Hint listing the supported import file types"
+  },
   "importParsing": "Reading file…",
-  "@importParsing": { "description": "Progress label while parsing the picked file" },
+  "@importParsing": {
+    "description": "Progress label while parsing the picked file"
+  },
   "importSelectVaultSubtitle": "Choose where the imported entries go",
-  "@importSelectVaultSubtitle": { "description": "Subtitle on the import vault picker" },
+  "@importSelectVaultSubtitle": {
+    "description": "Subtitle on the import vault picker"
+  },
   "importNoVaults": "No vaults yet. Create a vault first, then import into it.",
-  "@importNoVaults": { "description": "Empty state when there are no vaults to import into" },
+  "@importNoVaults": {
+    "description": "Empty state when there are no vaults to import into"
+  },
   "importEntriesCount": "{count, plural, =1{1 entry} other{{count} entries}}",
-  "@importEntriesCount": { "description": "Count of parsed entries", "placeholders": { "count": { "type": "int" } } },
+  "@importEntriesCount": {
+    "description": "Count of parsed entries",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importSkippedNote": "{count, plural, =1{1 non-login item skipped} other{{count} non-login items skipped}}",
-  "@importSkippedNote": { "description": "Count of skipped non-login items", "placeholders": { "count": { "type": "int" } } },
+  "@importSkippedNote": {
+    "description": "Count of skipped non-login items",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importConflictStrategyLabel": "For entries that already exist",
-  "@importConflictStrategyLabel": { "description": "Label above the conflict-resolution selector" },
+  "@importConflictStrategyLabel": {
+    "description": "Label above the conflict-resolution selector"
+  },
   "importStrategySkip": "Skip",
-  "@importStrategySkip": { "description": "Conflict strategy — skip the imported entry" },
+  "@importStrategySkip": {
+    "description": "Conflict strategy — skip the imported entry"
+  },
   "importStrategyOverwrite": "Overwrite",
-  "@importStrategyOverwrite": { "description": "Conflict strategy — overwrite the existing entry" },
+  "@importStrategyOverwrite": {
+    "description": "Conflict strategy — overwrite the existing entry"
+  },
   "importStrategyRename": "Keep both",
-  "@importStrategyRename": { "description": "Conflict strategy — import under a renamed label" },
+  "@importStrategyRename": {
+    "description": "Conflict strategy — import under a renamed label"
+  },
   "importConflictBadge": "Exists",
-  "@importConflictBadge": { "description": "Badge on a preview row that collides with an existing entry" },
+  "@importConflictBadge": {
+    "description": "Badge on a preview row that collides with an existing entry"
+  },
   "importTotpBadge": "2FA",
-  "@importTotpBadge": { "description": "Badge indicating the entry carries a TOTP secret" },
+  "@importTotpBadge": {
+    "description": "Badge indicating the entry carries a TOTP secret"
+  },
   "importNotesBadge": "Notes",
-  "@importNotesBadge": { "description": "Badge indicating the entry has notes" },
+  "@importNotesBadge": {
+    "description": "Badge indicating the entry has notes"
+  },
   "importAction": "Import {count, plural, =1{1 entry} other{{count} entries}}",
-  "@importAction": { "description": "Commit button on the import preview", "placeholders": { "count": { "type": "int" } } },
+  "@importAction": {
+    "description": "Commit button on the import preview",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importImporting": "Importing… {done} of {total}",
-  "@importImporting": { "description": "Progress label during import commit", "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@importImporting": {
+    "description": "Progress label during import commit",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "importPreparingIcons": "Preparing icons… {done} of {total} (up to 15 seconds)",
-  "@importPreparingIcons": { "description": "Progress label while imported website icons become ready", "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } } },
+  "@importPreparingIcons": {
+    "description": "Progress label while imported website icons become ready",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "importSuccessTitle": "Import complete",
-  "@importSuccessTitle": { "description": "Heading on the import success step" },
+  "@importSuccessTitle": {
+    "description": "Heading on the import success step"
+  },
   "importSuccessBody": "{created, plural, =1{1 added} other{{created} added}}, {updated, plural, =1{1 updated} other{{updated} updated}}",
-  "@importSuccessBody": { "description": "Import success summary", "placeholders": { "created": { "type": "int" }, "updated": { "type": "int" } } },
+  "@importSuccessBody": {
+    "description": "Import success summary",
+    "placeholders": {
+      "created": {
+        "type": "int"
+      },
+      "updated": {
+        "type": "int"
+      }
+    }
+  },
   "importSuccessSkipped": "{count} skipped",
-  "@importSuccessSkipped": { "description": "Skipped count on the import success step", "placeholders": { "count": { "type": "int" } } },
+  "@importSuccessSkipped": {
+    "description": "Skipped count on the import success step",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importDone": "Done",
-  "@importDone": { "description": "Button to close the import wizard after success" },
+  "@importDone": {
+    "description": "Button to close the import wizard after success"
+  },
   "importFailedTitle": "Import failed",
-  "@importFailedTitle": { "description": "Heading on the import failure step" },
+  "@importFailedTitle": {
+    "description": "Heading on the import failure step"
+  },
   "importTryAnother": "Choose another file",
-  "@importTryAnother": { "description": "Button to retry import with a different file" },
+  "@importTryAnother": {
+    "description": "Button to retry import with a different file"
+  },
   "importErrorEmpty": "That file is empty.",
-  "@importErrorEmpty": { "description": "Import error — empty file" },
+  "@importErrorEmpty": {
+    "description": "Import error — empty file"
+  },
   "importErrorEncrypted": "This export is encrypted and can't be read. Export an unencrypted file (e.g. KeePass XML) and try again.",
-  "@importErrorEncrypted": { "description": "Import error — encrypted file" },
+  "@importErrorEncrypted": {
+    "description": "Import error — encrypted file"
+  },
   "importErrorUnrecognised": "We couldn't recognise this file. Try a CSV, JSON, or XML export.",
-  "@importErrorUnrecognised": { "description": "Import error — unrecognised format" },
+  "@importErrorUnrecognised": {
+    "description": "Import error — unrecognised format"
+  },
   "importErrorNoEntries": "No login entries were found in this file.",
-  "@importErrorNoEntries": { "description": "Import error — no login entries" },
+  "@importErrorNoEntries": {
+    "description": "Import error — no login entries"
+  },
   "importErrorCrypto": "We couldn't encrypt the entries. Lock and unlock your vault, then try again.",
-  "@importErrorCrypto": { "description": "Import error — crypto failure" },
+  "@importErrorCrypto": {
+    "description": "Import error — crypto failure"
+  },
   "importErrorNetwork": "Couldn't reach the server. Check your connection and try again.",
-  "@importErrorNetwork": { "description": "Import error — network failure" },
+  "@importErrorNetwork": {
+    "description": "Import error — network failure"
+  },
   "importErrorUnknown": "Something went wrong. Please try again.",
-  "@importErrorUnknown": { "description": "Import error — unknown" },
+  "@importErrorUnknown": {
+    "description": "Import error — unknown"
+  },
   "importColumnMapTitle": "Map columns",
-  "@importColumnMapTitle": { "description": "Title on the manual column mapping step" },
+  "@importColumnMapTitle": {
+    "description": "Title on the manual column mapping step"
+  },
   "importColumnMapSubtitle": "We couldn't detect this format. Tell us which column is which.",
-  "@importColumnMapSubtitle": { "description": "Subtitle on the manual column mapping step" },
+  "@importColumnMapSubtitle": {
+    "description": "Subtitle on the manual column mapping step"
+  },
   "importColumnName": "Name column",
-  "@importColumnName": { "description": "Column mapper — name field" },
+  "@importColumnName": {
+    "description": "Column mapper — name field"
+  },
   "importColumnUsername": "Username column",
-  "@importColumnUsername": { "description": "Column mapper — username field" },
+  "@importColumnUsername": {
+    "description": "Column mapper — username field"
+  },
   "importColumnPassword": "Password column",
-  "@importColumnPassword": { "description": "Column mapper — password field (required)" },
+  "@importColumnPassword": {
+    "description": "Column mapper — password field (required)"
+  },
   "importColumnUrl": "URL column",
-  "@importColumnUrl": { "description": "Column mapper — URL field" },
+  "@importColumnUrl": {
+    "description": "Column mapper — URL field"
+  },
   "importColumnNotes": "Notes column",
-  "@importColumnNotes": { "description": "Column mapper — notes field" },
+  "@importColumnNotes": {
+    "description": "Column mapper — notes field"
+  },
   "importColumnTotp": "TOTP column",
-  "@importColumnTotp": { "description": "Column mapper — TOTP field" },
+  "@importColumnTotp": {
+    "description": "Column mapper — TOTP field"
+  },
   "importColumnNone": "— None —",
-  "@importColumnNone": { "description": "Column mapper — unmapped option" },
+  "@importColumnNone": {
+    "description": "Column mapper — unmapped option"
+  },
   "importColumnFallback": "Column {number}",
   "@importColumnFallback": {
     "description": "Column mapper — label for a CSV column with a blank header",
-    "placeholders": { "number": { "type": "int" } }
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
   },
   "importUntitledFallback": "Untitled",
-  "@importUntitledFallback": { "description": "Fallback name for an imported entry whose source carried no title" },
+  "@importUntitledFallback": {
+    "description": "Fallback name for an imported entry whose source carried no title"
+  },
   "importColumnMapContinue": "Continue",
-  "@importColumnMapContinue": { "description": "Button to proceed from column mapping" },
+  "@importColumnMapContinue": {
+    "description": "Button to proceed from column mapping"
+  },
   "importColumnMapNeedPassword": "Choose at least a password column.",
-  "@importColumnMapNeedPassword": { "description": "Validation when no password column is mapped" },
+  "@importColumnMapNeedPassword": {
+    "description": "Validation when no password column is mapped"
+  },
   "importFormatGeneric": "CSV",
-  "@importFormatGeneric": { "description": "Format badge label for a generic CSV" },
+  "@importFormatGeneric": {
+    "description": "Format badge label for a generic CSV"
+  },
   "importFormatManual": "Custom CSV",
-  "@importFormatManual": { "description": "Format badge label for a manually-mapped CSV" },
-
+  "@importFormatManual": {
+    "description": "Format badge label for a manually-mapped CSV"
+  },
   "settingsImport": "Import",
-  "@settingsImport": { "description": "Settings drawer item that opens the import flow" },
+  "@settingsImport": {
+    "description": "Settings drawer item that opens the import flow"
+  },
   "vaultActionImport": "Import entries",
-  "@vaultActionImport": { "description": "Vault detail menu action to import entries" },
+  "@vaultActionImport": {
+    "description": "Vault detail menu action to import entries"
+  },
   "vaultActionExport": "Export vault",
-  "@vaultActionExport": { "description": "Vault detail menu action to export the vault" },
-
+  "@vaultActionExport": {
+    "description": "Vault detail menu action to export the vault"
+  },
   "exportTitle": "Export vault",
-  "@exportTitle": { "description": "Title of the export sheet" },
+  "@exportTitle": {
+    "description": "Title of the export sheet"
+  },
   "exportFormatCsv": "CSV",
-  "@exportFormatCsv": { "description": "Export format option — CSV" },
+  "@exportFormatCsv": {
+    "description": "Export format option — CSV"
+  },
   "exportFormatJson": "JSON",
-  "@exportFormatJson": { "description": "Export format option — JSON" },
+  "@exportFormatJson": {
+    "description": "Export format option — JSON"
+  },
   "exportCsvHint": "Compatible with Chrome, Bitwarden, and most managers.",
-  "@exportCsvHint": { "description": "Hint under the CSV export option" },
+  "@exportCsvHint": {
+    "description": "Hint under the CSV export option"
+  },
   "exportJsonHint": "Full Palladin format — re-imports losslessly.",
-  "@exportJsonHint": { "description": "Hint under the JSON export option" },
+  "@exportJsonHint": {
+    "description": "Hint under the JSON export option"
+  },
   "exportWarningTitle": "PLAINTEXT EXPORT",
-  "@exportWarningTitle": { "description": "Title of the plaintext-secrets export warning" },
+  "@exportWarningTitle": {
+    "description": "Title of the plaintext-secrets export warning"
+  },
   "exportWarningBody": "The file contains your passwords and TOTP secrets in plaintext. Anyone with the file can read them. Store it securely and delete it when you're done.",
-  "@exportWarningBody": { "description": "Body of the plaintext-secrets export warning" },
+  "@exportWarningBody": {
+    "description": "Body of the plaintext-secrets export warning"
+  },
   "exportConfirm": "Export",
-  "@exportConfirm": { "description": "Confirm button on the export sheet" },
+  "@exportConfirm": {
+    "description": "Confirm button on the export sheet"
+  },
   "exportSuccess": "Exported {count} entries",
-  "@exportSuccess": { "description": "Export success snackbar", "placeholders": { "count": { "type": "int" } } },
+  "@exportSuccess": {
+    "description": "Export success snackbar",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "exportEmpty": "This vault has no entries to export.",
-  "@exportEmpty": { "description": "Export error — empty vault" },
+  "@exportEmpty": {
+    "description": "Export error — empty vault"
+  },
   "exportErrorCrypto": "We couldn't decrypt the vault. Lock and unlock, then try again.",
-  "@exportErrorCrypto": { "description": "Export error — crypto failure" },
+  "@exportErrorCrypto": {
+    "description": "Export error — crypto failure"
+  },
   "exportErrorNetwork": "Couldn't reach the server. Check your connection and try again.",
-  "@exportErrorNetwork": { "description": "Export error — network failure" },
+  "@exportErrorNetwork": {
+    "description": "Export error — network failure"
+  },
   "exportErrorUnknown": "Something went wrong. Please try again.",
-  "@exportErrorUnknown": { "description": "Export error — unknown" },
+  "@exportErrorUnknown": {
+    "description": "Export error — unknown"
+  },
   "exportIncludeArchived": "Include archived entries",
-  "@exportIncludeArchived": { "description": "Export scope toggle for archived entries" },
+  "@exportIncludeArchived": {
+    "description": "Export scope toggle for archived entries"
+  },
   "exportIncludeDeleted": "Include recently deleted entries",
-  "@exportIncludeDeleted": { "description": "Export scope toggle for deleted entries" },
+  "@exportIncludeDeleted": {
+    "description": "Export scope toggle for deleted entries"
+  },
   "exportIncludeHistory": "Include previous revisions",
-  "@exportIncludeHistory": { "description": "Export scope toggle for entry history" },
+  "@exportIncludeHistory": {
+    "description": "Export scope toggle for entry history"
+  },
   "exportDeletionDisclosure": "Palladin removes its temporary copy after sharing on a best-effort basis. Copies created by the selected app or cloud service are controlled by that recipient and may remain there.",
-  "@exportDeletionDisclosure": { "description": "Explains temporary-file deletion and share ownership" },
+  "@exportDeletionDisclosure": {
+    "description": "Explains temporary-file deletion and share ownership"
+  },
   "exportErrorTooLarge": "This export exceeds the local safety limit. Export a smaller scope.",
-  "@exportErrorTooLarge": { "description": "Export exceeded bounded local limits" },
-
+  "@exportErrorTooLarge": {
+    "description": "Export exceeded bounded local limits"
+  },
   "authLoginSubtitle": "Sign in with your email and master password.",
-  "@authLoginSubtitle": { "description": "Subtitle on the email + password sign-in screen" },
+  "@authLoginSubtitle": {
+    "description": "Subtitle on the email + password sign-in screen"
+  },
   "authEmailLabel": "Email",
-  "@authEmailLabel": { "description": "Email field label" },
+  "@authEmailLabel": {
+    "description": "Email field label"
+  },
   "authEmailHint": "you@example.com",
-  "@authEmailHint": { "description": "Email field placeholder" },
+  "@authEmailHint": {
+    "description": "Email field placeholder"
+  },
   "authEmailInvalid": "Enter a valid email address.",
-  "@authEmailInvalid": { "description": "Inline error when the email is malformed" },
+  "@authEmailInvalid": {
+    "description": "Inline error when the email is malformed"
+  },
   "authPasswordLabel": "Master Password",
-  "@authPasswordLabel": { "description": "Master password field label on sign-in / register" },
+  "@authPasswordLabel": {
+    "description": "Master password field label on sign-in / register"
+  },
   "authLoginButton": "Sign In",
-  "@authLoginButton": { "description": "Primary sign-in button" },
+  "@authLoginButton": {
+    "description": "Primary sign-in button"
+  },
   "authInvalidCredentials": "Incorrect email or password.",
-  "@authInvalidCredentials": { "description": "Generic login failure (unknown email or bad password)" },
+  "@authInvalidCredentials": {
+    "description": "Generic login failure (unknown email or bad password)"
+  },
   "authRateLimited": "Too many attempts. Please try again later.",
-  "@authRateLimited": { "description": "Login rejected due to rate limiting / lockout" },
+  "@authRateLimited": {
+    "description": "Login rejected due to rate limiting / lockout"
+  },
   "authNoAccountPrompt": "Don't have an account?",
-  "@authNoAccountPrompt": { "description": "Prompt before the sign-up link on the login screen" },
+  "@authNoAccountPrompt": {
+    "description": "Prompt before the sign-up link on the login screen"
+  },
   "authSignUpLink": "Sign up",
-  "@authSignUpLink": { "description": "Sign-up link on the login screen" },
+  "@authSignUpLink": {
+    "description": "Sign-up link on the login screen"
+  },
   "authRegisterButton": "Sign Up",
-  "@authRegisterButton": { "description": "Primary registration button" },
+  "@authRegisterButton": {
+    "description": "Primary registration button"
+  },
   "authOrDivider": "or",
-  "@authOrDivider": { "description": "Divider between password sign-in and OAuth providers" },
-
+  "@authOrDivider": {
+    "description": "Divider between password sign-in and OAuth providers"
+  },
   "authRegisterTitle": "Create your account",
-  "@authRegisterTitle": { "description": "Registration screen headline" },
+  "@authRegisterTitle": {
+    "description": "Registration screen headline"
+  },
   "authRegisterSubtitle": "Your master password encrypts everything on-device. We never see it.",
-  "@authRegisterSubtitle": { "description": "Registration screen subtitle" },
+  "@authRegisterSubtitle": {
+    "description": "Registration screen subtitle"
+  },
   "authRegisterConfirmLabel": "Confirm Password",
-  "@authRegisterConfirmLabel": { "description": "Confirm master password field label on register" },
+  "@authRegisterConfirmLabel": {
+    "description": "Confirm master password field label on register"
+  },
   "authRegisterHaveAccount": "Already have an account?",
-  "@authRegisterHaveAccount": { "description": "Prompt before the sign-in link on register" },
+  "@authRegisterHaveAccount": {
+    "description": "Prompt before the sign-in link on register"
+  },
   "authRegisterSignIn": "Sign in",
-  "@authRegisterSignIn": { "description": "Sign-in link on the register screen" },
+  "@authRegisterSignIn": {
+    "description": "Sign-in link on the register screen"
+  },
   "authRegisterEmailTaken": "An account with this email already exists.",
-  "@authRegisterEmailTaken": { "description": "Register failure — email already registered" },
+  "@authRegisterEmailTaken": {
+    "description": "Register failure — email already registered"
+  },
   "authPasswordChecking": "Checking your password...",
-  "@authPasswordChecking": { "description": "Shown while the HIBP breach check runs" },
+  "@authPasswordChecking": {
+    "description": "Shown while the HIBP breach check runs"
+  },
   "authPasswordSecure": "Secure!",
-  "@authPasswordSecure": { "description": "Compact positive password status after a successful breach check" },
+  "@authPasswordSecure": {
+    "description": "Compact positive password status after a successful breach check"
+  },
   "authPasswordImprove": "Use a longer password with mixed characters.",
-  "@authPasswordImprove": { "description": "Compact recommendation for a weak registration password" },
+  "@authPasswordImprove": {
+    "description": "Compact recommendation for a weak registration password"
+  },
   "authPasswordCheckUnavailable": "Couldn't check breaches - use a unique password.",
-  "@authPasswordCheckUnavailable": { "description": "Compact status when the optional breach check is unavailable" },
+  "@authPasswordCheckUnavailable": {
+    "description": "Compact status when the optional breach check is unavailable"
+  },
   "authPasswordBreached": "Found in a data breach - choose another password.",
-  "@authPasswordBreached": { "description": "HIBP breach warning message" },
+  "@authPasswordBreached": {
+    "description": "HIBP breach warning message"
+  },
   "authRecoveryWarningTitle": "SAVE YOUR RECOVERY KEY",
-  "@authRecoveryWarningTitle": { "description": "Warning-zone title on the register recovery backup step" },
-
+  "@authRecoveryWarningTitle": {
+    "description": "Warning-zone title on the register recovery backup step"
+  },
   "authVerifyGateSubtitle": "We sent a verification link to {email}.",
   "@authVerifyGateSubtitle": {
     "description": "Verify-email gate body with the user's email",
-    "placeholders": { "email": { "type": "String" } }
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
   },
   "authVerifyGateSubtitleNoEmail": "We sent you a verification link.",
-  "@authVerifyGateSubtitleNoEmail": { "description": "Verify-email gate body when the email is unknown" },
+  "@authVerifyGateSubtitleNoEmail": {
+    "description": "Verify-email gate body when the email is unknown"
+  },
   "authVerifyGateInstruction": "Open it to activate your account.",
-  "@authVerifyGateInstruction": { "description": "Instruction shown below the verification-email delivery message" },
+  "@authVerifyGateInstruction": {
+    "description": "Instruction shown below the verification-email delivery message"
+  },
   "authVerifyResendButton": "Resend email",
-  "@authVerifyResendButton": { "description": "Resend the verification email" },
+  "@authVerifyResendButton": {
+    "description": "Resend the verification email"
+  },
   "authVerifyCheckAgain": "I've verified my email",
-  "@authVerifyCheckAgain": { "description": "Confirms that the user has opened the email verification link" },
+  "@authVerifyCheckAgain": {
+    "description": "Confirms that the user has opened the email verification link"
+  },
   "authVerifyStillPending": "We couldn't confirm it yet. Open the verification link and try again.",
-  "@authVerifyStillPending": { "description": "Snackbar shown when verification is still pending" },
+  "@authVerifyStillPending": {
+    "description": "Snackbar shown when verification is still pending"
+  },
   "authVerifyCheckError": "We couldn't finish setting up your account. Try again.",
-  "@authVerifyCheckError": { "description": "Snackbar shown when verification or default vault provisioning fails" },
+  "@authVerifyCheckError": {
+    "description": "Snackbar shown when verification or default vault provisioning fails"
+  },
   "authVerifyResendSent": "Verification email sent.",
-  "@authVerifyResendSent": { "description": "Snackbar after a successful resend" },
+  "@authVerifyResendSent": {
+    "description": "Snackbar after a successful resend"
+  },
   "authVerifyResendError": "Couldn't resend. Please try again.",
-  "@authVerifyResendError": { "description": "Snackbar after a failed resend" },
+  "@authVerifyResendError": {
+    "description": "Snackbar after a failed resend"
+  },
   "authVerifyLogout": "Sign out",
-  "@authVerifyLogout": { "description": "Sign out from the verify-email gate" },
+  "@authVerifyLogout": {
+    "description": "Sign out from the verify-email gate"
+  },
   "authVerifyingTitle": "Verifying…",
-  "@authVerifyingTitle": { "description": "Shown while an email-verification token is processed" },
+  "@authVerifyingTitle": {
+    "description": "Shown while an email-verification token is processed"
+  },
   "authVerifiedTitle": "Email verified",
-  "@authVerifiedTitle": { "description": "Verification success headline" },
+  "@authVerifiedTitle": {
+    "description": "Verification success headline"
+  },
   "authVerifiedSubtitle": "Your account is now active.",
-  "@authVerifiedSubtitle": { "description": "Verification success body" },
+  "@authVerifiedSubtitle": {
+    "description": "Verification success body"
+  },
   "authVerifyContinue": "Continue",
-  "@authVerifyContinue": { "description": "Continue after a successful verification" },
+  "@authVerifyContinue": {
+    "description": "Continue after a successful verification"
+  },
   "authVerifyGoToLogin": "Go to sign in",
-  "@authVerifyGoToLogin": { "description": "Go to login after verification when not signed in" },
+  "@authVerifyGoToLogin": {
+    "description": "Go to login after verification when not signed in"
+  },
   "authVerifyExpiredTitle": "Link expired",
-  "@authVerifyExpiredTitle": { "description": "Expired verification link headline" },
+  "@authVerifyExpiredTitle": {
+    "description": "Expired verification link headline"
+  },
   "authVerifyExpiredSubtitle": "This verification link has expired. Request a new one.",
-  "@authVerifyExpiredSubtitle": { "description": "Expired verification link body" },
+  "@authVerifyExpiredSubtitle": {
+    "description": "Expired verification link body"
+  },
   "authVerifyInvalidTitle": "Invalid link",
-  "@authVerifyInvalidTitle": { "description": "Invalid verification link headline" },
+  "@authVerifyInvalidTitle": {
+    "description": "Invalid verification link headline"
+  },
   "authVerifyInvalidSubtitle": "This verification link is invalid or has already been used.",
-  "@authVerifyInvalidSubtitle": { "description": "Invalid verification link body" },
-
+  "@authVerifyInvalidSubtitle": {
+    "description": "Invalid verification link body"
+  },
   "authTotpChallengeTitle": "Two-factor authentication",
-  "@authTotpChallengeTitle": { "description": "TOTP login challenge headline" },
+  "@authTotpChallengeTitle": {
+    "description": "TOTP login challenge headline"
+  },
   "authTotpChallengeSubtitle": "Enter the 6-digit code from your authenticator app.",
-  "@authTotpChallengeSubtitle": { "description": "TOTP login challenge subtitle" },
+  "@authTotpChallengeSubtitle": {
+    "description": "TOTP login challenge subtitle"
+  },
   "authTotpRecoverySubtitle": "Enter one of your recovery codes.",
-  "@authTotpRecoverySubtitle": { "description": "Subtitle when using a recovery code at login" },
+  "@authTotpRecoverySubtitle": {
+    "description": "Subtitle when using a recovery code at login"
+  },
   "authTotpCodeLabel": "Authentication code",
-  "@authTotpCodeLabel": { "description": "TOTP code field label" },
+  "@authTotpCodeLabel": {
+    "description": "TOTP code field label"
+  },
   "authTotpRecoveryLabel": "Recovery code",
-  "@authTotpRecoveryLabel": { "description": "Recovery code field label" },
+  "@authTotpRecoveryLabel": {
+    "description": "Recovery code field label"
+  },
   "authTotpVerifyButton": "Verify",
-  "@authTotpVerifyButton": { "description": "Verify the TOTP / recovery code" },
+  "@authTotpVerifyButton": {
+    "description": "Verify the TOTP / recovery code"
+  },
   "authTotpUseRecovery": "Use a recovery code instead",
-  "@authTotpUseRecovery": { "description": "Switch to recovery-code entry" },
+  "@authTotpUseRecovery": {
+    "description": "Switch to recovery-code entry"
+  },
   "authTotpUseCode": "Use an authenticator code instead",
-  "@authTotpUseCode": { "description": "Switch back to authenticator-code entry" },
+  "@authTotpUseCode": {
+    "description": "Switch back to authenticator-code entry"
+  },
   "authTotpInvalid": "Invalid code. Please try again.",
-  "@authTotpInvalid": { "description": "Rejected TOTP / recovery code" },
-
+  "@authTotpInvalid": {
+    "description": "Rejected TOTP / recovery code"
+  },
   "authTotpEnrollTitle": "Set up two-factor authentication",
-  "@authTotpEnrollTitle": { "description": "TOTP enrollment screen title" },
+  "@authTotpEnrollTitle": {
+    "description": "TOTP enrollment screen title"
+  },
   "authTotpEnrollSubtitle": "Scan the QR code with your authenticator app, or enter the setup key manually.",
-  "@authTotpEnrollSubtitle": { "description": "TOTP enrollment instructions" },
+  "@authTotpEnrollSubtitle": {
+    "description": "TOTP enrollment instructions"
+  },
   "authTotpEnrollSecretLabel": "Setup key",
-  "@authTotpEnrollSecretLabel": { "description": "Label for the manual TOTP secret" },
+  "@authTotpEnrollSecretLabel": {
+    "description": "Label for the manual TOTP secret"
+  },
   "authTotpEnrollCopyKey": "Copy setup key",
-  "@authTotpEnrollCopyKey": { "description": "Copy the TOTP secret" },
+  "@authTotpEnrollCopyKey": {
+    "description": "Copy the TOTP secret"
+  },
   "authTotpEnrollKeyCopied": "Setup key copied.",
-  "@authTotpEnrollKeyCopied": { "description": "Snackbar after copying the TOTP secret" },
+  "@authTotpEnrollKeyCopied": {
+    "description": "Snackbar after copying the TOTP secret"
+  },
   "authTotpEnrollCodeLabel": "Enter the 6-digit code",
-  "@authTotpEnrollCodeLabel": { "description": "TOTP confirmation code field label" },
+  "@authTotpEnrollCodeLabel": {
+    "description": "TOTP confirmation code field label"
+  },
   "authTotpEnrollConfirmButton": "Enable",
-  "@authTotpEnrollConfirmButton": { "description": "Enable TOTP after entering a code" },
+  "@authTotpEnrollConfirmButton": {
+    "description": "Enable TOTP after entering a code"
+  },
   "authTotpEnrollRetry": "Retry",
-  "@authTotpEnrollRetry": { "description": "Retry loading the TOTP secret" },
+  "@authTotpEnrollRetry": {
+    "description": "Retry loading the TOTP secret"
+  },
   "authTotpEnrollRecoveryTitle": "Save your recovery codes",
-  "@authTotpEnrollRecoveryTitle": { "description": "Recovery codes screen headline" },
+  "@authTotpEnrollRecoveryTitle": {
+    "description": "Recovery codes screen headline"
+  },
   "authTotpEnrollRecoverySubtitle": "Store these somewhere safe. Each code can be used once if you lose your authenticator.",
-  "@authTotpEnrollRecoverySubtitle": { "description": "Recovery codes screen body" },
+  "@authTotpEnrollRecoverySubtitle": {
+    "description": "Recovery codes screen body"
+  },
   "authTotpEnrollRecoveryWarningTitle": "SHOWN ONLY ONCE",
-  "@authTotpEnrollRecoveryWarningTitle": { "description": "Warning-zone title for recovery codes" },
+  "@authTotpEnrollRecoveryWarningTitle": {
+    "description": "Warning-zone title for recovery codes"
+  },
   "authTotpEnrollRecoveryWarning": "These codes won't be shown again. Save them before you continue.",
-  "@authTotpEnrollRecoveryWarning": { "description": "Warning-zone body for recovery codes" },
+  "@authTotpEnrollRecoveryWarning": {
+    "description": "Warning-zone body for recovery codes"
+  },
   "authTotpEnrollNoCodes": "No recovery codes were returned.",
-  "@authTotpEnrollNoCodes": { "description": "Fallback when no recovery codes are returned" },
+  "@authTotpEnrollNoCodes": {
+    "description": "Fallback when no recovery codes are returned"
+  },
   "authTotpEnrollCopyCodes": "Copy codes",
-  "@authTotpEnrollCopyCodes": { "description": "Copy all recovery codes" },
+  "@authTotpEnrollCopyCodes": {
+    "description": "Copy all recovery codes"
+  },
   "authTotpEnrollCodesCopied": "Recovery codes copied.",
-  "@authTotpEnrollCodesCopied": { "description": "Snackbar after copying recovery codes" },
+  "@authTotpEnrollCodesCopied": {
+    "description": "Snackbar after copying recovery codes"
+  },
   "authTotpEnrollDone": "Done",
-  "@authTotpEnrollDone": { "description": "Finish TOTP enrollment" },
+  "@authTotpEnrollDone": {
+    "description": "Finish TOTP enrollment"
+  },
   "authTotpEnrollPasswordSubtitle": "Confirm your current master password to set up two-factor authentication.",
-  "@authTotpEnrollPasswordSubtitle": { "description": "TOTP enrollment step asking for the current login password" },
+  "@authTotpEnrollPasswordSubtitle": {
+    "description": "TOTP enrollment step asking for the current login password"
+  },
   "authTotpEnrollPasswordButton": "Continue",
-  "@authTotpEnrollPasswordButton": { "description": "Button that verifies the current password before TOTP enrollment" },
+  "@authTotpEnrollPasswordButton": {
+    "description": "Button that verifies the current password before TOTP enrollment"
+  },
   "authTotpEnrollUnavailable": "Two-factor authentication is available only for accounts that sign in with a password.",
-  "@authTotpEnrollUnavailable": { "description": "Shown when the backend reports the account has no password login credential" },
-
+  "@authTotpEnrollUnavailable": {
+    "description": "Shown when the backend reports the account has no password login credential"
+  },
   "authChangePwTitle": "Change master password",
-  "@authChangePwTitle": { "description": "Change-password screen title" },
+  "@authChangePwTitle": {
+    "description": "Change-password screen title"
+  },
   "authChangePwSubtitle": "This re-encrypts your vault key on-device. Your recovery key stays the same.",
-  "@authChangePwSubtitle": { "description": "Change-password screen subtitle" },
+  "@authChangePwSubtitle": {
+    "description": "Change-password screen subtitle"
+  },
   "authChangePwCurrentLabel": "Current master password",
-  "@authChangePwCurrentLabel": { "description": "Current password field label" },
+  "@authChangePwCurrentLabel": {
+    "description": "Current password field label"
+  },
   "authChangePwNewLabel": "New master password",
-  "@authChangePwNewLabel": { "description": "New password field label" },
+  "@authChangePwNewLabel": {
+    "description": "New password field label"
+  },
   "authChangePwConfirmLabel": "Confirm new password",
-  "@authChangePwConfirmLabel": { "description": "Confirm new password field label" },
+  "@authChangePwConfirmLabel": {
+    "description": "Confirm new password field label"
+  },
   "authChangePwWrongCurrent": "Current password is incorrect.",
-  "@authChangePwWrongCurrent": { "description": "Inline error when the current password is wrong" },
+  "@authChangePwWrongCurrent": {
+    "description": "Inline error when the current password is wrong"
+  },
   "authChangePwSameAsCurrent": "Choose a password different from your current one.",
-  "@authChangePwSameAsCurrent": { "description": "Inline error when the new password equals the current one" },
+  "@authChangePwSameAsCurrent": {
+    "description": "Inline error when the new password equals the current one"
+  },
   "authChangePwWarningTitle": "BIOMETRIC UNLOCK",
-  "@authChangePwWarningTitle": { "description": "Change-password warning-zone title" },
+  "@authChangePwWarningTitle": {
+    "description": "Change-password warning-zone title"
+  },
   "authChangePwWarning": "You'll need to re-enable biometric unlock after changing your password.",
-  "@authChangePwWarning": { "description": "Change-password warning-zone body" },
+  "@authChangePwWarning": {
+    "description": "Change-password warning-zone body"
+  },
   "authChangePwButton": "Change Password",
-  "@authChangePwButton": { "description": "Submit the master password change" },
+  "@authChangePwButton": {
+    "description": "Submit the master password change"
+  },
   "authChangePwSuccess": "Master password changed.",
-  "@authChangePwSuccess": { "description": "Snackbar after a successful password change" },
-
+  "@authChangePwSuccess": {
+    "description": "Snackbar after a successful password change"
+  },
   "settingsChangePassword": "Change master password",
-  "@settingsChangePassword": { "description": "Settings drawer item — change master password" },
+  "@settingsChangePassword": {
+    "description": "Settings drawer item — change master password"
+  },
   "entryStateActive": "Active",
   "entryStateArchived": "Archive",
   "entryStateDeleted": "Recently deleted",
@@ -3543,7 +4125,13 @@
   "entryDeletedEmpty": "No recently deleted items",
   "entryDeletedRestore": "Restore",
   "entryDeletedPurgeAt": "Permanently deleted after {date}",
-  "@entryDeletedPurgeAt": {"placeholders": {"date": {"type": "String"}}},
+  "@entryDeletedPurgeAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "entryDeletedPurgeTitle": "Delete permanently?",
   "entryDeletedPurgeWarning": "This permanently removes all encrypted content, keys and history. This cannot be undone.",
   "entryDeletedPurgeConfirm": "Delete permanently",
@@ -3552,9 +4140,21 @@
   "vaultDiscoveryCurrent": "Current",
   "vaultDiscoveryPending": "Pending / stale",
   "vaultDiscoveryVdkVersion": "Current Discovery key version: v{version}",
-  "@vaultDiscoveryVdkVersion": { "placeholders": { "version": { "type": "int" } } },
+  "@vaultDiscoveryVdkVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "vaultDiscoveryKeyVersion": "Recipient key v{version}",
-  "@vaultDiscoveryKeyVersion": { "placeholders": { "version": { "type": "int" } } },
+  "@vaultDiscoveryKeyVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
   "vaultMemberYou": "you",
   "vaultMemberActive": "Active",
   "vaultMemberPending": "Removal pending",
@@ -3563,7 +4163,13 @@
   "vaultMemberRemove": "Remove",
   "vaultMemberRemoveTitle": "Remove organization Member?",
   "vaultMemberRemoveBody": "Removing {name} affects every Vault they can access. Access remains active until all required key rotations commit.",
-  "@vaultMemberRemoveBody": { "placeholders": { "name": { "type": "String" } } },
+  "@vaultMemberRemoveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "vaultMemberRemovalStarted": "Removal started. This Vault remains available while rotations finish.",
   "vaultMembersLoadError": "Member status could not be loaded.",
   "vaultMemberForbidden": "You do not have permission to manage organization Members.",
@@ -3575,9 +4181,24 @@
   "entryHistoryEmpty": "No previous versions",
   "entryHistoryLoadError": "Encrypted history could not be loaded or verified.",
   "entryHistoryVersion": "Version {revision}",
-  "@entryHistoryVersion": { "placeholders": { "revision": { "type": "String" } } },
+  "@entryHistoryVersion": {
+    "placeholders": {
+      "revision": {
+        "type": "String"
+      }
+    }
+  },
   "entryHistoryActor": "{actor} · {time}",
-  "@entryHistoryActor": { "placeholders": { "actor": { "type": "String" }, "time": { "type": "String" } } },
+  "@entryHistoryActor": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "entryHistoryLoadMore": "Load older versions",
   "entryHistoryCurrent": "Current",
   "entryHistoryReveal": "Reveal",
@@ -3594,14 +4215,28 @@
   "entryHistoryOperationRestored": "Restored",
   "entryHistoryOperationDeleted": "Deleted",
   "entryHistoryMemberActor": "Member: {name}",
-  "@entryHistoryMemberActor": { "placeholders": { "name": { "type": "String" } } },
+  "@entryHistoryMemberActor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "entryHistoryAgentActor": "Agent: {name}",
-  "@entryHistoryAgentActor": { "placeholders": { "name": { "type": "String" } } },
+  "@entryHistoryAgentActor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "entryHistorySystemActor": "System",
   "entryHistorySensitiveWarning": "Historical versions may contain previous passwords and TOTP seeds.",
   "entryHistoryLocked": "Unlock the app to decrypt this version.",
   "settingsTwoFactor": "Two-factor authentication",
-  "@settingsTwoFactor": { "description": "Settings drawer item — set up TOTP two-factor auth" },
+  "@settingsTwoFactor": {
+    "description": "Settings drawer item — set up TOTP two-factor auth"
+  },
   "entryCardholderNameLabel": "Cardholder name",
   "entryCvvLabel": "CVV / CVC",
   "entryCardNumberLabel": "Card number",
@@ -3628,19 +4263,47 @@
   "teamInvite": "Invite",
   "teamInviteTitle": "Invite a member",
   "teamSeatUsage": "{used} of {limit} seats used",
-  "@teamSeatUsage": { "placeholders": { "used": { "type": "int" }, "limit": { "type": "int" } } },
+  "@teamSeatUsage": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "teamSeatUsageLabel": "Seat usage",
   "teamSeatUsageValue": "{used} / {limit}",
-  "@teamSeatUsageValue": { "placeholders": { "used": { "type": "int" }, "limit": { "type": "int" } } },
+  "@teamSeatUsageValue": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "teamSeatsAvailable": "{count} available",
-  "@teamSeatsAvailable": { "placeholders": { "count": { "type": "int" } } },
+  "@teamSeatsAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "teamSeatsUnavailable": "Seat usage is unavailable.",
   "teamManageSeats": "Manage seats",
   "teamSeatLimitReached": "The organization has no available seats.",
   "teamNoSeatsTitle": "No seats available",
-  "@teamNoSeatsTitle": { "description": "Title shown instead of the invite form when every organization seat is occupied" },
+  "@teamNoSeatsTitle": {
+    "description": "Title shown instead of the invite form when every organization seat is occupied"
+  },
   "teamNoSeatsBody": "Manage organization seats before inviting another member.",
-  "@teamNoSeatsBody": { "description": "Guidance shown when the invite form is blocked because no organization seat is available" },
+  "@teamNoSeatsBody": {
+    "description": "Guidance shown when the invite form is blocked because no organization seat is available"
+  },
   "teamEmailLabel": "Email address",
   "teamRoleLabel": "Initial role",
   "teamSendInvitation": "Send invitation",
@@ -3656,10 +4319,22 @@
   "teamOwner": "Owner",
   "teamPending": "Pending",
   "teamRoleCount": "{count, plural, =1{1 role} other{{count} roles}}",
-  "@teamRoleCount": { "placeholders": { "count": { "type": "int" } } },
+  "@teamRoleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "teamMemberTitle": "Member",
   "teamJoined": "Joined {date}",
-  "@teamJoined": { "placeholders": { "date": { "type": "String" } } },
+  "@teamJoined": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "teamRolesTitle": "Roles",
   "teamRolesHint": "Roles control organization administration. They do not grant access to encrypted Vault contents.",
   "teamSaveRoles": "Save roles",
@@ -3667,14 +4342,38 @@
   "teamMemberReadOnly": "This member's roles cannot be changed by your account.",
   "teamInvitationTitle": "Pending invitation",
   "teamInvitedBy": "Invited by {name}",
-  "@teamInvitedBy": { "placeholders": { "name": { "type": "String" } } },
+  "@teamInvitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "teamSentAt": "Sent {date}",
-  "@teamSentAt": { "placeholders": { "date": { "type": "String" } } },
+  "@teamSentAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "teamExpiresAt": "Expires {date}",
-  "@teamExpiresAt": { "placeholders": { "date": { "type": "String" } } },
+  "@teamExpiresAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "teamResend": "Resend invitation",
   "teamResendAvailable": "Resend available {date}",
-  "@teamResendAvailable": { "placeholders": { "date": { "type": "String" } } },
+  "@teamResendAvailable": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "teamCancelInvitation": "Cancel invitation",
   "teamCancelInvitationTitle": "Cancel this invitation?",
   "teamCancelInvitationBody": "The current invitation link will stop working and its reserved seat will be released.",
@@ -3691,7 +4390,13 @@
   "permissionsPermissionHint": "Permissions do not provide cryptographic access to Vault contents.",
   "permissionsSystem": "System",
   "permissionsAssignedMembers": "{count, plural, =1{1 assigned member} other{{count} assigned members}}",
-  "@permissionsAssignedMembers": { "placeholders": { "count": { "type": "int" } } },
+  "@permissionsAssignedMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "permissionsEmpty": "No organization roles found.",
   "permissionsCreated": "Role created.",
   "permissionsUpdated": "Role updated.",
@@ -3809,7 +4514,16 @@
   "autofillPreparationEmpty": "No eligible saved passwords to prepare. Add a login with a website address to a Vault that allows offline access.",
   "autofillPreparationFailed": "Could not prepare passwords. Try again while Palladin is unlocked.",
   "autofillPreparationUnknown": "AutoFill status has not been confirmed yet.",
-  "@autofillPreparationProgress": {"placeholders": {"examined": {"type": "int"}, "total": {"type": "int"}}},
+  "@autofillPreparationProgress": {
+    "placeholders": {
+      "examined": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "autofillPreparationChecking": "Checking AutoFill…",
   "autofillPreparationKeepOpen": "Keep Palladin open until preparation finishes. Work may pause in the background.",
   "autofillRequestTitle": "Fill login",
@@ -3824,16 +4538,37 @@
   "autofillRequestSearchEmptyHint": "Try another name or clear the search to see the available logins.",
   "autofillRequestClearSearch": "Clear search",
   "unlockFailed": "Could not unlock Palladin. Please try again.",
-"autofillRequestUnverifiedWebWarning": "We can’t verify {app}. Tap a login only if you trust this app.",
-"@autofillRequestUnverifiedWebWarning": {"placeholders": {"app": {"type": "String"}}},
-"autofillDestinationWarningTitle": "UNVERIFIED APP",
-"autofillUsernameUnavailable": "Login unavailable",
+  "autofillRequestUnverifiedWebWarning": "We can’t verify {app}. Tap a login only if you trust this app.",
+  "@autofillRequestUnverifiedWebWarning": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillDestinationWarningTitle": "UNVERIFIED APP",
+  "autofillUsernameUnavailable": "Login unavailable",
   "entrySignInMethodLabel": "Sign-in method",
   "entrySignInMethodNotSet": "Not set",
   "entrySignInMethodWithAccount": "{provider} · {account}",
-  "@entrySignInMethodWithAccount": {"placeholders": {"provider": {"type": "String"}, "account": {"type": "String"}}},
+  "@entrySignInMethodWithAccount": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "entrySignInMethodNoAccount": "{provider} · Account not specified",
-  "@entrySignInMethodNoAccount": {"placeholders": {"provider": {"type": "String"}}},
+  "@entrySignInMethodNoAccount": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
   "entrySignInMethodUnrecognized": "Saved in a format this app does not recognize",
   "entrySignInMethodAmbiguous": "More than one sign-in method is saved",
   "entrySignInMethodEdit": "Edit sign-in method",
@@ -3864,13 +4599,48 @@
   "entrySignInMethodAdd": "Add sign-in method",
   "entrySignInMethodVisibility": "Visible to agents",
   "auditSentenceGrantApproved": "{resource} → {agent} by {actor}",
-  "@auditSentenceGrantApproved": {"placeholders": {"resource": {"type": "String"}, "agent": {"type": "String"}, "actor": {"type": "String"}}},
+  "@auditSentenceGrantApproved": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
   "auditSentenceGrantExpired": "{resource} → {agent}",
-  "@auditSentenceGrantExpired": {"placeholders": {"resource": {"type": "String"}, "agent": {"type": "String"}}},
+  "@auditSentenceGrantExpired": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
   "auditSentenceAccessed": "{resource} by {actor}",
-  "@auditSentenceAccessed": {"placeholders": {"resource": {"type": "String"}, "actor": {"type": "String"}}},
+  "@auditSentenceAccessed": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
   "teamJoinedLabel": "Joined",
-"teamSentLabel": "Sent",
-"teamExpiresLabel": "Expires",
-"teamInvitedByLabel": "Invited by"
+  "teamSentLabel": "Sent",
+  "teamExpiresLabel": "Expires",
+  "teamInvitedByLabel": "Invited by",
+  "auditMethodGet": "Get",
+  "auditMethodExec": "Exec",
+  "auditMethodInject": "Inject",
+  "auditReasonAccess": "Access reason",
+  "auditReasonRequest": "Request reason"
 }

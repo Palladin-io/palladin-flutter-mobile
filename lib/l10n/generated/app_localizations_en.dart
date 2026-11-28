@@ -5260,4 +5260,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamInvitedByLabel => 'Invited by';
+
+  @override
+  String get auditMethodGet => 'Get';
+
+  @override
+  String get auditMethodExec => 'Exec';
+
+  @override
+  String get auditMethodInject => 'Inject';
+
+  @override
+  String get auditReasonAccess => 'Access reason';
+
+  @override
+  String get auditReasonRequest => 'Request reason';
 }

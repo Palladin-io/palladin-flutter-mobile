@@ -5313,4 +5313,19 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get teamInvitedByLabel => 'Zaprosił';
+
+  @override
+  String get auditMethodGet => 'Odczyt';
+
+  @override
+  String get auditMethodExec => 'Polecenie';
+
+  @override
+  String get auditMethodInject => 'Formularz';
+
+  @override
+  String get auditReasonAccess => 'Powód dostępu';
+
+  @override
+  String get auditReasonRequest => 'Powód prośby';
 }

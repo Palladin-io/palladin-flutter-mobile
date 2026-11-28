@@ -214,6 +214,13 @@ class ActivityPreviewStore
             Duration(minutes: historicalOffset++ * 35),
           ),
           vaultId: entry == 'entry-google' ? 'vault-personal' : 'vault-work',
+          method: type == AuditEventType.credentialAccessed
+              ? _demoMethods[entry]
+              : null,
+          reason: type == AuditEventType.credentialAccessed ||
+                  type == AuditEventType.grantApproved
+              ? _demoReasons[entry]
+              : null,
         );
       }
     }
@@ -249,6 +256,18 @@ class ActivityPreviewStore
     'entry-notion': 'Notion',
     'entry-api': 'Production API',
   };
+  static const _demoMethods = {
+    'entry-github': 'exec',
+    'entry-google': 'inject',
+    'entry-notion': 'get',
+    'entry-api': 'exec',
+  };
+  static const _demoReasons = {
+    'entry-github':
+        'Deploy to staging after PR #42 merged - I need to run gh release create and publish the build artifacts for version 0.16.0.',
+    'entry-notion': 'Update the sprint planning page with the release notes.',
+    'entry-api': 'Scheduled API key smoke test for today.',
+  };
   static const vaultNames = {
     'vault-personal': 'Personal',
     'vault-work': 'Work',
@@ -261,6 +280,8 @@ class ActivityPreviewStore
     String? entryId,
     String vaultId = 'vault-work',
     DateTime? occurredAt,
+    String? reason,
+    String? method,
   }) {
     logs.insert(
       0,
@@ -285,9 +306,13 @@ class ActivityPreviewStore
         resolvedObjectName: entryNames[entryId] ?? vaultNames[vaultId],
         resolvedVaultName: vaultNames[vaultId],
         localPresentationOnly: true,
-        metadata: type == AuditEventType.grantApproved
-            ? const {'method': 'inject'}
-            : const {},
+        agentReason: reason,
+        metadata: {
+          if (method != null)
+            'method': method
+          else if (type == AuditEventType.grantApproved)
+            'method': 'inject',
+        },
       ),
     );
     logs.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));

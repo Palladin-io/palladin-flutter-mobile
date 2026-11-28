@@ -428,6 +428,21 @@ String _shortId(String value) => value.length <= 15
     ? value
     : '${value.substring(0, 8)}…${value.substring(value.length - 6)}';
 
+String? auditMethodLabel(AppLocalizations l10n, String? method) =>
+    switch (method?.toLowerCase()) {
+      'get' => l10n.auditMethodGet,
+      'exec' => l10n.auditMethodExec,
+      'inject' => l10n.auditMethodInject,
+      _ => null,
+    };
+
+IconData? auditMethodIcon(String? method) => switch (method?.toLowerCase()) {
+  'get' => Icons.visibility_outlined,
+  'exec' => Icons.terminal,
+  'inject' => Icons.input,
+  _ => null,
+};
+
 String auditMetadataValue(String key, String value) =>
     key == 'shareId' ? _shortId(value) : value;
 
