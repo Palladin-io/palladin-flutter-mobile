@@ -13,8 +13,11 @@ import 'package:mobile_palladin/features/vault/data/services/agent_test_derivati
 import 'package:mobile_palladin/features/vault/data/services/agent_tests_vault_seeder.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/member_entry_list_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 
@@ -28,11 +31,14 @@ class _VaultCrypto extends Mock implements VaultCryptoService {}
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
+class _Index extends Mock implements MemberEntryListLoader {}
+
 void main() {
   const vaultId = '22222233-4455-4677-8899-aabbccddeeff';
   late _Creator creator;
   late _Entries entries;
   late _EntryCrypto entryCrypto;
+  late _Index index;
   late AgentTestsVaultSeeder seeder;
 
   VaultEntity vault(String name) => VaultEntity(
@@ -80,6 +86,7 @@ void main() {
     creator = _Creator();
     entries = _Entries();
     entryCrypto = _EntryCrypto();
+    index = _Index();
     final vaults = _Vaults();
     final vaultCrypto = _VaultCrypto();
     var entryNumber = 0;
@@ -170,6 +177,7 @@ void main() {
         entryCrypto: entryCrypto,
         autoFillMutationNotifier: AutoFillMutationNotifier(),
       ),
+      index: index,
     );
   });
 
@@ -189,10 +197,15 @@ void main() {
     ),
   ).captured.cast<MemberSecret>();
 
-  test('creates the Vault and both synthetic Entries client-side', () async {
-    final created = await seeder.create(memberPrivateKey: Uint8List(32));
+  test('without a Vault creates it and both Entries client-side', () async {
+    expect(await seeder.ensure(memberPrivateKey: Uint8List(32)), vaultId);
 
-    expect(created.name, 'Agent Tests');
+    verifyNever(
+      () => index.load(
+        vaultId: any(named: 'vaultId'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    );
     verify(
       () => creator.create(
         name: 'Agent Tests',
@@ -242,7 +255,7 @@ void main() {
     ).thenThrow(const FormatException('offline'));
 
     await expectLater(
-      seeder.create(memberPrivateKey: Uint8List(32)),
+      seeder.ensure(memberPrivateKey: Uint8List(32)),
       throwsFormatException,
     );
     verifyNever(() => entries.issueCreationChallenge(any()));
@@ -257,11 +270,11 @@ void main() {
       ),
     ).thenAnswer((_) => pending.future);
 
-    final automatic = seeder.create(memberPrivateKey: Uint8List(32));
-    final manual = seeder.create(memberPrivateKey: Uint8List(32));
+    final automatic = seeder.ensure(memberPrivateKey: Uint8List(32));
+    final manual = seeder.ensure(memberPrivateKey: Uint8List(32));
     pending.complete(vault('Agent Tests'));
 
-    expect(await manual, same(await automatic));
+    expect(await manual, await automatic);
     verify(
       () => creator.create(
         name: any(named: 'name'),
@@ -270,7 +283,7 @@ void main() {
     ).called(1);
     expect(sealedSecrets(), hasLength(2));
 
-    await seeder.create(memberPrivateKey: Uint8List(32));
+    await seeder.ensure(memberPrivateKey: Uint8List(32));
     verify(
       () => creator.create(
         name: any(named: 'name'),
@@ -291,9 +304,80 @@ void main() {
     expect(seeder.takeRequest(), isFalse);
   });
 
-  test('presence matches only the English Vault name', () {
-    expect(AgentTestsVaultSeeder.isPresent([vault('Personal')]), isFalse);
-    expect(AgentTestsVaultSeeder.isPresent([vault('Agent Tests')]), isTrue);
-    expect(AgentTestsVaultSeeder.isPresent([vault('Testy agentów')]), isFalse);
+  test('finds only the English Vault name', () {
+    expect(AgentTestsVaultSeeder.findVaultId([vault('Personal')]), isNull);
+    expect(AgentTestsVaultSeeder.findVaultId([vault('Agent Tests')]), vaultId);
+    expect(AgentTestsVaultSeeder.findVaultId([vault('Testy agentów')]), isNull);
+  });
+
+  group('existing Vault', () {
+    MemberIndexEntry indexed(
+      EntryType type,
+      String label, {
+      MemberEntryState state = MemberEntryState.active,
+    }) => MemberIndexEntry(
+      entryId: '$label-id',
+      entryType: type.index,
+      memberLabel: label,
+      searchFields: const [],
+      revision: '1',
+      state: state,
+    );
+
+    void arrangeIndex(List<MemberIndexEntry> rows) => when(
+      () => index.load(
+        vaultId: vaultId,
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((_) async => rows);
+
+    Future<String> ensureExisting() => seeder.ensure(
+      memberPrivateKey: Uint8List(32),
+      existingVaultId: vaultId,
+    );
+
+    test('creates only the missing Entry', () async {
+      arrangeIndex([indexed(EntryType.credential, 'Test login')]);
+
+      expect(await ensureExisting(), vaultId);
+
+      verifyNever(
+        () => creator.create(
+          name: any(named: 'name'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      );
+      expect(sealedSecrets().single.memberLabel, 'Test API key');
+    });
+
+    test('complete Vault creates nothing', () async {
+      arrangeIndex([
+        indexed(EntryType.credential, 'Test login'),
+        indexed(EntryType.key, 'Test API key'),
+      ]);
+
+      expect(await ensureExisting(), vaultId);
+
+      verifyNever(() => entries.issueCreationChallenge(any()));
+    });
+
+    test('a wrong type, other label or archived Entry is missing', () async {
+      arrangeIndex([
+        indexed(EntryType.key, 'Test login'),
+        indexed(EntryType.key, 'Test API key ', state: MemberEntryState.active),
+        indexed(
+          EntryType.key,
+          'Test API key',
+          state: MemberEntryState.archived,
+        ),
+      ]);
+
+      await ensureExisting();
+
+      expect(sealedSecrets().map((secret) => secret.memberLabel), [
+        'Test login',
+        'Test API key',
+      ]);
+    });
   });
 }

@@ -900,7 +900,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     }
     final keyCopy = Uint8List.fromList(state.privateKey!);
     try {
-      await _agentTestsSeeder.create(memberPrivateKey: keyCopy);
+      await _agentTestsSeeder.ensure(memberPrivateKey: keyCopy);
       final current = _authBloc.state;
       if (current is AuthAuthenticated && !current.isVaultLocked) {
         await _vaultList.loadVaults(current.privateKey);

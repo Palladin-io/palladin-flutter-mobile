@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -16,8 +17,11 @@ import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_dat
 import 'package:mobile_palladin/features/vault/data/services/agent_tests_vault_seeder.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/member_entry_list_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/pages/vault_list_page.dart';
@@ -37,10 +41,13 @@ class _VaultCrypto extends Mock implements VaultCryptoService {}
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
+class _Index extends Mock implements MemberEntryListLoader {}
+
 void main() {
   late _AuthBloc authBloc;
   late _VaultListCubit vaultListCubit;
   late _Creator creator;
+  late _Index index;
   late StreamController<VaultListState> vaultStates;
 
   VaultEntity vault(String id, String name) => VaultEntity(
@@ -61,6 +68,7 @@ void main() {
     authBloc = _AuthBloc();
     vaultListCubit = _VaultListCubit();
     creator = _Creator();
+    index = _Index();
     when(() => authBloc.state).thenReturn(
       AuthAuthenticated(
         userId: 'u1',
@@ -92,6 +100,7 @@ void main() {
           entryCrypto: _EntryCrypto(),
           autoFillMutationNotifier: AutoFillMutationNotifier(),
         ),
+        index: index,
       ),
     );
   });
@@ -100,65 +109,85 @@ void main() {
 
   Future<void> pumpList(WidgetTester tester, List<VaultEntity> vaults) async {
     when(() => vaultListCubit.state).thenReturn(VaultListLoaded(vaults));
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: AppShellScope(
-          openSettingsDrawer: () {},
-          setBottomNavHidden: (_) {},
-          setFab: (_, _) {},
-          clearFab: (_) {},
-          child: BlocProvider<AuthBloc>.value(
-            value: authBloc,
-            child: const VaultListPage(),
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => AppShellScope(
+            openSettingsDrawer: () {},
+            setBottomNavHidden: (_) {},
+            setFab: (_, _) {},
+            clearFab: (_) {},
+            child: BlocProvider<AuthBloc>.value(
+              value: authBloc,
+              child: const VaultListPage(),
+            ),
           ),
         ),
+        GoRoute(
+          path: '/vaults/:id',
+          builder: (_, state) => Text('opened ${state.pathParameters['id']}'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
       ),
     );
     await tester.pump();
   }
 
-  testWidgets('hidden while an Agent Tests Vault exists', (tester) async {
+  Future<void> runAction(WidgetTester tester) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.tap(find.byKey(const ValueKey('vault-library-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.agentTestsCreateVault));
+    await tester.pumpAndSettle();
+  }
+
+  MemberIndexEntry indexed(EntryType type, String label) => MemberIndexEntry(
+    entryId: '$label-id',
+    entryType: type.index,
+    memberLabel: label,
+    searchFields: const [],
+    revision: '1',
+    state: MemberEntryState.active,
+  );
+
+  testWidgets('complete Vault creates nothing and opens it', (tester) async {
+    when(
+      () => index.load(
+        vaultId: 'v2',
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer(
+      (_) async => [
+        indexed(EntryType.credential, 'Test login'),
+        indexed(EntryType.key, 'Test API key'),
+      ],
+    );
     await pumpList(tester, [
       vault('v1', 'Personal'),
       vault('v2', 'Agent Tests'),
     ]);
 
-    expect(find.byKey(const ValueKey('vault-library-menu')), findsNothing);
-  });
+    await runAction(tester);
 
-  testWidgets('manual creation failure is reported without blocking', (
-    tester,
-  ) async {
-    when(
+    verifyNever(
       () => creator.create(
         name: any(named: 'name'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
-    ).thenThrow(const FormatException('offline'));
-    await pumpList(tester, [vault('v1', 'Personal')]);
-    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-
-    await tester.tap(find.byKey(const ValueKey('vault-library-menu')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.agentTestsCreateVault));
-    await tester.pumpAndSettle();
-
-    verify(
-      () => creator.create(
-        name: 'Agent Tests',
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-      ),
-    ).called(1);
-    expect(find.text(l10n.vaultErrorUnknown), findsOneWidget);
-    final menu = tester.widget<IconButton>(
-      find.byKey(const ValueKey('vault-library-menu')),
     );
-    expect(menu.onPressed, isNotNull);
+    verify(() => vaultListCubit.loadVaults(any<Uint8List?>())).called(1);
+    expect(find.text('opened v2'), findsOneWidget);
   });
 
-  testWidgets('a partially created Vault hides the action after refresh', (
+  testWidgets('failure refreshes the list and keeps the action', (
     tester,
   ) async {
     final created = vault('v2', 'Agent Tests');
@@ -178,14 +207,20 @@ void main() {
     });
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
 
-    await tester.tap(find.byKey(const ValueKey('vault-library-menu')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.agentTestsCreateVault));
-    await tester.pumpAndSettle();
-
     // The Entry step fails because no unlocked Member session is installed.
+    await runAction(tester);
+
+    verify(
+      () => creator.create(
+        name: 'Agent Tests',
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).called(1);
     expect(find.text(l10n.vaultErrorUnknown), findsOneWidget);
     verify(() => vaultListCubit.loadVaults(any<Uint8List?>())).called(1);
-    expect(find.byKey(const ValueKey('vault-library-menu')), findsNothing);
+    final menu = tester.widget<IconButton>(
+      find.byKey(const ValueKey('vault-library-menu')),
+    );
+    expect(menu.onPressed, isNotNull);
   });
 }

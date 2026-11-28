@@ -4,13 +4,15 @@ import 'dart:typed_data';
 
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/member_index_entry.dart';
 import '../../domain/entities/totp_config.dart';
 import '../../domain/entities/vault_entity.dart';
 import 'agent_test_derivations.dart';
 import 'key_entry_creation_service.dart';
+import 'member_entry_list_service.dart';
 import 'vault_creation_service.dart';
 
-/// Creates the system "Agent Tests" Vault with its two synthetic Entries.
+/// Ensures the system "Agent Tests" Vault and its two synthetic Entries exist.
 ///
 /// Everything is generated and encrypted on-device through the canonical
 /// Vault and Entry creation services; the server never receives plaintext.
@@ -18,9 +20,11 @@ final class AgentTestsVaultSeeder {
   AgentTestsVaultSeeder({
     required VaultCreator vaults,
     required KeyEntryCreationService entries,
+    required MemberEntryListLoader index,
     Random? random,
   }) : _vaults = vaults,
        _entries = entries,
+       _index = index,
        _random = random ?? Random.secure();
 
   /// System Vault name, English in every locale (product decision).
@@ -37,16 +41,21 @@ final class AgentTestsVaultSeeder {
 
   final VaultCreator _vaults;
   final KeyEntryCreationService _entries;
+  final MemberEntryListLoader _index;
   final Random _random;
   final _requests = StreamController<void>.broadcast(sync: true);
   bool _pending = false;
-  Future<VaultEntity>? _inFlight;
+  Future<String>? _inFlight;
 
   /// Fires when a freshly created default Vault requests seeding.
   Stream<void> get requests => _requests.stream;
 
-  static bool isPresent(Iterable<VaultEntity> vaults) =>
-      vaults.any((vault) => vault.name.trim() == vaultName);
+  static String? findVaultId(Iterable<VaultEntity> vaults) {
+    for (final vault in vaults) {
+      if (vault.name.trim() == vaultName) return vault.id;
+    }
+    return null;
+  }
 
   /// Called only after the default Vault was actually created (not on 409).
   void requestAfterDefaultVault() {
@@ -61,27 +70,62 @@ final class AgentTestsVaultSeeder {
     return pending;
   }
 
-  /// Single-flight: the automatic seed and the manual action share one run,
-  /// so concurrent callers never create a second Agent Tests Vault.
-  Future<VaultEntity> create({required Uint8List memberPrivateKey}) =>
-      _inFlight ??= _run(memberPrivateKey);
+  /// Idempotent and single-flight: creates the Vault when [existingVaultId]
+  /// is null, otherwise only the synthetic Entries missing from its decrypted
+  /// index. The automatic seed and the manual action share one run.
+  /// Returns the Agent Tests Vault id.
+  Future<String> ensure({
+    required Uint8List memberPrivateKey,
+    String? existingVaultId,
+  }) => _inFlight ??= _run(memberPrivateKey, existingVaultId);
 
-  Future<VaultEntity> _run(Uint8List memberPrivateKey) async {
+  Future<String> _run(
+    Uint8List memberPrivateKey,
+    String? existingVaultId,
+  ) async {
     try {
-      return await _create(memberPrivateKey);
+      return await _ensure(memberPrivateKey, existingVaultId);
     } finally {
       _inFlight = null;
     }
   }
 
-  Future<VaultEntity> _create(Uint8List memberPrivateKey) async {
-    final vault = await _vaults.create(
-      name: vaultName,
-      memberPrivateKey: memberPrivateKey,
-    );
+  Future<String> _ensure(
+    Uint8List memberPrivateKey,
+    String? existingVaultId,
+  ) async {
+    final vaultId =
+        existingVaultId ??
+        (await _vaults.create(
+          name: vaultName,
+          memberPrivateKey: memberPrivateKey,
+        )).id;
+    final present = existingVaultId == null
+        ? const <(int, String)>{}
+        : {
+            for (final entry in await _index.load(
+              vaultId: vaultId,
+              memberPrivateKey: memberPrivateKey,
+            ))
+              if (entry.state == MemberEntryState.active && !entry.corrupt)
+                (entry.entryType, entry.memberLabel),
+          };
+    if (!present.contains((EntryType.credential.index, credentialLabel))) {
+      await _createCredential(vaultId, memberPrivateKey);
+    }
+    if (!present.contains((EntryType.key.index, keyLabel))) {
+      await _createKey(vaultId, memberPrivateKey);
+    }
+    return vaultId;
+  }
+
+  Future<void> _createCredential(
+    String vaultId,
+    Uint8List memberPrivateKey,
+  ) async {
     final password = AgentTestDerivations.generatePassword(_random);
     await _entries.createCredential(
-      vaultId: vault.id,
+      vaultId: vaultId,
       label: credentialLabel,
       description: '',
       icon: '',
@@ -106,8 +150,11 @@ final class AgentTestsVaultSeeder {
       exposeUsername: true,
       exposeDomain: true,
     );
+  }
+
+  Future<void> _createKey(String vaultId, Uint8List memberPrivateKey) async {
     await _entries.create(
-      vaultId: vault.id,
+      vaultId: vaultId,
       label: keyLabel,
       description: '',
       icon: '',
@@ -117,6 +164,5 @@ final class AgentTestsVaultSeeder {
       ).toJson(),
       memberPrivateKey: memberPrivateKey,
     );
-    return vault;
   }
 }

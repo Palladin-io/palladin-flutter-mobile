@@ -627,6 +627,7 @@ void configureDependencies(EnvConfig config) {
         crypto: getIt<VaultCryptoService>(),
       ),
       entries: getIt<KeyEntryCreationService>(),
+      index: getIt<MemberEntryListService>(),
     ),
   );
 

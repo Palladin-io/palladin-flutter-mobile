@@ -189,23 +189,29 @@ class _VaultListViewState extends State<_VaultListView> {
         auth.privateKey == null) {
       return;
     }
+    final listState = context.read<VaultListCubit>().state;
+    if (listState is! VaultListLoaded) return;
     final agentTests = _agentTests ??= AgentTestsVaultCubit(
       seeder: getIt<AgentTestsVaultSeeder>(),
     );
     setState(() => _creatingAgentTests = true);
     try {
-      await agentTests.create(privateKey: auth.privateKey!);
+      await agentTests.ensure(
+        privateKey: auth.privateKey!,
+        existingVaultId: AgentTestsVaultSeeder.findVaultId(listState.vaults),
+      );
     } finally {
       if (mounted) setState(() => _creatingAgentTests = false);
     }
     if (!mounted) return;
     // Refresh on every outcome: a Vault created before an Entry failed is not
-    // rolled back, and listing it hides the action so a retry cannot duplicate it.
+    // rolled back; listing it lets the next ensure repair it instead of
+    // creating a second Vault.
     await _refresh();
     if (!mounted) return;
     switch (agentTests.state) {
-      case AgentTestsVaultCreated(:final vault):
-        unawaited(context.push('/vaults/${vault.id}'));
+      case AgentTestsVaultReady(:final vaultId):
+        unawaited(context.push('/vaults/$vaultId'));
       case AgentTestsVaultFailed():
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
@@ -290,8 +296,7 @@ class _VaultListViewState extends State<_VaultListView> {
           title: l10n.vaultListTitle,
           actions: [
             const VaultLibrarySwitch(entries: false),
-            if (state is VaultListLoaded &&
-                !AgentTestsVaultSeeder.isPresent(vaults))
+            if (state is VaultListLoaded)
               IconButton(
                 key: const ValueKey('vault-library-menu'),
                 tooltip: MaterialLocalizations.of(context).showMenuTooltip,

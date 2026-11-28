@@ -212,10 +212,13 @@ reference is `{vaultId, entryId}` with lowercase UUIDs or null.
   the default Vault (never on 409). `PalladinApp` consumes the one-shot,
   in-memory request once that session is unlocked; failure is logged by type
   only and never blocks setup.
-- The Vault list overflow menu offers the manual action while no Vault named
-  "Agent Tests" exists. The automatic and manual paths share one in-flight
-  run, so they never create a second Vault. A partially seeded Vault (Entry
-  creation failed) is accepted and hides the manual action. Both paths bypass the multiple-Vaults gate; the
+- The Vault list overflow menu always offers the manual action once the list
+  is loaded. It runs an idempotent ensure: without an "Agent Tests" Vault it
+  creates the Vault and both Entries; otherwise it creates only the Entries
+  whose exact type and label (`Test login` Credential, `Test API key` Key)
+  are missing from the decrypted MemberIndex, then refreshes the list and
+  opens the Vault. A partially seeded Vault is therefore repaired. The
+  automatic and manual paths share one in-flight run. Both paths bypass the multiple-Vaults gate; the
   gate for user-created Vaults is unchanged.
 - Entry Details computes "Expected agent phrase" (URL exactly
   `https://palladin.io/tests/login` and a valid test password) and
