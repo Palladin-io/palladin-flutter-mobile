@@ -43,6 +43,9 @@ superseded decisions; never implement an old variant from that history.
   and the shared navigation gradient behind its header. The pinned
   version/wordmark footer has a fine top separator and navigation gradient.
   Back from a settings destination restores its originating menu.
+- Bottom navigation retains neutral grain in both themes over its existing
+  background, with the dark gradient and shield glow unchanged. Use the shared
+  optimized BrandGrainOverlay; no additional offscreen composition layer.
 - The bottom shield protrudes above the unchanged navigation height. Canvas
   continues behind it without a horizontal background strip. FAB placement is
   shared with Entries Add; do not tune an individual screen's FAB height.

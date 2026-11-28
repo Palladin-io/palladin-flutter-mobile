@@ -73,8 +73,9 @@ so a return-tab refresh cannot absorb a required post-mutation refresh.
 `AppScreen` and the shell share the background renderer with authentication,
 but keep the softer light palette. `AuthBrandBackground` selects the more
 defined web-login gray ramp and white bloom for entry screens. Dark stays unchanged.
-`BrandGrainSurface` adds static grayscale texture behind the dark bottom navigation
-while the settings drawer uses the opaque application surface and canvas grain. Both keep solid base colors;
+`BrandGrainOverlay` adds static neutral texture behind bottom navigation in both
+themes, over the existing dark gradient or opaque light surface. The settings
+drawer uses the opaque application surface and canvas grain;
 the texture is decorative, isolated in a repaint boundary, and never covers
 labels or changes hit targets. Primary CTA glow is shared by the full-width
 and compact primary buttons; disabled/loading actions have no glow.
@@ -84,7 +85,7 @@ with a low-contrast white bloom tapering across its full radius. Legacy wrappers
 API key detail, recovery and onboarding delegate to the same background so tab
 changes cannot reveal the old gray ramp. Navbar glow originates directly below
 the central shield and fades to both sides in dark mode. The light navbar uses
-a plain opaque surface and a fine top border, without grain or a central bloom.
+an opaque surface with subtle grain and a fine top border, without a central bloom.
 The drawer uses the same graphite surface as application cards in dark mode,
 with subtle canvas grain and a navigation-gradient header. The light drawer uses an
 opaque white surface with subtle canvas grain and no Material surface tint. The localized version and
@@ -138,9 +139,22 @@ resizing, leaving the same 12dp gap above the keyboard.
 ## Authenticated canvas and detail navigation
 
 `AppCanvasBackground` owns the authenticated grain surface, independently of
-the authentication bloom. `BrandGrainOverlay` rasterizes its fixed 128dp noise
-tile once and repeats it through an image shader with the existing radial fade.
-It never caches application content.
+the authentication bloom. `BrandGrainOverlay` rasterizes its fixed 128dp noise tile once. A shared loaded
+fragment program combines the repeated tile, tint and radial fade directly in
+one Canvas draw, avoiding the full-surface offscreen layer during navigation.
+Each mounted overlay owns and disposes its shader instance, so theme/geometry
+uniforms cannot bleed into another overlay. The original composition remains
+visible during first asset load or if shader loading fails; warm mounts reuse
+the program immediately. Bloom and gradients retain their existing rendering.
+The cache contains only generated decoration, never application content.
+Bottom navigation uses this same overlay in both themes, including the bottom
+safe inset, over its existing background and dark shield glow.
+
+Reference images cover both themes and bloom geometries; the pixel comparison
+allows at most two 8-bit rounding levels per channel because intermediate
+composition rounds differently from a single shader. A Canvas regression requires
+zero warm-path saveLayer calls. These host checks do not establish Android/iOS
+frame time: measure cold and warm navigation separately on physical devices.
 
 Entry Details pushes onto the nearest shell Navigator, leaving `AppBottomNav`
 visible and claiming a null shell FAB through `FabRegistrar`. Its own agent
