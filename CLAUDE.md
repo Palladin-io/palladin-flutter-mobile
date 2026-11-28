@@ -251,6 +251,7 @@ lib/
 | `AppTheme` | `lib/core/theme/app_theme.dart` | Single light/dark ThemeData composition shared by production and the offline mobile preview |
 | `AppCanvasBackground` | `lib/core/widgets/app_canvas_background.dart` | Authenticated neutral canvas with grain; reuse through AppScreen/AppShell, keep cards opaque |
 | `ActionZone` / `CompactDangerZone` | `lib/core/widgets/action_zone.dart` | Shared semantic card; compact Entry/Vault/Agent/API-key danger actions use a neutral border, inline title and trailing icon. Owners retain permission gates and confirmation flows |
+| `InfoZone` | `lib/core/widgets/info_zone.dart` | Neutral `ActionZone` (card border, plain-text `Information | heading`) that informs without alarming, e.g. Agent key protection at approval. Web parity with `InfoZone` |
 | `AppBrandBackground` | `lib/core/widgets/app_brand_background.dart` | Shared full-screen authentication surface: white bloom over the light radial background, neutral glow in dark. `AuthBrandBackground` delegates to it |
 | `BrandGrainOverlay` | `lib/core/widgets/brand_grain_surface.dart` | Cached decorative raster tile with pointer-transparent radial fade; colors from `AppColors` |
 | `BrandGrainSurface` | `lib/core/widgets/brand_grain_surface.dart` | Opaque navigation background with static neutral grain below content; `subtle` softens drawer grain |

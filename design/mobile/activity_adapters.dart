@@ -314,6 +314,7 @@ class ActivityPreviewStore
         metadata: {
           'agentId': agentId,
           'agentName': _agentName(agentId),
+          if (agentId == 'agent-reviewer') 'agentKeyProtection': 'convenience',
           'vaultId': entryId == 'entry-google'
               ? 'vault-personal'
               : 'vault-work',

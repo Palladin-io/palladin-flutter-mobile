@@ -5330,4 +5330,15 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get agentKeyProtectionConvenienceHint =>
       'System, na którym działa Agent, np. sandbox hostowanego AI, nie ma bezpiecznego magazynu kluczy, więc klucz Agenta mogą odczytać inne programy w tym środowisku. Poziom zależy od możliwości tego systemu.';
+
+  @override
+  String get infoZoneTitle => 'Informacja';
+
+  @override
+  String get agentKeyProtectionInfoHardenedBody =>
+      'klucz Agenta chroni system operacyjny, więc inne programy na tym komputerze nie mogą go odczytać.';
+
+  @override
+  String get agentKeyProtectionInfoConvenienceBody =>
+      'klucz jest zapisany tam, gdzie działa Agent, np. w sandboksie hostowanego AI, więc mogą go odczytać inne programy w tym środowisku. Weź to pod uwagę, decydując, do jakich danych dasz temu Agentowi dostęp.';
 }

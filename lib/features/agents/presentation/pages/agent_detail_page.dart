@@ -66,6 +66,7 @@ class _AgentDetailView extends StatelessWidget {
       context,
       initialName: agent.name,
       initialType: agent.type,
+      keyProtection: agent.keyProtection,
     );
     if (result == null || !context.mounted) return;
     await context.read<AgentsCubit>().approveAgent(
