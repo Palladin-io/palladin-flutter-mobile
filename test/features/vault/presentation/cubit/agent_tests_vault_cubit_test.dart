@@ -54,7 +54,7 @@ void main() {
     addTearDown(cubit.close);
     final privateKey = Uint8List.fromList(List.filled(32, 7));
 
-    await cubit.create(vaultName: 'Agent Tests', privateKey: privateKey);
+    await cubit.create(privateKey: privateKey);
 
     expect(cubit.state, isA<AgentTestsVaultFailed>());
     expect(usedKey, everyElement(0));

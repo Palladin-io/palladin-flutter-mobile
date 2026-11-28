@@ -34,18 +34,12 @@ class AgentTestsVaultCubit extends Cubit<AgentTestsVaultState> {
 
   final AgentTestsVaultSeeder seeder;
 
-  Future<void> create({
-    required String vaultName,
-    required Uint8List privateKey,
-  }) async {
+  Future<void> create({required Uint8List privateKey}) async {
     if (state is AgentTestsVaultCreating) return;
     emit(const AgentTestsVaultCreating());
     final keyCopy = Uint8List.fromList(privateKey);
     try {
-      final vault = await seeder.create(
-        vaultName: vaultName,
-        memberPrivateKey: keyCopy,
-      );
+      final vault = await seeder.create(memberPrivateKey: keyCopy);
       if (!isClosed) emit(AgentTestsVaultCreated(vault));
     } catch (error) {
       AppLogger.w(

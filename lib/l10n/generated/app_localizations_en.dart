@@ -5262,9 +5262,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get teamInvitedByLabel => 'Invited by';
 
   @override
-  String get agentTestsVaultName => 'Agent Tests';
-
-  @override
   String get agentTestsCreateVault => 'Create Agent Tests Vault';
 
   @override

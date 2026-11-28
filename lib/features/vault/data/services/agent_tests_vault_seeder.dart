@@ -23,7 +23,8 @@ final class AgentTestsVaultSeeder {
        _entries = entries,
        _random = random ?? Random.secure();
 
-  static const vaultNames = {'Agent Tests', 'Testy agentów'};
+  /// System Vault name, English in every locale (product decision).
+  static const vaultName = 'Agent Tests';
   static const credentialLabel = 'Test login';
   static const keyLabel = 'Test API key';
   static const credentialNotes =
@@ -45,7 +46,7 @@ final class AgentTestsVaultSeeder {
   Stream<void> get requests => _requests.stream;
 
   static bool isPresent(Iterable<VaultEntity> vaults) =>
-      vaults.any((vault) => vaultNames.contains(vault.name.trim()));
+      vaults.any((vault) => vault.name.trim() == vaultName);
 
   /// Called only after the default Vault was actually created (not on 409).
   void requestAfterDefaultVault() {
@@ -62,23 +63,18 @@ final class AgentTestsVaultSeeder {
 
   /// Single-flight: the automatic seed and the manual action share one run,
   /// so concurrent callers never create a second Agent Tests Vault.
-  Future<VaultEntity> create({
-    required String vaultName,
-    required Uint8List memberPrivateKey,
-  }) => _inFlight ??= _run(vaultName, memberPrivateKey);
+  Future<VaultEntity> create({required Uint8List memberPrivateKey}) =>
+      _inFlight ??= _run(memberPrivateKey);
 
-  Future<VaultEntity> _run(String vaultName, Uint8List memberPrivateKey) async {
+  Future<VaultEntity> _run(Uint8List memberPrivateKey) async {
     try {
-      return await _create(vaultName, memberPrivateKey);
+      return await _create(memberPrivateKey);
     } finally {
       _inFlight = null;
     }
   }
 
-  Future<VaultEntity> _create(
-    String vaultName,
-    Uint8List memberPrivateKey,
-  ) async {
+  Future<VaultEntity> _create(Uint8List memberPrivateKey) async {
     final vault = await _vaults.create(
       name: vaultName,
       memberPrivateKey: memberPrivateKey,

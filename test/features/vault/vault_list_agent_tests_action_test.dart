@@ -115,7 +115,7 @@ void main() {
   testWidgets('hidden while an Agent Tests Vault exists', (tester) async {
     await pumpList(tester, [
       vault('v1', 'Personal'),
-      vault('v2', 'Testy agentów'),
+      vault('v2', 'Agent Tests'),
     ]);
 
     expect(find.byKey(const ValueKey('vault-library-menu')), findsNothing);

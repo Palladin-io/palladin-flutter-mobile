@@ -203,7 +203,7 @@ reference is `{vaultId, entryId}` with lowercase UUIDs or null.
 - `AgentTestDerivations` owns the shared landing/web/mobile synthetic test
   derivations (password checksum, TOTP seed, phrase, exec fingerprint) and
   CSPRNG generation. Vectors are covered by `agent_test_derivations_test.dart`.
-- `AgentTestsVaultSeeder` creates the "Agent Tests" / "Testy agentów" Vault
+- `AgentTestsVaultSeeder` creates the "Agent Tests" Vault (English in every locale)
   plus the `Test login` Credential (one `2FA` TOTP custom field with a native
   configuration map) and the `Test API key` Key through the canonical
   client-side creation services. It uses its own `VaultCreationService` so
@@ -212,8 +212,10 @@ reference is `{vaultId, entryId}` with lowercase UUIDs or null.
   the default Vault (never on 409). `PalladinApp` consumes the one-shot,
   in-memory request once that session is unlocked; failure is logged by type
   only and never blocks setup.
-- The Vault list overflow menu offers the manual action while neither
-  localized name exists. Both paths bypass the multiple-Vaults gate; the
+- The Vault list overflow menu offers the manual action while no Vault named
+  "Agent Tests" exists. The automatic and manual paths share one in-flight
+  run, so they never create a second Vault. A partially seeded Vault (Entry
+  creation failed) is accepted and hides the manual action. Both paths bypass the multiple-Vaults gate; the
   gate for user-created Vaults is unchanged.
 - Entry Details computes "Expected agent phrase" (URL exactly
   `https://palladin.io/tests/login` and a valid test password) and

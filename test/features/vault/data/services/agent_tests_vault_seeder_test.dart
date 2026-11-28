@@ -190,12 +190,15 @@ void main() {
   ).captured.cast<MemberSecret>();
 
   test('creates the Vault and both synthetic Entries client-side', () async {
-    final created = await seeder.create(
-      vaultName: 'Testy agentów',
-      memberPrivateKey: Uint8List(32),
-    );
+    final created = await seeder.create(memberPrivateKey: Uint8List(32));
 
-    expect(created.name, 'Testy agentów');
+    expect(created.name, 'Agent Tests');
+    verify(
+      () => creator.create(
+        name: 'Agent Tests',
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).called(1);
     final secrets = sealedSecrets();
     expect(secrets, hasLength(2));
 
@@ -239,7 +242,7 @@ void main() {
     ).thenThrow(const FormatException('offline'));
 
     await expectLater(
-      seeder.create(vaultName: 'Agent Tests', memberPrivateKey: Uint8List(32)),
+      seeder.create(memberPrivateKey: Uint8List(32)),
       throwsFormatException,
     );
     verifyNever(() => entries.issueCreationChallenge(any()));
@@ -254,14 +257,8 @@ void main() {
       ),
     ).thenAnswer((_) => pending.future);
 
-    final automatic = seeder.create(
-      vaultName: 'Agent Tests',
-      memberPrivateKey: Uint8List(32),
-    );
-    final manual = seeder.create(
-      vaultName: 'Agent Tests',
-      memberPrivateKey: Uint8List(32),
-    );
+    final automatic = seeder.create(memberPrivateKey: Uint8List(32));
+    final manual = seeder.create(memberPrivateKey: Uint8List(32));
     pending.complete(vault('Agent Tests'));
 
     expect(await manual, same(await automatic));
@@ -273,10 +270,7 @@ void main() {
     ).called(1);
     expect(sealedSecrets(), hasLength(2));
 
-    await seeder.create(
-      vaultName: 'Agent Tests',
-      memberPrivateKey: Uint8List(32),
-    );
+    await seeder.create(memberPrivateKey: Uint8List(32));
     verify(
       () => creator.create(
         name: any(named: 'name'),
@@ -297,9 +291,9 @@ void main() {
     expect(seeder.takeRequest(), isFalse);
   });
 
-  test('presence matches either localized Vault name', () {
+  test('presence matches only the English Vault name', () {
     expect(AgentTestsVaultSeeder.isPresent([vault('Personal')]), isFalse);
     expect(AgentTestsVaultSeeder.isPresent([vault('Agent Tests')]), isTrue);
-    expect(AgentTestsVaultSeeder.isPresent([vault('Testy agentów')]), isTrue);
+    expect(AgentTestsVaultSeeder.isPresent([vault('Testy agentów')]), isFalse);
   });
 }

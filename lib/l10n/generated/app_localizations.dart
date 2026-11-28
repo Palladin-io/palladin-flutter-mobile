@@ -9282,12 +9282,6 @@ abstract class AppLocalizations {
   /// **'Invited by'**
   String get teamInvitedByLabel;
 
-  /// No description provided for @agentTestsVaultName.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent Tests'**
-  String get agentTestsVaultName;
-
   /// No description provided for @agentTestsCreateVault.
   ///
   /// In en, this message translates to:

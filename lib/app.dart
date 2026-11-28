@@ -892,21 +892,15 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   /// Failure is non-fatal; existing accounts keep the manual Vault list action.
   Future<void> _seedAgentTestsVault() async {
     final state = _authBloc.state;
-    final context = _navigatorKey.currentContext;
     if (state is! AuthAuthenticated ||
         state.isVaultLocked ||
         state.privateKey == null ||
-        context == null) {
+        !_agentTestsSeeder.takeRequest()) {
       return;
     }
-    final name = AppLocalizations.of(context)?.agentTestsVaultName;
-    if (name == null || !_agentTestsSeeder.takeRequest()) return;
     final keyCopy = Uint8List.fromList(state.privateKey!);
     try {
-      await _agentTestsSeeder.create(
-        vaultName: name,
-        memberPrivateKey: keyCopy,
-      );
+      await _agentTestsSeeder.create(memberPrivateKey: keyCopy);
       final current = _authBloc.state;
       if (current is AuthAuthenticated && !current.isVaultLocked) {
         await _vaultList.loadVaults(current.privateKey);
@@ -1007,5 +1001,4 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
 
   static const _sessionLossAutoFillAttempts = 3;
   static const _sessionLossAutoFillOperationTimeout = Duration(seconds: 5);
-
 }

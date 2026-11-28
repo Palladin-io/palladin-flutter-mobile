@@ -194,10 +194,7 @@ class _VaultListViewState extends State<_VaultListView> {
     );
     setState(() => _creatingAgentTests = true);
     try {
-      await agentTests.create(
-        vaultName: l10n.agentTestsVaultName,
-        privateKey: auth.privateKey!,
-      );
+      await agentTests.create(privateKey: auth.privateKey!);
     } finally {
       if (mounted) setState(() => _creatingAgentTests = false);
     }
