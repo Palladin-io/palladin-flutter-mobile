@@ -151,6 +151,9 @@ flutter:
   generate: true
   uses-material-design: true
 
+  shaders:
+    - shaders/brand_grain.frag
+
   assets:
     - assets/images/
     - assets/fonts/Inter-OFL.txt

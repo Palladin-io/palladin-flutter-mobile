@@ -41,7 +41,7 @@ class BrandGrainSurface extends StatelessWidget {
   }
 }
 
-class BrandGrainOverlay extends StatelessWidget {
+class BrandGrainOverlay extends StatefulWidget {
   const BrandGrainOverlay({
     super.key,
     required this.grain,
@@ -54,13 +54,57 @@ class BrandGrainOverlay extends StatelessWidget {
   final bool centeredAtShield;
 
   @override
+  State<BrandGrainOverlay> createState() => _BrandGrainOverlayState();
+}
+
+class _BrandGrainOverlayState extends State<BrandGrainOverlay> {
+  static ui.FragmentProgram? _cachedProgram;
+  static final _program =
+      ui.FragmentProgram.fromAsset('shaders/brand_grain.frag').then((program) {
+        _cachedProgram = program;
+        return program;
+      });
+  ui.FragmentShader? _shader;
+
+  @override
+  void initState() {
+    super.initState();
+    final cached = _cachedProgram;
+    if (cached != null) {
+      _shader = cached.fragmentShader()
+        ..setImageSampler(0, _BrandGrainPainter._tile);
+      return;
+    }
+    _program.then(
+      (program) {
+        if (!mounted) return;
+        setState(
+          () =>
+              _shader = program.fragmentShader()
+                ..setImageSampler(0, _BrandGrainPainter._tile),
+        );
+      },
+      onError: (Object error, StackTrace stack) {
+        // Keep the existing decoration if this renderer cannot load the shader.
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _shader?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => IgnorePointer(
     child: RepaintBoundary(
       child: CustomPaint(
         painter: _BrandGrainPainter(
-          grain: grain,
-          bloom: bloom,
-          centeredAtShield: centeredAtShield,
+          grain: widget.grain,
+          bloom: widget.bloom,
+          centeredAtShield: widget.centeredAtShield,
+          shader: _shader,
         ),
       ),
     ),
@@ -72,11 +116,13 @@ class _BrandGrainPainter extends CustomPainter {
     required this.grain,
     required this.bloom,
     required this.centeredAtShield,
+    this.shader,
   });
 
   final Color grain;
   final Color bloom;
   final bool centeredAtShield;
+  final ui.FragmentShader? shader;
   static const double _tileSize = 128;
   // Generated once, independent of credentials and application state.
   static final ui.Image _tile = _makeTile();
@@ -127,6 +173,7 @@ class _BrandGrainPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     final bounds = Offset.zero & size;
     canvas.save();
     canvas.clipRect(bounds);
@@ -147,6 +194,20 @@ class _BrandGrainPainter extends CustomPainter {
           [0, 1],
         ),
     );
+    final effect = shader;
+    if (effect != null) {
+      effect
+        ..setFloat(0, origin.dx)
+        ..setFloat(1, origin.dy)
+        ..setFloat(2, radius)
+        ..setFloat(3, grain.r)
+        ..setFloat(4, grain.g)
+        ..setFloat(5, grain.b)
+        ..setFloat(6, grain.a);
+      canvas.drawRect(bounds, Paint()..shader = effect);
+      canvas.restore();
+      return;
+    }
     // Rasterize the decorative tile once; do not replay thousands of points
     // per tile on every route transition. This cache contains no user data.
     canvas.saveLayer(bounds, Paint());
@@ -178,6 +239,7 @@ class _BrandGrainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BrandGrainPainter oldDelegate) =>
+      oldDelegate.shader != shader ||
       oldDelegate.grain != grain ||
       oldDelegate.bloom != bloom ||
       oldDelegate.centeredAtShield != centeredAtShield;
