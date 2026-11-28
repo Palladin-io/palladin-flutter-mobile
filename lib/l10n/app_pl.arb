@@ -1642,5 +1642,9 @@
   "teamJoinedLabel": "Dołączono",
 "teamSentLabel": "Wysłano",
 "teamExpiresLabel": "Wygasa",
-"teamInvitedByLabel": "Zaprosił"
+"teamInvitedByLabel": "Zaprosił",
+  "agentTestsVaultName": "Testy agentów",
+  "agentTestsCreateVault": "Utwórz Vault testów agentów",
+  "agentTestsExpectedPhrase": "Oczekiwana fraza agenta",
+  "agentTestsExpectedExecFingerprint": "Oczekiwany odcisk exec"
 }

@@ -47,6 +47,7 @@ import 'features/notifications/presentation/notification_foreground_repair.dart'
 import 'features/notifications/presentation/cubit/push_navigation_cubit.dart';
 import 'features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'features/dashboard/presentation/cubit/search_session_controller.dart';
+import 'features/vault/data/services/agent_tests_vault_seeder.dart';
 import 'features/vault/data/services/member_index_preparation_service.dart';
 import 'features/vault/data/services/member_sync_session_authority_provider.dart';
 import 'features/vault/data/services/member_sync_service.dart';
@@ -141,6 +142,9 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       GeneratedPasswordHistoryBridge();
   final AutoFillSaveController _autoFillSave = AutoFillSaveController();
   StreamSubscription<AuthState>? _autoFillSaveAuth;
+  final AgentTestsVaultSeeder _agentTestsSeeder =
+      getIt<AgentTestsVaultSeeder>();
+  StreamSubscription<void>? _agentTestsRequests;
   Future<String?> _historyActivation = Future<String?>.value(null);
   final OrganizationMemberDirectoryService _memberDirectory =
       getIt<OrganizationMemberDirectoryService>();
@@ -206,6 +210,9 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       });
     };
     _autoFillSaveAuth = _authBloc.stream.listen(_synchronizeAutoFillSave);
+    _agentTestsRequests = _agentTestsSeeder.requests.listen(
+      (_) => unawaited(_seedAgentTestsVault()),
+    );
     _synchronizeAutoFillSave(_authBloc.state);
     _inboxRepair =
         NotificationForegroundRepair(
@@ -307,6 +314,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       unawaited(_autoFillSource.endSession().catchError((Object _) {}));
     }
     unawaited(_autoFillSaveAuth?.cancel());
+    unawaited(_agentTestsRequests?.cancel());
     _autoFillSave.dispose();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_inboxRepair.dispose());
@@ -645,6 +653,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                   privateKey: authenticated.privateKey!,
                 ),
               );
+              unawaited(_seedAgentTestsVault());
             },
           ),
           BlocListener<AuthBloc, AuthState>(
@@ -877,6 +886,39 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   Future<void> _startAutoFillSession({required Uint8List privateKey}) async {
     // Ordinary Vault unlock reuses the account's protected source session.
     await _prepareLocalSearch(privateKey);
+  }
+
+  /// Seeds after the session that created the default Vault is unlocked.
+  /// Failure is non-fatal; existing accounts keep the manual Vault list action.
+  Future<void> _seedAgentTestsVault() async {
+    final state = _authBloc.state;
+    final context = _navigatorKey.currentContext;
+    if (state is! AuthAuthenticated ||
+        state.isVaultLocked ||
+        state.privateKey == null ||
+        context == null) {
+      return;
+    }
+    final name = AppLocalizations.of(context)?.agentTestsVaultName;
+    if (name == null || !_agentTestsSeeder.takeRequest()) return;
+    final keyCopy = Uint8List.fromList(state.privateKey!);
+    try {
+      await _agentTestsSeeder.create(
+        vaultName: name,
+        memberPrivateKey: keyCopy,
+      );
+      final current = _authBloc.state;
+      if (current is AuthAuthenticated && !current.isVaultLocked) {
+        await _vaultList.loadVaults(current.privateKey);
+      }
+    } catch (error) {
+      AppLogger.w(
+        'AgentTests',
+        'Agent Tests Vault seeding failed: ${error.runtimeType}',
+      );
+    } finally {
+      keyCopy.fillRange(0, keyCopy.length, 0);
+    }
   }
 
   Future<void> _resumeVaultRotations({

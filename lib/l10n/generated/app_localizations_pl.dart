@@ -5313,4 +5313,16 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get teamInvitedByLabel => 'Zaprosił';
+
+  @override
+  String get agentTestsVaultName => 'Testy agentów';
+
+  @override
+  String get agentTestsCreateVault => 'Utwórz Vault testów agentów';
+
+  @override
+  String get agentTestsExpectedPhrase => 'Oczekiwana fraza agenta';
+
+  @override
+  String get agentTestsExpectedExecFingerprint => 'Oczekiwany odcisk exec';
 }

@@ -451,7 +451,10 @@ final class KeyEntryCreationService {
     if (fields is List) {
       for (final field in fields) {
         if (field is! Map) throw const FormatException('Malformed field');
-        if (field['type'] == 'totp' && field['value'] is! String) {
+        // Native TOTP configuration map (web/mobile editor) or otpauth URI.
+        if (field['type'] == 'totp' &&
+            field['value'] is! String &&
+            field['value'] is! Map) {
           throw const FormatException('Malformed TOTP');
         }
       }
