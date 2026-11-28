@@ -89,46 +89,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sharing source access removed';
 
   @override
-  String auditSentenceEntryShareCreated(String actor, String entry) {
-    return '$actor created a sharing link for $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareDelivered(String actor, String entry) {
-    return '$actor received the encrypted package for $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareConfirmed(String actor, String entry) {
-    return '$actor confirmed display of $entry in their app — not proof of reading';
-  }
-
-  @override
-  String auditSentenceEntryShareProtectionChanged(String actor, String entry) {
-    return '$actor changed sharing protection for $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareExpired(String entry) {
-    return 'The sharing link for $entry expired';
-  }
-
-  @override
-  String auditSentenceEntryShareRevoked(String actor, String entry) {
-    return '$actor revoked the sharing link for $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareEnded(String actor, String entry) {
-    return 'A legacy sharing link for $entry was ended (actor: $actor)';
-  }
-
-  @override
-  String auditSentenceEntryShareSourceAccessRemoved(String entry) {
-    return 'The sharing link for $entry lost access to its source';
-  }
-
-  @override
   String get sharingAccountPending =>
       'A shared entry is waiting. Finish signing in or setting up your account to return to it.';
 
@@ -3352,109 +3312,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditLegendSubtitle => 'What the colours on each log entry mean.';
 
   @override
-  String auditSentenceCreated(String actor, String object) {
-    return '$object created by $actor';
-  }
-
-  @override
-  String auditSentenceUpdated(String actor, String object) {
-    return '$object updated by $actor';
-  }
-
-  @override
-  String auditSentenceDeleted(String actor, String object) {
-    return '$object deleted by $actor';
-  }
-
-  @override
-  String auditSentenceExported(String actor, String object) {
-    return '$object exported by $actor';
-  }
-
-  @override
-  String auditSentenceActivated(String actor, String object) {
-    return '$object activated by $actor';
-  }
-
-  @override
-  String auditSentenceRevoked(String actor, String object) {
-    return '$object revoked by $actor';
-  }
-
-  @override
-  String auditSentenceBlocked(String actor, String object) {
-    return '$object blocked by $actor';
-  }
-
-  @override
-  String auditSentenceReactivated(String actor, String object) {
-    return '$object reactivated by $actor';
-  }
-
-  @override
-  String auditSentenceUserSignedUp(String actor) {
-    return '$actor signed up';
-  }
-
-  @override
-  String auditSentenceAccountSetupCompleted(String actor) {
-    return '$actor completed account setup';
-  }
-
-  @override
-  String auditSentenceAccountRecoveryCompleted(String actor) {
-    return '$actor completed account recovery';
-  }
-
-  @override
-  String get auditSentenceLoginFailed => 'Failed login attempt';
-
-  @override
-  String auditSentenceAgentEnrolled(String agent) {
-    return '$agent enrolled in the system';
-  }
-
-  @override
-  String auditObjectVaultNamed(String name) {
-    return 'vault $name';
-  }
-
-  @override
-  String auditObjectEntryNamed(String name) {
-    return 'entry $name';
-  }
-
-  @override
-  String auditObjectOrgNamed(String name) {
-    return 'organization $name';
-  }
-
-  @override
-  String auditObjectApiKeyNamed(String name) {
-    return 'API key $name';
-  }
-
-  @override
-  String auditObjectAgentNamed(String name) {
-    return 'agent $name';
-  }
-
-  @override
-  String get auditObjectVault => 'a vault';
-
-  @override
-  String get auditObjectEntry => 'an entry';
-
-  @override
-  String get auditObjectOrg => 'the organization';
-
-  @override
-  String get auditObjectApiKey => 'an API key';
-
-  @override
-  String get auditObjectAgent => 'an agent';
-
-  @override
   String get dashboardGoodMorning => 'Good morning';
 
   @override
@@ -5231,25 +5088,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entrySignInMethodVisibility => 'Visible to agents';
 
   @override
-  String auditSentenceGrantApproved(
-    String resource,
-    String agent,
-    String actor,
-  ) {
-    return '$resource → $agent by $actor';
-  }
-
-  @override
-  String auditSentenceGrantExpired(String resource, String agent) {
-    return '$resource → $agent';
-  }
-
-  @override
-  String auditSentenceAccessed(String resource, String actor) {
-    return '$resource by $actor';
-  }
-
-  @override
   String get teamJoinedLabel => 'Joined';
 
   @override
@@ -5350,123 +5188,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditEventAgentSubmissionPurged => 'Submission purged';
 
   @override
-  String auditSentenceGrantRequested(String agent, String resource) {
-    return '$agent requested $resource';
-  }
-
-  @override
-  String auditSentenceGrantDenied(String resource, String agent, String actor) {
-    return '$resource → $agent, denied by $actor';
-  }
-
-  @override
-  String auditSentenceGrantRevoked(
-    String resource,
-    String agent,
-    String actor,
-  ) {
-    return '$resource → $agent, revoked by $actor';
-  }
-
-  @override
-  String auditSentenceGrantConsumed(String resource, String agent) {
-    return '$resource → $agent, used up';
-  }
-
-  @override
-  String auditSentenceGrantSuperseded(String resource, String agent) {
-    return '$resource → $agent, replaced by a newer grant';
-  }
-
-  @override
-  String auditSentenceAccessDenied(String resource, String actor) {
-    return '$resource denied to $actor';
-  }
-
-  @override
-  String auditSentenceInvitationSent(String actor) {
-    return 'Invitation sent by $actor';
-  }
-
-  @override
-  String auditSentenceInvitationResent(String actor) {
-    return 'Invitation resent by $actor';
-  }
-
-  @override
-  String auditSentenceInvitationCancelled(String actor) {
-    return 'Invitation cancelled by $actor';
-  }
-
-  @override
-  String auditSentenceInvitationRoleChanged(String actor) {
-    return 'Invitation role changed by $actor';
-  }
-
-  @override
-  String auditSentenceMemberJoined(String member) {
-    return '$member joined the organization';
-  }
-
-  @override
-  String auditSentenceMemberRemoved(String member, String actor) {
-    return '$member removed by $actor';
-  }
-
-  @override
-  String auditSentenceMemberRoleChanged(String member, String actor) {
-    return '$member: role changed by $actor';
-  }
-
-  @override
-  String auditSentenceAuditExportRequested(String actor) {
-    return 'Audit log export requested by $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionSubmitted(String agent) {
-    return 'Submission from $agent';
-  }
-
-  @override
-  String auditSentenceSubmissionApproved(String agent, String actor) {
-    return 'Submission from $agent approved by $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionDenied(String agent, String actor) {
-    return 'Submission from $agent denied by $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionUsed(String agent) {
-    return 'Submission from $agent used';
-  }
-
-  @override
-  String auditSentenceSubmissionRewrapped(String agent, String actor) {
-    return 'Submission from $agent re-encrypted by $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionRewrapSourceServed(String agent) {
-    return 'Submission from $agent: source served for re-encryption';
-  }
-
-  @override
-  String auditSentenceSubmissionRestored(String agent, String actor) {
-    return 'Submission from $agent restored by $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionPurged(String agent) {
-    return 'Submission from $agent purged';
-  }
-
-  @override
-  String get auditObjectMember => 'A member';
-
-  @override
   String auditExportEntryCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5494,4 +5215,305 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditDetailExport => 'Export';
+
+  @override
+  String auditSentenceEntryShareCreated(String actor, String entry) {
+    return '$actor created a sharing link for $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareDelivered(String actor, String entry) {
+    return '$actor received the encrypted package for $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareConfirmed(String actor, String entry) {
+    return '$actor confirmed display of $entry in their app — not proof of reading';
+  }
+
+  @override
+  String auditSentenceEntryShareProtectionChanged(String actor, String entry) {
+    return '$actor changed sharing protection for $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareExpired(String entry) {
+    return 'The sharing link for $entry expired';
+  }
+
+  @override
+  String auditSentenceEntryShareRevoked(String actor, String entry) {
+    return '$actor revoked the sharing link for $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareEnded(String actor, String entry) {
+    return 'A legacy sharing link for $entry was ended (actor: $actor)';
+  }
+
+  @override
+  String auditSentenceEntryShareSourceAccessRemoved(String entry) {
+    return 'The sharing link for $entry lost access to its source';
+  }
+
+  @override
+  String auditSentenceCredentialAccessed(String agent, String entry) {
+    return '$agent used $entry';
+  }
+
+  @override
+  String auditSentenceCredentialAccessDenied(String agent, String entry) {
+    return '$agent was denied access to $entry';
+  }
+
+  @override
+  String auditSentenceGrantRequested(String agent, String entry) {
+    return '$agent requested access to $entry';
+  }
+
+  @override
+  String auditSentenceGrantCreated(String agent, String entry) {
+    return '$agent was granted access to $entry';
+  }
+
+  @override
+  String auditSentenceGrantApproved(String agent, String entry) {
+    return '$agent request for $entry approved';
+  }
+
+  @override
+  String auditSentenceGrantDenied(String agent, String entry) {
+    return '$agent request for $entry denied';
+  }
+
+  @override
+  String auditSentenceGrantRevoked(String agent, String entry) {
+    return '$agent access to $entry revoked';
+  }
+
+  @override
+  String auditSentenceGrantConsumed(String agent, String entry) {
+    return '$agent grant for $entry consumed';
+  }
+
+  @override
+  String auditSentenceGrantExpired(String agent, String entry) {
+    return '$agent access to $entry expired';
+  }
+
+  @override
+  String auditSentenceGrantSuperseded(String agent, String entry) {
+    return '$agent access to $entry replaced by full vault access';
+  }
+
+  @override
+  String auditSentenceAgentEnrolled(String agent) {
+    return '$agent enrolled in the system';
+  }
+
+  @override
+  String auditSentenceAgentBlocked(String actor, String agent) {
+    return '$actor blocked agent $agent';
+  }
+
+  @override
+  String auditSentenceAgentReactivated(String actor, String agent) {
+    return '$actor reactivated agent $agent';
+  }
+
+  @override
+  String auditSentenceAgentDeleted(String actor, String agent) {
+    return '$actor deleted agent $agent';
+  }
+
+  @override
+  String auditSentenceVaultCreated(String actor, String object) {
+    return '$actor created vault $object';
+  }
+
+  @override
+  String auditSentenceVaultUpdated(String actor, String object) {
+    return '$actor updated vault $object';
+  }
+
+  @override
+  String auditSentenceVaultDeleted(String actor, String object) {
+    return '$actor deleted vault $object';
+  }
+
+  @override
+  String auditSentenceEntryCreated(String actor, String object) {
+    return '$actor created entry $object';
+  }
+
+  @override
+  String auditSentenceEntryUpdated(String actor, String object) {
+    return '$actor updated entry $object';
+  }
+
+  @override
+  String auditSentenceEntryDeleted(String actor, String object) {
+    return '$actor deleted entry $object';
+  }
+
+  @override
+  String auditSentenceApikeyCreated(String actor, String object) {
+    return '$actor created API key $object';
+  }
+
+  @override
+  String auditSentenceApikeyActivated(String actor, String object) {
+    return '$actor activated API key $object';
+  }
+
+  @override
+  String auditSentenceApikeyRevoked(String actor, String object) {
+    return '$actor revoked API key $object';
+  }
+
+  @override
+  String auditSentenceApikeyDeleted(String actor, String object) {
+    return '$actor deleted API key $object';
+  }
+
+  @override
+  String auditSentenceOrgCreated(String actor, String object) {
+    return '$actor created organization $object';
+  }
+
+  @override
+  String auditSentenceOrgUpdated(String actor, String object) {
+    return '$actor updated organization $object';
+  }
+
+  @override
+  String auditSentenceOrgMemberInvited(String actor) {
+    return '$actor sent an organization invitation';
+  }
+
+  @override
+  String auditSentenceOrgInvitationResent(String actor) {
+    return '$actor resent an organization invitation';
+  }
+
+  @override
+  String auditSentenceOrgInvitationCancelled(String actor) {
+    return '$actor cancelled an organization invitation';
+  }
+
+  @override
+  String auditSentenceOrgInvitationRoleChanged(String actor) {
+    return '$actor changed an organization invitation role';
+  }
+
+  @override
+  String auditSentenceUserSignedUp(String actor) {
+    return '$actor signed up';
+  }
+
+  @override
+  String auditSentenceAccountSetupCompleted(String actor) {
+    return '$actor completed account setup';
+  }
+
+  @override
+  String auditSentenceAccountRecoveryCompleted(String actor) {
+    return '$actor completed account recovery';
+  }
+
+  @override
+  String get auditSentenceLoginFailed => 'Failed login attempt';
+
+  @override
+  String auditSentenceVaultExported(String actor, String object) {
+    return '$actor exported vault $object';
+  }
+
+  @override
+  String auditSentenceOrgMemberJoined(String member) {
+    return '$member joined the organization';
+  }
+
+  @override
+  String auditSentenceOrgMemberRemoved(String actor, String member) {
+    return '$actor removed $member from the organization';
+  }
+
+  @override
+  String auditSentenceOrgMemberRoleChanged(String actor, String member) {
+    return '$actor changed the roles of $member';
+  }
+
+  @override
+  String auditSentenceAuditExportRequested(String actor) {
+    return '$actor exported the audit log';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionSubmitted(String agent) {
+    return '$agent submitted a secret for approval';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionApproved(String actor, String agent) {
+    return '$actor approved a submission from $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionDenied(String actor, String agent) {
+    return '$actor denied a submission from $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionUsed(String agent, String entry) {
+    return 'A submission from $agent was saved to $entry';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionRewrapped(String actor, String agent) {
+    return '$actor re-encrypted a submission from $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionRewrapSourceServed(
+    String actor,
+    String agent,
+  ) {
+    return 'A submission from $agent was served to $actor for re-encryption';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionRestored(String actor, String agent) {
+    return '$actor restored a submission from $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionPurged(String agent) {
+    return 'A submission from $agent was permanently deleted';
+  }
+
+  @override
+  String get auditObjectUnnamed => '(unnamed)';
+
+  @override
+  String auditObjectWholeVault(String name) {
+    return 'the whole vault $name';
+  }
+
+  @override
+  String get commonInformation => 'Information';
+
+  @override
+  String get auditDetailIpAddress => 'IP address';
+
+  @override
+  String get auditDetailHost => 'Host';
+
+  @override
+  String get auditDetailLogin => 'Login';
+
+  @override
+  String auditLoginCurrent(String login) {
+    return '$login (current)';
+  }
 }

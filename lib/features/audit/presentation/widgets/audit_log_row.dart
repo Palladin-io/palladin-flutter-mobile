@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../core/widgets/sheet_surface.dart';
 import '../../../api_keys/presentation/widgets/api_key_format.dart';
@@ -90,7 +91,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
             children: [
               if (sentence != null)
                 Text.rich(
-                  _sentenceText(sentence, brightness, actor),
+                  _sentenceText(sentence, brightness),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 )
@@ -117,8 +118,8 @@ class _AuditLogRowState extends State<AuditLogRow> {
                           padding: const EdgeInsets.only(
                             top: AppSpacing.innerGap,
                           ),
-                          child: _ReasonPanel(
-                            label: _reasonLabel(l10n, entry),
+                          child: _ReasonZone(
+                            heading: _reasonLabel(l10n, entry),
                             reason: reason,
                           ),
                         )
@@ -177,11 +178,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
         ],
         AuditActorType.unknown => const <_AuditChip>[],
       },
-      if (agentLabel?.isNotEmpty == true &&
-          entry.actorType != AuditActorType.agent)
-        _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
-      if (memberName?.isNotEmpty == true && memberName != actor)
-        _AuditChip(memberName!, user, icon: _userIcon),
       if (entry.entryLabel?.isNotEmpty == true)
         _AuditChip(
           entry.entryLabel!,
@@ -194,6 +190,11 @@ class _AuditLogRowState extends State<AuditLogRow> {
           muted,
           icon: Icons.alternate_email,
         ),
+      if (agentLabel?.isNotEmpty == true &&
+          entry.actorType != AuditActorType.agent)
+        _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
+      if (memberName?.isNotEmpty == true && memberName != actor)
+        _AuditChip(memberName!, user, icon: _userIcon),
       if (entry.resolvedVaultName?.isNotEmpty == true)
         _AuditChip(
           entry.resolvedVaultName!,
@@ -452,8 +453,8 @@ class _AuditLogRowState extends State<AuditLogRow> {
               ? null
               : then(() => _openEntry(entry.vaultId!, entry.entryId!)),
         ),
-      if (entry.entryCurrentLogin != null)
-        _DetailField(l10n.auditDetailCurrentLogin, entry.entryCurrentLogin!),
+      if (entry.entryCurrentLogin case final login? when login.isNotEmpty)
+        _DetailField(l10n.auditDetailLogin, l10n.auditLoginCurrent(login)),
       if (entry.resolvedVaultName?.isNotEmpty == true)
         _DetailField(
           l10n.auditDetailVault,
@@ -480,6 +481,10 @@ class _AuditLogRowState extends State<AuditLogRow> {
           l10n.auditDetailSharing,
           auditMetadataValue('shareId', shareId),
         ),
+      if (entry.metadata['ipAddress'] case final ip? when ip.isNotEmpty)
+        _DetailField(l10n.auditDetailIpAddress, ip),
+      if (entry.metadata['hostname'] case final host? when host.isNotEmpty)
+        _DetailField(l10n.auditDetailHost, host),
       _DetailField(
         l10n.auditDetailWhen,
         auditTimestamp(
@@ -511,25 +516,14 @@ class _AuditLogRowState extends State<AuditLogRow> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (sentence != null)
-                  Text.rich(_sentenceText(sentence, brightness, actor))
+                  Text.rich(_sentenceText(sentence, brightness))
                 else
                   Text('$title · $actor'),
                 if (reason != null && reason.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.section),
-                  _DetailCard(
-                    rows: [
-                      [
-                        EntryFieldRow(
-                          icon: Icons.chat_bubble_outline,
-                          value: reason,
-                          isMasked: false,
-                          revealed: true,
-                          onToggleReveal: null,
-                          onCopy: null,
-                          multiline: true,
-                        ).labeled(_reasonLabel(l10n, entry)),
-                      ],
-                    ],
+                  _ReasonZone(
+                    heading: _reasonLabel(l10n, entry),
+                    reason: reason,
                   ),
                 ],
                 const SizedBox(height: AppSpacing.section),
@@ -571,12 +565,8 @@ class _AuditLogRowState extends State<AuditLogRow> {
       : l10n.auditReasonRequest;
 
   /// Builds the composed sentence as a [TextSpan], emphasising the marked
-  /// name runs (actor / object) in bold — matching the web panel.
-  TextSpan _sentenceText(
-    List<AuditSentenceSpan> spans,
-    Brightness brightness,
-    String actor,
-  ) {
+  /// name runs in bold — matching the web panel.
+  TextSpan _sentenceText(List<AuditSentenceSpan> spans, Brightness brightness) {
     return TextSpan(
       style: TextStyle(
         color: AppColors.onSurfaceMuted(brightness),
@@ -590,12 +580,8 @@ class _AuditLogRowState extends State<AuditLogRow> {
             text: span.text,
             style: span.bold
                 ? TextStyle(
-                    fontWeight: span.text == actor
-                        ? FontWeight.w400
-                        : FontWeight.w600,
-                    color: span.text == actor
-                        ? AppColors.onSurfaceMuted(brightness)
-                        : AppColors.onSurface(brightness),
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onSurface(brightness),
                   )
                 : null,
           ),
@@ -626,44 +612,28 @@ class _AuditChip {
   }
 }
 
-class _ReasonPanel extends StatelessWidget {
-  const _ReasonPanel({required this.label, required this.reason});
+/// The agent's reason as an informational zone, shared by the row and the
+/// details sheet.
+class _ReasonZone extends StatelessWidget {
+  const _ReasonZone({required this.heading, required this.reason});
 
-  final String label;
+  final String heading;
   final String reason;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.inputFill(brightness),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.cardBorder(brightness)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: AppColors.onSurfaceSubtle(brightness),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            reason,
-            style: TextStyle(
-              color: AppColors.onSurface(brightness),
-              fontSize: 13,
-              height: 1.45,
-            ),
-          ),
-        ],
+    return ActionZone(
+      title: AppLocalizations.of(context)!.commonInformation,
+      heading: heading,
+      semanticColor: AppColors.vaultBlue,
+      child: Text(
+        reason,
+        style: TextStyle(
+          color: AppColors.onSurface(brightness),
+          fontSize: 13,
+          height: 1.45,
+        ),
       ),
     );
   }

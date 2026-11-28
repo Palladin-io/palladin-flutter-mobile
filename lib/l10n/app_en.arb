@@ -23,88 +23,6 @@
   "auditEventEntryShareRevoked": "Sharing link revoked",
   "auditEventEntryShareEnded": "Legacy sharing link ended",
   "auditEventEntryShareSourceAccessRemoved": "Sharing source access removed",
-  "auditSentenceEntryShareCreated": "{actor} created a sharing link for {entry}",
-  "@auditSentenceEntryShareCreated": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareDelivered": "{actor} received the encrypted package for {entry}",
-  "@auditSentenceEntryShareDelivered": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareConfirmed": "{actor} confirmed display of {entry} in their app — not proof of reading",
-  "@auditSentenceEntryShareConfirmed": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareProtectionChanged": "{actor} changed sharing protection for {entry}",
-  "@auditSentenceEntryShareProtectionChanged": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareExpired": "The sharing link for {entry} expired",
-  "@auditSentenceEntryShareExpired": {
-    "placeholders": {
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareRevoked": "{actor} revoked the sharing link for {entry}",
-  "@auditSentenceEntryShareRevoked": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareEnded": "A legacy sharing link for {entry} was ended (actor: {actor})",
-  "@auditSentenceEntryShareEnded": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareSourceAccessRemoved": "The sharing link for {entry} lost access to its source",
-  "@auditSentenceEntryShareSourceAccessRemoved": {
-    "placeholders": {
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
   "sharingAccountPending": "A shared entry is waiting. Finish signing in or setting up your account to return to it.",
   "sharingCancelReception": "Cancel reception",
   "sharingCancelAccountNotice": "Discard this reception from memory? You may need a new link to receive it again. This does not revoke the sender’s link or cancel your account setup.",
@@ -3102,173 +3020,6 @@
   "auditGroupOrgAccount": "Org & account",
   "auditLegendTitle": "Event legend",
   "auditLegendSubtitle": "What the colours on each log entry mean.",
-  "auditSentenceCreated": "{object} created by {actor}",
-  "@auditSentenceCreated": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceUpdated": "{object} updated by {actor}",
-  "@auditSentenceUpdated": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceDeleted": "{object} deleted by {actor}",
-  "@auditSentenceDeleted": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceExported": "{object} exported by {actor}",
-  "@auditSentenceExported": {
-    "description": "Audit sentence — vault exported",
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceActivated": "{object} activated by {actor}",
-  "@auditSentenceActivated": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceRevoked": "{object} revoked by {actor}",
-  "@auditSentenceRevoked": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceBlocked": "{object} blocked by {actor}",
-  "@auditSentenceBlocked": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceReactivated": "{object} reactivated by {actor}",
-  "@auditSentenceReactivated": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "object": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceUserSignedUp": "{actor} signed up",
-  "@auditSentenceUserSignedUp": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceAccountSetupCompleted": "{actor} completed account setup",
-  "@auditSentenceAccountSetupCompleted": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceAccountRecoveryCompleted": "{actor} completed account recovery",
-  "@auditSentenceAccountRecoveryCompleted": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceLoginFailed": "Failed login attempt",
-  "auditSentenceAgentEnrolled": "{agent} enrolled in the system",
-  "@auditSentenceAgentEnrolled": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditObjectVaultNamed": "vault {name}",
-  "@auditObjectVaultNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "auditObjectEntryNamed": "entry {name}",
-  "@auditObjectEntryNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "auditObjectOrgNamed": "organization {name}",
-  "@auditObjectOrgNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "auditObjectApiKeyNamed": "API key {name}",
-  "@auditObjectApiKeyNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "auditObjectAgentNamed": "agent {name}",
-  "@auditObjectAgentNamed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "auditObjectVault": "a vault",
-  "auditObjectEntry": "an entry",
-  "auditObjectOrg": "the organization",
-  "auditObjectApiKey": "an API key",
-  "auditObjectAgent": "an agent",
   "dashboardGoodMorning": "Good morning",
   "@dashboardGoodMorning": {
     "description": "Greeting on the dashboard"
@@ -4598,42 +4349,6 @@
   "entrySignInMethodsLabel": "Sign-in methods",
   "entrySignInMethodAdd": "Add sign-in method",
   "entrySignInMethodVisibility": "Visible to agents",
-  "auditSentenceGrantApproved": "{resource} → {agent} by {actor}",
-  "@auditSentenceGrantApproved": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "agent": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceGrantExpired": "{resource} → {agent}",
-  "@auditSentenceGrantExpired": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceAccessed": "{resource} by {actor}",
-  "@auditSentenceAccessed": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
   "teamJoinedLabel": "Joined",
   "teamSentLabel": "Sent",
   "teamExpiresLabel": "Expires",
@@ -4667,225 +4382,6 @@
   "auditEventAgentSubmissionRewrapSourceServed": "Submission source served",
   "auditEventAgentSubmissionRestored": "Submission restored",
   "auditEventAgentSubmissionPurged": "Submission purged",
-  "auditSentenceGrantRequested": "{agent} requested {resource}",
-  "@auditSentenceGrantRequested": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      },
-      "resource": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceGrantDenied": "{resource} → {agent}, denied by {actor}",
-  "@auditSentenceGrantDenied": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "agent": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceGrantRevoked": "{resource} → {agent}, revoked by {actor}",
-  "@auditSentenceGrantRevoked": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "agent": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceGrantConsumed": "{resource} → {agent}, used up",
-  "@auditSentenceGrantConsumed": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceGrantSuperseded": "{resource} → {agent}, replaced by a newer grant",
-  "@auditSentenceGrantSuperseded": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceAccessDenied": "{resource} denied to {actor}",
-  "@auditSentenceAccessDenied": {
-    "placeholders": {
-      "resource": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceInvitationSent": "Invitation sent by {actor}",
-  "@auditSentenceInvitationSent": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceInvitationResent": "Invitation resent by {actor}",
-  "@auditSentenceInvitationResent": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceInvitationCancelled": "Invitation cancelled by {actor}",
-  "@auditSentenceInvitationCancelled": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceInvitationRoleChanged": "Invitation role changed by {actor}",
-  "@auditSentenceInvitationRoleChanged": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceMemberJoined": "{member} joined the organization",
-  "@auditSentenceMemberJoined": {
-    "placeholders": {
-      "member": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceMemberRemoved": "{member} removed by {actor}",
-  "@auditSentenceMemberRemoved": {
-    "placeholders": {
-      "member": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceMemberRoleChanged": "{member}: role changed by {actor}",
-  "@auditSentenceMemberRoleChanged": {
-    "placeholders": {
-      "member": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceAuditExportRequested": "Audit log export requested by {actor}",
-  "@auditSentenceAuditExportRequested": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionSubmitted": "Submission from {agent}",
-  "@auditSentenceSubmissionSubmitted": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionApproved": "Submission from {agent} approved by {actor}",
-  "@auditSentenceSubmissionApproved": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionDenied": "Submission from {agent} denied by {actor}",
-  "@auditSentenceSubmissionDenied": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionUsed": "Submission from {agent} used",
-  "@auditSentenceSubmissionUsed": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionRewrapped": "Submission from {agent} re-encrypted by {actor}",
-  "@auditSentenceSubmissionRewrapped": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionRewrapSourceServed": "Submission from {agent}: source served for re-encryption",
-  "@auditSentenceSubmissionRewrapSourceServed": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionRestored": "Submission from {agent} restored by {actor}",
-  "@auditSentenceSubmissionRestored": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      },
-      "actor": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceSubmissionPurged": "Submission from {agent} purged",
-  "@auditSentenceSubmissionPurged": {
-    "placeholders": {
-      "agent": {
-        "type": "String"
-      }
-    }
-  },
-  "auditObjectMember": "A member",
   "auditExportEntryCount": "{count, plural, =1{1 entry} other{{count} entries}}",
   "@auditExportEntryCount": {
     "placeholders": {
@@ -4899,5 +4395,579 @@
   "auditDetailMember": "Member",
   "auditDetailRole": "Role",
   "auditDetailApiKey": "API key",
-  "auditDetailExport": "Export"
+  "auditDetailExport": "Export",
+  "auditSentenceEntryShareCreated": "{actor} created a sharing link for {entry}",
+  "@auditSentenceEntryShareCreated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryShareDelivered": "{actor} received the encrypted package for {entry}",
+  "@auditSentenceEntryShareDelivered": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryShareConfirmed": "{actor} confirmed display of {entry} in their app — not proof of reading",
+  "@auditSentenceEntryShareConfirmed": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryShareProtectionChanged": "{actor} changed sharing protection for {entry}",
+  "@auditSentenceEntryShareProtectionChanged": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryShareExpired": "The sharing link for {entry} expired",
+  "@auditSentenceEntryShareExpired": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryShareRevoked": "{actor} revoked the sharing link for {entry}",
+  "@auditSentenceEntryShareRevoked": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryShareEnded": "A legacy sharing link for {entry} was ended (actor: {actor})",
+  "@auditSentenceEntryShareEnded": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryShareSourceAccessRemoved": "The sharing link for {entry} lost access to its source",
+  "@auditSentenceEntryShareSourceAccessRemoved": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceCredentialAccessed": "{agent} used {entry}",
+  "@auditSentenceCredentialAccessed": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceCredentialAccessDenied": "{agent} was denied access to {entry}",
+  "@auditSentenceCredentialAccessDenied": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantRequested": "{agent} requested access to {entry}",
+  "@auditSentenceGrantRequested": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantCreated": "{agent} was granted access to {entry}",
+  "@auditSentenceGrantCreated": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantApproved": "{agent} request for {entry} approved",
+  "@auditSentenceGrantApproved": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantDenied": "{agent} request for {entry} denied",
+  "@auditSentenceGrantDenied": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantRevoked": "{agent} access to {entry} revoked",
+  "@auditSentenceGrantRevoked": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantConsumed": "{agent} grant for {entry} consumed",
+  "@auditSentenceGrantConsumed": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantExpired": "{agent} access to {entry} expired",
+  "@auditSentenceGrantExpired": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceGrantSuperseded": "{agent} access to {entry} replaced by full vault access",
+  "@auditSentenceGrantSuperseded": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentEnrolled": "{agent} enrolled in the system",
+  "@auditSentenceAgentEnrolled": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentBlocked": "{actor} blocked agent {agent}",
+  "@auditSentenceAgentBlocked": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentReactivated": "{actor} reactivated agent {agent}",
+  "@auditSentenceAgentReactivated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentDeleted": "{actor} deleted agent {agent}",
+  "@auditSentenceAgentDeleted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceVaultCreated": "{actor} created vault {object}",
+  "@auditSentenceVaultCreated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceVaultUpdated": "{actor} updated vault {object}",
+  "@auditSentenceVaultUpdated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceVaultDeleted": "{actor} deleted vault {object}",
+  "@auditSentenceVaultDeleted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryCreated": "{actor} created entry {object}",
+  "@auditSentenceEntryCreated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryUpdated": "{actor} updated entry {object}",
+  "@auditSentenceEntryUpdated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceEntryDeleted": "{actor} deleted entry {object}",
+  "@auditSentenceEntryDeleted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceApikeyCreated": "{actor} created API key {object}",
+  "@auditSentenceApikeyCreated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceApikeyActivated": "{actor} activated API key {object}",
+  "@auditSentenceApikeyActivated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceApikeyRevoked": "{actor} revoked API key {object}",
+  "@auditSentenceApikeyRevoked": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceApikeyDeleted": "{actor} deleted API key {object}",
+  "@auditSentenceApikeyDeleted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgCreated": "{actor} created organization {object}",
+  "@auditSentenceOrgCreated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgUpdated": "{actor} updated organization {object}",
+  "@auditSentenceOrgUpdated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgMemberInvited": "{actor} sent an organization invitation",
+  "@auditSentenceOrgMemberInvited": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgInvitationResent": "{actor} resent an organization invitation",
+  "@auditSentenceOrgInvitationResent": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgInvitationCancelled": "{actor} cancelled an organization invitation",
+  "@auditSentenceOrgInvitationCancelled": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgInvitationRoleChanged": "{actor} changed an organization invitation role",
+  "@auditSentenceOrgInvitationRoleChanged": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceUserSignedUp": "{actor} signed up",
+  "@auditSentenceUserSignedUp": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAccountSetupCompleted": "{actor} completed account setup",
+  "@auditSentenceAccountSetupCompleted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAccountRecoveryCompleted": "{actor} completed account recovery",
+  "@auditSentenceAccountRecoveryCompleted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceLoginFailed": "Failed login attempt",
+  "auditSentenceVaultExported": "{actor} exported vault {object}",
+  "@auditSentenceVaultExported": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "object": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgMemberJoined": "{member} joined the organization",
+  "@auditSentenceOrgMemberJoined": {
+    "placeholders": {
+      "member": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgMemberRemoved": "{actor} removed {member} from the organization",
+  "@auditSentenceOrgMemberRemoved": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "member": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceOrgMemberRoleChanged": "{actor} changed the roles of {member}",
+  "@auditSentenceOrgMemberRoleChanged": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "member": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAuditExportRequested": "{actor} exported the audit log",
+  "@auditSentenceAuditExportRequested": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionSubmitted": "{agent} submitted a secret for approval",
+  "@auditSentenceAgentSubmissionSubmitted": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionApproved": "{actor} approved a submission from {agent}",
+  "@auditSentenceAgentSubmissionApproved": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionDenied": "{actor} denied a submission from {agent}",
+  "@auditSentenceAgentSubmissionDenied": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionUsed": "A submission from {agent} was saved to {entry}",
+  "@auditSentenceAgentSubmissionUsed": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionRewrapped": "{actor} re-encrypted a submission from {agent}",
+  "@auditSentenceAgentSubmissionRewrapped": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionRewrapSourceServed": "A submission from {agent} was served to {actor} for re-encryption",
+  "@auditSentenceAgentSubmissionRewrapSourceServed": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionRestored": "{actor} restored a submission from {agent}",
+  "@auditSentenceAgentSubmissionRestored": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceAgentSubmissionPurged": "A submission from {agent} was permanently deleted",
+  "@auditSentenceAgentSubmissionPurged": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "auditObjectUnnamed": "(unnamed)",
+  "auditObjectWholeVault": "the whole vault {name}",
+  "@auditObjectWholeVault": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonInformation": "Information",
+  "auditDetailIpAddress": "IP address",
+  "auditDetailHost": "Host",
+  "auditDetailLogin": "Login",
+  "auditLoginCurrent": "{login} (current)",
+  "@auditLoginCurrent": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  }
 }

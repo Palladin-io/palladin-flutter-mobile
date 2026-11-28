@@ -90,46 +90,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Utracono dostęp do źródła udostępnienia';
 
   @override
-  String auditSentenceEntryShareCreated(String actor, String entry) {
-    return '$actor utworzył(a) link udostępnienia: $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareDelivered(String actor, String entry) {
-    return '$actor odebrał zaszyfrowaną paczkę: $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareConfirmed(String actor, String entry) {
-    return '$actor potwierdził wyświetlenie w aplikacji: $entry — nie jest to dowód przeczytania';
-  }
-
-  @override
-  String auditSentenceEntryShareProtectionChanged(String actor, String entry) {
-    return '$actor zmienił(a) ochronę udostępnienia: $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareExpired(String entry) {
-    return 'Link udostępnienia wygasł: $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareRevoked(String actor, String entry) {
-    return '$actor odwołał(a) link udostępnienia: $entry';
-  }
-
-  @override
-  String auditSentenceEntryShareEnded(String actor, String entry) {
-    return 'Zakończono starszy link udostępnienia wpisu $entry (uczestnik: $actor)';
-  }
-
-  @override
-  String auditSentenceEntryShareSourceAccessRemoved(String entry) {
-    return 'Link udostępnienia utracił dostęp do źródła: $entry';
-  }
-
-  @override
   String get sharingAccountPending =>
       'Udostępniony wpis czeka. Dokończ logowanie lub konfigurację konta, aby do niego wrócić.';
 
@@ -3377,109 +3337,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Co oznaczają kolory przy każdym wpisie dziennika.';
 
   @override
-  String auditSentenceCreated(String actor, String object) {
-    return '$object — utworzone przez $actor';
-  }
-
-  @override
-  String auditSentenceUpdated(String actor, String object) {
-    return '$object — zmienione przez $actor';
-  }
-
-  @override
-  String auditSentenceDeleted(String actor, String object) {
-    return '$object — usunięte przez $actor';
-  }
-
-  @override
-  String auditSentenceExported(String actor, String object) {
-    return '$object — wyeksportowane przez $actor';
-  }
-
-  @override
-  String auditSentenceActivated(String actor, String object) {
-    return '$object — aktywowane przez $actor';
-  }
-
-  @override
-  String auditSentenceRevoked(String actor, String object) {
-    return '$object — cofnięte przez $actor';
-  }
-
-  @override
-  String auditSentenceBlocked(String actor, String object) {
-    return '$object — zablokowane przez $actor';
-  }
-
-  @override
-  String auditSentenceReactivated(String actor, String object) {
-    return '$object — reaktywowane przez $actor';
-  }
-
-  @override
-  String auditSentenceUserSignedUp(String actor) {
-    return '$actor: rejestracja w systemie';
-  }
-
-  @override
-  String auditSentenceAccountSetupCompleted(String actor) {
-    return '$actor: ukończono konfigurację konta';
-  }
-
-  @override
-  String auditSentenceAccountRecoveryCompleted(String actor) {
-    return '$actor: ukończono odzyskiwanie konta';
-  }
-
-  @override
-  String get auditSentenceLoginFailed => 'Nieudana próba logowania';
-
-  @override
-  String auditSentenceAgentEnrolled(String agent) {
-    return '$agent: rejestracja w systemie';
-  }
-
-  @override
-  String auditObjectVaultNamed(String name) {
-    return 'sejf $name';
-  }
-
-  @override
-  String auditObjectEntryNamed(String name) {
-    return 'wpis $name';
-  }
-
-  @override
-  String auditObjectOrgNamed(String name) {
-    return 'organizację $name';
-  }
-
-  @override
-  String auditObjectApiKeyNamed(String name) {
-    return 'klucz API $name';
-  }
-
-  @override
-  String auditObjectAgentNamed(String name) {
-    return 'agenta $name';
-  }
-
-  @override
-  String get auditObjectVault => 'sejf';
-
-  @override
-  String get auditObjectEntry => 'wpis';
-
-  @override
-  String get auditObjectOrg => 'organizację';
-
-  @override
-  String get auditObjectApiKey => 'klucz API';
-
-  @override
-  String get auditObjectAgent => 'agenta';
-
-  @override
   String get dashboardGoodMorning => 'Dzień dobry';
 
   @override
@@ -5284,25 +5141,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entrySignInMethodVisibility => 'Widoczna dla agentów';
 
   @override
-  String auditSentenceGrantApproved(
-    String resource,
-    String agent,
-    String actor,
-  ) {
-    return '$resource → $agent, przez $actor';
-  }
-
-  @override
-  String auditSentenceGrantExpired(String resource, String agent) {
-    return '$resource → $agent';
-  }
-
-  @override
-  String auditSentenceAccessed(String resource, String actor) {
-    return '$resource, przez $actor';
-  }
-
-  @override
   String get teamJoinedLabel => 'Dołączono';
 
   @override
@@ -5404,123 +5242,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get auditEventAgentSubmissionPurged => 'Zgłoszenie usunięte trwale';
 
   @override
-  String auditSentenceGrantRequested(String agent, String resource) {
-    return '$agent prosi o $resource';
-  }
-
-  @override
-  String auditSentenceGrantDenied(String resource, String agent, String actor) {
-    return '$resource → $agent, odmowa: $actor';
-  }
-
-  @override
-  String auditSentenceGrantRevoked(
-    String resource,
-    String agent,
-    String actor,
-  ) {
-    return '$resource → $agent, odebrane przez $actor';
-  }
-
-  @override
-  String auditSentenceGrantConsumed(String resource, String agent) {
-    return '$resource → $agent, wykorzystane';
-  }
-
-  @override
-  String auditSentenceGrantSuperseded(String resource, String agent) {
-    return '$resource → $agent, zastąpione nowszym';
-  }
-
-  @override
-  String auditSentenceAccessDenied(String resource, String actor) {
-    return '$resource, odmowa dla $actor';
-  }
-
-  @override
-  String auditSentenceInvitationSent(String actor) {
-    return 'Zaproszenie wysłane przez $actor';
-  }
-
-  @override
-  String auditSentenceInvitationResent(String actor) {
-    return 'Zaproszenie ponowione przez $actor';
-  }
-
-  @override
-  String auditSentenceInvitationCancelled(String actor) {
-    return 'Zaproszenie anulowane przez $actor';
-  }
-
-  @override
-  String auditSentenceInvitationRoleChanged(String actor) {
-    return 'Rola w zaproszeniu zmieniona przez $actor';
-  }
-
-  @override
-  String auditSentenceMemberJoined(String member) {
-    return '$member dołącza do organizacji';
-  }
-
-  @override
-  String auditSentenceMemberRemoved(String member, String actor) {
-    return '$member: usunięcie z organizacji przez $actor';
-  }
-
-  @override
-  String auditSentenceMemberRoleChanged(String member, String actor) {
-    return '$member: rola zmieniona przez $actor';
-  }
-
-  @override
-  String auditSentenceAuditExportRequested(String actor) {
-    return 'Eksport dziennika zlecony przez $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionSubmitted(String agent) {
-    return 'Zgłoszenie agenta $agent';
-  }
-
-  @override
-  String auditSentenceSubmissionApproved(String agent, String actor) {
-    return 'Zgłoszenie agenta $agent zatwierdzone przez $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionDenied(String agent, String actor) {
-    return 'Zgłoszenie agenta $agent odrzucone przez $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionUsed(String agent) {
-    return 'Zgłoszenie agenta $agent użyte';
-  }
-
-  @override
-  String auditSentenceSubmissionRewrapped(String agent, String actor) {
-    return 'Zgłoszenie agenta $agent przeszyfrowane przez $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionRewrapSourceServed(String agent) {
-    return 'Zgłoszenie agenta $agent: źródło przekazane do przeszyfrowania';
-  }
-
-  @override
-  String auditSentenceSubmissionRestored(String agent, String actor) {
-    return 'Zgłoszenie agenta $agent przywrócone przez $actor';
-  }
-
-  @override
-  String auditSentenceSubmissionPurged(String agent) {
-    return 'Zgłoszenie agenta $agent usunięte trwale';
-  }
-
-  @override
-  String get auditObjectMember => 'Członek';
-
-  @override
   String auditExportEntryCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5550,4 +5271,305 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get auditDetailExport => 'Eksport';
+
+  @override
+  String auditSentenceEntryShareCreated(String actor, String entry) {
+    return '$actor utworzył(a) link udostępnienia wpisu $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareDelivered(String actor, String entry) {
+    return '$actor odebrał zaszyfrowaną paczkę wpisu $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareConfirmed(String actor, String entry) {
+    return '$actor potwierdził wyświetlenie wpisu $entry w aplikacji — nie jest to dowód przeczytania';
+  }
+
+  @override
+  String auditSentenceEntryShareProtectionChanged(String actor, String entry) {
+    return '$actor zmienił(a) ochronę udostępnienia wpisu $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareExpired(String entry) {
+    return 'Link udostępnienia wpisu $entry wygasł';
+  }
+
+  @override
+  String auditSentenceEntryShareRevoked(String actor, String entry) {
+    return '$actor odwołał(a) link udostępnienia wpisu $entry';
+  }
+
+  @override
+  String auditSentenceEntryShareEnded(String actor, String entry) {
+    return 'Zakończono starszy link udostępnienia wpisu $entry (uczestnik: $actor)';
+  }
+
+  @override
+  String auditSentenceEntryShareSourceAccessRemoved(String entry) {
+    return 'Link udostępnienia wpisu $entry utracił dostęp do źródła';
+  }
+
+  @override
+  String auditSentenceCredentialAccessed(String agent, String entry) {
+    return '$agent użył $entry';
+  }
+
+  @override
+  String auditSentenceCredentialAccessDenied(String agent, String entry) {
+    return '$agent otrzymał odmowę dostępu do $entry';
+  }
+
+  @override
+  String auditSentenceGrantRequested(String agent, String entry) {
+    return '$agent poprosił o dostęp do $entry';
+  }
+
+  @override
+  String auditSentenceGrantCreated(String agent, String entry) {
+    return '$agent otrzymał dostęp do $entry';
+  }
+
+  @override
+  String auditSentenceGrantApproved(String agent, String entry) {
+    return 'Prośba $agent o $entry zatwierdzona';
+  }
+
+  @override
+  String auditSentenceGrantDenied(String agent, String entry) {
+    return 'Prośba $agent o $entry odrzucona';
+  }
+
+  @override
+  String auditSentenceGrantRevoked(String agent, String entry) {
+    return 'Dostęp $agent do $entry odebrany';
+  }
+
+  @override
+  String auditSentenceGrantConsumed(String agent, String entry) {
+    return 'Dostęp $agent do $entry wykorzystany';
+  }
+
+  @override
+  String auditSentenceGrantExpired(String agent, String entry) {
+    return 'Dostęp $agent do $entry wygasł';
+  }
+
+  @override
+  String auditSentenceGrantSuperseded(String agent, String entry) {
+    return 'Dostęp $agent do $entry zastąpiony dostępem do całego sejfu';
+  }
+
+  @override
+  String auditSentenceAgentEnrolled(String agent) {
+    return '$agent zarejestrowany w systemie';
+  }
+
+  @override
+  String auditSentenceAgentBlocked(String actor, String agent) {
+    return '$actor zablokował agenta $agent';
+  }
+
+  @override
+  String auditSentenceAgentReactivated(String actor, String agent) {
+    return '$actor przywrócił agenta $agent';
+  }
+
+  @override
+  String auditSentenceAgentDeleted(String actor, String agent) {
+    return '$actor usunął agenta $agent';
+  }
+
+  @override
+  String auditSentenceVaultCreated(String actor, String object) {
+    return '$actor utworzył sejf $object';
+  }
+
+  @override
+  String auditSentenceVaultUpdated(String actor, String object) {
+    return '$actor zaktualizował sejf $object';
+  }
+
+  @override
+  String auditSentenceVaultDeleted(String actor, String object) {
+    return '$actor usunął sejf $object';
+  }
+
+  @override
+  String auditSentenceEntryCreated(String actor, String object) {
+    return '$actor utworzył wpis $object';
+  }
+
+  @override
+  String auditSentenceEntryUpdated(String actor, String object) {
+    return '$actor zaktualizował wpis $object';
+  }
+
+  @override
+  String auditSentenceEntryDeleted(String actor, String object) {
+    return '$actor usunął wpis $object';
+  }
+
+  @override
+  String auditSentenceApikeyCreated(String actor, String object) {
+    return '$actor utworzył klucz API $object';
+  }
+
+  @override
+  String auditSentenceApikeyActivated(String actor, String object) {
+    return '$actor aktywował klucz API $object';
+  }
+
+  @override
+  String auditSentenceApikeyRevoked(String actor, String object) {
+    return '$actor odwołał klucz API $object';
+  }
+
+  @override
+  String auditSentenceApikeyDeleted(String actor, String object) {
+    return '$actor usunął klucz API $object';
+  }
+
+  @override
+  String auditSentenceOrgCreated(String actor, String object) {
+    return '$actor utworzył organizację $object';
+  }
+
+  @override
+  String auditSentenceOrgUpdated(String actor, String object) {
+    return '$actor zaktualizował organizację $object';
+  }
+
+  @override
+  String auditSentenceOrgMemberInvited(String actor) {
+    return '$actor wysłał zaproszenie do organizacji';
+  }
+
+  @override
+  String auditSentenceOrgInvitationResent(String actor) {
+    return '$actor wysłał ponownie zaproszenie do organizacji';
+  }
+
+  @override
+  String auditSentenceOrgInvitationCancelled(String actor) {
+    return '$actor anulował zaproszenie do organizacji';
+  }
+
+  @override
+  String auditSentenceOrgInvitationRoleChanged(String actor) {
+    return '$actor zmienił rolę zaproszenia do organizacji';
+  }
+
+  @override
+  String auditSentenceUserSignedUp(String actor) {
+    return '$actor zarejestrował się';
+  }
+
+  @override
+  String auditSentenceAccountSetupCompleted(String actor) {
+    return '$actor ukończył konfigurację konta';
+  }
+
+  @override
+  String auditSentenceAccountRecoveryCompleted(String actor) {
+    return '$actor ukończył odzyskiwanie konta';
+  }
+
+  @override
+  String get auditSentenceLoginFailed => 'Nieudana próba logowania';
+
+  @override
+  String auditSentenceVaultExported(String actor, String object) {
+    return '$actor wyeksportował sejf $object';
+  }
+
+  @override
+  String auditSentenceOrgMemberJoined(String member) {
+    return '$member dołączył do organizacji';
+  }
+
+  @override
+  String auditSentenceOrgMemberRemoved(String actor, String member) {
+    return '$actor usunął $member z organizacji';
+  }
+
+  @override
+  String auditSentenceOrgMemberRoleChanged(String actor, String member) {
+    return '$actor zmienił role członka $member';
+  }
+
+  @override
+  String auditSentenceAuditExportRequested(String actor) {
+    return '$actor wyeksportował dziennik audytu';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionSubmitted(String agent) {
+    return '$agent przesłał sekret do zatwierdzenia';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionApproved(String actor, String agent) {
+    return '$actor zatwierdził zgłoszenie agenta $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionDenied(String actor, String agent) {
+    return '$actor odrzucił zgłoszenie agenta $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionUsed(String agent, String entry) {
+    return 'Zgłoszenie agenta $agent zapisano we wpisie $entry';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionRewrapped(String actor, String agent) {
+    return '$actor ponownie zaszyfrował zgłoszenie agenta $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionRewrapSourceServed(
+    String actor,
+    String agent,
+  ) {
+    return 'Zgłoszenie agenta $agent wydano $actor do ponownego szyfrowania';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionRestored(String actor, String agent) {
+    return '$actor przywrócił zgłoszenie agenta $agent';
+  }
+
+  @override
+  String auditSentenceAgentSubmissionPurged(String agent) {
+    return 'Zgłoszenie agenta $agent zostało trwale usunięte';
+  }
+
+  @override
+  String get auditObjectUnnamed => '(bez nazwy)';
+
+  @override
+  String auditObjectWholeVault(String name) {
+    return 'cały sejf $name';
+  }
+
+  @override
+  String get commonInformation => 'Informacja';
+
+  @override
+  String get auditDetailIpAddress => 'Adres IP';
+
+  @override
+  String get auditDetailHost => 'Host';
+
+  @override
+  String get auditDetailLogin => 'Login';
+
+  @override
+  String auditLoginCurrent(String login) {
+    return '$login (bieżący)';
+  }
 }

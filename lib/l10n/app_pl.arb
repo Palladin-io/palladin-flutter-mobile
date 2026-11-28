@@ -23,88 +23,6 @@
   "auditEventEntryShareRevoked": "Odwołano link udostępnienia",
   "auditEventEntryShareEnded": "Zakończono starszy link udostępnienia",
   "auditEventEntryShareSourceAccessRemoved": "Utracono dostęp do źródła udostępnienia",
-  "auditSentenceEntryShareCreated": "{actor} utworzył(a) link udostępnienia: {entry}",
-  "@auditSentenceEntryShareCreated": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareDelivered": "{actor} odebrał zaszyfrowaną paczkę: {entry}",
-  "@auditSentenceEntryShareDelivered": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareConfirmed": "{actor} potwierdził wyświetlenie w aplikacji: {entry} — nie jest to dowód przeczytania",
-  "@auditSentenceEntryShareConfirmed": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareProtectionChanged": "{actor} zmienił(a) ochronę udostępnienia: {entry}",
-  "@auditSentenceEntryShareProtectionChanged": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareExpired": "Link udostępnienia wygasł: {entry}",
-  "@auditSentenceEntryShareExpired": {
-    "placeholders": {
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareRevoked": "{actor} odwołał(a) link udostępnienia: {entry}",
-  "@auditSentenceEntryShareRevoked": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareEnded": "Zakończono starszy link udostępnienia wpisu {entry} (uczestnik: {actor})",
-  "@auditSentenceEntryShareEnded": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareSourceAccessRemoved": "Link udostępnienia utracił dostęp do źródła: {entry}",
-  "@auditSentenceEntryShareSourceAccessRemoved": {
-    "placeholders": {
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
   "sharingAccountPending": "Udostępniony wpis czeka. Dokończ logowanie lub konfigurację konta, aby do niego wrócić.",
   "sharingCancelReception": "Anuluj odbiór",
   "sharingCancelAccountNotice": "Usunąć ten odbiór z pamięci? Ponowny odbiór może wymagać nowego linku. Nie odwoła to linku nadawcy ani nie anuluje konfiguracji konta.",
@@ -1088,29 +1006,6 @@
   "auditGroupOrgAccount": "Organizacja i konto",
   "auditLegendTitle": "Legenda zdarzeń",
   "auditLegendSubtitle": "Co oznaczają kolory przy każdym wpisie dziennika.",
-  "auditSentenceCreated": "{object} — utworzone przez {actor}",
-  "auditSentenceUpdated": "{object} — zmienione przez {actor}",
-  "auditSentenceDeleted": "{object} — usunięte przez {actor}",
-  "auditSentenceExported": "{object} — wyeksportowane przez {actor}",
-  "auditSentenceActivated": "{object} — aktywowane przez {actor}",
-  "auditSentenceRevoked": "{object} — cofnięte przez {actor}",
-  "auditSentenceBlocked": "{object} — zablokowane przez {actor}",
-  "auditSentenceReactivated": "{object} — reaktywowane przez {actor}",
-  "auditSentenceUserSignedUp": "{actor}: rejestracja w systemie",
-  "auditSentenceAccountSetupCompleted": "{actor}: ukończono konfigurację konta",
-  "auditSentenceAccountRecoveryCompleted": "{actor}: ukończono odzyskiwanie konta",
-  "auditSentenceLoginFailed": "Nieudana próba logowania",
-  "auditSentenceAgentEnrolled": "{agent}: rejestracja w systemie",
-  "auditObjectVaultNamed": "sejf {name}",
-  "auditObjectEntryNamed": "wpis {name}",
-  "auditObjectOrgNamed": "organizację {name}",
-  "auditObjectApiKeyNamed": "klucz API {name}",
-  "auditObjectAgentNamed": "agenta {name}",
-  "auditObjectVault": "sejf",
-  "auditObjectEntry": "wpis",
-  "auditObjectOrg": "organizację",
-  "auditObjectApiKey": "klucz API",
-  "auditObjectAgent": "agenta",
   "dashboardGoodMorning": "Dzień dobry",
   "dashboardSearchHint": "Agenci, sejfy, wpisy…",
   "sharingCopyCreateVault": "Utwórz mój osobisty sejf",
@@ -1688,9 +1583,6 @@
   "entrySignInMethodsLabel": "Metody logowania",
   "entrySignInMethodAdd": "Dodaj metodę logowania",
   "entrySignInMethodVisibility": "Widoczna dla agentów",
-  "auditSentenceGrantApproved": "{resource} → {agent}, przez {actor}",
-  "auditSentenceGrantExpired": "{resource} → {agent}",
-  "auditSentenceAccessed": "{resource}, przez {actor}",
   "teamJoinedLabel": "Dołączono",
   "teamSentLabel": "Wysłano",
   "teamExpiresLabel": "Wygasa",
@@ -1724,34 +1616,73 @@
   "auditEventAgentSubmissionRewrapSourceServed": "Źródło zgłoszenia przekazane",
   "auditEventAgentSubmissionRestored": "Zgłoszenie przywrócone",
   "auditEventAgentSubmissionPurged": "Zgłoszenie usunięte trwale",
-  "auditSentenceGrantRequested": "{agent} prosi o {resource}",
-  "auditSentenceGrantDenied": "{resource} → {agent}, odmowa: {actor}",
-  "auditSentenceGrantRevoked": "{resource} → {agent}, odebrane przez {actor}",
-  "auditSentenceGrantConsumed": "{resource} → {agent}, wykorzystane",
-  "auditSentenceGrantSuperseded": "{resource} → {agent}, zastąpione nowszym",
-  "auditSentenceAccessDenied": "{resource}, odmowa dla {actor}",
-  "auditSentenceInvitationSent": "Zaproszenie wysłane przez {actor}",
-  "auditSentenceInvitationResent": "Zaproszenie ponowione przez {actor}",
-  "auditSentenceInvitationCancelled": "Zaproszenie anulowane przez {actor}",
-  "auditSentenceInvitationRoleChanged": "Rola w zaproszeniu zmieniona przez {actor}",
-  "auditSentenceMemberJoined": "{member} dołącza do organizacji",
-  "auditSentenceMemberRemoved": "{member}: usunięcie z organizacji przez {actor}",
-  "auditSentenceMemberRoleChanged": "{member}: rola zmieniona przez {actor}",
-  "auditSentenceAuditExportRequested": "Eksport dziennika zlecony przez {actor}",
-  "auditSentenceSubmissionSubmitted": "Zgłoszenie agenta {agent}",
-  "auditSentenceSubmissionApproved": "Zgłoszenie agenta {agent} zatwierdzone przez {actor}",
-  "auditSentenceSubmissionDenied": "Zgłoszenie agenta {agent} odrzucone przez {actor}",
-  "auditSentenceSubmissionUsed": "Zgłoszenie agenta {agent} użyte",
-  "auditSentenceSubmissionRewrapped": "Zgłoszenie agenta {agent} przeszyfrowane przez {actor}",
-  "auditSentenceSubmissionRewrapSourceServed": "Zgłoszenie agenta {agent}: źródło przekazane do przeszyfrowania",
-  "auditSentenceSubmissionRestored": "Zgłoszenie agenta {agent} przywrócone przez {actor}",
-  "auditSentenceSubmissionPurged": "Zgłoszenie agenta {agent} usunięte trwale",
-  "auditObjectMember": "Członek",
   "auditExportEntryCount": "{count, plural, =1{1 wpis} few{{count} wpisy} many{{count} wpisów} other{{count} wpisu}}",
   "auditExportFiltered": "Eksport z filtrami",
   "auditExportFull": "Pełny eksport",
   "auditDetailMember": "Członek",
   "auditDetailRole": "Rola",
   "auditDetailApiKey": "Klucz API",
-  "auditDetailExport": "Eksport"
+  "auditDetailExport": "Eksport",
+  "auditSentenceEntryShareCreated": "{actor} utworzył(a) link udostępnienia wpisu {entry}",
+  "auditSentenceEntryShareDelivered": "{actor} odebrał zaszyfrowaną paczkę wpisu {entry}",
+  "auditSentenceEntryShareConfirmed": "{actor} potwierdził wyświetlenie wpisu {entry} w aplikacji — nie jest to dowód przeczytania",
+  "auditSentenceEntryShareProtectionChanged": "{actor} zmienił(a) ochronę udostępnienia wpisu {entry}",
+  "auditSentenceEntryShareExpired": "Link udostępnienia wpisu {entry} wygasł",
+  "auditSentenceEntryShareRevoked": "{actor} odwołał(a) link udostępnienia wpisu {entry}",
+  "auditSentenceEntryShareEnded": "Zakończono starszy link udostępnienia wpisu {entry} (uczestnik: {actor})",
+  "auditSentenceEntryShareSourceAccessRemoved": "Link udostępnienia wpisu {entry} utracił dostęp do źródła",
+  "auditSentenceCredentialAccessed": "{agent} użył {entry}",
+  "auditSentenceCredentialAccessDenied": "{agent} otrzymał odmowę dostępu do {entry}",
+  "auditSentenceGrantRequested": "{agent} poprosił o dostęp do {entry}",
+  "auditSentenceGrantCreated": "{agent} otrzymał dostęp do {entry}",
+  "auditSentenceGrantApproved": "Prośba {agent} o {entry} zatwierdzona",
+  "auditSentenceGrantDenied": "Prośba {agent} o {entry} odrzucona",
+  "auditSentenceGrantRevoked": "Dostęp {agent} do {entry} odebrany",
+  "auditSentenceGrantConsumed": "Dostęp {agent} do {entry} wykorzystany",
+  "auditSentenceGrantExpired": "Dostęp {agent} do {entry} wygasł",
+  "auditSentenceGrantSuperseded": "Dostęp {agent} do {entry} zastąpiony dostępem do całego sejfu",
+  "auditSentenceAgentEnrolled": "{agent} zarejestrowany w systemie",
+  "auditSentenceAgentBlocked": "{actor} zablokował agenta {agent}",
+  "auditSentenceAgentReactivated": "{actor} przywrócił agenta {agent}",
+  "auditSentenceAgentDeleted": "{actor} usunął agenta {agent}",
+  "auditSentenceVaultCreated": "{actor} utworzył sejf {object}",
+  "auditSentenceVaultUpdated": "{actor} zaktualizował sejf {object}",
+  "auditSentenceVaultDeleted": "{actor} usunął sejf {object}",
+  "auditSentenceEntryCreated": "{actor} utworzył wpis {object}",
+  "auditSentenceEntryUpdated": "{actor} zaktualizował wpis {object}",
+  "auditSentenceEntryDeleted": "{actor} usunął wpis {object}",
+  "auditSentenceApikeyCreated": "{actor} utworzył klucz API {object}",
+  "auditSentenceApikeyActivated": "{actor} aktywował klucz API {object}",
+  "auditSentenceApikeyRevoked": "{actor} odwołał klucz API {object}",
+  "auditSentenceApikeyDeleted": "{actor} usunął klucz API {object}",
+  "auditSentenceOrgCreated": "{actor} utworzył organizację {object}",
+  "auditSentenceOrgUpdated": "{actor} zaktualizował organizację {object}",
+  "auditSentenceOrgMemberInvited": "{actor} wysłał zaproszenie do organizacji",
+  "auditSentenceOrgInvitationResent": "{actor} wysłał ponownie zaproszenie do organizacji",
+  "auditSentenceOrgInvitationCancelled": "{actor} anulował zaproszenie do organizacji",
+  "auditSentenceOrgInvitationRoleChanged": "{actor} zmienił rolę zaproszenia do organizacji",
+  "auditSentenceUserSignedUp": "{actor} zarejestrował się",
+  "auditSentenceAccountSetupCompleted": "{actor} ukończył konfigurację konta",
+  "auditSentenceAccountRecoveryCompleted": "{actor} ukończył odzyskiwanie konta",
+  "auditSentenceLoginFailed": "Nieudana próba logowania",
+  "auditSentenceVaultExported": "{actor} wyeksportował sejf {object}",
+  "auditSentenceOrgMemberJoined": "{member} dołączył do organizacji",
+  "auditSentenceOrgMemberRemoved": "{actor} usunął {member} z organizacji",
+  "auditSentenceOrgMemberRoleChanged": "{actor} zmienił role członka {member}",
+  "auditSentenceAuditExportRequested": "{actor} wyeksportował dziennik audytu",
+  "auditSentenceAgentSubmissionSubmitted": "{agent} przesłał sekret do zatwierdzenia",
+  "auditSentenceAgentSubmissionApproved": "{actor} zatwierdził zgłoszenie agenta {agent}",
+  "auditSentenceAgentSubmissionDenied": "{actor} odrzucił zgłoszenie agenta {agent}",
+  "auditSentenceAgentSubmissionUsed": "Zgłoszenie agenta {agent} zapisano we wpisie {entry}",
+  "auditSentenceAgentSubmissionRewrapped": "{actor} ponownie zaszyfrował zgłoszenie agenta {agent}",
+  "auditSentenceAgentSubmissionRewrapSourceServed": "Zgłoszenie agenta {agent} wydano {actor} do ponownego szyfrowania",
+  "auditSentenceAgentSubmissionRestored": "{actor} przywrócił zgłoszenie agenta {agent}",
+  "auditSentenceAgentSubmissionPurged": "Zgłoszenie agenta {agent} zostało trwale usunięte",
+  "auditObjectUnnamed": "(bez nazwy)",
+  "auditObjectWholeVault": "cały sejf {name}",
+  "commonInformation": "Informacja",
+  "auditDetailIpAddress": "Adres IP",
+  "auditDetailHost": "Host",
+  "auditDetailLogin": "Login",
+  "auditLoginCurrent": "{login} (bieżący)"
 }

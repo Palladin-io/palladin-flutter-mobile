@@ -217,9 +217,6 @@ class ActivityPreviewStore
           method: type == AuditEventType.credentialAccessed
               ? _demoMethods[entry]
               : null,
-          login: type == AuditEventType.credentialAccessed
-              ? _demoLogins[entry]
-              : null,
           reason:
               type == AuditEventType.credentialAccessed ||
                   type == AuditEventType.grantApproved
@@ -277,6 +274,22 @@ class ActivityPreviewStore
     'entry-github': 'alex@example.test',
     'entry-google': 'alex.personal@example.test',
     'entry-notion': 'alex.work@example.test',
+  };
+  static const _connectionTypes = {
+    AuditEventType.credentialAccessed,
+    AuditEventType.credentialAccessDenied,
+    AuditEventType.grantRequested,
+    AuditEventType.agentSubmissionSubmitted,
+    AuditEventType.loginFailed,
+  };
+  // Documentation-only addresses (RFC 5737 / RFC 3849) and fictional hosts.
+  static const _demoConnections = {
+    'agent-claude': {
+      'ipAddress': '203.0.113.24',
+      'hostname': 'build-runner-03',
+    },
+    'agent-codex': {'ipAddress': '2001:db8::4a', 'hostname': 'alex-macbook'},
+    'login': {'ipAddress': '198.51.100.77', 'hostname': 'kiosk-17'},
   };
   static const vaultNames = {
     'vault-personal': 'Personal',
@@ -441,6 +454,13 @@ class ActivityPreviewStore
       metadata: const {'memberId': 'demo-user-sam', 'memberName': 'Sam Rivera'},
     );
     _log(
+      AuditEventType.loginFailed,
+      vaultId: null,
+      agentId: null,
+      actorType: AuditActorType.unknown,
+      occurredAt: at(),
+    );
+    _log(
       AuditEventType.auditExportRequested,
       vaultId: null,
       agentId: null,
@@ -480,6 +500,17 @@ class ActivityPreviewStore
   }) {
     final actor = actorType ?? _defaultActor(type);
     final agent = agentId == null ? null : _agentName(agentId);
+    final entryLogin =
+        login ??
+        (type.group == AuditEventGroup.credentialAccess ||
+                type.group == AuditEventGroup.grants
+            ? _demoLogins[entryId]
+            : null);
+    final connection = _connectionTypes.contains(type)
+        ? _demoConnections[type == AuditEventType.loginFailed
+              ? 'login'
+              : agentId]
+        : null;
     logs.insert(
       0,
       AuditLogEntry(
@@ -500,7 +531,7 @@ class ActivityPreviewStore
           _ => null,
         },
         entryLabel: entryNames[entryId],
-        entryCurrentLogin: login,
+        entryCurrentLogin: entryLogin,
         resolvedObjectName:
             objectName ?? entryNames[entryId] ?? vaultNames[vaultId],
         resolvedVaultName: vaultNames[vaultId],
@@ -512,6 +543,7 @@ class ActivityPreviewStore
             'grantType': entryId == 'entry-api' ? 'full' : 'granular',
           } else if (type == AuditEventType.grantApproved)
             'method': 'inject',
+          ...?connection,
           ...metadata,
         },
       ),

@@ -63,9 +63,12 @@ and chips share one content column with separators only between rows.
 The metadata row anchors relative time at the trailing edge, measures shared
 StatusBadge typography with the current text scale, and displays the ordered
 chips that fit. +N expands only the remaining chips; exact date stays in a tooltip.
-Chip order: event (taxonomy colour + event icon), Reason, actor, involved agent,
-member, Entry, login, Vault, whole-vault scope, method, then API key / role /
-export. Every chip has an icon; only agent (vaultViolet), user (premium) and
+Chip order: event (taxonomy colour + event icon), Reason, actor, Entry, login,
+involved agent, member, Vault, whole-vault scope, method, then API key / role /
+export. The reason opens as a vaultBlue ActionZone ("Information | Access
+reason"), also used in the details sheet; details add login, IP address and
+host when present. Sentences use the web panel wording with every name bold;
+full grants name the whole vault. Every chip has an icon; only agent (vaultViolet), user (premium) and
 Entry (vaultBlue) are accented. System events that carry an agentId keep
 System as the actor and show the agent as a separate chip.
 
