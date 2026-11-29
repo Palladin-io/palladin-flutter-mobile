@@ -167,6 +167,18 @@ class _VaultFormState extends State<VaultForm> {
     _emit();
   }
 
+  // Choosing a preset adopts its own colour so the tile never changes colour on tap.
+  String? _presetColorHex(String icon) {
+    final palette = VaultVisuals.iconChoices
+        .where((choice) => choice.name == icon)
+        .map((choice) => choice.paletteColor.toARGB32())
+        .firstOrNull;
+    if (palette == null) return null;
+    return VaultVisuals.colorChoices
+        .where((hex) => VaultVisuals.colorFor(hex).toARGB32() == palette)
+        .firstOrNull;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -195,7 +207,10 @@ class _VaultFormState extends State<VaultForm> {
           selected: _selectedIcon,
           accentColor: accent,
           onSelected: (icon) {
-            setState(() => _selectedIcon = icon);
+            setState(() {
+              _selectedIcon = icon;
+              _selectedColor = _presetColorHex(icon) ?? _selectedColor;
+            });
             _emit();
           },
           moreTile: IconMoreTile(onTap: _openVaultBrowser),

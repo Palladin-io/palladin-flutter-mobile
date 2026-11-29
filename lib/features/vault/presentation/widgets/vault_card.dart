@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/entity_icon_frame.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -154,35 +156,35 @@ class _IconCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: accent.withValues(alpha: 0.15),
-      ),
-      child: iconUrl?.startsWith('public-asset:') ?? false
-          ? ClipOval(
-              child: PublicAssetImage(
-                reference: iconUrl!,
-                width: 40,
-                height: 40,
-                fallback: Icon(icon, color: accent, size: 20),
-              ),
-            )
-          : iconUrl?.startsWith('asset:') ?? false
-          ? ClipOval(
-              child: EncryptedAssetImage(
-                reference: iconUrl!,
-                target: PresentationAssetTarget.vault,
-                vaultId: vaultId,
-                width: 40,
-                height: 40,
-                fallback: Icon(icon, color: accent, size: 20),
-              ),
-            )
-          : Icon(icon, color: accent, size: 20),
+    final glyph = EntityIconFrame(
+      size: 40,
+      color: accent,
+      child: Icon(icon, color: accent, size: 20),
     );
+    if (iconUrl?.startsWith('public-asset:') ?? false) {
+      return EntityIconFrame(
+        size: 40,
+        image: PublicAssetImage(
+          reference: iconUrl!,
+          width: 40,
+          height: 40,
+          fallback: glyph,
+        ),
+      );
+    }
+    if (iconUrl?.startsWith('asset:') ?? false) {
+      return EntityIconFrame(
+        size: 40,
+        image: EncryptedAssetImage(
+          reference: iconUrl!,
+          target: PresentationAssetTarget.vault,
+          vaultId: vaultId,
+          width: 40,
+          height: 40,
+          fallback: glyph,
+        ),
+      );
+    }
+    return glyph;
   }
 }

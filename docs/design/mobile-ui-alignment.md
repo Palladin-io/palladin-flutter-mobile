@@ -10,6 +10,11 @@ superseded decisions; never implement an old variant from that history.
   keeps its accepted cards and 44dp footer actions. Status badges align with
   the name in the upper-right of resource rows, never vertically centered
   beside the full identity block.
+- Agent, Entry and Vault identities use EntityIconFrame (2026-11-29, CVT-759,
+  web/extension parity): 10dp rounded square, neutral fill, 1.5dp border in the
+  glyph or initials colour; uploaded images and favicons fill the tile with no
+  border. Every icon picker, including Browse icons, uses the same tile with a
+  neutral selection ring; choosing a preset adopts its own colour.
 - Detail content starts 16dp below tabs INSIDE its scroll view. No fixed spacer
   between tabs and the scroll viewport. Horizontal screen gutter is 20dp.
 - Related cards and the final detail card above a FAB use the same 16dp gap.

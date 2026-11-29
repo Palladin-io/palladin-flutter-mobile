@@ -53,7 +53,7 @@ void main() {
 
       // No Image means no NetworkImage/FileImage provider and no fetch.
       expect(find.byType(Image), findsNothing);
-      expect(find.text('AG'), findsOneWidget);
+      expect(find.text('A'), findsOneWidget);
     });
   }
 
@@ -111,5 +111,32 @@ void main() {
     expect(agentAvatarColor('agent-7'), AppColors.vaultViolet);
     expect(agentAvatarColor('x'), AppColors.vaultPeach);
     expect(agentAvatarColor(''), AppColors.vaultSlate);
+  });
+
+  test('initials use letters and digits only, one per word', () {
+    expect(agentInitials('Adam | CEO'), 'AC');
+    expect(agentInitials('Agent'), 'A');
+    expect(agentInitials('  '), '');
+  });
+
+  testWidgets('uploaded icon fills the tile without a border', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AgentAvatar(
+            agentId: 'a1',
+            name: 'Design reviewer',
+            iconKey: 'public-asset:$_assetId|1|x',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(ClipRRect), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ClipRRect), matching: find.byType(Image)),
+      findsOneWidget,
+    );
   });
 }
