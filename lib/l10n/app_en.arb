@@ -3872,5 +3872,8 @@
   "teamJoinedLabel": "Joined",
 "teamSentLabel": "Sent",
 "teamExpiresLabel": "Expires",
-"teamInvitedByLabel": "Invited by"
+"teamInvitedByLabel": "Invited by",
+  "agentTestsCreateVault": "Create Agent Tests Vault",
+  "agentTestsExpectedPhrase": "Expected agent phrase",
+  "agentTestsExpectedExecFingerprint": "Expected exec fingerprint"
 }

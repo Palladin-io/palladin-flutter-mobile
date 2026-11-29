@@ -9281,6 +9281,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invited by'**
   String get teamInvitedByLabel;
+
+  /// No description provided for @agentTestsCreateVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Agent Tests Vault'**
+  String get agentTestsCreateVault;
+
+  /// No description provided for @agentTestsExpectedPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected agent phrase'**
+  String get agentTestsExpectedPhrase;
+
+  /// No description provided for @agentTestsExpectedExecFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected exec fingerprint'**
+  String get agentTestsExpectedExecFingerprint;
 }
 
 class _AppLocalizationsDelegate

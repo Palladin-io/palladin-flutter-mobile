@@ -13,14 +13,17 @@ import '../../../../core/permissions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_fab.dart';
+import '../../../../core/widgets/app_menu_sheet.dart';
 import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../shell/presentation/pages/app_shell.dart';
+import '../../data/services/agent_tests_vault_seeder.dart';
 import '../../domain/entities/vault_entity.dart';
 import '../../domain/exceptions/vault_exceptions.dart';
+import '../cubit/agent_tests_vault_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
 import '../widgets/create_vault_sheet.dart';
 import '../widgets/vault_card.dart';
@@ -100,6 +103,8 @@ class _VaultListViewState extends State<_VaultListView> {
   String _query = '';
   final _entriesPreferences = GlobalEntriesPreferences();
   late final StreamSubscription<AuthState> _authChanges;
+  AgentTestsVaultCubit? _agentTests;
+  bool _creatingAgentTests = false;
 
   /// Cached FAB widget — reused across rebuilds so [FabRegistrar] does
   /// not see a new object each build and re-register in a loop, which
@@ -127,6 +132,7 @@ class _VaultListViewState extends State<_VaultListView> {
     unawaited(_authChanges.cancel());
     _searchController.dispose();
     _entriesPreferences.dispose();
+    unawaited(_agentTests?.close());
     super.dispose();
   }
 
@@ -159,6 +165,60 @@ class _VaultListViewState extends State<_VaultListView> {
     await context.read<VaultListCubit>().loadVaults(privateKey);
     if (!mounted) return;
     context.push('/vaults/${created.id}');
+  }
+
+  /// The system Agent Tests Vault bypasses the multiple-Vaults gate.
+  Future<void> _openLibraryMenu() async {
+    final l10n = AppLocalizations.of(context)!;
+    final action = await _withBottomNavHidden<_LibraryAction>(
+      () => showAppMenuSheet<_LibraryAction>(
+        context: context,
+        items: [
+          AppMenuItem(
+            value: _LibraryAction.createAgentTests,
+            icon: Icons.science_outlined,
+            label: l10n.agentTestsCreateVault,
+          ),
+        ],
+      ),
+    );
+    if (action == null || !mounted) return;
+    final auth = context.read<AuthBloc>().state;
+    if (auth is! AuthAuthenticated ||
+        auth.isVaultLocked ||
+        auth.privateKey == null) {
+      return;
+    }
+    final listState = context.read<VaultListCubit>().state;
+    if (listState is! VaultListLoaded) return;
+    final agentTests = _agentTests ??= AgentTestsVaultCubit(
+      seeder: getIt<AgentTestsVaultSeeder>(),
+    );
+    setState(() => _creatingAgentTests = true);
+    try {
+      await agentTests.ensure(
+        privateKey: auth.privateKey!,
+        existingVaultId: AgentTestsVaultSeeder.findVaultId(listState.vaults),
+      );
+    } finally {
+      if (mounted) setState(() => _creatingAgentTests = false);
+    }
+    if (!mounted) return;
+    // Refresh on every outcome: a Vault created before an Entry failed is not
+    // rolled back; listing it lets the next ensure repair it instead of
+    // creating a second Vault.
+    await _refresh();
+    if (!mounted) return;
+    switch (agentTests.state) {
+      case AgentTestsVaultReady(:final vaultId):
+        unawaited(context.push('/vaults/$vaultId'));
+      case AgentTestsVaultFailed():
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l10n.vaultErrorUnknown)));
+      case AgentTestsVaultIdle() || AgentTestsVaultCreating():
+        break;
+    }
   }
 
   /// Decide whether tapping "+" opens the create sheet or the premium-gate
@@ -234,7 +294,21 @@ class _VaultListViewState extends State<_VaultListView> {
         final filtered = _filter(vaults);
         return AppScreen.titled(
           title: l10n.vaultListTitle,
-          actions: const [VaultLibrarySwitch(entries: false)],
+          actions: [
+            const VaultLibrarySwitch(entries: false),
+            if (state is VaultListLoaded)
+              _HeaderActionEntrance(
+                child: IconButton(
+                  key: const ValueKey('vault-library-menu'),
+                  tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                  icon: Icon(
+                    Icons.more_vert,
+                    color: AppColors.onSurface(Theme.of(context).brightness),
+                  ),
+                  onPressed: _creatingAgentTests ? null : _openLibraryMenu,
+                ),
+              ),
+          ],
           subtitle: l10n.vaultListSummary(
             vaults.length,
             vaults.fold<int>(0, (sum, vault) => sum + vault.entryCount),
@@ -313,6 +387,35 @@ class _VaultListViewState extends State<_VaultListView> {
           ),
         );
       },
+    );
+  }
+}
+
+enum _LibraryAction { createAgentTests }
+
+/// Slides and fades the Vaults-only header action in when the Vaults view
+/// appears; Entries has its own header without it. Reuses the shell tab
+/// transition timing and curve.
+class _HeaderActionEntrance extends StatelessWidget {
+  const _HeaderActionEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: FractionalTranslation(
+          translation: Offset(0.5 * (1 - value), 0),
+          child: child,
+        ),
+      ),
     );
   }
 }
