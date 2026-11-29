@@ -297,14 +297,16 @@ class _VaultListViewState extends State<_VaultListView> {
           actions: [
             const VaultLibrarySwitch(entries: false),
             if (state is VaultListLoaded)
-              IconButton(
-                key: const ValueKey('vault-library-menu'),
-                tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-                icon: Icon(
-                  Icons.more_vert,
-                  color: AppColors.onSurface(Theme.of(context).brightness),
+              _HeaderActionEntrance(
+                child: IconButton(
+                  key: const ValueKey('vault-library-menu'),
+                  tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                  icon: Icon(
+                    Icons.more_vert,
+                    color: AppColors.onSurface(Theme.of(context).brightness),
+                  ),
+                  onPressed: _creatingAgentTests ? null : _openLibraryMenu,
                 ),
-                onPressed: _creatingAgentTests ? null : _openLibraryMenu,
               ),
           ],
           subtitle: l10n.vaultListSummary(
@@ -390,6 +392,33 @@ class _VaultListViewState extends State<_VaultListView> {
 }
 
 enum _LibraryAction { createAgentTests }
+
+/// Slides and fades the Vaults-only header action in when the Vaults view
+/// appears; Entries has its own header without it. Reuses the shell tab
+/// transition timing and curve.
+class _HeaderActionEntrance extends StatelessWidget {
+  const _HeaderActionEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: FractionalTranslation(
+          translation: Offset(0.5 * (1 - value), 0),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
 
 class _SearchEmptyView extends StatelessWidget {
   const _SearchEmptyView();

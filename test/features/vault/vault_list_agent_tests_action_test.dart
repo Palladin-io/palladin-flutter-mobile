@@ -107,7 +107,11 @@ void main() {
 
   tearDown(() => getIt.reset());
 
-  Future<void> pumpList(WidgetTester tester, List<VaultEntity> vaults) async {
+  Future<void> pumpList(
+    WidgetTester tester,
+    List<VaultEntity> vaults, {
+    bool disableAnimations = false,
+  }) async {
     when(() => vaultListCubit.state).thenReturn(VaultListLoaded(vaults));
     final router = GoRouter(
       routes: [
@@ -136,13 +140,30 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(disableAnimations: disableAnimations),
+          child: child!,
+        ),
       ),
     );
     await tester.pump();
   }
 
+  double menuOpacity(WidgetTester tester) {
+    final opacity = find.ancestor(
+      of: find.byKey(const ValueKey('vault-library-menu')),
+      matching: find.byType(Opacity),
+    );
+    return opacity.evaluate().isEmpty
+        ? 1
+        : tester.widget<Opacity>(opacity.first).opacity;
+  }
+
   Future<void> runAction(WidgetTester tester) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('vault-library-menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.agentTestsCreateVault));
@@ -222,5 +243,21 @@ void main() {
       find.byKey(const ValueKey('vault-library-menu')),
     );
     expect(menu.onPressed, isNotNull);
+  });
+
+  testWidgets('the Vaults menu action slides and fades in', (tester) async {
+    await pumpList(tester, [vault('v1', 'Personal')]);
+
+    expect(menuOpacity(tester), lessThan(1));
+    await tester.pumpAndSettle();
+    expect(menuOpacity(tester), 1);
+  });
+
+  testWidgets('reduced motion shows the menu action immediately', (
+    tester,
+  ) async {
+    await pumpList(tester, [vault('v1', 'Personal')], disableAnimations: true);
+
+    expect(menuOpacity(tester), 1);
   });
 }
