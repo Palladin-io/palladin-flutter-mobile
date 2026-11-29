@@ -165,10 +165,13 @@ class _AuditLogRowState extends State<AuditLogRow> {
           icon: _reasonOpen ? Icons.expand_less : Icons.chat_bubble_outline,
           onTap: () => setState(() => _reasonOpen = !_reasonOpen),
         ),
+      // Fixed order by chip type on every platform: agent, actor, other
+      // people, entry, login, vault, then attributes.
+      if (entry.actorType == AuditActorType.agent)
+        _AuditChip(actor, AppColors.vaultViolet, icon: _agentIcon)
+      else if (agentLabel?.isNotEmpty == true)
+        _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
       ...switch (entry.actorType) {
-        AuditActorType.agent => [
-          _AuditChip(actor, AppColors.vaultViolet, icon: _agentIcon),
-        ],
         AuditActorType.user => [_AuditChip(actor, muted, icon: _userIcon)],
         AuditActorType.system => [
           _AuditChip(actor, muted, icon: Icons.settings_outlined),
@@ -176,8 +179,11 @@ class _AuditLogRowState extends State<AuditLogRow> {
         AuditActorType.externalRecipient => [
           _AuditChip(actor, muted, icon: Icons.link),
         ],
-        AuditActorType.unknown => const <_AuditChip>[],
+        AuditActorType.agent || AuditActorType.unknown => const <_AuditChip>[],
       },
+      if (loginTarget != null) _AuditChip(loginTarget, muted, icon: _userIcon),
+      if (memberName?.isNotEmpty == true && memberName != actor)
+        _AuditChip(memberName!, muted, icon: _userIcon),
       if (entry.entryLabel?.isNotEmpty == true)
         _AuditChip(
           entry.entryLabel!,
@@ -190,12 +196,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
           muted,
           icon: Icons.alternate_email,
         ),
-      if (agentLabel?.isNotEmpty == true &&
-          entry.actorType != AuditActorType.agent)
-        _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
-      if (memberName?.isNotEmpty == true && memberName != actor)
-        _AuditChip(memberName!, muted, icon: _userIcon),
-      if (loginTarget != null) _AuditChip(loginTarget, muted, icon: _userIcon),
       if (entry.resolvedVaultName?.isNotEmpty == true)
         _AuditChip(
           entry.resolvedVaultName!,
@@ -525,13 +525,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
                   Text.rich(_sentenceText(sentence, brightness))
                 else
                   Text('$title · $actor'),
-                if (reason != null && reason.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.section),
-                  _ReasonZone(
-                    heading: _reasonLabel(l10n, entry),
-                    reason: reason,
-                  ),
-                ],
                 const SizedBox(height: AppSpacing.section),
                 _DetailCard(
                   rows: [
@@ -542,6 +535,13 @@ class _AuditLogRowState extends State<AuditLogRow> {
                       ],
                   ],
                 ),
+                if (reason != null && reason.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  _ReasonZone(
+                    heading: _reasonLabel(l10n, entry),
+                    reason: reason,
+                  ),
+                ],
               ],
             ),
           ),
