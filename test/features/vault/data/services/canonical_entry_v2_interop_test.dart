@@ -1930,6 +1930,127 @@ void main() {
     }
   }
 
+  for (final (type, expected) in [
+    (EntryType.credential, AgentFieldAccess.onGrantValue),
+    (EntryType.key, AgentFieldAccess.onGrantValue),
+    (EntryType.creditCard, AgentFieldAccess.onGrantRuntime),
+  ]) {
+    test(
+      '${type.name} edit gives a newly added custom field the creation access '
+      'and keeps an existing restriction',
+      () async {
+        const restrictedId = '99999999-9999-4999-8999-999999999999';
+        const tokenId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+        const ct0Id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+        Map<String, dynamic> field(String id, String label, String kind) => {
+          'id': id,
+          'label': label,
+          'type': kind,
+          'value': 'synthetic',
+        };
+        final base = <String, dynamic>{
+          if (type == EntryType.credential) ...{
+            'username': 'fixture',
+            'password': 'fixture',
+          },
+          if (type == EntryType.key) 'value': 'fixture',
+          if (type == EntryType.creditCard) ...{
+            'cardholderName': 'Fixture',
+            'cardNumber': '4111111111111111',
+            'expiryMonth': '12',
+            'expiryYear': '2030',
+          },
+        };
+        when(
+          () => entries.updateCanonicalEntry(vaultId, entryId, any()),
+        ).thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/update'),
+            statusCode: 200,
+          ),
+        );
+        final snapshot = CanonicalEntrySnapshot(
+          entry: head(),
+          secret: {
+            'entryType': type.toWire(),
+            'agentVisibilityPolicy': {
+              'discoverable': true,
+              'fields': {
+                'agentLabel': 'discovery',
+                if (type == EntryType.creditCard) ...{
+                  'cardholderName': 'onGrantRuntime',
+                  'cardNumber': 'onGrantRuntime',
+                  'expiryMonth': 'onGrantRuntime',
+                  'expiryYear': 'onGrantRuntime',
+                },
+                if (type == EntryType.credential) 'urlDomain': 'discovery',
+                restrictedId: 'never',
+              },
+            },
+          },
+          payload: {
+            ...base,
+            'fields': [field(restrictedId, 'restricted', 'text')],
+          },
+        );
+
+        await service.update(
+          snapshot: snapshot,
+          expected: EntryEntity(
+            id: entryId,
+            vaultId: vaultId,
+            label: 'Fixture',
+            type: type,
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          ),
+          label: 'Fixture',
+          description: '',
+          icon: '',
+          type: type,
+          content: {
+            ...base,
+            'fields': [
+              field(restrictedId, 'restricted', 'text'),
+              field(tokenId, 'auth_token', 'concealed'),
+              field(ct0Id, 'ct0', 'text'),
+            ],
+          },
+          memberPrivateKey: Uint8List(32),
+        );
+
+        final captured =
+            verify(
+                  () => crypto.seal(
+                    organizationId: orgId,
+                    vaultId: vaultId,
+                    entryId: entryId,
+                    revision: 8,
+                    entryKeyRevision: 4,
+                    memberIndexRevision: 4,
+                    agentDiscoveryRevision: 6,
+                    entryKeyVersion: 2,
+                    vaultKeyVersion: 4,
+                    vdkVersion: 6,
+                    memberKeyGeneration: 3,
+                    operation: 2,
+                    secret: captureAny(named: 'secret'),
+                    vaultKey: any(named: 'vaultKey'),
+                    vaultDiscoveryKey: any(named: 'vaultDiscoveryKey'),
+                    existingEntryDek: any(named: 'existingEntryDek'),
+                  ),
+                ).captured.single
+                as MemberSecret;
+        expect(captured.agentFieldAccess['custom:$tokenId'], expected);
+        expect(captured.agentFieldAccess['custom:$ct0Id'], expected);
+        expect(
+          captured.agentFieldAccess['custom:$restrictedId'],
+          AgentFieldAccess.never,
+        );
+      },
+    );
+  }
+
   test('canonical reveal rejects the retired strict card payload', () async {
     when(
       () => entries.getCanonicalEntry(vaultId, entryId),

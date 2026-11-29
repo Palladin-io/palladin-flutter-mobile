@@ -3141,19 +3141,21 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         if (id is! String) continue;
         customFields[id] = switch (rawField['type']) {
           'totp' => visibility.AgentFieldAccess.onGrantDerived,
+          'text' || 'multiline' || 'concealed'
+              when type == EntryType.creditCard || type == EntryType.script =>
+            visibility.AgentFieldAccess.onGrantRuntime,
           'text' ||
           'multiline' ||
-          'concealed' => visibility.AgentFieldAccess.onGrantRuntime,
+          'concealed' => visibility.AgentFieldAccess.onGrantValue,
           _ => visibility.AgentFieldAccess.never,
         };
       }
     }
-    // Default only newly added identities. Missing policy on an existing field
-    // remains private, and an owner's explicit restriction survives replacement.
+    // Newly added identities get the same access as at creation. Missing policy
+    // on an existing field remains private, and an owner's explicit restriction
+    // survives replacement.
     for (final entry in customFields.entries) {
-      if (!previousIds.contains(entry.key) &&
-          (type == EntryType.creditCard ||
-              entry.value == visibility.AgentFieldAccess.onGrantDerived)) {
+      if (!previousIds.contains(entry.key)) {
         fields.putIfAbsent(entry.key, () => entry.value);
       }
     }
