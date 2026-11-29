@@ -107,7 +107,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
                   ),
                 ),
               const SizedBox(height: AppSpacing.innerGap),
-              _chipRow(context, _chips(context)),
+              _chipRow(context, _chips(context), _reasonChip(context)),
               if (hasReason)
                 AnimatedSize(
                   duration: _motion(context),
@@ -147,7 +147,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final methodLabel = auditMethodLabel(l10n, method);
     final agentLabel = entry.agentName ?? widget.agentNames[entry.agentId];
     final actor = auditActorName(l10n, entry, widget.agentNames);
-    final hasReason = entry.agentReason?.isNotEmpty == true;
     final memberName = entry.metadata['memberName'];
     final role = _roleValue(entry);
     final keyName = _apiKeyName(entry);
@@ -158,19 +157,13 @@ class _AuditLogRowState extends State<AuditLogRow> {
         auditEventColor(entry.eventType),
         icon: auditEventIcon(entry.eventType),
       ),
-      if (hasReason)
-        _AuditChip(
-          l10n.auditDetailReason,
-          _reasonOpen ? AppColors.onSurface(brightness) : muted,
-          icon: _reasonOpen ? Icons.expand_less : Icons.chat_bubble_outline,
-          onTap: () => setState(() => _reasonOpen = !_reasonOpen),
-        ),
-      // Fixed order by chip type on every platform: agent, actor, other
-      // people, entry, login, vault, then attributes.
+      // Fixed order by chip type on every platform: agent, account, people,
+      // entry, login, vault, attributes; the reason stays last.
       if (entry.actorType == AuditActorType.agent)
         _AuditChip(actor, AppColors.vaultViolet, icon: _agentIcon)
       else if (agentLabel?.isNotEmpty == true)
         _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
+      if (loginTarget != null) _AuditChip(loginTarget, muted, icon: _userIcon),
       ...switch (entry.actorType) {
         AuditActorType.user => [_AuditChip(actor, muted, icon: _userIcon)],
         AuditActorType.system => [
@@ -181,7 +174,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
         ],
         AuditActorType.agent || AuditActorType.unknown => const <_AuditChip>[],
       },
-      if (loginTarget != null) _AuditChip(loginTarget, muted, icon: _userIcon),
       if (memberName?.isNotEmpty == true && memberName != actor)
         _AuditChip(memberName!, muted, icon: _userIcon),
       if (entry.entryLabel?.isNotEmpty == true)
@@ -213,6 +205,19 @@ class _AuditLogRowState extends State<AuditLogRow> {
       if (export != null)
         _AuditChip(export, muted, icon: Icons.download_outlined),
     ];
+  }
+
+  _AuditChip? _reasonChip(BuildContext context) {
+    if (widget.entry.agentReason?.isNotEmpty != true) return null;
+    final brightness = Theme.of(context).brightness;
+    return _AuditChip(
+      AppLocalizations.of(context)!.auditDetailReason,
+      _reasonOpen
+          ? AppColors.onSurface(brightness)
+          : AppColors.onSurfaceMuted(brightness),
+      icon: _reasonOpen ? Icons.expand_less : Icons.chat_bubble_outline,
+      onTap: () => setState(() => _reasonOpen = !_reasonOpen),
+    );
   }
 
   static const _agentIcon = Icons.smart_toy_outlined;
@@ -252,7 +257,11 @@ class _AuditLogRowState extends State<AuditLogRow> {
     };
   }
 
-  Widget _chipRow(BuildContext context, List<_AuditChip> chips) {
+  Widget _chipRow(
+    BuildContext context,
+    List<_AuditChip> chips,
+    _AuditChip? trailing,
+  ) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final entry = widget.entry;
@@ -273,8 +282,16 @@ class _AuditLogRowState extends State<AuditLogRow> {
           constraints.maxWidth * 0.4,
         );
         painter.dispose();
+        final trailingWidth = trailing == null
+            ? 0.0
+            : StatusBadge.naturalWidth(context, trailing.label) +
+                  18 +
+                  AppSpacing.chipGap;
         final available =
-            constraints.maxWidth - dateWidth - AppSpacing.innerGap;
+            constraints.maxWidth -
+            dateWidth -
+            AppSpacing.innerGap -
+            trailingWidth;
         final widths = [
           for (final chip in chips)
             StatusBadge.naturalWidth(context, chip.label) +
@@ -335,6 +352,10 @@ class _AuditLogRowState extends State<AuditLogRow> {
                             ),
                           ),
                         ),
+                      ],
+                      if (trailing != null) ...[
+                        const SizedBox(width: AppSpacing.chipGap),
+                        Flexible(child: trailing.build()),
                       ],
                     ],
                   ),
@@ -525,6 +546,13 @@ class _AuditLogRowState extends State<AuditLogRow> {
                   Text.rich(_sentenceText(sentence, brightness))
                 else
                   Text('$title · $actor'),
+                if (reason != null && reason.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  _ReasonZone(
+                    heading: _reasonLabel(l10n, entry),
+                    reason: reason,
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.section),
                 _DetailCard(
                   rows: [
@@ -535,13 +563,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
                       ],
                   ],
                 ),
-                if (reason != null && reason.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.section),
-                  _ReasonZone(
-                    heading: _reasonLabel(l10n, entry),
-                    reason: reason,
-                  ),
-                ],
               ],
             ),
           ),
