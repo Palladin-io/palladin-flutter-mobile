@@ -276,6 +276,7 @@ class _IconColorBrowserSheetState extends State<IconColorBrowserSheet> {
                 label: widget.confirmLabel,
                 icon: Icons.check,
                 onPressed: _localIcon == null ? null : _confirm,
+                transparent: true,
               ),
             ),
           ],

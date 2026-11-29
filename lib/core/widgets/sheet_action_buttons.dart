@@ -97,6 +97,7 @@ class SheetActionButtons extends StatelessWidget {
                     label: confirmLabel,
                     onPressed: onConfirm,
                     isLoading: busy,
+                    transparent: true,
                   )
                 : FilledButton(
                     onPressed: busy ? null : onConfirm,
