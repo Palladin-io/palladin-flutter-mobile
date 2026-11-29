@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'app_header_surface.dart';
 import 'brand_grain_surface.dart';
 import 'sheet_drag_handle.dart';
 
@@ -60,15 +61,21 @@ class AppSheetFrame extends StatelessWidget {
       child: body,
     );
     final header = [
-      const Center(child: SheetDragHandle()),
-      _SheetHeader(
-        title: title,
-        subtitle: subtitle,
-        trailing: headerTrailing,
-        showClose: showClose,
-        onClose: onClose,
+      AppHeaderSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Center(child: SheetDragHandle()),
+            _SheetHeader(
+              title: title,
+              subtitle: subtitle,
+              trailing: headerTrailing,
+              showClose: showClose,
+              onClose: onClose,
+            ),
+          ],
+        ),
       ),
-      Divider(height: 1, thickness: 1, color: AppColors.navBorder(brightness)),
     ];
     final media = MediaQuery.of(context);
     // Large text plus keyboard on a short screen would leave no body viewport
@@ -81,18 +88,22 @@ class AppSheetFrame extends StatelessWidget {
       color: AppColors.modalBackground(brightness),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       clipBehavior: Clip.antiAlias,
-      child: Stack(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned.fill(
-            child: BrandGrainOverlay(grain: AppColors.canvasGrain(brightness)),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!compact) ...header,
-              Flexible(
-                child: scrollable
+          if (!compact) ...header,
+          Flexible(
+            // Header and footer surfaces are opaque, so grain is painted only
+            // behind the body; its own repaint boundary survives scrolling.
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: BrandGrainOverlay(
+                    grain: AppColors.canvasGrain(brightness),
+                  ),
+                ),
+                scrollable
                     ? SingleChildScrollView(
                         child: compact
                             ? Column(
@@ -102,10 +113,10 @@ class AppSheetFrame extends StatelessWidget {
                             : paddedBody,
                       )
                     : paddedBody,
-              ),
-              ?footer,
-            ],
+              ],
+            ),
           ),
+          ?footer,
         ],
       ),
     );
