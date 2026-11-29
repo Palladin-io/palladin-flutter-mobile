@@ -355,7 +355,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
                       ],
                       if (trailing != null) ...[
                         const SizedBox(width: AppSpacing.chipGap),
-                        Flexible(child: trailing.build()),
+                        trailing.build(),
                       ],
                     ],
                   ),
