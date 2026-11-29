@@ -9317,49 +9317,49 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceEntryShareCreated.
   ///
   /// In en, this message translates to:
-  /// **'{actor} created a sharing link for {entry}'**
+  /// **'{actor} shared {entry}'**
   String auditSentenceEntryShareCreated(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareDelivered.
   ///
   /// In en, this message translates to:
-  /// **'{actor} received the encrypted package for {entry}'**
+  /// **'{actor} received {entry}'**
   String auditSentenceEntryShareDelivered(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareConfirmed.
   ///
   /// In en, this message translates to:
-  /// **'{actor} confirmed display of {entry} in their app (not proof of reading)'**
+  /// **'{actor} viewed {entry}'**
   String auditSentenceEntryShareConfirmed(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareProtectionChanged.
   ///
   /// In en, this message translates to:
-  /// **'{actor} changed sharing protection for {entry}'**
+  /// **'{actor} changed link protection for {entry}'**
   String auditSentenceEntryShareProtectionChanged(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareExpired.
   ///
   /// In en, this message translates to:
-  /// **'The sharing link for {entry} expired'**
+  /// **'Link to {entry} expired'**
   String auditSentenceEntryShareExpired(String entry);
 
   /// No description provided for @auditSentenceEntryShareRevoked.
   ///
   /// In en, this message translates to:
-  /// **'{actor} revoked the sharing link for {entry}'**
+  /// **'{actor} revoked the link to {entry}'**
   String auditSentenceEntryShareRevoked(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareEnded.
   ///
   /// In en, this message translates to:
-  /// **'A legacy sharing link for {entry} was ended (actor: {actor})'**
+  /// **'Legacy link to {entry} ended'**
   String auditSentenceEntryShareEnded(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareSourceAccessRemoved.
   ///
   /// In en, this message translates to:
-  /// **'The sharing link for {entry} lost access to its source'**
+  /// **'Link to {entry} lost access'**
   String auditSentenceEntryShareSourceAccessRemoved(String entry);
 
   /// No description provided for @auditSentenceCredentialAccessed.
@@ -9371,79 +9371,79 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceCredentialAccessDenied.
   ///
   /// In en, this message translates to:
-  /// **'{agent} was denied access to {entry}'**
+  /// **'{agent} was denied {entry}'**
   String auditSentenceCredentialAccessDenied(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantRequested.
   ///
   /// In en, this message translates to:
-  /// **'{agent} requested access to {entry}'**
+  /// **'{agent} requested {entry}'**
   String auditSentenceGrantRequested(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantCreated.
   ///
   /// In en, this message translates to:
-  /// **'{agent} was granted access to {entry}'**
+  /// **'{agent} was granted {entry}'**
   String auditSentenceGrantCreated(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantApproved.
   ///
   /// In en, this message translates to:
-  /// **'{agent} request for {entry} approved'**
+  /// **'{entry} approved for {agent}'**
   String auditSentenceGrantApproved(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantDenied.
   ///
   /// In en, this message translates to:
-  /// **'{agent} request for {entry} denied'**
+  /// **'{entry} denied for {agent}'**
   String auditSentenceGrantDenied(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantRevoked.
   ///
   /// In en, this message translates to:
-  /// **'{agent} access to {entry} revoked'**
+  /// **'{entry} revoked for {agent}'**
   String auditSentenceGrantRevoked(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantConsumed.
   ///
   /// In en, this message translates to:
-  /// **'{agent} grant for {entry} consumed'**
+  /// **'{agent} used up {entry}'**
   String auditSentenceGrantConsumed(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantExpired.
   ///
   /// In en, this message translates to:
-  /// **'{agent} access to {entry} expired'**
+  /// **'{entry} expired for {agent}'**
   String auditSentenceGrantExpired(String agent, String entry);
 
   /// No description provided for @auditSentenceGrantSuperseded.
   ///
   /// In en, this message translates to:
-  /// **'{agent} access to {entry} replaced by full vault access'**
+  /// **'{entry} for {agent} replaced by vault'**
   String auditSentenceGrantSuperseded(String agent, String entry);
 
   /// No description provided for @auditSentenceAgentEnrolled.
   ///
   /// In en, this message translates to:
-  /// **'{agent} enrolled in the system'**
+  /// **'{agent} enrolled'**
   String auditSentenceAgentEnrolled(String agent);
 
   /// No description provided for @auditSentenceAgentBlocked.
   ///
   /// In en, this message translates to:
-  /// **'{actor} blocked agent {agent}'**
+  /// **'{actor} blocked {agent}'**
   String auditSentenceAgentBlocked(String actor, String agent);
 
   /// No description provided for @auditSentenceAgentReactivated.
   ///
   /// In en, this message translates to:
-  /// **'{actor} reactivated agent {agent}'**
+  /// **'{actor} reactivated {agent}'**
   String auditSentenceAgentReactivated(String actor, String agent);
 
   /// No description provided for @auditSentenceAgentDeleted.
   ///
   /// In en, this message translates to:
-  /// **'{actor} deleted agent {agent}'**
+  /// **'{actor} deleted {agent}'**
   String auditSentenceAgentDeleted(String actor, String agent);
 
   /// No description provided for @auditSentenceVaultCreated.
@@ -9521,25 +9521,25 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceOrgMemberInvited.
   ///
   /// In en, this message translates to:
-  /// **'{actor} sent an organization invitation'**
+  /// **'{actor} invited a member'**
   String auditSentenceOrgMemberInvited(String actor);
 
   /// No description provided for @auditSentenceOrgInvitationResent.
   ///
   /// In en, this message translates to:
-  /// **'{actor} resent an organization invitation'**
+  /// **'{actor} resent an invitation'**
   String auditSentenceOrgInvitationResent(String actor);
 
   /// No description provided for @auditSentenceOrgInvitationCancelled.
   ///
   /// In en, this message translates to:
-  /// **'{actor} cancelled an organization invitation'**
+  /// **'{actor} cancelled an invitation'**
   String auditSentenceOrgInvitationCancelled(String actor);
 
   /// No description provided for @auditSentenceOrgInvitationRoleChanged.
   ///
   /// In en, this message translates to:
-  /// **'{actor} changed an organization invitation role'**
+  /// **'{actor} changed an invitation role'**
   String auditSentenceOrgInvitationRoleChanged(String actor);
 
   /// No description provided for @auditSentenceUserSignedUp.
@@ -9551,19 +9551,19 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceAccountSetupCompleted.
   ///
   /// In en, this message translates to:
-  /// **'{actor} completed account setup'**
+  /// **'{actor} set up the account'**
   String auditSentenceAccountSetupCompleted(String actor);
 
   /// No description provided for @auditSentenceAccountRecoveryCompleted.
   ///
   /// In en, this message translates to:
-  /// **'{actor} completed account recovery'**
+  /// **'{actor} recovered the account'**
   String auditSentenceAccountRecoveryCompleted(String actor);
 
   /// No description provided for @auditSentenceLoginFailed.
   ///
   /// In en, this message translates to:
-  /// **'Failed sign-in to {object}\'s account'**
+  /// **'Failed sign-in: {object}'**
   String auditSentenceLoginFailed(String object);
 
   /// No description provided for @auditSentenceVaultExported.
@@ -9575,61 +9575,61 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceOrgMemberJoined.
   ///
   /// In en, this message translates to:
-  /// **'{member} joined the organization'**
+  /// **'{member} joined'**
   String auditSentenceOrgMemberJoined(String member);
 
   /// No description provided for @auditSentenceOrgMemberRemoved.
   ///
   /// In en, this message translates to:
-  /// **'{actor} removed {member} from the organization'**
+  /// **'{actor} removed {member}'**
   String auditSentenceOrgMemberRemoved(String actor, String member);
 
   /// No description provided for @auditSentenceOrgMemberRoleChanged.
   ///
   /// In en, this message translates to:
-  /// **'{actor} changed the roles of {member}'**
+  /// **'{actor} changed roles of {member}'**
   String auditSentenceOrgMemberRoleChanged(String actor, String member);
 
   /// No description provided for @auditSentenceAuditExportRequested.
   ///
   /// In en, this message translates to:
-  /// **'{actor} exported the audit log'**
+  /// **'{actor} exported the log'**
   String auditSentenceAuditExportRequested(String actor);
 
   /// No description provided for @auditSentenceAgentSubmissionSubmitted.
   ///
   /// In en, this message translates to:
-  /// **'{agent} submitted a secret for approval'**
+  /// **'{agent} submitted a secret'**
   String auditSentenceAgentSubmissionSubmitted(String agent);
 
   /// No description provided for @auditSentenceAgentSubmissionApproved.
   ///
   /// In en, this message translates to:
-  /// **'{actor} approved a submission from {agent}'**
+  /// **'{actor} approved a secret from {agent}'**
   String auditSentenceAgentSubmissionApproved(String actor, String agent);
 
   /// No description provided for @auditSentenceAgentSubmissionDenied.
   ///
   /// In en, this message translates to:
-  /// **'{actor} denied a submission from {agent}'**
+  /// **'{actor} denied a secret from {agent}'**
   String auditSentenceAgentSubmissionDenied(String actor, String agent);
 
   /// No description provided for @auditSentenceAgentSubmissionUsed.
   ///
   /// In en, this message translates to:
-  /// **'A submission from {agent} was saved to {entry}'**
+  /// **'Secret from {agent} saved to {entry}'**
   String auditSentenceAgentSubmissionUsed(String agent, String entry);
 
   /// No description provided for @auditSentenceAgentSubmissionRewrapped.
   ///
   /// In en, this message translates to:
-  /// **'{actor} re-encrypted a submission from {agent}'**
+  /// **'{actor} re-encrypted a secret from {agent}'**
   String auditSentenceAgentSubmissionRewrapped(String actor, String agent);
 
   /// No description provided for @auditSentenceAgentSubmissionRewrapSourceServed.
   ///
   /// In en, this message translates to:
-  /// **'A submission from {agent} was served to {actor} for re-encryption'**
+  /// **'Secret from {agent} served for re-encryption'**
   String auditSentenceAgentSubmissionRewrapSourceServed(
     String actor,
     String agent,
@@ -9638,55 +9638,55 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceAgentSubmissionRestored.
   ///
   /// In en, this message translates to:
-  /// **'{actor} restored a submission from {agent}'**
+  /// **'{actor} restored a secret from {agent}'**
   String auditSentenceAgentSubmissionRestored(String actor, String agent);
 
   /// No description provided for @auditSentenceAgentSubmissionPurged.
   ///
   /// In en, this message translates to:
-  /// **'A submission from {agent} was permanently deleted'**
+  /// **'Secret from {agent} purged'**
   String auditSentenceAgentSubmissionPurged(String agent);
 
   /// No description provided for @auditSentenceGrantRequestedFull.
   ///
   /// In en, this message translates to:
-  /// **'{agent} requested access to the whole vault {object}'**
+  /// **'{agent} requested vault {object}'**
   String auditSentenceGrantRequestedFull(String agent, String object);
 
   /// No description provided for @auditSentenceGrantCreatedFull.
   ///
   /// In en, this message translates to:
-  /// **'{agent} was granted access to the whole vault {object}'**
+  /// **'{agent} was granted vault {object}'**
   String auditSentenceGrantCreatedFull(String agent, String object);
 
   /// No description provided for @auditSentenceGrantApprovedFull.
   ///
   /// In en, this message translates to:
-  /// **'{agent} request for the whole vault {object} approved'**
+  /// **'Vault {object} approved for {agent}'**
   String auditSentenceGrantApprovedFull(String agent, String object);
 
   /// No description provided for @auditSentenceGrantDeniedFull.
   ///
   /// In en, this message translates to:
-  /// **'{agent} request for the whole vault {object} denied'**
+  /// **'Vault {object} denied for {agent}'**
   String auditSentenceGrantDeniedFull(String agent, String object);
 
   /// No description provided for @auditSentenceGrantRevokedFull.
   ///
   /// In en, this message translates to:
-  /// **'{agent} access to the whole vault {object} revoked'**
+  /// **'Vault {object} revoked for {agent}'**
   String auditSentenceGrantRevokedFull(String agent, String object);
 
   /// No description provided for @auditSentenceGrantConsumedFull.
   ///
   /// In en, this message translates to:
-  /// **'{agent} grant for the whole vault {object} consumed'**
+  /// **'{agent} used up vault {object}'**
   String auditSentenceGrantConsumedFull(String agent, String object);
 
   /// No description provided for @auditSentenceGrantExpiredFull.
   ///
   /// In en, this message translates to:
-  /// **'{agent} access to the whole vault {object} expired'**
+  /// **'Vault {object} expired for {agent}'**
   String auditSentenceGrantExpiredFull(String agent, String object);
 
   /// No description provided for @auditObjectUnnamed.
@@ -9710,7 +9710,7 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceLoginFailedUnknownTarget.
   ///
   /// In en, this message translates to:
-  /// **'Failed sign-in attempt'**
+  /// **'Failed sign-in'**
   String get auditSentenceLoginFailedUnknownTarget;
 }
 

@@ -5232,42 +5232,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceEntryShareCreated(String actor, String entry) {
-    return '$actor created a sharing link for $entry';
+    return '$actor shared $entry';
   }
 
   @override
   String auditSentenceEntryShareDelivered(String actor, String entry) {
-    return '$actor received the encrypted package for $entry';
+    return '$actor received $entry';
   }
 
   @override
   String auditSentenceEntryShareConfirmed(String actor, String entry) {
-    return '$actor confirmed display of $entry in their app (not proof of reading)';
+    return '$actor viewed $entry';
   }
 
   @override
   String auditSentenceEntryShareProtectionChanged(String actor, String entry) {
-    return '$actor changed sharing protection for $entry';
+    return '$actor changed link protection for $entry';
   }
 
   @override
   String auditSentenceEntryShareExpired(String entry) {
-    return 'The sharing link for $entry expired';
+    return 'Link to $entry expired';
   }
 
   @override
   String auditSentenceEntryShareRevoked(String actor, String entry) {
-    return '$actor revoked the sharing link for $entry';
+    return '$actor revoked the link to $entry';
   }
 
   @override
   String auditSentenceEntryShareEnded(String actor, String entry) {
-    return 'A legacy sharing link for $entry was ended (actor: $actor)';
+    return 'Legacy link to $entry ended';
   }
 
   @override
   String auditSentenceEntryShareSourceAccessRemoved(String entry) {
-    return 'The sharing link for $entry lost access to its source';
+    return 'Link to $entry lost access';
   }
 
   @override
@@ -5277,67 +5277,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceCredentialAccessDenied(String agent, String entry) {
-    return '$agent was denied access to $entry';
+    return '$agent was denied $entry';
   }
 
   @override
   String auditSentenceGrantRequested(String agent, String entry) {
-    return '$agent requested access to $entry';
+    return '$agent requested $entry';
   }
 
   @override
   String auditSentenceGrantCreated(String agent, String entry) {
-    return '$agent was granted access to $entry';
+    return '$agent was granted $entry';
   }
 
   @override
   String auditSentenceGrantApproved(String agent, String entry) {
-    return '$agent request for $entry approved';
+    return '$entry approved for $agent';
   }
 
   @override
   String auditSentenceGrantDenied(String agent, String entry) {
-    return '$agent request for $entry denied';
+    return '$entry denied for $agent';
   }
 
   @override
   String auditSentenceGrantRevoked(String agent, String entry) {
-    return '$agent access to $entry revoked';
+    return '$entry revoked for $agent';
   }
 
   @override
   String auditSentenceGrantConsumed(String agent, String entry) {
-    return '$agent grant for $entry consumed';
+    return '$agent used up $entry';
   }
 
   @override
   String auditSentenceGrantExpired(String agent, String entry) {
-    return '$agent access to $entry expired';
+    return '$entry expired for $agent';
   }
 
   @override
   String auditSentenceGrantSuperseded(String agent, String entry) {
-    return '$agent access to $entry replaced by full vault access';
+    return '$entry for $agent replaced by vault';
   }
 
   @override
   String auditSentenceAgentEnrolled(String agent) {
-    return '$agent enrolled in the system';
+    return '$agent enrolled';
   }
 
   @override
   String auditSentenceAgentBlocked(String actor, String agent) {
-    return '$actor blocked agent $agent';
+    return '$actor blocked $agent';
   }
 
   @override
   String auditSentenceAgentReactivated(String actor, String agent) {
-    return '$actor reactivated agent $agent';
+    return '$actor reactivated $agent';
   }
 
   @override
   String auditSentenceAgentDeleted(String actor, String agent) {
-    return '$actor deleted agent $agent';
+    return '$actor deleted $agent';
   }
 
   @override
@@ -5402,22 +5402,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceOrgMemberInvited(String actor) {
-    return '$actor sent an organization invitation';
+    return '$actor invited a member';
   }
 
   @override
   String auditSentenceOrgInvitationResent(String actor) {
-    return '$actor resent an organization invitation';
+    return '$actor resent an invitation';
   }
 
   @override
   String auditSentenceOrgInvitationCancelled(String actor) {
-    return '$actor cancelled an organization invitation';
+    return '$actor cancelled an invitation';
   }
 
   @override
   String auditSentenceOrgInvitationRoleChanged(String actor) {
-    return '$actor changed an organization invitation role';
+    return '$actor changed an invitation role';
   }
 
   @override
@@ -5427,17 +5427,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceAccountSetupCompleted(String actor) {
-    return '$actor completed account setup';
+    return '$actor set up the account';
   }
 
   @override
   String auditSentenceAccountRecoveryCompleted(String actor) {
-    return '$actor completed account recovery';
+    return '$actor recovered the account';
   }
 
   @override
   String auditSentenceLoginFailed(String object) {
-    return 'Failed sign-in to $object\'s account';
+    return 'Failed sign-in: $object';
   }
 
   @override
@@ -5447,47 +5447,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceOrgMemberJoined(String member) {
-    return '$member joined the organization';
+    return '$member joined';
   }
 
   @override
   String auditSentenceOrgMemberRemoved(String actor, String member) {
-    return '$actor removed $member from the organization';
+    return '$actor removed $member';
   }
 
   @override
   String auditSentenceOrgMemberRoleChanged(String actor, String member) {
-    return '$actor changed the roles of $member';
+    return '$actor changed roles of $member';
   }
 
   @override
   String auditSentenceAuditExportRequested(String actor) {
-    return '$actor exported the audit log';
+    return '$actor exported the log';
   }
 
   @override
   String auditSentenceAgentSubmissionSubmitted(String agent) {
-    return '$agent submitted a secret for approval';
+    return '$agent submitted a secret';
   }
 
   @override
   String auditSentenceAgentSubmissionApproved(String actor, String agent) {
-    return '$actor approved a submission from $agent';
+    return '$actor approved a secret from $agent';
   }
 
   @override
   String auditSentenceAgentSubmissionDenied(String actor, String agent) {
-    return '$actor denied a submission from $agent';
+    return '$actor denied a secret from $agent';
   }
 
   @override
   String auditSentenceAgentSubmissionUsed(String agent, String entry) {
-    return 'A submission from $agent was saved to $entry';
+    return 'Secret from $agent saved to $entry';
   }
 
   @override
   String auditSentenceAgentSubmissionRewrapped(String actor, String agent) {
-    return '$actor re-encrypted a submission from $agent';
+    return '$actor re-encrypted a secret from $agent';
   }
 
   @override
@@ -5495,52 +5495,52 @@ class AppLocalizationsEn extends AppLocalizations {
     String actor,
     String agent,
   ) {
-    return 'A submission from $agent was served to $actor for re-encryption';
+    return 'Secret from $agent served for re-encryption';
   }
 
   @override
   String auditSentenceAgentSubmissionRestored(String actor, String agent) {
-    return '$actor restored a submission from $agent';
+    return '$actor restored a secret from $agent';
   }
 
   @override
   String auditSentenceAgentSubmissionPurged(String agent) {
-    return 'A submission from $agent was permanently deleted';
+    return 'Secret from $agent purged';
   }
 
   @override
   String auditSentenceGrantRequestedFull(String agent, String object) {
-    return '$agent requested access to the whole vault $object';
+    return '$agent requested vault $object';
   }
 
   @override
   String auditSentenceGrantCreatedFull(String agent, String object) {
-    return '$agent was granted access to the whole vault $object';
+    return '$agent was granted vault $object';
   }
 
   @override
   String auditSentenceGrantApprovedFull(String agent, String object) {
-    return '$agent request for the whole vault $object approved';
+    return 'Vault $object approved for $agent';
   }
 
   @override
   String auditSentenceGrantDeniedFull(String agent, String object) {
-    return '$agent request for the whole vault $object denied';
+    return 'Vault $object denied for $agent';
   }
 
   @override
   String auditSentenceGrantRevokedFull(String agent, String object) {
-    return '$agent access to the whole vault $object revoked';
+    return 'Vault $object revoked for $agent';
   }
 
   @override
   String auditSentenceGrantConsumedFull(String agent, String object) {
-    return '$agent grant for the whole vault $object consumed';
+    return '$agent used up vault $object';
   }
 
   @override
   String auditSentenceGrantExpiredFull(String agent, String object) {
-    return '$agent access to the whole vault $object expired';
+    return 'Vault $object expired for $agent';
   }
 
   @override
@@ -5553,5 +5553,5 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditDetailAccount => 'Account';
 
   @override
-  String get auditSentenceLoginFailedUnknownTarget => 'Failed sign-in attempt';
+  String get auditSentenceLoginFailedUnknownTarget => 'Failed sign-in';
 }

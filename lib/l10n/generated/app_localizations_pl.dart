@@ -5288,42 +5288,42 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String auditSentenceEntryShareCreated(String actor, String entry) {
-    return '$actor utworzył(a) link udostępnienia wpisu $entry';
+    return '$actor udostępnił $entry';
   }
 
   @override
   String auditSentenceEntryShareDelivered(String actor, String entry) {
-    return '$actor odebrał zaszyfrowaną paczkę wpisu $entry';
+    return '$actor odebrał $entry';
   }
 
   @override
   String auditSentenceEntryShareConfirmed(String actor, String entry) {
-    return '$actor potwierdził wyświetlenie wpisu $entry w aplikacji (to nie dowód przeczytania)';
+    return '$actor wyświetlił $entry';
   }
 
   @override
   String auditSentenceEntryShareProtectionChanged(String actor, String entry) {
-    return '$actor zmienił(a) ochronę udostępnienia wpisu $entry';
+    return '$actor zmienił ochronę linku do $entry';
   }
 
   @override
   String auditSentenceEntryShareExpired(String entry) {
-    return 'Link udostępnienia wpisu $entry wygasł';
+    return 'Link do $entry wygasł';
   }
 
   @override
   String auditSentenceEntryShareRevoked(String actor, String entry) {
-    return '$actor odwołał(a) link udostępnienia wpisu $entry';
+    return '$actor odwołał link do $entry';
   }
 
   @override
   String auditSentenceEntryShareEnded(String actor, String entry) {
-    return 'Zakończono starszy link udostępnienia wpisu $entry (uczestnik: $actor)';
+    return 'Zakończono stary link do $entry';
   }
 
   @override
   String auditSentenceEntryShareSourceAccessRemoved(String entry) {
-    return 'Link udostępnienia wpisu $entry utracił dostęp do źródła';
+    return 'Link do $entry stracił dostęp';
   }
 
   @override
@@ -5333,67 +5333,67 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String auditSentenceCredentialAccessDenied(String agent, String entry) {
-    return '$agent otrzymał odmowę dostępu do $entry';
+    return '$agent nie dostał $entry';
   }
 
   @override
   String auditSentenceGrantRequested(String agent, String entry) {
-    return '$agent poprosił o dostęp do $entry';
+    return '$agent prosi o $entry';
   }
 
   @override
   String auditSentenceGrantCreated(String agent, String entry) {
-    return '$agent otrzymał dostęp do $entry';
+    return '$agent dostał $entry';
   }
 
   @override
   String auditSentenceGrantApproved(String agent, String entry) {
-    return 'Prośba agenta $agent o $entry zatwierdzona';
+    return 'Zatwierdzono $entry dla $agent';
   }
 
   @override
   String auditSentenceGrantDenied(String agent, String entry) {
-    return 'Prośba agenta $agent o $entry odrzucona';
+    return 'Odrzucono $entry dla $agent';
   }
 
   @override
   String auditSentenceGrantRevoked(String agent, String entry) {
-    return 'Dostęp agenta $agent do $entry odebrany';
+    return 'Cofnięto $entry dla $agent';
   }
 
   @override
   String auditSentenceGrantConsumed(String agent, String entry) {
-    return 'Dostęp agenta $agent do $entry wykorzystany';
+    return '$agent zużył dostęp do $entry';
   }
 
   @override
   String auditSentenceGrantExpired(String agent, String entry) {
-    return 'Dostęp agenta $agent do $entry wygasł';
+    return '$entry wygasł dla $agent';
   }
 
   @override
   String auditSentenceGrantSuperseded(String agent, String entry) {
-    return 'Dostęp agenta $agent do $entry zastąpiony dostępem do całego sejfu';
+    return '$entry dla $agent zastąpiony sejfem';
   }
 
   @override
   String auditSentenceAgentEnrolled(String agent) {
-    return '$agent zarejestrowany w systemie';
+    return '$agent zarejestrowany';
   }
 
   @override
   String auditSentenceAgentBlocked(String actor, String agent) {
-    return '$actor zablokował agenta $agent';
+    return '$actor zablokował $agent';
   }
 
   @override
   String auditSentenceAgentReactivated(String actor, String agent) {
-    return '$actor przywrócił agenta $agent';
+    return '$actor przywrócił $agent';
   }
 
   @override
   String auditSentenceAgentDeleted(String actor, String agent) {
-    return '$actor usunął agenta $agent';
+    return '$actor usunął $agent';
   }
 
   @override
@@ -5458,22 +5458,22 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String auditSentenceOrgMemberInvited(String actor) {
-    return '$actor wysłał zaproszenie do organizacji';
+    return '$actor zaprosił członka';
   }
 
   @override
   String auditSentenceOrgInvitationResent(String actor) {
-    return '$actor wysłał ponownie zaproszenie do organizacji';
+    return '$actor ponowił zaproszenie';
   }
 
   @override
   String auditSentenceOrgInvitationCancelled(String actor) {
-    return '$actor anulował zaproszenie do organizacji';
+    return '$actor anulował zaproszenie';
   }
 
   @override
   String auditSentenceOrgInvitationRoleChanged(String actor) {
-    return '$actor zmienił rolę zaproszenia do organizacji';
+    return '$actor zmienił rolę zaproszenia';
   }
 
   @override
@@ -5483,17 +5483,17 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String auditSentenceAccountSetupCompleted(String actor) {
-    return '$actor ukończył konfigurację konta';
+    return '$actor skonfigurował konto';
   }
 
   @override
   String auditSentenceAccountRecoveryCompleted(String actor) {
-    return '$actor ukończył odzyskiwanie konta';
+    return '$actor odzyskał konto';
   }
 
   @override
   String auditSentenceLoginFailed(String object) {
-    return 'Nieudana próba logowania na konto $object';
+    return 'Nieudane logowanie: $object';
   }
 
   @override
@@ -5503,47 +5503,47 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String auditSentenceOrgMemberJoined(String member) {
-    return '$member dołączył do organizacji';
+    return '$member dołączył';
   }
 
   @override
   String auditSentenceOrgMemberRemoved(String actor, String member) {
-    return '$actor usunął $member z organizacji';
+    return '$actor usunął $member';
   }
 
   @override
   String auditSentenceOrgMemberRoleChanged(String actor, String member) {
-    return '$actor zmienił role członka $member';
+    return '$actor zmienił role $member';
   }
 
   @override
   String auditSentenceAuditExportRequested(String actor) {
-    return '$actor wyeksportował dziennik audytu';
+    return '$actor wyeksportował dziennik';
   }
 
   @override
   String auditSentenceAgentSubmissionSubmitted(String agent) {
-    return '$agent przesłał sekret do zatwierdzenia';
+    return '$agent przesłał sekret';
   }
 
   @override
   String auditSentenceAgentSubmissionApproved(String actor, String agent) {
-    return '$actor zatwierdził zgłoszenie agenta $agent';
+    return '$actor zatwierdził sekret od $agent';
   }
 
   @override
   String auditSentenceAgentSubmissionDenied(String actor, String agent) {
-    return '$actor odrzucił zgłoszenie agenta $agent';
+    return '$actor odrzucił sekret od $agent';
   }
 
   @override
   String auditSentenceAgentSubmissionUsed(String agent, String entry) {
-    return 'Zgłoszenie agenta $agent zapisano we wpisie $entry';
+    return 'Sekret od $agent zapisany w $entry';
   }
 
   @override
   String auditSentenceAgentSubmissionRewrapped(String actor, String agent) {
-    return '$actor ponownie zaszyfrował zgłoszenie agenta $agent';
+    return '$actor przeszyfrował sekret od $agent';
   }
 
   @override
@@ -5551,52 +5551,52 @@ class AppLocalizationsPl extends AppLocalizations {
     String actor,
     String agent,
   ) {
-    return 'Zgłoszenie agenta $agent wydano $actor do ponownego szyfrowania';
+    return 'Sekret od $agent wydany do przeszyfrowania';
   }
 
   @override
   String auditSentenceAgentSubmissionRestored(String actor, String agent) {
-    return '$actor przywrócił zgłoszenie agenta $agent';
+    return '$actor przywrócił sekret od $agent';
   }
 
   @override
   String auditSentenceAgentSubmissionPurged(String agent) {
-    return 'Zgłoszenie agenta $agent zostało trwale usunięte';
+    return 'Sekret od $agent trwale usunięty';
   }
 
   @override
   String auditSentenceGrantRequestedFull(String agent, String object) {
-    return '$agent poprosił o dostęp do całego sejfu $object';
+    return '$agent prosi o sejf $object';
   }
 
   @override
   String auditSentenceGrantCreatedFull(String agent, String object) {
-    return '$agent otrzymał dostęp do całego sejfu $object';
+    return '$agent dostał sejf $object';
   }
 
   @override
   String auditSentenceGrantApprovedFull(String agent, String object) {
-    return 'Prośba agenta $agent o dostęp do całego sejfu $object zatwierdzona';
+    return 'Zatwierdzono sejf $object dla $agent';
   }
 
   @override
   String auditSentenceGrantDeniedFull(String agent, String object) {
-    return 'Prośba agenta $agent o dostęp do całego sejfu $object odrzucona';
+    return 'Odrzucono sejf $object dla $agent';
   }
 
   @override
   String auditSentenceGrantRevokedFull(String agent, String object) {
-    return 'Dostęp agenta $agent do całego sejfu $object odebrany';
+    return 'Cofnięto sejf $object dla $agent';
   }
 
   @override
   String auditSentenceGrantConsumedFull(String agent, String object) {
-    return 'Dostęp agenta $agent do całego sejfu $object wykorzystany';
+    return '$agent zużył dostęp do sejfu $object';
   }
 
   @override
   String auditSentenceGrantExpiredFull(String agent, String object) {
-    return 'Dostęp agenta $agent do całego sejfu $object wygasł';
+    return 'Sejf $object wygasł dla $agent';
   }
 
   @override
@@ -5609,6 +5609,5 @@ class AppLocalizationsPl extends AppLocalizations {
   String get auditDetailAccount => 'Konto';
 
   @override
-  String get auditSentenceLoginFailedUnknownTarget =>
-      'Nieudana próba logowania';
+  String get auditSentenceLoginFailedUnknownTarget => 'Nieudane logowanie';
 }

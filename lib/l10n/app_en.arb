@@ -4407,7 +4407,7 @@
       }
     }
   },
-  "auditSentenceEntryShareCreated": "{actor} created a sharing link for {entry}",
+  "auditSentenceEntryShareCreated": "{actor} shared {entry}",
   "@auditSentenceEntryShareCreated": {
     "placeholders": {
       "actor": {
@@ -4418,7 +4418,7 @@
       }
     }
   },
-  "auditSentenceEntryShareDelivered": "{actor} received the encrypted package for {entry}",
+  "auditSentenceEntryShareDelivered": "{actor} received {entry}",
   "@auditSentenceEntryShareDelivered": {
     "placeholders": {
       "actor": {
@@ -4429,7 +4429,7 @@
       }
     }
   },
-  "auditSentenceEntryShareConfirmed": "{actor} confirmed display of {entry} in their app (not proof of reading)",
+  "auditSentenceEntryShareConfirmed": "{actor} viewed {entry}",
   "@auditSentenceEntryShareConfirmed": {
     "placeholders": {
       "actor": {
@@ -4440,7 +4440,7 @@
       }
     }
   },
-  "auditSentenceEntryShareProtectionChanged": "{actor} changed sharing protection for {entry}",
+  "auditSentenceEntryShareProtectionChanged": "{actor} changed link protection for {entry}",
   "@auditSentenceEntryShareProtectionChanged": {
     "placeholders": {
       "actor": {
@@ -4451,7 +4451,7 @@
       }
     }
   },
-  "auditSentenceEntryShareExpired": "The sharing link for {entry} expired",
+  "auditSentenceEntryShareExpired": "Link to {entry} expired",
   "@auditSentenceEntryShareExpired": {
     "placeholders": {
       "entry": {
@@ -4459,7 +4459,7 @@
       }
     }
   },
-  "auditSentenceEntryShareRevoked": "{actor} revoked the sharing link for {entry}",
+  "auditSentenceEntryShareRevoked": "{actor} revoked the link to {entry}",
   "@auditSentenceEntryShareRevoked": {
     "placeholders": {
       "actor": {
@@ -4470,7 +4470,7 @@
       }
     }
   },
-  "auditSentenceEntryShareEnded": "A legacy sharing link for {entry} was ended (actor: {actor})",
+  "auditSentenceEntryShareEnded": "Legacy link to {entry} ended",
   "@auditSentenceEntryShareEnded": {
     "placeholders": {
       "actor": {
@@ -4481,7 +4481,7 @@
       }
     }
   },
-  "auditSentenceEntryShareSourceAccessRemoved": "The sharing link for {entry} lost access to its source",
+  "auditSentenceEntryShareSourceAccessRemoved": "Link to {entry} lost access",
   "@auditSentenceEntryShareSourceAccessRemoved": {
     "placeholders": {
       "entry": {
@@ -4500,7 +4500,7 @@
       }
     }
   },
-  "auditSentenceCredentialAccessDenied": "{agent} was denied access to {entry}",
+  "auditSentenceCredentialAccessDenied": "{agent} was denied {entry}",
   "@auditSentenceCredentialAccessDenied": {
     "placeholders": {
       "agent": {
@@ -4511,7 +4511,7 @@
       }
     }
   },
-  "auditSentenceGrantRequested": "{agent} requested access to {entry}",
+  "auditSentenceGrantRequested": "{agent} requested {entry}",
   "@auditSentenceGrantRequested": {
     "placeholders": {
       "agent": {
@@ -4522,7 +4522,7 @@
       }
     }
   },
-  "auditSentenceGrantCreated": "{agent} was granted access to {entry}",
+  "auditSentenceGrantCreated": "{agent} was granted {entry}",
   "@auditSentenceGrantCreated": {
     "placeholders": {
       "agent": {
@@ -4533,7 +4533,7 @@
       }
     }
   },
-  "auditSentenceGrantApproved": "{agent} request for {entry} approved",
+  "auditSentenceGrantApproved": "{entry} approved for {agent}",
   "@auditSentenceGrantApproved": {
     "placeholders": {
       "agent": {
@@ -4544,7 +4544,7 @@
       }
     }
   },
-  "auditSentenceGrantDenied": "{agent} request for {entry} denied",
+  "auditSentenceGrantDenied": "{entry} denied for {agent}",
   "@auditSentenceGrantDenied": {
     "placeholders": {
       "agent": {
@@ -4555,7 +4555,7 @@
       }
     }
   },
-  "auditSentenceGrantRevoked": "{agent} access to {entry} revoked",
+  "auditSentenceGrantRevoked": "{entry} revoked for {agent}",
   "@auditSentenceGrantRevoked": {
     "placeholders": {
       "agent": {
@@ -4566,7 +4566,7 @@
       }
     }
   },
-  "auditSentenceGrantConsumed": "{agent} grant for {entry} consumed",
+  "auditSentenceGrantConsumed": "{agent} used up {entry}",
   "@auditSentenceGrantConsumed": {
     "placeholders": {
       "agent": {
@@ -4577,7 +4577,7 @@
       }
     }
   },
-  "auditSentenceGrantExpired": "{agent} access to {entry} expired",
+  "auditSentenceGrantExpired": "{entry} expired for {agent}",
   "@auditSentenceGrantExpired": {
     "placeholders": {
       "agent": {
@@ -4588,7 +4588,7 @@
       }
     }
   },
-  "auditSentenceGrantSuperseded": "{agent} access to {entry} replaced by full vault access",
+  "auditSentenceGrantSuperseded": "{entry} for {agent} replaced by vault",
   "@auditSentenceGrantSuperseded": {
     "placeholders": {
       "agent": {
@@ -4599,7 +4599,7 @@
       }
     }
   },
-  "auditSentenceAgentEnrolled": "{agent} enrolled in the system",
+  "auditSentenceAgentEnrolled": "{agent} enrolled",
   "@auditSentenceAgentEnrolled": {
     "placeholders": {
       "agent": {
@@ -4607,7 +4607,7 @@
       }
     }
   },
-  "auditSentenceAgentBlocked": "{actor} blocked agent {agent}",
+  "auditSentenceAgentBlocked": "{actor} blocked {agent}",
   "@auditSentenceAgentBlocked": {
     "placeholders": {
       "actor": {
@@ -4618,7 +4618,7 @@
       }
     }
   },
-  "auditSentenceAgentReactivated": "{actor} reactivated agent {agent}",
+  "auditSentenceAgentReactivated": "{actor} reactivated {agent}",
   "@auditSentenceAgentReactivated": {
     "placeholders": {
       "actor": {
@@ -4629,7 +4629,7 @@
       }
     }
   },
-  "auditSentenceAgentDeleted": "{actor} deleted agent {agent}",
+  "auditSentenceAgentDeleted": "{actor} deleted {agent}",
   "@auditSentenceAgentDeleted": {
     "placeholders": {
       "actor": {
@@ -4772,7 +4772,7 @@
       }
     }
   },
-  "auditSentenceOrgMemberInvited": "{actor} sent an organization invitation",
+  "auditSentenceOrgMemberInvited": "{actor} invited a member",
   "@auditSentenceOrgMemberInvited": {
     "placeholders": {
       "actor": {
@@ -4780,7 +4780,7 @@
       }
     }
   },
-  "auditSentenceOrgInvitationResent": "{actor} resent an organization invitation",
+  "auditSentenceOrgInvitationResent": "{actor} resent an invitation",
   "@auditSentenceOrgInvitationResent": {
     "placeholders": {
       "actor": {
@@ -4788,7 +4788,7 @@
       }
     }
   },
-  "auditSentenceOrgInvitationCancelled": "{actor} cancelled an organization invitation",
+  "auditSentenceOrgInvitationCancelled": "{actor} cancelled an invitation",
   "@auditSentenceOrgInvitationCancelled": {
     "placeholders": {
       "actor": {
@@ -4796,7 +4796,7 @@
       }
     }
   },
-  "auditSentenceOrgInvitationRoleChanged": "{actor} changed an organization invitation role",
+  "auditSentenceOrgInvitationRoleChanged": "{actor} changed an invitation role",
   "@auditSentenceOrgInvitationRoleChanged": {
     "placeholders": {
       "actor": {
@@ -4812,7 +4812,7 @@
       }
     }
   },
-  "auditSentenceAccountSetupCompleted": "{actor} completed account setup",
+  "auditSentenceAccountSetupCompleted": "{actor} set up the account",
   "@auditSentenceAccountSetupCompleted": {
     "placeholders": {
       "actor": {
@@ -4820,7 +4820,7 @@
       }
     }
   },
-  "auditSentenceAccountRecoveryCompleted": "{actor} completed account recovery",
+  "auditSentenceAccountRecoveryCompleted": "{actor} recovered the account",
   "@auditSentenceAccountRecoveryCompleted": {
     "placeholders": {
       "actor": {
@@ -4828,7 +4828,7 @@
       }
     }
   },
-  "auditSentenceLoginFailed": "Failed sign-in to {object}'s account",
+  "auditSentenceLoginFailed": "Failed sign-in: {object}",
   "auditSentenceVaultExported": "{actor} exported vault {object}",
   "@auditSentenceVaultExported": {
     "placeholders": {
@@ -4840,7 +4840,7 @@
       }
     }
   },
-  "auditSentenceOrgMemberJoined": "{member} joined the organization",
+  "auditSentenceOrgMemberJoined": "{member} joined",
   "@auditSentenceOrgMemberJoined": {
     "placeholders": {
       "member": {
@@ -4848,7 +4848,7 @@
       }
     }
   },
-  "auditSentenceOrgMemberRemoved": "{actor} removed {member} from the organization",
+  "auditSentenceOrgMemberRemoved": "{actor} removed {member}",
   "@auditSentenceOrgMemberRemoved": {
     "placeholders": {
       "actor": {
@@ -4859,7 +4859,7 @@
       }
     }
   },
-  "auditSentenceOrgMemberRoleChanged": "{actor} changed the roles of {member}",
+  "auditSentenceOrgMemberRoleChanged": "{actor} changed roles of {member}",
   "@auditSentenceOrgMemberRoleChanged": {
     "placeholders": {
       "actor": {
@@ -4870,7 +4870,7 @@
       }
     }
   },
-  "auditSentenceAuditExportRequested": "{actor} exported the audit log",
+  "auditSentenceAuditExportRequested": "{actor} exported the log",
   "@auditSentenceAuditExportRequested": {
     "placeholders": {
       "actor": {
@@ -4878,7 +4878,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionSubmitted": "{agent} submitted a secret for approval",
+  "auditSentenceAgentSubmissionSubmitted": "{agent} submitted a secret",
   "@auditSentenceAgentSubmissionSubmitted": {
     "placeholders": {
       "agent": {
@@ -4886,7 +4886,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionApproved": "{actor} approved a submission from {agent}",
+  "auditSentenceAgentSubmissionApproved": "{actor} approved a secret from {agent}",
   "@auditSentenceAgentSubmissionApproved": {
     "placeholders": {
       "actor": {
@@ -4897,7 +4897,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionDenied": "{actor} denied a submission from {agent}",
+  "auditSentenceAgentSubmissionDenied": "{actor} denied a secret from {agent}",
   "@auditSentenceAgentSubmissionDenied": {
     "placeholders": {
       "actor": {
@@ -4908,7 +4908,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionUsed": "A submission from {agent} was saved to {entry}",
+  "auditSentenceAgentSubmissionUsed": "Secret from {agent} saved to {entry}",
   "@auditSentenceAgentSubmissionUsed": {
     "placeholders": {
       "agent": {
@@ -4919,7 +4919,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionRewrapped": "{actor} re-encrypted a submission from {agent}",
+  "auditSentenceAgentSubmissionRewrapped": "{actor} re-encrypted a secret from {agent}",
   "@auditSentenceAgentSubmissionRewrapped": {
     "placeholders": {
       "actor": {
@@ -4930,7 +4930,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionRewrapSourceServed": "A submission from {agent} was served to {actor} for re-encryption",
+  "auditSentenceAgentSubmissionRewrapSourceServed": "Secret from {agent} served for re-encryption",
   "@auditSentenceAgentSubmissionRewrapSourceServed": {
     "placeholders": {
       "actor": {
@@ -4941,7 +4941,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionRestored": "{actor} restored a submission from {agent}",
+  "auditSentenceAgentSubmissionRestored": "{actor} restored a secret from {agent}",
   "@auditSentenceAgentSubmissionRestored": {
     "placeholders": {
       "actor": {
@@ -4952,7 +4952,7 @@
       }
     }
   },
-  "auditSentenceAgentSubmissionPurged": "A submission from {agent} was permanently deleted",
+  "auditSentenceAgentSubmissionPurged": "Secret from {agent} purged",
   "@auditSentenceAgentSubmissionPurged": {
     "placeholders": {
       "agent": {
@@ -4960,7 +4960,7 @@
       }
     }
   },
-  "auditSentenceGrantRequestedFull": "{agent} requested access to the whole vault {object}",
+  "auditSentenceGrantRequestedFull": "{agent} requested vault {object}",
   "@auditSentenceGrantRequestedFull": {
     "placeholders": {
       "agent": {
@@ -4971,7 +4971,7 @@
       }
     }
   },
-  "auditSentenceGrantCreatedFull": "{agent} was granted access to the whole vault {object}",
+  "auditSentenceGrantCreatedFull": "{agent} was granted vault {object}",
   "@auditSentenceGrantCreatedFull": {
     "placeholders": {
       "agent": {
@@ -4982,7 +4982,7 @@
       }
     }
   },
-  "auditSentenceGrantApprovedFull": "{agent} request for the whole vault {object} approved",
+  "auditSentenceGrantApprovedFull": "Vault {object} approved for {agent}",
   "@auditSentenceGrantApprovedFull": {
     "placeholders": {
       "agent": {
@@ -4993,7 +4993,7 @@
       }
     }
   },
-  "auditSentenceGrantDeniedFull": "{agent} request for the whole vault {object} denied",
+  "auditSentenceGrantDeniedFull": "Vault {object} denied for {agent}",
   "@auditSentenceGrantDeniedFull": {
     "placeholders": {
       "agent": {
@@ -5004,7 +5004,7 @@
       }
     }
   },
-  "auditSentenceGrantRevokedFull": "{agent} access to the whole vault {object} revoked",
+  "auditSentenceGrantRevokedFull": "Vault {object} revoked for {agent}",
   "@auditSentenceGrantRevokedFull": {
     "placeholders": {
       "agent": {
@@ -5015,7 +5015,7 @@
       }
     }
   },
-  "auditSentenceGrantConsumedFull": "{agent} grant for the whole vault {object} consumed",
+  "auditSentenceGrantConsumedFull": "{agent} used up vault {object}",
   "@auditSentenceGrantConsumedFull": {
     "placeholders": {
       "agent": {
@@ -5026,7 +5026,7 @@
       }
     }
   },
-  "auditSentenceGrantExpiredFull": "{agent} access to the whole vault {object} expired",
+  "auditSentenceGrantExpiredFull": "Vault {object} expired for {agent}",
   "@auditSentenceGrantExpiredFull": {
     "placeholders": {
       "agent": {
@@ -5047,5 +5047,5 @@
       }
     }
   },
-  "auditSentenceLoginFailedUnknownTarget": "Failed sign-in attempt"
+  "auditSentenceLoginFailedUnknownTarget": "Failed sign-in"
 }
