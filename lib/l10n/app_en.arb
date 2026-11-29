@@ -2949,10 +2949,8 @@
   "auditFilterReset": "Reset",
   "auditFilterApply": "Apply",
   "auditDetailEntry": "Entry",
-  "auditDetailCurrentLogin": "Current login",
   "auditDetailVault": "Vault",
   "auditDetailReason": "Reason",
-  "auditDetailNone": "No additional details.",
   "auditActorOwner": "Owner",
   "auditActorSystem": "System",
   "auditActorAgent": "Agent",
@@ -4429,7 +4427,7 @@
       }
     }
   },
-  "auditSentenceEntryShareConfirmed": "{actor} viewed {entry}",
+  "auditSentenceEntryShareConfirmed": "{actor}: app confirmed display of {entry}",
   "@auditSentenceEntryShareConfirmed": {
     "placeholders": {
       "actor": {
@@ -4870,7 +4868,7 @@
       }
     }
   },
-  "auditSentenceAuditExportRequested": "{actor} exported the log",
+  "auditSentenceAuditExportRequested": "{actor} requested a log export",
   "@auditSentenceAuditExportRequested": {
     "placeholders": {
       "actor": {

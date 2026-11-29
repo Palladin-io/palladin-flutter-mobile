@@ -3133,16 +3133,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditDetailEntry => 'Entry';
 
   @override
-  String get auditDetailCurrentLogin => 'Current login';
-
-  @override
   String get auditDetailVault => 'Vault';
 
   @override
   String get auditDetailReason => 'Reason';
-
-  @override
-  String get auditDetailNone => 'No additional details.';
 
   @override
   String get auditActorOwner => 'Owner';
@@ -5242,7 +5236,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceEntryShareConfirmed(String actor, String entry) {
-    return '$actor viewed $entry';
+    return '$actor: app confirmed display of $entry';
   }
 
   @override
@@ -5462,7 +5456,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String auditSentenceAuditExportRequested(String actor) {
-    return '$actor exported the log';
+    return '$actor requested a log export';
   }
 
   @override

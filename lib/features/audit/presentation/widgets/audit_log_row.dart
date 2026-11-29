@@ -23,13 +23,12 @@ import '../audit_filters.dart';
 import '../audit_log_format.dart';
 import '../pages/global_audit_log_page.dart';
 
-/// A single audit log row: the full event sentence (up to two lines), then one
-/// line of chips that collapses into "+N", and the time. Every chip has an
-/// icon; only the event chip carries a semantic colour. Agent, entry and vault
-/// chips show the resource's own icon; a full-height line divides every
-/// chip's icon from its label. The Reason chip comes last, folds into "+N"
-/// like the others and expands the agent's reason in place; tapping the row opens the details
-/// sheet. All values are metadata only — never secrets.
+/// A single audit log row: the event sentence (up to two lines), then one line
+/// of chips that collapses into "+N", and the time. Only the event chip
+/// carries a semantic colour; Agent, Entry and Vault chips show the resource's
+/// own icon. The Reason chip comes last, folds into "+N" like the others and
+/// expands the agent's reason in place; tapping the row opens the details
+/// sheet.
 class AuditLogRow extends StatefulWidget {
   const AuditLogRow({
     super.key,
@@ -775,8 +774,8 @@ class _DetailCard extends StatelessWidget {
           children: [
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0) Divider(height: 1, thickness: 1, color: divider),
-              // A single value (e.g. the expandable reason) skips the
-              // intrinsic pass, which its LayoutBuilder does not support.
+              // A lone last field skips the intrinsic pass, which its
+              // LayoutBuilder does not support.
               if (rows[i].length == 1)
                 rows[i].single
               else

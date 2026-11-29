@@ -5630,12 +5630,6 @@ abstract class AppLocalizations {
   /// **'Entry'**
   String get auditDetailEntry;
 
-  /// No description provided for @auditDetailCurrentLogin.
-  ///
-  /// In en, this message translates to:
-  /// **'Current login'**
-  String get auditDetailCurrentLogin;
-
   /// No description provided for @auditDetailVault.
   ///
   /// In en, this message translates to:
@@ -5647,12 +5641,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reason'**
   String get auditDetailReason;
-
-  /// No description provided for @auditDetailNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No additional details.'**
-  String get auditDetailNone;
 
   /// No description provided for @auditActorOwner.
   ///
@@ -9329,7 +9317,7 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceEntryShareConfirmed.
   ///
   /// In en, this message translates to:
-  /// **'{actor} viewed {entry}'**
+  /// **'{actor}: app confirmed display of {entry}'**
   String auditSentenceEntryShareConfirmed(String actor, String entry);
 
   /// No description provided for @auditSentenceEntryShareProtectionChanged.
@@ -9593,7 +9581,7 @@ abstract class AppLocalizations {
   /// No description provided for @auditSentenceAuditExportRequested.
   ///
   /// In en, this message translates to:
-  /// **'{actor} exported the log'**
+  /// **'{actor} requested a log export'**
   String auditSentenceAuditExportRequested(String actor);
 
   /// No description provided for @auditSentenceAgentSubmissionSubmitted.

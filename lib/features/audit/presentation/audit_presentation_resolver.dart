@@ -2,6 +2,8 @@ import '../../../core/utils/app_logger.dart';
 import '../../agents/domain/entities/agent.dart';
 import '../../agents/domain/repositories/agents_repository.dart';
 import '../../agents/presentation/bloc/agents_cubit.dart';
+import '../../grants/domain/entities/grant.dart';
+import '../../grants/domain/repositories/grants_repository.dart';
 import '../../vault/data/services/member_sync_service.dart';
 import '../../vault/domain/entities/vault_entity.dart';
 import '../../vault/domain/repositories/vault_members_repository.dart';
@@ -21,6 +23,7 @@ final class AuditPresentationNames {
     this.agentIcons = const {},
     this.vaultIcons = const {},
     this.entryIcons = const {},
+    this.reasons = const {},
   });
 
   final Map<String, String> agents;
@@ -32,6 +35,9 @@ final class AuditPresentationNames {
   final Map<String, AuditIdentityIcon> vaultIcons;
   final Map<String, String> entryIcons;
 
+  /// Decrypted Agent request reasons keyed by audit log id; memory only.
+  final Map<String, String> reasons;
+
   AuditPresentationNames merge(AuditPresentationNames other) =>
       AuditPresentationNames(
         agents: {...agents, ...other.agents},
@@ -42,11 +48,11 @@ final class AuditPresentationNames {
         agentIcons: {...agentIcons, ...other.agentIcons},
         vaultIcons: {...vaultIcons, ...other.vaultIcons},
         entryIcons: {...entryIcons, ...other.entryIcons},
+        reasons: {...reasons, ...other.reasons},
       );
 
-  /// Keeps only the values referenced by [agentIds], [vaultIds],
-  /// [entryIds] and [memberIds].
   AuditPresentationNames retain({
+    required Set<String> auditIds,
     required Set<String> agentIds,
     required Set<String> vaultIds,
     required Set<String> entryIds,
@@ -63,6 +69,7 @@ final class AuditPresentationNames {
       agentIcons: only(agentIcons, agentIds),
       vaultIcons: only(vaultIcons, vaultIds),
       entryIcons: only(entryIcons, entryIds),
+      reasons: only(reasons, auditIds),
     );
   }
 }
@@ -80,6 +87,12 @@ abstract interface class AuditPresentationResolver {
     required String scopedVaultId,
   });
 
+  /// Opens Agent request reasons for reason-bearing rows, keyed by audit id.
+  Future<Map<String, String>> resolveReasons(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  });
+
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,
     AuditPresentationNames names,
@@ -94,7 +107,9 @@ final class LocalAuditPresentationResolver
     required VaultListCubit vaultListCubit,
     required VaultMembersRepository vaultMembersRepository,
     required MemberIndexReader memberIndex,
-  }) : _agentsRepository = agentsRepository,
+    GrantsRepository? grantsRepository,
+  }) : _grantsRepository = grantsRepository,
+       _agentsRepository = agentsRepository,
        _agentsCubit = agentsCubit,
        _vaultListCubit = vaultListCubit,
        _vaultMembersRepository = vaultMembersRepository,
@@ -105,6 +120,14 @@ final class LocalAuditPresentationResolver
   final VaultListCubit _vaultListCubit;
   final VaultMembersRepository _vaultMembersRepository;
   final MemberIndexReader _memberIndex;
+  final GrantsRepository? _grantsRepository;
+
+  static const _reasonEvents = {
+    AuditEventType.credentialAccessed,
+    AuditEventType.grantRequested,
+    AuditEventType.grantApproved,
+    AuditEventType.grantDenied,
+  };
 
   @override
   Future<AuditPresentationNames> resolveNames(
@@ -207,6 +230,92 @@ final class LocalAuditPresentationResolver
   }
 
   @override
+  Future<Map<String, String>> resolveReasons(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  }) async {
+    final grants = _grantsRepository;
+    final coordinates = {
+      for (final entry in page)
+        entry.id: ?_reasonCoordinate(entry, scopedVaultId),
+    };
+    if (grants == null || coordinates.isEmpty) return const {};
+    try {
+      return await grants.withPresentationReads((read) async {
+        final fetched = <(String, String), Future<Grant?>>{};
+        final reasons = <String, String>{};
+        await Future.wait([
+          for (final MapEntry(key: auditId, value: coordinate)
+              in coordinates.entries)
+            (fetched[(coordinate.vaultId, coordinate.grantId)] ??= read(
+              coordinate.vaultId,
+              coordinate.grantId,
+            ).then<Grant?>((grant) => grant, onError: (_, _) => null)).then((
+              grant,
+            ) {
+              if (grant == null) return;
+              if (_boundReason(grant, coordinate) case final reason?) {
+                reasons[auditId] = reason;
+              }
+            }),
+        ]);
+        return reasons;
+      });
+    } catch (_) {
+      AppLogger.w('Audit', 'Local grant-reason resolution failed');
+      return const {};
+    }
+  }
+
+  _ReasonCoordinate? _reasonCoordinate(
+    AuditLogEntry entry,
+    String? scopedVaultId,
+  ) {
+    final grantId = entry.metadata['grantId'];
+    final vaultId = entry.vaultId;
+    final agentId = entry.agentId;
+    if (!_reasonEvents.contains(entry.eventType) ||
+        grantId == null ||
+        grantId.isEmpty ||
+        vaultId == null ||
+        agentId == null ||
+        (scopedVaultId != null && vaultId != scopedVaultId)) {
+      return null;
+    }
+    return (
+      grantId: grantId,
+      vaultId: vaultId,
+      agentId: agentId,
+      entryId: entry.entryId,
+      grantType: entry.metadata['grantType']?.toLowerCase(),
+    );
+  }
+
+  /// The audit row and the separately fetched grant must agree on every
+  /// coordinate. The grant's own scope decides the Entry binding: a FULL grant
+  /// covers the whole Vault and has no Entry. Its reason is bound to the grant
+  /// by the authenticated envelope that the grants repository verifies.
+  String? _boundReason(Grant grant, _ReasonCoordinate coordinate) {
+    final scopeMatches = switch (grant.scope) {
+      GrantScope.full =>
+        grant.entryId == null && coordinate.grantType != 'granular',
+      GrantScope.granular =>
+        grant.entryId != null &&
+            grant.entryId == coordinate.entryId &&
+            coordinate.grantType != 'full',
+      _ => false,
+    };
+    if (!scopeMatches ||
+        grant.id != coordinate.grantId ||
+        grant.vaultId != coordinate.vaultId ||
+        grant.agentId != coordinate.agentId) {
+      return null;
+    }
+    final reason = grant.reason?.trim();
+    return reason == null || reason.isEmpty ? null : reason;
+  }
+
+  @override
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,
     AuditPresentationNames names,
@@ -258,6 +367,7 @@ final class LocalAuditPresentationResolver
               : names.entryIcons[entry.entryId],
           vaultIcon: vaultIcon?.icon,
           vaultColor: vaultIcon?.color,
+          agentReason: names.reasons[entry.id],
           localPresentationOnly: true,
           metadata: entry.metadata,
         );
@@ -338,3 +448,11 @@ final class LocalAuditPresentationResolver
     }
   }
 }
+
+typedef _ReasonCoordinate = ({
+  String grantId,
+  String vaultId,
+  String agentId,
+  String? entryId,
+  String? grantType,
+});

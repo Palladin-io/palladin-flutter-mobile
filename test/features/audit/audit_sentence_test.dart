@@ -50,7 +50,7 @@ void main() {
       spans.where((s) => s.bold).map((s) => s.text.trim()).toList();
 
   group('auditEventSentence — who + action + object', () {
-    test('failed login does not present the target account as the actor', () {
+    test('failed login names the target account as the object', () {
       final spans = auditEventSentence(
         en,
         _entry(
@@ -64,9 +64,8 @@ void main() {
         const {},
       )!;
 
-      expect(plain(spans), 'Failed login attempt');
-      expect(bold(spans), isEmpty);
-      expect(plain(spans), isNot(contains('target-user-id')));
+      expect(plain(spans), 'Failed sign-in: target-user-id');
+      expect(bold(spans), ['target-user-id']);
     });
 
     test('vault.created with a name reads actor + action + bold object', () {
@@ -79,8 +78,8 @@ void main() {
         ),
         const {},
       )!;
-      expect(plain(spans), 'vault Production created by Patryk');
-      expect(bold(spans), ['Production', 'Patryk']);
+      expect(plain(spans), 'Patryk created vault Production');
+      expect(bold(spans), ['Patryk', 'Production']);
     });
 
     test('vault.created without a name uses a generic, non-id fallback', () {
@@ -89,8 +88,8 @@ void main() {
         _entry(AuditEventType.vaultCreated, actorName: 'Patryk'),
         const {},
       )!;
-      expect(plain(spans), 'a vault created by Patryk');
-      expect(bold(spans), ['Patryk']);
+      expect(plain(spans), 'Patryk created vault (unnamed)');
+      expect(bold(spans), ['Patryk', '(unnamed)']);
     });
 
     test('entry.created uses the entry label as the object', () {
@@ -103,8 +102,8 @@ void main() {
         ),
         const {},
       )!;
-      expect(plain(spans), 'Stripe Key by Patryk');
-      expect(bold(spans), ['Stripe Key', 'Patryk']);
+      expect(plain(spans), 'Patryk created entry Stripe Key');
+      expect(bold(spans), ['Patryk', 'Stripe Key']);
     });
 
     test('Vault log uses locally resolved actor and Entry names', () {
@@ -121,8 +120,8 @@ void main() {
         const {},
       )!;
 
-      expect(plain(spans), 'Stripe Key by Patryk');
-      expect(bold(spans), ['Stripe Key', 'Patryk']);
+      expect(plain(spans), 'Patryk deleted entry Stripe Key');
+      expect(bold(spans), ['Patryk', 'Stripe Key']);
     });
 
     test('Vault log safely shortens unresolved actor and object ids', () {
@@ -137,7 +136,7 @@ void main() {
         const {},
       )!;
 
-      expect(plain(spans), 'entry-12…purged by user-123…opaque');
+      expect(plain(spans), 'user-123…opaque deleted entry entry-12…purged');
     });
 
     test('org.created reads from metadata.name', () {
@@ -150,7 +149,7 @@ void main() {
         ),
         const {},
       )!;
-      expect(plain(spans), 'organization Acme created by Patryk');
+      expect(plain(spans), 'Patryk created organization Acme');
     });
 
     test('apikey.revoked reads from metadata.keyName', () {
@@ -163,8 +162,8 @@ void main() {
         ),
         const {},
       )!;
-      expect(plain(spans), 'API key CI deploy revoked by Patryk');
-      expect(bold(spans), ['CI deploy', 'Patryk']);
+      expect(plain(spans), 'Patryk revoked API key CI deploy');
+      expect(bold(spans), ['Patryk', 'CI deploy']);
     });
 
     test('agent.blocked names actor and the affected agent', () {
@@ -178,8 +177,8 @@ void main() {
         ),
         const {},
       )!;
-      expect(plain(spans), 'agent claude-code-01 blocked by Patryk');
-      expect(bold(spans), ['claude-code-01', 'Patryk']);
+      expect(plain(spans), 'Patryk blocked claude-code-01');
+      expect(bold(spans), ['Patryk', 'claude-code-01']);
     });
 
     test('agent.enrolled subject is the agent', () {
@@ -193,8 +192,17 @@ void main() {
         ),
         const {},
       )!;
-      expect(plain(spans), 'github-copilot enrolled in the system');
+      expect(plain(spans), 'github-copilot enrolled');
       expect(bold(spans), ['github-copilot']);
+    });
+
+    test('an audit export is a request, not a finished export', () {
+      final spans = auditEventSentence(
+        en,
+        _entry(AuditEventType.auditExportRequested, actorName: 'Patryk'),
+        const {},
+      )!;
+      expect(plain(spans), 'Patryk requested a log export');
     });
 
     test('user.signed-up is a single-actor sentence', () {
@@ -213,8 +221,8 @@ void main() {
         _entry(AuditEventType.vaultUpdated, metadata: const {'name': 'Prod'}),
         const {},
       )!;
-      expect(plain(spans), 'vault Prod updated by Unknown user');
-      expect(bold(spans), ['Prod', 'Unknown user']);
+      expect(plain(spans), 'Unknown user updated vault Prod');
+      expect(bold(spans), ['Unknown user', 'Prod']);
     });
 
     test(
@@ -232,8 +240,8 @@ void main() {
           ),
           const {},
         )!;
-        expect(plain(spans), 'vault Prod created by Patryk');
-        expect(bold(spans), ['Prod', 'Patryk']);
+        expect(plain(spans), 'Patryk created vault Prod');
+        expect(bold(spans), ['Patryk', 'Prod']);
       },
     );
 
@@ -248,24 +256,18 @@ void main() {
         ),
         const {'a-9': 'cursor-ai'},
       )!;
-      expect(plain(spans), 'Token by cursor-ai');
+      expect(plain(spans), 'cursor-ai updated entry Token');
     });
 
-    test(
-      'grant.* / credential.* / unknown keep the legacy rendering (null)',
-      () {
-        for (final type in [
-          AuditEventType.grantCreated,
-          AuditEventType.credentialAccessDenied,
-          AuditEventType.unknown,
-        ]) {
-          expect(
-            auditEventSentence(en, _entry(type, actorName: 'X'), const {}),
-            isNull,
-            reason: '$type',
-          );
-        }
-      },
-    );
+    test('only an unknown event keeps the label fallback (null)', () {
+      expect(
+        auditEventSentence(
+          en,
+          _entry(AuditEventType.unknown, actorName: 'X'),
+          const {},
+        ),
+        isNull,
+      );
+    });
   });
 }

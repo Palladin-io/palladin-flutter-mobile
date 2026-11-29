@@ -43,6 +43,7 @@ void registerActivityPreview() {
       memberSync: vaultPreview,
       vaultId: vaultId,
       entryId: entryId,
+      presentationResolver: PreviewAuditNames(),
     ),
   );
   getIt.registerSingleton<AgentsRepository>(activityPreview);
@@ -1123,6 +1124,12 @@ class PreviewAuditNames implements AuditPresentationResolver {
     List<AuditLogEntry> page, {
     required String scopedVaultId,
   }) => resolveNames(page);
+  // Fixture rows already carry their fictional reasons.
+  @override
+  Future<Map<String, String>> resolveReasons(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  }) async => {for (final entry in page) entry.id: ?entry.agentReason};
   @override
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,

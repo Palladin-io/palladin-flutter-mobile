@@ -259,12 +259,17 @@ class DashboardCubit extends Cubit<DashboardState> {
       _recentActivitySource = List.unmodifiable(page.entries);
       _recentActivityNames = const AuditPresentationNames();
       final names = await auditPresentationResolver.resolveNames(page.entries);
+      final reasons = await auditPresentationResolver.resolveReasons(
+        page.entries,
+      );
       if (loadGeneration != _loadGeneration ||
           generation != _recentActivityGeneration ||
           isClosed) {
         return;
       }
-      _recentActivityNames = _recentActivityNames.merge(names);
+      _recentActivityNames = _recentActivityNames
+          .merge(names)
+          .merge(AuditPresentationNames(reasons: reasons));
     } on DioException catch (e, s) {
       if (loadGeneration != _loadGeneration || isClosed) return;
       _clearRecentActivitySource();
@@ -351,6 +356,7 @@ class DashboardCubit extends Cubit<DashboardState> {
               ..removeWhere((id, _) => refreshedEntryIds.contains(id)),
             ...refreshed.entryIcons,
           },
+          reasons: _recentActivityNames.reasons,
         );
         _emitRefreshedRecentActivity();
       }
