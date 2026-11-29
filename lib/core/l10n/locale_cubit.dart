@@ -4,7 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../storage/user_preferences.dart';
 
 class LocaleCubit extends Cubit<Locale> {
-  LocaleCubit(this._prefs, {Locale initial = const Locale('en')}) : super(initial);
+  LocaleCubit(this._prefs, {Locale initial = const Locale('en')})
+    : super(initial);
 
   final UserPreferences _prefs;
 

@@ -34,12 +34,10 @@ class AppLogger {
   /// Logs a debug-level message.
   ///
   /// [tag] identifies the module/component (e.g. 'Auth', 'HTTP').
-  static void d(String tag, String message) =>
-      _logger.d('[$tag] $message');
+  static void d(String tag, String message) => _logger.d('[$tag] $message');
 
   /// Logs an info-level message.
-  static void i(String tag, String message) =>
-      _logger.i('[$tag] $message');
+  static void i(String tag, String message) => _logger.i('[$tag] $message');
 
   /// Logs a warning-level message with an optional [error] object.
   static void w(String tag, String message, {Object? error}) =>
@@ -51,6 +49,5 @@ class AppLogger {
     String message, {
     Object? error,
     StackTrace? stackTrace,
-  }) =>
-      _logger.e('[$tag] $message', error: error, stackTrace: stackTrace);
+  }) => _logger.e('[$tag] $message', error: error, stackTrace: stackTrace);
 }

@@ -13,8 +13,8 @@ import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_form_section.dart';
 import '../../../../core/widgets/card_action_footer.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -184,50 +184,21 @@ class _EntrySharingTabState extends State<EntrySharingTab>
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: AppColors.modalBackground(Theme.of(context).brightness),
+      backgroundColor: AppColors.transparent,
       builder: (sheetContext) {
         _sheetContext = sheetContext;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Center(child: SheetDragHandle()),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.screenH),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.sharingRevoke,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.onSurface(
-                        Theme.of(sheetContext).brightness,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.fieldGap),
-                  Text(
-                    l10n.sharingRevokeNotice,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.onSurfaceSubtle(
-                        Theme.of(sheetContext).brightness,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SheetActionButtons(
-              onCancel: () => Navigator.of(sheetContext).pop(false),
-              onConfirm: () => Navigator.of(sheetContext).pop(true),
-              confirmLabel: l10n.sharingRevoke,
-              confirmColor: AppColors.brandRed,
-              equalActions: true,
-            ),
-          ],
+        return AppSheetFrame(
+          title: l10n.sharingRevoke,
+          subtitle: Text(l10n.sharingRevokeNotice),
+          body: const SizedBox.shrink(),
+          bodyPadding: EdgeInsets.zero,
+          footer: SheetActionButtons(
+            onCancel: () => Navigator.of(sheetContext).pop(false),
+            onConfirm: () => Navigator.of(sheetContext).pop(true),
+            confirmLabel: l10n.sharingRevoke,
+            confirmColor: AppColors.brandRed,
+            equalActions: true,
+          ),
         );
       },
     );
@@ -283,21 +254,13 @@ class _EntrySharingTabState extends State<EntrySharingTab>
       backgroundColor: AppColors.transparent,
       builder: (sheetContext) {
         _sheetContext = sheetContext;
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        return EntryShareProtectionSheet(
+          protection: EntryShareProtection.values.firstWhere(
+            (value) => value.name == item.protection,
           ),
-          child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * 0.8,
-            child: EntryShareProtectionSheet(
-              protection: EntryShareProtection.values.firstWhere(
-                (value) => value.name == item.protection,
-              ),
-              authorityEpoch: _sheetAuthorityEpoch,
-              onSave: (protection, secret) =>
-                  _cubit.changeProtection(item.shareId, protection, secret),
-            ),
-          ),
+          authorityEpoch: _sheetAuthorityEpoch,
+          onSave: (protection, secret) =>
+              _cubit.changeProtection(item.shareId, protection, secret),
         );
       },
     );
@@ -447,7 +410,9 @@ class EntrySharingListBody extends StatelessWidget {
             Text(l10n.sharingEmpty, style: textStyle),
           for (final (index, item) in state.items.indexed)
             Padding(
-              padding: EdgeInsets.only(top: index == 0 ? 0 : AppSpacing.cardGap),
+              padding: EdgeInsets.only(
+                top: index == 0 ? 0 : AppSpacing.cardGap,
+              ),
               child: _ShareCard(
                 item: item,
                 showChangeProtection: onChangeProtection != null,

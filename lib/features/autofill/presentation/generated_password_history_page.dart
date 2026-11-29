@@ -158,7 +158,7 @@ class _GeneratedPasswordHistoryPageState
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: AppColors.modalBackground(Theme.of(context).brightness),
+      backgroundColor: AppColors.transparent,
       builder: (_) => BlocProvider<VaultListCubit>.value(
         value: vaults,
         child: ChooseEntryVaultSheet(

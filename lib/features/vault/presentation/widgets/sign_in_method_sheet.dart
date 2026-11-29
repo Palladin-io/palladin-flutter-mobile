@@ -7,8 +7,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_dropdown_field.dart';
 import '../../../../core/widgets/app_toggle.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../data/services/sign_in_candidate_service.dart';
@@ -357,150 +357,114 @@ class _SignInMethodBodyState extends State<_SignInMethodBody> {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
+    return AppSheetFrame(
+      title: l10n.entrySignInMethodLabel,
+      // The long hint scrolls with the form so small screens with large
+      // text and the keyboard open keep the fields reachable.
+      body: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: SheetDragHandle()),
-          // The fields scroll in the height left above the footer band, which
-          // alone absorbs the keyboard inset, so small screens with large
-          // text never overflow the sheet.
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenH,
-                AppSpacing.sm,
-                AppSpacing.screenH,
-                AppSpacing.section,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l10n.entrySignInMethodLabel,
-                    style: TextStyle(
-                      color: AppColors.onSurface(brightness),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.innerGap),
-                  Text(
-                    l10n.entrySignInMethodHint,
-                    style: TextStyle(
-                      color: AppColors.onSurfaceMuted(brightness),
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-                  _providerChoices(l10n, brightness),
-                  if (ContactConfig.email.isNotEmpty)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () => launchUrl(
-                          ContactConfig.providerSuggestionUri(
-                            l10n.entrySignInMethodMissingProviderSubject,
-                          ),
-                          mode: LaunchMode.externalApplication,
-                        ),
-                        child: Text(l10n.entrySignInMethodMissingProvider),
-                      ),
-                    ),
-                  if (widget.loadCandidates != null && _provider != null) ...[
-                    const SizedBox(height: AppSpacing.fieldGap),
-                    AnimatedSize(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      alignment: Alignment.topCenter,
-                      child: _linkedEntryField(l10n),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.fieldGap),
-                  OnboardingTextField(
-                    key: const ValueKey('sign-in-method-account'),
-                    label: l10n.entrySignInMethodAccount,
-                    hintText: l10n.entrySignInMethodAccountHint,
-                    controller: _accountController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.done,
-                    borderColor: _accountTooLong ? AppColors.brandRed : null,
-                    focusBorderColor: _accountTooLong
-                        ? AppColors.brandRed
-                        : null,
-                    // A typed account is no longer the linked Credential's.
-                    onChanged: (_) {
-                      if (_accountTooLong || _entry != null) {
-                        setState(() {
-                          _accountTooLong = false;
-                          _entry = null;
-                        });
-                      }
-                    },
-                    onSubmitted: (_) => _submit(),
-                    feedbackChild: Text(
-                      l10n.entrySignInMethodAccountTooLong,
-                      style: const TextStyle(
-                        color: AppColors.brandRed,
-                        fontSize: 11,
-                      ),
-                    ),
-                    feedbackVisible: _accountTooLong,
-                    feedbackReserveSpace: false,
-                  ),
-                  const SizedBox(height: AppSpacing.fieldGap),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.entrySignInMethodVisibility,
-                          style: TextStyle(
-                            color: AppColors.onSurface(brightness),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      AppToggle(
-                        value: _discovery,
-                        onChanged: (value) =>
-                            setState(() => _discovery = value),
-                      ),
-                    ],
-                  ),
-                  if (widget.canRemove) ...[
-                    const SizedBox(height: AppSpacing.fieldGap),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        key: const ValueKey('sign-in-method-remove'),
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(const SignInMethodChoice(null)),
-                        child: Text(
-                          l10n.entrySignInMethodRemove,
-                          style: const TextStyle(color: AppColors.brandRed),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+          Text(
+            l10n.entrySignInMethodHint,
+            style: TextStyle(
+              color: AppColors.onSurfaceMuted(brightness),
+              fontSize: 12,
+              height: 1.4,
             ),
           ),
-          SheetActionButtons(
-            onCancel: () => Navigator.of(context).pop(),
-            onConfirm: _provider == null ? null : _submit,
-            confirmLabel: l10n.entrySaveAction,
-            confirmColor: AppColors.brandRed,
+          const SizedBox(height: AppSpacing.section),
+          _providerChoices(l10n, brightness),
+          if (ContactConfig.email.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => launchUrl(
+                  ContactConfig.providerSuggestionUri(
+                    l10n.entrySignInMethodMissingProviderSubject,
+                  ),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Text(l10n.entrySignInMethodMissingProvider),
+              ),
+            ),
+          if (widget.loadCandidates != null && _provider != null) ...[
+            const SizedBox(height: AppSpacing.fieldGap),
+            AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              alignment: Alignment.topCenter,
+              child: _linkedEntryField(l10n),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.fieldGap),
+          OnboardingTextField(
+            key: const ValueKey('sign-in-method-account'),
+            label: l10n.entrySignInMethodAccount,
+            hintText: l10n.entrySignInMethodAccountHint,
+            controller: _accountController,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            borderColor: _accountTooLong ? AppColors.brandRed : null,
+            focusBorderColor: _accountTooLong ? AppColors.brandRed : null,
+            // A typed account is no longer the linked Credential's.
+            onChanged: (_) {
+              if (_accountTooLong || _entry != null) {
+                setState(() {
+                  _accountTooLong = false;
+                  _entry = null;
+                });
+              }
+            },
+            onSubmitted: (_) => _submit(),
+            feedbackChild: Text(
+              l10n.entrySignInMethodAccountTooLong,
+              style: const TextStyle(color: AppColors.brandRed, fontSize: 11),
+            ),
+            feedbackVisible: _accountTooLong,
+            feedbackReserveSpace: false,
           ),
+          const SizedBox(height: AppSpacing.fieldGap),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.entrySignInMethodVisibility,
+                  style: TextStyle(
+                    color: AppColors.onSurface(brightness),
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              AppToggle(
+                value: _discovery,
+                onChanged: (value) => setState(() => _discovery = value),
+              ),
+            ],
+          ),
+          if (widget.canRemove) ...[
+            const SizedBox(height: AppSpacing.fieldGap),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('sign-in-method-remove'),
+                onPressed: () =>
+                    Navigator.of(context).pop(const SignInMethodChoice(null)),
+                child: Text(
+                  l10n.entrySignInMethodRemove,
+                  style: const TextStyle(color: AppColors.brandRed),
+                ),
+              ),
+            ),
+          ],
         ],
+      ),
+      footer: SheetActionButtons(
+        onCancel: () => Navigator.of(context).pop(),
+        onConfirm: _provider == null ? null : _submit,
+        confirmLabel: l10n.entrySaveAction,
+        confirmColor: AppColors.brandRed,
       ),
     );
   }

@@ -349,6 +349,7 @@ class _ConsentChoicesState extends State<_ConsentForm> {
           ? null
           : () => _save(acceptAll: true),
     );
+    final media = MediaQuery.of(context);
     return PopScope(
       canPop: !busy,
       child: Column(
@@ -360,7 +361,17 @@ class _ConsentChoicesState extends State<_ConsentForm> {
               child: body,
             ),
           ),
-          footer,
+          // This sheet is hosted by SheetSurface, not AppSheetFrame, so the
+          // footer band keeps absorbing the keyboard inset through its
+          // bottom SafeArea.
+          MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(
+                bottom: media.padding.bottom + media.viewInsets.bottom,
+              ),
+            ),
+            child: footer,
+          ),
         ],
       ),
     );

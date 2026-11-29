@@ -3,10 +3,11 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/approve_action_button.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/icon_color_browser_sheet.dart';
 import '../../../../core/widgets/icon_picker_grid.dart'
     show IconPickerGrid, IconMoreTile, IconPresetTile;
+import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import 'agent_format.dart';
@@ -127,85 +128,50 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom:
-              MediaQuery.viewInsetsOf(context).bottom +
-              MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.fieldGap,
-              AppSpacing.screenH,
-              AppSpacing.xl,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _SheetHandle(),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  l10n.agentApproveTitle,
-                  style: TextStyle(
-                    color: AppColors.onSurface(brightness),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.chipGap),
-                Text(
-                  l10n.agentApproveSetupHint,
-                  style: TextStyle(
-                    color: AppColors.onSurfaceMuted(brightness),
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                OnboardingTextField(
-                  controller: _nameController,
-                  label: l10n.agentNameLabel,
-                  hintText: l10n.agentNamePlaceholder,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _FieldLabel(label: l10n.agentTypeLabel),
-                const SizedBox(height: AppSpacing.sm),
-                _AgentTypeAutocomplete(
-                  controller: _typeController,
-                  onChanged: (value, _) {
-                    setState(() => _selectedTypeValue = value);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                _FieldLabel(label: l10n.agentIconLabel),
-                const SizedBox(height: AppSpacing.sm),
-                _IconGrid(
-                  selected: _selectedIcon,
-                  selectedColor: _selectedColor,
-                  onSelected: (value) => setState(() {
-                    _selectedIcon = value;
-                    if (value != null) _selectedColor = agentIconColor(value);
-                  }),
-                  onMoreTapped: _openIconBrowser,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                _ApproveFooter(onCancel: _cancel, onConfirm: _confirm),
-              ],
-            ),
+    return AppSheetFrame(
+      title: l10n.agentApproveTitle,
+      subtitle: Text(l10n.agentApproveSetupHint),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OnboardingTextField(
+            controller: _nameController,
+            label: l10n.agentNameLabel,
+            hintText: l10n.agentNamePlaceholder,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
           ),
-        ),
+          const SizedBox(height: AppSpacing.lg),
+          _FieldLabel(label: l10n.agentTypeLabel),
+          const SizedBox(height: AppSpacing.sm),
+          _AgentTypeAutocomplete(
+            controller: _typeController,
+            onChanged: (value, _) {
+              setState(() => _selectedTypeValue = value);
+            },
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _FieldLabel(label: l10n.agentIconLabel),
+          const SizedBox(height: AppSpacing.sm),
+          _IconGrid(
+            selected: _selectedIcon,
+            selectedColor: _selectedColor,
+            onSelected: (value) => setState(() {
+              _selectedIcon = value;
+              if (value != null) _selectedColor = agentIconColor(value);
+            }),
+            onMoreTapped: _openIconBrowser,
+          ),
+        ],
+      ),
+      footer: SheetActionButtons(
+        onCancel: _cancel,
+        onConfirm: _confirm,
+        cancelLabel: l10n.apiKeysCancel,
+        confirmLabel: l10n.agentsApprove,
+        confirmColor: AppColors.positiveAccent,
       ),
     );
   }
@@ -553,80 +519,6 @@ class _IconGrid extends StatelessWidget {
         );
       },
       moreTile: IconMoreTile(onTap: onMoreTapped),
-    );
-  }
-}
-
-// ────────────────────────────────────────────────────────────────────────
-// Footer + sheet handle
-// ────────────────────────────────────────────────────────────────────────
-
-/// Footer row matching the web modal pattern: a subtle Cancel (1 unit
-/// wide) next to a green tinted Approve CTA (2 units wide).
-class _ApproveFooter extends StatelessWidget {
-  const _ApproveFooter({required this.onCancel, required this.onConfirm});
-
-  final VoidCallback onCancel;
-  final VoidCallback onConfirm;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-
-    return Row(
-      children: [
-        Expanded(
-          flex: 1,
-          child: SizedBox(
-            height: 44,
-            child: OutlinedButton(
-              onPressed: onCancel,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.onSurface(brightness),
-                side: BorderSide(color: AppColors.cardBorder(brightness)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: Text(
-                l10n.apiKeysCancel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.cardGap),
-        Expanded(
-          flex: 2,
-          child: ApproveActionButton(
-            label: l10n.agentsApprove,
-            onPressed: onConfirm,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SheetHandle extends StatelessWidget {
-  const _SheetHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Center(
-      child: Container(
-        width: 36,
-        height: 4,
-        decoration: BoxDecoration(
-          color: AppColors.onSurfaceSubtle(brightness).withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
     );
   }
 }

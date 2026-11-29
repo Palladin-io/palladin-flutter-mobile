@@ -71,7 +71,9 @@ class AppAutocompleteField<T extends Object> extends StatelessWidget {
           onChanged: onTextChanged,
           onSubmitted: (_) => onFieldSubmitted(),
           suffixIcon: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.fieldGap),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.fieldGap,
+            ),
             child: Icon(
               Icons.expand_more,
               size: 18,

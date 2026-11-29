@@ -31,10 +31,12 @@ void main() async {
   final themeMode = await prefs.themeMode;
   final locale = await prefs.locale;
 
-  runApp(PalladinApp(
-    config: config,
-    userPreferences: prefs,
-    initialThemeMode: themeMode,
-    initialLocale: locale,
-  ));
+  runApp(
+    PalladinApp(
+      config: config,
+      userPreferences: prefs,
+      initialThemeMode: themeMode,
+      initialLocale: locale,
+    ),
+  );
 }

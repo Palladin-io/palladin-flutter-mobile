@@ -28,7 +28,10 @@ class DeepLinkService {
       final uri = await _appLinks.getInitialLink();
       return uri == null ? null : _routeFor(uri);
     } catch (e) {
-      AppLogger.w('DeepLink', 'Initial link resolution failed: ${e.runtimeType}');
+      AppLogger.w(
+        'DeepLink',
+        'Initial link resolution failed: ${e.runtimeType}',
+      );
       return null;
     }
   }
@@ -56,7 +59,9 @@ class DeepLinkService {
     if (uri.scheme != _scheme) return null;
     // Both `palladin://verify-email?token=…` (host) and
     // `palladin:///verify-email?token=…` (path) shapes are tolerated.
-    final target = uri.host.isNotEmpty ? uri.host : uri.pathSegments.firstOrNull;
+    final target = uri.host.isNotEmpty
+        ? uri.host
+        : uri.pathSegments.firstOrNull;
     switch (target) {
       case 'verify-email':
         final token = uri.queryParameters['token'];

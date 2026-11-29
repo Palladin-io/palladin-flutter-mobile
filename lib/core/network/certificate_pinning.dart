@@ -29,7 +29,10 @@ class CertificatePinningService {
       if (!ok) AppLogger.w('Pinning', 'Pin mismatch for $host');
       return ok;
     } catch (e) {
-      AppLogger.w('Pinning', 'SPKI extraction failed for $host: ${e.runtimeType}');
+      AppLogger.w(
+        'Pinning',
+        'SPKI extraction failed for $host: ${e.runtimeType}',
+      );
       return false;
     }
   }
@@ -90,7 +93,12 @@ class CertificatePinningService {
     if (end > der.length) {
       throw const FormatException('ASN.1 length exceeds buffer');
     }
-    return _Asn1Element(tag: tag, start: start, contentStart: contentStart, end: end);
+    return _Asn1Element(
+      tag: tag,
+      start: start,
+      contentStart: contentStart,
+      end: end,
+    );
   }
 }
 

@@ -3,7 +3,6 @@ import '../theme/app_colors.dart';
 import 'app_sheet_frame.dart';
 import 'sheet_action_buttons.dart';
 
-
 /// Shared confirmation layout; owners supply copy and retain mutation handling.
 class ConfirmationSheet extends StatelessWidget {
   const ConfirmationSheet({

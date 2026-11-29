@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/multi_select_dropdown.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -137,150 +138,104 @@ class _AuditLogFilterSheetState extends State<AuditLogFilterSheet> {
     final brightness = Theme.of(context).brightness;
     final vaults = widget.vaults;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
+    return AppSheetFrame(
+      title: l10n.auditFilterTitle,
+      body: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenH,
-                AppSpacing.sm,
-                AppSpacing.screenH,
-                AppSpacing.xl,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.onSurfaceSubtle(
-                          brightness,
-                        ).withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.headerGap),
-                  Text(
-                    l10n.auditFilterTitle,
-                    style: TextStyle(
-                      color: AppColors.onSurface(brightness),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-                  MultiSelectDropdown(
-                    label: l10n.auditFilterEventTypes,
-                    placeholder: l10n.auditFilterAllEventTypes,
-                    options: [
-                      for (final g in widget.groups)
-                        (value: g.name, label: auditGroupLabel(l10n, g)),
-                    ],
-                    selected: _groups.map((g) => g.name).toSet(),
-                    onChanged: (values) => setState(() {
-                      _groups = widget.groups
-                          .where((g) => values.contains(g.name))
-                          .toSet();
-                    }),
-                  ),
-                  if (vaults != null && vaults.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.section),
-                    MultiSelectDropdown(
-                      label: l10n.auditFilterVault,
-                      placeholder: l10n.auditFilterAllVaults,
-                      options: [
-                        for (final v in vaults) (value: v.id, label: v.name),
-                      ],
-                      selected: _vaultIds,
-                      onChanged: (values) => setState(() => _vaultIds = values),
-                    ),
-                  ],
-                  if (widget.users.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.section),
-                    MultiSelectDropdown(
-                      label: l10n.auditFilterUser,
-                      placeholder: l10n.auditFilterAllUsers,
-                      options: [
-                        for (final u in widget.users)
-                          (
-                            value: u.id,
-                            // Disambiguate unnamed actors with a short id so
-                            // multiple unknown users aren't identical entries.
-                            label:
-                                u.name ??
-                                l10n.auditUserUnknownShort(_shortId(u.id)),
-                          ),
-                      ],
-                      selected: _userIds,
-                      onChanged: (values) => setState(() => _userIds = values),
-                    ),
-                  ],
-                  if (widget.agents.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.section),
-                    MultiSelectDropdown(
-                      label: l10n.auditFilterAgent,
-                      placeholder: l10n.auditFilterAllAgents,
-                      options: [
-                        for (final a in widget.agents)
-                          (value: a.id, label: a.name),
-                      ],
-                      selected: _agentIds,
-                      onChanged: (values) => setState(() => _agentIds = values),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.section),
-                  _SectionLabel(text: l10n.auditFilterDateRange),
-                  const SizedBox(height: AppSpacing.innerGap),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _DateField(
-                          label: l10n.auditFilterFrom,
-                          value: _from,
-                          onTap: () => _pickDate(isFrom: true),
-                          onClear: _from == null
-                              ? null
-                              : () => setState(() => _from = null),
-                          brightness: brightness,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.fieldGap),
-                      Expanded(
-                        child: _DateField(
-                          label: l10n.auditFilterTo,
-                          value: _to,
-                          onTap: () => _pickDate(isFrom: false),
-                          onClear: _to == null
-                              ? null
-                              : () => setState(() => _to = null),
-                          brightness: brightness,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+          MultiSelectDropdown(
+            label: l10n.auditFilterEventTypes,
+            placeholder: l10n.auditFilterAllEventTypes,
+            options: [
+              for (final g in widget.groups)
+                (value: g.name, label: auditGroupLabel(l10n, g)),
+            ],
+            selected: _groups.map((g) => g.name).toSet(),
+            onChanged: (values) => setState(() {
+              _groups = widget.groups
+                  .where((g) => values.contains(g.name))
+                  .toSet();
+            }),
           ),
-          SheetActionButtons(
-            onCancel: _reset,
-            onConfirm: _apply,
-            cancelLabel: l10n.auditFilterReset,
-            confirmLabel: l10n.auditFilterApply,
-            confirmColor: AppColors.brandRed,
+          if (vaults != null && vaults.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.section),
+            MultiSelectDropdown(
+              label: l10n.auditFilterVault,
+              placeholder: l10n.auditFilterAllVaults,
+              options: [for (final v in vaults) (value: v.id, label: v.name)],
+              selected: _vaultIds,
+              onChanged: (values) => setState(() => _vaultIds = values),
+            ),
+          ],
+          if (widget.users.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.section),
+            MultiSelectDropdown(
+              label: l10n.auditFilterUser,
+              placeholder: l10n.auditFilterAllUsers,
+              options: [
+                for (final u in widget.users)
+                  (
+                    value: u.id,
+                    // Disambiguate unnamed actors with a short id so
+                    // multiple unknown users aren't identical entries.
+                    label: u.name ?? l10n.auditUserUnknownShort(_shortId(u.id)),
+                  ),
+              ],
+              selected: _userIds,
+              onChanged: (values) => setState(() => _userIds = values),
+            ),
+          ],
+          if (widget.agents.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.section),
+            MultiSelectDropdown(
+              label: l10n.auditFilterAgent,
+              placeholder: l10n.auditFilterAllAgents,
+              options: [
+                for (final a in widget.agents) (value: a.id, label: a.name),
+              ],
+              selected: _agentIds,
+              onChanged: (values) => setState(() => _agentIds = values),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.section),
+          _SectionLabel(text: l10n.auditFilterDateRange),
+          const SizedBox(height: AppSpacing.innerGap),
+          Row(
+            children: [
+              Expanded(
+                child: _DateField(
+                  label: l10n.auditFilterFrom,
+                  value: _from,
+                  onTap: () => _pickDate(isFrom: true),
+                  onClear: _from == null
+                      ? null
+                      : () => setState(() => _from = null),
+                  brightness: brightness,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.fieldGap),
+              Expanded(
+                child: _DateField(
+                  label: l10n.auditFilterTo,
+                  value: _to,
+                  onTap: () => _pickDate(isFrom: false),
+                  onClear: _to == null
+                      ? null
+                      : () => setState(() => _to = null),
+                  brightness: brightness,
+                ),
+              ),
+            ],
           ),
         ],
+      ),
+      footer: SheetActionButtons(
+        onCancel: _reset,
+        onConfirm: _apply,
+        cancelLabel: l10n.auditFilterReset,
+        confirmLabel: l10n.auditFilterApply,
+        confirmColor: AppColors.brandRed,
       ),
     );
   }

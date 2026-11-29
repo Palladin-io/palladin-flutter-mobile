@@ -6,8 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -154,97 +154,66 @@ class _RegrantSheetBodyState extends State<_RegrantSheetBody> {
         }
       },
       builder: (context, state) {
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.modalBackground(brightness),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
+        return AppSheetFrame(
+          title: l10n.approvalRegrantTitle,
+          subtitle: _Subtitle(grant: widget.grant),
+          body: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.sm,
-                  AppSpacing.screenH,
-                  AppSpacing.xl,
+              if (widget.grant.scope == GrantScope.full) ...[
+                WarningZone(
+                  title: l10n.grantAccessFullTrustTitle,
+                  message: l10n.grantAccessFullTrustBody,
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Center(child: SheetDragHandle()),
-                    const SizedBox(height: AppSpacing.headerGap),
-                    Text(
-                      l10n.approvalRegrantTitle,
-                      style: TextStyle(
-                        color: AppColors.onSurface(brightness),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.innerGap),
-                    _Subtitle(grant: widget.grant),
-                    if (widget.grant.scope == GrantScope.full) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      WarningZone(
-                        title: l10n.grantAccessFullTrustTitle,
-                        message: l10n.grantAccessFullTrustBody,
-                      ),
-                    ],
-                    if (_isScriptExecution) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      WarningZone(
-                        title: l10n.grantAccessScriptTrustTitle,
-                        message: l10n.grantAccessScriptTrustBody,
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      l10n.approvalAccessType,
-                      style: TextStyle(
-                        color: AppColors.onSurfaceSubtle(brightness),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.innerGap),
-                    GrantLimitSelector(
-                      value: _limit,
-                      enabled: !state.isSubmitting,
-                      onChanged: (l) => setState(() => _limit = l),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      l10n.approvalMethodsLegend,
-                      style: TextStyle(
-                        color: AppColors.onSurfaceSubtle(brightness),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.innerGap),
-                    GrantMethodsSelector(
-                      value: _isScriptExecution
-                          ? const [GrantMethod.exec]
-                          : _methods,
-                      enabled: !state.isSubmitting && !_isScriptExecution,
-                      onChanged: (m) => setState(() => _methods = m),
-                    ),
-                  ],
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              if (_isScriptExecution) ...[
+                WarningZone(
+                  title: l10n.grantAccessScriptTrustTitle,
+                  message: l10n.grantAccessScriptTrustBody,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              Text(
+                l10n.approvalAccessType,
+                style: TextStyle(
+                  color: AppColors.onSurfaceSubtle(brightness),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              SheetActionButtons(
-                onCancel: () => Navigator.of(context).pop(),
-                onConfirm: _onConfirm,
-                confirmLabel: state.isSubmitting
-                    ? l10n.approvalRegranting
-                    : l10n.approvalRegrant,
-                confirmColor: AppColors.positiveAccent,
-                busy: state.isSubmitting,
+              const SizedBox(height: AppSpacing.innerGap),
+              GrantLimitSelector(
+                value: _limit,
+                enabled: !state.isSubmitting,
+                onChanged: (l) => setState(() => _limit = l),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                l10n.approvalMethodsLegend,
+                style: TextStyle(
+                  color: AppColors.onSurfaceSubtle(brightness),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.innerGap),
+              GrantMethodsSelector(
+                value: _isScriptExecution ? const [GrantMethod.exec] : _methods,
+                enabled: !state.isSubmitting && !_isScriptExecution,
+                onChanged: (m) => setState(() => _methods = m),
               ),
             ],
+          ),
+          footer: SheetActionButtons(
+            onCancel: () => Navigator.of(context).pop(),
+            onConfirm: _onConfirm,
+            confirmLabel: state.isSubmitting
+                ? l10n.approvalRegranting
+                : l10n.approvalRegrant,
+            confirmColor: AppColors.positiveAccent,
+            busy: state.isSubmitting,
           ),
         );
       },

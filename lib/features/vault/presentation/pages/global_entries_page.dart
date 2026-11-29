@@ -111,7 +111,7 @@ class _GlobalEntriesPageState extends State<GlobalEntriesPage>
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: AppColors.modalBackground(Theme.of(context).brightness),
+      backgroundColor: AppColors.transparent,
       builder: (_) => BlocProvider.value(
         value: _vaults,
         child: ChooseEntryVaultSheet(

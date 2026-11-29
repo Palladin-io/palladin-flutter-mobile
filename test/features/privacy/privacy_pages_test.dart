@@ -369,7 +369,7 @@ void main() {
         );
         final footerBorder =
             (footerContainer.decoration! as BoxDecoration).border! as Border;
-        expect(footerBorder.top.color, AppColors.cardBorder(brightness));
+        expect(footerBorder.top.color, AppColors.navBorder(brightness));
         expect(footerBorder.top.style, BorderStyle.solid);
 
         final tiles = find.byType(ExpansionTile);

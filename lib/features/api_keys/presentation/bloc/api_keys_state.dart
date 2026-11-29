@@ -76,15 +76,18 @@ class ApiKeysState {
       status: status ?? this.status,
       apiKeys: apiKeys ?? this.apiKeys,
       error: clearError ? null : (error ?? this.error),
-      mutationError:
-          clearMutationError ? null : (mutationError ?? this.mutationError),
-      revokingKeyId:
-          clearRevokingKeyId ? null : (revokingKeyId ?? this.revokingKeyId),
+      mutationError: clearMutationError
+          ? null
+          : (mutationError ?? this.mutationError),
+      revokingKeyId: clearRevokingKeyId
+          ? null
+          : (revokingKeyId ?? this.revokingKeyId),
       activatingKeyId: clearActivatingKeyId
           ? null
           : (activatingKeyId ?? this.activatingKeyId),
-      deletingKeyId:
-          clearDeletingKeyId ? null : (deletingKeyId ?? this.deletingKeyId),
+      deletingKeyId: clearDeletingKeyId
+          ? null
+          : (deletingKeyId ?? this.deletingKeyId),
     );
   }
 }

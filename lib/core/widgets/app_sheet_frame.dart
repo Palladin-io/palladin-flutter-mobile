@@ -46,6 +46,8 @@ class AppSheetFrame extends StatelessWidget {
   /// False when [body] manages its own scrolling (e.g. a list or grid).
   final bool scrollable;
 
+  static const double _pinnedHeaderMinHeight = 360;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
@@ -56,6 +58,24 @@ class AppSheetFrame extends StatelessWidget {
       padding: bodyPadding.copyWith(bottom: bodyPadding.bottom + bottomInset),
       child: body,
     );
+    final header = [
+      const Center(child: SheetDragHandle()),
+      _SheetHeader(
+        title: title,
+        subtitle: subtitle,
+        trailing: headerTrailing,
+        showClose: showClose,
+        onClose: onClose,
+      ),
+      Divider(height: 1, thickness: 1, color: AppColors.navBorder(brightness)),
+    ];
+    final media = MediaQuery.of(context);
+    // Large text plus keyboard on a short screen would leave no body viewport
+    // below a pinned header, so the header scrolls with the body instead.
+    final compact =
+        scrollable &&
+        media.size.height - media.viewInsets.bottom <
+            _pinnedHeaderMinHeight * media.textScaler.scale(1);
     final sheet = Material(
       color: AppColors.modalBackground(brightness),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
@@ -64,18 +84,17 @@ class AppSheetFrame extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: SheetDragHandle()),
-          _SheetHeader(
-            title: title,
-            subtitle: subtitle,
-            trailing: headerTrailing,
-            showClose: showClose,
-            onClose: onClose,
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.navBorder(brightness)),
+          if (!compact) ...header,
           Flexible(
             child: scrollable
-                ? SingleChildScrollView(child: paddedBody)
+                ? SingleChildScrollView(
+                    child: compact
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [...header, paddedBody],
+                          )
+                        : paddedBody,
+                  )
                 : paddedBody,
           ),
           ?footer,
@@ -111,9 +130,7 @@ class _SheetHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
         AppSpacing.screenH,
         AppSpacing.xs,
-        !showClose && trailing == null
-            ? AppSpacing.screenH
-            : AppSpacing.sm,
+        !showClose && trailing == null ? AppSpacing.screenH : AppSpacing.sm,
         AppSpacing.md,
       ),
       child: Row(

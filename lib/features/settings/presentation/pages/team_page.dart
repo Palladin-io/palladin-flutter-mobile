@@ -10,11 +10,13 @@ import '../../../../core/permissions.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_dropdown_field.dart';
 import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/app_search_field.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../core/widgets/skeleton_box.dart';
@@ -557,15 +559,9 @@ class _InviteMemberSheetState extends State<InviteMemberSheet> {
             settingsState.orgStatus == SectionStatus.initial ||
             settingsState.orgStatus == SectionStatus.loading;
         if (orgLoading) {
-          return _InviteSheetFrame(
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _InviteSheetTitle(label: l10n.teamInviteTitle),
-                const SizedBox(height: AppSpacing.section),
-                const SkeletonBox(height: 64),
-              ],
-            ),
+          return AppSheetFrame(
+            title: l10n.teamInviteTitle,
+            body: const SkeletonBox(height: 64),
           );
         }
 
@@ -575,28 +571,31 @@ class _InviteMemberSheetState extends State<InviteMemberSheet> {
             org != null &&
             org.seatUsage >= org.seatLimit;
         if (noSeats) {
-          return _InviteSheetFrame(
-            content: _NoAvailableSeatsContent(
+          return AppSheetFrame(
+            title: l10n.teamNoSeatsTitle,
+            body: _NoAvailableSeatsContent(
               seatUsage: org.seatUsage,
               seatLimit: org.seatLimit,
             ),
-            footer: _PrimarySheetActionFooter(
-              label: l10n.teamManageSeats,
-              icon: Icons.event_seat_outlined,
-              onPressed: () => Navigator.of(
-                context,
-              ).pop(InviteMemberSheetResult.manageSeats),
+            footer: AppActionFooter(
+              child: PrimaryButton(
+                key: const ValueKey('manage-seats-primary-action'),
+                label: l10n.teamManageSeats,
+                onPressed: () => Navigator.of(
+                  context,
+                ).pop(InviteMemberSheetResult.manageSeats),
+                leading: const Icon(Icons.event_seat_outlined, size: 17),
+              ),
             ),
           );
         }
 
-        return _InviteSheetFrame(
-          content: Column(
+        return AppSheetFrame(
+          title: l10n.teamInviteTitle,
+          body: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _InviteSheetTitle(label: l10n.teamInviteTitle),
-              const SizedBox(height: AppSpacing.section),
               _InviteSeatUsageCard(state: settingsState),
               const SizedBox(height: AppSpacing.section),
               OnboardingTextField(
@@ -668,64 +667,6 @@ class _InviteMemberSheetState extends State<InviteMemberSheet> {
   }
 }
 
-class _InviteSheetFrame extends StatelessWidget {
-  const _InviteSheetFrame({required this.content, this.footer});
-
-  final Widget content;
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final safeBottom = footer == null
-        ? MediaQuery.viewPaddingOf(context).bottom
-        : 0.0;
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenH,
-                AppSpacing.xl,
-                AppSpacing.screenH,
-                AppSpacing.section + safeBottom,
-              ),
-              child: content,
-            ),
-          ),
-          ?footer,
-        ],
-      ),
-    );
-  }
-}
-
-class _InviteSheetTitle extends StatelessWidget {
-  const _InviteSheetTitle({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Text(
-      label,
-      style: TextStyle(
-        color: AppColors.onSurface(brightness),
-        fontSize: 17,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-}
-
 class _NoAvailableSeatsContent extends StatelessWidget {
   const _NoAvailableSeatsContent({
     required this.seatUsage,
@@ -743,8 +684,6 @@ class _NoAvailableSeatsContent extends StatelessWidget {
       key: const ValueKey('invite-no-seats-state'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _InviteSheetTitle(label: l10n.teamNoSeatsTitle),
-        const SizedBox(height: AppSpacing.section),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -841,47 +780,6 @@ class _NoSeatsUsageSummary extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PrimarySheetActionFooter extends StatelessWidget {
-  const _PrimarySheetActionFooter({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final safeBottom =
-        MediaQuery.viewInsetsOf(context).bottom +
-        MediaQuery.viewPaddingOf(context).bottom;
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        AppSpacing.cardPadding,
-        AppSpacing.screenH,
-        AppSpacing.cardPadding + safeBottom,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.cardFooterOverlay(Theme.of(context).brightness),
-        border: Border(
-          top: BorderSide(
-            color: AppColors.cardBorder(Theme.of(context).brightness),
-          ),
-        ),
-      ),
-      child: PrimaryButton(
-        key: const ValueKey('manage-seats-primary-action'),
-        label: label,
-        onPressed: onPressed,
-        leading: Icon(icon, size: 17),
       ),
     );
   }

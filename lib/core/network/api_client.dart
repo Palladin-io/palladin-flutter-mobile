@@ -35,9 +35,7 @@ Dio createDio(EnvConfig config, SecureTokenStorage tokenStorage) {
 
   dio.interceptors.add(_LoggingInterceptor());
   dio.interceptors.add(_AnalyticsHeadersInterceptor());
-  dio.interceptors.add(
-    AuthInterceptor(tokenStorage: tokenStorage, dio: dio),
-  );
+  dio.interceptors.add(AuthInterceptor(tokenStorage: tokenStorage, dio: dio));
 
   return dio;
 }
