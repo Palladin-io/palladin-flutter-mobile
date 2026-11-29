@@ -194,7 +194,10 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
                 _IconGrid(
                   selected: _selectedIcon,
                   selectedColor: _selectedColor,
-                  onSelected: (value) => setState(() => _selectedIcon = value),
+                  onSelected: (value) => setState(() {
+                    _selectedIcon = value;
+                    if (value != null) _selectedColor = agentIconColor(value);
+                  }),
                   onMoreTapped: _openIconBrowser,
                 ),
                 const SizedBox(height: AppSpacing.xl),

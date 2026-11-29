@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'approve_action_button.dart';
-import 'icon_picker_grid.dart' show ImagePresetTile;
+import 'icon_picker_grid.dart' show IconPresetTile, ImagePresetTile;
 import 'upload_icon_button.dart';
 
 /// Describes a single picker icon — name (stored value), glyph data, and
@@ -236,7 +236,14 @@ class _IconColorBrowserSheetState extends State<IconColorBrowserSheet> {
                   icons: widget.icons,
                   selectedIcon: _localIcon,
                   selectedColor: _localColor,
-                  onSelected: (icon) => setState(() => _localIcon = icon),
+                  onSelected: (icon) => setState(() {
+                    _localIcon = icon;
+                    final palette = widget.icons
+                        .where((choice) => choice.name == icon)
+                        .map((choice) => choice.paletteColor)
+                        .firstOrNull;
+                    if (palette != null) _localColor = palette;
+                  }),
                   customImageUrl: _customImageUrl,
                 ),
                 if (widget.onPickCustom != null) ...[
@@ -378,26 +385,12 @@ class _BrowserIconGrid extends StatelessWidget {
             }
             final choice = icons[index];
             final selected = choice.name == selectedIcon;
-            return InkWell(
+            return IconPresetTile(
+              icon: choice.icon,
+              paletteColor: choice.paletteColor,
+              isSelected: selected,
+              selectedColor: selectedColor,
               onTap: () => onSelected(choice.name),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: selected
-                      ? selectedColor.withValues(alpha: 0.18)
-                      : choice.paletteColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected ? selectedColor : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: Icon(
-                  choice.icon,
-                  size: 20,
-                  color: selected ? selectedColor : choice.paletteColor,
-                ),
-              ),
             );
           },
         );

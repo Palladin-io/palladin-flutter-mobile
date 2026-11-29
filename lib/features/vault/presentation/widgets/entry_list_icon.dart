@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/entity_icon_frame.dart';
+
 import '../../../public_asset_catalog/presentation/widgets/public_asset_image.dart';
 import '../../data/services/encrypted_presentation_asset_service.dart';
 import '../../domain/entities/entry_entity.dart';
@@ -12,39 +14,35 @@ class EntryListIcon extends StatelessWidget {
 
   final EntryEntity entry;
 
+  static const double _size = 40;
+
   @override
   Widget build(BuildContext context) {
     final icon = entry.icon;
 
     if (icon?.startsWith('asset:') ?? false) {
-      return SizedBox(
-        width: 40,
-        height: 40,
-        child: ClipOval(
-          child: EncryptedAssetImage(
-            reference: icon!,
-            target: PresentationAssetTarget.entry,
-            vaultId: entry.vaultId,
-            entryId: entry.id,
-            width: 40,
-            height: 40,
-            fallback: _presetIcon(null),
-          ),
+      return EntityIconFrame(
+        size: _size,
+        image: EncryptedAssetImage(
+          reference: icon!,
+          target: PresentationAssetTarget.entry,
+          vaultId: entry.vaultId,
+          entryId: entry.id,
+          width: _size,
+          height: _size,
+          fallback: _presetIcon(null),
         ),
       );
     }
 
     if (icon?.startsWith('public-asset:') ?? false) {
-      return SizedBox(
-        width: 40,
-        height: 40,
-        child: ClipOval(
-          child: PublicAssetImage(
-            reference: icon!,
-            width: 40,
-            height: 40,
-            fallback: _presetIcon(null),
-          ),
+      return EntityIconFrame(
+        size: _size,
+        image: PublicAssetImage(
+          reference: icon!,
+          width: _size,
+          height: _size,
+          fallback: _presetIcon(null),
         ),
       );
     }
@@ -72,12 +70,9 @@ class EntryListIcon extends StatelessWidget {
       ),
     );
     final iconColor = choice.paletteColor;
-    final iconBg = iconColor.withValues(alpha: 0.15);
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: iconBg),
+    return EntityIconFrame(
+      size: _size,
+      color: iconColor,
       child: Icon(choice.icon, size: 20, color: iconColor),
     );
   }

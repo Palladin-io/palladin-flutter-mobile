@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/entity_icon_frame.dart';
 import '../../../public_asset_catalog/presentation/widgets/public_asset_image.dart';
 import 'agent_format.dart';
 
-/// Circular agent avatar shared in style and precedence with web and the
-/// browser extension: an uploaded `public-asset:` icon (neutral border), then
-/// the chosen glyph in [iconColor] or its default colour, then initials (or a
+/// Agent identity tile shared in style and precedence with web and the
+/// browser extension: an uploaded `public-asset:` icon edge to edge, then the
+/// chosen glyph in [iconColor] or its default colour, then initials (or a
 /// `smart_toy` glyph when unnamed) tinted deterministically from [agentId].
-/// The fill stays neutral; only the glyph/initials and the 1.5dp border carry
-/// the agent colour.
 class AgentAvatar extends StatelessWidget {
   const AgentAvatar({
     super.key,
@@ -34,10 +33,8 @@ class AgentAvatar extends StatelessWidget {
   /// [agentIconColor]'s per-icon default when set.
   final String? iconColor;
 
-  /// Diameter of the circle in logical pixels.
+  /// Tile edge in logical pixels.
   final double size;
-
-  static const double _borderWidth = 1.5;
 
   static Color? _parseHex(String? hex) {
     if (hex == null || hex.isEmpty) return null;
@@ -49,20 +46,15 @@ class AgentAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
     final key = iconKey ?? '';
     if (key.startsWith('public-asset:')) {
-      final imageSize = size * 0.625;
-      return _frame(
-        brightness,
-        AppColors.cardBorder(brightness),
-        ClipOval(
-          child: PublicAssetImage(
-            reference: key,
-            width: imageSize,
-            height: imageSize,
-            fallback: _initials(),
-          ),
+      return EntityIconFrame(
+        size: size,
+        image: PublicAssetImage(
+          reference: key,
+          width: size,
+          height: size,
+          fallback: _initialsTile(),
         ),
       );
     }
@@ -70,43 +62,32 @@ class AgentAvatar extends StatelessWidget {
     // read local files; icon keys are plain glyph names.
     if (key.isNotEmpty && !key.contains(':')) {
       final color = _parseHex(iconColor) ?? agentIconColor(key);
-      return _frame(
-        brightness,
-        color,
-        Icon(agentIconData(key), size: size * 0.5, color: color),
+      return EntityIconFrame(
+        size: size,
+        color: color,
+        child: Icon(agentIconData(key), size: size * 0.5, color: color),
       );
     }
-    return _frame(brightness, agentAvatarColor(agentId), _initials());
+    return _initialsTile();
   }
 
-  Widget _frame(Brightness brightness, Color border, Widget child) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.cardFill(brightness),
-        border: Border.all(color: border, width: _borderWidth),
-      ),
-      child: child,
-    );
-  }
-
-  Widget _initials() {
+  Widget _initialsTile() {
     final color = agentAvatarColor(agentId);
     final initials = agentInitials(name);
-    if (initials.isEmpty) {
-      return Icon(Icons.smart_toy_outlined, size: size * 0.5, color: color);
-    }
-    return Text(
-      initials,
-      style: TextStyle(
-        color: color,
-        fontSize: size * 0.36,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.2,
-      ),
+    return EntityIconFrame(
+      size: size,
+      color: color,
+      child: initials.isEmpty
+          ? Icon(Icons.smart_toy_outlined, size: size * 0.5, color: color)
+          : Text(
+              initials,
+              style: TextStyle(
+                color: color,
+                fontSize: size * 0.36,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
+            ),
     );
   }
 }

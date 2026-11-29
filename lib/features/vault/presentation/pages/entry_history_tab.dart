@@ -4,6 +4,8 @@ import '../../../grants/presentation/widgets/grant_format.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../../../../core/widgets/entity_icon_frame.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
@@ -718,6 +720,8 @@ class _HistoricalIcon extends StatelessWidget {
   final String vaultId;
   final String entryId;
 
+  static const double _size = 38;
+
   @override
   Widget build(BuildContext context) {
     final accent = VaultVisuals.colorFor(color);
@@ -726,39 +730,28 @@ class _HistoricalIcon extends StatelessWidget {
       size: 18,
       color: accent,
     );
-    final content = switch (reference) {
+    final image = switch (reference) {
       final String value when value.startsWith('asset:') => EncryptedAssetImage(
         reference: value,
         target: PresentationAssetTarget.entry,
         vaultId: vaultId,
         entryId: entryId,
-        width: 38,
-        height: 38,
+        width: _size,
+        height: _size,
         fallback: fallback,
       ),
       final String value when value.startsWith('public-asset:') =>
         PublicAssetImage(
           reference: value,
-          width: 38,
-          height: 38,
+          width: _size,
+          height: _size,
           fallback: fallback,
         ),
-      _ => fallback,
+      _ => null,
     };
-    return Container(
-      width: 38,
-      height: 38,
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AppColors.inputBorder(Theme.of(context).brightness),
-        ),
-      ),
-      child: content,
-    );
+    return image == null
+        ? EntityIconFrame(size: _size, color: accent, child: fallback)
+        : EntityIconFrame(size: _size, image: image);
   }
 }
 
