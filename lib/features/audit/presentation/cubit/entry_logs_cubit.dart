@@ -8,6 +8,7 @@ import '../../../vault/presentation/cubit/vault_list_cubit.dart';
 import '../../domain/entities/audit_log_entry.dart';
 import '../../domain/exceptions/audit_exceptions.dart';
 import '../../domain/repositories/audit_repository.dart';
+import '../audit_presentation_resolver.dart';
 import 'entry_logs_state.dart';
 
 export 'entry_logs_state.dart';
@@ -26,7 +27,11 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
     required this.memberSync,
     required this.vaultId,
     required this.entryId,
+    this.presentationResolver,
   }) : super(const EntryLogsState());
+
+  /// Opens Agent request reasons through the shared grant decryption.
+  final AuditPresentationResolver? presentationResolver;
 
   final AuditRepository auditRepository;
   final AgentsRepository agentsRepository;
@@ -44,7 +49,11 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
     final names = await _resolveNames();
     try {
       final page = await _fetch();
-      final entries = _resolvePage(page.entries, names);
+      final entries = _resolvePage(
+        page.entries,
+        names,
+        await _resolveReasons(page.entries),
+      );
       AppLogger.i('Audit', 'Loaded ${entries.length} entry audit logs');
       emit(
         state.copyWith(
@@ -93,14 +102,18 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
           : state.agentNames;
       final memberNames = await _resolveMemberNames();
       final remaining = _maximumLoadedEntries - state.entries.length;
-      final more = _resolvePage(page.entries, (
-        agents: agentNames,
-        members: memberNames,
-        vault: state.entries.isEmpty
-            ? null
-            : state.entries.first.resolvedVaultName,
-        entry: state.entries.isEmpty ? null : state.entries.first.entryLabel,
-      )).take(remaining).toList(growable: false);
+      final more = _resolvePage(
+        page.entries,
+        (
+          agents: agentNames,
+          members: memberNames,
+          vault: state.entries.isEmpty
+              ? null
+              : state.entries.first.resolvedVaultName,
+          entry: state.entries.isEmpty ? null : state.entries.first.entryLabel,
+        ),
+        await _resolveReasons(page.entries),
+      ).take(remaining).toList(growable: false);
       final reachedLimit = more.length >= remaining;
 
       emit(
@@ -206,6 +219,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
       String? entry,
     })
     names,
+    Map<String, String> reasons,
   ) => page
       .map((item) {
         if (item.vaultId != vaultId || item.entryId != entryId) {
@@ -233,11 +247,19 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
           entryLabel: names.entry ?? _shortId(item.entryId!),
           resolvedObjectName: names.entry ?? _shortId(item.entryId!),
           resolvedVaultName: names.vault ?? _shortId(item.vaultId!),
+          agentReason: reasons[item.id],
           localPresentationOnly: true,
           metadata: item.metadata,
         );
       })
       .toList(growable: false);
+
+  Future<Map<String, String>> _resolveReasons(List<AuditLogEntry> page) async =>
+      await presentationResolver?.resolveReasons(
+        page,
+        scopedVaultId: vaultId,
+      ) ??
+      const {};
 
   String _shortId(String value) => value.length <= 15
       ? value

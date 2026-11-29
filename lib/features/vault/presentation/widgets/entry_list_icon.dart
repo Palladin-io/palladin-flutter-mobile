@@ -10,26 +10,51 @@ import 'vault_visuals.dart';
 
 /// Authenticated encrypted/custom or immutable public icon with a local glyph fallback.
 class EntryListIcon extends StatelessWidget {
-  const EntryListIcon({super.key, required this.entry});
+  EntryListIcon({
+    super.key,
+    required EntryEntity entry,
+    this.size = 40,
+    this.framed = true,
+  }) : icon = entry.icon,
+       type = entry.type,
+       vaultId = entry.vaultId,
+       entryId = entry.id;
 
-  final EntryEntity entry;
+  /// Icon for an Entry known only by its member-index icon reference.
+  const EntryListIcon.reference({
+    super.key,
+    required this.icon,
+    required this.type,
+    required this.vaultId,
+    required this.entryId,
+    this.size = 40,
+    this.framed = true,
+  });
 
-  static const double _size = 40;
+  final String? icon;
+  final EntryType type;
+  final String vaultId;
+  final String entryId;
+  final double size;
+
+  /// `false` renders the bare image or glyph for audit chips.
+  final bool framed;
 
   @override
   Widget build(BuildContext context) {
-    final icon = entry.icon;
+    final icon = this.icon;
 
     if (icon?.startsWith('asset:') ?? false) {
       return EntityIconFrame(
-        size: _size,
+        size: size,
+        framed: framed,
         image: EncryptedAssetImage(
           reference: icon!,
           target: PresentationAssetTarget.entry,
-          vaultId: entry.vaultId,
-          entryId: entry.id,
-          width: _size,
-          height: _size,
+          vaultId: vaultId,
+          entryId: entryId,
+          width: size,
+          height: size,
           fallback: _presetIcon(null),
         ),
       );
@@ -37,11 +62,12 @@ class EntryListIcon extends StatelessWidget {
 
     if (icon?.startsWith('public-asset:') ?? false) {
       return EntityIconFrame(
-        size: _size,
+        size: size,
+        framed: framed,
         image: PublicAssetImage(
           reference: icon!,
-          width: _size,
-          height: _size,
+          width: size,
+          height: size,
           fallback: _presetIcon(null),
         ),
       );
@@ -56,7 +82,7 @@ class EntryListIcon extends StatelessWidget {
 
   Widget _presetIcon(String? name) {
     final choices = EntryVisuals.iconChoices;
-    final fallbackName = switch (entry.type) {
+    final fallbackName = switch (type) {
       EntryType.key => choices.first.name,
       EntryType.credential => 'lock',
       EntryType.script => 'terminal',
@@ -71,9 +97,14 @@ class EntryListIcon extends StatelessWidget {
     );
     final iconColor = choice.paletteColor;
     return EntityIconFrame(
-      size: _size,
+      size: size,
       color: iconColor,
-      child: Icon(choice.icon, size: 20, color: iconColor),
+      framed: framed,
+      child: Icon(
+        choice.icon,
+        size: framed ? size / 2 : size,
+        color: iconColor,
+      ),
     );
   }
 }

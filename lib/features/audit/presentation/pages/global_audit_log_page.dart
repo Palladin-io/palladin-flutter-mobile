@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/fab_registrar.dart';
+import '../../../shell/presentation/pages/app_shell.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/audit_log_entry.dart';
 import '../cubit/audit_log_cubit.dart';
@@ -19,12 +20,31 @@ import '../widgets/audit_log_content.dart';
 /// sheet (vault + agent + date range), free-text search and a colour/icon
 /// legend modal. Pushed full-screen, so the AppBar carries a back arrow.
 class GlobalAuditLogPage extends StatelessWidget {
-  const GlobalAuditLogPage({super.key});
+  const GlobalAuditLogPage({super.key, this.initialFilter});
+
+  /// Pre-selected facets when opened from an audit row's details.
+  final AuditLogFilter? initialFilter;
+
+  /// Opens the org-wide log narrowed to [filter], keeping the shell (and its
+  /// bottom navigation) when pushed from inside it.
+  static Future<void> push(BuildContext context, AuditLogFilter filter) {
+    final inShell =
+        context.getInheritedWidgetOfExactType<AppShellScope>() != null;
+    return Navigator.of(context, rootNavigator: !inShell).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GlobalAuditLogPage(initialFilter: filter),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<AuditLogCubit>(
-      create: (_) => getIt<AuditLogCubit>(param1: null)..load(),
+      create: (_) {
+        final cubit = getIt<AuditLogCubit>(param1: null);
+        if (initialFilter case final filter?) cubit.applyFilter(filter);
+        return cubit..load();
+      },
       child: const _GlobalAuditLogView(),
     );
   }

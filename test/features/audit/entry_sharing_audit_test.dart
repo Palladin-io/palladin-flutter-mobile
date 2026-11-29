@@ -80,8 +80,11 @@ void main() {
         entry,
         const {},
       )!.map((part) => part.text).join();
-      expect(sentence, contains('External recipient'));
-      expect(sentence, contains('not proof of reading'));
+      expect(
+        sentence,
+        'External recipient: app confirmed display of Local entry',
+      );
+      expect(sentence, isNot(contains('viewed')));
       expect(sentence, isNot(contains('Wrong')));
       expect(sentence, isNot(contains('wrong-user')));
     });

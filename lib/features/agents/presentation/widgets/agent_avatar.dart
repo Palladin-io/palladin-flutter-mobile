@@ -17,6 +17,7 @@ class AgentAvatar extends StatelessWidget {
     this.iconKey,
     this.iconColor,
     this.size = 40,
+    this.framed = true,
   });
 
   /// Server-issued id — seeds the deterministic tint for the initials avatar.
@@ -36,6 +37,11 @@ class AgentAvatar extends StatelessWidget {
   /// Tile edge in logical pixels.
   final double size;
 
+  /// `false` renders the bare image, glyph or initials for audit chips.
+  final bool framed;
+
+  double get _glyphSize => framed ? size * 0.5 : size;
+
   static Color? _parseHex(String? hex) {
     if (hex == null || hex.isEmpty) return null;
     final cleaned = hex.startsWith('#') ? hex.substring(1) : hex;
@@ -50,6 +56,7 @@ class AgentAvatar extends StatelessWidget {
     if (key.startsWith('public-asset:')) {
       return EntityIconFrame(
         size: size,
+        framed: framed,
         image: PublicAssetImage(
           reference: key,
           width: size,
@@ -65,7 +72,8 @@ class AgentAvatar extends StatelessWidget {
       return EntityIconFrame(
         size: size,
         color: color,
-        child: Icon(agentIconData(key), size: size * 0.5, color: color),
+        framed: framed,
+        child: Icon(agentIconData(key), size: _glyphSize, color: color),
       );
     }
     return _initialsTile();
@@ -74,20 +82,26 @@ class AgentAvatar extends StatelessWidget {
   Widget _initialsTile() {
     final color = agentAvatarColor(agentId);
     final initials = agentInitials(name);
+    final text = Text(
+      initials,
+      maxLines: 1,
+      style: TextStyle(
+        color: color,
+        fontSize: framed ? size * 0.36 : size * 0.7,
+        fontWeight: FontWeight.w700,
+        letterSpacing: framed ? 0.2 : 0,
+        height: framed ? null : 1,
+      ),
+    );
     return EntityIconFrame(
       size: size,
       color: color,
+      framed: framed,
       child: initials.isEmpty
-          ? Icon(Icons.smart_toy_outlined, size: size * 0.5, color: color)
-          : Text(
-              initials,
-              style: TextStyle(
-                color: color,
-                fontSize: size * 0.36,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
-              ),
-            ),
+          ? Icon(Icons.smart_toy_outlined, size: _glyphSize, color: color)
+          : framed
+          ? text
+          : FittedBox(fit: BoxFit.scaleDown, child: text),
     );
   }
 }

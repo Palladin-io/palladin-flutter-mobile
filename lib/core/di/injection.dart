@@ -1014,6 +1014,7 @@ void configureDependencies(EnvConfig config) {
       vaultListCubit: getIt<VaultListCubit>(),
       vaultMembersRepository: getIt<VaultMembersRepository>(),
       memberIndex: getIt<MemberSyncService>(),
+      grantsRepository: getIt<GrantsRepository>(),
     ),
   );
 
@@ -1029,6 +1030,7 @@ void configureDependencies(EnvConfig config) {
       memberSync: getIt<MemberSyncService>(),
       vaultId: vaultId,
       entryId: entryId,
+      presentationResolver: getIt<AuditPresentationResolver>(),
     ),
   );
 

@@ -60,7 +60,7 @@ class AuditLogCubit extends Cubit<AuditLogState> {
     try {
       final page = await _fetch();
       if (isClosed || generation != _loadGeneration) return;
-      final names = await _resolveNames(page.entries);
+      final names = await _resolveNamesAndReasons(page.entries);
       if (isClosed || generation != _loadGeneration) return;
       final accepted = page.entries
           .take(maximumLoadedEntries)
@@ -157,7 +157,7 @@ class AuditLogCubit extends Cubit<AuditLogState> {
       }
       final page = await _fetch(cursor: requestedCursor);
       if (isClosed || generation != _loadGeneration) return;
-      final names = await _resolveNames(page.entries);
+      final names = await _resolveNamesAndReasons(page.entries);
       if (isClosed || generation != _loadGeneration) return;
       final mergedNames = _mergeNames(_namesFromState(), names);
       final remaining = maximumLoadedEntries - state.entries.length;
@@ -239,11 +239,22 @@ class AuditLogCubit extends Cubit<AuditLogState> {
     );
   }
 
+  String? get _scopedVaultId =>
+      state.scope == AuditLogScope.vault ? vaultId : null;
+
   Future<AuditPresentationNames> _resolveNames(List<AuditLogEntry> page) =>
-      presentationResolver.resolveNames(
-        page,
-        scopedVaultId: state.scope == AuditLogScope.vault ? vaultId : null,
-      );
+      presentationResolver.resolveNames(page, scopedVaultId: _scopedVaultId);
+
+  Future<AuditPresentationNames> _resolveNamesAndReasons(
+    List<AuditLogEntry> page,
+  ) async {
+    final names = await _resolveNames(page);
+    final reasons = await presentationResolver.resolveReasons(
+      page,
+      scopedVaultId: _scopedVaultId,
+    );
+    return names.merge(AuditPresentationNames(reasons: reasons));
+  }
 
   AuditPresentationNames _namesFromState() => AuditPresentationNames(
     agents: state.agentNames,
@@ -251,6 +262,7 @@ class AuditLogCubit extends Cubit<AuditLogState> {
     entries: state.entryNames,
     entryLogins: state.entryLogins,
     members: state.memberNames,
+    reasons: {for (final entry in state.entries) entry.id: ?entry.agentReason},
   );
 
   AuditPresentationNames _mergeNames(
@@ -278,24 +290,12 @@ class AuditLogCubit extends Cubit<AuditLogState> {
         .map((entry) => entry.userId)
         .whereType<String>()
         .toSet();
-    return AuditPresentationNames(
-      agents: Map.fromEntries(
-        names.agents.entries.where((entry) => agentIds.contains(entry.key)),
-      ),
-      vaults: Map.fromEntries(
-        names.vaults.entries.where((entry) => vaultIds.contains(entry.key)),
-      ),
-      entries: Map.fromEntries(
-        names.entries.entries.where((entry) => entryIds.contains(entry.key)),
-      ),
-      entryLogins: Map.fromEntries(
-        names.entryLogins.entries.where(
-          (entry) => entryIds.contains(entry.key),
-        ),
-      ),
-      members: Map.fromEntries(
-        names.members.entries.where((entry) => memberIds.contains(entry.key)),
-      ),
+    return names.retain(
+      auditIds: {for (final entry in entries) entry.id},
+      agentIds: agentIds,
+      vaultIds: vaultIds,
+      entryIds: entryIds,
+      memberIds: memberIds,
     );
   }
 }

@@ -132,8 +132,8 @@ void main() {
             (widget) => widget is Text && widget.textSpan != null,
           ),
         );
-        // The compact audit sentence truncates; tapping the row opens details.
-        expect(tester.widget<Text>(auditText).maxLines, 1);
+        // The row sentence is capped at two lines; tapping opens details.
+        expect(tester.widget<Text>(auditText).maxLines, 2);
         final proofText = find.text(l10n.notifDisplayNotReadProof);
         final proof = tester.renderObject<RenderParagraph>(proofText);
         expect(proof.didExceedMaxLines, false);

@@ -21,7 +21,16 @@ actual backend/device acceptance remains pending.
 - **Widgets:** `AuditLogRow`, `AuditLogContent` (reusable — consumed by both `GlobalAuditLogPage` and vault's `VaultAuditLogTab`), `AuditLegendSheet`, `AuditLogFilterSheet`, `EntryLogsTab`, `VaultAuditLogTab`.
 - **Presentation resolver:** `AuditPresentationResolver` is shared by the full
   audit surfaces and Home `Recent Activity`; it resolves agent, Vault, Entry,
-  and member names only from unlocked local organization state.
+  and member names and identity icons only from unlocked local organization
+  state. `resolveReasons` opens the Agent request reason for
+  `credential.accessed`, `grant.requested`, `grant.approved` and
+  `grant.denied` rows through `GrantsRepository.withPresentationReads`, the
+  same client-side decryption the Inbox uses. A reason is shown only when the
+  separately fetched grant agrees with the row's `grantId`, Vault and Agent,
+  and its own scope decides the Entry binding (FULL: no Entry; granular: the
+  row's Entry; a row `grantType` must not contradict it). Plaintext stays in
+  memory and is never logged or sent to the backend. Entry Logs uses the same
+  reasons; its chips keep the generic Agent/Entry/Vault glyphs.
 - **Layering:** full data / domain / presentation split. Note `audit_log_format.dart` and `audit_filters.dart` sit directly under `presentation/`, not `presentation/widgets/`.
 - **Colors:** event colors follow the canonical Audit Log taxonomy — see the "Audit Log colors" rule in `CLAUDE.md`. Never hardcode hex; map roles to `AppColors`.
 - **Entry Logs:** fetches lazily only when the Entry Detail Logs tab
@@ -63,9 +72,25 @@ and chips share one content column with separators only between rows.
 The metadata row anchors relative time at the trailing edge, measures shared
 StatusBadge typography with the current text scale, and displays the ordered
 chips that fit. +N expands only the remaining chips; exact date stays in a tooltip.
+Chip order: event, agent, account, user/system, member, Entry, login, Vault,
+whole-vault scope, method, API key, role, export, then Reason last; Reason folds
+into +N like any other chip. Only the event chip carries the taxonomy colour;
+every other chip has neutral text. Agent, Entry and Vault chips show the
+resource's own 14dp mark (`framed: false` AgentAvatar/EntryListIcon/VaultIcon,
+falling back to the generic glyph), and every chip divides its icon from the
+label with a full-height `StatusBadge.separated` line. The reason opens as a
+neutral ActionZone ("Details | Access reason"), reused in the details sheet,
+which sizes to its content up to 85% of the screen; details add login, IP
+address and host when present. Sentences use the web panel wording with every
+name bold; full grants name the whole vault and failed sign-ins name the
+target account (local name, else shortened targetUserId). System events that
+carry an agentId keep System as the actor and show the agent as a separate chip.
 
-Resource actions put the author last; grant approval names Entry → Agent before
-the approver. Rows show one line, and tapping opens SheetSurface with the full
+Sentences are short (owner decision, CVT-762): resource actions read actor →
+action → object, and grant decisions read Entry → Agent ("GitHub approved for
+Claude Code"). The approver is not repeated in the sentence; it is the Who chip
+and the first field of the details sheet. Rows show one line, and tapping opens SheetSurface (with its header divider)
+with the full
 localized sentence, exact date and metadata. Chip expansion remains independent.
 
 Agent Details uses AuditLogContent/AuditLogList with an immutable server-side agentId scope on AuditLogCubit, retained for pagination. It requires AuditView and replaces the separate lifecycle-date timeline. The offline preview uses the same feed with its local audit adapter.

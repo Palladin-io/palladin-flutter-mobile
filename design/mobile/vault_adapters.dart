@@ -84,6 +84,7 @@ class VaultPreviewMemory
             ? 'Everyday accounts and private notes'
             : 'Shared tools for the design team',
         icon: item.$3,
+        color: item.$1 == 'vault-work' ? '#60A5FA' : null,
         grantMode: GrantMode.granular,
         createdAt: date,
         updatedAt: date,

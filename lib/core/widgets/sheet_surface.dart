@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// Shared sheet chrome that fills its host's bounded height.
+/// Shared sheet chrome that fills its host's bounded height, or with
+/// [fitContent] takes only the height its body needs within that bound.
 /// The host owns height constraints, routing and modal semantics.
 class SheetSurface extends StatelessWidget {
   const SheetSurface({
@@ -12,11 +13,17 @@ class SheetSurface extends StatelessWidget {
     required this.child,
     this.onClose,
     this.showClose = false,
+    this.fitContent = false,
+    this.showDivider = false,
   });
   final String title;
   final Widget child;
   final VoidCallback? onClose;
   final bool showClose;
+  final bool fitContent;
+
+  /// Full-width header separator, the same line [AppHeaderSurface] draws.
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -32,9 +39,19 @@ class SheetSurface extends StatelessWidget {
             border: Border.all(color: AppColors.navBorder(brightness)),
           ),
           child: Column(
+            mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
+              Container(
+                decoration: showDivider
+                    ? BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: AppColors.cardBorder(brightness),
+                          ),
+                        ),
+                      )
+                    : null,
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.screenH,
                   AppSpacing.lg,
@@ -66,7 +83,10 @@ class SheetSurface extends StatelessWidget {
                   ],
                 ),
               ),
-              Expanded(child: child),
+              if (fitContent)
+                Flexible(child: child)
+              else
+                Expanded(child: child),
             ],
           ),
         ),
