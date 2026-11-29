@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'brand_grain_surface.dart';
 import 'sheet_drag_handle.dart';
 
 /// Canonical modal bottom-sheet chrome, the mobile counterpart of the web
@@ -80,24 +81,31 @@ class AppSheetFrame extends StatelessWidget {
       color: AppColors.modalBackground(brightness),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          if (!compact) ...header,
-          Flexible(
-            child: scrollable
-                ? SingleChildScrollView(
-                    child: compact
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [...header, paddedBody],
-                          )
-                        : paddedBody,
-                  )
-                : paddedBody,
+          Positioned.fill(
+            child: BrandGrainOverlay(grain: AppColors.canvasGrain(brightness)),
           ),
-          ?footer,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!compact) ...header,
+              Flexible(
+                child: scrollable
+                    ? SingleChildScrollView(
+                        child: compact
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [...header, paddedBody],
+                              )
+                            : paddedBody,
+                      )
+                    : paddedBody,
+              ),
+              ?footer,
+            ],
+          ),
         ],
       ),
     );
