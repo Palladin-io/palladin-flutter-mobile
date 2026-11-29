@@ -70,3 +70,6 @@ android/upload-keystore.jks
 /vendor/bundle/
 /release-record.json
 /release-download/
+
+# Flutter golden failure diagnostics
+test/**/failures/

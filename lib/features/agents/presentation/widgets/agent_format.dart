@@ -70,18 +70,14 @@ String agentDisplayName(AppLocalizations l10n, Agent agent) {
 /// to an empty string when the agent has no usable name — the avatar
 /// then renders the `smart_toy` icon instead.
 String agentInitials(String? name) {
-  final trimmed = name?.trim() ?? '';
-  if (trimmed.isEmpty) return '';
-  final parts = trimmed
-      .split(RegExp(r'[\s\-_]+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '';
-  if (parts.length == 1) {
-    final p = parts.first;
-    return p.length == 1 ? p.toUpperCase() : p.substring(0, 2).toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+  final letter = RegExp(r'[\p{L}\p{N}]', unicode: true);
+  return (name ?? '')
+      .split(RegExp(r'\s+'))
+      .map((word) => letter.firstMatch(word)?.group(0) ?? '')
+      .where((initial) => initial.isNotEmpty)
+      .take(2)
+      .join()
+      .toUpperCase();
 }
 
 /// The thirteen built-in agent-type wire values, paired with their

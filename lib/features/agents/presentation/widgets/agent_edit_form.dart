@@ -310,7 +310,10 @@ class _AgentEditFormState extends State<AgentEditForm> {
                   selected: _iconKey,
                   selectedColor: _iconColor,
                   enabled: enabled,
-                  onSelected: (key) => setState(() => _iconKey = key),
+                  onSelected: (key) => setState(() {
+                    _iconKey = key;
+                    if (key != null) _iconColor = agentIconColor(key);
+                  }),
                   onMoreTapped: widget.canEdit ? _openIconBrowser : null,
                 ),
                 if (widget.canEdit && !widget.fullScreen) ...[

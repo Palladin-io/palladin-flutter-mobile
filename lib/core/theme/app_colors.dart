@@ -59,7 +59,7 @@ abstract final class AppColors {
 
   static Color navigationGrain(Brightness b) =>
       (b == Brightness.dark ? onBrandRed : darkBackground).withValues(
-        alpha: b == Brightness.dark ? 0.07 : 0.04,
+        alpha: b == Brightness.dark ? 0.02 : 0.04,
       );
 
   static Color navigationBloom(Brightness b) =>

@@ -10,6 +10,11 @@ superseded decisions; never implement an old variant from that history.
   keeps its accepted cards and 44dp footer actions. Status badges align with
   the name in the upper-right of resource rows, never vertically centered
   beside the full identity block.
+- Agent, Entry and Vault identities use EntityIconFrame (2026-11-29, CVT-759,
+  web/extension parity): 10dp rounded square, neutral fill, 1.5dp border in the
+  glyph or initials colour; uploaded images and favicons fill the tile with no
+  border. Every icon picker, including Browse icons, uses the same tile with a
+  neutral selection ring; choosing a preset adopts its own colour.
 - Detail content starts 16dp below tabs INSIDE its scroll view. No fixed spacer
   between tabs and the scroll viewport. Horizontal screen gutter is 20dp.
 - Related cards and the final detail card above a FAB use the same 16dp gap.
@@ -43,6 +48,10 @@ superseded decisions; never implement an old variant from that history.
   and the shared navigation gradient behind its header. The pinned
   version/wordmark footer has a fine top separator and navigation gradient.
   Back from a settings destination restores its originating menu.
+- Bottom navigation retains neutral grain in both themes over its existing
+  background, with the dark build-18 gradient and shield glow unchanged. Dark
+  grain uses 2% opacity to retain that darker appearance; light grain stays at 4%. Use the shared
+  optimized BrandGrainOverlay; no additional offscreen composition layer.
 - The bottom shield protrudes above the unchanged navigation height. Canvas
   continues behind it without a horizontal background strip. FAB placement is
   shared with Entries Add; do not tune an individual screen's FAB height.
