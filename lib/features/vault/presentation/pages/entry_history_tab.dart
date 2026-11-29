@@ -725,10 +725,16 @@ class _HistoricalIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = VaultVisuals.colorFor(color);
-    final fallback = Icon(
-      EntryVisuals.iconFor(reference ?? EntryVisuals.defaultIconForType(type)),
-      size: 18,
+    final fallback = EntityIconFrame(
+      size: _size,
       color: accent,
+      child: Icon(
+        EntryVisuals.iconFor(
+          reference ?? EntryVisuals.defaultIconForType(type),
+        ),
+        size: 18,
+        color: accent,
+      ),
     );
     final image = switch (reference) {
       final String value when value.startsWith('asset:') => EncryptedAssetImage(
@@ -750,7 +756,7 @@ class _HistoricalIcon extends StatelessWidget {
       _ => null,
     };
     return image == null
-        ? EntityIconFrame(size: _size, color: accent, child: fallback)
+        ? fallback
         : EntityIconFrame(size: _size, image: image);
   }
 }

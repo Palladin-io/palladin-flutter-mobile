@@ -242,7 +242,13 @@ class _IconColorBrowserSheetState extends State<IconColorBrowserSheet> {
                         .where((choice) => choice.name == icon)
                         .map((choice) => choice.paletteColor)
                         .firstOrNull;
-                    if (palette != null) _localColor = palette;
+                    // Only adopt colours the owner can persist; otherwise keep the current one.
+                    if (palette != null &&
+                        widget.colorOptions.any(
+                          (option) => option.toARGB32() == palette.toARGB32(),
+                        )) {
+                      _localColor = palette;
+                    }
                   }),
                   customImageUrl: _customImageUrl,
                 ),

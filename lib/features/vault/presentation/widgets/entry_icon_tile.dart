@@ -34,7 +34,7 @@ class EntryIconTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(EntityIconFrame.radius),
       child: image == null
-          ? EntityIconFrame(size: _size, color: accentColor, child: _glyph())
+          ? _framedGlyph()
           : EntityIconFrame(size: _size, image: image),
     );
   }
@@ -45,7 +45,7 @@ class EntryIconTile extends StatelessWidget {
         reference: icon,
         width: _size,
         height: _size,
-        fallback: _glyph(),
+        fallback: _framedGlyph(),
       );
     }
     if (icon.startsWith('file://')) {
@@ -54,11 +54,14 @@ class EntryIconTile extends StatelessWidget {
         width: _size,
         height: _size,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _glyph(),
+        errorBuilder: (_, _, _) => _framedGlyph(),
       );
     }
     return null;
   }
+
+  Widget _framedGlyph() =>
+      EntityIconFrame(size: _size, color: accentColor, child: _glyph());
 
   Widget _glyph() =>
       Icon(EntryVisuals.iconFor(icon), size: 18, color: accentColor);
