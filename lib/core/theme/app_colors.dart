@@ -399,9 +399,8 @@ abstract final class AppColors {
       b == Brightness.dark ? textTertiary : textTertiaryMobile;
 
   /// Opaque in both themes so canvas grain never shows through a field.
-  static Color inputFill(Brightness b) => b == Brightness.dark
-      ? Color.alphaBlend(const Color(0x0AE8EAED), mobileSurface)
-      : onBrandRed;
+  static Color inputFill(Brightness b) =>
+      b == Brightness.dark ? darkBackground : onBrandRed;
 
   /// Input border — `rgba(232, 234, 237,0.08)` in dark,
   /// `rgba(12, 14, 18,0.08)` in light.
