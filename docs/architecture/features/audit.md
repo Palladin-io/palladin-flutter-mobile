@@ -86,8 +86,10 @@ name bold; full grants name the whole vault and failed sign-ins name the
 target account (local name, else shortened targetUserId). System events that
 carry an agentId keep System as the actor and show the agent as a separate chip.
 
-Resource actions put the author last; grant approval names Entry → Agent before
-the approver. Rows show one line, and tapping opens SheetSurface (with its header divider)
+Sentences are short (owner decision, CVT-762): resource actions read actor →
+action → object, and grant decisions read Entry → Agent ("GitHub approved for
+Claude Code"). The approver is not repeated in the sentence; it is the Who chip
+and the first field of the details sheet. Rows show one line, and tapping opens SheetSurface (with its header divider)
 with the full
 localized sentence, exact date and metadata. Chip expansion remains independent.
 

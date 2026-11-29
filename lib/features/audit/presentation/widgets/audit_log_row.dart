@@ -577,13 +577,17 @@ class _AuditLogRowState extends State<AuditLogRow> {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.section),
+                // "When" always spans the full width so the exact timestamp
+                // is never cut to half the sheet.
                 _DetailCard(
                   rows: [
-                    for (var i = 0; i < fields.length; i += 2)
+                    for (var i = 0; i < fields.length - 1; i += 2)
                       [
                         fields[i].build(context),
-                        if (i + 1 < fields.length) fields[i + 1].build(context),
+                        if (i + 1 < fields.length - 1)
+                          fields[i + 1].build(context),
                       ],
+                    [fields.last.build(context)],
                   ],
                 ),
               ],

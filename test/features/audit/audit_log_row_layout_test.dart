@@ -4,6 +4,7 @@ import 'package:mobile_palladin/core/widgets/sheet_surface.dart';
 import 'package:mobile_palladin/core/widgets/status_badge.dart';
 import 'package:mobile_palladin/features/audit/domain/entities/audit_log_entry.dart';
 import 'package:mobile_palladin/features/audit/presentation/widgets/audit_log_row.dart';
+import 'package:mobile_palladin/features/vault/presentation/widgets/entry_field_row.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
 const _reason = 'Deploy the staging build for the release check.';
@@ -142,6 +143,34 @@ void main() {
     );
     expect(full, findsOneWidget);
     expect(tester.widget<RichText>(full).maxLines, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the exact time spans the full details card width', (
+    tester,
+  ) async {
+    await _pumpRow(tester, _approval(), width: 320);
+    await tester.tap(
+      find.textContaining(
+        'GitHub approved for Claude Code',
+        findRichText: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    double fieldWidth(String label) => tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: find.byType(SheetSurface),
+                  matching: find.text(label),
+                ),
+                matching: find.byType(EntryFieldRow),
+              )
+              .first,
+        )
+        .width;
+    expect(fieldWidth('When'), greaterThan(fieldWidth('Event') * 1.8));
     expect(tester.takeException(), isNull);
   });
 }
