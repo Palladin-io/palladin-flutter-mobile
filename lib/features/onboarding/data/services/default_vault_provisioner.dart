@@ -22,12 +22,16 @@ class DefaultVaultProvisioner {
     required this.vaultCryptoService,
     required this.tokenStorage,
     required this.accountRemoteDatasource,
+    this.onDefaultVaultCreated,
   });
 
   final OnboardingRemoteDatasource remoteDatasource;
   final VaultCryptoService vaultCryptoService;
   final SecureTokenStorage tokenStorage;
   final AccountRemoteDatasource accountRemoteDatasource;
+
+  /// Runs only after this call created the Vault, never on 409.
+  final void Function()? onDefaultVaultCreated;
 
   /// Whether registration explicitly left a default vault to be created.
   Future<bool> get isRequired async =>
@@ -81,6 +85,7 @@ class DefaultVaultProvisioner {
         Map<String, dynamic>.from(bundle.request.toJson()),
       );
       AppLogger.i('Onboarding', 'Default vault created');
+      onDefaultVaultCreated?.call();
     } on DioException catch (error) {
       if (error.response?.statusCode != 409) rethrow;
       AppLogger.i(

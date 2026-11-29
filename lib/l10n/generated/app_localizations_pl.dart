@@ -5604,4 +5604,13 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get auditSentenceLoginFailedUnknownTarget => 'Nieudane logowanie';
+
+  @override
+  String get agentTestsCreateVault => 'Create Agent Tests Vault';
+
+  @override
+  String get agentTestsExpectedPhrase => 'Oczekiwana fraza agenta';
+
+  @override
+  String get agentTestsExpectedExecFingerprint => 'Oczekiwany odcisk exec';
 }

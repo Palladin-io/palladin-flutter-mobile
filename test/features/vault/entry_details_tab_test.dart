@@ -1440,4 +1440,69 @@ void main() {
       expect(username.controller?.text, 'qa@example.test');
     });
   });
+
+  group('Agent Tests verification', () {
+    EntryEntity credential() => EntryEntity(
+      id: 'e2',
+      vaultId: 'v1',
+      label: 'Test login',
+      type: EntryType.credential,
+      createdAt: DateTime.utc(2026, 6, 1),
+      updatedAt: DateTime.utc(2026, 6, 2),
+    );
+
+    testWidgets('shows the expected phrase for the synthetic login', (
+      tester,
+    ) async {
+      await pumpTab(
+        tester,
+        entry: credential(),
+        payload: {
+          'username': 'agent@tests.palladin.io',
+          'password': 'owl-abcdefghjkmnpqrs2345-e00d',
+          'url': 'https://palladin.io/tests/login',
+        },
+      );
+      await tester.pump();
+
+      expect(find.text('Expected agent phrase'), findsOneWidget);
+      expect(find.text('wise-heron-82'), findsOneWidget);
+    });
+
+    testWidgets('omits the phrase for another login URL', (tester) async {
+      await pumpTab(
+        tester,
+        entry: credential(),
+        payload: {
+          'username': 'agent@tests.palladin.io',
+          'password': 'owl-abcdefghjkmnpqrs2345-e00d',
+          'url': 'https://example.com/login',
+        },
+      );
+      await tester.pump();
+
+      expect(find.text('Expected agent phrase'), findsNothing);
+    });
+
+    testWidgets('shows the expected exec fingerprint for a test key', (
+      tester,
+    ) async {
+      await pumpTab(
+        tester,
+        entry: _keyEntry(),
+        payload: {'value': 'owl-exec-abcdefghjkmnpqrs23456789'},
+      );
+      await tester.pump();
+
+      expect(find.text('Expected exec fingerprint'), findsOneWidget);
+      expect(find.text('dd13640e3e66'), findsOneWidget);
+    });
+
+    testWidgets('omits the fingerprint for an ordinary key', (tester) async {
+      await pumpTab(tester, entry: _keyEntry(), payload: {'value': secret});
+      await tester.pump();
+
+      expect(find.text('Expected exec fingerprint'), findsNothing);
+    });
+  });
 }

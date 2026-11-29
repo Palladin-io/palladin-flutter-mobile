@@ -1,6 +1,7 @@
 // Offline preview boundaries. All values below are synthetic and RAM-only.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'asset_adapters.dart';
@@ -15,6 +16,8 @@ import 'package:mobile_palladin/features/vault/domain/repositories/entry_reposit
 import 'package:mobile_palladin/features/vault/domain/repositories/vault_repository.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_list_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_creation_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/agent_tests_vault_seeder.dart';
+import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_settings_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_entry_list_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
@@ -54,7 +57,11 @@ mixin _Unsupported {
 
 final vaultPreview = VaultPreviewMemory();
 
-class VaultPreviewMemory implements MemberIndexReader, MemberEntryListLoader {
+class VaultPreviewMemory
+    implements
+        MemberIndexReader,
+        MemberEntryListLoader,
+        OnlineMemberEntryListLoader {
   final updates = StreamController<String>.broadcast();
   final vaults = <String, VaultEntity>{};
   final records = <String, EntryEntity>{};
@@ -291,6 +298,11 @@ class VaultPreviewMemory implements MemberIndexReader, MemberEntryListLoader {
     required Uint8List memberPrivateKey,
   }) async => entries(vaultId);
   @override
+  Future<List<MemberIndexEntry>> loadOnline({
+    required String vaultId,
+    required Uint8List memberPrivateKey,
+  }) async => entries(vaultId);
+  @override
   Future<void> waitForCurrent(String vaultId) async {}
   @override
   void lock() {} // No key, storage, or background work exists in this fixture.
@@ -393,6 +405,100 @@ class _VaultCreator implements VaultCreator {
     );
     vaultPreview.vaults[e.id] = e;
     return e;
+  }
+}
+
+/// In-memory Entry writes for the Agent Tests seeder; payloads are the exact
+/// plaintext the production seeder would encrypt.
+class _AgentTestsEntries implements CanonicalEntryCreator {
+  @override
+  Future<EntryEntity> create({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required Uint8List memberPrivateKey,
+  }) async => vaultPreview.put(
+    id: 'entry-preview-${++vaultPreview.serial}',
+    vaultId: vaultId,
+    label: label,
+    type: EntryType.key,
+    payload: content,
+    icon: 'key',
+  );
+
+  @override
+  Future<EntryEntity> createCredential({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required Uint8List memberPrivateKey,
+    required bool exposeUsername,
+    required bool exposeDomain,
+  }) async => vaultPreview.put(
+    id: 'entry-preview-${++vaultPreview.serial}',
+    vaultId: vaultId,
+    label: label,
+    type: EntryType.credential,
+    payload: content,
+    icon: 'language',
+  );
+}
+
+/// Replays the shared spec vectors (`abcdefghjkmnpqrs2345` password body,
+/// then `abcdefghjkmnpqrs23456789` exec key bodies) so the preview shows
+/// `wise-heron-82` and `dd13640e3e66`.
+class _AgentTestVectorRandom implements Random {
+  static const _password = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 23, 24, 25, 26, //
+  ];
+  static const _key = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, //
+    23, 24, 25, 26, 27, 28, 29, 30,
+  ];
+  int _draws = 0;
+
+  @override
+  int nextInt(int max) {
+    final index = _draws++;
+    return index < _password.length
+        ? _password[index]
+        : _key[(index - _password.length) % _key.length];
+  }
+
+  @override
+  bool nextBool() => throw UnsupportedError('Not used by the seeder');
+  @override
+  double nextDouble() => throw UnsupportedError('Not used by the seeder');
+}
+
+/// `?agentTests=partial|complete` pre-seeds the Agent Tests Vault through the
+/// production seeder; the default starts without it.
+Future<void> _registerAgentTestsPreview(String? state) async {
+  final seeder = AgentTestsVaultSeeder(
+    vaults: _VaultCreator(),
+    entries: _AgentTestsEntries(),
+    index: vaultPreview,
+    random: _AgentTestVectorRandom(),
+  );
+  if (getIt.isRegistered<AgentTestsVaultSeeder>()) {
+    await getIt.unregister<AgentTestsVaultSeeder>();
+  }
+  getIt.registerSingleton<AgentTestsVaultSeeder>(seeder);
+  if (state != 'partial' && state != 'complete') return;
+  final existing = AgentTestsVaultSeeder.findVaultId(
+    vaultPreview.vaults.values,
+  );
+  if (existing != null) return;
+  final vaultId = await seeder.ensure(memberPrivateKey: Uint8List(32));
+  if (state == 'partial') {
+    final key = vaultPreview.records.values.firstWhere(
+      (e) => e.vaultId == vaultId && e.label == AgentTestsVaultSeeder.keyLabel,
+    );
+    vaultPreview.lifecycle(key.id, MemberEntryState.deleted);
   }
 }
 
@@ -550,7 +656,7 @@ class _History with _Unsupported implements EntryHistoryService {
   void clearSessionCache() {}
 }
 
-Future<void> registerVaultPreview() async {
+Future<void> registerVaultPreview({String? agentTests}) async {
   await registerAssetPreview();
   Future<void> replace<T extends Object>(T value) async {
     if (getIt.isRegistered<T>()) await getIt.unregister<T>();
@@ -604,6 +710,9 @@ Future<void> registerVaultPreview() async {
   );
   await factory<CreateVaultCubit>(
     () => CreateVaultCubit(creationService: _VaultCreator()),
+  );
+  await _registerAgentTestsPreview(
+    agentTests ?? Uri.base.queryParameters['agentTests'],
   );
   await factory<CreateEntryCubit>(() => CreateEntryCubit(repository: entries));
   await factory<EditEntryCubit>(

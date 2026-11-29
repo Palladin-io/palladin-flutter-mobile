@@ -8,6 +8,7 @@ import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_dat
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/entry_v2_contracts.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_v2_contracts.dart';
+import 'package:mobile_palladin/features/vault/data/services/agent_test_derivations.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
@@ -654,5 +655,84 @@ void main() {
       VaultPlaintextProjector.agentDiscovery(secret).toString(),
       isNot(contains('private-account-number')),
     );
+  });
+
+  group('TOTP field value', () {
+    // Derived at runtime so no seed literal is checked in.
+    final seed = AgentTestDerivations.totpSecret(
+      'owl-abcdefghjkmnpqrs2345-e00d',
+    );
+
+    Future<void> createWith(Object value) => service().createCredential(
+      vaultId: vaultId,
+      label: 'Synthetic',
+      description: '',
+      icon: '',
+      content: {
+        'type': 'CREDENTIAL',
+        'username': 'synthetic',
+        'password': 'synthetic',
+        'fields': [
+          {
+            'id': '44444455-6677-4899-aabb-ccddeeff0011',
+            'label': '2FA',
+            'type': 'totp',
+            'value': value,
+          },
+        ],
+      },
+      memberPrivateKey: Uint8List(32),
+      exposeUsername: false,
+      exposeDomain: false,
+    );
+
+    void expectCreated(int times) => verify(
+      () => entries.createCanonicalEntry(
+        vaultId,
+        any(),
+        isSessionCurrent: any(named: 'isSessionCurrent'),
+      ),
+    ).called(times);
+
+    test('accepts a configuration map within the Grant contract', () async {
+      await createWith({
+        'secret': seed,
+        'algorithm': 'SHA1',
+        'digits': 6,
+        'period': 30,
+        'issuer': 'Synthetic',
+      });
+      expectCreated(1);
+    });
+
+    test('rejects a map that Grant payload v2 cannot issue', () async {
+      await expectLater(
+        createWith({
+          'secret': seed,
+          'algorithm': 'SHA1',
+          'digits': 7,
+          'period': 30,
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            'Malformed TOTP',
+          ),
+        ),
+      );
+      verifyNever(
+        () => entries.createCanonicalEntry(
+          vaultId,
+          any(),
+          isSessionCurrent: any(named: 'isSessionCurrent'),
+        ),
+      );
+    });
+
+    test('still accepts an otpauth URI', () async {
+      await createWith('otpauth://totp/Synthetic?secret=$seed&digits=6');
+      expectCreated(1);
+    });
   });
 }

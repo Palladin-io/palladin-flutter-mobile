@@ -1690,5 +1690,11 @@
   "auditObjectUnnamed": "(bez nazwy)",
   "auditDetailsZone": "Szczegóły",
   "auditDetailAccount": "Konto",
-  "auditSentenceLoginFailedUnknownTarget": "Nieudane logowanie"
+  "auditSentenceLoginFailedUnknownTarget": "Nieudane logowanie",
+"teamSentLabel": "Wysłano",
+"teamExpiresLabel": "Wygasa",
+"teamInvitedByLabel": "Zaprosił",
+  "agentTestsCreateVault": "Create Agent Tests Vault",
+  "agentTestsExpectedPhrase": "Oczekiwana fraza agenta",
+  "agentTestsExpectedExecFingerprint": "Oczekiwany odcisk exec"
 }

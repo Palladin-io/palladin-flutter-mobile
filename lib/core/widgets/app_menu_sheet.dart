@@ -42,6 +42,9 @@ Future<T?> showAppMenuSheet<T>({
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    // From a shell tab the nested Navigator's MediaQuery reserves the bottom
+    // navigation inset, which SafeArea below would render as an empty band.
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final brightness = Theme.of(sheetContext).brightness;
@@ -81,8 +84,9 @@ Future<T?> showAppMenuSheet<T>({
                   Divider(
                     height: 1,
                     thickness: 1,
-                    color: AppColors.onSurface(brightness)
-                        .withValues(alpha: 0.06),
+                    color: AppColors.onSurface(
+                      brightness,
+                    ).withValues(alpha: 0.06),
                   ),
                 _MenuRow(
                   item: item,
@@ -112,8 +116,9 @@ class _MenuRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        item.danger ? AppColors.brandRed : AppColors.onSurface(brightness);
+    final color = item.danger
+        ? AppColors.brandRed
+        : AppColors.onSurface(brightness);
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -136,7 +141,8 @@ class _MenuRow<T> extends StatelessWidget {
                 item.trailing!,
                 style: TextStyle(
                   color:
-                      item.trailingColor ?? AppColors.onSurfaceSubtle(brightness),
+                      item.trailingColor ??
+                      AppColors.onSurfaceSubtle(brightness),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),

@@ -53,3 +53,17 @@ regexes = [
   '''^GEZDGNBVGY3TQOJQGEZDGNBVGY======$''',
   '''^gezdgnbvgy3tqojqgezdgnbvgy3tqojq$''',
 ]
+
+[[allowlists]]
+description = "Public synthetic Agent Tests vectors shared with landing and web; paths and exact values must both match"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^test/features/vault/data/services/agent_test_derivations_test\.dart$''',
+]
+regexes = [
+  '''^FKEZ74PXGJE5GEYAXHXES4LYAFJHRBPE$''',
+  '''^7K425SCPPQ47WYJZNUYOSGEQOT3H2B56$''',
+  '''^owl-abcdefghjkmnpqrs2345-e00e$''',
+]

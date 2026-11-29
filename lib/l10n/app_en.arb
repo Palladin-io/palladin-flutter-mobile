@@ -5045,5 +5045,11 @@
       }
     }
   },
-  "auditSentenceLoginFailedUnknownTarget": "Failed sign-in"
+  "auditSentenceLoginFailedUnknownTarget": "Failed sign-in",
+"teamSentLabel": "Sent",
+"teamExpiresLabel": "Expires",
+"teamInvitedByLabel": "Invited by",
+  "agentTestsCreateVault": "Create Agent Tests Vault",
+  "agentTestsExpectedPhrase": "Expected agent phrase",
+  "agentTestsExpectedExecFingerprint": "Expected exec fingerprint"
 }

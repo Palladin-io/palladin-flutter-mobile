@@ -198,6 +198,37 @@ reference is `{vaultId, entryId}` with lowercase UUIDs or null.
 - Before GRANULAR grant encryption, the local projector proves every approved field is still within the Entry policy. Every active GRANULAR grant on that Entry is fetched with bounded cursor pagination, refreshed to the exact new Entry revision with a fresh GrantDEK, and submitted in the same optimistic Entry transaction. Every direct `ScriptExecution` package whose structural scope contains the edited Entry is also rebuilt locally and submitted in that transaction. FULL grants require no per-Entry material because they carry one Vault-key wrapper. Missing, extra, stale or widening scope fails closed and the backend commits all heads/envelopes/packages or none.
 - Lock, background, conflict and successful save clear the decrypted snapshot. Member keys, GrantDEKs, plaintext payload bytes, recipient-key copies and sealed-package buffers are wiped in `finally` paths.
 
+### Agent Tests Vault
+
+- `AgentTestDerivations` owns the shared landing/web/mobile synthetic test
+  derivations (password checksum, TOTP seed, phrase, exec fingerprint) and
+  CSPRNG generation. Vectors are covered by `agent_test_derivations_test.dart`.
+- `AgentTestsVaultSeeder` creates the "Agent Tests" Vault (English in every locale)
+  plus the `Test login` Credential (one `2FA` TOTP custom field with a native
+  configuration map) and the `Test API key` Key through the canonical
+  client-side creation services. It uses its own `VaultCreationService` so
+  the Create Vault sheet retry state stays isolated.
+- `DefaultVaultProvisioner` requests seeding only after it actually created
+  the default Vault (never on 409). `AgentTestsAutoSeed` (run by `PalladinApp`) consumes the one-shot,
+  in-memory request once that session is unlocked; failure is logged by type
+  only and never blocks setup.
+- The Vault list overflow menu always offers the manual action once the list
+  is loaded. It runs an idempotent ensure: without an "Agent Tests" Vault it
+  creates the Vault and both Entries; otherwise it creates only the Entries
+  whose exact type and label (`Test login` Credential, `Test API key` Key)
+  are missing from the decrypted MemberIndex, then refreshes the list and
+  opens the Vault. A partially seeded Vault is therefore repaired. The
+  missing-Entry decision requires a successful online sync
+  (`MemberEntryListService.loadOnline`); the offline cache is never used, so
+  a failed sync aborts the repair without creating anything. Both the
+  automatic and manual paths refresh the Vault list on every outcome and
+  share one in-flight run. Both paths bypass the multiple-Vaults gate; the
+  gate for user-created Vaults is unchanged.
+- Entry Details computes "Expected agent phrase" (URL exactly
+  `https://palladin.io/tests/login` and a valid test password) and
+  "Expected exec fingerprint" (`owl-exec-` Key) locally from the decrypted
+  Entry.
+
 ### Import / Export
 
 - **Import engine** — `data/import/` is pure, testable Dart: `import_engine.dart` (structure-based format detection: ZIP → JSON → XML → CSV, never by extension), `import_csv.dart` (declarative `CsvProfile`s — add a format by appending a profile), `import_json.dart` (Bitwarden / Keeper / Proton / 1Password / Enpass / Palladin), `import_xml.dart` (KeePass), `import_normalizer.dart` (TOTP→`otpauth://`, URL→host, name-from-host, trim), `import_models.dart`. Unrecognised CSVs fall back to a manual column mapper.
