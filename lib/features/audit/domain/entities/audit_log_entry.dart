@@ -250,6 +250,11 @@ class AuditLogEntry {
     this.agentReason,
     this.resolvedObjectName,
     this.resolvedVaultName,
+    this.agentIconKey,
+    this.agentIconColor,
+    this.entryIcon,
+    this.vaultIcon,
+    this.vaultColor,
     this.localPresentationOnly = false,
     this.metadata = const {},
   }) : occurredAt = occurredAt ?? createdAt;
@@ -308,6 +313,14 @@ class AuditLogEntry {
 
   /// Runtime-only Vault name resolved from unlocked local state.
   final String? resolvedVaultName;
+
+  /// Runtime-only identity icons resolved from the loaded Agents, Vault list
+  /// and unlocked member index; never sent to the backend.
+  final String? agentIconKey;
+  final String? agentIconColor;
+  final String? entryIcon;
+  final String? vaultIcon;
+  final String? vaultColor;
 
   /// Whether presentation fields must come exclusively from unlocked local
   /// projections. Vault-scoped logs set this to avoid trusting legacy server

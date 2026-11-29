@@ -344,6 +344,13 @@ class DashboardCubit extends Cubit<DashboardState> {
           vaults: {..._recentActivityNames.vaults, ...refreshed.vaults},
           entries: {...currentEntries, ...refreshed.entries},
           members: {..._recentActivityNames.members, ...refreshed.members},
+          agentIcons: _recentActivityNames.agentIcons,
+          vaultIcons: _recentActivityNames.vaultIcons,
+          entryIcons: {
+            ...Map.of(_recentActivityNames.entryIcons)
+              ..removeWhere((id, _) => refreshedEntryIds.contains(id)),
+            ...refreshed.entryIcons,
+          },
         );
         _emitRefreshedRecentActivity();
       }

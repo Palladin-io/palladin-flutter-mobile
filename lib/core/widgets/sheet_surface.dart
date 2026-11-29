@@ -14,12 +14,16 @@ class SheetSurface extends StatelessWidget {
     this.onClose,
     this.showClose = false,
     this.fitContent = false,
+    this.showDivider = false,
   });
   final String title;
   final Widget child;
   final VoidCallback? onClose;
   final bool showClose;
   final bool fitContent;
+
+  /// Full-width header separator, the same line [AppHeaderSurface] draws.
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +42,16 @@ class SheetSurface extends StatelessWidget {
             mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
+              Container(
+                decoration: showDivider
+                    ? BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: AppColors.cardBorder(brightness),
+                          ),
+                        ),
+                      )
+                    : null,
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.screenH,
                   AppSpacing.lg,

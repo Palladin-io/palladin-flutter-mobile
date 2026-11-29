@@ -12,6 +12,7 @@ class EntityIconFrame extends StatelessWidget {
     this.color,
     this.image,
     this.child,
+    this.framed = true,
   });
 
   final double size;
@@ -24,6 +25,9 @@ class EntityIconFrame extends StatelessWidget {
 
   final Widget? child;
 
+  /// `false` drops the fill and border for inline marks such as audit chips.
+  final bool framed;
+
   static const double radius = 10;
   static const double borderWidth = 1.5;
 
@@ -33,9 +37,15 @@ class EntityIconFrame extends StatelessWidget {
       return SizedBox.square(
         dimension: size,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
+          borderRadius: BorderRadius.circular(framed ? radius : size / 4),
           child: image,
         ),
+      );
+    }
+    if (!framed) {
+      return SizedBox.square(
+        dimension: size,
+        child: Center(child: child),
       );
     }
     final brightness = Theme.of(context).brightness;

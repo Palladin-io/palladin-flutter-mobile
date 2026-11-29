@@ -10,7 +10,12 @@ class StatusBadge extends StatelessWidget {
     required this.label,
     required this.color,
     this.icon,
+    this.leading,
+    this.separated = false,
   });
+
+  /// Extra width a [separated] badge adds after its icon.
+  static const double separatorWidth = AppSpacing.xs + 1;
 
   static const labelStyle = TextStyle(
     fontSize: 11,
@@ -37,25 +42,69 @@ class StatusBadge extends StatelessWidget {
   final Color color;
   final IconData? icon;
 
+  /// Replaces [icon] with a resource identity mark such as an avatar.
+  final Widget? leading;
+
+  /// Divides the icon from the label with a full-height line; used by the
+  /// audit row chips.
+  final bool separated;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final hasIcon = icon != null || leading != null;
+    final mark = leading ?? Icon(icon, size: 12, color: color);
+    final decoration = BoxDecoration(
+      color: AppColors.cardFill(brightness),
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: AppColors.cardBorder(brightness)),
+    );
+    if (separated && hasIcon) {
+      // The vertical padding sits on the icon and label so the divider can
+      // span the chip from border to border.
+      const vertical = EdgeInsets.symmetric(vertical: AppSpacing.xxs);
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.innerGap),
+        decoration: decoration,
+        child: IntrinsicHeight(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: vertical,
+                child: Center(child: mark),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: AppColors.cardBorder(brightness),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Padding(
+                  padding: vertical,
+                  child: Center(widthFactor: 1, child: _label(context)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.innerGap,
         vertical: AppSpacing.xxs,
       ),
-      decoration: BoxDecoration(
-        color: AppColors.cardFill(brightness),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.cardBorder(brightness)),
-      ),
-      child: icon == null
+      decoration: decoration,
+      child: !hasIcon
           ? _label(context)
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 12, color: color),
+                mark,
                 const SizedBox(width: AppSpacing.xs),
                 Flexible(child: _label(context)),
               ],

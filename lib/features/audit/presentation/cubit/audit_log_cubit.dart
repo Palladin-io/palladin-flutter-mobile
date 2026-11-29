@@ -278,24 +278,11 @@ class AuditLogCubit extends Cubit<AuditLogState> {
         .map((entry) => entry.userId)
         .whereType<String>()
         .toSet();
-    return AuditPresentationNames(
-      agents: Map.fromEntries(
-        names.agents.entries.where((entry) => agentIds.contains(entry.key)),
-      ),
-      vaults: Map.fromEntries(
-        names.vaults.entries.where((entry) => vaultIds.contains(entry.key)),
-      ),
-      entries: Map.fromEntries(
-        names.entries.entries.where((entry) => entryIds.contains(entry.key)),
-      ),
-      entryLogins: Map.fromEntries(
-        names.entryLogins.entries.where(
-          (entry) => entryIds.contains(entry.key),
-        ),
-      ),
-      members: Map.fromEntries(
-        names.members.entries.where((entry) => memberIds.contains(entry.key)),
-      ),
+    return names.retain(
+      agentIds: agentIds,
+      vaultIds: vaultIds,
+      entryIds: entryIds,
+      memberIds: memberIds,
     );
   }
 }

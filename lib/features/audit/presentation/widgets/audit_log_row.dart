@@ -8,7 +8,11 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../core/widgets/sheet_surface.dart';
+import '../../../agents/presentation/widgets/agent_avatar.dart';
 import '../../../api_keys/presentation/widgets/api_key_format.dart';
+import '../../../vault/domain/entities/entry_entity.dart';
+import '../../../vault/presentation/widgets/entry_list_icon.dart';
+import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -21,9 +25,10 @@ import '../pages/global_audit_log_page.dart';
 
 /// A single audit log row: the full event sentence (up to two lines), then one
 /// line of chips that collapses into "+N", and the time. Every chip has an
-/// icon; the event, agent, user and entry chips carry an accent, the rest stay
-/// neutral. The Reason chip
-/// expands the agent's reason in place; tapping the row opens the details
+/// icon; only the event chip carries a semantic colour. Agent, entry and vault
+/// chips show the resource's own icon; a full-height line divides every
+/// chip's icon from its label. The Reason chip comes last, folds into "+N"
+/// like the others and expands the agent's reason in place; tapping the row opens the details
 /// sheet. All values are metadata only — never secrets.
 class AuditLogRow extends StatefulWidget {
   const AuditLogRow({
@@ -107,7 +112,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
                   ),
                 ),
               const SizedBox(height: AppSpacing.innerGap),
-              _chipRow(context, _chips(context), _reasonChip(context)),
+              _chipRow(context, [..._chips(context), ?_reasonChip(context)]),
               if (hasReason)
                 AnimatedSize(
                   duration: _motion(context),
@@ -151,6 +156,35 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final role = _roleValue(entry);
     final keyName = _apiKeyName(entry);
     final export = _exportLabel(l10n, entry);
+    final agentMark = entry.agentId == null
+        ? null
+        : AgentAvatar(
+            agentId: entry.agentId!,
+            name: agentLabel,
+            iconKey: entry.agentIconKey,
+            iconColor: entry.agentIconColor,
+            size: _markSize,
+            framed: false,
+          );
+    final entryMark = entry.entryIcon == null || entry.entryId == null
+        ? null
+        : EntryListIcon.reference(
+            icon: entry.entryIcon,
+            type: EntryType.key,
+            vaultId: entry.vaultId ?? '',
+            entryId: entry.entryId!,
+            size: _markSize,
+            framed: false,
+          );
+    final vaultMark = entry.vaultIcon == null || entry.vaultId == null
+        ? null
+        : VaultIcon(
+            icon: entry.vaultIcon,
+            color: entry.vaultColor,
+            vaultId: entry.vaultId!,
+            size: _markSize,
+            framed: false,
+          );
     return [
       _AuditChip(
         auditEventLabel(l10n, entry.eventType, entry.rawEventType),
@@ -160,9 +194,9 @@ class _AuditLogRowState extends State<AuditLogRow> {
       // Fixed order by chip type on every platform: agent, account, people,
       // entry, login, vault, attributes; the reason stays last.
       if (entry.actorType == AuditActorType.agent)
-        _AuditChip(actor, AppColors.vaultViolet, icon: _agentIcon)
+        _AuditChip(actor, muted, icon: _agentIcon, leading: agentMark)
       else if (agentLabel?.isNotEmpty == true)
-        _AuditChip(agentLabel!, AppColors.vaultViolet, icon: _agentIcon),
+        _AuditChip(agentLabel!, muted, icon: _agentIcon, leading: agentMark),
       if (loginTarget != null) _AuditChip(loginTarget, muted, icon: _userIcon),
       ...switch (entry.actorType) {
         AuditActorType.user => [_AuditChip(actor, muted, icon: _userIcon)],
@@ -179,8 +213,9 @@ class _AuditLogRowState extends State<AuditLogRow> {
       if (entry.entryLabel?.isNotEmpty == true)
         _AuditChip(
           entry.entryLabel!,
-          AppColors.vaultBlue,
+          muted,
           icon: Icons.key_outlined,
+          leading: entryMark,
         ),
       if (entry.entryCurrentLogin?.isNotEmpty == true)
         _AuditChip(
@@ -193,6 +228,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
           entry.resolvedVaultName!,
           muted,
           icon: Icons.shield_outlined,
+          leading: vaultMark,
         ),
       if (entry.metadata['grantType']?.toLowerCase() == 'full')
         _AuditChip(l10n.auditScopeVault, muted, icon: Icons.layers_outlined),
@@ -221,6 +257,10 @@ class _AuditLogRowState extends State<AuditLogRow> {
   }
 
   static const _agentIcon = Icons.smart_toy_outlined;
+
+  /// Identity marks are slightly larger than the 12dp chip glyphs so images
+  /// and initials stay legible.
+  static const double _markSize = 14;
   static const _userIcon = Icons.person_outline;
 
   String? _apiKeyName(AuditLogEntry entry) {
@@ -257,11 +297,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
     };
   }
 
-  Widget _chipRow(
-    BuildContext context,
-    List<_AuditChip> chips,
-    _AuditChip? trailing,
-  ) {
+  Widget _chipRow(BuildContext context, List<_AuditChip> chips) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final entry = widget.entry;
@@ -282,20 +318,11 @@ class _AuditLogRowState extends State<AuditLogRow> {
           constraints.maxWidth * 0.4,
         );
         painter.dispose();
-        final trailingWidth = trailing == null
-            ? 0.0
-            : StatusBadge.naturalWidth(context, trailing.label) +
-                  18 +
-                  AppSpacing.chipGap;
         final available =
-            constraints.maxWidth -
-            dateWidth -
-            AppSpacing.innerGap -
-            trailingWidth;
+            constraints.maxWidth - dateWidth - AppSpacing.innerGap;
         final widths = [
           for (final chip in chips)
-            StatusBadge.naturalWidth(context, chip.label) +
-                (chip.icon == null ? 0 : 18),
+            StatusBadge.naturalWidth(context, chip.label) + chip.markWidth,
         ];
         var visible = chips.length;
         double needed(int count) =>
@@ -352,10 +379,6 @@ class _AuditLogRowState extends State<AuditLogRow> {
                             ),
                           ),
                         ),
-                      ],
-                      if (trailing != null) ...[
-                        const SizedBox(width: AppSpacing.chipGap),
-                        trailing.build(),
                       ],
                     ],
                   ),
@@ -530,12 +553,13 @@ class _AuditLogRowState extends State<AuditLogRow> {
         child: SheetSurface(
           title: title,
           fitContent: true,
+          showDivider: true,
           showClose: true,
           onClose: () => Navigator.pop(sheetContext),
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.screenH,
-              AppSpacing.xs,
+              AppSpacing.section,
               AppSpacing.screenH,
               AppSpacing.section,
             ),
@@ -618,15 +642,40 @@ class _AuditLogRowState extends State<AuditLogRow> {
 }
 
 class _AuditChip {
-  const _AuditChip(this.label, this.color, {this.icon, this.onTap});
+  const _AuditChip(
+    this.label,
+    this.color, {
+    this.icon,
+    this.leading,
+    this.onTap,
+  });
 
   final String label;
   final Color color;
   final IconData? icon;
+
+  /// Resource identity mark shown instead of [icon], e.g. an agent avatar.
+  final Widget? leading;
+
   final VoidCallback? onTap;
 
+  /// Leading mark plus its gap, optional separator and a rounding allowance.
+  double get markWidth =>
+      (leading != null
+          ? _AuditLogRowState._markSize + AppSpacing.xs + 2
+          : icon == null
+          ? 0
+          : 18) +
+      (leading != null || icon != null ? StatusBadge.separatorWidth : 0);
+
   Widget build() {
-    final badge = StatusBadge(label: label, color: color, icon: icon);
+    final badge = StatusBadge(
+      label: label,
+      color: color,
+      icon: icon,
+      leading: leading,
+      separated: true,
+    );
     if (onTap == null) return badge;
     return Semantics(
       button: true,

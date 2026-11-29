@@ -1,5 +1,6 @@
 // Offline, synthetic data boundaries for the production mobile UI preview.
 import 'dart:typed_data';
+import 'asset_adapters.dart';
 import 'vault_adapters.dart';
 import 'package:mobile_palladin/features/notifications/data/services/notification_presentation_resolver.dart';
 import 'package:mobile_palladin/features/audit/presentation/cubit/entry_logs_cubit.dart';
@@ -74,6 +75,7 @@ class ActivityPreviewStore
       agentId: 'agent-claude',
       name: 'Claude Code',
       type: 'claudeCode',
+      iconKey: previewAgentAsset.reference,
       description: 'Development assistant for the Palladin workspace',
       status: AgentStatus.active,
       publicKeyPrefix: 'DEMOCLAD',
@@ -90,8 +92,9 @@ class ActivityPreviewStore
       agentId: 'agent-codex',
       name: 'Codex',
       type: 'other',
-      description: 'Code review and maintenance',
       iconKey: 'terminal',
+      iconColor: '#60A5FA',
+      description: 'Code review and maintenance',
       status: AgentStatus.active,
       publicKeyPrefix: 'DEMOCODX',
       publicKeySuffix: 'B12345',
@@ -108,6 +111,18 @@ class ActivityPreviewStore
       publicKeyPrefix: 'DEMODSGN',
       publicKeySuffix: 'D12345',
       createdAt: DateTime.now().subtract(const Duration(days: 3)),
+    ),
+    Agent(
+      agentId: 'agent-release',
+      name: 'Release Runner',
+      type: 'other',
+      description: 'Publishes tagged builds',
+      status: AgentStatus.active,
+      publicKeyPrefix: 'DEMORELR',
+      publicKeySuffix: 'E12345',
+      publicKey: 'synthetic-public-key-release',
+      createdAt: DateTime.now().subtract(const Duration(days: 3)),
+      lastHostname: 'release-runner-01',
     ),
     Agent(
       agentId: 'agent-reviewer',
@@ -295,6 +310,11 @@ class ActivityPreviewStore
     'vault-personal': 'Personal',
     'vault-work': 'Work',
   };
+  static const _entryHosts = {
+    'entry-github': 'github.com',
+    'entry-google': 'google.com',
+    'entry-notion': 'notion.so',
+  };
   String _agentName(String id) =>
       agents.firstWhere((a) => a.agentId == id).name ?? id;
 
@@ -313,14 +333,14 @@ class ActivityPreviewStore
     );
     _log(
       AuditEventType.grantApproved,
-      agentId: 'agent-codex',
+      agentId: 'agent-release',
       occurredAt: at(),
       metadata: const {'grantType': 'full', 'method': 'exec'},
     );
     _log(
       AuditEventType.credentialAccessDenied,
       entryId: 'entry-api',
-      agentId: 'agent-codex',
+      agentId: 'agent-release',
       occurredAt: at(),
       metadata: const {'denialCode': 'grant_expired'},
     );
@@ -513,6 +533,8 @@ class ActivityPreviewStore
   }) {
     final actor = actorType ?? _defaultActor(type);
     final agent = agentId == null ? null : _agentName(agentId);
+    final agentIcon = agents.where((a) => a.agentId == agentId).firstOrNull;
+    final vault = vaultPreview.vaults[vaultId];
     final entryLogin =
         login ??
         (type.group == AuditEventGroup.credentialAccess ||
@@ -548,6 +570,11 @@ class ActivityPreviewStore
         resolvedObjectName:
             objectName ?? entryNames[entryId] ?? vaultNames[vaultId],
         resolvedVaultName: vaultNames[vaultId],
+        agentIconKey: agentIcon?.iconKey,
+        agentIconColor: agentIcon?.iconColor,
+        entryIcon: previewPublicAssets[_entryHosts[entryId]]?.reference,
+        vaultIcon: vault?.icon,
+        vaultColor: vault?.color,
         localPresentationOnly: true,
         agentReason: reason,
         metadata: {
