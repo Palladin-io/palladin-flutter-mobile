@@ -283,8 +283,10 @@ type-specific(+URL / injected data) → 2FA → Additional fields → Notes.
   Data-wise these are ordinary `totp` custom fields; `CustomFieldsEditor`
   excludes them so 2FA has a single home. The page keeps `_totpFields` +
   `_customFields` and folds `_allCustomFields` (2FA first) into the blob.
-  During edit, a new custom TOTP identity defaults to `onGrantDerived`, matching
-  creation. Replacement keeps the UUID and existing policy; explicit `never`
+  During edit, every newly added custom field identity gets its creation
+  default: TOTP `onGrantDerived`; text, multiline and concealed `onGrantValue`
+  on Keys and Credentials and `onGrantRuntime` on Scripts and Credit Cards.
+  Replacement keeps the UUID and existing policy; explicit `never`
   (including an override for a new field) and a missing policy on an existing
   identity remain private. Credit-card edits follow the same rule instead of
   overwriting existing custom-field restrictions with defaults. Scoped grant
