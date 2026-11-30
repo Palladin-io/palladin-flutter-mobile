@@ -71,7 +71,29 @@ password field is recognized. A missing label therefore has only three causes:
 | `REJECTED`, `passwordCount=0` | Fields not recognized | Debug build field-role trace, then a parser fix with a regression test |
 | `RESPONSE_OFFERED` | Response not displayed (inline keyboard presentation) | Record `inlineRequestPresent` and the keyboard in use |
 
-## Device evidence still required
+## Device result (2026-11-30, SM-S908B, Android 16)
+
+Values were not captured; the inputs were empty.
+
+- `autofill_service` is Palladin; App Links verified for `dietly.pl`,
+  `click.dietly.pl` and `dietly.onelink.me`, `www.dietly.pl` unverified.
+- The focused email input is a `ReactEditText` (`inputType` 0x21, IME action
+  Done, placeholder only). Focusing it created no Autofill session: the Dietly
+  `AutofillManager` stayed disabled with no service client, so Palladin received
+  no automatic request.
+- A manual long-press Autofill request reached Palladin (`FLAGS=1`) and returned
+  no datasets ("Nie można automatycznie uzupełnić treści"). The AssistStructure
+  of that request ends at the React view `#e72` hosting a nested
+  react-native-screens `ScreenStack`; the login screen and both inputs are
+  absent from every window. Palladin therefore had no `AutofillId` it could fill.
+
+Conclusion: the OS does not expose Dietly's login inputs to any Autofill
+service. No Palladin parser or origin change can fill them. A fix belongs in
+Dietly (nested native-stack/login inputs must be present and autofillable);
+any Palladin fallback (for example accessibility-based filling) requires a
+separate product and security decision.
+
+## Device evidence commands
 
 Android, after reproducing on the Dietly login screen (values left empty):
 
