@@ -166,11 +166,12 @@ class _SheetHeader extends StatelessWidget {
                       color: AppColors.onSurface(brightness),
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
+                      height: 1.2,
                     ),
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: AppSpacing.sm),
                   DefaultTextStyle.merge(
                     style: TextStyle(
                       color: AppColors.onSurfaceMuted(brightness),
