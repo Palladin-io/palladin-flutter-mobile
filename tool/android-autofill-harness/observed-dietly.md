@@ -1,8 +1,9 @@
 # Dietly static association evidence (2026-11-30)
 
-Report: Palladin AutoFill does not appear in the native Dietly app. No physical
-device, request trace or affected-platform statement was available; this note
-records independent static evidence only. No form values, credentials or
+Report: tapping the email or password field in the native Dietly app does not
+show the Android `autofill_unlock_label` ("Uzupełnij z Palladin.io"), so the
+affected platform is Android. No device or request trace was available; this
+note records independent static evidence only. No form values, credentials or
 AssistStructure were captured, and no APK is redistributed.
 
 ## Android
@@ -52,6 +53,23 @@ domain-matched Palladin identity, and the credential list is called with no
 service identifiers. The existing authenticated manual list with an explicit
 unverified-destination confirmation is the correct path. Inferring a domain from
 the bundle ID or adding a Dietly rule would violate exact-origin policy.
+
+## Android decision path
+
+The bundle references only `aplikacja.dietly.pl/api` for sign-in and no external
+identity host; the WebView is used for payment and terms pages. The login form is
+therefore native: no `webDomain`, no web scheme. For that shape
+`credentialAssociationHost` returns null (no network lookup or 3 s timeout), and
+`AutofillOriginPolicy.resolve` never returns null: it yields `VERIFIED_NATIVE`
+or, without verified hosts or with link handling disabled, `MANUAL_NATIVE`.
+The service then offers the unlock dataset whenever at least one username or
+password field is recognized. A missing label therefore has only three causes:
+
+| `dumpsys` result | Cause | Next step |
+|---|---|---|
+| `NO_REQUEST` | Android did not call Palladin (inputs marked not important for autofill, app excluded, or another service selected) | Check `autofill_service`; nothing Palladin can fill without a request |
+| `REJECTED`, `passwordCount=0` | Fields not recognized | Debug build field-role trace, then a parser fix with a regression test |
+| `RESPONSE_OFFERED` | Response not displayed (inline keyboard presentation) | Record `inlineRequestPresent` and the keyboard in use |
 
 ## Device evidence still required
 
