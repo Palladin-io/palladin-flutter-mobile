@@ -12,6 +12,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/presentation/widgets/agent_key_protection_row.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/domain/entities/grant_method.dart';
+import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../cubit/grant_approval_cubit.dart';
 import 'approval_format.dart';
 import 'grant_limit_selector.dart';
@@ -314,24 +315,16 @@ class _KeyProtection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
     return AgentKeyProtectionHint(
       hint: text.hint,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            text.label,
-            style: TextStyle(
-              color: AppColors.onSurfaceSubtle(brightness),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.innerGap),
-          Text(text.value),
-        ],
-      ),
+      child: EntryFieldRow(
+        icon: Icons.info_outline,
+        value: text.value,
+        isMasked: false,
+        revealed: true,
+        onToggleReveal: null,
+        onCopy: null,
+      ).labeled(text.label),
     );
   }
 }

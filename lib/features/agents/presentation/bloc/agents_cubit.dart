@@ -231,6 +231,7 @@ class AgentsCubit extends Cubit<AgentsState> {
               deactivatedAt: fresh.deactivatedAt,
               deactivatedByName: fresh.deactivatedByName,
               description: fresh.description,
+              keyProtection: fresh.keyProtection,
             )
           : fresh;
       final updated = state.agents
