@@ -14,11 +14,10 @@ import 'biometric_key_storage.dart';
 /// [FlutterSecureStorage] holds only the non-secret marker + legacy cleanup.
 class BiometricStorageKeyStore implements BiometricKeyStore {
   BiometricStorageKeyStore({
-    required FlutterSecureStorage markerStorage,
+    required this._markerStorage,
     BiometricStorage? biometric,
     this.guardRequestUnlock,
-  }) : _markerStorage = markerStorage,
-       _biometric = biometric ?? BiometricStorage();
+  }) : _biometric = biometric ?? BiometricStorage();
 
   final FlutterSecureStorage _markerStorage;
   final BiometricStorage _biometric;

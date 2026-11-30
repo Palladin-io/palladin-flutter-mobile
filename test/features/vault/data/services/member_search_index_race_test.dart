@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -98,14 +97,7 @@ void main() {
             ),
           ),
         ).thenAnswer((_) async => Uint8List(32));
-        final sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open(
-            Platform.environment['PALLADIN_LIBSODIUM_PATH'] ??
-                (Platform.isMacOS
-                    ? '/opt/homebrew/lib/libsodium.dylib'
-                    : 'libsodium.so'),
-          ),
-        );
+        final sodium = await sodium_ffi.SodiumSumoInit.init();
         final service = MemberSyncService(
           remote: _Remote(),
           cache: cache,

@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
@@ -54,11 +52,7 @@ void main() {
   late MemberSearchIndexCodec codec;
   late Uint8List key;
   setUpAll(() async {
-    final sodium = await ffi.SodiumSumoInit.init(
-      () => DynamicLibrary.open(
-        Platform.environment['PALLADIN_LIBSODIUM_PATH'] ?? 'libsodium.so',
-      ),
-    );
+    final sodium = await ffi.SodiumSumoInit.init();
     codec = MemberSearchIndexCodec(sodiumLoader: () async => sodium);
   });
   setUp(() {

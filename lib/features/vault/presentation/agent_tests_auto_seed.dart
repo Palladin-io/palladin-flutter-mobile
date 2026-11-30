@@ -9,12 +9,10 @@ import 'cubit/vault_list_cubit.dart';
 /// default Vault is unlocked. Failure is non-fatal and never blocks setup.
 final class AgentTestsAutoSeed {
   AgentTestsAutoSeed({
-    required AgentTestsVaultSeeder seeder,
-    required AuthBloc auth,
-    required VaultListCubit vaults,
-  }) : _seeder = seeder,
-       _auth = auth,
-       _vaults = vaults;
+    required this._seeder,
+    required this._auth,
+    required this._vaults,
+  });
 
   final AgentTestsVaultSeeder _seeder;
   final AuthBloc _auth;

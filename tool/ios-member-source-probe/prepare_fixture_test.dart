@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:ffi';
 import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
@@ -19,14 +18,7 @@ void main() {
       () async {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
-        final sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open(
-            Platform.environment['PALLADIN_LIBSODIUM_PATH'] ??
-                (Platform.isMacOS
-                    ? '/opt/homebrew/lib/libsodium.dylib'
-                    : 'libsodium.so'),
-          ),
-        );
+        final sodium = await sodium_ffi.SodiumSumoInit.init();
         SodiumProvider.debugOverride = sodium;
         final directory = await Directory.systemTemp.createTemp(
           'palladin-extension-real-',
@@ -48,7 +40,7 @@ void main() {
           },
         );
         try {
-          final fixture = jsonDecode(syntheticFixture) as Map<String, dynamic>;
+          final fixture = await xwingSyntheticFixture();
           const vault = '22222222-2222-4222-8222-222222222222';
           const member = '44444444-4444-4444-8444-444444444444';
           const org = '11111111-1111-4111-8111-111111111111';

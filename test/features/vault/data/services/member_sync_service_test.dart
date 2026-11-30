@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ffi';
 import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_cache.dart';
@@ -1235,14 +1234,7 @@ void main() {
   });
 
   Future<_SearchMemoryCache> enableSearchCache() async {
-    SodiumProvider.debugOverride = await sodium_ffi.SodiumSumoInit.init(
-      () => DynamicLibrary.open(
-        Platform.environment['PALLADIN_LIBSODIUM_PATH'] ??
-            (Platform.isMacOS
-                ? '/opt/homebrew/lib/libsodium.dylib'
-                : 'libsodium.so'),
-      ),
-    );
+    SodiumProvider.debugOverride = await sodium_ffi.SodiumSumoInit.init();
     final searchCache = _SearchMemoryCache();
     cache = searchCache;
     service = MemberSyncService(

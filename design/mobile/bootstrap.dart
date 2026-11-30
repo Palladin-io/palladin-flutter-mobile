@@ -147,7 +147,11 @@ class PreviewUnlock extends Cubit<UnlockState> implements UnlockCubit {
   @override
   Future<bool> isBiometricAvailable() async => false;
   @override
-  Future<void> unlock(String password, {String? defaultVaultName}) async {
+  Future<void> unlock(
+    String password, {
+    String? defaultVaultName,
+    Uint8List? accountSecret,
+  }) async {
     if (password.isEmpty) return;
     emit(UnlockSuccess(masterKey: Uint8List(32), privateKey: Uint8List(32)));
   }

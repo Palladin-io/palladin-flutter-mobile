@@ -30,10 +30,9 @@ final class AutoFillCandidate {
     required this.revision,
     required this.keyVersion,
     required this.domains,
-    required Object owner,
-    required void Function() validateRequest,
-  }) : _validateRequest = validateRequest,
-       _owner = owner;
+    required this._owner,
+    required this._validateRequest,
+  });
   final String vaultId;
   final String entryId;
   final String label;
@@ -81,12 +80,10 @@ final class AutoFillUsernamePreview {
 
 class AutoFillCredentialSource {
   AutoFillCredentialSource({
-    required MemberIndexReader memberIndex,
-    required LocalCurrentEntryService localEntries,
+    required this._memberIndex,
+    required this._localEntries,
     DateTime Function()? now,
-  }) : _memberIndex = memberIndex,
-       _localEntries = localEntries,
-       _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
   final DateTime Function() _now;
   final MemberIndexReader _memberIndex;
   final LocalCurrentEntryService _localEntries;
