@@ -1,0 +1,113 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/storage/account_secret_store.dart';
+import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
+import 'package:mobile_palladin/features/auth/data/datasources/password_auth_remote_datasource.dart';
+import 'package:mobile_palladin/features/auth/data/models/password_session_model.dart';
+import 'package:mobile_palladin/features/auth/data/models/register_request.dart';
+import 'package:mobile_palladin/features/auth/data/services/password_auth_crypto_service.dart';
+import 'package:mobile_palladin/features/auth/presentation/cubit/register_cubit.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _Datasource extends Mock implements PasswordAuthRemoteDatasource {}
+
+class _Crypto extends Mock implements PasswordAuthCryptoService {}
+
+class _Tokens extends Mock implements SecureTokenStorage {}
+
+class _Secrets extends Mock implements AccountSecretStore {}
+
+const _accountId = '00112233-4455-4677-8899-aabbccddeeff';
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(Uint8List(0));
+    registerFallbackValue(
+      RegisterRequest(
+        accountId: _accountId,
+        email: 'member@example.invalid',
+        displayName: 'member',
+        preferredLanguage: 'en',
+        authCredential: '',
+        kdfSalt: Uint8List(0),
+        recoverySalt: Uint8List(0),
+        publicKey: Uint8List(0),
+        encryptedPrivateKey: Uint8List(0),
+        encryptedPrivateKeyByRecovery: Uint8List(0),
+      ),
+    );
+  });
+
+  test(
+    'a registered account reaches the Emergency Kit when storing the Secret Key fails',
+    () async {
+      final datasource = _Datasource();
+      final crypto = _Crypto();
+      final tokens = _Tokens();
+      final secrets = _Secrets();
+      final secret = Uint8List.fromList(List.filled(32, 4));
+      when(
+        () => crypto.buildRegistrationMaterial(
+          password: any(named: 'password'),
+          recoveryMnemonic: any(named: 'recoveryMnemonic'),
+        ),
+      ).thenAnswer(
+        (_) async => RegistrationCryptoMaterial(
+          accountId: _accountId,
+          authCredential: 'credential',
+          kdfSalt: Uint8List(16),
+          recoverySalt: Uint8List(16),
+          publicKey: Uint8List(1216),
+          encryptedPrivateKey: Uint8List(72),
+          encryptedPrivateKeyByRecovery: Uint8List(72),
+          masterKey: Uint8List.fromList(List.filled(32, 1)),
+          privateKey: Uint8List.fromList(List.filled(32, 2)),
+          accountSecret: secret,
+        ),
+      );
+      when(() => datasource.register(any())).thenAnswer(
+        (_) async => const PasswordSessionModel(
+          accessToken: 'access',
+          refreshToken: 'refresh',
+          userId: _accountId,
+          isOnboarded: true,
+          emailVerified: false,
+        ),
+      );
+      when(
+        () => tokens.saveTokens(
+          accessToken: any(named: 'accessToken'),
+          refreshToken: any(named: 'refreshToken'),
+          userId: any(named: 'userId'),
+          isOnboarded: any(named: 'isOnboarded'),
+        ),
+      ).thenAnswer((_) async {});
+      when(() => tokens.setAuthProvider(any())).thenAnswer((_) async {});
+      when(
+        () => tokens.setDefaultVaultProvisioned(any()),
+      ).thenAnswer((_) async {});
+      when(
+        () => secrets.write(any(), any()),
+      ).thenThrow(Exception('keychain unavailable'));
+      final cubit = RegisterCubit(
+        datasource: datasource,
+        cryptoService: crypto,
+        tokenStorage: tokens,
+        accountSecrets: secrets,
+      );
+
+      await cubit.submitCredentials(
+        email: 'member@example.invalid',
+        password: 'correct horse battery staple',
+      );
+      await cubit.completeRegistration(preferredLanguage: 'en');
+
+      expect(cubit.state.step, RegisterStep.emergencyKit);
+      expect(cubit.state.error, isNull);
+      expect(cubit.emergencyKitSecret, List.filled(32, 4));
+      await cubit.close();
+      expect(secret, everyElement(0));
+    },
+  );
+}

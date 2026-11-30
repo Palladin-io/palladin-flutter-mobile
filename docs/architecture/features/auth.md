@@ -13,7 +13,9 @@ migrate a version-1 account (see [security upgrade](security-upgrade.md)).
 Registration generates the Secret Key and an X-Wing member key
 (`palladin-xwing-v1`, 32-byte seed), stores the Secret Key with
 `AccountSecretStore` only after the server accepts the account, and shows the
-mandatory Emergency Kit step before the session is unlocked. Login reads the
+mandatory Emergency Kit step before the session is unlocked. A failed device
+write does not fail the registered account: the Emergency Kit still carries
+the Secret Key. Login reads the
 Secret Key from `AccountSecretStore`; without it `LoginSecretKeyRequired`
 opens the [Secret Key acquisition](secret-key.md) page and a received key is
 stored only after the server accepts the derived credential. A version-1

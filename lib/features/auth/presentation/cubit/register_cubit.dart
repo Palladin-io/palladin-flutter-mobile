@@ -127,7 +127,16 @@ class RegisterCubit extends Cubit<RegisterState> {
       );
       await tokenStorage.setAuthProvider(AuthProviderId.password);
       await tokenStorage.setDefaultVaultProvisioned(false);
-      await accountSecrets.write(material.accountId, material.accountSecret);
+      try {
+        await accountSecrets.write(material.accountId, material.accountSecret);
+      } catch (e) {
+        // The account already exists: the Emergency Kit step still carries
+        // the Secret Key, and sign-in can acquire it later from the kit.
+        AppLogger.w(
+          'Register',
+          'Secret Key not stored on this device: ${e.runtimeType}',
+        );
+      }
 
       if (state.step != RegisterStep.submitting) return;
       // Registration succeeded — the keys are derived and about to be handed
