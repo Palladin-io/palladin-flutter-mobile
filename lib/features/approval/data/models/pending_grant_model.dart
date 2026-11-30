@@ -1,3 +1,4 @@
+import '../../../agents/domain/entities/agent_key_protection.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../domain/entities/pending_grant.dart';
 import '../../domain/entities/encrypted_reason.dart';
@@ -18,6 +19,7 @@ class PendingGrantModel {
     required this.createdAt,
     this.vaultName,
     this.agentName,
+    this.agentKeyProtection,
     this.entryLabel,
     required this.encryptedReason,
     this.recipientAgentKeyVersion,
@@ -33,6 +35,7 @@ class PendingGrantModel {
   final String createdAt;
   final String? vaultName;
   final String? agentName;
+  final AgentKeyProtection? agentKeyProtection;
   final String? entryLabel;
   final EncryptedReason? encryptedReason;
   final int? recipientAgentKeyVersion;
@@ -55,6 +58,9 @@ class PendingGrantModel {
       createdAt: json['createdAt'] as String,
       vaultName: json['vaultName'] as String?,
       agentName: json['agentName'] as String?,
+      agentKeyProtection: AgentKeyProtection.fromWire(
+        json['agentKeyProtection'],
+      ),
       entryLabel: json['entryLabel'] as String?,
       encryptedReason: _encryptedReason(json),
       recipientAgentKeyVersion: json['recipientAgentKeyVersion'] as int?,
@@ -79,6 +85,7 @@ class PendingGrantModel {
       recipientAgentKeyVersion: recipientAgentKeyVersion,
       requestedMethods: parseGrantMethods(methods),
       isAgentRegistered: isAgentRegistered,
+      agentKeyProtection: agentKeyProtection,
       createdAt: DateTime.parse(createdAt).toLocal(),
     );
   }

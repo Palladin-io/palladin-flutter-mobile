@@ -20,6 +20,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/approve_action_button.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import 'agent_key_protection_row.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../approval/presentation/widgets/grant_access_sheet.dart';
 import '../../../grants/presentation/widgets/context_grants_tab.dart';
@@ -322,6 +323,8 @@ class _MetadataList extends StatelessWidget {
         label: l10n.agentTypeLabel,
         value: agentTypeLabel(l10n, agent.type) ?? l10n.agentsTypeUnknown,
       ),
+      if (agent.keyProtection case final protection?)
+        _keyProtectionRow(agentKeyProtectionText(l10n, protection)),
       if (agent.description?.isNotEmpty == true)
         _DetailRow(
           label: l10n.agentsEditDescription,
@@ -495,6 +498,12 @@ class _PositiveZone extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────
 // Detail metadata
 // ─────────────────────────────────────────────────────────────────────────
+
+Widget _keyProtectionRow(({String label, String value, String hint}) text) =>
+    AgentKeyProtectionHint(
+      hint: text.hint,
+      child: _DetailRow(label: text.label, value: text.value),
+    );
 
 class _DetailRow extends StatelessWidget {
   const _DetailRow({

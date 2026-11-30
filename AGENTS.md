@@ -252,6 +252,7 @@ lib/
 | `AppTheme` | `lib/core/theme/app_theme.dart` | Single light/dark ThemeData composition shared by production and the offline mobile preview |
 | `AppCanvasBackground` | `lib/core/widgets/app_canvas_background.dart` | Authenticated neutral canvas with grain; reuse through AppScreen/AppShell, keep cards opaque |
 | `ActionZone` / `CompactDangerZone` | `lib/core/widgets/action_zone.dart` | Shared semantic card; compact Entry/Vault/Agent/API-key danger actions use a neutral border, inline title and trailing icon. Owners retain permission gates and confirmation flows |
+| `InfoZone` | `lib/core/widgets/info_zone.dart` | Neutral `ActionZone` (card border, plain-text `Information | heading`) that informs without alarming, e.g. Agent key protection at approval. Web parity with `InfoZone` |
 | `AppBrandBackground` | `lib/core/widgets/app_brand_background.dart` | Shared full-screen authentication surface: white bloom over the light radial background, neutral glow in dark. `AuthBrandBackground` delegates to it |
 | `BrandGrainOverlay` | `lib/core/widgets/brand_grain_surface.dart` | Cached decorative raster tile with pointer-transparent radial fade; colors from `AppColors` |
 | `BrandGrainSurface` | `lib/core/widgets/brand_grain_surface.dart` | Opaque navigation background with static neutral grain below content; `subtle` softens drawer grain |
@@ -281,6 +282,7 @@ These belong conceptually to `core` but currently sit in a feature folder. Reuse
 | `AgentStatusBadge` | `lib/features/agents/presentation/widgets/agent_status_badge.dart` | Outlined status badge (pending/active/deactivated), composed from `StatusBadge`. Used by `AgentCard` and the Agent detail header |
 | `ApiKeyStatusBadge` | `lib/features/api_keys/presentation/widgets/api_key_status_badge.dart` | Outlined status badge (active/revoked), composed from `StatusBadge` |
 | `AgentCard` | `lib/features/agents/presentation/widgets/agent_card.dart` | Tappable agent identity/type/status row; lifecycle dates belong in Details |
+| `AgentKeyProtectionHint` + `agentKeyProtectionText` | `lib/features/agents/presentation/widgets/agent_key_protection_row.dart` | Localized key-protection tier (Hardened/Convenience) and tap-to-explain Tooltip. Used by Agent details and the approval sheet; informational only, never a grant restriction |
 | `GrantDetailRow` | `lib/features/grants/presentation/widgets/org_grant_card.dart` (exported) | Fixed 76px label column + value text row. Used by `OrgGrantCard`, `NotificationCard` |
 
 ### Widgets to extract (missing shared widgets)

@@ -9718,6 +9718,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expected exec fingerprint'**
   String get agentTestsExpectedExecFingerprint;
+
+  /// No description provided for @agentKeyProtectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Key protection'**
+  String get agentKeyProtectionLabel;
+
+  /// No description provided for @agentKeyProtectionHardened.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardened'**
+  String get agentKeyProtectionHardened;
+
+  /// No description provided for @agentKeyProtectionConvenience.
+  ///
+  /// In en, this message translates to:
+  /// **'Convenience'**
+  String get agentKeyProtectionConvenience;
+
+  /// No description provided for @agentKeyProtectionHardenedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The system the Agent runs on offers secure key storage, for example the macOS Keychain or a dedicated Linux account, so other programs cannot read the Agent\'s key. The level depends on what that system supports.'**
+  String get agentKeyProtectionHardenedHint;
+
+  /// No description provided for @agentKeyProtectionConvenienceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The system the Agent runs on, for example a hosted AI sandbox, has no secure key storage, so other programs there can read the Agent\'s key. The level depends on what that system supports.'**
+  String get agentKeyProtectionConvenienceHint;
+
+  /// No description provided for @infoZoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Information'**
+  String get infoZoneTitle;
+
+  /// No description provided for @agentKeyProtectionInfoHardenedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'the operating system protects the Agent\'s key, so other programs on that computer cannot read it.'**
+  String get agentKeyProtectionInfoHardenedBody;
+
+  /// No description provided for @agentKeyProtectionInfoConvenienceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'the key is stored where the Agent runs, for example in a hosted AI sandbox, so other programs in that environment can read it. Decide which credentials to grant this Agent with that in mind.'**
+  String get agentKeyProtectionInfoConvenienceBody;
 }
 
 class _AppLocalizationsDelegate

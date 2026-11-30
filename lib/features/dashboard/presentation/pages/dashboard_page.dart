@@ -342,6 +342,7 @@ class _DashboardViewState extends State<_DashboardView> {
     final details = await ApproveAgentSheet.show(
       context,
       initialName: grant.agentName,
+      keyProtection: grant.agentKeyProtection,
     );
     // Cancelled / dismissed — nothing registered, leave the card in place.
     if (details == null || !mounted) return;

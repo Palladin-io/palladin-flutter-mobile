@@ -10,7 +10,9 @@ import '../../../../core/widgets/icon_picker_grid.dart'
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
+import '../../domain/entities/agent_key_protection.dart';
 import 'agent_format.dart';
+import 'agent_key_protection_row.dart';
 
 /// Values an admin sets when approving a pending agent.
 ///
@@ -36,7 +38,12 @@ typedef ApproveAgentResult = ({
 /// Resolves to an [ApproveAgentResult] when the admin confirms, or
 /// `null` when they cancel / dismiss without confirming.
 class ApproveAgentSheet extends StatefulWidget {
-  const ApproveAgentSheet({super.key, this.initialName, this.initialType});
+  const ApproveAgentSheet({
+    super.key,
+    this.initialName,
+    this.initialType,
+    this.keyProtection,
+  });
 
   /// Pre-fills the name input — pass the agent's existing display name
   /// so re-opening the sheet does not lose the prior input.
@@ -47,20 +54,27 @@ class ApproveAgentSheet extends StatefulWidget {
   /// re-typing it from scratch.
   final String? initialType;
 
+  /// Key protection declared by the Agent at pairing; shown as information.
+  final AgentKeyProtection? keyProtection;
+
   /// Opens the sheet and returns the admin's choices, or `null` on
   /// cancel / dismiss.
   static Future<ApproveAgentResult?> show(
     BuildContext context, {
     String? initialName,
     String? initialType,
+    AgentKeyProtection? keyProtection,
   }) {
     return showModalBottomSheet<ApproveAgentResult>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          ApproveAgentSheet(initialName: initialName, initialType: initialType),
+      builder: (_) => ApproveAgentSheet(
+        initialName: initialName,
+        initialType: initialType,
+        keyProtection: keyProtection,
+      ),
     );
   }
 
@@ -164,6 +178,10 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
             }),
             onMoreTapped: _openIconBrowser,
           ),
+          if (widget.keyProtection case final protection?) ...[
+            const SizedBox(height: AppSpacing.xl),
+            AgentKeyProtectionInfo(value: protection),
+          ],
         ],
       ),
       footer: SheetActionButtons(

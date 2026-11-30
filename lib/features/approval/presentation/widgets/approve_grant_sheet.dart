@@ -9,8 +9,10 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/presentation/widgets/agent_key_protection_row.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/domain/entities/grant_method.dart';
+import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../cubit/grant_approval_cubit.dart';
 import 'approval_format.dart';
 import 'grant_limit_selector.dart';
@@ -189,6 +191,10 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (grant.agentKeyProtection case final protection?) ...[
+                _KeyProtection(text: agentKeyProtectionText(l10n, protection)),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               if (state.status == GrantApprovalStatus.reviewing) ...[
                 const Center(child: CircularProgressIndicator()),
                 const SizedBox(height: AppSpacing.lg),
@@ -298,6 +304,27 @@ class _Subtitle extends StatelessWidget {
           TextSpan(text: '.', style: base),
         ],
       ),
+    );
+  }
+}
+
+class _KeyProtection extends StatelessWidget {
+  const _KeyProtection({required this.text});
+
+  final ({String label, String value, String hint}) text;
+
+  @override
+  Widget build(BuildContext context) {
+    return AgentKeyProtectionHint(
+      hint: text.hint,
+      child: EntryFieldRow(
+        icon: Icons.info_outline,
+        value: text.value,
+        isMasked: false,
+        revealed: true,
+        onToggleReveal: null,
+        onCopy: null,
+      ).labeled(text.label),
     );
   }
 }

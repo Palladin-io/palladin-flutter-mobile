@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
+import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
 import 'package:mobile_palladin/features/agents/domain/exceptions/agents_exceptions.dart';
 import 'package:mobile_palladin/features/agents/domain/repositories/agents_repository.dart';
 import 'package:mobile_palladin/features/agents/presentation/bloc/agents_cubit.dart';
@@ -384,6 +385,41 @@ void main() {
   });
 
   group('AgentsCubit.updateAgent', () {
+    test(
+      'keeps key protection when an icon colour override is applied',
+      () async {
+        final fresh = Agent(
+          agentId: 'a1',
+          name: 'Sandbox',
+          status: AgentStatus.active,
+          publicKeySuffix: 'abc123',
+          createdAt: DateTime.utc(2026, 11, 1),
+          keyProtection: AgentKeyProtection.convenience,
+        );
+        when(() => repository.listAgents()).thenAnswer((_) async => [fresh]);
+        when(
+          () => repository.updateAgent(
+            any(),
+            name: any(named: 'name'),
+            description: any(named: 'description'),
+            iconKey: any(named: 'iconKey'),
+            iconColor: any(named: 'iconColor'),
+          ),
+        ).thenAnswer((_) async {});
+        when(() => repository.getAgent('a1')).thenAnswer((_) async => fresh);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        await cubit.updateAgent('a1', name: 'Sandbox', iconColor: '#10B981');
+
+        expect(
+          cubit.state.agents.single.keyProtection,
+          AgentKeyProtection.convenience,
+        );
+      },
+    );
+
     blocTest<AgentsCubit, AgentsState>(
       'trims fields, updates, then patches the agent from getAgent',
       // updateAgent refetches the touched agent via getAgent (not the full

@@ -1,3 +1,4 @@
+import '../../domain/entities/agent_key_protection.dart';
 import '../../domain/entities/agent.dart';
 
 /// DTO for an agent returned by the .NET backend.
@@ -26,6 +27,7 @@ class AgentModel {
     this.lastAccessAt,
     this.lastIp,
     this.lastHostname,
+    this.keyProtection,
   });
 
   final String agentId;
@@ -79,6 +81,7 @@ class AgentModel {
   /// Last known hostname the agent connected from, or `null` when not
   /// reported.
   final String? lastHostname;
+  final AgentKeyProtection? keyProtection;
 
   factory AgentModel.fromJson(Map<String, dynamic> json) {
     return AgentModel(
@@ -113,6 +116,7 @@ class AgentModel {
       lastAccessAt: json['lastAccessAt'] as String?,
       lastIp: json['lastIp'] as String?,
       lastHostname: json['lastHostname'] as String?,
+      keyProtection: AgentKeyProtection.fromWire(json['keyProtection']),
     );
   }
 
@@ -140,6 +144,7 @@ class AgentModel {
       lastAccessAt: lastAccessAt != null ? DateTime.parse(lastAccessAt!) : null,
       lastIp: lastIp,
       lastHostname: lastHostname,
+      keyProtection: keyProtection,
     );
   }
 }

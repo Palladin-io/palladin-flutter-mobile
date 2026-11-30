@@ -5557,4 +5557,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentTestsExpectedExecFingerprint => 'Expected exec fingerprint';
+
+  @override
+  String get agentKeyProtectionLabel => 'Key protection';
+
+  @override
+  String get agentKeyProtectionHardened => 'Hardened';
+
+  @override
+  String get agentKeyProtectionConvenience => 'Convenience';
+
+  @override
+  String get agentKeyProtectionHardenedHint =>
+      'The system the Agent runs on offers secure key storage, for example the macOS Keychain or a dedicated Linux account, so other programs cannot read the Agent\'s key. The level depends on what that system supports.';
+
+  @override
+  String get agentKeyProtectionConvenienceHint =>
+      'The system the Agent runs on, for example a hosted AI sandbox, has no secure key storage, so other programs there can read the Agent\'s key. The level depends on what that system supports.';
+
+  @override
+  String get infoZoneTitle => 'Information';
+
+  @override
+  String get agentKeyProtectionInfoHardenedBody =>
+      'the operating system protects the Agent\'s key, so other programs on that computer cannot read it.';
+
+  @override
+  String get agentKeyProtectionInfoConvenienceBody =>
+      'the key is stored where the Agent runs, for example in a hosted AI sandbox, so other programs in that environment can read it. Decide which credentials to grant this Agent with that in mind.';
 }
