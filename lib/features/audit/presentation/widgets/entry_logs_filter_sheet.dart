@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/audit_log_entry.dart';
@@ -128,108 +129,67 @@ class _EntryLogsFilterSheetState extends State<EntryLogsFilterSheet> {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
+    return AppSheetFrame(
+      title: l10n.auditFilterTitle,
+      body: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenH,
-                AppSpacing.sm,
-                AppSpacing.screenH,
-                AppSpacing.xl,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.onSurfaceSubtle(
-                          brightness,
-                        ).withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.headerGap),
-                  Text(
-                    l10n.auditFilterTitle,
-                    style: TextStyle(
-                      color: AppColors.onSurface(brightness),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-                  _SectionLabel(text: l10n.auditFilterEventTypes),
-                  const SizedBox(height: AppSpacing.innerGap),
-                  _EventTypeGrid(
-                    selected: _eventTypes,
-                    onToggle: _toggle,
-                    brightness: brightness,
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-                  _SectionLabel(text: l10n.auditFilterAgent),
-                  const SizedBox(height: AppSpacing.innerGap),
-                  _AgentDropdown(
-                    agents: widget.agents,
-                    value: _agentId,
-                    allLabel: l10n.auditFilterAllAgents,
-                    onChanged: (id) => setState(() => _agentId = id),
-                    brightness: brightness,
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-                  _SectionLabel(text: l10n.auditFilterDateRange),
-                  const SizedBox(height: AppSpacing.innerGap),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _DateField(
-                          label: l10n.auditFilterFrom,
-                          value: _from,
-                          onTap: () => _pickDate(isFrom: true),
-                          onClear: _from == null
-                              ? null
-                              : () => setState(() => _from = null),
-                          brightness: brightness,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.fieldGap),
-                      Expanded(
-                        child: _DateField(
-                          label: l10n.auditFilterTo,
-                          value: _to,
-                          onTap: () => _pickDate(isFrom: false),
-                          onClear: _to == null
-                              ? null
-                              : () => setState(() => _to = null),
-                          brightness: brightness,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+          _SectionLabel(text: l10n.auditFilterEventTypes),
+          const SizedBox(height: AppSpacing.innerGap),
+          _EventTypeGrid(
+            selected: _eventTypes,
+            onToggle: _toggle,
+            brightness: brightness,
           ),
-          SheetActionButtons(
-            onCancel: _reset,
-            onConfirm: _apply,
-            cancelLabel: l10n.auditFilterReset,
-            confirmLabel: l10n.auditFilterApply,
-            confirmColor: AppColors.brandRed,
+          const SizedBox(height: AppSpacing.section),
+          _SectionLabel(text: l10n.auditFilterAgent),
+          const SizedBox(height: AppSpacing.innerGap),
+          _AgentDropdown(
+            agents: widget.agents,
+            value: _agentId,
+            allLabel: l10n.auditFilterAllAgents,
+            onChanged: (id) => setState(() => _agentId = id),
+            brightness: brightness,
+          ),
+          const SizedBox(height: AppSpacing.section),
+          _SectionLabel(text: l10n.auditFilterDateRange),
+          const SizedBox(height: AppSpacing.innerGap),
+          Row(
+            children: [
+              Expanded(
+                child: _DateField(
+                  label: l10n.auditFilterFrom,
+                  value: _from,
+                  onTap: () => _pickDate(isFrom: true),
+                  onClear: _from == null
+                      ? null
+                      : () => setState(() => _from = null),
+                  brightness: brightness,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.fieldGap),
+              Expanded(
+                child: _DateField(
+                  label: l10n.auditFilterTo,
+                  value: _to,
+                  onTap: () => _pickDate(isFrom: false),
+                  onClear: _to == null
+                      ? null
+                      : () => setState(() => _to = null),
+                  brightness: brightness,
+                ),
+              ),
+            ],
           ),
         ],
+      ),
+      footer: SheetActionButtons(
+        onCancel: _reset,
+        onConfirm: _apply,
+        cancelLabel: l10n.auditFilterReset,
+        confirmLabel: l10n.auditFilterApply,
+        confirmColor: AppColors.brandRed,
       ),
     );
   }

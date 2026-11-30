@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/widgets/sheet_surface.dart';
+import '../../../core/widgets/app_sheet_frame.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'consent_choices.dart';
 import 'consent_cubit.dart';
@@ -26,7 +26,7 @@ Future<void> showPrivacyConsentSheet(
       isDismissible: false,
       enableDrag: false,
       useSafeArea: true,
-      backgroundColor: AppColors.modalBackground(Theme.of(context).brightness),
+      backgroundColor: AppColors.transparent,
       builder: (sheetContext) => BlocProvider.value(
         value: cubit,
         child: BlocBuilder<ConsentCubit, ConsentState>(
@@ -34,7 +34,7 @@ Future<void> showPrivacyConsentSheet(
             canPop: !state.saving,
             child: SizedBox(
               height: MediaQuery.sizeOf(sheetContext).height * .9,
-              child: SheetSurface(
+              child: AppSheetFrame(
                 title: AppLocalizations.of(
                   sheetContext,
                 )!.privacyOnboardingTitle,
@@ -42,7 +42,9 @@ Future<void> showPrivacyConsentSheet(
                 onClose: state.saving
                     ? null
                     : () => Navigator.maybePop(sheetContext),
-                child: ConsentChoices(
+                scrollable: false,
+                bodyPadding: EdgeInsets.zero,
+                body: ConsentChoices(
                   source: source,
                   onContinue: () => Navigator.pop(sheetContext, true),
                 ),

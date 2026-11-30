@@ -10,6 +10,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/secure_clipboard.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
+import '../../../../core/widgets/app_action_footer.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../settings/domain/entities/api_key.dart';
 import '../../../settings/domain/exceptions/settings_exceptions.dart';
@@ -113,59 +115,39 @@ class _GenerateApiKeySheetState extends State<GenerateApiKeySheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-    final viewInsets = MediaQuery.of(context).viewInsets;
+    final newKey = _newKey;
+    final canSubmit = !_isSubmitting && _nameController.text.trim().isNotEmpty;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.modalBackground(brightness),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.fieldGap,
-              AppSpacing.screenH,
-              AppSpacing.screenH,
+    return AppSheetFrame(
+      title: _isRevealPhase ? l10n.apiKeysSecretTitle : l10n.apiKeysGenerate,
+      body: newKey != null
+          ? _RevealPhase(
+              newKey: newKey,
+              apiBaseUrl: widget.apiBaseUrl,
+              onCopy: _copyKey,
+            )
+          : _NamePhase(
+              controller: _nameController,
+              isSubmitting: _isSubmitting,
+              errorText: _error == null
+                  ? null
+                  : settingsErrorMessage(l10n, _error!),
+              onChanged: () => setState(() {}),
+              onSubmit: _submit,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SheetHandle(),
-                const SizedBox(height: AppSpacing.xxl),
-                // The reveal phase can grow taller than the viewport (agent
-                // connection helpers), so the phase content scrolls while the
-                // drag handle stays pinned above it.
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: _isRevealPhase
-                        ? _RevealPhase(
-                            newKey: _newKey!,
-                            apiBaseUrl: widget.apiBaseUrl,
-                            onCopy: _copyKey,
-                          )
-                        : _NamePhase(
-                            controller: _nameController,
-                            isSubmitting: _isSubmitting,
-                            errorText: _error == null
-                                ? null
-                                : settingsErrorMessage(l10n, _error!),
-                            onChanged: () => setState(() {}),
-                            onSubmit: _submit,
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      footer: AppActionFooter(
+        child: _isRevealPhase
+            ? PrimaryButton(
+                label: l10n.apiKeysDone,
+                onPressed: () => Navigator.of(context).pop(),
+              )
+            : PrimaryButton(
+                label: _isSubmitting
+                    ? l10n.apiKeysGenerating
+                    : l10n.apiKeysGenerateAction,
+                isLoading: _isSubmitting,
+                onPressed: canSubmit ? _submit : null,
+              ),
       ),
     );
   }
@@ -190,49 +172,26 @@ class _NamePhase extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
     final canSubmit = !isSubmitting && controller.text.trim().isNotEmpty;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          l10n.apiKeysGenerate,
-          style: TextStyle(
-            color: AppColors.onSurface(brightness),
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        OnboardingTextField(
-          controller: controller,
-          label: l10n.apiKeysNameLabel,
-          hintText: l10n.apiKeysNameHint,
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => onChanged(),
-          onSubmitted: (_) {
-            if (canSubmit) onSubmit();
-          },
-          borderColor: errorText != null ? AppColors.brandRed : null,
-          focusBorderColor: errorText != null ? AppColors.brandRed : null,
-          feedbackChild: Text(
-            errorText ?? '',
-            style: const TextStyle(fontSize: 12, color: AppColors.brandRed),
-          ),
-          feedbackVisible: errorText != null,
-          feedbackReserveSpace: false,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        PrimaryButton(
-          label: isSubmitting
-              ? l10n.apiKeysGenerating
-              : l10n.apiKeysGenerateAction,
-          isLoading: isSubmitting,
-          onPressed: canSubmit ? onSubmit : null,
-        ),
-      ],
+    return OnboardingTextField(
+      controller: controller,
+      label: l10n.apiKeysNameLabel,
+      hintText: l10n.apiKeysNameHint,
+      textCapitalization: TextCapitalization.sentences,
+      textInputAction: TextInputAction.done,
+      onChanged: (_) => onChanged(),
+      onSubmitted: (_) {
+        if (canSubmit) onSubmit();
+      },
+      borderColor: errorText != null ? AppColors.brandRed : null,
+      focusBorderColor: errorText != null ? AppColors.brandRed : null,
+      feedbackChild: Text(
+        errorText ?? '',
+        style: const TextStyle(fontSize: 12, color: AppColors.brandRed),
+      ),
+      feedbackVisible: errorText != null,
+      feedbackReserveSpace: false,
     );
   }
 }
@@ -304,15 +263,6 @@ class _RevealPhaseState extends State<_RevealPhase> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.apiKeysSecretTitle,
-          style: TextStyle(
-            color: AppColors.onSurface(brightness),
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         WarningZone(
           title: l10n.approvalMethodWarningZone,
           message: l10n.apiKeysSecretWarning,
@@ -387,11 +337,6 @@ class _RevealPhaseState extends State<_RevealPhase> {
               ),
             ],
           ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        PrimaryButton(
-          label: l10n.apiKeysDone,
-          onPressed: () => Navigator.of(context).pop(),
         ),
       ],
     );
@@ -566,23 +511,6 @@ class _CollapsibleSectionState extends State<_CollapsibleSection> {
               child: widget.child,
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _SheetHandle extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Center(
-      child: Container(
-        width: 36,
-        height: 4,
-        decoration: BoxDecoration(
-          color: AppColors.onSurfaceSubtle(brightness).withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(2),
-        ),
       ),
     );
   }

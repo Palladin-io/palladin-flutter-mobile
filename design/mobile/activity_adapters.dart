@@ -1,6 +1,7 @@
 // Offline, synthetic data boundaries for the production mobile UI preview.
 import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
 import 'dart:typed_data';
+import 'asset_adapters.dart';
 import 'vault_adapters.dart';
 import 'package:mobile_palladin/features/notifications/data/services/notification_presentation_resolver.dart';
 import 'package:mobile_palladin/features/audit/presentation/cubit/entry_logs_cubit.dart';
@@ -43,6 +44,7 @@ void registerActivityPreview() {
       memberSync: vaultPreview,
       vaultId: vaultId,
       entryId: entryId,
+      presentationResolver: PreviewAuditNames(),
     ),
   );
   getIt.registerSingleton<AgentsRepository>(activityPreview);
@@ -75,6 +77,7 @@ class ActivityPreviewStore
       agentId: 'agent-claude',
       name: 'Claude Code',
       type: 'claudeCode',
+      iconKey: previewAgentAsset.reference,
       description: 'Development assistant for the Palladin workspace',
       status: AgentStatus.active,
       publicKeyPrefix: 'DEMOCLAD',
@@ -92,6 +95,8 @@ class ActivityPreviewStore
       agentId: 'agent-codex',
       name: 'Codex',
       type: 'other',
+      iconKey: 'terminal',
+      iconColor: '#60A5FA',
       description: 'Code review and maintenance',
       status: AgentStatus.active,
       publicKeyPrefix: 'DEMOCODX',
@@ -102,9 +107,33 @@ class ActivityPreviewStore
       keyProtection: AgentKeyProtection.convenience,
     ),
     Agent(
+      agentId: 'agent-designer',
+      name: 'Design reviewer',
+      type: 'other',
+      iconKey: 'public-asset:10000000-0000-4000-8000-000000000004',
+      status: AgentStatus.active,
+      publicKeyPrefix: 'DEMODSGN',
+      publicKeySuffix: 'D12345',
+      createdAt: DateTime.now().subtract(const Duration(days: 3)),
+    ),
+    Agent(
+      agentId: 'agent-release',
+      name: 'Release Runner',
+      type: 'other',
+      description: 'Publishes tagged builds',
+      status: AgentStatus.active,
+      publicKeyPrefix: 'DEMORELR',
+      publicKeySuffix: 'E12345',
+      publicKey: 'synthetic-public-key-release',
+      createdAt: DateTime.now().subtract(const Duration(days: 3)),
+      lastHostname: 'release-runner-01',
+    ),
+    Agent(
       agentId: 'agent-reviewer',
       name: 'Review assistant',
       type: 'other',
+      iconKey: 'cloud',
+      iconColor: '#A78BFA',
       status: AgentStatus.pending,
       publicKeyPrefix: 'DEMOREVW',
       publicKeySuffix: 'C12345',
@@ -207,9 +236,18 @@ class ActivityPreviewStore
             Duration(minutes: historicalOffset++ * 35),
           ),
           vaultId: entry == 'entry-google' ? 'vault-personal' : 'vault-work',
+          method: type == AuditEventType.credentialAccessed
+              ? _demoMethods[entry]
+              : null,
+          reason:
+              type == AuditEventType.credentialAccessed ||
+                  type == AuditEventType.grantApproved
+              ? _demoReasons[entry]
+              : null,
         );
       }
     }
+    _seedChipCatalogue();
     for (final type in [
       'grant_pending',
       'agent_pending',
@@ -242,45 +280,319 @@ class ActivityPreviewStore
     'entry-notion': 'Notion',
     'entry-api': 'Production API',
   };
+  static const _demoMethods = {
+    'entry-github': 'exec',
+    'entry-google': 'inject',
+    'entry-notion': 'get',
+    'entry-api': 'exec',
+  };
+  static const _demoReasons = {
+    'entry-github':
+        'Deploy to staging after PR #42 merged - I need to run gh release create and publish the build artifacts for version 0.16.0.',
+    'entry-notion': 'Update the sprint planning page with the release notes.',
+    'entry-api': 'Scheduled API key smoke test for today.',
+  };
+  static const _demoLogins = {
+    'entry-github': 'alex@example.test',
+    'entry-google': 'alex.personal@example.test',
+    'entry-notion': 'alex.work@example.test',
+  };
+  static const _connectionTypes = {
+    AuditEventType.credentialAccessed,
+    AuditEventType.credentialAccessDenied,
+    AuditEventType.grantRequested,
+    AuditEventType.agentSubmissionSubmitted,
+    AuditEventType.loginFailed,
+  };
+  // Documentation-only addresses (RFC 5737 / RFC 3849) and fictional hosts.
+  static const _demoConnections = {
+    'agent-claude': {
+      'ipAddress': '203.0.113.24',
+      'hostname': 'build-runner-03',
+    },
+    'agent-codex': {'ipAddress': '2001:db8::4a', 'hostname': 'alex-macbook'},
+    'login': {'ipAddress': '198.51.100.77', 'hostname': 'kiosk-17'},
+  };
   static const vaultNames = {
     'vault-personal': 'Personal',
     'vault-work': 'Work',
   };
+  static const _entryHosts = {
+    'entry-github': 'github.com',
+    'entry-google': 'google.com',
+    'entry-notion': 'notion.so',
+  };
   String _agentName(String id) =>
       agents.firstWhere((a) => a.agentId == id).name ?? id;
+
+  /// One fictional row per chip kind and per newly rendered event type, so
+  /// the preview shows every audit chip and sentence.
+  void _seedChipCatalogue() {
+    var minutes = 3;
+    DateTime at() => DateTime.now().subtract(Duration(minutes: minutes += 11));
+    _log(
+      AuditEventType.grantRequested,
+      entryId: 'entry-notion',
+      agentId: 'agent-codex',
+      occurredAt: at(),
+      reason: _demoReasons['entry-notion'],
+      metadata: const {'requestedMethods': 'get'},
+    );
+    _log(
+      AuditEventType.grantApproved,
+      agentId: 'agent-release',
+      occurredAt: at(),
+      metadata: const {'grantType': 'full', 'method': 'exec'},
+    );
+    _log(
+      AuditEventType.credentialAccessDenied,
+      entryId: 'entry-api',
+      agentId: 'agent-release',
+      occurredAt: at(),
+      metadata: const {'denialCode': 'grant_expired'},
+    );
+    _log(
+      AuditEventType.grantConsumed,
+      entryId: 'entry-github',
+      occurredAt: at(),
+    );
+    _log(
+      AuditEventType.grantSuperseded,
+      entryId: 'entry-notion',
+      agentId: 'agent-codex',
+      occurredAt: at(),
+    );
+    _log(
+      AuditEventType.grantDenied,
+      entryId: 'entry-google',
+      vaultId: 'vault-personal',
+      agentId: 'agent-codex',
+      occurredAt: at(),
+    );
+    _log(
+      AuditEventType.entryShareDelivered,
+      entryId: 'entry-notion',
+      agentId: null,
+      actorType: AuditActorType.externalRecipient,
+      occurredAt: at(),
+      metadata: const {'shareId': 'share-7c1e09a4-5d2b-4f8e-9a61-3b0c2d4e5f60'},
+    );
+    for (final (type, actor) in [
+      (AuditEventType.agentSubmissionSubmitted, AuditActorType.agent),
+      (AuditEventType.agentSubmissionApproved, AuditActorType.user),
+      (AuditEventType.agentSubmissionDenied, AuditActorType.user),
+      (AuditEventType.agentSubmissionUsed, AuditActorType.agent),
+      (AuditEventType.agentSubmissionRewrapped, AuditActorType.user),
+      (AuditEventType.agentSubmissionRewrapSourceServed, AuditActorType.user),
+      (AuditEventType.agentSubmissionRestored, AuditActorType.user),
+      (AuditEventType.agentSubmissionPurged, AuditActorType.system),
+    ]) {
+      _log(
+        type,
+        actorType: actor,
+        agentId: type == AuditEventType.agentSubmissionDenied
+            ? 'agent-codex'
+            : 'agent-claude',
+        occurredAt: at(),
+        metadata: {
+          'submissionId': 'submission-${type.index}',
+          'submissionKind': 'newEntry',
+          'entryType': 'credential',
+          'state': type.wire.split('.').last,
+        },
+      );
+    }
+    _log(
+      AuditEventType.vaultExported,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {'format': 'csv', 'entryCount': '4'},
+    );
+    _log(
+      AuditEventType.apikeyCreated,
+      vaultId: null,
+      agentId: null,
+      objectName: 'CI deploy',
+      occurredAt: at(),
+      metadata: const {
+        'keyId': 'apikey-ci',
+        'keyName': 'CI deploy',
+        'keySuffix': 'q7Rk',
+      },
+    );
+    _log(
+      AuditEventType.orgMemberInvited,
+      vaultId: null,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {'role': 'Member'},
+    );
+    _log(
+      AuditEventType.orgInvitationResent,
+      vaultId: null,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {'role': 'Member'},
+    );
+    _log(
+      AuditEventType.orgInvitationRoleChanged,
+      vaultId: null,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {'role': 'Admin', 'previousRole': 'Member'},
+    );
+    _log(
+      AuditEventType.orgInvitationCancelled,
+      vaultId: null,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {'role': 'Admin'},
+    );
+    _log(
+      AuditEventType.orgMemberJoined,
+      vaultId: null,
+      agentId: null,
+      actorName: 'Jordan Lee',
+      userId: 'demo-user-jordan',
+      occurredAt: at(),
+      metadata: const {
+        'memberId': 'demo-user-jordan',
+        'memberName': 'Jordan Lee',
+        'role': 'Member',
+      },
+    );
+    _log(
+      AuditEventType.orgMemberRoleChanged,
+      vaultId: null,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {
+        'memberId': 'demo-user-jordan',
+        'memberName': 'Jordan Lee',
+        'oldRoles': 'Member',
+        'newRoles': 'Admin',
+      },
+    );
+    _log(
+      AuditEventType.orgMemberRemoved,
+      vaultId: null,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {'memberId': 'demo-user-sam', 'memberName': 'Sam Rivera'},
+    );
+    _log(
+      AuditEventType.loginFailed,
+      vaultId: null,
+      agentId: null,
+      actorType: AuditActorType.system,
+      objectName: 'Alex Morgan',
+      occurredAt: at(),
+      metadata: const {'targetUserId': 'demo-user', 'factor': 'password'},
+    );
+    _log(
+      AuditEventType.loginFailed,
+      vaultId: null,
+      agentId: null,
+      actorType: AuditActorType.system,
+      occurredAt: at(),
+      metadata: const {
+        'targetUserId': '5f0c2a9e-31d4-4b7a-8e6f-0a1b2c3d4e5f',
+        'factor': 'totp',
+      },
+    );
+    _log(
+      AuditEventType.auditExportRequested,
+      vaultId: null,
+      agentId: null,
+      occurredAt: at(),
+      metadata: const {
+        'plan': 'pro',
+        'filtersUsed': 'true',
+        'jobId': 'export-job-1',
+      },
+    );
+  }
+
+  static AuditActorType _defaultActor(AuditEventType type) => switch (type) {
+    AuditEventType.credentialAccessed ||
+    AuditEventType.credentialAccessDenied ||
+    AuditEventType.grantRequested => AuditActorType.agent,
+    AuditEventType.grantConsumed ||
+    AuditEventType.grantExpired ||
+    AuditEventType.grantSuperseded => AuditActorType.system,
+    _ => AuditActorType.user,
+  };
 
   void _log(
     AuditEventType type, {
     String? entryId,
-    String vaultId = 'vault-work',
+    String? vaultId = 'vault-work',
+    String? agentId = 'agent-claude',
+    AuditActorType? actorType,
+    String? actorName,
+    String? userId = 'demo-user',
+    String? objectName,
     DateTime? occurredAt,
+    String? reason,
+    String? method,
+    String? login,
+    Map<String, String> metadata = const {},
   }) {
+    final actor = actorType ?? _defaultActor(type);
+    final agent = agentId == null ? null : _agentName(agentId);
+    final agentIcon = agents.where((a) => a.agentId == agentId).firstOrNull;
+    final vault = vaultPreview.vaults[vaultId];
+    final entryLogin =
+        login ??
+        (type.group == AuditEventGroup.credentialAccess ||
+                type.group == AuditEventGroup.grants
+            ? _demoLogins[entryId]
+            : null);
+    final connection = _connectionTypes.contains(type)
+        ? _demoConnections[type == AuditEventType.loginFailed
+              ? 'login'
+              : agentId]
+        : null;
     logs.insert(
       0,
       AuditLogEntry(
         id: 'audit-${logs.length + 1}',
         eventType: type,
         rawEventType: type.wire,
-        actorType: type == AuditEventType.credentialAccessed
-            ? AuditActorType.agent
-            : AuditActorType.user,
-        agentId: 'agent-claude',
-        userId: 'demo-user',
+        actorType: actor,
+        agentId: agentId,
+        userId: actor == AuditActorType.user ? userId : null,
         vaultId: vaultId,
         entryId: entryId,
         createdAt: occurredAt ?? DateTime.now(),
         result: AuditResult.succeeded,
-        agentName: _agentName('agent-claude'),
-        actorName: type == AuditEventType.credentialAccessed
-            ? _agentName('agent-claude')
-            : 'Alex Morgan',
+        agentName: agent,
+        actorName: switch (actor) {
+          AuditActorType.agent => agent,
+          AuditActorType.user => actorName ?? 'Alex Morgan',
+          _ => null,
+        },
         entryLabel: entryNames[entryId],
-        resolvedObjectName: entryNames[entryId] ?? vaultNames[vaultId],
+        entryCurrentLogin: entryLogin,
+        resolvedObjectName:
+            objectName ?? entryNames[entryId] ?? vaultNames[vaultId],
         resolvedVaultName: vaultNames[vaultId],
+        agentIconKey: agentIcon?.iconKey,
+        agentIconColor: agentIcon?.iconColor,
+        entryIcon: previewPublicAssets[_entryHosts[entryId]]?.reference,
+        vaultIcon: vault?.icon,
+        vaultColor: vault?.color,
         localPresentationOnly: true,
-        metadata: type == AuditEventType.grantApproved
-            ? const {'method': 'inject'}
-            : const {},
+        agentReason: reason,
+        metadata: {
+          if (method != null) ...{
+            'method': method,
+            'grantType': entryId == 'entry-api' ? 'full' : 'granular',
+          } else if (type == AuditEventType.grantApproved)
+            'method': 'inject',
+          ...?connection,
+          ...metadata,
+        },
       ),
     );
     logs.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
@@ -447,7 +759,7 @@ class ActivityPreviewStore
     );
     _resolve(agentId);
     _notify('agent_approved', agentId, agentId: agentId);
-    _log(AuditEventType.agentEnrolled);
+    _log(AuditEventType.agentEnrolled, agentId: agentId);
   }
 
   @override
@@ -458,13 +770,13 @@ class ActivityPreviewStore
     ).where((g) => g.agentId == agentId && g.status == GrantStatus.active)) {
       await revokeGrant(g.vaultId, g.id);
     }
-    _log(AuditEventType.agentBlocked);
+    _log(AuditEventType.agentBlocked, agentId: agentId);
   }
 
   @override
   Future<void> reactivateAgent(String agentId) async {
     _editAgent(agentId, status: AgentStatus.active);
-    _log(AuditEventType.agentReactivated);
+    _log(AuditEventType.agentReactivated, agentId: agentId);
   }
 
   @override
@@ -544,7 +856,12 @@ class ActivityPreviewStore
       methods: g.methods,
     );
     _notify('grant_revoked', g.id, agentId: g.agentId!, entryId: g.entryId);
-    _log(AuditEventType.grantRevoked, vaultId: vaultId, entryId: g.entryId);
+    _log(
+      AuditEventType.grantRevoked,
+      vaultId: vaultId,
+      entryId: g.entryId,
+      agentId: g.agentId,
+    );
   }
 
   @override
@@ -580,6 +897,7 @@ class ActivityPreviewStore
       AuditEventType.grantApproved,
       vaultId: grant.vaultId,
       entryId: grant.entryId,
+      agentId: grant.agentId,
     );
   }
 
@@ -605,6 +923,7 @@ class ActivityPreviewStore
       AuditEventType.grantDenied,
       vaultId: grant.vaultId,
       entryId: grant.entryId,
+      agentId: grant.agentId,
     );
   }
 
@@ -671,7 +990,13 @@ class ActivityPreviewStore
       methods: methods,
     );
     _notify('grant_approved', id, agentId: agent, entryId: entry);
-    _log(AuditEventType.grantCreated, vaultId: vault, entryId: entry);
+    _log(
+      AuditEventType.grantCreated,
+      vaultId: vault,
+      entryId: entry,
+      agentId: agent,
+      metadata: {'grantType': scope == GrantScope.full ? 'full' : 'granular'},
+    );
   }
 
   @override
@@ -807,6 +1132,12 @@ class PreviewAuditNames implements AuditPresentationResolver {
     List<AuditLogEntry> page, {
     required String scopedVaultId,
   }) => resolveNames(page);
+  // Fixture rows already carry their fictional reasons.
+  @override
+  Future<Map<String, String>> resolveReasons(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  }) async => {for (final entry in page) entry.id: ?entry.agentReason};
   @override
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/entity_icon_frame.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -27,9 +29,6 @@ class VaultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final accent = VaultVisuals.colorFor(vault.color);
-    final isUrl = VaultVisuals.isCustomUrl(vault.icon);
-    final icon = isUrl ? Icons.shield : VaultVisuals.iconFor(vault.icon);
 
     final row = Material(
       color: AppColors.transparent,
@@ -44,10 +43,7 @@ class VaultCard extends StatelessWidget {
           child: _CardHeader(
             vaultName: vault.name,
             entryCount: vault.entryCount,
-            icon: icon,
-            iconUrl: isUrl ? vault.icon : null,
-            vaultId: vault.id,
-            accent: accent,
+            vault: vault,
             l10n: l10n,
           ),
         ),
@@ -69,19 +65,13 @@ class _CardHeader extends StatelessWidget {
   const _CardHeader({
     required this.vaultName,
     required this.entryCount,
-    required this.icon,
-    required this.accent,
+    required this.vault,
     required this.l10n,
-    required this.vaultId,
-    this.iconUrl,
   });
 
   final String vaultName;
   final int entryCount;
-  final IconData icon;
-  final String? iconUrl;
-  final String vaultId;
-  final Color accent;
+  final VaultEntity vault;
   final AppLocalizations l10n;
 
   @override
@@ -90,12 +80,7 @@ class _CardHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _IconCircle(
-          icon: icon,
-          accent: accent,
-          iconUrl: iconUrl,
-          vaultId: vaultId,
-        ),
+        VaultIcon(icon: vault.icon, color: vault.color, vaultId: vault.id),
         const SizedBox(width: AppSpacing.fieldGap),
         Expanded(
           child: Column(
@@ -136,53 +121,67 @@ class _CardHeader extends StatelessWidget {
   }
 }
 
-class _IconCircle extends StatelessWidget {
-  const _IconCircle({
+/// A Vault's uploaded image, or its preset glyph in its colour.
+class VaultIcon extends StatelessWidget {
+  const VaultIcon({
+    super.key,
     required this.icon,
-    required this.accent,
+    required this.color,
     required this.vaultId,
-    this.iconUrl,
+    this.size = 40,
+    this.framed = true,
   });
 
-  final IconData icon;
-  final Color accent;
-
-  /// When non-null, renders a network image inside the circle. Falls
-  /// back to [icon] on load error.
-  final String? iconUrl;
+  final String? icon;
+  final String? color;
   final String vaultId;
+  final double size;
+
+  /// `false` renders the bare image or glyph for audit chips.
+  final bool framed;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: accent.withValues(alpha: 0.15),
+    final accent = VaultVisuals.colorFor(color);
+    final reference = icon;
+    final glyph = EntityIconFrame(
+      size: size,
+      color: accent,
+      framed: framed,
+      child: Icon(
+        VaultVisuals.isCustomUrl(reference)
+            ? Icons.shield
+            : VaultVisuals.iconFor(reference),
+        color: accent,
+        size: framed ? size / 2 : size,
       ),
-      child: iconUrl?.startsWith('public-asset:') ?? false
-          ? ClipOval(
-              child: PublicAssetImage(
-                reference: iconUrl!,
-                width: 40,
-                height: 40,
-                fallback: Icon(icon, color: accent, size: 20),
-              ),
-            )
-          : iconUrl?.startsWith('asset:') ?? false
-          ? ClipOval(
-              child: EncryptedAssetImage(
-                reference: iconUrl!,
-                target: PresentationAssetTarget.vault,
-                vaultId: vaultId,
-                width: 40,
-                height: 40,
-                fallback: Icon(icon, color: accent, size: 20),
-              ),
-            )
-          : Icon(icon, color: accent, size: 20),
     );
+    if (reference?.startsWith('public-asset:') ?? false) {
+      return EntityIconFrame(
+        size: size,
+        framed: framed,
+        image: PublicAssetImage(
+          reference: reference!,
+          width: size,
+          height: size,
+          fallback: glyph,
+        ),
+      );
+    }
+    if (reference?.startsWith('asset:') ?? false) {
+      return EntityIconFrame(
+        size: size,
+        framed: framed,
+        image: EncryptedAssetImage(
+          reference: reference!,
+          target: PresentationAssetTarget.vault,
+          vaultId: vaultId,
+          width: size,
+          height: size,
+          fallback: glyph,
+        ),
+      );
+    }
+    return glyph;
   }
 }

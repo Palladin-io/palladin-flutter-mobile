@@ -109,12 +109,55 @@ enum AuditEventType {
   agentBlocked('agent.blocked', AuditEventGroup.agentLifecycle),
   agentReactivated('agent.reactivated', AuditEventGroup.agentLifecycle),
   agentDeleted('agent.deleted', AuditEventGroup.agentLifecycle),
+  agentSubmissionSubmitted(
+    'agent-submission.submitted',
+    AuditEventGroup.agentLifecycle,
+  ),
+  agentSubmissionApproved(
+    'agent-submission.approved',
+    AuditEventGroup.agentLifecycle,
+  ),
+  agentSubmissionDenied(
+    'agent-submission.denied',
+    AuditEventGroup.agentLifecycle,
+  ),
+  agentSubmissionUsed('agent-submission.used', AuditEventGroup.agentLifecycle),
+  agentSubmissionRewrapped(
+    'agent-submission.rewrapped',
+    AuditEventGroup.agentLifecycle,
+  ),
+  agentSubmissionRewrapSourceServed(
+    'agent-submission.rewrap-source-served',
+    AuditEventGroup.agentLifecycle,
+  ),
+  agentSubmissionRestored(
+    'agent-submission.restored',
+    AuditEventGroup.agentLifecycle,
+  ),
+  agentSubmissionPurged(
+    'agent-submission.purged',
+    AuditEventGroup.agentLifecycle,
+  ),
   apikeyCreated('apikey.created', AuditEventGroup.apiKeys),
   apikeyActivated('apikey.activated', AuditEventGroup.apiKeys),
   apikeyRevoked('apikey.revoked', AuditEventGroup.apiKeys),
   apikeyDeleted('apikey.deleted', AuditEventGroup.apiKeys),
   orgCreated('org.created', AuditEventGroup.orgAccount),
   orgUpdated('org.updated', AuditEventGroup.orgAccount),
+  orgMemberInvited('org.member-invited', AuditEventGroup.orgAccount),
+  orgInvitationResent('org.invitation-resent', AuditEventGroup.orgAccount),
+  orgInvitationCancelled(
+    'org.invitation-cancelled',
+    AuditEventGroup.orgAccount,
+  ),
+  orgInvitationRoleChanged(
+    'org.invitation-role-changed',
+    AuditEventGroup.orgAccount,
+  ),
+  orgMemberJoined('org.member-joined', AuditEventGroup.orgAccount),
+  orgMemberRemoved('org.member-removed', AuditEventGroup.orgAccount),
+  orgMemberRoleChanged('org.member-role-changed', AuditEventGroup.orgAccount),
+  auditExportRequested('audit.export.requested', AuditEventGroup.orgAccount),
   userSignedUp('user.signed-up', AuditEventGroup.orgAccount),
   accountSetupCompleted('account.setup-completed', AuditEventGroup.orgAccount),
   accountRecoveryCompleted(
@@ -207,6 +250,11 @@ class AuditLogEntry {
     this.agentReason,
     this.resolvedObjectName,
     this.resolvedVaultName,
+    this.agentIconKey,
+    this.agentIconColor,
+    this.entryIcon,
+    this.vaultIcon,
+    this.vaultColor,
     this.localPresentationOnly = false,
     this.metadata = const {},
   }) : occurredAt = occurredAt ?? createdAt;
@@ -265,6 +313,14 @@ class AuditLogEntry {
 
   /// Runtime-only Vault name resolved from unlocked local state.
   final String? resolvedVaultName;
+
+  /// Runtime-only identity icons resolved from the loaded Agents, Vault list
+  /// and unlocked member index; never sent to the backend.
+  final String? agentIconKey;
+  final String? agentIconColor;
+  final String? entryIcon;
+  final String? vaultIcon;
+  final String? vaultColor;
 
   /// Whether presentation fields must come exclusively from unlocked local
   /// projections. Vault-scoped logs set this to avoid trusting legacy server

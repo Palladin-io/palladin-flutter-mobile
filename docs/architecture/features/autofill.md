@@ -90,6 +90,13 @@ settled ticket does not transfer authority: the original session, independent
 claims, current metadata/leases and every pending mutation owner are rechecked
 before native activation. A later mutation still invalidates that ticket.
 
+Android activation is idempotent only when the current process remains admitted
+and the freshly read durable fence is active at the exact requested session/epoch.
+Repeated foreground preparation then avoids rewriting and syncing the same fence
+on the platform thread. Quarantine, changed epochs, process restart and failed
+denial never use this fast path. Initial activation and repair still persist
+durably; iOS already skips persistence for its verified active snapshot.
+
 Provider authentication and source epochs are separate. A routine ciphertext update
 invalidates a selected plaintext result, but does not erase the original request's
 one-operation authentication. Final handoff checks the captured selected epoch,

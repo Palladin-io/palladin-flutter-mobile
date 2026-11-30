@@ -12,11 +12,36 @@ import '../datasources/entry_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
 import '../models/entry_v2_contracts.dart';
 import 'entry_v2_crypto_service.dart';
+import 'grant_totp_source.dart';
 import 'new_entry_field_access.dart';
 import 'vault_crypto_service.dart';
 
+/// Canonical Key/Credential creation used by system seeding; the offline
+/// design preview substitutes an in-memory fixture.
+abstract interface class CanonicalEntryCreator {
+  Future<EntryEntity> create({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required Uint8List memberPrivateKey,
+  });
+
+  Future<EntryEntity> createCredential({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required Uint8List memberPrivateKey,
+    required bool exposeUsername,
+    required bool exposeDomain,
+  });
+}
+
 /// Creates one canonical Key revision without exposing plaintext to the server.
-final class KeyEntryCreationService {
+final class KeyEntryCreationService implements CanonicalEntryCreator {
   KeyEntryCreationService({
     required VaultSessionStore sessions,
     required EntryRemoteDatasource entries,
@@ -38,6 +63,7 @@ final class KeyEntryCreationService {
   final EntryV2CryptoService _entryCrypto;
   final AutoFillMutationNotifier _autoFillMutationNotifier;
 
+  @override
   Future<EntryEntity> create({
     required String vaultId,
     required String label,
@@ -59,6 +85,7 @@ final class KeyEntryCreationService {
     discoverDescription: discoverDescription,
   );
 
+  @override
   Future<EntryEntity> createCredential({
     required String vaultId,
     required String label,
@@ -451,12 +478,22 @@ final class KeyEntryCreationService {
     if (fields is List) {
       for (final field in fields) {
         if (field is! Map) throw const FormatException('Malformed field');
-        if (field['type'] == 'totp' && field['value'] is! String) {
-          throw const FormatException('Malformed TOTP');
-        }
+        if (field['type'] == 'totp') _validateTotp(field['value']);
       }
     } else if (fields != null) {
       throw const FormatException('Malformed fields');
+    }
+  }
+
+  /// Accepts an otpauth URI or a native configuration map. A map must satisfy
+  /// the Grant payload v2 TOTP contract, so a saved Entry stays grantable.
+  void _validateTotp(Object? value) {
+    if (value is String) return;
+    if (value is! Map) throw const FormatException('Malformed TOTP');
+    try {
+      GrantTotpSource.fromMemberValue(value);
+    } on FormatException {
+      throw const FormatException('Malformed TOTP');
     }
   }
 

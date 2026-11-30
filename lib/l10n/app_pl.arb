@@ -23,88 +23,6 @@
   "auditEventEntryShareRevoked": "Odwołano link udostępnienia",
   "auditEventEntryShareEnded": "Zakończono starszy link udostępnienia",
   "auditEventEntryShareSourceAccessRemoved": "Utracono dostęp do źródła udostępnienia",
-  "auditSentenceEntryShareCreated": "{actor} utworzył(a) link udostępnienia: {entry}",
-  "@auditSentenceEntryShareCreated": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareDelivered": "{actor} odebrał zaszyfrowaną paczkę: {entry}",
-  "@auditSentenceEntryShareDelivered": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareConfirmed": "{actor} potwierdził wyświetlenie w aplikacji: {entry} — nie jest to dowód przeczytania",
-  "@auditSentenceEntryShareConfirmed": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareProtectionChanged": "{actor} zmienił(a) ochronę udostępnienia: {entry}",
-  "@auditSentenceEntryShareProtectionChanged": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareExpired": "Link udostępnienia wygasł: {entry}",
-  "@auditSentenceEntryShareExpired": {
-    "placeholders": {
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareRevoked": "{actor} odwołał(a) link udostępnienia: {entry}",
-  "@auditSentenceEntryShareRevoked": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareEnded": "Zakończono starszy link udostępnienia wpisu {entry} (uczestnik: {actor})",
-  "@auditSentenceEntryShareEnded": {
-    "placeholders": {
-      "actor": {
-        "type": "String"
-      },
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
-  "auditSentenceEntryShareSourceAccessRemoved": "Link udostępnienia utracił dostęp do źródła: {entry}",
-  "@auditSentenceEntryShareSourceAccessRemoved": {
-    "placeholders": {
-      "entry": {
-        "type": "String"
-      }
-    }
-  },
   "sharingAccountPending": "Udostępniony wpis czeka. Dokończ logowanie lub konfigurację konta, aby do niego wrócić.",
   "sharingCancelReception": "Anuluj odbiór",
   "sharingCancelAccountNotice": "Usunąć ten odbiór z pamięci? Ponowny odbiór może wymagać nowego linku. Nie odwoła to linku nadawcy ani nie anuluje konfiguracji konta.",
@@ -261,7 +179,6 @@
   "entryConflictTitle": "Wpis zmieniony w innym miejscu",
   "entryConflictDraftKept": "Wpis zmienił się w innym miejscu. Twoje zmiany, w tym TOTP, pozostały w formularzu. Kliknij Zapisz ponownie, aby przejść do potwierdzenia nadpisania.",
   "entryConflictOverwrite": "Zapisać cały formularz zamiast najnowszej wersji? Zmiany wprowadzone w innym miejscu, w tym ustawienia dostępu, zostaną zastąpione.",
-
   "totpEntryIncomplete": "Uzupełnij wymagane pola wpisu i zapisz. TOTP nie został jeszcze zapisany.",
   "responseUnknownValue": "Nieznane",
   "@@locale": "pl",
@@ -584,9 +501,15 @@
   "entryScriptImpactMessage": "Ten skrypt jest dostępny dla {effective} agentów: {direct} bezpośrednio i {full} przez dostęp FULL Exec. Zapis odświeży ich pakiet wykonawczy. Nowo wskazane sekrety będą dostępne wyłącznie podczas lokalnego wykonania.",
   "@entryScriptImpactMessage": {
     "placeholders": {
-      "effective": {"type": "int"},
-      "direct": {"type": "int"},
-      "full": {"type": "int"}
+      "effective": {
+        "type": "int"
+      },
+      "direct": {
+        "type": "int"
+      },
+      "full": {
+        "type": "int"
+      }
     }
   },
   "entryScriptImpactConfirm": "Zapisz i odśwież dostęp",
@@ -606,8 +529,12 @@
   "entryScriptFooter": "{interpreter} · {lines, plural, one{1 linia} few{{lines} linie} many{{lines} linii} other{{lines} linii}}",
   "@entryScriptFooter": {
     "placeholders": {
-      "interpreter": { "type": "String" },
-      "lines": { "type": "int" }
+      "interpreter": {
+        "type": "String"
+      },
+      "lines": {
+        "type": "int"
+      }
     }
   },
   "entryFieldTypeMultiline": "Wieloliniowe",
@@ -1018,10 +945,8 @@
   "auditFilterReset": "Wyczyść",
   "auditFilterApply": "Zastosuj",
   "auditDetailEntry": "Wpis",
-  "auditDetailCurrentLogin": "Obecny login",
   "auditDetailVault": "Sejf",
   "auditDetailReason": "Powód",
-  "auditDetailNone": "Brak dodatkowych szczegółów.",
   "auditActorOwner": "Właściciel",
   "auditActorSystem": "System",
   "auditActorAgent": "Agent",
@@ -1079,29 +1004,6 @@
   "auditGroupOrgAccount": "Organizacja i konto",
   "auditLegendTitle": "Legenda zdarzeń",
   "auditLegendSubtitle": "Co oznaczają kolory przy każdym wpisie dziennika.",
-  "auditSentenceCreated": "{object} — utworzone przez {actor}",
-  "auditSentenceUpdated": "{object} — zmienione przez {actor}",
-  "auditSentenceDeleted": "{object} — usunięte przez {actor}",
-  "auditSentenceExported": "{object} — wyeksportowane przez {actor}",
-  "auditSentenceActivated": "{object} — aktywowane przez {actor}",
-  "auditSentenceRevoked": "{object} — cofnięte przez {actor}",
-  "auditSentenceBlocked": "{object} — zablokowane przez {actor}",
-  "auditSentenceReactivated": "{object} — reaktywowane przez {actor}",
-  "auditSentenceUserSignedUp": "{actor}: rejestracja w systemie",
-  "auditSentenceAccountSetupCompleted": "{actor}: ukończono konfigurację konta",
-  "auditSentenceAccountRecoveryCompleted": "{actor}: ukończono odzyskiwanie konta",
-  "auditSentenceLoginFailed": "Nieudana próba logowania",
-  "auditSentenceAgentEnrolled": "{agent}: rejestracja w systemie",
-  "auditObjectVaultNamed": "sejf {name}",
-  "auditObjectEntryNamed": "wpis {name}",
-  "auditObjectOrgNamed": "organizację {name}",
-  "auditObjectApiKeyNamed": "klucz API {name}",
-  "auditObjectAgentNamed": "agenta {name}",
-  "auditObjectVault": "sejf",
-  "auditObjectEntry": "wpis",
-  "auditObjectOrg": "organizację",
-  "auditObjectApiKey": "klucz API",
-  "auditObjectAgent": "agenta",
   "dashboardGoodMorning": "Dzień dobry",
   "dashboardSearchHint": "Agenci, sejfy, wpisy…",
   "sharingCopyCreateVault": "Utwórz mój osobisty sejf",
@@ -1112,7 +1014,11 @@
   "dashboardOnboardingSubtitle": "Wykonaj te kroki, aby bezpiecznie zarządzać dostępem",
   "dashboardOnboardingProgress": "Ukończono {completed} z 4",
   "@dashboardOnboardingProgress": {
-    "placeholders": { "completed": { "type": "int" } }
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      }
+    }
   },
   "dashboardOnboardingSkipSetup": "Pomiń konfigurację",
   "dashboardOnboardingStep1Title": "Włącz powiadomienia",
@@ -1131,7 +1037,11 @@
   "dashboardOnboardingStep4Cta": "Zarejestruj agenta",
   "dashboardOnboardingStep": "Krok {n}",
   "@dashboardOnboardingStep": {
-    "placeholders": { "n": { "type": "int" } }
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   },
   "dashboardUnknownAgentWarning": "Niezarejestrowany agent",
   "dashboardUnknownAgentDescription": "Tego agenta nie ma jeszcze w systemie. Możesz go zarejestrować i jednocześnie zatwierdzić dostęp.",
@@ -1150,7 +1060,6 @@
   "searchTypeBadgeMember": "Członek",
   "searchTypeBadgeVault": "Vault",
   "searchTypeBadgeEntry": "Wpis",
-
   "importTitle": "Import",
   "importChooseFile": "Wybierz plik",
   "importIntroTitle": "Import z innego menedżera haseł",
@@ -1199,11 +1108,9 @@
   "importColumnMapNeedPassword": "Wybierz przynajmniej kolumnę hasła.",
   "importFormatGeneric": "CSV",
   "importFormatManual": "Własny CSV",
-
   "settingsImport": "Import",
   "vaultActionImport": "Importuj wpisy",
   "vaultActionExport": "Eksportuj sejf",
-
   "exportTitle": "Eksport sejfu",
   "exportFormatCsv": "CSV",
   "exportFormatJson": "JSON",
@@ -1222,7 +1129,6 @@
   "exportIncludeHistory": "Uwzględnij poprzednie wersje",
   "exportDeletionDisclosure": "Palladin usuwa swoją kopię tymczasową po udostępnieniu w miarę możliwości. Kopie utworzone przez wybraną aplikację lub usługę chmurową pozostają pod kontrolą odbiorcy i mogą nadal tam istnieć.",
   "exportErrorTooLarge": "Eksport przekracza lokalny limit bezpieczeństwa. Wybierz mniejszy zakres.",
-
   "authLoginSubtitle": "Zaloguj się adresem e-mail i hasłem głównym.",
   "authEmailLabel": "E-mail",
   "authEmailHint": "ty@przyklad.pl",
@@ -1235,7 +1141,6 @@
   "authSignUpLink": "Zarejestruj się",
   "authRegisterButton": "Zarejestruj się",
   "authOrDivider": "lub",
-
   "authRegisterTitle": "Załóż konto",
   "authRegisterSubtitle": "Hasło główne szyfruje wszystko na urządzeniu. Nigdy go nie widzimy.",
   "authRegisterConfirmLabel": "Potwierdź hasło",
@@ -1248,7 +1153,6 @@
   "authPasswordCheckUnavailable": "Nie udało się sprawdzić wycieków - użyj unikalnego hasła.",
   "authPasswordBreached": "Hasło znaleziono w wycieku - wybierz inne.",
   "authRecoveryWarningTitle": "ZAPISZ KLUCZ ODZYSKIWANIA",
-
   "authVerifyGateSubtitle": "Wysłaliśmy link weryfikacyjny na adres {email}.",
   "authVerifyGateSubtitleNoEmail": "Wysłaliśmy Ci link weryfikacyjny.",
   "authVerifyGateInstruction": "Otwórz go, aby aktywować konto.",
@@ -1268,7 +1172,6 @@
   "authVerifyExpiredSubtitle": "Ten link weryfikacyjny wygasł. Poproś o nowy.",
   "authVerifyInvalidTitle": "Nieprawidłowy link",
   "authVerifyInvalidSubtitle": "Ten link weryfikacyjny jest nieprawidłowy lub został już użyty.",
-
   "authTotpChallengeTitle": "Uwierzytelnianie dwuskładnikowe",
   "authTotpChallengeSubtitle": "Wpisz 6-cyfrowy kod z aplikacji uwierzytelniającej.",
   "authTotpRecoverySubtitle": "Wpisz jeden ze swoich kodów odzyskiwania.",
@@ -1278,7 +1181,6 @@
   "authTotpUseRecovery": "Użyj kodu odzyskiwania",
   "authTotpUseCode": "Użyj kodu z aplikacji",
   "authTotpInvalid": "Nieprawidłowy kod. Spróbuj ponownie.",
-
   "authTotpEnrollTitle": "Skonfiguruj uwierzytelnianie dwuskładnikowe",
   "authTotpEnrollSubtitle": "Zeskanuj kod QR aplikacją uwierzytelniającą lub wpisz klucz konfiguracyjny ręcznie.",
   "authTotpEnrollSecretLabel": "Klucz konfiguracyjny",
@@ -1298,7 +1200,6 @@
   "authTotpEnrollPasswordSubtitle": "Potwierdź bieżące hasło główne, aby skonfigurować uwierzytelnianie dwuskładnikowe.",
   "authTotpEnrollPasswordButton": "Dalej",
   "authTotpEnrollUnavailable": "Uwierzytelnianie dwuskładnikowe jest dostępne tylko dla kont logujących się hasłem.",
-
   "authChangePwTitle": "Zmień hasło główne",
   "authChangePwSubtitle": "To ponownie zaszyfruje klucz sejfu na urządzeniu. Klucz odzyskiwania pozostaje bez zmian.",
   "authChangePwCurrentLabel": "Obecne hasło główne",
@@ -1310,7 +1211,6 @@
   "authChangePwWarning": "Po zmianie hasła musisz ponownie włączyć odblokowanie biometryczne.",
   "authChangePwButton": "Zmień hasło",
   "authChangePwSuccess": "Zmieniono hasło główne.",
-
   "settingsChangePassword": "Zmień hasło główne",
   "entryStateActive": "Aktywne",
   "entryStateArchived": "Archiwum",
@@ -1335,7 +1235,13 @@
   "entryDeletedEmpty": "Brak ostatnio usuniętych wpisów",
   "entryDeletedRestore": "Przywróć",
   "entryDeletedPurgeAt": "Trwałe usunięcie po {date}",
-  "@entryDeletedPurgeAt": {"placeholders": {"date": {"type": "String"}}},
+  "@entryDeletedPurgeAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "entryDeletedPurgeTitle": "Usunąć trwale?",
   "entryDeletedPurgeWarning": "Ta operacja trwale usuwa całą zaszyfrowaną zawartość, klucze i historię. Nie można jej cofnąć.",
   "entryDeletedPurgeConfirm": "Usuń trwale",
@@ -1412,12 +1318,36 @@
   "teamInvite": "Zaproś",
   "teamInviteTitle": "Zaproś członka",
   "teamSeatUsage": "Zajęte: {used} z {limit}",
-  "@teamSeatUsage": { "placeholders": { "used": { "type": "int" }, "limit": { "type": "int" } } },
+  "@teamSeatUsage": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "teamSeatUsageLabel": "Wykorzystanie miejsc",
   "teamSeatUsageValue": "{used} / {limit}",
-  "@teamSeatUsageValue": { "placeholders": { "used": { "type": "int" }, "limit": { "type": "int" } } },
+  "@teamSeatUsageValue": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "teamSeatsAvailable": "Wolne: {count}",
-  "@teamSeatsAvailable": { "placeholders": { "count": { "type": "int" } } },
+  "@teamSeatsAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "teamSeatsUnavailable": "Nie udało się wczytać wykorzystania miejsc.",
   "teamManageSeats": "Zarządzaj miejscami",
   "teamSeatLimitReached": "Organizacja nie ma wolnych miejsc.",
@@ -1584,7 +1514,16 @@
   "autofillPreparationEmpty": "Brak zapisanych haseł do przygotowania. Dodaj login z adresem strony do Vaultu, który zezwala na dostęp offline.",
   "autofillPreparationFailed": "Nie udało się przygotować haseł. Spróbuj ponownie, gdy Palladin jest odblokowany.",
   "autofillPreparationUnknown": "Stan autouzupełniania nie został jeszcze potwierdzony.",
-  "@autofillPreparationProgress": {"placeholders": {"examined": {"type": "int"}, "total": {"type": "int"}}},
+  "@autofillPreparationProgress": {
+    "placeholders": {
+      "examined": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "autofillPreparationChecking": "Sprawdzamy autouzupełnianie…",
   "autofillPreparationKeepOpen": "Pozostaw Palladina otwartego do zakończenia przygotowania. Praca w tle może zostać wstrzymana.",
   "autofillRequestTitle": "Uzupełnij login",
@@ -1599,10 +1538,16 @@
   "autofillRequestSearchEmptyHint": "Wpisz inną nazwę lub wyczyść wyszukiwanie, aby zobaczyć dostępne loginy.",
   "autofillRequestClearSearch": "Wyczyść wyszukiwanie",
   "unlockFailed": "Nie udało się odblokować Palladina. Spróbuj ponownie.",
-"autofillRequestUnverifiedWebWarning": "Nie możemy potwierdzić aplikacji {app}. Wybierz wpis tylko, jeśli jej ufasz.",
-"@autofillRequestUnverifiedWebWarning": {"placeholders": {"app": {"type": "String"}}},
-"autofillDestinationWarningTitle": "NIEPOTWIERDZONA APLIKACJA",
-"autofillUsernameUnavailable": "Login niedostępny",
+  "autofillRequestUnverifiedWebWarning": "Nie możemy potwierdzić aplikacji {app}. Wybierz wpis tylko, jeśli jej ufasz.",
+  "@autofillRequestUnverifiedWebWarning": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "autofillDestinationWarningTitle": "NIEPOTWIERDZONA APLIKACJA",
+  "autofillUsernameUnavailable": "Login niedostępny",
   "entrySignInMethodLabel": "Metoda logowania",
   "entrySignInMethodNotSet": "Nie ustawiono",
   "entrySignInMethodWithAccount": "{provider} · {account}",
@@ -1636,13 +1581,122 @@
   "entrySignInMethodsLabel": "Metody logowania",
   "entrySignInMethodAdd": "Dodaj metodę logowania",
   "entrySignInMethodVisibility": "Widoczna dla agentów",
-  "auditSentenceGrantApproved": "{resource} → {agent}, przez {actor}",
-  "auditSentenceGrantExpired": "{resource} → {agent}",
-  "auditSentenceAccessed": "{resource}, przez {actor}",
   "teamJoinedLabel": "Dołączono",
+  "teamSentLabel": "Wysłano",
+  "teamExpiresLabel": "Wygasa",
+  "teamInvitedByLabel": "Zaprosił",
+  "auditMethodGet": "Odczyt",
+  "auditMethodExec": "Polecenie",
+  "auditMethodInject": "Formularz",
+  "auditReasonAccess": "Powód dostępu",
+  "auditReasonRequest": "Powód prośby",
+  "auditDetailWhen": "Kiedy",
+  "auditDetailAgent": "Agent",
+  "auditDetailMethod": "Metoda",
+  "auditDetailScope": "Zakres",
+  "auditScopeVault": "Cały sejf",
+  "auditScopeEntry": "Ten wpis",
+  "auditDetailWho": "Kto",
+  "auditDetailEvent": "Zdarzenie",
+  "auditEventOrgMemberInvited": "Zaproszenie wysłane",
+  "auditEventOrgInvitationResent": "Zaproszenie ponowione",
+  "auditEventOrgInvitationCancelled": "Zaproszenie anulowane",
+  "auditEventOrgInvitationRoleChanged": "Rola w zaproszeniu zmieniona",
+  "auditEventOrgMemberJoined": "Nowy członek",
+  "auditEventOrgMemberRemoved": "Członek usunięty",
+  "auditEventOrgMemberRoleChanged": "Rola członka zmieniona",
+  "auditEventAuditExportRequested": "Eksport dziennika zlecony",
+  "auditEventAgentSubmissionSubmitted": "Zgłoszenie agenta",
+  "auditEventAgentSubmissionApproved": "Zgłoszenie zatwierdzone",
+  "auditEventAgentSubmissionDenied": "Zgłoszenie odrzucone",
+  "auditEventAgentSubmissionUsed": "Zgłoszenie użyte",
+  "auditEventAgentSubmissionRewrapped": "Zgłoszenie przeszyfrowane",
+  "auditEventAgentSubmissionRewrapSourceServed": "Źródło zgłoszenia przekazane",
+  "auditEventAgentSubmissionRestored": "Zgłoszenie przywrócone",
+  "auditEventAgentSubmissionPurged": "Zgłoszenie usunięte trwale",
+  "auditExportEntryCount": "{count, plural, =1{1 wpis} few{{count} wpisy} many{{count} wpisów} other{{count} wpisu}}",
+  "auditExportFiltered": "Eksport z filtrami",
+  "auditExportFull": "Pełny eksport",
+  "auditDetailMember": "Członek",
+  "auditDetailRole": "Rola",
+  "auditDetailApiKey": "Klucz API",
+  "auditDetailExport": "Eksport",
+  "auditDetailIpAddress": "Adres IP",
+  "auditDetailHost": "Host",
+  "auditDetailLogin": "Login",
+  "auditLoginCurrent": "{login} (bieżący)",
+  "auditSentenceEntryShareCreated": "{actor} udostępnił {entry}",
+  "auditSentenceEntryShareDelivered": "{actor} odebrał {entry}",
+  "auditSentenceEntryShareConfirmed": "{actor}: aplikacja potwierdziła wyświetlenie {entry}",
+  "auditSentenceEntryShareProtectionChanged": "{actor} zmienił ochronę linku do {entry}",
+  "auditSentenceEntryShareExpired": "Link do {entry} wygasł",
+  "auditSentenceEntryShareRevoked": "{actor} odwołał link do {entry}",
+  "auditSentenceEntryShareEnded": "Zakończono stary link do {entry}",
+  "auditSentenceEntryShareSourceAccessRemoved": "Link do {entry} stracił dostęp",
+  "auditSentenceCredentialAccessed": "{agent} użył {entry}",
+  "auditSentenceCredentialAccessDenied": "{agent} nie dostał {entry}",
+  "auditSentenceGrantRequested": "{agent} prosi o {entry}",
+  "auditSentenceGrantCreated": "{agent} dostał {entry}",
+  "auditSentenceGrantApproved": "Zatwierdzono {entry} dla {agent}",
+  "auditSentenceGrantDenied": "Odrzucono {entry} dla {agent}",
+  "auditSentenceGrantRevoked": "Cofnięto {entry} dla {agent}",
+  "auditSentenceGrantConsumed": "{agent} zużył dostęp do {entry}",
+  "auditSentenceGrantExpired": "{entry} wygasł dla {agent}",
+  "auditSentenceGrantSuperseded": "{entry} dla {agent} zastąpiony sejfem",
+  "auditSentenceAgentEnrolled": "{agent} zarejestrowany",
+  "auditSentenceAgentBlocked": "{actor} zablokował {agent}",
+  "auditSentenceAgentReactivated": "{actor} przywrócił {agent}",
+  "auditSentenceAgentDeleted": "{actor} usunął {agent}",
+  "auditSentenceVaultCreated": "{actor} utworzył sejf {object}",
+  "auditSentenceVaultUpdated": "{actor} zaktualizował sejf {object}",
+  "auditSentenceVaultDeleted": "{actor} usunął sejf {object}",
+  "auditSentenceEntryCreated": "{actor} utworzył wpis {object}",
+  "auditSentenceEntryUpdated": "{actor} zaktualizował wpis {object}",
+  "auditSentenceEntryDeleted": "{actor} usunął wpis {object}",
+  "auditSentenceApikeyCreated": "{actor} utworzył klucz API {object}",
+  "auditSentenceApikeyActivated": "{actor} aktywował klucz API {object}",
+  "auditSentenceApikeyRevoked": "{actor} odwołał klucz API {object}",
+  "auditSentenceApikeyDeleted": "{actor} usunął klucz API {object}",
+  "auditSentenceOrgCreated": "{actor} utworzył organizację {object}",
+  "auditSentenceOrgUpdated": "{actor} zaktualizował organizację {object}",
+  "auditSentenceOrgMemberInvited": "{actor} zaprosił członka",
+  "auditSentenceOrgInvitationResent": "{actor} ponowił zaproszenie",
+  "auditSentenceOrgInvitationCancelled": "{actor} anulował zaproszenie",
+  "auditSentenceOrgInvitationRoleChanged": "{actor} zmienił rolę zaproszenia",
+  "auditSentenceUserSignedUp": "{actor} zarejestrował się",
+  "auditSentenceAccountSetupCompleted": "{actor} skonfigurował konto",
+  "auditSentenceAccountRecoveryCompleted": "{actor} odzyskał konto",
+  "auditSentenceLoginFailed": "Nieudane logowanie: {object}",
+  "auditSentenceVaultExported": "{actor} wyeksportował sejf {object}",
+  "auditSentenceOrgMemberJoined": "{member} dołączył",
+  "auditSentenceOrgMemberRemoved": "{actor} usunął {member}",
+  "auditSentenceOrgMemberRoleChanged": "{actor} zmienił role {member}",
+  "auditSentenceAuditExportRequested": "{actor} zlecił eksport dziennika",
+  "auditSentenceAgentSubmissionSubmitted": "{agent} przesłał sekret",
+  "auditSentenceAgentSubmissionApproved": "{actor} zatwierdził sekret od {agent}",
+  "auditSentenceAgentSubmissionDenied": "{actor} odrzucił sekret od {agent}",
+  "auditSentenceAgentSubmissionUsed": "Sekret od {agent} zapisany w {entry}",
+  "auditSentenceAgentSubmissionRewrapped": "{actor} przeszyfrował sekret od {agent}",
+  "auditSentenceAgentSubmissionRewrapSourceServed": "Sekret od {agent} wydany do przeszyfrowania",
+  "auditSentenceAgentSubmissionRestored": "{actor} przywrócił sekret od {agent}",
+  "auditSentenceAgentSubmissionPurged": "Sekret od {agent} trwale usunięty",
+  "auditSentenceGrantRequestedFull": "{agent} prosi o sejf {object}",
+  "auditSentenceGrantCreatedFull": "{agent} dostał sejf {object}",
+  "auditSentenceGrantApprovedFull": "Zatwierdzono sejf {object} dla {agent}",
+  "auditSentenceGrantDeniedFull": "Odrzucono sejf {object} dla {agent}",
+  "auditSentenceGrantRevokedFull": "Cofnięto sejf {object} dla {agent}",
+  "auditSentenceGrantConsumedFull": "{agent} zużył dostęp do sejfu {object}",
+  "auditSentenceGrantExpiredFull": "Sejf {object} wygasł dla {agent}",
+  "auditObjectUnnamed": "(bez nazwy)",
+  "auditDetailsZone": "Szczegóły",
+  "auditDetailAccount": "Konto",
+  "auditSentenceLoginFailedUnknownTarget": "Nieudane logowanie",
 "teamSentLabel": "Wysłano",
 "teamExpiresLabel": "Wygasa",
 "teamInvitedByLabel": "Zaprosił",
+  "agentTestsCreateVault": "Create Agent Tests Vault",
+  "agentTestsExpectedPhrase": "Oczekiwana fraza agenta",
+  "agentTestsExpectedExecFingerprint": "Oczekiwany odcisk exec",
   "agentKeyProtectionLabel": "Ochrona klucza",
   "agentKeyProtectionHardened": "Wzmocniona",
   "agentKeyProtectionConvenience": "Podstawowa",

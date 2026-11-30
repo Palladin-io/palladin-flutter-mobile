@@ -34,6 +34,7 @@ void main() {
   late _MockTokenStorage tokenStorage;
   late _MockAccountRemoteDatasource accountRemoteDatasource;
   late DefaultVaultProvisioner provisioner;
+  late int createdCallbacks;
 
   final privateKey = Uint8List.fromList(List.filled(32, 7));
 
@@ -47,11 +48,13 @@ void main() {
     vaultCryptoService = _MockVaultCryptoService();
     tokenStorage = _MockTokenStorage();
     accountRemoteDatasource = _MockAccountRemoteDatasource();
+    createdCallbacks = 0;
     provisioner = DefaultVaultProvisioner(
       remoteDatasource: remoteDatasource,
       vaultCryptoService: vaultCryptoService,
       tokenStorage: tokenStorage,
       accountRemoteDatasource: accountRemoteDatasource,
+      onDefaultVaultCreated: () => createdCallbacks++,
     );
   });
 
@@ -130,6 +133,7 @@ void main() {
       expect(request, isNot(contains('name')));
       expect(request, isNot(contains('wrappedVK')));
       verify(() => tokenStorage.setDefaultVaultProvisioned(true)).called(1);
+      expect(createdCallbacks, 1);
     },
   );
 
@@ -171,6 +175,7 @@ void main() {
     verifyNever(() => accountRemoteDatasource.getAccount());
     verifyNever(() => remoteDatasource.issueVaultCreationChallenge());
     verifyNever(() => remoteDatasource.createDefaultVault(any()));
+    expect(createdCallbacks, 0);
   });
 
   test('treats an existing default vault response as success', () async {
@@ -197,6 +202,7 @@ void main() {
     );
 
     verify(() => tokenStorage.setDefaultVaultProvisioned(true)).called(1);
+    expect(createdCallbacks, 0);
   });
 
   test('keeps provisioning pending and zeroes keys on failure', () async {

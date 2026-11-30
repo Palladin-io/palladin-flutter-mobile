@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'entity_icon_frame.dart';
 
 /// Responsive two-row icon grid.
 ///
@@ -46,8 +47,10 @@ class IconPickerGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = constraints.maxWidth;
-        final cols =
-            ((available + gap) / (tileSize + gap)).floor().clamp(3, 12);
+        final cols = ((available + gap) / (tileSize + gap)).floor().clamp(
+          3,
+          12,
+        );
         final totalSlots = cols * 2;
 
         final leadingCount = leadingTile != null ? 1 : 0;
@@ -73,7 +76,10 @@ class IconPickerGrid extends StatelessWidget {
             if (leadingTile != null && index == 0) return leadingTile!;
             final presetIndex = index - leadingCount;
             if (presetIndex < visiblePresets) {
-              return itemBuilder(presetIndex, presetIndex == visiblePresets - 1);
+              return itemBuilder(
+                presetIndex,
+                presetIndex == visiblePresets - 1,
+              );
             }
             return moreTile!;
           },
@@ -83,10 +89,37 @@ class IconPickerGrid extends StatelessWidget {
   }
 }
 
-/// 40×40 square icon tile — shared across agent, vault and entry pickers.
-///
-/// Unselected: tinted with [paletteColor] (each icon has its own accent).
-/// Selected: tinted with [selectedColor] (user-chosen or accent color).
+/// Selection ring shared by every picker tile: a neutral 2dp outline drawn
+/// outside the tile, inside a constant inset so selecting never resizes it.
+class _ChoiceRing extends StatelessWidget {
+  const _ChoiceRing({required this.selected, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  static const double inset = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(EntityIconFrame.radius + inset),
+        border: Border.all(
+          color: selected
+              ? AppColors.onSurface(brightness)
+              : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: Padding(padding: const EdgeInsets.all(inset), child: child),
+    );
+  }
+}
+
+/// Icon picker tile — mirrors [EntityIconFrame] so a choice looks like its
+/// result: neutral fill and a border in the glyph colour. Selection adds the
+/// shared neutral ring; it never tints the fill.
 class IconPresetTile extends StatelessWidget {
   const IconPresetTile({
     super.key,
@@ -105,37 +138,26 @@ class IconPresetTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = isSelected
-        ? selectedColor.withValues(alpha: 0.25)
-        : paletteColor.withValues(alpha: 0.12);
-    final iconColor = isSelected ? selectedColor : paletteColor;
-    final borderColor = isSelected ? selectedColor : Colors.transparent;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    final color = isSelected ? selectedColor : paletteColor;
+    return _ChoiceRing(
+      selected: isSelected,
+      child: _TapTile(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: borderColor, width: 1.5),
+        child: LayoutBuilder(
+          builder: (_, constraints) => EntityIconFrame(
+            size: constraints.biggest.shortestSide,
+            color: color,
+            child: Icon(icon, size: 20, color: color),
           ),
-          child: Icon(icon, size: 20, color: iconColor),
         ),
       ),
     );
   }
 }
 
-/// Tile showing a custom uploaded image (file:// or https://) in the
-/// preset icon grid. Replaces the last preset slot when a custom URL is
-/// active so the "more" tile always stays at the end.
-///
-/// [size] controls the tile dimensions — defaults to 40 (compact picker),
-/// pass 48 for the full browser grid. Border radius scales with size
-/// (size × 0.25) so the corners stay proportional.
+/// Tile showing a custom uploaded image (file:// or https://) edge to edge.
+/// Replaces the last preset slot when a custom URL is active so the "more"
+/// tile always stays at the end.
 class ImagePresetTile extends StatelessWidget {
   const ImagePresetTile({
     super.key,
@@ -154,37 +176,25 @@ class ImagePresetTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = isSelected ? selectedColor : Colors.transparent;
-    final radius = size * 0.25;
-    Widget img;
-    if (imageUrl.startsWith('file://')) {
-      img = Image.file(
-        File(imageUrl.substring(7)),
-        width: size, height: size, fit: BoxFit.cover,
-        errorBuilder: (_, e, s) =>
-            Icon(Icons.image, size: size * 0.5, color: selectedColor),
-      );
-    } else {
-      img = Image.network(
-        imageUrl,
-        width: size, height: size, fit: BoxFit.cover,
-        errorBuilder: (_, e, s) =>
-            Icon(Icons.image, size: size * 0.5, color: selectedColor),
-      );
-    }
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    Widget fallback(BuildContext _, Object _, StackTrace? _) =>
+        Icon(Icons.image, size: size * 0.5, color: selectedColor);
+    final img = imageUrl.startsWith('file://')
+        ? Image.file(
+            File(imageUrl.substring(7)),
+            fit: BoxFit.cover,
+            errorBuilder: fallback,
+          )
+        : Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: fallback);
+    return _ChoiceRing(
+      selected: isSelected,
+      child: _TapTile(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: borderColor, width: 1.5),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius - 1.5),
-            child: img,
+        child: LayoutBuilder(
+          builder: (_, constraints) => EntityIconFrame(
+            size: constraints.biggest.shortestSide.isFinite
+                ? constraints.biggest.shortestSide
+                : size,
+            image: img,
           ),
         ),
       ),
@@ -192,8 +202,7 @@ class ImagePresetTile extends StatelessWidget {
   }
 }
 
-/// Trailing "more" tile — muted slate square that opens the full icon
-/// browser. Shared across any picker that needs a browser affordance.
+/// Trailing "more" tile — neutral frame that opens the full icon browser.
 class IconMoreTile extends StatelessWidget {
   const IconMoreTile({super.key, required this.onTap, this.semanticLabel});
 
@@ -202,28 +211,44 @@ class IconMoreTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
     return Semantics(
       label: semanticLabel,
       button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+      child: _ChoiceRing(
+        selected: false,
+        child: _TapTile(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.brandRed, width: 1.5),
-            ),
-            child: const Center(
+          child: LayoutBuilder(
+            builder: (_, constraints) => EntityIconFrame(
+              size: constraints.biggest.shortestSide,
               child: Icon(
                 Icons.more_horiz,
                 size: 20,
-                color: AppColors.brandRed,
+                color: AppColors.onSurfaceMuted(brightness),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _TapTile extends StatelessWidget {
+  const _TapTile({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(EntityIconFrame.radius),
+        child: child,
       ),
     );
   }

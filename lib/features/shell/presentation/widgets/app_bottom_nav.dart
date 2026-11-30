@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/brand_grain_surface.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 
 /// Persistent bottom navigation — five equal slots: Entries, Agents, Home
@@ -65,13 +66,17 @@ class AppBottomNav extends StatelessWidget {
                     ? AppColors.navigationGradient(brightness, bottom: true)
                     : null,
               ),
-              child: brightness == Brightness.dark
-                  ? DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: AppColors.navigationLogoGlow,
-                      ),
-                    )
-                  : null,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: brightness == Brightness.dark
+                      ? AppColors.navigationLogoGlow
+                      : null,
+                ),
+                child: BrandGrainOverlay(
+                  grain: AppColors.navigationGrain(brightness),
+                  centeredAtShield: true,
+                ),
+              ),
             ),
           ),
           Positioned(

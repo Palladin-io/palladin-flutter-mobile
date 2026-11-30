@@ -11,6 +11,7 @@ class ApproveActionButton extends StatelessWidget {
     this.icon = Icons.check_circle_outline,
     this.isLoading = false,
     this.height = 44,
+    this.transparent = false,
   });
 
   final String label;
@@ -19,10 +20,17 @@ class ApproveActionButton extends StatelessWidget {
   final bool isLoading;
   final double height;
 
+  /// Lets the surrounding surface show through, matching an adjacent outlined
+  /// Cancel action.
+  final bool transparent;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final enabled = onPressed != null && !isLoading;
+    final background = transparent
+        ? AppColors.transparent
+        : AppColors.cardFill(brightness);
     return SizedBox(
       width: double.infinity,
       height: height,
@@ -51,8 +59,8 @@ class ApproveActionButton extends StatelessWidget {
           disabledForegroundColor: AppColors.positiveAccent.withValues(
             alpha: 0.4,
           ),
-          backgroundColor: AppColors.cardFill(brightness),
-          disabledBackgroundColor: AppColors.cardFill(brightness),
+          backgroundColor: background,
+          disabledBackgroundColor: background,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
             side: BorderSide(color: AppColors.cardBorder(brightness)),

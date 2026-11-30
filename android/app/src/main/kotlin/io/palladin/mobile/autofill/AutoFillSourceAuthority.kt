@@ -30,6 +30,9 @@ internal class AutoFillSourceAuthority(
 
     fun activate(session: String, epoch: Long): Long = synchronized(AutoFillMutationLock.monitor) {
         val current = requireCurrent(session, epoch)
+        // Re-read durable authority, but do not fsync an unchanged active fence.
+        // Failed denial clears admission even if the old disk state survived.
+        if (admitted && current.active) return@synchronized epoch
         admitted = false
         write(current.copy(active = true))
         admitted = true

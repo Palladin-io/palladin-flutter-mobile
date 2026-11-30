@@ -13,7 +13,7 @@ import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
@@ -315,97 +315,70 @@ class _CreateRoleSheetState extends State<CreateRoleSheet> {
     return BlocBuilder<PermissionsCubit, PermissionsState>(
       builder: (context, state) {
         final busy = state.busyAction == PermissionsAction.create;
-        return Container(
+        return ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(context).height * 0.9,
           ),
-          decoration: BoxDecoration(
-            color: AppColors.modalBackground(brightness),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          child: AppSheetFrame(
+            title: l10n.permissionsCreateTitle,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: AppSpacing.md),
-                  child: SheetDragHandle(),
+                OnboardingTextField(
+                  controller: _nameController,
+                  label: l10n.permissionsRoleName,
+                  hintText: l10n.permissionsRoleNameHint,
+                  textCapitalization: TextCapitalization.words,
+                  onChanged: (_) {
+                    _clearActionError();
+                    setState(() {});
+                  },
                 ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppSpacing.screenH),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          l10n.permissionsCreateTitle,
-                          style: TextStyle(
-                            color: AppColors.onSurface(brightness),
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        OnboardingTextField(
-                          controller: _nameController,
-                          label: l10n.permissionsRoleName,
-                          hintText: l10n.permissionsRoleNameHint,
-                          textCapitalization: TextCapitalization.words,
-                          onChanged: (_) {
-                            _clearActionError();
-                            setState(() {});
-                          },
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        Text(
-                          l10n.permissionsPermissionTitle,
-                          style: TextStyle(
-                            color: AppColors.onSurface(brightness),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          l10n.permissionsPermissionHint,
-                          style: TextStyle(
-                            color: AppColors.onSurfaceMuted(brightness),
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        PermissionFields(
-                          permissions: state.assignablePermissions,
-                          mask: _mask,
-                          enabled: !busy,
-                          onChanged: (mask) {
-                            _clearActionError();
-                            setState(() => _mask = mask);
-                          },
-                        ),
-                        if (state.actionError case final error?) ...[
-                          const SizedBox(height: AppSpacing.section),
-                          _CreateRoleErrorBanner(
-                            message: settingsErrorMessage(l10n, error),
-                          ),
-                        ],
-                      ],
-                    ),
+                const SizedBox(height: AppSpacing.section),
+                Text(
+                  l10n.permissionsPermissionTitle,
+                  style: TextStyle(
+                    color: AppColors.onSurface(brightness),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                SheetActionButtons(
-                  onCancel: busy ? null : () => Navigator.of(context).pop(),
-                  onConfirm: busy || _nameController.text.trim().isEmpty
-                      ? null
-                      : () => _submit(context),
-                  confirmLabel: l10n.permissionsCreate,
-                  confirmColor: AppColors.brandRed,
-                  cancelLabel: l10n.teamCancel,
-                  busy: busy,
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  l10n.permissionsPermissionHint,
+                  style: TextStyle(
+                    color: AppColors.onSurfaceMuted(brightness),
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
                 ),
+                const SizedBox(height: AppSpacing.md),
+                PermissionFields(
+                  permissions: state.assignablePermissions,
+                  mask: _mask,
+                  enabled: !busy,
+                  onChanged: (mask) {
+                    _clearActionError();
+                    setState(() => _mask = mask);
+                  },
+                ),
+                if (state.actionError case final error?) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  _CreateRoleErrorBanner(
+                    message: settingsErrorMessage(l10n, error),
+                  ),
+                ],
               ],
+            ),
+            footer: SheetActionButtons(
+              onCancel: busy ? null : () => Navigator.of(context).pop(),
+              onConfirm: busy || _nameController.text.trim().isEmpty
+                  ? null
+                  : () => _submit(context),
+              confirmLabel: l10n.permissionsCreate,
+              confirmColor: AppColors.brandRed,
+              cancelLabel: l10n.teamCancel,
+              busy: busy,
             ),
           ),
         );

@@ -31,6 +31,7 @@ import '../../features/auth/data/services/password_auth_crypto_service.dart';
 import '../../features/unlock/data/services/identity_kdf_service.dart';
 import '../../features/vault/data/services/vault_list_crypto_service.dart';
 import '../../features/vault/data/services/vault_creation_service.dart';
+import '../../features/vault/data/services/agent_tests_vault_seeder.dart';
 import '../../features/vault/data/services/key_entry_creation_service.dart';
 import '../../features/vault/data/services/canonical_entry_detail_service.dart';
 import '../../features/vault/data/services/local_current_entry_service.dart';
@@ -382,6 +383,8 @@ void configureDependencies(EnvConfig config) {
       vaultCryptoService: getIt<VaultCryptoService>(),
       tokenStorage: getIt<SecureTokenStorage>(),
       accountRemoteDatasource: getIt<AccountRemoteDatasource>(),
+      onDefaultVaultCreated: () =>
+          getIt<AgentTestsVaultSeeder>().requestAfterDefaultVault(),
     ),
   );
   getIt.registerLazySingleton<OnboardingRepository>(
@@ -612,6 +615,19 @@ void configureDependencies(EnvConfig config) {
       accountRemote: getIt<AccountRemoteDatasource>(),
       tokenStorage: getIt<SecureTokenStorage>(),
       crypto: getIt<VaultCryptoService>(),
+    ),
+  );
+  // A separate creator keeps the user's Create Vault retry state isolated.
+  getIt.registerLazySingleton<AgentTestsVaultSeeder>(
+    () => AgentTestsVaultSeeder(
+      vaults: VaultCreationService(
+        remote: getIt<VaultRemoteDatasource>(),
+        accountRemote: getIt<AccountRemoteDatasource>(),
+        tokenStorage: getIt<SecureTokenStorage>(),
+        crypto: getIt<VaultCryptoService>(),
+      ),
+      entries: getIt<KeyEntryCreationService>(),
+      index: getIt<MemberEntryListService>(),
     ),
   );
 
@@ -998,6 +1014,7 @@ void configureDependencies(EnvConfig config) {
       vaultListCubit: getIt<VaultListCubit>(),
       vaultMembersRepository: getIt<VaultMembersRepository>(),
       memberIndex: getIt<MemberSyncService>(),
+      grantsRepository: getIt<GrantsRepository>(),
     ),
   );
 
@@ -1013,6 +1030,7 @@ void configureDependencies(EnvConfig config) {
       memberSync: getIt<MemberSyncService>(),
       vaultId: vaultId,
       entryId: entryId,
+      presentationResolver: getIt<AuditPresentationResolver>(),
     ),
   );
 

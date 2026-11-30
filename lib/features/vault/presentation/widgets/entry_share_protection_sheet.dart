@@ -6,7 +6,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/accent_button.dart';
 import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/app_dropdown_field.dart';
-import '../../../../core/widgets/sheet_surface.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../domain/entities/entry_share_creation.dart';
@@ -127,136 +127,116 @@ class _EntryShareProtectionSheetState extends State<EntryShareProtectionSheet> {
       text,
       style: const TextStyle(fontSize: 12, color: AppColors.brandRed),
     );
-    return SheetSurface(
+    return AppSheetFrame(
       title: l10n.sharingChangeProtection,
-      child: Column(
+      subtitle: Text(l10n.sharingProtectionChangeNotice),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.screenH),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l10n.sharingProtectionChangeNotice,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.onSurfaceSubtle(
-                        Theme.of(context).brightness,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-                  AppDropdownField<EntryShareProtection>(
-                    label: l10n.sharingProtection,
-                    value: _protection,
-                    enabled: enabled,
-                    items: [
-                      DropdownMenuItem(
-                        value: EntryShareProtection.none,
-                        child: Text(l10n.sharingProtectionNone),
-                      ),
-                      DropdownMenuItem(
-                        value: EntryShareProtection.password,
-                        child: Text(l10n.sharingProtectionPassword),
-                      ),
-                      DropdownMenuItem(
-                        value: EntryShareProtection.pin,
-                        child: Text(l10n.sharingProtectionPin),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() {
-                        _protection = value;
-                        _secret.clear();
-                        _confirmation.clear();
-                        _error = null;
-                        _mismatch = _requestError = false;
-                      });
-                    },
-                  ),
-                  if (_protection != EntryShareProtection.none) ...[
-                    const SizedBox(height: AppSpacing.fieldGap),
-                    OnboardingTextField(
-                      key: const ValueKey('sharing-protection-secret'),
-                      controller: _secret,
-                      label: pin
-                          ? l10n.sharingProtectionPin
-                          : l10n.sharingProtectionPassword,
-                      enabled: enabled,
-                      obscureText: true,
-                      keyboardType: pin
-                          ? TextInputType.number
-                          : TextInputType.visiblePassword,
-                      feedbackVisible: secretError != null,
-                      feedbackReserveSpace: false,
-                      feedbackChild: secretError == null
-                          ? null
-                          : feedback(secretError),
-                      onChanged: (_) => setState(() => _error = null),
-                    ),
-                    const SizedBox(height: AppSpacing.fieldGap),
-                    OnboardingTextField(
-                      key: const ValueKey('sharing-protection-confirmation'),
-                      controller: _confirmation,
-                      label: l10n.sharingConfirmSecret,
-                      enabled: enabled,
-                      obscureText: true,
-                      keyboardType: pin
-                          ? TextInputType.number
-                          : TextInputType.visiblePassword,
-                      feedbackVisible: _mismatch,
-                      feedbackReserveSpace: false,
-                      feedbackChild: feedback(l10n.sharingSecretMismatch),
-                      onChanged: (_) => setState(() => _mismatch = false),
-                    ),
-                    const SizedBox(height: AppSpacing.fieldGap),
-                    Text(l10n.sharingSecretNotice),
-                    if (pin) Text(l10n.sharingPinWarning),
-                  ],
-                  FieldFeedbackSlot(
-                    visible: _retired || _requestError,
-                    reserveSpace: false,
-                    child: feedback(
-                      _retired
-                          ? l10n.sharingUnavailable
-                          : l10n.sharingProtectionChangeError,
-                    ),
-                  ),
-                ],
+          AppDropdownField<EntryShareProtection>(
+            label: l10n.sharingProtection,
+            value: _protection,
+            enabled: enabled,
+            items: [
+              DropdownMenuItem(
+                value: EntryShareProtection.none,
+                child: Text(l10n.sharingProtectionNone),
               ),
-            ),
+              DropdownMenuItem(
+                value: EntryShareProtection.password,
+                child: Text(l10n.sharingProtectionPassword),
+              ),
+              DropdownMenuItem(
+                value: EntryShareProtection.pin,
+                child: Text(l10n.sharingProtectionPin),
+              ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() {
+                _protection = value;
+                _secret.clear();
+                _confirmation.clear();
+                _error = null;
+                _mismatch = _requestError = false;
+              });
+            },
           ),
-          AppActionFooter(
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: AccentButton(
-                      height: null,
-                      label: l10n.approvalCancel,
-                      onPressed: _busy
-                          ? null
-                          : () => Navigator.of(context).pop(false),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: AccentButton(
-                      height: null,
-                      label: _busy
-                          ? l10n.sharingSavingProtection
-                          : l10n.entrySaveAction,
-                      onPressed: enabled ? _save : null,
-                    ),
-                  ),
-                ],
-              ),
+          if (_protection != EntryShareProtection.none) ...[
+            const SizedBox(height: AppSpacing.fieldGap),
+            OnboardingTextField(
+              key: const ValueKey('sharing-protection-secret'),
+              controller: _secret,
+              label: pin
+                  ? l10n.sharingProtectionPin
+                  : l10n.sharingProtectionPassword,
+              enabled: enabled,
+              obscureText: true,
+              keyboardType: pin
+                  ? TextInputType.number
+                  : TextInputType.visiblePassword,
+              feedbackVisible: secretError != null,
+              feedbackReserveSpace: false,
+              feedbackChild: secretError == null ? null : feedback(secretError),
+              onChanged: (_) => setState(() => _error = null),
+            ),
+            const SizedBox(height: AppSpacing.fieldGap),
+            OnboardingTextField(
+              key: const ValueKey('sharing-protection-confirmation'),
+              controller: _confirmation,
+              label: l10n.sharingConfirmSecret,
+              enabled: enabled,
+              obscureText: true,
+              keyboardType: pin
+                  ? TextInputType.number
+                  : TextInputType.visiblePassword,
+              feedbackVisible: _mismatch,
+              feedbackReserveSpace: false,
+              feedbackChild: feedback(l10n.sharingSecretMismatch),
+              onChanged: (_) => setState(() => _mismatch = false),
+            ),
+            const SizedBox(height: AppSpacing.fieldGap),
+            Text(l10n.sharingSecretNotice),
+            if (pin) Text(l10n.sharingPinWarning),
+          ],
+          FieldFeedbackSlot(
+            visible: _retired || _requestError,
+            reserveSpace: false,
+            child: feedback(
+              _retired
+                  ? l10n.sharingUnavailable
+                  : l10n.sharingProtectionChangeError,
             ),
           ),
         ],
+      ),
+      footer: AppActionFooter(
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: AccentButton(
+                  height: null,
+                  label: l10n.approvalCancel,
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: AccentButton(
+                  height: null,
+                  label: _busy
+                      ? l10n.sharingSavingProtection
+                      : l10n.entrySaveAction,
+                  onPressed: enabled ? _save : null,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

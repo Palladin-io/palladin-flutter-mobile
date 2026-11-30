@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/entity_icon_frame.dart';
 import '../../../public_asset_catalog/presentation/widgets/public_asset_image.dart';
 import 'agent_format.dart';
 
-/// Coloured circular avatar for an agent.
-///
-/// When [iconKey] is set the avatar renders the corresponding Material icon
-/// tinted with [agentIconColor], or an uploaded `public-asset:` icon loaded
-/// from the configured API. Otherwise — including any raw URL — it falls back
-/// to up-to-two-letter initials derived from [name], or a `smart_toy` glyph
-/// when unnamed.
-/// The tint for initials/fallback is deterministic per [agentId].
+/// Agent identity tile shared in style and precedence with web and the
+/// browser extension: an uploaded `public-asset:` icon edge to edge, then the
+/// chosen glyph in [iconColor] or its default colour, then initials (or a
+/// `smart_toy` glyph when unnamed) tinted deterministically from [agentId].
 class AgentAvatar extends StatelessWidget {
   const AgentAvatar({
     super.key,
@@ -20,6 +17,7 @@ class AgentAvatar extends StatelessWidget {
     this.iconKey,
     this.iconColor,
     this.size = 40,
+    this.framed = true,
   });
 
   /// Server-issued id — seeds the deterministic tint for the initials avatar.
@@ -28,16 +26,21 @@ class AgentAvatar extends StatelessWidget {
   /// Agent display name, or `null` when unnamed.
   final String? name;
 
-  /// Material icon name chosen for the agent, e.g. `"terminal"`. When set
-  /// the icon is rendered instead of initials.
+  /// Material icon name chosen for the agent, e.g. `"terminal"`, or an
+  /// uploaded `public-asset:` reference.
   final String? iconKey;
 
-  /// Hex color string (e.g. `"#10B981"`) for the icon tint. Overrides
-  /// [agentIconColor]'s deterministic per-icon color when set.
+  /// Hex color string (e.g. `"#10B981"`) for the glyph. Overrides
+  /// [agentIconColor]'s per-icon default when set.
   final String? iconColor;
 
-  /// Diameter of the circle in logical pixels.
+  /// Tile edge in logical pixels.
   final double size;
+
+  /// `false` renders the bare image, glyph or initials for audit chips.
+  final bool framed;
+
+  double get _glyphSize => framed ? size * 0.5 : size;
 
   static Color? _parseHex(String? hex) {
     if (hex == null || hex.isEmpty) return null;
@@ -51,12 +54,14 @@ class AgentAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final key = iconKey ?? '';
     if (key.startsWith('public-asset:')) {
-      return ClipOval(
-        child: PublicAssetImage(
+      return EntityIconFrame(
+        size: size,
+        framed: framed,
+        image: PublicAssetImage(
           reference: key,
           width: size,
           height: size,
-          fallback: _initialsAvatar(),
+          fallback: _initialsTile(),
         ),
       );
     }
@@ -64,45 +69,39 @@ class AgentAvatar extends StatelessWidget {
     // read local files; icon keys are plain glyph names.
     if (key.isNotEmpty && !key.contains(':')) {
       final color = _parseHex(iconColor) ?? agentIconColor(key);
-      return Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color.withValues(alpha: 0.18),
-          border: Border.all(color: color.withValues(alpha: 0.45)),
-        ),
-        child: Icon(agentIconData(key), size: size * 0.5, color: color),
+      return EntityIconFrame(
+        size: size,
+        color: color,
+        framed: framed,
+        child: Icon(agentIconData(key), size: _glyphSize, color: color),
       );
     }
-    return _initialsAvatar();
+    return _initialsTile();
   }
 
-  Widget _initialsAvatar() {
+  Widget _initialsTile() {
     final color = agentAvatarColor(agentId);
     final initials = agentInitials(name);
-
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.18),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
+    final text = Text(
+      initials,
+      maxLines: 1,
+      style: TextStyle(
+        color: color,
+        fontSize: framed ? size * 0.36 : size * 0.7,
+        fontWeight: FontWeight.w700,
+        letterSpacing: framed ? 0.2 : 0,
+        height: framed ? null : 1,
       ),
+    );
+    return EntityIconFrame(
+      size: size,
+      color: color,
+      framed: framed,
       child: initials.isEmpty
-          ? Icon(Icons.smart_toy_outlined, size: size * 0.5, color: color)
-          : Text(
-              initials,
-              style: TextStyle(
-                color: color,
-                fontSize: size * 0.36,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
-              ),
-            ),
+          ? Icon(Icons.smart_toy_outlined, size: _glyphSize, color: color)
+          : framed
+          ? text
+          : FittedBox(fit: BoxFit.scaleDown, child: text),
     );
   }
 }

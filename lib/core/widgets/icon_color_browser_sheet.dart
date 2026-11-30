@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'app_action_footer.dart';
+import 'app_sheet_frame.dart';
 import 'approve_action_button.dart';
-import 'icon_picker_grid.dart' show ImagePresetTile;
+import 'icon_picker_grid.dart' show IconPresetTile, ImagePresetTile;
 import 'upload_icon_button.dart';
 
 /// Describes a single picker icon — name (stored value), glyph data, and
@@ -180,138 +182,104 @@ class _IconColorBrowserSheetState extends State<IconColorBrowserSheet> {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom:
-              MediaQuery.viewInsetsOf(context).bottom +
-              MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.fieldGap,
-              AppSpacing.screenH,
-              AppSpacing.xl,
+    return AppSheetFrame(
+      title: widget.title,
+      showClose: true,
+      onClose: () => Navigator.of(context).pop(),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _BrowserIconGrid(
+            icons: widget.icons,
+            selectedIcon: _localIcon,
+            selectedColor: _localColor,
+            onSelected: (icon) => setState(() {
+              _localIcon = icon;
+              final palette = widget.icons
+                  .where((choice) => choice.name == icon)
+                  .map((choice) => choice.paletteColor)
+                  .firstOrNull;
+              // Only adopt colours the owner can persist; otherwise keep the current one.
+              if (palette != null &&
+                  widget.colorOptions.any(
+                    (option) => option.toARGB32() == palette.toARGB32(),
+                  )) {
+                _localColor = palette;
+              }
+            }),
+            customImageUrl: _customImageUrl,
+          ),
+          if (widget.onPickCustom != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            UploadIconButton(
+              accentColor: _localColor,
+              isLoading: _isLoadingCustom,
+              onTap: _isLoadingCustom ? null : _pickCustom,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _SheetHandle(),
-                const SizedBox(height: AppSpacing.headerGap),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        style: TextStyle(
-                          color: AppColors.onSurface(brightness),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => Navigator.of(context).pop(),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.xs),
-                        child: Icon(
-                          Icons.close,
-                          size: 20,
-                          color: AppColors.onSurfaceSubtle(brightness),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _BrowserIconGrid(
-                  icons: widget.icons,
-                  selectedIcon: _localIcon,
-                  selectedColor: _localColor,
-                  onSelected: (icon) => setState(() => _localIcon = icon),
-                  customImageUrl: _customImageUrl,
-                ),
-                if (widget.onPickCustom != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  UploadIconButton(
-                    accentColor: _localColor,
-                    isLoading: _isLoadingCustom,
-                    onTap: _isLoadingCustom ? null : _pickCustom,
-                  ),
-                ],
-                if (widget.onPickPublicAsset != null) ...[
-                  const SizedBox(height: AppSpacing.innerGap),
-                  OutlinedButton.icon(
-                    onPressed: _pickPublicAsset,
-                    icon: const Icon(Icons.language, size: 18),
-                    label: Text(l10n.publicAssetSearchAction),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  l10n.agentIconColorLabel,
-                  style: TextStyle(
-                    color: AppColors.onSurfaceMuted(brightness),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.innerGap),
-                _ColorPickerRow(
-                  colors: widget.colorOptions,
-                  selected: _localColor,
-                  onSelected: (color) => setState(() => _localColor = color),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 1,
-                      child: SizedBox(
-                        height: 44,
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.onSurface(brightness),
-                            side: BorderSide(
-                              color: AppColors.cardBorder(brightness),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: Text(
-                            l10n.apiKeysCancel,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.innerGap),
-                    Expanded(
-                      flex: 2,
-                      child: ApproveActionButton(
-                        label: widget.confirmLabel,
-                        icon: Icons.check,
-                        onPressed: _localIcon == null ? null : _confirm,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          ],
+          if (widget.onPickPublicAsset != null) ...[
+            const SizedBox(height: AppSpacing.innerGap),
+            OutlinedButton.icon(
+              onPressed: _pickPublicAsset,
+              icon: const Icon(Icons.language, size: 18),
+              label: Text(l10n.publicAssetSearchAction),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            l10n.agentIconColorLabel,
+            style: TextStyle(
+              color: AppColors.onSurfaceMuted(brightness),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(height: AppSpacing.innerGap),
+          _ColorPickerRow(
+            colors: widget.colorOptions,
+            selected: _localColor,
+            onSelected: (color) => setState(() => _localColor = color),
+          ),
+        ],
+      ),
+      footer: AppActionFooter(
+        child: Row(
+          children: [
+            Expanded(
+              flex: 1,
+              child: SizedBox(
+                height: 44,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.onSurface(brightness),
+                    side: BorderSide(color: AppColors.cardBorder(brightness)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.apiKeysCancel,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.innerGap),
+            Expanded(
+              flex: 2,
+              child: ApproveActionButton(
+                label: widget.confirmLabel,
+                icon: Icons.check,
+                onPressed: _localIcon == null ? null : _confirm,
+                transparent: true,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -378,26 +346,12 @@ class _BrowserIconGrid extends StatelessWidget {
             }
             final choice = icons[index];
             final selected = choice.name == selectedIcon;
-            return InkWell(
+            return IconPresetTile(
+              icon: choice.icon,
+              paletteColor: choice.paletteColor,
+              isSelected: selected,
+              selectedColor: selectedColor,
               onTap: () => onSelected(choice.name),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: selected
-                      ? selectedColor.withValues(alpha: 0.18)
-                      : choice.paletteColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected ? selectedColor : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: Icon(
-                  choice.icon,
-                  size: 20,
-                  color: selected ? selectedColor : choice.paletteColor,
-                ),
-              ),
             );
           },
         );
@@ -446,25 +400,6 @@ class _ColorPickerRow extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _SheetHandle extends StatelessWidget {
-  const _SheetHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Center(
-      child: Container(
-        width: 36,
-        height: 4,
-        decoration: BoxDecoration(
-          color: AppColors.onSurfaceSubtle(brightness).withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
     );
   }
 }

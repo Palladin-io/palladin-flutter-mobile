@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -125,87 +126,47 @@ class _MethodsPickerSheetState extends State<_MethodsPickerSheet> {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
+    return AppSheetFrame(
+      title: l10n.approvalMethodsLegend,
+      body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.sm,
-              AppSpacing.screenH,
-              AppSpacing.xl,
+          for (final m in GrantMethod.values)
+            _MethodRow(
+              label: _label(l10n, m),
+              description: _desc(l10n, m),
+              selected: _selected.contains(m),
+              requested: widget.requested.contains(m),
+              requestedLabel: l10n.approvalMethodRequested,
+              brightness: brightness,
+              onTap: () => _toggle(m),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.cardBorder(brightness),
-                      borderRadius: BorderRadius.circular(2),
+          // AnimatedSize grows/collapses the sheet smoothly as the `get`
+          // warning appears, instead of snapping to the new height.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: _selected.contains(GrantMethod.get)
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.innerGap),
+                    child: WarningZone(
+                      title: l10n.approvalMethodWarningZone,
+                      message: l10n.approvalMethodGetWarning,
                     ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.headerGap),
-                Text(
-                  l10n.approvalMethodsLegend,
-                  style: TextStyle(
-                    color: AppColors.onSurface(brightness),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                for (final m in GrantMethod.values)
-                  _MethodRow(
-                    label: _label(l10n, m),
-                    description: _desc(l10n, m),
-                    selected: _selected.contains(m),
-                    requested: widget.requested.contains(m),
-                    requestedLabel: l10n.approvalMethodRequested,
-                    brightness: brightness,
-                    onTap: () => _toggle(m),
-                  ),
-                // AnimatedSize grows/collapses the sheet smoothly as the `get`
-                // warning appears, instead of snapping to the new height.
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOut,
-                  alignment: Alignment.topCenter,
-                  child: _selected.contains(GrantMethod.get)
-                      ? Padding(
-                          padding: const EdgeInsets.only(
-                            top: AppSpacing.innerGap,
-                          ),
-                          child: WarningZone(
-                            title: l10n.approvalMethodWarningZone,
-                            message: l10n.approvalMethodGetWarning,
-                          ),
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-              ],
-            ),
-          ),
-          // Shared gray footer band — same convention as every other sheet.
-          SheetActionButtons(
-            onCancel: () => Navigator.of(context).pop(),
-            onConfirm: _selected.isEmpty
-                ? null
-                : () => Navigator.of(context).pop(_selected),
-            confirmLabel: l10n.approvalMethodsDone,
-            confirmColor: AppColors.positiveAccent,
+                  )
+                : const SizedBox(width: double.infinity),
           ),
         ],
+      ),
+      footer: SheetActionButtons(
+        onCancel: () => Navigator.of(context).pop(),
+        onConfirm: _selected.isEmpty
+            ? null
+            : () => Navigator.of(context).pop(_selected),
+        confirmLabel: l10n.approvalMethodsDone,
+        confirmColor: AppColors.positiveAccent,
       ),
     );
   }

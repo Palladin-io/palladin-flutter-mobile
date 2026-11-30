@@ -25,6 +25,7 @@ import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../../public_asset_catalog/domain/services/website_icon_service.dart';
 import '../../../public_asset_catalog/presentation/website_icon_auto_resolver.dart';
 import '../../../public_asset_catalog/presentation/widgets/public_asset_picker_sheet.dart';
+import '../../data/services/agent_test_derivations.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../data/services/encrypted_presentation_asset_service.dart';
 import '../../data/services/script_access_impact_service.dart';
@@ -1158,6 +1159,18 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
 
   // ── Read-only quick-access view ────────────────────────────────────
 
+  Widget _agentTestField(String label, String value) => _ReadOnlyField(
+    label: label,
+    row: EntryFieldRow(
+      icon: Icons.verified_outlined,
+      value: value,
+      isMasked: false,
+      revealed: true,
+      onToggleReveal: null,
+      onCopy: () => _copy(value, label),
+    ),
+  );
+
   Widget _buildReadOnly(AppLocalizations l10n, Brightness brightness) {
     final entry = _revealedEntry ?? widget.entry;
     final payload = _payload ?? const <String, dynamic>{};
@@ -1233,6 +1246,15 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             ),
           ),
         );
+        final fingerprint = AgentTestDerivations.expectedExecFingerprint(value);
+        if (fingerprint != null) {
+          addField(
+            _agentTestField(
+              l10n.agentTestsExpectedExecFingerprint,
+              fingerprint,
+            ),
+          );
+        }
 
       case EntryType.credential:
         addField(
@@ -1263,6 +1285,13 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             ),
           ),
         );
+        final phrase = AgentTestDerivations.expectedPhrase(
+          url: url,
+          password: password,
+        );
+        if (phrase != null) {
+          addField(_agentTestField(l10n.agentTestsExpectedPhrase, phrase));
+        }
 
       case EntryType.script:
         _addScriptFields(addField, payload, l10n, brightness);

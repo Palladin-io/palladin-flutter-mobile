@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'app_sheet_frame.dart';
 import 'sheet_drag_handle.dart';
 
 /// One row in an [showAppMenuSheet] action sheet.
@@ -42,9 +43,38 @@ Future<T?> showAppMenuSheet<T>({
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    // From a shell tab the nested Navigator's MediaQuery reserves the bottom
+    // navigation inset, which SafeArea below would render as an empty band.
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final brightness = Theme.of(sheetContext).brightness;
+      final rows = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in items) ...[
+            if (item.dividerBefore)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: AppColors.onSurface(brightness).withValues(alpha: 0.06),
+              ),
+            _MenuRow(
+              item: item,
+              brightness: brightness,
+              onTap: () => Navigator.of(sheetContext).pop(item.value),
+            ),
+          ],
+        ],
+      );
+      if (title != null) {
+        return AppSheetFrame(
+          title: title,
+          bodyPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          body: rows,
+        );
+      }
       return Container(
         decoration: BoxDecoration(
           color: AppColors.modalBackground(brightness),
@@ -56,40 +86,7 @@ Future<T?> showAppMenuSheet<T>({
             mainAxisSize: MainAxisSize.min,
             children: [
               const Center(child: SheetDragHandle()),
-              if (title != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenH,
-                    AppSpacing.xs,
-                    AppSpacing.screenH,
-                    AppSpacing.sm,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: AppColors.onSurfaceSubtle(brightness),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              for (final item in items) ...[
-                if (item.dividerBefore)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.onSurface(brightness)
-                        .withValues(alpha: 0.06),
-                  ),
-                _MenuRow(
-                  item: item,
-                  brightness: brightness,
-                  onTap: () => Navigator.of(sheetContext).pop(item.value),
-                ),
-              ],
+              rows,
               const SizedBox(height: AppSpacing.sm),
             ],
           ),
@@ -112,8 +109,9 @@ class _MenuRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        item.danger ? AppColors.brandRed : AppColors.onSurface(brightness);
+    final color = item.danger
+        ? AppColors.brandRed
+        : AppColors.onSurface(brightness);
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -136,7 +134,8 @@ class _MenuRow<T> extends StatelessWidget {
                 item.trailing!,
                 style: TextStyle(
                   color:
-                      item.trailingColor ?? AppColors.onSurfaceSubtle(brightness),
+                      item.trailingColor ??
+                      AppColors.onSurfaceSubtle(brightness),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),

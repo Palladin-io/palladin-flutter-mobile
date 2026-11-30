@@ -9,7 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_palladin/core/analytics/analytics_service.dart';
 import 'package:mobile_palladin/core/theme/app_colors.dart';
 import 'package:mobile_palladin/core/widgets/sheet_action_buttons.dart';
-import 'package:mobile_palladin/core/widgets/sheet_surface.dart';
+import 'package:mobile_palladin/core/widgets/app_sheet_frame.dart';
 import 'package:mobile_palladin/features/privacy/data/consent_remote_datasource.dart';
 import 'package:mobile_palladin/features/privacy/presentation/consent_cubit.dart';
 import 'package:mobile_palladin/features/privacy/presentation/privacy_consent_sheet.dart';
@@ -140,8 +140,8 @@ class _PreviewState extends State<Preview> {
     };
     void visit(Element element, bool inSheet) {
       final widget = element.widget;
-      inSheet = inSheet || widget is SheetSurface;
-      final name = widget is SheetSurface
+      inSheet = inSheet || widget is AppSheetFrame;
+      final name = widget is AppSheetFrame
           ? 'sheet'
           : inSheet && widget is SheetActionButtons
           ? 'footer'

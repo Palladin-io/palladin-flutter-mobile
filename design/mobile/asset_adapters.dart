@@ -30,6 +30,17 @@ final previewPublicAssets = <String, PublicAsset>{
     ),
 };
 
+/// A fictional uploaded agent image (abstract ring mark, no real brand).
+final previewAgentAsset = PublicAsset(
+  id: '10000000-0000-4000-8000-000000000005',
+  type: 'agentIcon',
+  name: 'Preview agent',
+  revision: 1,
+  deliveryUrl: Uri.parse(
+    '/api/public-assets/10000000-0000-4000-8000-000000000005/revisions/1/content',
+  ),
+);
+
 class PreviewPublicAssetRepository implements PublicAssetRepository {
   @override
   Future<List<PublicAsset>> searchWebsiteIcons(String query) async {
@@ -64,9 +75,10 @@ class PreviewPublicAssetRepository implements PublicAssetRepository {
   Future<PublicAsset?> getById(String assetId, {int? revision}) async =>
       revision != null && revision != 1
       ? null
-      : previewPublicAssets.values
-            .where((asset) => asset.id == assetId)
-            .firstOrNull;
+      : [
+          ...previewPublicAssets.values,
+          previewAgentAsset,
+        ].where((asset) => asset.id == assetId).firstOrNull;
 }
 
 // Linked sign-in fields use canonical UUID syntax even though preview routes
