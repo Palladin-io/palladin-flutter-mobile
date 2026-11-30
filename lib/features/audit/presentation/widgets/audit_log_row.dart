@@ -7,7 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/status_badge.dart';
-import '../../../../core/widgets/sheet_surface.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../agents/presentation/widgets/agent_avatar.dart';
 import '../../../api_keys/presentation/widgets/api_key_format.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
@@ -549,49 +549,42 @@ class _AuditLogRowState extends State<AuditLogRow> {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
-        child: SheetSurface(
+        child: AppSheetFrame(
           title: title,
-          fitContent: true,
-          showDivider: true,
           showClose: true,
           onClose: () => Navigator.pop(sheetContext),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.section,
-              AppSpacing.screenH,
-              AppSpacing.section,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (sentence != null)
-                  Text.rich(_sentenceText(sentence, brightness))
-                else
-                  Text('$title · $actor'),
-                if (reason != null && reason.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.section),
-                  _ReasonZone(
-                    heading: _reasonLabel(l10n, entry),
-                    reason: reason,
-                  ),
-                ],
+          bodyPadding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenH,
+            AppSpacing.section,
+            AppSpacing.screenH,
+            AppSpacing.section,
+          ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sentence != null)
+                Text.rich(_sentenceText(sentence, brightness))
+              else
+                Text('$title · $actor'),
+              if (reason != null && reason.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.section),
-                // "When" always spans the full width so the exact timestamp
-                // is never cut to half the sheet.
-                _DetailCard(
-                  rows: [
-                    for (var i = 0; i < fields.length - 1; i += 2)
-                      [
-                        fields[i].build(context),
-                        if (i + 1 < fields.length - 1)
-                          fields[i + 1].build(context),
-                      ],
-                    [fields.last.build(context)],
-                  ],
-                ),
+                _ReasonZone(heading: _reasonLabel(l10n, entry), reason: reason),
               ],
-            ),
+              const SizedBox(height: AppSpacing.section),
+              // "When" always spans the full width so the exact timestamp
+              // is never cut to half the sheet.
+              _DetailCard(
+                rows: [
+                  for (var i = 0; i < fields.length - 1; i += 2)
+                    [
+                      fields[i].build(context),
+                      if (i + 1 < fields.length - 1)
+                        fields[i + 1].build(context),
+                    ],
+                  [fields.last.build(context)],
+                ],
+              ),
+            ],
           ),
         ),
       ),

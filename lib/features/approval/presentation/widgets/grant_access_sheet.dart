@@ -7,8 +7,8 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_autocomplete_field.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/domain/entities/agent.dart';
@@ -278,118 +278,84 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
         }
       },
       builder: (context, state) {
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.modalBackground(brightness),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
+        return AppSheetFrame(
+          title: _pickAgent
+              ? l10n.grantAccessTitleAgent
+              : l10n.grantAccessTitleVault,
+          body: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Scrollable so the type-ahead picker's keyboard never overflows
-              // the sheet; the footer band stays pinned below.
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenH,
-                      AppSpacing.sm,
-                      AppSpacing.screenH,
-                      AppSpacing.xl,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Center(child: SheetDragHandle()),
-                        const SizedBox(height: AppSpacing.headerGap),
-                        Text(
-                          _pickAgent
-                              ? l10n.grantAccessTitleAgent
-                              : l10n.grantAccessTitleVault,
-                          style: TextStyle(
-                            color: AppColors.onSurface(brightness),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        _Picker(
-                          label: _pickAgent
-                              ? l10n.grantAccessPickAgent
-                              : l10n.grantAccessPickVault,
-                          options: _options,
-                          loading: _loadingOptions,
-                          loadError: _loadError != null,
-                          emptyText: _pickAgent
-                              ? l10n.grantAccessNoAgents
-                              : l10n.grantAccessNoVaults,
-                          selectedId: _selectedId,
-                          enabled: !state.isSubmitting,
-                          brightness: brightness,
-                          onChanged: (id) => setState(() => _selectedId = id),
-                        ),
-                        // ^ null when the typed text matches no option.
-                        if (widget.mode is! GrantForEntry) ...[
-                          const SizedBox(height: AppSpacing.lg),
-                          WarningZone(
-                            title: l10n.grantAccessFullTrustTitle,
-                            message: l10n.grantAccessFullTrustBody,
-                          ),
-                        ],
-                        if (_isScriptExecution) ...[
-                          const SizedBox(height: AppSpacing.lg),
-                          WarningZone(
-                            title: l10n.grantAccessScriptTrustTitle,
-                            message: l10n.grantAccessScriptTrustBody,
-                          ),
-                        ],
-                        const SizedBox(height: AppSpacing.lg),
-                        Text(
-                          l10n.approvalAccessType,
-                          style: TextStyle(
-                            color: AppColors.onSurfaceSubtle(brightness),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.innerGap),
-                        GrantLimitSelector(
-                          value: _limit,
-                          enabled: !state.isSubmitting,
-                          onChanged: (l) => setState(() => _limit = l),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Text(
-                          l10n.approvalMethodsLegend,
-                          style: TextStyle(
-                            color: AppColors.onSurfaceSubtle(brightness),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.innerGap),
-                        GrantMethodsSelector(
-                          value: _methods,
-                          enabled: !state.isSubmitting && !_isScriptExecution,
-                          onChanged: (m) => setState(() => _methods = m),
-                        ),
-                      ],
-                    ),
-                  ),
+              _Picker(
+                label: _pickAgent
+                    ? l10n.grantAccessPickAgent
+                    : l10n.grantAccessPickVault,
+                options: _options,
+                loading: _loadingOptions,
+                loadError: _loadError != null,
+                emptyText: _pickAgent
+                    ? l10n.grantAccessNoAgents
+                    : l10n.grantAccessNoVaults,
+                selectedId: _selectedId,
+                enabled: !state.isSubmitting,
+                brightness: brightness,
+                onChanged: (id) => setState(() => _selectedId = id),
+              ),
+              // ^ null when the typed text matches no option.
+              if (widget.mode is! GrantForEntry) ...[
+                const SizedBox(height: AppSpacing.lg),
+                WarningZone(
+                  title: l10n.grantAccessFullTrustTitle,
+                  message: l10n.grantAccessFullTrustBody,
+                ),
+              ],
+              if (_isScriptExecution) ...[
+                const SizedBox(height: AppSpacing.lg),
+                WarningZone(
+                  title: l10n.grantAccessScriptTrustTitle,
+                  message: l10n.grantAccessScriptTrustBody,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                l10n.approvalAccessType,
+                style: TextStyle(
+                  color: AppColors.onSurfaceSubtle(brightness),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              SheetActionButtons(
-                onCancel: () => Navigator.of(context).pop(),
-                onConfirm: _onConfirm,
-                confirmLabel: state.isSubmitting
-                    ? l10n.grantAccessGranting
-                    : l10n.grantAccessConfirm,
-                confirmColor: AppColors.positiveAccent,
-                busy: state.isSubmitting,
+              const SizedBox(height: AppSpacing.innerGap),
+              GrantLimitSelector(
+                value: _limit,
+                enabled: !state.isSubmitting,
+                onChanged: (l) => setState(() => _limit = l),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                l10n.approvalMethodsLegend,
+                style: TextStyle(
+                  color: AppColors.onSurfaceSubtle(brightness),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.innerGap),
+              GrantMethodsSelector(
+                value: _methods,
+                enabled: !state.isSubmitting && !_isScriptExecution,
+                onChanged: (m) => setState(() => _methods = m),
               ),
             ],
+          ),
+          footer: SheetActionButtons(
+            onCancel: () => Navigator.of(context).pop(),
+            onConfirm: _onConfirm,
+            confirmLabel: state.isSubmitting
+                ? l10n.grantAccessGranting
+                : l10n.grantAccessConfirm,
+            confirmColor: AppColors.positiveAccent,
+            busy: state.isSubmitting,
           ),
         );
       },

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/audit_log_entry.dart';
 import '../audit_log_format.dart';
@@ -29,65 +30,17 @@ class AuditLegendSheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
+    return AppSheetFrame(
+      title: l10n.auditLegendTitle,
+      subtitle: Text(l10n.auditLegendSubtitle),
+      body: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenH,
-                AppSpacing.sm,
-                AppSpacing.screenH,
-                AppSpacing.xxxl,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.onSurfaceSubtle(
-                          brightness,
-                        ).withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.headerGap),
-                  Text(
-                    l10n.auditLegendTitle,
-                    style: TextStyle(
-                      color: AppColors.onSurface(brightness),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    l10n.auditLegendSubtitle,
-                    style: TextStyle(
-                      color: AppColors.onSurfaceMuted(brightness),
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-                  for (final group in AuditEventGroup.values) ...[
-                    _GroupRow(group: group, brightness: brightness, l10n: l10n),
-                    const SizedBox(height: AppSpacing.cardGap),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          for (final (i, group) in AuditEventGroup.values.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.cardGap),
+            _GroupRow(group: group, brightness: brightness, l10n: l10n),
+          ],
         ],
       ),
     );

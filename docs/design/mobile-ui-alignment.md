@@ -55,6 +55,13 @@ superseded decisions; never implement an old variant from that history.
 - The bottom shield protrudes above the unchanged navigation height. Canvas
   continues behind it without a horizontal background strip. FAB placement is
   shared with Entries Add; do not tune an individual screen's FAB height.
+- Modal bottom sheets (approved 2026-11-30) use AppSheetFrame: the settings
+  drawer navigation gradient behind the drag handle and header, a separator
+  below it, 16/w700 title with an 8dp gap to the 13dp subtitle, canvas grain
+  only behind the scrolling body, and a pinned footer on the same gradient with
+  a fine top separator. A positive Confirm is transparent like Cancel.
+- Dark input fields are opaque and use the app background (darkBackground), so
+  grain never shows through and fields read as inset on cards and sheets.
 - Reuse AppRecordList/AppRecordRow, ConfirmationSheet, shared fields/buttons and
   zones before adding a presentation widget. Symmetry means common alignment
   axes, baselines and spacing ownership, not arbitrarily equalizing all heights.

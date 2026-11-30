@@ -3,16 +3,14 @@ import 'package:flutter/material.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'app_action_footer.dart';
 import 'approve_action_button.dart';
 
 /// Standard Cancel + Confirm footer for modal bottom sheets.
 ///
-/// Renders a full-width tinted footer band (top hairline + soft fill, like the
-/// web `DialogFooter`) with a Cancel + Confirm row. One place owns the band,
-/// the button height (44) and the 1:2 width ratio so every sheet (approve /
-/// deny / revoke …) looks identical — no more "one taller, one shorter" drift.
-/// The band absorbs the bottom safe-area and keyboard inset itself, so callers
-/// place it flush at the bottom of the sheet (no bottom padding of their own).
+/// Composes the shared [AppActionFooter] band with a Cancel + Confirm row
+/// (44dp, 1:2 widths). Place it in `AppSheetFrame.footer`; the frame owns the
+/// keyboard inset and the footer owns the bottom safe area.
 class SheetActionButtons extends StatelessWidget {
   const SheetActionButtons({
     super.key,
@@ -50,9 +48,6 @@ class SheetActionButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final safeBottom =
-        MediaQuery.viewInsetsOf(context).bottom +
-        MediaQuery.viewPaddingOf(context).bottom;
 
     final actions = Row(
       crossAxisAlignment: equalActions
@@ -102,6 +97,7 @@ class SheetActionButtons extends StatelessWidget {
                     label: confirmLabel,
                     onPressed: onConfirm,
                     isLoading: busy,
+                    transparent: true,
                   )
                 : FilledButton(
                     onPressed: busy ? null : onConfirm,
@@ -138,20 +134,7 @@ class SheetActionButtons extends StatelessWidget {
         ),
       ],
     );
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.cardFooterOverlay(brightness),
-        border: Border(
-          top: BorderSide(color: AppColors.cardBorder(brightness)),
-        ),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        AppSpacing.cardPadding,
-        AppSpacing.screenH,
-        AppSpacing.cardPadding + safeBottom,
-      ),
+    return AppActionFooter(
       child: equalActions ? IntrinsicHeight(child: actions) : actions,
     );
   }

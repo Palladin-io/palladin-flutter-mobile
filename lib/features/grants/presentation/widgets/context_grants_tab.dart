@@ -6,7 +6,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../approval/presentation/widgets/regrant_sheet.dart';
 import '../../../grants/presentation/widgets/revoke_grant_sheet.dart';
@@ -124,44 +124,20 @@ class _ContextGrantsView extends StatelessWidget {
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: AppColors.transparent,
-      builder: (sheetContext) {
-        final brightness = Theme.of(sheetContext).brightness;
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.modalBackground(brightness),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            AppSpacing.sm,
-            AppSpacing.screenH,
-            AppSpacing.xl,
-          ),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SheetDragHandle(),
-                  const SizedBox(height: AppSpacing.headerGap),
-                  OrgGrantCard(
-                    grant: activeGrant,
-                    onRevoke: () {
-                      Navigator.of(sheetContext).pop();
-                      _revoke(context, activeGrant);
-                    },
-                    onRegrant: () {},
-                    onReviewPending: () {},
-                    onShowActiveGrant: () {},
-                    onViewContext: () => _viewContext(context, activeGrant),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (sheetContext) => AppSheetFrame(
+        title: AppLocalizations.of(sheetContext)!.grantDetailTitle,
+        body: OrgGrantCard(
+          grant: activeGrant,
+          onRevoke: () {
+            Navigator.of(sheetContext).pop();
+            _revoke(context, activeGrant);
+          },
+          onRegrant: () {},
+          onReviewPending: () {},
+          onShowActiveGrant: () {},
+          onViewContext: () => _viewContext(context, activeGrant),
+        ),
+      ),
     );
   }
 

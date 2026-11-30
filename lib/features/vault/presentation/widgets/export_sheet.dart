@@ -7,7 +7,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/app_toggle.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -113,7 +113,6 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
 
     return BlocListener<ExportCubit, ExportState>(
       listener: (context, state) {
@@ -127,106 +126,69 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
       child: BlocBuilder<ExportCubit, ExportState>(
         builder: (context, state) {
           final busy = state is ExportInProgress;
-          return Container(
-            decoration: BoxDecoration(
-              color: AppColors.modalBackground(brightness),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
-              ),
+          return AppSheetFrame(
+            title: l10n.exportTitle,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _FormatOption(
+                  label: l10n.exportFormatCsv,
+                  hint: l10n.exportCsvHint,
+                  selected: _format == ExportFormat.csv,
+                  onTap: busy
+                      ? null
+                      : () => setState(() => _format = ExportFormat.csv),
+                ),
+                const SizedBox(height: AppSpacing.cardGap),
+                _FormatOption(
+                  label: l10n.exportFormatJson,
+                  hint: l10n.exportJsonHint,
+                  selected: _format == ExportFormat.json,
+                  onTap: busy
+                      ? null
+                      : () => setState(() => _format = ExportFormat.json),
+                ),
+                const SizedBox(height: AppSpacing.section),
+                _ScopeOption(
+                  label: l10n.exportIncludeArchived,
+                  value: _includeArchived,
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => _includeArchived = value),
+                ),
+                const SizedBox(height: AppSpacing.innerGap),
+                _ScopeOption(
+                  label: l10n.exportIncludeDeleted,
+                  value: _includeDeleted,
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => _includeDeleted = value),
+                ),
+                const SizedBox(height: AppSpacing.innerGap),
+                _ScopeOption(
+                  label: l10n.exportIncludeHistory,
+                  value: _includeHistory,
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => _includeHistory = value),
+                ),
+                const SizedBox(height: AppSpacing.section),
+                WarningZone(
+                  title: l10n.exportWarningTitle,
+                  message:
+                      '${l10n.exportWarningBody}\n\n${l10n.exportDeletionDisclosure}',
+                ),
+              ],
             ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(child: SheetDragHandle()),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenH,
-                      AppSpacing.sm,
-                      AppSpacing.screenH,
-                      AppSpacing.section,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          l10n.exportTitle,
-                          style: TextStyle(
-                            color: AppColors.onSurface(brightness),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        _FormatOption(
-                          label: l10n.exportFormatCsv,
-                          hint: l10n.exportCsvHint,
-                          selected: _format == ExportFormat.csv,
-                          onTap: busy
-                              ? null
-                              : () =>
-                                    setState(() => _format = ExportFormat.csv),
-                        ),
-                        const SizedBox(height: AppSpacing.cardGap),
-                        _FormatOption(
-                          label: l10n.exportFormatJson,
-                          hint: l10n.exportJsonHint,
-                          selected: _format == ExportFormat.json,
-                          onTap: busy
-                              ? null
-                              : () =>
-                                    setState(() => _format = ExportFormat.json),
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        _ScopeOption(
-                          label: l10n.exportIncludeArchived,
-                          value: _includeArchived,
-                          onChanged: busy
-                              ? null
-                              : (value) =>
-                                    setState(() => _includeArchived = value),
-                        ),
-                        const SizedBox(height: AppSpacing.innerGap),
-                        _ScopeOption(
-                          label: l10n.exportIncludeDeleted,
-                          value: _includeDeleted,
-                          onChanged: busy
-                              ? null
-                              : (value) =>
-                                    setState(() => _includeDeleted = value),
-                        ),
-                        const SizedBox(height: AppSpacing.innerGap),
-                        _ScopeOption(
-                          label: l10n.exportIncludeHistory,
-                          value: _includeHistory,
-                          onChanged: busy
-                              ? null
-                              : (value) =>
-                                    setState(() => _includeHistory = value),
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                        WarningZone(
-                          title: l10n.exportWarningTitle,
-                          message:
-                              '${l10n.exportWarningBody}\n\n${l10n.exportDeletionDisclosure}',
-                        ),
-                      ],
-                    ),
-                  ),
-                  SheetActionButtons(
-                    onCancel: () {
-                      context.read<ExportCubit>().cancel();
-                      Navigator.of(context).pop(false);
-                    },
-                    onConfirm: busy ? null : _confirm,
-                    confirmLabel: l10n.exportConfirm,
-                    confirmColor: AppColors.brandRed,
-                    busy: busy,
-                  ),
-                ],
-              ),
+            footer: SheetActionButtons(
+              onCancel: () {
+                context.read<ExportCubit>().cancel();
+                Navigator.of(context).pop(false);
+              },
+              onConfirm: busy ? null : _confirm,
+              confirmLabel: l10n.exportConfirm,
+              confirmColor: AppColors.brandRed,
+              busy: busy,
             ),
           );
         },

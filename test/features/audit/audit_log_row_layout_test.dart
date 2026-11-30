@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile_palladin/core/widgets/sheet_surface.dart';
+import 'package:mobile_palladin/core/widgets/app_sheet_frame.dart';
 import 'package:mobile_palladin/core/widgets/status_badge.dart';
 import 'package:mobile_palladin/features/audit/domain/entities/audit_log_entry.dart';
 import 'package:mobile_palladin/features/audit/presentation/widgets/audit_log_row.dart';
@@ -135,7 +135,7 @@ void main() {
     await tester.tap(sentence);
     await tester.pumpAndSettle();
     final full = find.descendant(
-      of: find.byType(SheetSurface),
+      of: find.byType(AppSheetFrame),
       matching: find.textContaining(
         'GitHub approved for Claude Code',
         findRichText: true,
@@ -162,7 +162,7 @@ void main() {
           find
               .ancestor(
                 of: find.descendant(
-                  of: find.byType(SheetSurface),
+                  of: find.byType(AppSheetFrame),
                   matching: find.text(label),
                 ),
                 matching: find.byType(EntryFieldRow),

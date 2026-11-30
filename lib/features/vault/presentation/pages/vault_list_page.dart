@@ -12,8 +12,10 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/permissions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/app_menu_sheet.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
@@ -477,123 +479,75 @@ class _PremiumGateSheet extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final premium = AppColors.premium(brightness);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+    return AppSheetFrame(
+      title: l10n.premiumGateTitle,
+      subtitle: Text(l10n.premiumGateSubtitle),
+      headerTrailing: Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.md),
+        child: Icon(Icons.workspace_premium, color: premium, size: 28),
       ),
-      child: Padding(
-        // Use the device's physical bottom inset (not Scaffold-adjusted)
-        // so the sheet hugs the home indicator instead of floating above
-        // the shell-reserved bottom-nav space.
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            AppSpacing.md,
-            AppSpacing.screenH,
-            AppSpacing.xl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.onSurfaceSubtle(
-                      brightness,
-                    ).withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+      body: const SizedBox.shrink(),
+      bodyPadding: EdgeInsets.zero,
+      footer: AppActionFooter(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Amber outline CTA — mirrors the web panel's premium
+            // button (transparent fill with low-alpha tint, amber
+            // border and label) instead of the previous solid amber
+            // ElevatedButton, so the upgrade affordance reads as a
+            // distinct premium accent rather than a stock primary.
+            OutlinedButton.icon(
+              onPressed: () => _onUpgradeTapped(context),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: premium,
+                backgroundColor: premium.withValues(alpha: 0.08),
+                side: BorderSide(
+                  color: premium.withValues(alpha: 0.6),
+                  width: 1.5,
+                ),
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.cardPadding,
+                  horizontal: AppSpacing.lg,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xxl),
-              Center(
-                child: Icon(Icons.workspace_premium, color: premium, size: 32),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                l10n.premiumGateTitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.onSurface(brightness),
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  height: 1.3,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.innerGap),
-              Text(
-                l10n.premiumGateSubtitle,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.onSurfaceSubtle(brightness),
-                  fontSize: 13,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              // Amber outline CTA — mirrors the web panel's premium
-              // button (transparent fill with low-alpha tint, amber
-              // border and label) instead of the previous solid amber
-              // ElevatedButton, so the upgrade affordance reads as a
-              // distinct premium accent rather than a stock primary.
-              OutlinedButton.icon(
-                onPressed: () => _onUpgradeTapped(context),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: premium,
-                  backgroundColor: premium.withValues(alpha: 0.08),
-                  side: BorderSide(
-                    color: premium.withValues(alpha: 0.6),
-                    width: 1.5,
-                  ),
-                  minimumSize: const Size(double.infinity, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.cardPadding,
-                    horizontal: AppSpacing.lg,
-                  ),
-                ),
-                icon: const Icon(Icons.workspace_premium, size: 15),
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.premiumGateCta,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
+              icon: const Icon(Icons.workspace_premium, size: 15),
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.premiumGateCta,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(width: AppSpacing.chipGap),
-                    const Icon(Icons.arrow_forward, size: 14),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.innerGap),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.onSurfaceSubtle(brightness),
-                  minimumSize: const Size(double.infinity, 44),
-                ),
-                child: Text(
-                  l10n.premiumGateDismiss,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
                   ),
+                  const SizedBox(width: AppSpacing.chipGap),
+                  const Icon(Icons.arrow_forward, size: 14),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.innerGap),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.onSurfaceSubtle(brightness),
+                minimumSize: const Size(double.infinity, 44),
+              ),
+              child: Text(
+                l10n.premiumGateDismiss,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

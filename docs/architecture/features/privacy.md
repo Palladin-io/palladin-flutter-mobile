@@ -117,7 +117,7 @@ suspends local capture, then returns to the current application screen.
 ## Dialog-only startup and settings (owner decision, 2026-09-13)
 
 Both entry points call showPrivacyConsentSheet: one native root bottom sheet,
-SheetSurface header, scrollable ConsentChoices and pinned primary/secondary footer.
+AppSheetFrame header, scrollable ConsentChoices and pinned primary/secondary footer.
 There is no inline consent panel. The drawer closes itself and opens the sheet
 without pushing a page, preserving the current route, edited fields and Back stack.
 Direct privacy links open once over Security and replace the route with Security
@@ -247,11 +247,12 @@ while Back emits the newly visible template. Runtime tests inspect encoded captu
 payloads through an in-memory adapter, with and without a shell navigator.
 The optional runtime analytics dependency defaults to the production singleton.
 
-`SheetSurface` requires a bounded host height and expands its body below the
-header. `ConsentChoices` fills that body and assigns all space above its footer
-to the scroll viewport. Expanding details changes only scroll content, never the
-footer position. `SheetActionButtons` still owns the keyboard and bottom safe-area
-insets exactly once. Essential's informational label can wrap in the category row
+The host gives `AppSheetFrame` (`scrollable: false`) a bounded height and the
+frame expands its body below the header. `ConsentChoices` fills that body and
+assigns all space above its footer to the scroll viewport. Expanding details
+changes only scroll content, never the footer position. The frame lifts the
+sheet above the keyboard and `SheetActionButtons` owns the bottom safe area, each
+exactly once. Essential's informational label can wrap in the category row
 at large text scales. Equal footer actions retain their 44px minimum and share
 the natural height of the longest scaled label, preventing glyph clipping.
 Borderless notice tiles and the two equal actions remain.

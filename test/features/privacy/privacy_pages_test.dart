@@ -10,7 +10,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/analytics/analytics_service.dart';
 import 'package:mobile_palladin/core/widgets/app_toggle.dart';
-import 'package:mobile_palladin/core/widgets/sheet_surface.dart';
+import 'package:mobile_palladin/core/widgets/app_sheet_frame.dart';
 import 'package:mobile_palladin/core/widgets/sheet_action_buttons.dart';
 import 'package:mobile_palladin/core/theme/app_colors.dart';
 import 'package:mobile_palladin/core/theme/app_spacing.dart';
@@ -213,18 +213,21 @@ void main() {
               ),
             );
             await tester.pumpAndSettle();
-            final sheet = find.byType(SheetSurface);
+            final sheet = find.byType(AppSheetFrame);
             final footer = find.byType(SheetActionButtons);
             final scroll = find.descendant(
               of: sheet,
               matching: find.byType(SingleChildScrollView),
             );
-            Rect assertLayout() {
+            Rect assertLayout({double keyboard = 0}) {
               final sheetRect = tester.getRect(sheet);
               final footerRect = tester.getRect(footer);
               final scrollRect = tester.getRect(scroll);
               expect(sheetRect.bottom, closeTo(viewport.height, .01));
-              expect(footerRect.bottom, closeTo(sheetRect.bottom, .01));
+              expect(
+                footerRect.bottom,
+                closeTo(sheetRect.bottom - keyboard, .01),
+              );
               expect(footerRect.left, sheetRect.left);
               expect(footerRect.right, sheetRect.right);
               expect(scrollRect.bottom, closeTo(footerRect.top, .01));
@@ -322,7 +325,7 @@ void main() {
             // The shared footer owns the keyboard/safe-area inset once.
             tester.view.viewInsets = const FakeViewPadding(bottom: 180);
             await tester.pumpAndSettle();
-            assertLayout();
+            assertLayout(keyboard: 180);
             final acceptRect = tester.getRect(
               find.widgetWithText(FilledButton, 'Akceptuj wszystkie'),
             );
@@ -469,7 +472,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.byType(SheetSurface), findsOneWidget);
+          expect(find.byType(AppSheetFrame), findsOneWidget);
           expect(
             find.descendant(
               of: find.byType(PrivacySettingsPage),
@@ -994,7 +997,7 @@ void main() {
           }
           await tester.pumpAndSettle();
           final l10n = AppLocalizations.of(
-            tester.element(find.byType(SheetSurface)),
+            tester.element(find.byType(AppSheetFrame)),
           )!;
           for (var poll = 0; poll < 2; poll++) {
             expect(find.byType(BottomSheet), findsOneWidget);

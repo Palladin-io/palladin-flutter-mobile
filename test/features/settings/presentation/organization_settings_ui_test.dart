@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/permissions.dart';
+import 'package:mobile_palladin/core/widgets/app_sheet_frame.dart';
 import 'package:mobile_palladin/core/widgets/sheet_action_buttons.dart';
 import 'package:mobile_palladin/core/widgets/sheet_drag_handle.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
@@ -120,7 +121,8 @@ void main() {
     expect(bottomNavChanges, [true]);
     expect(rootObserver.routes.whereType<PopupRoute<dynamic>>(), hasLength(1));
     expect(nestedObserver.routes.whereType<PopupRoute<dynamic>>(), isEmpty);
-    expect(find.byType(SheetDragHandle), findsNothing);
+    expect(find.byType(AppSheetFrame), findsOneWidget);
+    expect(find.byType(SheetDragHandle), findsOneWidget);
     expect(find.byType(SheetActionButtons), findsOneWidget);
     expect(find.text('1 of 2 seats used'), findsOneWidget);
     expect(find.text('1 available'), findsOneWidget);

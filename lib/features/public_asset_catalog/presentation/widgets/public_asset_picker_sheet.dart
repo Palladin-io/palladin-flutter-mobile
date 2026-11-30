@@ -6,7 +6,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_search_field.dart';
-import '../../../../core/widgets/sheet_drag_handle.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/public_asset.dart';
 import '../../domain/services/website_icon_service.dart';
@@ -74,67 +74,49 @@ class _PublicAssetPickerSheetState extends State<PublicAssetPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-    return Container(
+    return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.72,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        AppSpacing.fieldGap,
-        AppSpacing.screenH,
-        AppSpacing.screenBottom,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.modalBackground(brightness),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        children: [
-          const SheetDragHandle(),
-          const SizedBox(height: AppSpacing.headerGap),
-          Text(
-            l10n.publicAssetSearchTitle,
-            style: TextStyle(
-              color: AppColors.onSurface(brightness),
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+      child: AppSheetFrame(
+        title: l10n.publicAssetSearchTitle,
+        scrollable: false,
+        body: Column(
+          children: [
+            AppSearchField(
+              controller: _controller,
+              hint: l10n.publicAssetSearchHint,
+              onChanged: _search,
             ),
-          ),
-          const SizedBox(height: AppSpacing.fieldGap),
-          AppSearchField(
-            controller: _controller,
-            hint: l10n.publicAssetSearchHint,
-            onChanged: _search,
-          ),
-          const SizedBox(height: AppSpacing.fieldGap),
-          if (_loading)
-            const Center(child: CircularProgressIndicator())
-          else
-            Expanded(
-              child: ListView.separated(
-                itemCount: _results.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(height: AppSpacing.cardGap),
-                itemBuilder: (context, index) {
-                  final asset = _results[index];
-                  return ListTile(
-                    key: ValueKey('public-asset-${asset.id}'),
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        asset.deliveryUrl.toString(),
-                        width: 36,
-                        height: 36,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Icon(Icons.language),
+            const SizedBox(height: AppSpacing.fieldGap),
+            if (_loading)
+              const Center(child: CircularProgressIndicator())
+            else
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _results.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.cardGap),
+                  itemBuilder: (context, index) {
+                    final asset = _results[index];
+                    return ListTile(
+                      key: ValueKey('public-asset-${asset.id}'),
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          asset.deliveryUrl.toString(),
+                          width: 36,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(Icons.language),
+                        ),
                       ),
-                    ),
-                    title: Text(asset.name),
-                    onTap: () => Navigator.of(context).pop(asset.reference),
-                  );
-                },
+                      title: Text(asset.name),
+                      onTap: () => Navigator.of(context).pop(asset.reference),
+                    );
+                  },
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

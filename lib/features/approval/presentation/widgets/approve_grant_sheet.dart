@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -177,112 +178,74 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
       },
       builder: (context, state) {
         final review = state.review;
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.modalBackground(brightness),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        return AppSheetFrame(
+          title: l10n.approvalApproveTitle,
+          subtitle: _Subtitle(
+            grant: grant,
+            entryLabel: review?.entryLabel,
+            agentName: review?.agentName,
           ),
-          child: Column(
+          body: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.sm,
-                  AppSpacing.screenH,
-                  AppSpacing.xl,
+              if (state.status == GrantApprovalStatus.reviewing) ...[
+                const Center(child: CircularProgressIndicator()),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              if (review != null) ...[
+                Text(
+                  l10n.approvalSummaryReason,
+                  style: TextStyle(
+                    color: AppColors.onSurfaceSubtle(brightness),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.cardBorder(brightness),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.headerGap),
-                    Text(
-                      l10n.approvalApproveTitle,
-                      style: TextStyle(
-                        color: AppColors.onSurface(brightness),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.innerGap),
-                    _Subtitle(
-                      grant: grant,
-                      entryLabel: review?.entryLabel,
-                      agentName: review?.agentName,
-                    ),
-                    if (state.status == GrantApprovalStatus.reviewing) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      const Center(child: CircularProgressIndicator()),
-                    ],
-                    if (review != null) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        l10n.approvalSummaryReason,
-                        style: TextStyle(
-                          color: AppColors.onSurfaceSubtle(brightness),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.innerGap),
-                      Text(review.reason),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      l10n.approvalAccessType,
-                      style: TextStyle(
-                        color: AppColors.onSurfaceSubtle(brightness),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.innerGap),
-                    GrantLimitSelector(
-                      value: _limit,
-                      enabled: !state.isSubmitting,
-                      onChanged: (l) => setState(() => _limit = l),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      l10n.approvalMethodsLegend,
-                      style: TextStyle(
-                        color: AppColors.onSurfaceSubtle(brightness),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.innerGap),
-                    GrantMethodsSelector(
-                      value: _methods,
-                      requested: grant.requestedMethods,
-                      enabled: !state.isSubmitting,
-                      onChanged: (m) => setState(() => _methods = m),
-                    ),
-                  ],
+                const SizedBox(height: AppSpacing.innerGap),
+                Text(review.reason),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              Text(
+                l10n.approvalAccessType,
+                style: TextStyle(
+                  color: AppColors.onSurfaceSubtle(brightness),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              SheetActionButtons(
-                onCancel: () => Navigator.of(context).pop(),
-                onConfirm: review == null ? null : _onApprove,
-                confirmLabel: state.isSubmitting
-                    ? l10n.approvalApproving
-                    : l10n.approvalApprove,
-                confirmColor: AppColors.positiveAccent,
-                busy: state.isSubmitting,
+              const SizedBox(height: AppSpacing.innerGap),
+              GrantLimitSelector(
+                value: _limit,
+                enabled: !state.isSubmitting,
+                onChanged: (l) => setState(() => _limit = l),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                l10n.approvalMethodsLegend,
+                style: TextStyle(
+                  color: AppColors.onSurfaceSubtle(brightness),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.innerGap),
+              GrantMethodsSelector(
+                value: _methods,
+                requested: grant.requestedMethods,
+                enabled: !state.isSubmitting,
+                onChanged: (m) => setState(() => _methods = m),
               ),
             ],
+          ),
+          footer: SheetActionButtons(
+            onCancel: () => Navigator.of(context).pop(),
+            onConfirm: review == null ? null : _onApprove,
+            confirmLabel: state.isSubmitting
+                ? l10n.approvalApproving
+                : l10n.approvalApprove,
+            confirmColor: AppColors.positiveAccent,
+            busy: state.isSubmitting,
           ),
         );
       },

@@ -10,6 +10,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../../core/widgets/app_action_footer.dart';
+import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../data/services/vault_settings_service.dart';
 import '../../domain/entities/vault_entity.dart';
@@ -163,8 +165,6 @@ class _CreateVaultSheetViewState extends State<_CreateVaultSheetView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-    final viewInsets = MediaQuery.of(context).viewInsets;
 
     return BlocBuilder<CreateVaultCubit, CreateVaultState>(
       builder: (context, state) {
@@ -172,81 +172,44 @@ class _CreateVaultSheetViewState extends State<_CreateVaultSheetView> {
         final isBusy = isLoading || _pickingIcon;
         final canSubmit = !isBusy && _formData.name.trim().isNotEmpty;
 
-        return Padding(
-          padding: EdgeInsets.only(bottom: viewInsets.bottom),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.modalBackground(brightness),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
+        return AppSheetFrame(
+          title: l10n.vaultNewVault,
+          showClose: true,
+          onClose: isBusy ? null : () => Navigator.of(context).pop(),
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              VaultForm(
+                initial: _initialFormData,
+                onChanged: (data) => setState(() => _formData = data),
+                onPickCustomIcon: isBusy ? () async => null : _pickIcon,
               ),
-            ),
-            child: Padding(
-              // Use the device's physical bottom inset so the sheet hugs
-              // the home indicator instead of floating above the
-              // shell-reserved bottom-nav space.
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewPaddingOf(context).bottom,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.md,
-                  AppSpacing.screenH,
-                  AppSpacing.xl,
+              if (_pickingIcon)
+                const Padding(
+                  padding: EdgeInsets.only(top: AppSpacing.innerGap),
+                  child: LinearProgressIndicator(
+                    color: AppColors.brandRed,
+                    backgroundColor: AppColors.hairline,
+                  ),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _SheetHandle(),
-                    const SizedBox(height: AppSpacing.xxl),
-                    _SheetHeader(
-                      title: l10n.vaultNewVault,
-                      onClose: isBusy
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                    ),
-                    const SizedBox(height: AppSpacing.headerGap),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: VaultForm(
-                          initial: _initialFormData,
-                          onChanged: (data) => setState(() => _formData = data),
-                          onPickCustomIcon: isBusy
-                              ? () async => null
-                              : _pickIcon,
-                        ),
-                      ),
-                    ),
-                    if (_pickingIcon)
-                      const Padding(
-                        padding: EdgeInsets.only(top: AppSpacing.innerGap),
-                        child: LinearProgressIndicator(
-                          color: AppColors.brandRed,
-                          backgroundColor: AppColors.hairline,
-                        ),
-                      ),
-                    if (state is CreateVaultError) ...[
-                      const SizedBox(height: AppSpacing.fieldGap),
-                      Text(
-                        _errorMessage(context, state.kind),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.brandRed,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.section),
-                    PrimaryButton(
-                      label: isLoading
-                          ? l10n.vaultCreating
-                          : l10n.vaultNewVault,
-                      isLoading: isLoading,
-                      onPressed: canSubmit ? _handleSubmit : null,
-                    ),
-                  ],
+              if (state is CreateVaultError) ...[
+                const SizedBox(height: AppSpacing.fieldGap),
+                Text(
+                  _errorMessage(context, state.kind),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.brandRed,
+                  ),
                 ),
-              ),
+              ],
+            ],
+          ),
+          footer: AppActionFooter(
+            child: PrimaryButton(
+              label: isLoading ? l10n.vaultCreating : l10n.vaultNewVault,
+              isLoading: isLoading,
+              onPressed: canSubmit ? _handleSubmit : null,
             ),
           ),
         );
@@ -266,51 +229,5 @@ class _CreateVaultSheetViewState extends State<_CreateVaultSheetView> {
       VaultErrorKind.corrupt => l10n.vaultMetadataCorrupt,
       VaultErrorKind.unknown => l10n.vaultErrorUnknown,
     };
-  }
-}
-
-class _SheetHandle extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Container(
-      width: 36,
-      height: 4,
-      decoration: BoxDecoration(
-        color: AppColors.onSurfaceSubtle(brightness).withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(2),
-      ),
-    );
-  }
-}
-
-class _SheetHeader extends StatelessWidget {
-  const _SheetHeader({required this.title, required this.onClose});
-
-  final String title;
-  final VoidCallback? onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              color: AppColors.onSurface(brightness),
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        IconButton(
-          icon: Icon(Icons.close, color: AppColors.onSurfaceMuted(brightness)),
-          onPressed: onClose,
-          tooltip: MaterialLocalizations.of(context).closeButtonLabel,
-        ),
-      ],
-    );
   }
 }

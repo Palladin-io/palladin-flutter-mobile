@@ -398,9 +398,9 @@ abstract final class AppColors {
   static Color onSurfaceSubtle(Brightness b) =>
       b == Brightness.dark ? textTertiary : textTertiaryMobile;
 
-  /// Translucent neutral input in dark; opaque white in light.
+  /// Opaque in both themes so canvas grain never shows through a field.
   static Color inputFill(Brightness b) =>
-      b == Brightness.dark ? const Color(0x0AE8EAED) : onBrandRed;
+      b == Brightness.dark ? darkBackground : onBrandRed;
 
   /// Input border — `rgba(232, 234, 237,0.08)` in dark,
   /// `rgba(12, 14, 18,0.08)` in light.

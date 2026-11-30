@@ -104,7 +104,7 @@ class _AutoFillSavePageState extends State<AutoFillSavePage>
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
-      backgroundColor: AppColors.modalBackground(Theme.of(context).brightness),
+      backgroundColor: AppColors.transparent,
       builder: (sheetContext) => BlocProvider.value(
         value: vaults,
         child: ChooseEntryVaultSheet(
