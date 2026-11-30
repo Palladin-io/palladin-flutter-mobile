@@ -5720,18 +5720,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceTransferAddDeviceHint =>
-      'The new device shows a QR code after you sign in there with your password.';
+      'Scan the QR code shown by a browser or a new phone.';
 
   @override
   String get deviceTransferScanInstruction =>
-      'Point your camera at the QR code the new phone or browser shows after you sign in there.';
+      'Point your camera at the QR code on the browser or new phone.';
 
   @override
   String get deviceTransferCompareTitle => 'Compare codes';
 
   @override
   String get deviceTransferCompareBody =>
-      'Approve only if the new device shows exactly this code. This keeps someone else from receiving your Secret Key.';
+      'Approve only if the other device shows this code.';
 
   @override
   String get deviceTransferCodeOnThisPhone => 'Code on this phone';
@@ -5767,8 +5767,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceTransferExpiredTitle => 'Code expired';
 
   @override
-  String get deviceTransferExpiredBody =>
-      'Codes work for 5 minutes and only once. Ask the new device to show a new code.';
+  String get deviceTransferExpiredBody => 'Code expired.';
 
   @override
   String get deviceTransferScanAgain => 'Scan again';

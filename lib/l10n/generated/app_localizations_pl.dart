@@ -5776,18 +5776,18 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deviceTransferAddDeviceHint =>
-      'Nowe urządzenie pokaże kod QR po zalogowaniu się na nim hasłem.';
+      'Zeskanuj kod QR z przeglądarki albo nowego telefonu.';
 
   @override
   String get deviceTransferScanInstruction =>
-      'Skieruj aparat na kod QR, który nowy telefon lub przeglądarka pokazuje po zalogowaniu.';
+      'Skieruj aparat na kod QR w przeglądarce albo na nowym telefonie.';
 
   @override
   String get deviceTransferCompareTitle => 'Porównaj kody';
 
   @override
   String get deviceTransferCompareBody =>
-      'Zatwierdź tylko wtedy, gdy nowe urządzenie pokazuje dokładnie ten kod. Dzięki temu nikt inny nie otrzyma Twojego Secret Key.';
+      'Zatwierdź tylko, jeśli drugie urządzenie pokazuje ten kod.';
 
   @override
   String get deviceTransferCodeOnThisPhone => 'Kod na tym telefonie';
@@ -5823,8 +5823,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deviceTransferExpiredTitle => 'Kod wygasł';
 
   @override
-  String get deviceTransferExpiredBody =>
-      'Kody działają przez 5 minut i tylko raz. Poproś nowe urządzenie o nowy kod.';
+  String get deviceTransferExpiredBody => 'Kod wygasł.';
 
   @override
   String get deviceTransferScanAgain => 'Skanuj ponownie';

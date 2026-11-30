@@ -10004,13 +10004,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceTransferAddDeviceHint.
   ///
   /// In en, this message translates to:
-  /// **'The new device shows a QR code after you sign in there with your password.'**
+  /// **'Scan the QR code shown by a browser or a new phone.'**
   String get deviceTransferAddDeviceHint;
 
   /// No description provided for @deviceTransferScanInstruction.
   ///
   /// In en, this message translates to:
-  /// **'Point your camera at the QR code the new phone or browser shows after you sign in there.'**
+  /// **'Point your camera at the QR code on the browser or new phone.'**
   String get deviceTransferScanInstruction;
 
   /// No description provided for @deviceTransferCompareTitle.
@@ -10022,7 +10022,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceTransferCompareBody.
   ///
   /// In en, this message translates to:
-  /// **'Approve only if the new device shows exactly this code. This keeps someone else from receiving your Secret Key.'**
+  /// **'Approve only if the other device shows this code.'**
   String get deviceTransferCompareBody;
 
   /// No description provided for @deviceTransferCodeOnThisPhone.
@@ -10088,7 +10088,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceTransferExpiredBody.
   ///
   /// In en, this message translates to:
-  /// **'Codes work for 5 minutes and only once. Ask the new device to show a new code.'**
+  /// **'Code expired.'**
   String get deviceTransferExpiredBody;
 
   /// No description provided for @deviceTransferScanAgain.
