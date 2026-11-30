@@ -33,8 +33,8 @@ class AppSheetFrame extends StatelessWidget {
   final Widget? subtitle;
   final Widget body;
 
-  /// Pinned below the body; it owns the bottom safe area. Without a footer
-  /// the body pads the safe area itself.
+  /// Pinned below the body; it owns the bottom safe area. Without a footer a
+  /// scrolling body is padded by the safe area.
   final Widget? footer;
 
   /// Shows a close icon in the header; a null [onClose] disables it (busy).
@@ -45,15 +45,20 @@ class AppSheetFrame extends StatelessWidget {
   final Widget? headerTrailing;
   final EdgeInsets bodyPadding;
 
-  /// False when [body] manages its own scrolling (e.g. a list or grid).
+  /// False when [body] manages its own scrolling (e.g. a list or grid) and
+  /// bottom safe area.
   final bool scrollable;
 
   static const double _pinnedHeaderMinHeight = 360;
+  static const _viewportKey = ValueKey('app-sheet-viewport');
+  static const _bodyKey = ValueKey('app-sheet-body');
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final bottomInset = footer == null
+    // A pinned footer owns the bottom safe area; a non-scrolling body owns its
+    // whole viewport, including any footer or list padding it builds itself.
+    final bottomInset = footer == null && scrollable
         ? MediaQuery.viewPaddingOf(context).bottom
         : 0.0;
     final paddedBody = Padding(
@@ -94,6 +99,7 @@ class AppSheetFrame extends StatelessWidget {
         children: [
           if (!compact) ...header,
           Flexible(
+            key: _viewportKey,
             // Header and footer surfaces are opaque, so grain is painted only
             // behind the body; its own repaint boundary survives scrolling.
             child: Stack(
@@ -104,13 +110,16 @@ class AppSheetFrame extends StatelessWidget {
                   ),
                 ),
                 scrollable
+                    // A stable Column with a keyed body keeps form drafts and
+                    // focus when the header moves in or out of the scroll view.
                     ? SingleChildScrollView(
-                        child: compact
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [...header, paddedBody],
-                              )
-                            : paddedBody,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (compact) ...header,
+                            KeyedSubtree(key: _bodyKey, child: paddedBody),
+                          ],
+                        ),
                       )
                     : paddedBody,
               ],

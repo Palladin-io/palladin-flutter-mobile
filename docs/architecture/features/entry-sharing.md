@@ -927,7 +927,7 @@ transport tests do not prove physical-device behavior or actual HTTP delivery.
 
 Active links with a known protection mode offer `EntryShareProtectionSheet`.
 The sheet reuses shared dropdown, masked onboarding inputs, animated feedback,
-`SheetSurface` and a pinned neutral-outline action footer. A new password/PIN
+`AppSheetFrame` and a pinned neutral-outline action footer. A new password/PIN
 needs an exact matching confirmation; the old secret is never fetched. Sender
 input checks reuse creation feedback, not backend-owned response validation.
 Removing protection sends `none` with an explicit null secret.
