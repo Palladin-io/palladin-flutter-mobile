@@ -6155,4 +6155,32 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get deviceTransferErrorVerificationUnavailable =>
       'Nie udało się potwierdzić tożsamości biometrią ani kodem urządzenia. Nic nie zostało wysłane.';
+
+  @override
+  String get agentKeyProtectionLabel => 'Ochrona klucza';
+
+  @override
+  String get agentKeyProtectionHardened => 'Wzmocniona';
+
+  @override
+  String get agentKeyProtectionConvenience => 'Podstawowa';
+
+  @override
+  String get agentKeyProtectionHardenedHint =>
+      'System, na którym działa Agent, ma bezpieczny magazyn kluczy, np. pęk kluczy macOS albo osobne konto systemowe na Linuksie, więc inne programy nie mogą odczytać klucza Agenta. Poziom zależy od możliwości tego systemu.';
+
+  @override
+  String get agentKeyProtectionConvenienceHint =>
+      'System, na którym działa Agent, np. sandbox hostowanego AI, nie ma bezpiecznego magazynu kluczy, więc klucz Agenta mogą odczytać inne programy w tym środowisku. Poziom zależy od możliwości tego systemu.';
+
+  @override
+  String get infoZoneTitle => 'Informacja';
+
+  @override
+  String get agentKeyProtectionInfoHardenedBody =>
+      'klucz Agenta chroni system operacyjny, więc inne programy na tym komputerze nie mogą go odczytać.';
+
+  @override
+  String get agentKeyProtectionInfoConvenienceBody =>
+      'klucz jest zapisany tam, gdzie działa Agent, np. w sandboksie hostowanego AI, więc mogą go odczytać inne programy w tym środowisku. Weź to pod uwagę, decydując, do jakich danych dasz temu Agentowi dostęp.';
 }

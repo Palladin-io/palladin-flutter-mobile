@@ -1,3 +1,4 @@
+import '../../../agents/domain/entities/agent_key_protection.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -256,6 +257,9 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
       context,
       initialName: item.metadata['agentName'] as String?,
       initialType: item.metadata['agentType'] as String?,
+      keyProtection: AgentKeyProtection.fromWire(
+        item.metadata['agentKeyProtection'],
+      ),
     );
     if (result == null) return;
     await agents.approveAgent(

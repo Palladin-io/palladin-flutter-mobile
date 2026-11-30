@@ -1,4 +1,5 @@
 // Offline, synthetic data boundaries for the production mobile UI preview.
+import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
 import 'dart:typed_data';
 import 'asset_adapters.dart';
 import 'vault_adapters.dart';
@@ -88,6 +89,7 @@ class ActivityPreviewStore
       lastAccessAt: DateTime.now().subtract(const Duration(minutes: 8)),
       lastHostname: 'studio-mac',
       lastIp: '192.0.2.14',
+      keyProtection: AgentKeyProtection.hardened,
     ),
     Agent(
       agentId: 'agent-codex',
@@ -102,6 +104,7 @@ class ActivityPreviewStore
       publicKey: 'synthetic-public-key-codex',
       createdAt: DateTime.now().subtract(const Duration(days: 6)),
       lastHostname: 'workstation',
+      keyProtection: AgentKeyProtection.convenience,
     ),
     Agent(
       agentId: 'agent-designer',
@@ -162,6 +165,9 @@ class ActivityPreviewStore
           createdAt: DateTime.now().subtract(Duration(minutes: 5 + i * 8)),
           requestedMethods: const [GrantMethod.inject],
           recipientAgentKeyVersion: 1,
+          agentKeyProtection: i == 0
+              ? AgentKeyProtection.hardened
+              : AgentKeyProtection.convenience,
         ),
       );
       _addGrant(
@@ -620,6 +626,7 @@ class ActivityPreviewStore
         metadata: {
           'agentId': agentId,
           'agentName': _agentName(agentId),
+          if (agentId == 'agent-reviewer') 'agentKeyProtection': 'convenience',
           'vaultId': entryId == 'entry-google'
               ? 'vault-personal'
               : 'vault-work',
@@ -730,6 +737,7 @@ class ActivityPreviewStore
       lastAccessAt: a.lastAccessAt,
       lastHostname: a.lastHostname,
       lastIp: a.lastIp,
+      keyProtection: a.keyProtection,
     );
   }
 

@@ -62,6 +62,8 @@ reference packages are a separate V1 contract: their byte projection derives a
 code and excludes the source. Renewable Script references require an explicit
 future package-producer migration, not a global helper version replacement.
 
+- The approval sheet shows the requesting Agent's `agentKeyProtection` as a labelled section with the same tap-to-explain hint. It is informational; the owner decides what to grant.
+
 ## Recipient key suites
 
 Every key sealed to an Agent (Grant DEK, FULL Vault key, Script package DEK,
