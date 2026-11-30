@@ -368,6 +368,18 @@ References: [Android provider activation](https://developer.android.com/identity
    encryption and retention. They are not removed by retirement of the bulk fill
    catalog. Their platform protection and consent contracts remain separate.
 
+### Secret Key accounts (CVT-690)
+
+- Android password authorization (`AutoFillPasswordVerifier`) runs in the app
+  process and derives security version 2 with this device's `AccountSecretStore`
+  copy, like the regular unlock. Without that copy it fails closed
+  (`AccountSecretRequiredException`) and never authorizes the request.
+- The iOS Credential Provider password path cannot read the Runner's Secret Key:
+  the item lives in the Runner's default Keychain group, which the extension must
+  not share. Password authorization for security-version-2 accounts therefore
+  fails closed in the provider; protected biometric unlock is unaffected. Any
+  change needs an owner decision on a dedicated Secret Key access group.
+
 ## Generated-password lifecycle
 
 1. On unlock, the app activates a generation session bound to the authenticated
