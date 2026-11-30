@@ -36,6 +36,36 @@ from the backend and builds the offer with `PairingOffer.verify`:
 The phone does not show a sender code itself; the web panel provides that
 mode.
 
+## Approve a browser sign-in (QR sign-in)
+
+`QrSignInApprovalCubit` + `QrSignInApprovePage` (`/settings/qr-sign-in`,
+palladin-protocol `qr-sign-in/v1`). The Devices scanner routes a
+`palladin-qr-sign-in:v1:` code here with the raw payload as route `extra`;
+`palladin-pair:v2` codes keep the device-transfer flow. Crypto lives in
+`QrSignInQr`, `QrSignInOffer` and `QrSignInCrypto`
+(`lib/core/crypto/identity/qr_sign_in.dart`), reusing X-Wing, HKDF,
+single-use XChaCha20-Poly1305 and the device-pairing SAS function.
+
+- `QrSignInRemoteDatasource` reads `GET api/account/qr-sign-ins/{signInId}`
+  (the first read binds this account), approves with `POST …/approve` and
+  rejects with `DELETE`. A 403 maps to `stepUpRequired` (sign in again on the
+  phone); a 401 goes through the shared refresh-and-retry interceptor once.
+- The served `accountId` must equal this phone's account, the served
+  challenge must equal the scanned one and SHA-256 of the served recipient
+  key must equal the scanned digest; otherwise no SAS is shown and the
+  session is deleted.
+- The screen shows the requester (browser, operating system, network,
+  time), the SAS, one warning and Approve / Reject.
+- Every Approve runs `DeviceOwnerVerifier` (`local_auth`; biometrics or the
+  device passcode). Cancel returns to the comparison; unavailable
+  verification deletes the session. Only after verification are the Secret
+  Key (`AccountSecretStore`) and the member private key
+  (`VaultSessionStore`, same session generation as the authenticated
+  `memberKeyVersion` read) copied, sealed with suite `palladin-xwing-v1` and
+  wiped.
+- Approval from the phone's authenticated session satisfies two-factor
+  authentication for the browser (backend rule).
+
 ## Get the Secret Key (recipient)
 
 `SecretKeyAcquisitionCubit` + `SecretKeyAcquisitionPage`

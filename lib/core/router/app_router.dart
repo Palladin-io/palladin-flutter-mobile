@@ -1,4 +1,5 @@
 import '../../features/privacy/presentation/privacy_settings_page.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,6 +51,7 @@ import '../permissions.dart';
 import '../widgets/privacy_cover.dart';
 import 'shell_tab_page.dart';
 import '../../features/secret_key/presentation/pages/device_transfer_approve_page.dart';
+import '../../features/secret_key/presentation/pages/qr_sign_in_approve_page.dart';
 import '../../features/secret_key/presentation/pages/secret_key_acquisition_page.dart';
 import '../../features/security_upgrade/domain/security_upgrade_start.dart';
 import '../../features/security_upgrade/presentation/pages/security_upgrade_page.dart';
@@ -69,6 +71,7 @@ abstract final class AppRoutes {
   static const String settingsBilling = '/settings/billing';
   static const String settingsSecurity = '/settings/security';
   static const String settingsAddDevice = '/settings/add-device';
+  static const String settingsQrSignIn = '/settings/qr-sign-in';
   static const String secretKeyAcquire = '/secret-key/acquire';
   static const String securityUpgrade = '/security-upgrade';
   static const String settingsEmergencyKit = '/settings/emergency-kit';
@@ -552,6 +555,13 @@ GoRouter createRouter(
           GoRoute(
             path: AppRoutes.settingsAddDevice,
             builder: (_, _) => const DeviceTransferApprovePage(),
+          ),
+          GoRoute(
+            path: AppRoutes.settingsQrSignIn,
+            redirect: (_, state) =>
+                state.extra is String ? null : AppRoutes.settingsAddDevice,
+            builder: (_, state) =>
+                QrSignInApprovePage(scanned: state.extra! as String),
           ),
           GoRoute(
             path: '/settings/data-import',

@@ -6054,4 +6054,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get unlockSecurityUpgradeNeedsPassword =>
       'Enter your master password to finish the account security update.';
+
+  @override
+  String get qrSignInTitle => 'Approve sign-in';
+
+  @override
+  String get qrSignInBrowser => 'Browser';
+
+  @override
+  String get qrSignInSystem => 'Operating system';
+
+  @override
+  String get qrSignInNetwork => 'Network';
+
+  @override
+  String get qrSignInTime => 'Time';
+
+  @override
+  String get qrSignInUnknown => 'Unknown';
+
+  @override
+  String get qrSignInWarningTitle => 'Warning';
+
+  @override
+  String get qrSignInWarning =>
+      'Approve only a sign-in on a device in front of you.';
+
+  @override
+  String get qrSignInVerifyReason => 'Approve sign-in on another device';
+
+  @override
+  String get qrSignInApprovedTitle => 'Sign-in approved';
+
+  @override
+  String get qrSignInRejectedTitle => 'Sign-in rejected';
+
+  @override
+  String get qrSignInNothingSent => 'Nothing was sent.';
+
+  @override
+  String get deviceTransferErrorStepUpRequired =>
+      'Sign in again on this phone, then approve.';
+
+  @override
+  String get deviceTransferErrorVerificationUnavailable =>
+      'Couldn\'t verify it\'s you with biometrics or the device passcode. Nothing was sent.';
 }

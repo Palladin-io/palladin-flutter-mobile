@@ -3,7 +3,16 @@ import 'package:dio/dio.dart';
 import '../../../../core/crypto/identity/device_pairing.dart';
 
 /// Typed transfer failures the presentation layer localizes.
-enum SecretKeyTransferErrorKind { expired, consumed, notFound, network, server }
+enum SecretKeyTransferErrorKind {
+  expired,
+  consumed,
+  notFound,
+  network,
+  server,
+
+  /// The account requires two-factor authentication this session never passed.
+  stepUpRequired,
+}
 
 class SecretKeyTransferException implements Exception {
   const SecretKeyTransferException(this.kind);
@@ -63,14 +72,14 @@ class SecretKeyTransferRemoteDatasource {
 
   Future<RecipientTransferSession> createAsRecipient(
     String recipientPublicKey,
-  ) => _guard(() async {
+  ) => guardTransferRequest(() async {
     final body = await _post('/api/auth/secret-key-transfers', {
       'recipientPublicKey': recipientPublicKey,
     });
     return RecipientTransferSession(
-      transferId: _string(body, 'transferId'),
-      challenge: _string(body, 'challenge'),
-      pollToken: _string(body, 'pollToken'),
+      transferId: transferString(body, 'transferId'),
+      challenge: transferString(body, 'challenge'),
+      pollToken: transferString(body, 'pollToken'),
     );
   });
 
@@ -78,19 +87,19 @@ class SecretKeyTransferRemoteDatasource {
     required String transferId,
     required String challenge,
     required String recipientPublicKey,
-  }) => _guard(() async {
+  }) => guardTransferRequest(() async {
     final response = await _dio.put<Map<String, dynamic>>(
       '/api/auth/secret-key-transfers/$transferId/recipient',
       data: {'challenge': challenge, 'recipientPublicKey': recipientPublicKey},
     );
-    return _string(response.data, 'pollToken');
+    return transferString(response.data, 'pollToken');
   });
 
   /// Returns null while the sender has not sealed yet (HTTP 202).
   Future<ClaimedTransfer?> claim({
     required String transferId,
     required String pollToken,
-  }) => _guard(() async {
+  }) => guardTransferRequest(() async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/auth/secret-key-transfers/$transferId/claim',
       data: {'pollToken': pollToken},
@@ -98,10 +107,10 @@ class SecretKeyTransferRemoteDatasource {
     if (response.statusCode == 202) return null;
     final body = response.data;
     return ClaimedTransfer(
-      accountId: _string(body, 'accountId'),
+      accountId: transferString(body, 'accountId'),
       envelope: PairingEnvelope(
-        kemCiphertext: _string(body, 'kemCiphertext'),
-        ciphertext: _string(body, 'ciphertext'),
+        kemCiphertext: transferString(body, 'kemCiphertext'),
+        ciphertext: transferString(body, 'ciphertext'),
       ),
     );
   });
@@ -109,69 +118,73 @@ class SecretKeyTransferRemoteDatasource {
   Future<void> cancelAsRecipient({
     required String transferId,
     required String pollToken,
-  }) => _guard(
+  }) => guardTransferRequest(
     () => _dio.delete<void>(
       '/api/auth/secret-key-transfers/$transferId',
       data: {'pollToken': pollToken},
     ),
   );
 
-  Future<SenderTransferSession> createAsSender() => _guard(() async {
-    final body = await _post('/api/account/secret-key-transfers', const {});
-    return SenderTransferSession(
-      transferId: _string(body, 'transferId'),
-      challenge: _string(body, 'challenge'),
-    );
-  });
+  Future<SenderTransferSession> createAsSender() =>
+      guardTransferRequest(() async {
+        final body = await _post('/api/account/secret-key-transfers', const {});
+        return SenderTransferSession(
+          transferId: transferString(body, 'transferId'),
+          challenge: transferString(body, 'challenge'),
+        );
+      });
 
   /// First read binds the session to this account (`senderBinding`).
   Future<SenderTransferState> readAsSender(String transferId) =>
-      _guard(() async {
+      guardTransferRequest(() async {
         final response = await _dio.get<Map<String, dynamic>>(
           '/api/account/secret-key-transfers/$transferId',
         );
         final body = response.data;
         final key = body?['recipientPublicKey'];
         return SenderTransferState(
-          challenge: _string(body, 'challenge'),
+          challenge: transferString(body, 'challenge'),
           recipientPublicKey: key is String ? key : null,
         );
       });
 
   Future<void> submitEnvelope(String transferId, PairingEnvelope envelope) =>
-      _guard(
+      guardTransferRequest(
         () => _post('/api/account/secret-key-transfers/$transferId/envelope', {
           'kemCiphertext': envelope.kemCiphertext,
           'ciphertext': envelope.ciphertext,
         }),
       );
 
-  Future<void> cancelAsSender(String transferId) => _guard(
+  Future<void> cancelAsSender(String transferId) => guardTransferRequest(
     () => _dio.delete<void>('/api/account/secret-key-transfers/$transferId'),
   );
 
   Future<Map<String, dynamic>?> _post(String path, Object data) async =>
       (await _dio.post<Map<String, dynamic>>(path, data: data)).data;
+}
 
-  Future<T> _guard<T>(Future<T> Function() call) async {
-    try {
-      return await call();
-    } on DioException catch (error) {
-      throw SecretKeyTransferException(switch (error.response?.statusCode) {
-        404 => SecretKeyTransferErrorKind.notFound,
-        409 => SecretKeyTransferErrorKind.consumed,
-        410 => SecretKeyTransferErrorKind.expired,
-        null => SecretKeyTransferErrorKind.network,
-        _ => SecretKeyTransferErrorKind.server,
-      });
-    }
+/// Maps relay HTTP failures to [SecretKeyTransferErrorKind]; shared by the
+/// Secret Key transfer and QR sign-in relays.
+Future<T> guardTransferRequest<T>(Future<T> Function() call) async {
+  try {
+    return await call();
+  } on DioException catch (error) {
+    throw SecretKeyTransferException(switch (error.response?.statusCode) {
+      404 => SecretKeyTransferErrorKind.notFound,
+      409 => SecretKeyTransferErrorKind.consumed,
+      410 => SecretKeyTransferErrorKind.expired,
+      null => SecretKeyTransferErrorKind.network,
+      _ => SecretKeyTransferErrorKind.server,
+    });
   }
+}
 
-  static String _string(Map<String, dynamic>? body, String key) {
-    final value = body?[key];
-    if (value is! String || value.isEmpty) {
-      throw const SecretKeyTransferException(SecretKeyTransferErrorKind.server);
-    }
-    return value;
+/// A required non-empty string field of a relay response.
+String transferString(Map<String, dynamic>? body, String key) {
+  final value = body?[key];
+  if (value is! String || value.isEmpty) {
+    throw const SecretKeyTransferException(SecretKeyTransferErrorKind.server);
   }
+  return value;
 }

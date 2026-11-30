@@ -6111,4 +6111,49 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get unlockSecurityUpgradeNeedsPassword =>
       'Wpisz hasło główne, aby dokończyć aktualizację zabezpieczeń konta.';
+
+  @override
+  String get qrSignInTitle => 'Zatwierdź logowanie';
+
+  @override
+  String get qrSignInBrowser => 'Przeglądarka';
+
+  @override
+  String get qrSignInSystem => 'System operacyjny';
+
+  @override
+  String get qrSignInNetwork => 'Sieć';
+
+  @override
+  String get qrSignInTime => 'Czas';
+
+  @override
+  String get qrSignInUnknown => 'Nieznane';
+
+  @override
+  String get qrSignInWarningTitle => 'Ostrzeżenie';
+
+  @override
+  String get qrSignInWarning =>
+      'Zatwierdzaj tylko logowanie na urządzeniu, które masz przed sobą.';
+
+  @override
+  String get qrSignInVerifyReason => 'Zatwierdź logowanie na innym urządzeniu';
+
+  @override
+  String get qrSignInApprovedTitle => 'Logowanie zatwierdzone';
+
+  @override
+  String get qrSignInRejectedTitle => 'Logowanie odrzucone';
+
+  @override
+  String get qrSignInNothingSent => 'Nic nie zostało wysłane.';
+
+  @override
+  String get deviceTransferErrorStepUpRequired =>
+      'Zaloguj się ponownie na tym telefonie, a potem zatwierdź.';
+
+  @override
+  String get deviceTransferErrorVerificationUnavailable =>
+      'Nie udało się potwierdzić tożsamości biometrią ani kodem urządzenia. Nic nie zostało wysłane.';
 }

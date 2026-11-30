@@ -13,12 +13,11 @@ import '../cubit/device_transfer_failure.dart';
 
 /// Opens a camera scanner and returns the first decoded QR payload.
 /// Injectable so widget tests never start the camera.
-typedef QrScanLauncher =
-    Future<String?> Function(
-      BuildContext context, {
-      required String title,
-      required String instruction,
-    });
+typedef QrScanLauncher = Future<String?> Function(
+  BuildContext context, {
+  required String title,
+  required String instruction,
+});
 
 Future<String?> launchQrScanner(
   BuildContext context, {
@@ -46,6 +45,10 @@ String transferFailureMessage(
   DeviceTransferFailure.decryptFailed => l10n.deviceTransferErrorDecrypt,
   DeviceTransferFailure.secretKeyMissing =>
     l10n.deviceTransferErrorSecretKeyMissing,
+  DeviceTransferFailure.stepUpRequired =>
+    l10n.deviceTransferErrorStepUpRequired,
+  DeviceTransferFailure.verificationUnavailable =>
+    l10n.deviceTransferErrorVerificationUnavailable,
   DeviceTransferFailure.expired => l10n.deviceTransferExpiredBody,
   DeviceTransferFailure.network => l10n.deviceTransferErrorNetwork,
   DeviceTransferFailure.server => l10n.deviceTransferErrorServer,
@@ -185,7 +188,7 @@ class TransferStatusView extends StatelessWidget {
     required this.icon,
     required this.iconColor,
     required this.title,
-    required this.message,
+    this.message,
     this.actionLabel,
     this.onAction,
   });
@@ -193,7 +196,7 @@ class TransferStatusView extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final String title;
-  final String message;
+  final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -221,16 +224,18 @@ class TransferStatusView extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.onSurfaceMuted(brightness),
-              fontSize: 13,
-              height: 1.4,
+          if (message case final message?) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.onSurfaceMuted(brightness),
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
-          ),
+          ],
           const Spacer(),
           if (actionLabel case final label?)
             PrimaryButton(label: label, onPressed: onAction),

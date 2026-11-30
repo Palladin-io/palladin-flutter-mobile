@@ -10570,6 +10570,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter your master password to finish the account security update.'**
   String get unlockSecurityUpgradeNeedsPassword;
+
+  /// No description provided for @qrSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve sign-in'**
+  String get qrSignInTitle;
+
+  /// No description provided for @qrSignInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
+  String get qrSignInBrowser;
+
+  /// No description provided for @qrSignInSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Operating system'**
+  String get qrSignInSystem;
+
+  /// No description provided for @qrSignInNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get qrSignInNetwork;
+
+  /// No description provided for @qrSignInTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get qrSignInTime;
+
+  /// No description provided for @qrSignInUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get qrSignInUnknown;
+
+  /// No description provided for @qrSignInWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get qrSignInWarningTitle;
+
+  /// No description provided for @qrSignInWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve only a sign-in on a device in front of you.'**
+  String get qrSignInWarning;
+
+  /// No description provided for @qrSignInVerifyReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve sign-in on another device'**
+  String get qrSignInVerifyReason;
+
+  /// No description provided for @qrSignInApprovedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in approved'**
+  String get qrSignInApprovedTitle;
+
+  /// No description provided for @qrSignInRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in rejected'**
+  String get qrSignInRejectedTitle;
+
+  /// No description provided for @qrSignInNothingSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was sent.'**
+  String get qrSignInNothingSent;
+
+  /// No description provided for @deviceTransferErrorStepUpRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again on this phone, then approve.'**
+  String get deviceTransferErrorStepUpRequired;
+
+  /// No description provided for @deviceTransferErrorVerificationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify it\'s you with biometrics or the device passcode. Nothing was sent.'**
+  String get deviceTransferErrorVerificationUnavailable;
 }
 
 class _AppLocalizationsDelegate

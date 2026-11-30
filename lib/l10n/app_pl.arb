@@ -1835,5 +1835,19 @@
   "securityUpgradeDoneDevicesTitle": "Inne urządzenia",
   "securityUpgradeDoneDevices": "Inne urządzenia raz poproszą o Secret Key. Zatwierdź je z tego telefonu albo użyj Emergency Kit.",
   "securityUpgradeDoneAction": "Gotowe",
-  "unlockSecurityUpgradeNeedsPassword": "Wpisz hasło główne, aby dokończyć aktualizację zabezpieczeń konta."
+  "unlockSecurityUpgradeNeedsPassword": "Wpisz hasło główne, aby dokończyć aktualizację zabezpieczeń konta.",
+  "qrSignInTitle": "Zatwierdź logowanie",
+  "qrSignInBrowser": "Przeglądarka",
+  "qrSignInSystem": "System operacyjny",
+  "qrSignInNetwork": "Sieć",
+  "qrSignInTime": "Czas",
+  "qrSignInUnknown": "Nieznane",
+  "qrSignInWarningTitle": "Ostrzeżenie",
+  "qrSignInWarning": "Zatwierdzaj tylko logowanie na urządzeniu, które masz przed sobą.",
+  "qrSignInVerifyReason": "Zatwierdź logowanie na innym urządzeniu",
+  "qrSignInApprovedTitle": "Logowanie zatwierdzone",
+  "qrSignInRejectedTitle": "Logowanie odrzucone",
+  "qrSignInNothingSent": "Nic nie zostało wysłane.",
+  "deviceTransferErrorStepUpRequired": "Zaloguj się ponownie na tym telefonie, a potem zatwierdź.",
+  "deviceTransferErrorVerificationUnavailable": "Nie udało się potwierdzić tożsamości biometrią ani kodem urządzenia. Nic nie zostało wysłane."
 }

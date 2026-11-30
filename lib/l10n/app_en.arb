@@ -5203,5 +5203,19 @@
   "securityUpgradeDoneDevicesTitle": "Other devices",
   "securityUpgradeDoneDevices": "Your other devices will ask for the Secret Key once. Approve them from this phone or use your Emergency Kit.",
   "securityUpgradeDoneAction": "Done",
-  "unlockSecurityUpgradeNeedsPassword": "Enter your master password to finish the account security update."
+  "unlockSecurityUpgradeNeedsPassword": "Enter your master password to finish the account security update.",
+  "qrSignInTitle": "Approve sign-in",
+  "qrSignInBrowser": "Browser",
+  "qrSignInSystem": "Operating system",
+  "qrSignInNetwork": "Network",
+  "qrSignInTime": "Time",
+  "qrSignInUnknown": "Unknown",
+  "qrSignInWarningTitle": "Warning",
+  "qrSignInWarning": "Approve only a sign-in on a device in front of you.",
+  "qrSignInVerifyReason": "Approve sign-in on another device",
+  "qrSignInApprovedTitle": "Sign-in approved",
+  "qrSignInRejectedTitle": "Sign-in rejected",
+  "qrSignInNothingSent": "Nothing was sent.",
+  "deviceTransferErrorStepUpRequired": "Sign in again on this phone, then approve.",
+  "deviceTransferErrorVerificationUnavailable": "Couldn't verify it's you with biometrics or the device passcode. Nothing was sent."
 }

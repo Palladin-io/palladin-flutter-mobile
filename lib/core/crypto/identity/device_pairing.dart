@@ -139,22 +139,7 @@ final class PairingOffer {
     ..._digest,
   ]);
 
-  /// First 50 bits of `SHA-256(offerBytes)`, lowercase Crockford, `5-5`.
-  String get sas {
-    final digest = sha256.convert(offerBytes).bytes;
-    var value = 0;
-    for (final byte in digest.sublist(0, 7)) {
-      value = (value << 8) | byte;
-    }
-    value >>= 6;
-    const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
-    final out = StringBuffer();
-    for (var index = 9; index >= 0; index--) {
-      out.write(alphabet[(value >> (index * 5)) & 31]);
-    }
-    final text = out.toString();
-    return '${text.substring(0, 5)}-${text.substring(5)}';
-  }
+  String get sas => shortAuthenticationString(offerBytes);
 
   Uint8List _transcriptHash(Uint8List kemCiphertext) => Uint8List.fromList(
     sha256.convert([
@@ -167,6 +152,24 @@ final class PairingOffer {
       ...sha256.convert(kemCiphertext).bytes,
     ]).bytes,
   );
+}
+
+/// First 50 bits of `SHA-256(offerBytes)`, lowercase Crockford, `5-5`;
+/// shared by device pairing and QR sign-in over their own offer bytes.
+String shortAuthenticationString(List<int> offerBytes) {
+  final digest = sha256.convert(offerBytes).bytes;
+  var value = 0;
+  for (final byte in digest.sublist(0, 7)) {
+    value = (value << 8) | byte;
+  }
+  value >>= 6;
+  const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
+  final out = StringBuffer();
+  for (var index = 9; index >= 0; index--) {
+    out.write(alphabet[(value >> (index * 5)) & 31]);
+  }
+  final text = out.toString();
+  return '${text.substring(0, 5)}-${text.substring(5)}';
 }
 
 /// Marker that the user compared the SAS on both devices.

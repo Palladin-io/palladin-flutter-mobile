@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/crypto/identity/qr_sign_in.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_bar_title.dart';
@@ -44,7 +46,14 @@ class DeviceTransferApproveView extends StatelessWidget {
       title: l10n.deviceTransferAddDevice,
       instruction: l10n.deviceTransferScanInstruction,
     );
-    if (raw != null) await cubit.onScanned(raw);
+    if (raw == null) return;
+    if (QrSignInQr.hasPrefix(raw)) {
+      if (context.mounted) {
+        await context.push<void>(AppRoutes.settingsQrSignIn, extra: raw);
+      }
+      return;
+    }
+    await cubit.onScanned(raw);
   }
 
   @override

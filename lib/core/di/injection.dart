@@ -2,8 +2,10 @@ import 'dart:async';
 
 import '../../features/autofill/data/autofill_token_authority_guard.dart';
 import '../../features/autofill/data/shared_member_database.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
+
 import '../storage/device_secure_storage.dart';
 import '../utils/app_logger.dart';
 import '../storage/ios_biometric_key_store.dart';
@@ -19,10 +21,15 @@ import '../storage/account_secret_store.dart';
 import '../../features/security_upgrade/data/security_upgrade_remote_datasource.dart';
 import '../../features/security_upgrade/data/security_upgrade_service.dart';
 import '../crypto/identity/device_pairing.dart';
+import '../crypto/identity/qr_sign_in.dart';
+import '../storage/device_owner_verifier.dart';
+import '../../features/secret_key/data/datasources/qr_sign_in_remote_datasource.dart';
+import '../../features/secret_key/presentation/cubit/qr_sign_in_approval_cubit.dart';
 import '../../features/secret_key/data/datasources/secret_key_transfer_remote_datasource.dart';
 import '../../features/secret_key/presentation/cubit/device_transfer_sender_cubit.dart';
 import '../../features/secret_key/presentation/cubit/secret_key_acquisition_cubit.dart';
 import '../../features/secret_key/data/services/emergency_kit_pdf_service.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -462,6 +469,20 @@ void configureDependencies(EnvConfig config) {
       datasource: getIt<SecretKeyTransferRemoteDatasource>(),
       crypto: getIt<DevicePairingCrypto>(),
       secretStore: getIt<AccountSecretStore>(),
+    ),
+  );
+  getIt.registerLazySingleton<QrSignInRemoteDatasource>(
+    () => QrSignInRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerFactoryParam<QrSignInApprovalCubit, String, void>(
+    (accountId, _) => QrSignInApprovalCubit(
+      accountId: accountId,
+      datasource: getIt<QrSignInRemoteDatasource>(),
+      accountDatasource: getIt<AccountRemoteDatasource>(),
+      crypto: QrSignInCrypto(),
+      secretStore: getIt<AccountSecretStore>(),
+      sessionStore: getIt<VaultSessionStore>(),
+      verifier: DeviceOwnerVerifier(),
     ),
   );
   getIt.registerFactoryParam<SecretKeyAcquisitionCubit, String, void>(
