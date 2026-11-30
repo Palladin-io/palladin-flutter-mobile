@@ -13,9 +13,10 @@ extension ApiKeyStatusExtension on ApiKeyStatus {
   /// Maps the backend's string `status` to the typed enum. Unknown
   /// values fall back to [ApiKeyStatus.revoked] — failing closed keeps
   /// a malformed payload from rendering a key as usable.
-  static ApiKeyStatus fromWire(String value) => value.toLowerCase() == 'active'
-      ? ApiKeyStatus.active
-      : ApiKeyStatus.revoked;
+  static ApiKeyStatus fromWire(String value) =>
+      value.toLowerCase() == 'active'
+          ? ApiKeyStatus.active
+          : ApiKeyStatus.revoked;
 }
 
 /// Domain representation of a single API key (metadata only).

@@ -52,9 +52,8 @@ class SettingsState {
       org: org ?? this.org,
       orgError: clearOrgError ? null : (orgError ?? this.orgError),
       isSavingOrg: isSavingOrg ?? this.isSavingOrg,
-      orgSaveError: clearOrgSaveError
-          ? null
-          : (orgSaveError ?? this.orgSaveError),
+      orgSaveError:
+          clearOrgSaveError ? null : (orgSaveError ?? this.orgSaveError),
       orgSaveSucceeded: orgSaveSucceeded ?? this.orgSaveSucceeded,
     );
   }

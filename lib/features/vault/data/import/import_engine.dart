@@ -30,8 +30,7 @@ class ImportEngine {
   /// weak hint (used to disambiguate a bare JSON vs CSV when the content
   /// is ambiguous); detection is driven by structure.
   static ImportOutcome parse(Uint8List bytes, {String? fileName}) {
-    if (bytes.isEmpty)
-      return const ImportUnsupported(ImportUnsupportedReason.empty);
+    if (bytes.isEmpty) return const ImportUnsupported(ImportUnsupportedReason.empty);
 
     if (_isZip(bytes)) return _parseZip(bytes);
 
@@ -70,8 +69,7 @@ class ImportEngine {
     final exportData = fileText('export.data');
     if (exportData != null) {
       final root = _tryJsonObject(exportData);
-      if (root != null)
-        return ImportParsed(ImportJsonParser.parseOnePassword(root));
+      if (root != null) return ImportParsed(ImportJsonParser.parseOnePassword(root));
     }
 
     // Proton Pass ZIP — an encrypted PGP blob can't be parsed client-side.
@@ -140,23 +138,19 @@ class ImportEngine {
 
   static ImportOutcome _dispatchJson(Map<String, dynamic> root) {
     // Proton Pass keys `vaults` as an object; Palladin as an array.
-    if (root['vaults'] is Map)
-      return ImportParsed(ImportJsonParser.parseProtonPass(root));
-    if (root['vaults'] is List)
-      return ImportParsed(ImportJsonParser.parsePalladin(root));
+    if (root['vaults'] is Map) return ImportParsed(ImportJsonParser.parseProtonPass(root));
+    if (root['vaults'] is List) return ImportParsed(ImportJsonParser.parsePalladin(root));
     if (root['items'] is List &&
         (root['folders'] is List || root['collections'] is List)) {
       return ImportParsed(ImportJsonParser.parseBitwarden(root));
     }
-    if (root['records'] is List)
-      return ImportParsed(ImportJsonParser.parseKeeper(root));
+    if (root['records'] is List) return ImportParsed(ImportJsonParser.parseKeeper(root));
     if (root['accounts'] is List) {
       return ImportParsed(ImportJsonParser.parseOnePassword(root));
     }
     // Enpass — items[] with per-field type; check after Bitwarden so its
     // folders/collections signature wins.
-    if (root['items'] is List)
-      return ImportParsed(ImportJsonParser.parseEnpass(root));
+    if (root['items'] is List) return ImportParsed(ImportJsonParser.parseEnpass(root));
     return const ImportUnsupported(ImportUnsupportedReason.unrecognised);
   }
 
@@ -170,8 +164,8 @@ class ImportEngine {
       bytes[3] == 0x04;
 
   static bool _hasFile(Archive archive, String suffix) => archive.files.any(
-    (f) => f.isFile && f.name.toLowerCase().endsWith(suffix),
-  );
+        (f) => f.isFile && f.name.toLowerCase().endsWith(suffix),
+      );
 
   static String? _decodeUtf8(List<int> bytes) {
     try {

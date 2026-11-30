@@ -50,8 +50,7 @@ class TotpService {
 
     // Dynamic truncation (RFC 4226 §5.3).
     final offset = digest[digest.length - 1] & 0x0f;
-    final binary =
-        ((digest[offset] & 0x7f) << 24) |
+    final binary = ((digest[offset] & 0x7f) << 24) |
         ((digest[offset + 1] & 0xff) << 16) |
         ((digest[offset + 2] & 0xff) << 8) |
         (digest[offset + 3] & 0xff);

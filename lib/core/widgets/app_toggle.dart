@@ -11,7 +11,11 @@ import '../theme/app_spacing.dart';
 /// settings row. `null` [onChanged] renders a dimmed, non-interactive toggle
 /// (e.g. mandatory/locked rows).
 class AppToggle extends StatelessWidget {
-  const AppToggle({super.key, required this.value, required this.onChanged});
+  const AppToggle({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final bool value;
 

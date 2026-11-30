@@ -26,7 +26,7 @@ enum NotificationPermissionStatus {
 /// pulling [FirebaseMessaging] directly into presentation-layer tests.
 class NotificationPermissionService {
   NotificationPermissionService({FirebaseMessaging? messaging})
-    : _messaging = messaging ?? FirebaseMessaging.instance;
+      : _messaging = messaging ?? FirebaseMessaging.instance;
 
   final FirebaseMessaging _messaging;
 
@@ -86,7 +86,8 @@ class NotificationPermissionService {
 
   NotificationPermissionStatus _toStatus(AuthorizationStatus status) {
     return switch (status) {
-      AuthorizationStatus.authorized || AuthorizationStatus.provisional =>
+      AuthorizationStatus.authorized ||
+      AuthorizationStatus.provisional =>
         NotificationPermissionStatus.authorized,
       AuthorizationStatus.denied => NotificationPermissionStatus.denied,
       _ => NotificationPermissionStatus.notDetermined,
