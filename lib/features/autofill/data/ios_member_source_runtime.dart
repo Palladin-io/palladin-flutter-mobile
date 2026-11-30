@@ -49,10 +49,15 @@ final class IosMemberSourceRuntime {
     required Map<dynamic, dynamic> arguments,
     required Future<bool> Function() validateNative,
     required Future<void> Function(Map<String, Object?>) completeNative,
+
+    /// Native read of this account's Secret Key from the dedicated shared
+    /// Keychain group; used only by the password path of a v2 account.
+    required Future<Uint8List?> Function() readAccountSecret,
     EntryV2CryptoService? entryCrypto,
   }) async {
     final incomingKey = arguments.remove('masterKey');
     final password = arguments.remove('masterPassword');
+    Uint8List? accountSecret;
     Database? database;
     IosMemberSourceRuntime? runtime;
     UnlockResult? unlocked;
@@ -112,13 +117,24 @@ final class IosMemberSourceRuntime {
           encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
         );
       } else {
+        final kdf = IdentityKdfMetadata.fromJson(
+          Map<String, dynamic>.from(account['kdf'] as Map),
+        );
+        if (IdentityKdfService().assertSupported(kdf) ==
+            IdentityKdfVersion.accountSecretV2) {
+          accountSecret = await readAccountSecret();
+          if (accountSecret == null || accountSecret.length != 32) {
+            throw const IosMemberSourceException(
+              IosMemberSourceFailure.unavailable,
+            );
+          }
+        }
         unlocked = await unlock.deriveAndDecrypt(
           masterPassword: password as String,
           accountId: account['accountId'] as String,
-          kdf: IdentityKdfMetadata.fromJson(
-            Map<String, dynamic>.from(account['kdf'] as Map),
-          ),
+          kdf: kdf,
           encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
+          accountSecret: accountSecret,
         );
       }
       final crypto = entryCrypto ?? EntryV2CryptoService();
@@ -201,6 +217,7 @@ final class IosMemberSourceRuntime {
       if (incomingKey is Uint8List) {
         incomingKey.fillRange(0, incomingKey.length, 0);
       }
+      accountSecret?.fillRange(0, accountSecret.length, 0);
       unlocked?.masterKey.fillRange(0, unlocked.masterKey.length, 0);
       unlocked?.privateKey.fillRange(0, unlocked.privateKey.length, 0);
     }

@@ -3,9 +3,11 @@
 Secret Key (Identity security version 2 Account Secret) on this device and
 device-to-device transfer (`identity-kdf/v3` `devicePairing`, protocol 2).
 
-- **Storage:** `AccountSecretStore` (core) keeps the trusted-device copy:
-  this-device-only, non-synchronizable Keychain item on iOS; Keystore-backed
-  EncryptedSharedPreferences excluded from backup and transfer on Android.
+- **Storage:** `AccountSecretStore` (core) keeps the trusted-device copy.
+  iOS: a `WhenUnlockedThisDeviceOnly`, non-synchronizable Keychain item in the
+  dedicated per-flavor Secret Key access group shared only with the Credential
+  Provider (see [autofill](autofill.md#secret-key-accounts-cvt-690)). Android:
+  Keystore-backed EncryptedSharedPreferences excluded from backup and transfer.
 - **Data:** `SecretKeyTransferRemoteDatasource` is an opaque relay. Only public
   keys, server challenges and ciphertext cross it. Errors are the typed
   `SecretKeyTransferErrorKind`; presentation maps them to

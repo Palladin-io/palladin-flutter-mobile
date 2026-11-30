@@ -80,8 +80,9 @@ The approved model retains a local **encrypted** MK envelope. iOS
 `SharedBiometricUnlock` wraps it with a random AES-GCM key in a narrow per-flavor
 Keychain access group shared only by Runner and its Credential Provider. The key
 uses `biometryCurrentSet`, `WhenPasscodeSetThisDeviceOnly`, no synchronization;
-the general Runner Keychain group is not shared. Envelope authentication binds
-profile, group, epoch and key identity. This enables independent extension unlock
+the general Runner Keychain group is not shared. A second dedicated group holds
+only the Secret Key (see [autofill](autofill.md#secret-key-accounts-cvt-690)).
+Envelope authentication binds profile, group, epoch and key identity. This enables independent extension unlock
 without storing a plaintext MK, VK or private key. Android retains its per-use
 strong-biometric Keystore-protected encrypted MK; app-mediated provider requests
 reuse the verified unlock path. Neither model protects an already unlocked

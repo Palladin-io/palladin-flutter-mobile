@@ -55,12 +55,13 @@ class _CountingCrypto extends EntryV2CryptoService {
 }
 
 void main() {
-  for (final (indexMode, usePassword) in [
+  for (final (indexMode, usePassword, secretKeyAccount) in [
     for (final mode in ['missing', 'persisted', 'corrupt'])
-      for (final password in [false, true]) (mode, password),
+      for (final password in [false, true]) (mode, password, false),
+    ('missing', true, true),
   ]) {
     test(
-      'real readonly SQLite ${usePassword ? 'password KDF' : 'biometric key with future-issued lease'} with $indexMode search index opens only selected body',
+      'real readonly SQLite ${usePassword ? (secretKeyAccount ? 'Secret Key account password KDF' : 'password KDF') : 'biometric key with future-issued lease'} with $indexMode search index opens only selected body',
       () async {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
@@ -187,11 +188,19 @@ void main() {
           // independent readonly connection, including attempted cache repair.
           final dataVersion = await db.rawQuery('PRAGMA data_version');
           final kdfSalt = Uint8List.fromList(List.filled(16, 6));
-          final derived = await IdentityKdfService().derive(
-            password: 'synthetic-master-password',
-            accountId: member,
-            kdfSalt: kdfSalt,
-          );
+          final accountSecret = Uint8List.fromList(List.filled(32, 9));
+          final derived = secretKeyAccount
+              ? await IdentityKdfService().deriveV2(
+                  password: 'synthetic-master-password',
+                  accountId: member,
+                  kdfSalt: kdfSalt,
+                  accountSecret: accountSecret,
+                )
+              : await IdentityKdfService().derive(
+                  password: 'synthetic-master-password',
+                  accountId: member,
+                  kdfSalt: kdfSalt,
+                );
           final master = Uint8List.fromList(derived.masterKey);
           derived.dispose();
           final secureMaster = sodium_ffi.SecureKey.fromList(sodium, master);
@@ -211,6 +220,14 @@ void main() {
           secureMaster.dispose();
           final crypto = _CountingCrypto();
           var completions = 0;
+          final issuedSecrets = <Uint8List>[];
+          Future<Uint8List?> readAccountSecret() async {
+            if (!secretKeyAccount) fail('legacy account read a Secret Key');
+            final copy = Uint8List.fromList(accountSecret);
+            issuedSecrets.add(copy);
+            return copy;
+          }
+
           Map<String, Object?> arguments() => {
             'databasePath': databasePath,
             if (usePassword)
@@ -235,9 +252,15 @@ void main() {
               'accountId': member,
               'encryptedPrivateKey': encryptedPrivateKey,
               'kdf': {
-                'securityVersion': 1,
-                'minimumSecurityVersion': 1,
-                'profileId': IdentityKdfProfile.id,
+                'securityVersion': secretKeyAccount
+                    ? IdentityKdfProfileV2.securityVersion
+                    : IdentityKdfProfile.securityVersion,
+                'minimumSecurityVersion': secretKeyAccount
+                    ? IdentityKdfProfileV2.securityVersion
+                    : IdentityKdfProfile.securityVersion,
+                'profileId': secretKeyAccount
+                    ? IdentityKdfProfileV2.id
+                    : IdentityKdfProfile.id,
                 'kdfSalt': base64UrlEncode(kdfSalt).replaceAll('=', ''),
                 'credentialRevision': 1,
                 'privateKeyWrapRevision': 1,
@@ -250,8 +273,24 @@ void main() {
                 arguments: arguments()
                   ..['masterPassword'] = 'wrong-synthetic-password',
                 validateNative: () async => true,
+                readAccountSecret: readAccountSecret,
                 completeNative: (_) async {
                   fail('wrong password handoff');
+                },
+                entryCrypto: crypto,
+              ),
+              throwsA(isA<IosMemberSourceException>()),
+            );
+            expect(crypto.bodyOpens, 0);
+          }
+          if (secretKeyAccount) {
+            await expectLater(
+              IosMemberSourceRuntime.open(
+                arguments: arguments(),
+                validateNative: () async => true,
+                readAccountSecret: () async => null,
+                completeNative: (_) async {
+                  fail('missing Secret Key handoff');
                 },
                 entryCrypto: crypto,
               ),
@@ -262,6 +301,7 @@ void main() {
           runtime = await IosMemberSourceRuntime.open(
             arguments: arguments(),
             validateNative: () async => true,
+            readAccountSecret: readAccountSecret,
             entryCrypto: crypto,
             completeNative: (value) async {
               expect(value['username'], 'synthetic');
@@ -271,6 +311,10 @@ void main() {
           );
           if (usePassword) master.fillRange(0, master.length, 0);
           expect(master, everyElement(0));
+          expect(issuedSecrets, hasLength(secretKeyAccount ? 2 : 0));
+          for (final issued in issuedSecrets) {
+            expect(issued, everyElement(0));
+          }
           final rows = await runtime.session.candidates();
           expect(rows, hasLength(1));
           expect(rows.single['label'], 'Synthetic');
@@ -333,6 +377,7 @@ void main() {
               'masterKey': key,
             },
             validateNative: () async => true,
+            readAccountSecret: () async => fail('must not read'),
             completeNative: (_) async {
               fail('must not complete');
             },
@@ -354,6 +399,7 @@ void main() {
         IosMemberSourceRuntime.open(
           arguments: {'masterKey': key},
           validateNative: () async => false,
+          readAccountSecret: () async => fail('must not read'),
           completeNative: (_) async {
             fail('must not complete');
           },

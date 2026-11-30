@@ -15,6 +15,7 @@ class ProfileTest(unittest.TestCase):
                   'application-identifier':'TEAM.io.palladin.mobile','get-task-allow':False,
                   'com.apple.developer.associated-domains':['*'],
                   'com.apple.security.application-groups':['group.io.palladin.mobile'],
+                  'keychain-access-groups':['TEAM.*','com.apple.token'],
                   'com.apple.developer.authentication-services.autofill-credential-provider':True}}
         self.extension=copy.deepcopy(self.app)
         self.extension['Entitlements']['application-identifier']='TEAM.io.palladin.mobile.CredentialProvider'
@@ -38,6 +39,13 @@ class ProfileTest(unittest.TestCase):
         with self.assertRaises(ValueError): self.validate()
     def test_rejects_development_or_adhoc(self):
         self.app['ProvisionedDevices']=['device']
+        with self.assertRaises(ValueError): self.validate()
+    def test_accepts_explicit_secret_key_keychain_group(self):
+        self.extension['Entitlements']['keychain-access-groups']=[
+            'TEAM.io.palladin.mobile.CredentialProvider','TEAM.io.palladin.mobile.secret-key']
+        self.validate()
+    def test_rejects_profile_without_secret_key_keychain_group(self):
+        self.extension['Entitlements']['keychain-access-groups']=['TEAM.io.palladin.mobile.CredentialProvider']
         with self.assertRaises(ValueError): self.validate()
     def test_rejects_wrong_group(self):
         self.extension['Entitlements']['com.apple.security.application-groups']=['group.other']

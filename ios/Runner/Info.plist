@@ -8,6 +8,10 @@
 	<string>$(PALLADIN_SHARING_HOST)</string>
 	<key>PalladinAutoFillAppGroupIdentifier</key>
 	<string>$(APP_GROUP_IDENTIFIER)</string>
+	<key>PalladinSecretKeyKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(PALLADIN_SECRET_KEY_KEYCHAIN_GROUP)</string>
+	<key>PalladinDefaultKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Palladin uses the camera to scan authenticator QR codes when adding a one-time code (TOTP) to an entry.</string>
 	<key>CFBundleURLTypes</key>

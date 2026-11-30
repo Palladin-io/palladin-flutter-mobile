@@ -374,11 +374,37 @@ References: [Android provider activation](https://developer.android.com/identity
   process and derives security version 2 with this device's `AccountSecretStore`
   copy, like the regular unlock. Without that copy it fails closed
   (`AccountSecretRequiredException`) and never authorizes the request.
-- The iOS Credential Provider password path cannot read the Runner's Secret Key:
-  the item lives in the Runner's default Keychain group, which the extension must
-  not share. Password authorization for security-version-2 accounts therefore
-  fails closed in the provider; protected biometric unlock is unaffected. Any
-  change needs an owner decision on a dedicated Secret Key access group.
+- iOS (owner decision 2026-11-30): Runner and the Credential Provider share one
+  dedicated per-flavor Keychain access group used only for the Secret Key:
+
+  | Flavor | Group (`$(AppIdentifierPrefix)` + build setting `PALLADIN_SECRET_KEY_KEYCHAIN_GROUP`) |
+  |--------|------|
+  | local | `<team>.io.palladin.mobile.local.secret-key` |
+  | staging | `<team>.io.palladin.mobile.staging.secret-key` |
+  | production | `<team>.io.palladin.mobile.secret-key` |
+
+  Each target keeps its own default group first in `keychain-access-groups`;
+  the extension never receives the Runner's general group. The item is
+  `WhenUnlockedThisDeviceOnly` and non-synchronizing. No other key (MK, VK,
+  private key, tokens) is ever written to this group.
+- `AccountSecretStore` reads and writes only the shared group on iOS; the
+  group names come from the signed Info.plist (`PalladinSecretKeyKeychainGroup`,
+  `PalladinDefaultKeychainGroup`) and an unresolved value fails closed.
+  Releases before this change stored the item in the Runner default group
+  (`AfterFirstUnlockThisDeviceOnly`). App startup migrates it: write the shared
+  item, read it back, then delete the legacy item. An interrupted run leaves a
+  verified shared copy, which the next launch keeps while deleting the legacy
+  copy; a shared item always wins because every post-update write targets it.
+  A read that finds only the legacy item performs the same move. Sign-out,
+  account recovery and forget-device delete the item from both groups.
+- The provider password path asks the extension (`readAccountSecret`) for the
+  Secret Key only when the authenticated account KDF is security version 2.
+  Native code answers once per password attempt, for the snapshot's own
+  account, from the shared group; a missing or malformed item fails closed.
+  Dart wipes the copy after derivation. Legacy accounts and biometric unlock
+  never read it.
+- Device verification is still required: entitlement signing, the migration on
+  an updated install and extension password unlock for a v2 account.
 
 ## Generated-password lifecycle
 

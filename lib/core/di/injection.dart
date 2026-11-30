@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import '../../features/autofill/data/autofill_token_authority_guard.dart';
 import '../../features/autofill/data/shared_member_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import '../storage/device_secure_storage.dart';
+import '../utils/app_logger.dart';
 import '../storage/ios_biometric_key_store.dart';
 import '../storage/protected_account_unlock_reader.dart';
 import '../../features/autofill/data/autofill_request_controller.dart';
@@ -439,6 +442,16 @@ void configureDependencies(EnvConfig config) {
 
   // Secret Key — trusted-device copy and device-to-device transfer relay.
   getIt.registerLazySingleton<AccountSecretStore>(AccountSecretStore.new);
+  unawaited(
+    getIt<AccountSecretStore>().migrateLegacyKeychainItems().catchError((
+      Object error,
+    ) {
+      AppLogger.w(
+        'SecretKey',
+        'Keychain migration deferred: ${error.runtimeType}',
+      );
+    }),
+  );
   getIt.registerLazySingleton<DevicePairingCrypto>(DevicePairingCrypto.new);
   getIt.registerLazySingleton<SecretKeyTransferRemoteDatasource>(
     () => SecretKeyTransferRemoteDatasource(getIt<Dio>()),

@@ -1,5 +1,6 @@
 import Flutter
 import Foundation
+import Security
 import sqflite_darwin
 
 /// One short-lived engine uses the app's existing Dart crypto and readonly DB.
@@ -14,6 +15,7 @@ final class MemberCredentialRuntime {
     private let handoff: (String, String) throws -> Void
     private var closed = false
     private var attempt: UUID?
+    private var accountSecretReadable = false
 
     init(request: SharedMemberCredentialRequest, handoff: @escaping (String, String) throws -> Void) {
         self.request = request; self.handoff = handoff
@@ -26,7 +28,7 @@ final class MemberCredentialRuntime {
         var arguments: [String: Any] = ["databasePath": databaseURL.path, "request": request.arguments,
             "claims": request.snapshot.claims.arguments,
             "accountUnlock": try JSONSerialization.jsonObject(with: request.snapshot.accountUnlock)]
-        if let masterPassword { arguments["masterPassword"] = masterPassword }
+        if let masterPassword { arguments["masterPassword"] = masterPassword; accountSecretReadable = true }
         if let masterKey { arguments["masterKey"] = FlutterStandardTypedData(bytes: masterKey) }
         opening = arguments; onRows = rows; onFailure = failure
         guard let assets = Bundle(path: Bundle.main.bundlePath + "/Frameworks/App.framework") else {
@@ -70,6 +72,15 @@ final class MemberCredentialRuntime {
                     self.onRows?(self.request.candidates)
                 } catch { self.fail() }
             }
+        case "readAccountSecret":
+            // One read per password attempt, for the snapshot's own account.
+            guard accountSecretReadable else { result(nil); return }
+            accountSecretReadable = false
+            guard let account = try? JSONSerialization.jsonObject(with: request.snapshot.accountUnlock) as? [String: Any],
+                  let accountID = account["accountId"] as? String,
+                  var secret = SharedAccountSecret.read(accountID: accountID) else { result(nil); return }
+            result(FlutterStandardTypedData(bytes: secret))
+            secret.resetBytes(in: 0..<secret.count)
         case "validateSource":
             do { try request.validate(); result(true) } catch { result(false) }
         case "complete":
@@ -93,6 +104,7 @@ final class MemberCredentialRuntime {
     func close() {
         guard !closed else { return }
         closed = true; request.cancel(); opening = nil; onRows = nil; onFailure = nil; attempt = nil
+        accountSecretReadable = false
         guard let channel, let engine else { return }
         self.channel = nil; self.engine = nil
         // Runtime closes its readonly DB and wipes its key before engine teardown.
@@ -100,5 +112,34 @@ final class MemberCredentialRuntime {
             channel.setMethodCallHandler(nil)
             engine.destroyContext()
         }
+    }
+}
+
+/// Reads the app-written Secret Key item (flutter_secure_storage layout) from
+/// the dedicated per-flavor Secret Key Keychain group. That group holds no
+/// other key; the extension is not entitled to the app's general group.
+enum SharedAccountSecret {
+    static func read(accountID: String, bundle: Bundle = .main) -> Data? {
+        guard let group = bundle.object(forInfoDictionaryKey: "PalladinSecretKeyKeychainGroup") as? String,
+              !group.isEmpty, !group.contains("$("), group.hasSuffix(".secret-key"), !accountID.isEmpty else { return nil }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "flutter_secure_storage_service",
+            kSecAttrAccount as String: "palladin.account-secret." + accountID.lowercased(),
+            kSecAttrAccessGroup as String: group,
+            kSecAttrSynchronizable as String: false,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              var encoded = item as? Data else { return nil }
+        defer { encoded.resetBytes(in: 0..<encoded.count) }
+        guard let text = String(data: encoded, encoding: .utf8) else { return nil }
+        var base64 = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
+        guard var secret = Data(base64Encoded: base64) else { return nil }
+        guard secret.count == 32 else { secret.resetBytes(in: 0..<secret.count); return nil }
+        return secret
     }
 }
