@@ -12,12 +12,13 @@ In-place migration of a security-version-1 account (`identity-kdf/v3`
 - **Phrase first:** a fresh upgrade shows the new recovery phrase and asks
   for three words before anything is committed, so a crash can no longer leave
   a phrase the user never saw.
-- **Commit:** `SecurityUpgradeService.commit` builds the version-2 material
-  (`AccountKeyMaterialService`) from the confirmed phrase, wraps the old member
-  key under the new master key, stores the new Secret Key on the device
-  **before** the atomic `POST /api/account/security-upgrade` (idempotent by
-  `migrationId`, reused for retries), so a lost response or crash never
-  strands the account.
+- **Commit:** `SecurityUpgradeService.prepare` builds the version-2 material
+  (`AccountKeyMaterialService`) from the confirmed phrase once per attempt,
+  wraps the old member key under the new master key and stores the new Secret
+  Key on the device **before** `SecurityUpgradeService.commit` sends the atomic
+  `POST /api/account/security-upgrade` (idempotent by `migrationId`). Retries
+  resubmit the same prepared material and `migrationId`, so a lost response or
+  crash never strands the account or replaces the stored Secret Key.
 - **Re-wrap:** every member Vault key of the session's organization still
   sealed with the old suite is opened with the old key and sealed to the new
   X-Wing member key (same Vault key version and member generation) via

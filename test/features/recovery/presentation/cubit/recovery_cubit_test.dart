@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:mobile_palladin/core/storage/account_secret_store.dart';
 import 'package:mobile_palladin/features/recovery/data/datasources/recovery_remote_datasource.dart';
 import 'package:mobile_palladin/features/recovery/data/models/recover_account_request.dart';
 import 'package:mobile_palladin/features/recovery/data/services/recovery_crypto_service.dart';
@@ -16,6 +17,8 @@ import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_servi
 class _MockDatasource extends Mock implements RecoveryRemoteDatasource {}
 
 class _MockCrypto extends Mock implements RecoveryCryptoService {}
+
+class _MockSecretStore extends Mock implements AccountSecretStore {}
 
 void main() {
   late _MockDatasource datasource;
@@ -65,6 +68,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(buildRequest());
+    registerFallbackValue(Uint8List(0));
   });
 
   setUp(() {
@@ -121,6 +125,54 @@ void main() {
   }
 
   group('RecoveryCubit', () {
+    test(
+      'a committed recovery keeps the new Secret Key when storage fails',
+      () async {
+        stubPipeline();
+        final secret = Uint8List.fromList(List.filled(32, 9));
+        fakeResult = RecoveryResult(
+          request: buildRequest(),
+          newRecoveryMnemonic: List<String>.generate(24, (i) => 'word$i'),
+          newAccountSecret: secret,
+        );
+        when(() => datasource.recoverAccount(any())).thenAnswer(
+          (_) async => Response<dynamic>(
+            requestOptions: RequestOptions(path: '/api/account/recovery'),
+            statusCode: 204,
+          ),
+        );
+        final store = _MockSecretStore();
+        when(() => store.delete(any())).thenAnswer((_) async {});
+        when(
+          () => store.write(any(), any()),
+        ).thenThrow(Exception('keychain unavailable'));
+        final cubit = RecoveryCubit(
+          datasource: datasource,
+          cryptoService: crypto,
+          sessionUserId: () async => sessionUserId,
+          accountSecrets: store,
+        );
+
+        await recover(cubit);
+
+        expect(
+          cubit.state,
+          isA<RecoveryCompleted>()
+              .having((s) => s.newRecoveryMnemonic, 'phrase', hasLength(24))
+              .having((s) => s.accountId, 'accountId', isNotNull),
+        );
+        expect(cubit.newAccountSecret, List.filled(32, 9));
+        await cubit.close();
+        expect(secret, everyElement(0));
+      },
+    );
+
+    test('initial state is RecoveryInitial', () {
+      final cubit = buildCubit();
+      expect(cubit.state, isA<RecoveryInitial>());
+      cubit.close();
+    });
+
     test('initial state is RecoveryInitial', () {
       final cubit = buildCubit();
       expect(cubit.state, isA<RecoveryInitial>());

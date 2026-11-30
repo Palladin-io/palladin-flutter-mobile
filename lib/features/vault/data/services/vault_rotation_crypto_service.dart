@@ -130,11 +130,12 @@ class VaultRotationCryptoService {
     }
   }
 
-  /// Suite of the Vault Agent message key [keyVersion] from the encrypted
-  /// Vault response: its top-level `vaultAgentMessageKeySuiteId` names the
-  /// current key's suite; any earlier key version predates the migration
-  /// and is legacy.
-  static WrapperSuite agentMessageKeySuite(
+  /// Candidate suites of the Vault Agent message key [keyVersion]. The
+  /// encrypted Vault response names only the current key's suite
+  /// (`vaultAgentMessageKeySuiteId`). Earlier versions may predate the
+  /// migration or follow it, so the caller accepts the VK-protected private
+  /// key only under the candidate whose suite-bound fingerprint matches.
+  static List<WrapperSuite> agentMessageKeySuites(
     Map<String, dynamic> vault,
     int keyVersion,
   ) {
@@ -142,11 +143,11 @@ class VaultRotationCryptoService {
     if (current is! Map || current['keyVersion'] is! int) {
       throw const FormatException('Vault Agent message key is missing');
     }
-    if (current['keyVersion'] != keyVersion) {
-      return WrapperSuite.x25519SealedBoxV1;
-    }
-    return WrapperSuite.tryParse(vault['vaultAgentMessageKeySuiteId']) ??
-        (throw const FormatException('Unknown Vault Agent message key suite'));
+    if (current['keyVersion'] != keyVersion) return WrapperSuite.values;
+    return [
+      WrapperSuite.tryParse(vault['vaultAgentMessageKeySuiteId']) ??
+          (throw const FormatException('Unknown Vault Agent message key suite')),
+    ];
   }
 
   /// Public half of a Vault Agent message key under its published suite.

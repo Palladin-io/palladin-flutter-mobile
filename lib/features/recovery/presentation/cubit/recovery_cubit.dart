@@ -167,11 +167,20 @@ class RecoveryCubit extends Cubit<RecoveryState> {
       AppLogger.i('Recovery', 'Account recovery completed');
       final secret = result.newAccountSecret;
       if (secret != null) {
-        // The old Secret Key no longer opens anything; replace this device's
-        // copy (identity-kdf v3 deleteOn: account recovery).
-        await accountSecrets?.delete(account.userId);
-        await accountSecrets?.write(account.userId, secret);
+        // The server already accepted the new credentials: own the Secret Key
+        // before any fallible storage so the Emergency Kit step still gets it.
         _newAccountSecret = secret;
+        try {
+          // The old Secret Key no longer opens anything; replace this
+          // device's copy (identity-kdf v3 deleteOn: account recovery).
+          await accountSecrets?.delete(account.userId);
+          await accountSecrets?.write(account.userId, secret);
+        } catch (e) {
+          AppLogger.w(
+            'Recovery',
+            'Secret Key not stored on this device: ${e.runtimeType}',
+          );
+        }
       }
       emit(
         RecoveryCompleted(

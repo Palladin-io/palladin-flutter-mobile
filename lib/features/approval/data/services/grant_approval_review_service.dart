@@ -91,7 +91,6 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     var stage = 'grant-fetch';
     Uint8List? vaultKey;
     Uint8List? messagePrivateKey;
-    Uint8List? messagePublicKey;
     Uint8List? signingKey;
     Uint8List? reasonKey;
     Uint8List? plaintext;
@@ -139,27 +138,38 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
             expectedKeyVersion: reason.agentMessageKeyVersion,
           );
       messagePrivateKey = openedMessagePrivateKey;
-      final messageKeySuite = VaultRotationCryptoService.agentMessageKeySuite(
+      final sodium = await SodiumProvider.instance();
+      WrapperSuite? matchedSuite;
+      for (final candidate in VaultRotationCryptoService.agentMessageKeySuites(
         vault,
         reason.agentMessageKeyVersion,
-      );
-      final openedMessagePublicKey =
-          VaultRotationCryptoService.agentMessagePublicKey(
-            await SodiumProvider.instance(),
-            messageKeySuite,
-            openedMessagePrivateKey,
+      )) {
+        final candidatePublicKey =
+            VaultRotationCryptoService.agentMessagePublicKey(
+              sodium,
+              candidate,
+              openedMessagePrivateKey,
+            );
+        try {
+          final fingerprint = VaultProtocolBytes.base64UrlEncode(
+            recipientFingerprint(
+              candidate,
+              RecipientKeyKind.vaultAgentMessage.id,
+              candidatePublicKey,
+            ),
           );
-      messagePublicKey = openedMessagePublicKey;
-      final fingerprint = VaultProtocolBytes.base64UrlEncode(
-        recipientFingerprint(
-          messageKeySuite,
-          RecipientKeyKind.vaultAgentMessage.id,
-          openedMessagePublicKey,
-        ),
-      );
-      if (fingerprint != reason.recipientAgentMessageKeyFingerprint) {
+          if (fingerprint == reason.recipientAgentMessageKeyFingerprint) {
+            matchedSuite = candidate;
+            break;
+          }
+        } finally {
+          candidatePublicKey.fillRange(0, candidatePublicKey.length, 0);
+        }
+      }
+      if (matchedSuite == null) {
         throw const FormatException('Encrypted reason recipient mismatch');
       }
+      final messageKeySuite = matchedSuite;
       stage = 'reason-key';
       reasonKey = await _reasonCrypto.verifyAndOpenKey(
         reason: reason,
@@ -245,7 +255,6 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
       for (final value in [
         vaultKey,
         messagePrivateKey,
-        messagePublicKey,
         signingKey,
         reasonKey,
         plaintext,

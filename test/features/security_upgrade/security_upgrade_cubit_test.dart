@@ -11,6 +11,8 @@ import 'package:mocktail/mocktail.dart';
 
 class _Service extends Mock implements SecurityUpgradeService {}
 
+class _Prepared extends Mock implements PreparedSecurityUpgrade {}
+
 const _accountId = '00112233-4455-4677-8899-aabbccddeeff';
 final _words = List.generate(24, (i) => 'word$i');
 
@@ -33,11 +35,23 @@ void main() {
     registerFallbackValue(_keys());
     registerFallbackValue(const AccountResponse(userId: _accountId));
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(_Prepared());
   });
 
   setUp(() {
     service = _Service();
     calls = [];
+    when(
+      () => service.prepare(
+        password: any(named: 'password'),
+        account: any(named: 'account'),
+        legacyPrivateKey: any(named: 'legacyPrivateKey'),
+        recoveryMnemonic: any(named: 'recoveryMnemonic'),
+      ),
+    ).thenAnswer((_) async {
+      calls.add('prepare');
+      return _Prepared();
+    });
     when(
       () => service.rewrapMemberEnvelopes(
         any(),
@@ -78,10 +92,7 @@ void main() {
       when(
         () => service.commit(
           migrationId: any(named: 'migrationId'),
-          password: any(named: 'password'),
-          account: any(named: 'account'),
-          legacyPrivateKey: any(named: 'legacyPrivateKey'),
-          recoveryMnemonic: any(named: 'recoveryMnemonic'),
+          prepared: any(named: 'prepared'),
         ),
       ).thenAnswer((_) {
         calls.add('commit');
@@ -126,10 +137,9 @@ void main() {
         for (final position in positions) _words[position - 1],
       ]);
 
-      expect(calls, ['commit', 'rewrap', 'messageKeys', 'cleanUp']);
+      expect(calls, ['prepare', 'commit', 'rewrap', 'messageKeys', 'cleanUp']);
       verify(
-        () => service.commit(
-          migrationId: any(named: 'migrationId'),
+        () => service.prepare(
           password: any(named: 'password'),
           account: any(named: 'account'),
           legacyPrivateKey: any(named: 'legacyPrivateKey'),
@@ -147,20 +157,21 @@ void main() {
   );
 
   test(
-    'a network error stops at the step and retry reuses the migration id',
+    'a lost commit response is retried with the same id and material',
     () async {
       final ids = <String>[];
+      final prepared = <PreparedSecurityUpgrade>[];
       var attempts = 0;
       when(
         () => service.commit(
           migrationId: any(named: 'migrationId'),
-          password: any(named: 'password'),
-          account: any(named: 'account'),
-          legacyPrivateKey: any(named: 'legacyPrivateKey'),
-          recoveryMnemonic: any(named: 'recoveryMnemonic'),
+          prepared: any(named: 'prepared'),
         ),
       ).thenAnswer((call) async {
         ids.add(call.namedArguments[#migrationId] as String);
+        prepared.add(
+          call.namedArguments[#prepared] as PreparedSecurityUpgrade,
+        );
         if (attempts++ == 0) {
           throw const SecurityUpgradeException(
             SecurityUpgradeErrorKind.network,
@@ -180,6 +191,8 @@ void main() {
       await cubit.retry();
       expect(cubit.state, isA<SecurityUpgradeEmergencyKit>());
       expect(ids.toSet(), hasLength(1));
+      expect(prepared.toSet(), hasLength(1));
+      expect(calls.where((call) => call == 'prepare'), hasLength(1));
     },
   );
 

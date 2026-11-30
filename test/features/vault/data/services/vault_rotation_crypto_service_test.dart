@@ -701,16 +701,15 @@ void main() {
         'vaultAgentMessagePublicKey': {'keyVersion': 4},
         'vaultAgentMessageKeySuiteId': 'palladin-xwing-v1',
       };
-      expect(
-        VaultRotationCryptoService.agentMessageKeySuite(vault, 4),
+      expect(VaultRotationCryptoService.agentMessageKeySuites(vault, 4), [
         WrapperSuite.xwingV1,
+      ]);
+      expect(
+        VaultRotationCryptoService.agentMessageKeySuites(vault, 3),
+        WrapperSuite.values,
       );
       expect(
-        VaultRotationCryptoService.agentMessageKeySuite(vault, 3),
-        WrapperSuite.x25519SealedBoxV1,
-      );
-      expect(
-        () => VaultRotationCryptoService.agentMessageKeySuite({
+        () => VaultRotationCryptoService.agentMessageKeySuites({
           'vaultAgentMessagePublicKey': {'keyVersion': 4},
           'vaultAgentMessageKeySuiteId': 'palladin-unknown-v9',
         }, 4),

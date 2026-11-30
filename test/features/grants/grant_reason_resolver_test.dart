@@ -26,7 +26,9 @@ class _ReasonCrypto extends Mock implements EncryptedReasonCrypto {}
 void main() {
   setUpAll(() => registerFallbackValue(Uint8List(0)));
 
-  test('decrypts history reason locally and wipes temporary buffers', () async {
+  Future<void> expectResolvedXWingReason({
+    required int currentMessageKeyVersion,
+  }) async {
     final messagePrivateKey = Uint8List.fromList(
       List<int>.generate(32, (index) => index + 1),
     );
@@ -90,7 +92,7 @@ void main() {
       (_) async => <String, dynamic>{
         'organizationId': 'org-1',
         'memberVaultKey': <String, dynamic>{'wrappedVaultKey': const {}},
-        'vaultAgentMessagePublicKey': {'keyVersion': 1},
+        'vaultAgentMessagePublicKey': {'keyVersion': currentMessageKeyVersion},
         'vaultAgentMessageKeySuiteId': 'palladin-xwing-v1',
         'vaultPrivateKeys': <Map<String, dynamic>>[
           {
@@ -146,7 +148,8 @@ void main() {
           keys: keys,
           discovery: discovery,
           reasonCrypto: reasonCrypto,
-          messageKeyFingerprint: (_, _) async => fingerprint,
+          messageKeyFingerprint: (_, suite) async =>
+              suite == WrapperSuite.xwingV1 ? fingerprint : 'other-suite',
         ).resolve(
           grants: [grant],
           memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 5)),
@@ -157,5 +160,15 @@ void main() {
     expect(messagePrivateKey, everyElement(0));
     expect(reasonKey, everyElement(0));
     expect(plaintext, everyElement(0));
-  });
+  }
+
+  test(
+    'decrypts history reason locally and wipes temporary buffers',
+    () => expectResolvedXWingReason(currentMessageKeyVersion: 1),
+  );
+
+  test(
+    'a reason for an earlier X-Wing message key opens under its own suite',
+    () => expectResolvedXWingReason(currentMessageKeyVersion: 2),
+  );
 }

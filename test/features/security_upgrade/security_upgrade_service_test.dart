@@ -84,8 +84,7 @@ void main() {
       final legacy = sodium.randombytes.buf(32);
       final phrase = List.generate(24, (i) => 'abandon');
 
-      final keys = await service.commit(
-        migrationId: '0f0e0d0c-0b0a-4908-8706-050403020100',
+      final prepared = await service.prepare(
         password: 'correct horse battery staple',
         account: const AccountResponse(
           userId: _member,
@@ -101,6 +100,11 @@ void main() {
         ),
         legacyPrivateKey: legacy,
         recoveryMnemonic: phrase,
+      );
+      addTearDown(prepared.dispose);
+      final keys = await service.commit(
+        migrationId: '0f0e0d0c-0b0a-4908-8706-050403020100',
+        prepared: prepared,
       );
       addTearDown(keys.dispose);
 
@@ -124,6 +128,52 @@ void main() {
       }
       expect(wire, isNot(contains(phrase.join(' '))));
       expect(keys.memberKeyVersion, 2);
+    },
+  );
+
+  test(
+    'a retry after a lost response resubmits the stored attempt unchanged',
+    () async {
+      final bodies = <Map<String, Object?>>[];
+      when(() => remote.upgrade(any())).thenAnswer((call) async {
+        bodies.add(call.positionalArguments.single as Map<String, Object?>);
+        if (bodies.length == 1) {
+          throw DioException(requestOptions: RequestOptions());
+        }
+        return const SecurityUpgradeCommit(memberKeyVersion: 2);
+      });
+      final prepared = await service.prepare(
+        password: 'correct horse battery staple',
+        account: const AccountResponse(
+          userId: _member,
+          memberKeyVersion: 1,
+          kdf: IdentityKdfMetadata(
+            securityVersion: 1,
+            minimumSecurityVersion: 1,
+            profileId: IdentityKdfProfile.id,
+            kdfSalt: 'AAECAwQFBgcICQoLDA0ODw',
+            credentialRevision: 3,
+            privateKeyWrapRevision: 4,
+          ),
+        ),
+        legacyPrivateKey: sodium.randombytes.buf(32),
+        recoveryMnemonic: List.generate(24, (i) => 'abandon'),
+      );
+      addTearDown(prepared.dispose);
+      const migrationId = '0f0e0d0c-0b0a-4908-8706-050403020100';
+
+      await expectLater(
+        service.commit(migrationId: migrationId, prepared: prepared),
+        throwsA(isA<DioException>()),
+      );
+      final keys = await service.commit(
+        migrationId: migrationId,
+        prepared: prepared,
+      );
+      addTearDown(keys.dispose);
+
+      expect(jsonEncode(bodies.last), jsonEncode(bodies.first));
+      verify(() => secrets.write(_member, any())).called(1);
     },
   );
 

@@ -59,6 +59,41 @@ final class UpgradedAccountKeys {
   }
 }
 
+/// Version-2 material of one upgrade attempt, held in memory only until the
+/// commit succeeds. The owner calls [dispose].
+class PreparedSecurityUpgrade {
+  PreparedSecurityUpgrade._({
+    required this._request,
+    required this.accountId,
+    required this.email,
+    required this._masterKey,
+    required this._memberPrivateKey,
+    required this._legacyPrivateKey,
+    required this._legacyKeyVersion,
+    required this._accountSecret,
+  });
+
+  final Map<String, Object?> _request;
+  final String accountId;
+  final String email;
+  final Uint8List _masterKey;
+  final Uint8List _memberPrivateKey;
+  final Uint8List _legacyPrivateKey;
+  final int _legacyKeyVersion;
+  final Uint8List _accountSecret;
+
+  void dispose() {
+    for (final secret in [
+      _masterKey,
+      _memberPrivateKey,
+      _legacyPrivateKey,
+      _accountSecret,
+    ]) {
+      secret.fillRange(0, secret.length, 0);
+    }
+  }
+}
+
 /// Re-wrap progress for the non-dismissable progress screen.
 final class RewrapProgress {
   const RewrapProgress({required this.done, required this.total});
@@ -95,12 +130,12 @@ class SecurityUpgradeService {
     sodiumLoader: _sodiumLoader,
   );
 
-  /// Builds version-2 material and submits the atomic upgrade. The Secret Key
-  /// is stored on this device before the request, so a lost response or a
-  /// crash after the commit never strands the account. [migrationId] must be
-  /// reused for retries of the same attempt.
-  Future<UpgradedAccountKeys> commit({
-    required String migrationId,
+  /// Builds version-2 material once per upgrade attempt and stores its Secret
+  /// Key on this device before any request, so a lost response or a crash
+  /// after the commit never strands the account. Retries must reuse the
+  /// returned value: fresh material would replace the stored Secret Key while
+  /// the server may already hold the first attempt.
+  Future<PreparedSecurityUpgrade> prepare({
     required String password,
     required AccountResponse account,
     required Uint8List legacyPrivateKey,
@@ -130,45 +165,65 @@ class SecurityUpgradeService {
         legacyPrivateKey,
       );
       await _accountSecrets.write(account.userId, material.accountSecret);
-      final committed = await _remote.upgrade({
-        'migrationId': migrationId,
-        'sourceSecurityVersion': IdentityKdfProfile.securityVersion,
-        'baseCredentialRevision': kdf.credentialRevision,
-        'basePrivateKeyWrapRevision': kdf.privateKeyWrapRevision,
-        'baseMemberKeyVersion': legacyKeyVersion,
-        'securityVersion': IdentityKdfProfileV2.securityVersion,
-        'kdfProfileId': IdentityKdfProfileV2.id,
-        // Accounts without a password credential (OAuth) prove nothing here;
-        // the backend expects revision 0 and an empty credential.
-        'currentAuthCredential': kdf.credentialRevision == 0
-            ? ''
-            : _b64(current.authCredential),
-        'newAuthCredential': _b64(material.authCredential),
-        'kdfSalt': _b64(material.kdfSalt),
-        'memberPublicKeySuiteId': material.memberKeySuite.wireValue,
-        'memberPublicKey': _b64(material.memberPublicKey),
-        'encryptedPrivateKey': _b64(material.encryptedPrivateKey),
-        'recoverySalt': _b64(material.recoverySalt),
-        'encryptedPrivateKeyByRecovery': _b64(
-          material.encryptedPrivateKeyByRecovery,
-        ),
-        'legacyEncryptedPrivateKey': _b64(legacyWrapped),
-      });
-      final keys = UpgradedAccountKeys(
+      return PreparedSecurityUpgrade._(
+        request: {
+          'sourceSecurityVersion': IdentityKdfProfile.securityVersion,
+          'baseCredentialRevision': kdf.credentialRevision,
+          'basePrivateKeyWrapRevision': kdf.privateKeyWrapRevision,
+          'baseMemberKeyVersion': legacyKeyVersion,
+          'securityVersion': IdentityKdfProfileV2.securityVersion,
+          'kdfProfileId': IdentityKdfProfileV2.id,
+          // Accounts without a password credential (OAuth) prove nothing
+          // here; the backend expects revision 0 and an empty credential.
+          'currentAuthCredential': kdf.credentialRevision == 0
+              ? ''
+              : _b64(current.authCredential),
+          'newAuthCredential': _b64(material.authCredential),
+          'kdfSalt': _b64(material.kdfSalt),
+          'memberPublicKeySuiteId': material.memberKeySuite.wireValue,
+          'memberPublicKey': _b64(material.memberPublicKey),
+          'encryptedPrivateKey': _b64(material.encryptedPrivateKey),
+          'recoverySalt': _b64(material.recoverySalt),
+          'encryptedPrivateKeyByRecovery': _b64(
+            material.encryptedPrivateKeyByRecovery,
+          ),
+          'legacyEncryptedPrivateKey': _b64(legacyWrapped),
+        },
         accountId: account.userId,
         email: account.email,
         masterKey: Uint8List.fromList(material.masterKey),
         memberPrivateKey: Uint8List.fromList(material.memberPrivateKey),
-        memberKeyVersion: committed.memberKeyVersion,
         legacyPrivateKey: Uint8List.fromList(legacyPrivateKey),
         legacyKeyVersion: legacyKeyVersion,
         accountSecret: Uint8List.fromList(material.accountSecret),
       );
-      return keys;
     } finally {
       current.dispose();
       material?.dispose();
     }
+  }
+
+  /// Submits the atomic upgrade. The commit is idempotent by [migrationId],
+  /// so a retry with the same id and [prepared] value is safe. The returned
+  /// keys are copies; [prepared] stays owned by the caller.
+  Future<UpgradedAccountKeys> commit({
+    required String migrationId,
+    required PreparedSecurityUpgrade prepared,
+  }) async {
+    final committed = await _remote.upgrade({
+      'migrationId': migrationId,
+      ...prepared._request,
+    });
+    return UpgradedAccountKeys(
+      accountId: prepared.accountId,
+      email: prepared.email,
+      masterKey: Uint8List.fromList(prepared._masterKey),
+      memberPrivateKey: Uint8List.fromList(prepared._memberPrivateKey),
+      memberKeyVersion: committed.memberKeyVersion,
+      legacyPrivateKey: Uint8List.fromList(prepared._legacyPrivateKey),
+      legacyKeyVersion: prepared._legacyKeyVersion,
+      accountSecret: Uint8List.fromList(prepared._accountSecret),
+    );
   }
 
   /// Rebuilds the resume keys after a version-2 unlock: the old member key is

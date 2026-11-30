@@ -75,5 +75,7 @@ read-only `palladin-x25519-sealed-box-v1` suite fails with
 `KeyMigrationPendingException`, shown as `ApprovalErrorKind.keyMigrationPending`.
 
 Encrypted reasons open under the Vault Agent message key suite named by the
-encrypted Vault response (`vaultAgentMessageKeySuiteId` for the current key
-version, legacy for earlier versions); a reason claiming another suite fails.
+encrypted Vault response (`vaultAgentMessageKeySuiteId`) for the current key
+version. The response names no suite for earlier versions, so their
+VK-protected private key is accepted only under the supported suite whose
+suite-bound fingerprint matches the reason; a reason matching no suite fails.

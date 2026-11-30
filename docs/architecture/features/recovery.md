@@ -26,7 +26,9 @@ light backgrounds and the existing per-step layout remain unchanged.
   the member key and the account's profile, but generates a new Secret Key,
   KDF salt and recovery phrase. After `PUT /api/account/recovery` succeeds the
   old Secret Key copy is deleted, the new one stored, and the new Emergency
-  Kit is shown before the new phrase. A version-1 account recovers in version
+  Kit is shown before the new phrase. If device storage fails after the
+  server accepted the recovery, the cubit still owns the new Secret Key and
+  shows the Emergency Kit and phrase. A version-1 account recovers in version
   1 and upgrades on its next unlock.
 
 **Cross-feature deps:** `vault` (`VaultProtocolBytes` strict base64url), `onboarding` (mnemonic utilities + shared widgets), `auth` (post-recovery sign-in state).

@@ -90,7 +90,7 @@ final class SecurityUpgradeDone extends SecurityUpgradeState {
 
 /// Runs the resumable upgrade. A fresh upgrade first shows the new recovery
 /// phrase and has it confirmed, then commits (the Secret Key is stored on the
-/// device before the request), re-wraps member envelopes, migrates Vault
+/// device before the request and reused by every retry), re-wraps member envelopes, migrates Vault
 /// Agent message keys and shows the Emergency Kit. Network errors stop at the
 /// current step and `retry` continues without repeating finished work.
 class SecurityUpgradeCubit extends Cubit<SecurityUpgradeState> {
@@ -116,6 +116,9 @@ class SecurityUpgradeCubit extends Cubit<SecurityUpgradeState> {
   final Random _random;
   late final String _migrationId;
   UpgradedAccountKeys? _keys;
+
+  /// Material of the attempt in flight; every retry resubmits it unchanged.
+  PreparedSecurityUpgrade? _prepared;
   List<String>? _phrase;
   bool _phraseConfirmed = false;
   List<int> _positions = const [];
@@ -148,13 +151,18 @@ class SecurityUpgradeCubit extends Cubit<SecurityUpgradeState> {
         emit(
           progress = progress.copyWith(accountKey: UpgradeStepStatus.running),
         );
-        _keys = await _service.commit(
-          migrationId: _migrationId,
+        final prepared = _prepared ??= await _service.prepare(
           password: fresh.password,
           account: fresh.account,
           legacyPrivateKey: fresh.legacyPrivateKey,
           recoveryMnemonic: _phrase!,
         );
+        _keys = await _service.commit(
+          migrationId: _migrationId,
+          prepared: prepared,
+        );
+        prepared.dispose();
+        _prepared = null;
         fresh.dispose();
       }
       if (isClosed) return;
@@ -287,6 +295,8 @@ class SecurityUpgradeCubit extends Cubit<SecurityUpgradeState> {
   Future<void> close() {
     _keys?.dispose();
     _keys = null;
+    _prepared?.dispose();
+    _prepared = null;
     _start.dispose();
     return super.close();
   }
