@@ -61,6 +61,7 @@ For each protected environment configure:
 - corresponding `PRODUCTION_GOOGLE_SERVER_CLIENT_ID` / `STAGING_GOOGLE_SERVER_CLIENT_ID`.
 - `GOOGLE_IOS_CLIENT_ID`, `FIREBASE_ANDROID_CONFIG`, `FIREBASE_IOS_CONFIG` for that app identity.
 - `APP_GROUP_IDENTIFIER`: exact configured Xcode App Group, not an inferred value.
+- `PALLADIN_SHARING_HOST` (optional): bare lowercase web panel host whose `/share/*` and `/agent-pairing/*` links open this app, e.g. `panel.palladin.io`. It feeds `PALLADIN_SHARING_WEB_ORIGIN`, the Android App Links intent filters and the iOS associated domain. The same host must publish matching `assetlinks.json` / `apple-app-site-association` for this app identity (web panel `PALLADIN_APP_LINK_*`). Empty keeps app links disabled.
 - `GOOGLE_PLAY_WORKLOAD_IDENTITY_PROVIDER`, `GOOGLE_PLAY_SERVICE_ACCOUNT`: Google Workload Identity Federation restricted to this repository, main and the exact environment. Grant only the app-scoped permissions needed for testing-track releases; do not grant production publication for this flow.
 - `TESTFLIGHT_INTERNAL_GROUP_ID`: existing internal group with automatic access to builds; ensure the intended App Store Connect user is a member. Public/external beta is not enabled.
 
