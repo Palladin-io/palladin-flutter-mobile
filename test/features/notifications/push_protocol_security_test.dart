@@ -497,6 +497,7 @@ void main() {
       analytics: AnalyticsService.instance,
       repository: repository,
     );
+    await cubit.sessionReady();
     await cubit.onNotificationTapped(_push());
     expect(cubit.state, '/inbox?focus=notification');
 
@@ -506,6 +507,52 @@ void main() {
     cubit.consumed();
     await cubit.onNotificationTapped(_push());
     expect(cubit.state, isNull);
+    await cubit.close();
+  });
+
+  test('tap on a locked app opens the Inbox item after unlock', () async {
+    final repository = _Repository();
+    when(
+      () => repository.list(cursor: any(named: 'cursor')),
+    ).thenAnswer((_) async => NotificationPage(items: [_inbox()]));
+    final cubit = PushNavigationCubit(
+      analytics: AnalyticsService.instance,
+      repository: repository,
+    );
+
+    await cubit.onNotificationTapped(_push());
+    expect(cubit.state, isNull);
+    verifyNever(() => repository.list(cursor: any(named: 'cursor')));
+
+    await cubit.sessionReady();
+    expect(cubit.state, '/inbox?focus=notification');
+    await cubit.close();
+  });
+
+  test('a lock keeps the tap, sign-out drops it', () async {
+    final repository = _Repository();
+    when(
+      () => repository.list(cursor: any(named: 'cursor')),
+    ).thenAnswer((_) async => NotificationPage(items: [_inbox()]));
+    final cubit = PushNavigationCubit(
+      analytics: AnalyticsService.instance,
+      repository: repository,
+    );
+
+    await cubit.sessionReady();
+    cubit.sessionLocked();
+    await cubit.onNotificationTapped(_push());
+    expect(cubit.state, isNull);
+    await cubit.sessionReady();
+    expect(cubit.state, '/inbox?focus=notification');
+
+    cubit.consumed();
+    cubit.sessionLocked();
+    await cubit.onNotificationTapped(_push());
+    cubit.reset();
+    await cubit.sessionReady();
+    expect(cubit.state, isNull);
+    verify(() => repository.list(cursor: any(named: 'cursor'))).called(1);
     await cubit.close();
   });
 }

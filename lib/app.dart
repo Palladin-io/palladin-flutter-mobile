@@ -645,6 +645,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                     )),
             listener: (_, state) {
               final authenticated = state as AuthAuthenticated;
+              unawaited(_pushNavigationCubit.sessionReady());
               _autoFillUnlockSessionIdentity = Object();
               _historyActivation = _generatedPasswordHistory
                   .activate(authenticated.userId)
@@ -668,6 +669,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                 !previous.isVaultLocked &&
                 (current is! AuthAuthenticated || current.isVaultLocked),
             listener: (_, _) {
+              _pushNavigationCubit.sessionLocked();
               _memberIndexPreparation.lock();
               _autoFillUnlockSessionIdentity = Object();
               _appliedVaultInvalidationRanks.clear();
@@ -868,6 +870,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       _pushService.unregister();
       _signalR.disconnect();
       getIt<NotificationCenterCubit>().reset();
+      _pushNavigationCubit.reset();
       if (_supportsAutoFill) unawaited(_clearAutoFillAfterSessionLoss());
     }
   }

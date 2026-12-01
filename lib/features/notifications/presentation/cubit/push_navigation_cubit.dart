@@ -26,31 +26,58 @@ class PushNavigationCubit extends Cubit<String?> {
 
   final AnalyticsService _analytics;
   final NotificationCenterRepository _repository;
+  PushMessage? _pending;
+  bool _sessionReady = false;
   bool _resolving = false;
 
   /// Handles a notification the user tapped. Fires the
-  /// `mb:push:notification-tapped` analytics event and emits the
-  /// resolved route (or `null` when there is nothing to navigate to).
+  /// `mb:push:notification-tapped` analytics event and keeps the tap until
+  /// the account is unlocked: a tap usually starts or resumes a locked app,
+  /// whose unlock redirect would otherwise discard the destination.
   Future<void> onNotificationTapped(PushMessage message) async {
-    if (_resolving) return;
-    _resolving = true;
     AppLogger.i('Push', 'Notification tapped');
     _analytics.capture(
       'push',
       'notification-tapped',
       properties: {'type': message.type.name},
     );
+    _pending = message;
+    await _resolvePending();
+  }
 
-    try {
-      final id = await _resolveAuthorizedInboxId(message);
-      if (id == null) return;
-      emit(null);
-      emit('/inbox?focus=${Uri.encodeQueryComponent(id)}');
-    } catch (_) {
-      // 401/403/404, deleted references and network failures fail closed.
-      AppLogger.w('Push', 'Inbox notification could not be resolved');
-    } finally {
-      _resolving = false;
+  /// The unlocked session can call the API and render the Inbox.
+  Future<void> sessionReady() async {
+    _sessionReady = true;
+    await _resolvePending();
+  }
+
+  /// Keeps a pending tap so unlocking the same session continues to it.
+  void sessionLocked() => _sessionReady = false;
+
+  /// Drops any tap that belonged to the signed-out account.
+  void reset() {
+    _sessionReady = false;
+    _pending = null;
+    emit(null);
+  }
+
+  Future<void> _resolvePending() async {
+    while (_sessionReady && !_resolving && _pending != null) {
+      final message = _pending!;
+      _pending = null;
+      _resolving = true;
+      try {
+        final id = await _resolveAuthorizedInboxId(message);
+        if (id != null && _sessionReady) {
+          emit(null);
+          emit('/inbox?focus=${Uri.encodeQueryComponent(id)}');
+        }
+      } catch (_) {
+        // 401/403/404, deleted references and network failures fail closed.
+        AppLogger.w('Push', 'Inbox notification could not be resolved');
+      } finally {
+        _resolving = false;
+      }
     }
   }
 
