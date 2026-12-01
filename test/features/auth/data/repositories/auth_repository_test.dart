@@ -163,6 +163,31 @@ void main() {
       expect(order, ['secret', 'tokens']);
     });
 
+    test('a failed Secret Key deletion still clears the session', () async {
+      final secrets = MockAccountSecretStore();
+      when(() => secrets.delete('user-1'))
+          .thenThrow(Exception('keystore unavailable'));
+      when(() => mockStorage.userId).thenAnswer((_) async => 'user-1');
+      when(() => mockStorage.refreshToken).thenAnswer((_) async => null);
+      when(() => mockStorage.clearAll()).thenAnswer((_) async {});
+      final withSecrets = AuthRepositoryImpl(
+        remoteDatasource: mockDatasource,
+        tokenStorage: mockStorage,
+        biometricKeyStore: BiometricStorageKeyStore(
+          markerStorage: mockSecureStorage,
+        ),
+        autoFillCacheInvalidator: mockAutoFillCacheInvalidator,
+        generatedPasswordHistory: mockGeneratedHistory,
+        currentEntryCacheInvalidator: mockCurrentEntryCacheInvalidator,
+        accountSecrets: secrets,
+      );
+
+      await withSecrets.logout();
+
+      verify(() => mockStorage.clearAll()).called(1);
+      expect(protectedKeyPresent, isFalse);
+    });
+
     test('clears storage even if backend logout fails', () async {
       when(() => mockStorage.refreshToken)
           .thenAnswer((_) async => 'refresh-456');

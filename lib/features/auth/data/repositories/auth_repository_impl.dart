@@ -146,7 +146,16 @@ class AuthRepositoryImpl implements AuthRepository {
     BiometricKeyCleanupException? biometricCleanupError;
     try {
       if (secrets != null && userId != null && userId.isNotEmpty) {
-        await secrets.delete(userId);
+        try {
+          await secrets.delete(userId);
+        } catch (e) {
+          // The Secret Key opens nothing without the master password; a
+          // failed deletion must not keep the session signed in.
+          AppLogger.w(
+            'Auth',
+            'Secret Key deletion failed on sign-out: ${e.runtimeType}',
+          );
+        }
       }
       await tokenStorage.clearAll();
     } finally {
