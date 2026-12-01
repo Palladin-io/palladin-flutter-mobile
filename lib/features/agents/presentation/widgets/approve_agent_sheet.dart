@@ -82,12 +82,8 @@ class ApproveAgentSheet extends StatefulWidget {
 
 class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
   late final TextEditingController _nameController;
-  late final TextEditingController _typeController;
 
-  /// Resolved wire value for the selected type. Stays in sync with
-  /// [_typeController]: when the user picks a built-in option it stores
-  /// the camelCase wire value; when they type freely it stores the raw
-  /// text (mirrors the web combobox semantics).
+  /// Wire value of the chosen type: a built-in value or the typed text.
   String? _selectedTypeValue;
 
   /// Selected Material icon name, or `null` when none chosen.
@@ -104,16 +100,12 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
       text: widget.initialName?.trim() ?? '',
     );
     final type = widget.initialType?.trim() ?? '';
-    _typeController = TextEditingController(text: type);
-    // Seed the wire value directly — setting the controller text before the
-    // autocomplete mounts does not fire its onChanged listener.
     _selectedTypeValue = type.isEmpty ? null : type;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _typeController.dispose();
     super.dispose();
   }
 
@@ -157,10 +149,8 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
           ),
           const SizedBox(height: AppSpacing.lg),
           AgentTypeAutocomplete(
-            controller: _typeController,
-            onChanged: (value, _) {
-              setState(() => _selectedTypeValue = value);
-            },
+            initialType: _selectedTypeValue,
+            onChanged: (value) => _selectedTypeValue = value,
           ),
           const SizedBox(height: AppSpacing.lg),
           AgentIconPicker(

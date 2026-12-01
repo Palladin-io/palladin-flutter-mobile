@@ -322,6 +322,32 @@ void main() {
       );
     });
 
+    for (final (action, responses) in [
+      ('reserve', {'display-name/reserve': 404}),
+      ('approve', {'display-name/reserve': '', 'approve': 404}),
+      ('reject', {'reject': 404}),
+    ]) {
+      test(
+        '404 from $action before the deadline is terminal unavailability',
+        () async {
+          final cubit = _cubit(_Server({'claim': _claim(), ...responses}));
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          if (action == 'reject') {
+            await cubit.reject();
+          } else {
+            await cubit.approve(
+              displayName: 'Build bot',
+              key: const ExistingPairingKey('key-1'),
+            );
+          }
+
+          expect((cubit.state as AgentPairingLoadFailed).unavailable, isTrue);
+        },
+      );
+    }
+
     test('404 after the deadline during approval reports expiry', () async {
       var now = DateTime.utc(2029);
       final server = _Server({

@@ -258,6 +258,13 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
       _emitIfOpen(const AgentPairingFinished(AgentPairingOutcome.expired));
       return;
     }
+    // Approved, rejected or withdrawn elsewhere before the deadline: the
+    // request is gone, so the form must not offer a retry.
+    if (kind == AgentPairingErrorKind.notFound) {
+      _deadline?.cancel();
+      _emitIfOpen(const AgentPairingLoadFailed(unavailable: true));
+      return;
+    }
     _emitIfOpen(ready.copyWith(clearAction: true, actionError: kind));
   }
 

@@ -149,11 +149,9 @@ class _PairingFormState extends State<_PairingForm> {
   late final AgentPairingReady _initial;
   late final TextEditingController _name;
   final _newKeyName = TextEditingController();
-  final _type = TextEditingController();
 
-  /// Wire value of the chosen type: a built-in option or free text.
+  /// Wire value of the chosen type; starts as the runtime-declared type.
   String? _typeValue;
-  bool _typeSeeded = false;
   String? _keyChoice;
   String? _iconKey;
   Color _iconColor = defaultAgentColor;
@@ -166,6 +164,7 @@ class _PairingFormState extends State<_PairingForm> {
     super.initState();
     _initial = context.read<AgentPairingCubit>().state as AgentPairingReady;
     _name = TextEditingController(text: _initial.initialDisplayName);
+    _typeValue = _initial.claim.type;
     final claim = _initial.claim;
     _keyChoice = claim.apiKeys.isNotEmpty
         ? claim.apiKeys.first.apiKeyId
@@ -175,23 +174,9 @@ class _PairingFormState extends State<_PairingForm> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_typeSeeded) return;
-    _typeSeeded = true;
-    // Defaults to the runtime-declared type, shown by its localized label.
-    final declared = _initial.claim.type;
-    _typeValue = declared;
-    _type.text = declared == null
-        ? ''
-        : agentTypeLabel(AppLocalizations.of(context)!, declared) ?? declared;
-  }
-
-  @override
   void dispose() {
     _name.dispose();
     _newKeyName.dispose();
-    _type.dispose();
     super.dispose();
   }
 
@@ -255,8 +240,8 @@ class _PairingFormState extends State<_PairingForm> {
           ),
           const SizedBox(height: AppSpacing.fieldGap),
           AgentTypeAutocomplete(
-            controller: _type,
-            onChanged: (value, _) => _typeValue = value,
+            initialType: _initial.claim.type,
+            onChanged: (value) => _typeValue = value,
           ),
           const SizedBox(height: AppSpacing.fieldGap),
           if (claim.apiKeys.isEmpty && !claim.canCreateApiKey)
