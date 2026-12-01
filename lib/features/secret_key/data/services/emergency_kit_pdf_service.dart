@@ -43,7 +43,7 @@ class EmergencyKitPdfService {
   EmergencyKitPdfService({
     Future<ByteData> Function(String asset)? assetLoader,
     Future<Directory> Function()? temporaryDirectory,
-    Future<void> Function(XFile file)? shareFile,
+    Future<void> Function(XFile file, Rect origin)? shareFile,
   }) : _assetLoader = assetLoader ?? rootBundle.load,
        _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
        _shareFile = shareFile ?? _systemShare;
@@ -52,7 +52,7 @@ class EmergencyKitPdfService {
 
   final Future<ByteData> Function(String asset) _assetLoader;
   final Future<Directory> Function() _temporaryDirectory;
-  final Future<void> Function(XFile file) _shareFile;
+  final Future<void> Function(XFile file, Rect origin) _shareFile;
 
   Future<Uint8List> build({
     required String email,
@@ -85,25 +85,25 @@ class EmergencyKitPdfService {
     return document.save();
   }
 
-  /// Shares the PDF through the system sheet. The only file is a private
-  /// temporary copy that is deleted once the sheet completes.
-  Future<void> share(Uint8List bytes) async {
+  /// Shares the PDF through the system sheet anchored at [origin] (required
+  /// by the iPad popover). The only file is a private temporary copy that is
+  /// deleted once the sheet completes.
+  Future<void> share(Uint8List bytes, {required Rect origin}) async {
     final root = await _temporaryDirectory();
-    final parent = await Directory(
-      p.join(root.path, 'emergency-kit'),
-    ).create(recursive: true);
+    final parent = await Directory(p.join(root.path, 'emergency-kit'))
+        .create(recursive: true);
     final directory = await parent.createTemp();
     try {
       final file = File(p.join(directory.path, fileName));
       await file.writeAsBytes(bytes, flush: true);
-      await _shareFile(XFile(file.path, mimeType: 'application/pdf'));
+      await _shareFile(XFile(file.path, mimeType: 'application/pdf'), origin);
     } finally {
       if (directory.existsSync()) await directory.delete(recursive: true);
     }
   }
 
-  static Future<void> _systemShare(XFile file) async {
-    await Share.shareXFiles([file]);
+  static Future<void> _systemShare(XFile file, Rect origin) async {
+    await Share.shareXFiles([file], sharePositionOrigin: origin);
   }
 
   pw.Widget _page(

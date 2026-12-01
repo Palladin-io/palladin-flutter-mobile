@@ -79,7 +79,7 @@ void main() {
         final service = EmergencyKitPdfService(
           assetLoader: _font,
           temporaryDirectory: () async => temp,
-          shareFile: (file) async {
+          shareFile: (file, _) async {
             sharedPath = file.path;
             existedDuringShare = File(file.path).existsSync();
           },
@@ -94,7 +94,7 @@ void main() {
         );
         expect(ascii.decode(bytes.sublist(0, 4)), '%PDF');
 
-        await service.share(bytes);
+        await service.share(bytes, origin: Rect.zero);
         expect(existedDuringShare, isTrue);
         expect(sharedPath, endsWith(EmergencyKitPdfService.fileName));
         expect(File(sharedPath!).existsSync(), isFalse);
@@ -129,11 +129,15 @@ void main() {
       tester,
     ) async {
       final shared = <XFile>[];
+      final origins = <Rect>[];
       final temp = Directory.systemTemp.createTempSync('kit-step');
       final service = EmergencyKitPdfService(
         assetLoader: _font,
         temporaryDirectory: () async => temp,
-        shareFile: (file) async => shared.add(file),
+        shareFile: (file, origin) async {
+          shared.add(file);
+          origins.add(origin);
+        },
       );
       var continued = false;
       tester.view.physicalSize = const Size(800, 2400);
@@ -170,6 +174,8 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(shared, hasLength(1));
+      // The iPad share popover needs a non-empty anchor.
+      expect(origins.single.isEmpty, isFalse);
 
       await tester.tap(find.byKey(const ValueKey('emergencyKitSavedConfirm')));
       await tester.pump();
@@ -240,9 +246,8 @@ void main() {
     test(
       'masks the Secret Key and exports only after the password matches',
       () async {
-        when(
-          () => store.read(_accountId),
-        ).thenAnswer((_) async => Uint8List.fromList(_secret));
+        when(() => store.read(_accountId))
+            .thenAnswer((_) async => Uint8List.fromList(_secret));
         final cubit = build();
         await cubit.load();
         final ready = cubit.state as EmergencyKitSettingsReady;
@@ -321,9 +326,8 @@ void main() {
         ),
       );
       final store = _Store();
-      when(
-        () => store.read(_accountId),
-      ).thenAnswer((_) async => Uint8List.fromList(_secret));
+      when(() => store.read(_accountId))
+          .thenAnswer((_) async => Uint8List.fromList(_secret));
       await tester.pumpWidget(
         _app(
           BlocProvider<AuthBloc>.value(

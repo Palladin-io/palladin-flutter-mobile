@@ -45,6 +45,10 @@ Future<void> exportEmergencyKit({
 }) async {
   final l10n = AppLocalizations.of(context)!;
   final locale = Localizations.localeOf(context).toLanguageTag();
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box != null && box.hasSize
+      ? box.localToGlobal(Offset.zero) & box.size
+      : Rect.zero;
   final bytes = await service.build(
     email: email,
     accountId: accountId,
@@ -54,7 +58,7 @@ Future<void> exportEmergencyKit({
     labels: emergencyKitLabels(l10n),
   );
   try {
-    await service.share(bytes);
+    await service.share(bytes, origin: origin);
   } finally {
     bytes.fillRange(0, bytes.length, 0);
   }

@@ -127,6 +127,7 @@ void main() {
   String scenario = 'happy';
 
   setUpAll(() async {
+    registerFallbackValue(Rect.zero);
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(
       const EmergencyKitLabels(
@@ -445,7 +446,8 @@ void main() {
         labels: any(named: 'labels'),
       ),
     ).thenAnswer((_) async => Uint8List(4));
-    when(() => kitPdf.share(any())).thenAnswer((_) async {});
+    when(() => kitPdf.share(any(), origin: any(named: 'origin')))
+        .thenAnswer((_) async {});
     getIt.registerSingleton<EmergencyKitPdfService>(kitPdf);
     getIt.registerSingleton<EntryShareRecipientAuthority>(authority);
     getIt.registerSingleton<EntryShareCryptoService>(
