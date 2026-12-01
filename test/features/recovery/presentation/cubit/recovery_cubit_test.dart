@@ -213,6 +213,21 @@ void main() {
         await cubit.close();
       });
 
+      test(
+        'a 401 after a token-refresh retry keeps the new Secret Key',
+        () async {
+          when(() => datasource.recoverAccount(any()))
+              .thenThrow(failure(status: 401));
+          final cubit = cubitWithStore();
+
+          await recover(cubit);
+
+          expect(writes, [List.filled(32, 9)]);
+          expect(cubit.state, isA<RecoveryFailed>());
+          await cubit.close();
+        },
+      );
+
       test('a lost response keeps the new Secret Key on the device', () async {
         when(() => datasource.recoverAccount(any())).thenThrow(failure());
         final cubit = cubitWithStore();

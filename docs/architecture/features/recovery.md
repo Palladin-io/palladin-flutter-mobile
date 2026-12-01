@@ -22,8 +22,9 @@ light backgrounds and the existing per-step layout remain unchanged.
 - **Secret Key:** recovery keeps the member key but generates a new Secret Key,
   KDF salt and recovery phrase. The new Secret Key is written to
   `AccountSecretStore` **before** the irreversible `PUT`, so a lost response
-  never loses the only copy. A definite rejection (HTTP 4xx) restores the
-  previous copy; an ambiguous failure keeps the new one. The new Emergency Kit
+  never loses the only copy. A definite rejection (HTTP 4xx other than 401 and
+  408) restores the previous copy; an ambiguous failure, including a 401 that
+  the auth interceptor reports after a token-refresh retry, keeps the new one. The new Emergency Kit
   is shown before the new phrase.
 - A password-only version-1 account fails closed with
   `AccountRecreationRequiredException`; it is re-created, not recovered.

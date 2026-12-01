@@ -263,7 +263,7 @@ void main() {
                   'grantOrRequestId': grantId,
                 },
                 'binding': {
-                  'wrapperSuiteId': 'palladin-x25519-sealed-box-v1',
+                  'wrapperSuiteId': 'palladin-xwing-v1',
                   'requestedMethods': 4,
                 },
               },

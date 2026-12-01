@@ -5,8 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import 'device_secure_storage.dart';
-
 /// Signed per-flavor iOS Keychain access groups for the Secret Key.
 ///
 /// [shared] is the dedicated `<team>.<bundle>.secret-key` group that only the
@@ -47,6 +45,16 @@ final class AccountSecretKeychainGroups {
   }
 }
 
+/// Android keeps the Secret Key in its own encrypted preferences file so bulk
+/// session cleanup (`SecureTokenStorage.clearAll` after a 401 or failed
+/// refresh) never deletes it. iOS ignores these options.
+const accountSecretStorage = FlutterSecureStorage(
+  aOptions: AndroidOptions(
+    encryptedSharedPreferences: true,
+    sharedPreferencesName: 'palladin_account_secret',
+  ),
+);
+
 /// Trusted-device copy of the Secret Key (`identity-kdf/v3`
 /// `deviceAssistance.mobileHardwareWrapper`).
 ///
@@ -59,7 +67,7 @@ final class AccountSecretKeychainGroups {
 /// extraction rules exclude from backup and device transfer.
 class AccountSecretStore {
   AccountSecretStore({
-    this._storage = deviceSecureStorage,
+    this._storage = accountSecretStorage,
     Future<AccountSecretKeychainGroups> Function()? iosKeychainGroups,
   }) : _iosKeychainGroups =
            iosKeychainGroups ??

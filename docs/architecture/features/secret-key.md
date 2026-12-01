@@ -7,7 +7,9 @@ device-to-device transfer (`identity-kdf/v3` `devicePairing`, protocol 2).
   iOS: a `WhenUnlockedThisDeviceOnly`, non-synchronizable Keychain item in the
   dedicated per-flavor Secret Key access group shared only with the Credential
   Provider (see [autofill](autofill.md#secret-key-accounts-cvt-690)). Android:
-  Keystore-backed EncryptedSharedPreferences excluded from backup and transfer.
+  Keystore-backed EncryptedSharedPreferences in its own file
+  (`palladin_account_secret`), so session cleanup after a 401 or failed refresh
+  never deletes it; excluded from backup and transfer.
 - **Data:** `SecretKeyTransferRemoteDatasource` is an opaque relay. Only public
   keys, server challenges and ciphertext cross it. Errors are the typed
   `SecretKeyTransferErrorKind`; presentation maps them to

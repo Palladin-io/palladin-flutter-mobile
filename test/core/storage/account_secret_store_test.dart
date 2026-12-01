@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/storage/account_secret_store.dart';
+import 'package:mobile_palladin/core/storage/device_secure_storage.dart';
 
 typedef _Item = ({String value, Map<String, String> options});
 
@@ -200,26 +201,23 @@ void main() {
       },
     );
 
-    test(
-      'a crash between the shared write and the legacy delete is repaired on the next launch',
-      () async {
-        seedLegacy(key, encode(secret));
-        keychain.failDeleteInGroups.add(groups.legacy);
+    test('a crash between the shared write and the legacy delete is repaired on the next launch', () async {
+      seedLegacy(key, encode(secret));
+      keychain.failDeleteInGroups.add(groups.legacy);
 
-        await expectLater(
-          iosStore().migrateLegacyKeychainItems(),
-          throwsA(isA<PlatformException>()),
-        );
-        expect(keychain.items[(groups.shared, key)]!.value, encode(secret));
-        expect(keychain.items[(groups.legacy, key)]!.value, encode(secret));
+      await expectLater(
+        iosStore().migrateLegacyKeychainItems(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(keychain.items[(groups.shared, key)]!.value, encode(secret));
+      expect(keychain.items[(groups.legacy, key)]!.value, encode(secret));
 
-        keychain.failDeleteInGroups.clear();
-        await iosStore().migrateLegacyKeychainItems();
+      keychain.failDeleteInGroups.clear();
+      await iosStore().migrateLegacyKeychainItems();
 
-        expect(keychain.items.keys, [(groups.shared, key)]);
-        expect(await iosStore().read(accountId), secret);
-      },
-    );
+      expect(keychain.items.keys, [(groups.shared, key)]);
+      expect(await iosStore().read(accountId), secret);
+    });
 
     test('a shared item written after the update wins over legacy', () async {
       seedLegacy(key, encode(older));
@@ -312,5 +310,13 @@ void main() {
         );
       });
     }
+  });
+
+  test('Android keeps the Secret Key outside the session token file', () {
+    // SecureTokenStorage.clearAll deletes every item in deviceSecureStorage.
+    expect(
+      accountSecretStorage.aOptions.toMap()['sharedPreferencesName'],
+      isNot(deviceSecureStorage.aOptions.toMap()['sharedPreferencesName']),
+    );
   });
 }

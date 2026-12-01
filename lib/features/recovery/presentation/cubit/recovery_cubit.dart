@@ -216,7 +216,9 @@ class RecoveryCubit extends Cubit<RecoveryState> {
   /// Stores the new Secret Key on this device before the irreversible
   /// commit, so a lost response never loses the only copy. Only a definite
   /// rejection restores the previous copy; an ambiguous failure keeps the new
-  /// one because the server may already have committed it.
+  /// one because the server may already have committed it. A 401 is
+  /// ambiguous: the auth interceptor reports it when a token-refresh retry,
+  /// which may have committed, lost its response.
   Future<void> _commitWithDurableSecretKey(
     String accountId,
     RecoveryResult result,
@@ -229,7 +231,11 @@ class RecoveryCubit extends Cubit<RecoveryState> {
         await datasource.recoverAccount(result.request);
       } on DioException catch (e) {
         final status = e.response?.statusCode;
-        if (status != null && status >= 400 && status < 500) {
+        if (status != null &&
+            status >= 400 &&
+            status < 500 &&
+            status != 401 &&
+            status != 408) {
           await _restoreSecretKey(accountId, previous);
         }
         rethrow;
