@@ -1719,8 +1719,6 @@
   "agentPairingLoadError": "Ta prośba o parowanie jest niedostępna, wygasła albo nie masz do niej dostępu.",
   "agentPairingUnavailable": "Ten wniosek parowania nie jest już dostępny lub należy do innej organizacji. Uruchom ponownie polecenie parowania i zaloguj się do właściwej organizacji.",
   "agentPairingDisplayName": "Nazwa wyświetlana",
-  "agentPairingType": "Typ Agenta",
-  "agentPairingTypeAbsent": "Nie zadeklarowano",
   "agentPairingHostname": "Host (deklarowany przez runtime)",
   "agentPairingIp": "IP przy rozpoczęciu parowania",
   "agentPairingPublicKey": "Klucz publiczny",

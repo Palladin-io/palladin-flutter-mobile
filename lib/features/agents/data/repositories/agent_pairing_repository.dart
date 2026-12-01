@@ -32,15 +32,18 @@ class AgentPairingRepository {
   Future<void> reserveDisplayName(String pairingId, String displayName) =>
       _post(pairingId, 'display-name/reserve', {'displayName': displayName});
 
-  /// Activates the Agent bound to an existing API key; returns its id.
+  /// Activates the Agent bound to an existing API key; returns its id. A
+  /// null [type] keeps the type the runtime declared at pairing.
   Future<String> approveWithExistingKey(
     String pairingId, {
     required String displayName,
     required String apiKeyId,
+    String? type,
     String? iconKey,
   }) => _approve(pairingId, 'approve', {
     'displayName': displayName,
     'apiKeyId': apiKeyId,
+    'type': ?type,
     'iconKey': ?iconKey,
   });
 
@@ -49,10 +52,12 @@ class AgentPairingRepository {
     String pairingId, {
     required String displayName,
     required String newApiKeyName,
+    String? type,
     String? iconKey,
   }) => _approve(pairingId, 'approve-with-new-key', {
     'displayName': displayName,
     'newApiKeyName': newApiKeyName,
+    'type': ?type,
     'iconKey': ?iconKey,
   });
 

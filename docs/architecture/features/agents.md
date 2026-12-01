@@ -4,7 +4,7 @@ Agent lifecycle: add (browser pairing), approve pending agents, deactivate, reac
 
 - **Cubits:** `AgentsCubit`; `AgentPairingCubit` (one pairing approval).
 - **Pages:** `AgentsPage` (responsive split view at a 720px breakpoint), `AgentDetailPage`.
-- **Widgets:** `AgentCard`, `AgentAvatar`, `AgentStatusBadge`, `AgentDetailBody`, `AgentEditForm`, `ApproveAgentSheet`, `DeactivateAgentSheet`, `AddAgentSheet`, `AgentPairingSheet`, `AgentIconPicker` (preset grid + icon browser shared by both approval sheets), `AgentMetadataCard`/`AgentMetadataRow`/`AgentKeyProtectionRow` (read-only metadata shared by details and pairing).
+- **Widgets:** `AgentCard`, `AgentAvatar`, `AgentStatusBadge`, `AgentDetailBody`, `AgentEditForm`, `ApproveAgentSheet`, `DeactivateAgentSheet`, `AddAgentSheet`, `AgentPairingSheet`, `AgentIconPicker` (preset grid + icon browser) and `AgentTypeAutocomplete` (type combobox; both shared by the two approval sheets), `AgentMetadataCard`/`AgentMetadataRow`/`AgentKeyProtectionRow` (read-only metadata shared by details and pairing).
 - **Layering:** full data / domain / presentation split.
 - **Refresh ownership:** `AgentsCubit` is the single in-memory source for list
   presentation and audit name resolution. Initial load, lifecycle refresh,
@@ -50,10 +50,13 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
   the pairing UUID before interpolating it into a request path. Members without
   ReadApiKey use the new-key-only claim. A missing runtime name reserves a
   suggested friendly name first (409 retries the next one).
-- The sheet shows type, host, IP, public-key hint (backend `prefix…suffix`),
-  expiry and key protection (tap row + `AgentKeyProtectionInfo`), display name,
-  preset icon (no custom upload: no Agent id exists yet), API key choice and
-  Reject/Approve. Expiry, 404 and terminal results replace the form. After
+- The sheet lists editable inputs first: display name, Agent type (shared
+  `AgentTypeAutocomplete`, defaulting to the runtime-declared type), preset icon
+  (no custom upload: no Agent id exists yet) and API key choice; then read-only
+  host, IP, public-key hint (backend `prefix…suffix`), expiry and key-protection
+  row; then `AgentKeyProtectionInfo`. Reject/Approve stay pinned. The optional
+  `type` is sent with either approve request only when it is non-empty and
+  differs from the declared type (null keeps the declared type). Expiry, 404 and terminal results replace the form. After
   approval the Agents list refreshes and Agent details open.
 - **Gap:** mobile has no Agent Discovery reconciler (web `reconcileAgentDiscovery`
   provisions per-Vault Discovery material after approval). A mobile-approved

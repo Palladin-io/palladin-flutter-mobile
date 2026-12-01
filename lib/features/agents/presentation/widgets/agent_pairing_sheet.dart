@@ -15,6 +15,7 @@ import 'agent_format.dart';
 import 'agent_icon_picker.dart';
 import 'agent_key_protection_row.dart';
 import 'agent_metadata_card.dart';
+import 'agent_type_autocomplete.dart';
 
 /// Browser-pairing approval opened from an `/agent-pairing/<id>` link.
 /// Resolves to the activated Agent id, or `null` when closed or rejected.
@@ -42,9 +43,8 @@ class AgentPairingSheet extends StatelessWidget {
       listenWhen: (_, current) =>
           current is AgentPairingFinished &&
           current.outcome == AgentPairingOutcome.approved,
-      listener: (context, state) => Navigator.of(
-        context,
-      ).pop((state as AgentPairingFinished).agentId),
+      listener: (context, state) =>
+          Navigator.of(context).pop((state as AgentPairingFinished).agentId),
       buildWhen: (previous, current) =>
           previous.runtimeType != current.runtimeType ||
           current is! AgentPairingReady,
@@ -149,6 +149,11 @@ class _PairingFormState extends State<_PairingForm> {
   late final AgentPairingReady _initial;
   late final TextEditingController _name;
   final _newKeyName = TextEditingController();
+  final _type = TextEditingController();
+
+  /// Wire value of the chosen type: a built-in option or free text.
+  String? _typeValue;
+  bool _typeSeeded = false;
   String? _keyChoice;
   String? _iconKey;
   Color _iconColor = defaultAgentColor;
@@ -170,9 +175,23 @@ class _PairingFormState extends State<_PairingForm> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_typeSeeded) return;
+    _typeSeeded = true;
+    // Defaults to the runtime-declared type, shown by its localized label.
+    final declared = _initial.claim.type;
+    _typeValue = declared;
+    _type.text = declared == null
+        ? ''
+        : agentTypeLabel(AppLocalizations.of(context)!, declared) ?? declared;
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _newKeyName.dispose();
+    _type.dispose();
     super.dispose();
   }
 
@@ -184,6 +203,7 @@ class _PairingFormState extends State<_PairingForm> {
       key: choice == _createKeyChoice
           ? NewPairingKey(_newKeyName.text)
           : ExistingPairingKey(choice),
+      type: _typeValue,
       iconKey: _iconKey,
     );
   }
@@ -220,35 +240,6 @@ class _PairingFormState extends State<_PairingForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AgentMetadataCard(
-            rows: [
-              AgentMetadataRow(
-                label: l10n.agentPairingType,
-                value:
-                    agentTypeLabel(l10n, claim.type) ??
-                    l10n.agentPairingTypeAbsent,
-              ),
-              AgentMetadataRow(
-                label: l10n.agentPairingHostname,
-                value: _orDash(claim.hostname),
-              ),
-              AgentMetadataRow(
-                label: l10n.agentPairingIp,
-                value: _orDash(claim.ip),
-              ),
-              AgentMetadataRow(
-                label: l10n.agentPairingPublicKey,
-                value: claim.publicKeyHint,
-              ),
-              AgentMetadataRow(
-                label: l10n.agentPairingExpires,
-                value: formatAgentDateTime(claim.expiresAt, locale),
-              ),
-              if (claim.keyProtection case final protection?)
-                AgentKeyProtectionRow(value: protection),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.section),
           _feedbackField(
             controller: _name,
             label: l10n.agentPairingDisplayName,
@@ -263,6 +254,11 @@ class _PairingFormState extends State<_PairingForm> {
             },
           ),
           const SizedBox(height: AppSpacing.fieldGap),
+          AgentTypeAutocomplete(
+            controller: _type,
+            onChanged: (value, _) => _typeValue = value,
+          ),
+          const SizedBox(height: AppSpacing.lg),
           AgentIconPicker(
             selected: _iconKey,
             selectedColor: _iconColor,
@@ -327,8 +323,31 @@ class _PairingFormState extends State<_PairingForm> {
               style: const TextStyle(fontSize: 12, color: AppColors.brandRed),
             ),
           ],
+          const SizedBox(height: AppSpacing.section),
+          AgentMetadataCard(
+            rows: [
+              AgentMetadataRow(
+                label: l10n.agentPairingHostname,
+                value: _orDash(claim.hostname),
+              ),
+              AgentMetadataRow(
+                label: l10n.agentPairingIp,
+                value: _orDash(claim.ip),
+              ),
+              AgentMetadataRow(
+                label: l10n.agentPairingPublicKey,
+                value: claim.publicKeyHint,
+              ),
+              AgentMetadataRow(
+                label: l10n.agentPairingExpires,
+                value: formatAgentDateTime(claim.expiresAt, locale),
+              ),
+              if (claim.keyProtection case final protection?)
+                AgentKeyProtectionRow(value: protection),
+            ],
+          ),
           if (claim.keyProtection case final protection?) ...[
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.section),
             AgentKeyProtectionInfo(value: protection),
           ],
         ],

@@ -5076,8 +5076,6 @@
   "agentPairingLoadError": "This pairing request is unavailable, expired, or you do not have access.",
   "agentPairingUnavailable": "This pairing request is no longer available or belongs to another organization. Run the pairing command again and sign in to the correct organization.",
   "agentPairingDisplayName": "Display name",
-  "agentPairingType": "Agent type",
-  "agentPairingTypeAbsent": "Not declared",
   "agentPairingHostname": "Host (runtime-declared)",
   "agentPairingIp": "IP at pairing start",
   "agentPairingPublicKey": "Public key",

@@ -33,11 +33,8 @@ class _PairingFixtures extends Interceptor {
         .where((e) => e.value == id)
         .map((e) => e.key)
         .firstOrNull;
-    Response<Object?> reply([Object? data, int status = 200]) => Response(
-      requestOptions: options,
-      statusCode: status,
-      data: data,
-    );
+    Response<Object?> reply([Object? data, int status = 200]) =>
+        Response(requestOptions: options, statusCode: status, data: data);
     if (fixture == null ||
         fixture == 'unavailable' ||
         _completed.contains(id)) {
@@ -73,7 +70,7 @@ class _PairingFixtures extends Interceptor {
     'ip': fixture == 'convenience' ? '198.51.100.24' : '192.0.2.14',
     'displayName': fixture == 'new-key' ? null : 'Release assistant',
     'reservedDisplayName': null,
-    'type': fixture == 'convenience' ? 'other' : 'claudeCode',
+    'type': _declaredType(fixture),
     'publicKeyHint': 'MCowBQYD…Ed3k=',
     'expiresAt': DateTime.now()
         .add(
@@ -107,7 +104,7 @@ class _PairingFixtures extends Interceptor {
       Agent(
         agentId: agentId,
         name: body['displayName'] as String,
-        type: fixture == 'convenience' ? 'other' : 'claudeCode',
+        type: body['type'] as String? ?? _declaredType(fixture),
         iconKey: body['iconKey'] as String?,
         status: AgentStatus.active,
         publicKeyPrefix: 'MCowBQYD',
@@ -122,4 +119,11 @@ class _PairingFixtures extends Interceptor {
     );
     return agentId;
   }
+
+  // `new-key` declares no type, so the editor starts empty.
+  static String? _declaredType(String fixture) => switch (fixture) {
+    'convenience' => 'other',
+    'new-key' => null,
+    _ => 'claudeCode',
+  };
 }

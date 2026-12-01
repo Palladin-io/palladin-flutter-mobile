@@ -105,6 +105,7 @@ void main() {
         _id,
         displayName: 'Build bot',
         newApiKeyName: 'Bot key',
+        type: 'codex',
         iconKey: 'terminal',
       );
       await repository.reject(_id);
@@ -126,6 +127,7 @@ void main() {
         'pairingId': _id,
         'displayName': 'Build bot',
         'newApiKeyName': 'Bot key',
+        'type': 'codex',
         'iconKey': 'terminal',
       });
       expect((existing, created), ('agent-1', 'agent-2'));
@@ -238,6 +240,34 @@ void main() {
         AgentPairingOutcome.approved,
       );
     });
+
+    for (final (label, declared, chosen, sent) in [
+      ('unchanged declared type is not sent', 'claudeCode', 'claudeCode', null),
+      ('blank type keeps the declared type', 'claudeCode', '  ', null),
+      ('changed type is sent trimmed', 'claudeCode', ' codex ', 'codex'),
+      ('type is sent when none was declared', null, 'other', 'other'),
+    ]) {
+      test(label, () async {
+        final server = _Server({
+          'claim': {..._claim(), 'type': declared},
+          'display-name/reserve': '',
+          'approve': {'agentId': 'agent-1'},
+        });
+        final cubit = _cubit(server);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        await cubit.approve(
+          displayName: 'Build bot',
+          key: const ExistingPairingKey('key-1'),
+          type: chosen,
+        );
+
+        final body = server.requests.last.data as Map;
+        expect(body['type'], sent);
+        expect(body.containsKey('type'), sent != null);
+      });
+    }
 
     test('a taken name keeps the form open with a conflict', () async {
       final server = _Server({'claim': _claim(), 'display-name/reserve': 409});

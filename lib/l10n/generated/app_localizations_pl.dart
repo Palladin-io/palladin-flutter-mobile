@@ -5693,12 +5693,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get agentPairingDisplayName => 'Nazwa wyświetlana';
 
   @override
-  String get agentPairingType => 'Typ Agenta';
-
-  @override
-  String get agentPairingTypeAbsent => 'Nie zadeklarowano';
-
-  @override
   String get agentPairingHostname => 'Host (deklarowany przez runtime)';
 
   @override

@@ -69,7 +69,7 @@ superseded decisions; never implement an old variant from that history.
 ## Preview setup and historical implementation notes
 
 Agent pairing preview (fictional, offline fixtures): the Agents tab FAB opens
-Add Agent. `?pairing=hardened`, `convenience`, `new-key`, `expired` or
+Add Agent. `?pairing=hardened`, `convenience`, `new-key` (no declared type), `expired` or
 `unavailable` opens the approval sheet through the production
 `/agent-pairing/<id>` route; approving activates a fixture Agent and opens its
 details, and reopening the same link then shows it as unavailable. Combine with

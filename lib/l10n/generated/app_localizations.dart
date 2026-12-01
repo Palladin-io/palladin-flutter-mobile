@@ -9851,18 +9851,6 @@ abstract class AppLocalizations {
   /// **'Display name'**
   String get agentPairingDisplayName;
 
-  /// No description provided for @agentPairingType.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent type'**
-  String get agentPairingType;
-
-  /// No description provided for @agentPairingTypeAbsent.
-  ///
-  /// In en, this message translates to:
-  /// **'Not declared'**
-  String get agentPairingTypeAbsent;
-
   /// No description provided for @agentPairingHostname.
   ///
   /// In en, this message translates to:

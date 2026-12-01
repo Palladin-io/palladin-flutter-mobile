@@ -96,7 +96,7 @@ void main() {
                       'hostname': 'sandbox-runner',
                       'ip': null,
                       'displayName': 'Build bot',
-                      'type': null,
+                      'type': 'claudeCode',
                       'publicKeyHint': 'MCowBQYD…Ed3k=',
                       'expiresAt': DateTime.now()
                           .add(const Duration(minutes: 10))
@@ -152,7 +152,26 @@ void main() {
 
       expect(find.text('sandbox-runner'), findsOneWidget);
       expect(find.text('MCowBQYD…Ed3k='), findsOneWidget);
-      expect(find.text('Not declared'), findsOneWidget);
+      // Editable inputs come first, then read-only metadata, then the zone.
+      double top(Finder finder) => tester.getTopLeft(finder).dy;
+      expect(
+        top(find.text('Display name')),
+        lessThan(top(find.text('Agent type'))),
+      );
+      expect(top(find.text('Agent type')), lessThan(top(find.text('Icon'))));
+      expect(
+        top(find.text('Icon')),
+        lessThan(top(find.text('Logical API key'))),
+      );
+      expect(
+        top(find.text('Logical API key')),
+        lessThan(top(find.text('sandbox-runner'))),
+      );
+      expect(
+        top(find.text('sandbox-runner')),
+        lessThan(top(find.byType(InfoZone))),
+      );
+      expect(find.text('Claude Code'), findsOneWidget);
       expect(find.text('CI · pl_••••ab12'), findsOneWidget);
       expect(find.byType(InfoZone), findsOneWidget);
 
@@ -171,11 +190,13 @@ void main() {
       await tester.tap(find.text('Approve and activate'));
       await tester.pumpAndSettle();
 
-      expect(
-        requests.map((r) => r.path.split('/$_id/').last),
-        ['claim', 'display-name/reserve', 'approve-with-new-key'],
-      );
+      expect(requests.map((r) => r.path.split('/$_id/').last), [
+        'claim',
+        'display-name/reserve',
+        'approve-with-new-key',
+      ]);
       expect(requests.last.data['newApiKeyName'], 'Bot key');
+      expect(requests.last.data.containsKey('type'), isFalse);
       expect(result, 'agent-9');
     });
 

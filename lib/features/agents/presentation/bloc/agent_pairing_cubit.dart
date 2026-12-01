@@ -141,12 +141,14 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
   Future<void> approve({
     required String displayName,
     required AgentPairingKeyChoice key,
+    String? type,
     String? iconKey,
   }) async {
     final ready = state;
     if (ready is! AgentPairingReady || ready.action != null) return;
     final name = AgentPairingMetadata.normalize(displayName);
     if (name == null) return;
+    final typeOverride = _typeOverride(ready.claim, type);
     emit(
       ready.copyWith(
         action: AgentPairingAction.approving,
@@ -168,6 +170,7 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
             pairingId,
             displayName: name,
             apiKeyId: apiKeyId,
+            type: typeOverride,
             iconKey: iconKey,
           ),
         NewPairingKey(name: final keyName) =>
@@ -175,6 +178,7 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
             pairingId,
             displayName: name,
             newApiKeyName: keyName.trim(),
+            type: typeOverride,
             iconKey: iconKey,
           ),
       };
@@ -185,6 +189,13 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
     } catch (e) {
       _failAction(ready, e);
     }
+  }
+
+  /// Only a non-empty change from the declared type is sent; null keeps it.
+  static String? _typeOverride(AgentPairingClaim claim, String? type) {
+    final trimmed = type?.trim() ?? '';
+    if (trimmed.isEmpty || trimmed == claim.type) return null;
+    return trimmed;
   }
 
   void clearNameConflict() {

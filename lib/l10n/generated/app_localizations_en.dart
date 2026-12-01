@@ -5637,12 +5637,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentPairingDisplayName => 'Display name';
 
   @override
-  String get agentPairingType => 'Agent type';
-
-  @override
-  String get agentPairingTypeAbsent => 'Not declared';
-
-  @override
   String get agentPairingHostname => 'Host (runtime-declared)';
 
   @override
