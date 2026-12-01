@@ -46,7 +46,8 @@ class IconColorBrowserSheet extends StatefulWidget {
   /// Full set of glyphs to render in the browser grid.
   final List<IconColorBrowserChoice> icons;
 
-  /// Six selectable accent colors shown below the icon grid.
+  /// Selectable accent colors shown below the icon grid. Empty = icon-only:
+  /// no color section, and a chosen glyph keeps its own palette color.
   final List<Color> colorOptions;
 
   /// Currently-selected glyph (matches `IconColorBrowserChoice.name`)
@@ -202,9 +203,10 @@ class _IconColorBrowserSheetState extends State<IconColorBrowserSheet> {
                   .firstOrNull;
               // Only adopt colours the owner can persist; otherwise keep the current one.
               if (palette != null &&
-                  widget.colorOptions.any(
-                    (option) => option.toARGB32() == palette.toARGB32(),
-                  )) {
+                  (widget.colorOptions.isEmpty ||
+                      widget.colorOptions.any(
+                        (option) => option.toARGB32() == palette.toARGB32(),
+                      ))) {
                 _localColor = palette;
               }
             }),
@@ -226,21 +228,23 @@ class _IconColorBrowserSheetState extends State<IconColorBrowserSheet> {
               label: Text(l10n.publicAssetSearchAction),
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            l10n.agentIconColorLabel,
-            style: TextStyle(
-              color: AppColors.onSurfaceMuted(brightness),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          if (widget.colorOptions.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              l10n.agentIconColorLabel,
+              style: TextStyle(
+                color: AppColors.onSurfaceMuted(brightness),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.innerGap),
-          _ColorPickerRow(
-            colors: widget.colorOptions,
-            selected: _localColor,
-            onSelected: (color) => setState(() => _localColor = color),
-          ),
+            const SizedBox(height: AppSpacing.innerGap),
+            _ColorPickerRow(
+              colors: widget.colorOptions,
+              selected: _localColor,
+              onSelected: (color) => setState(() => _localColor = color),
+            ),
+          ],
         ],
       ),
       footer: AppActionFooter(

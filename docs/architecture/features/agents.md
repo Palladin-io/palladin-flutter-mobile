@@ -1,10 +1,10 @@
 # agents
 
-Agent lifecycle: approve pending agents, deactivate, reactivate, edit.
+Agent lifecycle: add (browser pairing), approve pending agents, deactivate, reactivate, edit.
 
-- **Cubit:** `AgentsCubit`.
+- **Cubits:** `AgentsCubit`; `AgentPairingCubit` (one pairing approval).
 - **Pages:** `AgentsPage` (responsive split view at a 720px breakpoint), `AgentDetailPage`.
-- **Widgets:** `AgentCard`, `AgentAvatar`, `AgentStatusBadge`, `AgentDetailBody`, `AgentEditForm`, `ApproveAgentSheet`, `DeactivateAgentSheet`.
+- **Widgets:** `AgentCard`, `AgentAvatar`, `AgentStatusBadge`, `AgentDetailBody`, `AgentEditForm`, `ApproveAgentSheet`, `DeactivateAgentSheet`, `AddAgentSheet`, `AgentPairingSheet`, `AgentIconPicker` (preset grid + icon browser) and `AgentTypeAutocomplete` (type combobox; both shared by the two approval sheets), `AgentMetadataCard`/`AgentMetadataRow`/`AgentKeyProtectionRow` (read-only metadata shared by details and pairing).
 - **Layering:** full data / domain / presentation split.
 - **Refresh ownership:** `AgentsCubit` is the single in-memory source for list
   presentation and audit name resolution. Initial load, lifecycle refresh,
@@ -28,3 +28,45 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
 
 - Agent details show `keyProtection` (Hardened/Convenience) declared at pairing via `AgentKeyProtectionHint`; a tap explains the level and that it depends on the Agent's system. Unknown values are ignored.
 - Agent approval (`ApproveAgentSheet`) uses the shared `SheetActionButtons` footer and `SheetDragHandle`, and shows `AgentKeyProtectionInfo` (an `InfoZone`) for the Agent's own declared level only.
+
+## Browser pairing (Add Agent)
+
+- **Add Agent** (Agents FAB, shown when `Permissions.canPairAgent`: AgentManage
+  plus ReadApiKey or WriteApiKey) builds the same non-secret message as the web
+  panel: `palladin pair-agent --id <profile> [--host <origin>] --setup-descriptor
+  <descriptor>`. `--host` is omitted for `https://api.palladin.io`; local
+  `localhost`/`10.0.2.2` become `127.0.0.1`. `AgentPairingMetadata` ports the web
+  `pairing-metadata.ts` byte-for-byte; `agent_pairing_metadata_test.dart` holds
+  vectors generated from the web implementation. Copy and native Share only.
+- **Approval** is opened by `https://<web origin>/agent-pairing/<uuid>` (the
+  sharing web origin). `DeepLinkService` maps only that exact origin and path
+  (no query/fragment/user info) to `/agent-pairing/<uuid>`; the route checks
+  `canPairAgent`, validates the UUID and redirects to `/agents?pairing=<uuid>`,
+  where `AgentsPage` opens `AgentPairingSheet`. A link received while restoring,
+  signed out or locked is kept in memory (`PendingLinkRoute`, 15 min, single use)
+  and resumes after login/unlock.
+- `AgentPairingRepository` keeps separate claim/claim-for-new-key and
+  approve/approve-with-new-key methods (ReadApiKey vs WriteApiKey) and validates
+  the pairing UUID before interpolating it into a request path. Members without
+  ReadApiKey use the new-key-only claim. A missing runtime name reserves a
+  suggested friendly name first (409 retries the next one).
+- The sheet lists editable inputs first: display name, Agent type (shared
+  `AgentTypeAutocomplete`, a thin adapter over `AppAutocompleteField`, defaulting to the
+  runtime-declared type), API key choice, then the icon picker. Its first tile
+  is the default initials `AgentAvatar` for the current name (web parity); while
+  it is selected no `iconKey` is sent. Presets stay selectable in their own
+  colour (approve persists no colour, as on web, so the icon browser is
+  icon-only); there is no custom upload because no Agent id exists yet. Then read-only
+  host, IP, public-key hint (backend `prefix…suffix`), expiry and key-protection
+  row; then `AgentKeyProtectionInfo`. Reject/Approve stay pinned. A 404 from reserve, approve or reject before the deadline (completed elsewhere) ends the flow as unavailable, like a 404 on claim. The optional
+  `type` is sent with either approve request only when it is non-empty and
+  differs from the declared type (null keeps the declared type). Expiry, 404 and terminal results replace the form. After
+  approval the Agents list refreshes and Agent details open.
+- **Gap:** mobile has no Agent Discovery reconciler (web `reconcileAgentDiscovery`
+  provisions per-Vault Discovery material after approval). A mobile-approved
+  Agent gets Discovery when an unlocked web panel next reconciles.
+- **Platforms:** Android `MainActivity` has an `autoVerify` filter for
+  `/agent-pairing/` on `PALLADIN_SHARING_HOST`; Entry-share links keep their
+  dedicated activity. On iOS, `AgentPairingLinkPolicy` lets only exact pairing
+  universal links bypass the Entry-share native ingress and reach `app_links`.
+  The web host must list `/agent-pairing/*` in its AASA and assetlinks.

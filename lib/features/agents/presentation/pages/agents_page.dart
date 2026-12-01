@@ -5,7 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../config/env_config.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/permissions.dart';
+import '../../../../core/router/app_router.dart';
+import '../../../../core/widgets/app_fab.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../data/repositories/agent_pairing_repository.dart';
+import '../bloc/agent_pairing_cubit.dart';
+import '../widgets/add_agent_sheet.dart';
+import '../widgets/agent_pairing_sheet.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_screen.dart';
@@ -38,7 +47,11 @@ import 'agent_detail_page.dart';
 /// wide screen (tablet / landscape) a split view shows the master list
 /// on the left and the selected agent's detail in a pane on the right.
 class AgentsPage extends StatefulWidget {
-  const AgentsPage({super.key});
+  const AgentsPage({super.key, this.pairingId});
+
+  /// Browser-pairing request to open in the approval sheet, from
+  /// `/agent-pairing/<id>`.
+  final String? pairingId;
 
   @override
   State<AgentsPage> createState() => _AgentsPageInitState();
@@ -58,7 +71,7 @@ class _AgentsPageInitState extends State<AgentsPage> {
   Widget build(BuildContext context) {
     return BlocProvider<AgentsCubit>.value(
       value: getIt<AgentsCubit>(),
-      child: const _AgentsView(),
+      child: _AgentsView(pairingId: widget.pairingId),
     );
   }
 }
@@ -67,7 +80,9 @@ class _AgentsPageInitState extends State<AgentsPage> {
 const double _kSplitBreakpoint = 720;
 
 class _AgentsView extends StatefulWidget {
-  const _AgentsView();
+  const _AgentsView({this.pairingId});
+
+  final String? pairingId;
 
   @override
   State<_AgentsView> createState() => _AgentsViewState();
@@ -81,6 +96,10 @@ class _AgentsViewState extends State<_AgentsView> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
+  /// Cached so [FabRegistrar] does not re-register on every rebuild.
+  Widget? _cachedFab;
+  String? _openedPairingId;
+
   @override
   void initState() {
     super.initState();
@@ -89,7 +108,60 @@ class _AgentsViewState extends State<_AgentsView> {
       if (next == _query) return;
       setState(() => _query = next);
     });
+    _schedulePairing();
   }
+
+  @override
+  void didUpdateWidget(_AgentsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _schedulePairing();
+  }
+
+  int get _permissions {
+    final auth = context.read<AuthBloc>().state;
+    return auth is AuthAuthenticated ? auth.permissions : 0;
+  }
+
+  void _schedulePairing() {
+    final pairingId = widget.pairingId;
+    if (pairingId == null || pairingId == _openedPairingId) return;
+    _openedPairingId = pairingId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openPairing(pairingId);
+    });
+  }
+
+  Future<void> _openPairing(String pairingId) async {
+    final l10n = AppLocalizations.of(context)!;
+    final permissions = _permissions;
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final agentId = await AgentPairingSheet.show(
+      context,
+      createCubit: () => AgentPairingCubit(
+        repository: getIt<AgentPairingRepository>(),
+        pairingId: pairingId,
+        canReadApiKeys: (permissions & Permissions.readApiKey) != 0,
+        languageCode: languageCode,
+      ),
+    );
+    if (!mounted) return;
+    _openedPairingId = null;
+    if (agentId == null) {
+      context.go(AppRoutes.agents);
+      return;
+    }
+    getIt<AgentsCubit>().refresh(ensureFresh: true);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.agentPairingSuccess)));
+    context.go(AppRoutes.agentDetail(agentId));
+  }
+
+  void _openAddAgent() => AddAgentSheet.show(
+    context,
+    apiBaseUrl: getIt<EnvConfig>().apiBaseUrl,
+    canCreateApiKey: (_permissions & Permissions.writeApiKey) != 0,
+  );
 
   @override
   void dispose() {
@@ -131,9 +203,14 @@ class _AgentsViewState extends State<_AgentsView> {
           subtitle: showSummary
               ? l10n.agentsListSummary(total, state.activeCount)
               : null,
-          // Agents enroll from the CLI — no in-app add affordance; claim the
-          // shell FAB with null so a covered page's FAB doesn't leak.
-          floatingActionButton: const FabRegistrar(fab: null),
+          floatingActionButton: FabRegistrar(
+            fab: Permissions.canPairAgent(_permissions)
+                ? _cachedFab ??= AppFab.shell(
+                    onPressed: _openAddAgent,
+                    tooltip: l10n.agentAddTitle,
+                  )
+                : null,
+          ),
           body: LayoutBuilder(
             builder: (context, constraints) {
               final isSplit = constraints.maxWidth >= _kSplitBreakpoint;

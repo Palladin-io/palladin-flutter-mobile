@@ -84,8 +84,16 @@ jobs:
         BACKEND_ENVIRONMENT: "${{ fromJSON(inputs.record).flavor }}"
         STAGING_API_BASE_URL: "${{ vars.STAGING_API_BASE_URL }}"
         PRODUCTION_API_BASE_URL: "${{ vars.PRODUCTION_API_BASE_URL }}"
+        SHARING_HOST: "${{ vars.PALLADIN_SHARING_HOST }}"
       run: |
         set -euo pipefail
+
+        # Host whose /share/* and /agent-pairing/* links open the app. Empty keeps
+        # app links disabled (the checked-in sharing.invalid placeholder).
+        if [ -n "$SHARING_HOST" ] && ! [[ "$SHARING_HOST" =~ ^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$ ]]; then
+          echo "::error::PALLADIN_SHARING_HOST must be a bare lowercase DNS host"
+          exit 1
+        fi
 
         backend_environment="${BACKEND_ENVIRONMENT}"
         if [ "${backend_environment}" = "matching" ]; then
@@ -109,6 +117,7 @@ jobs:
           echo "api_base_url=$api_base_url"
           echo "backend_environment=${backend_environment}"
           echo "target=lib/main_${FLAVOR}.dart"
+          echo "sharing_host=$SHARING_HOST"
         } >> "$GITHUB_OUTPUT"
     - name: Prepare Firebase client configuration
       env:
@@ -125,10 +134,17 @@ jobs:
         API_BASE_URL: "${{ steps.runtime_config.outputs.api_base_url }}"
         BUILD_NAME: "${{ steps.app_version.outputs.build_name }}"
         BUILD_NUMBER: "${{ steps.app_version.outputs.build_number }}"
+        SHARING_HOST: "${{ steps.runtime_config.outputs.sharing_host }}"
       run: |
         set -euo pipefail
         test -n "$CONTACT_EMAIL" || { echo "CONTACT_EMAIL is required for store artifacts" >&2; exit 1; }
+        sharing_defines=()
+        if [ -n "$SHARING_HOST" ]; then
+          export ORG_GRADLE_PROJECT_PALLADIN_SHARING_HOST="$SHARING_HOST"
+          sharing_defines=(--dart-define="PALLADIN_SHARING_WEB_ORIGIN=https://$SHARING_HOST")
+        fi
         flutter build appbundle \
+          ${sharing_defines[@]+"${sharing_defines[@]}"} \
           --release \
           --flavor "${FLAVOR}" \
           -t "${TARGET}" \
@@ -443,8 +459,16 @@ jobs:
         BACKEND_ENVIRONMENT: "${{ fromJSON(inputs.record).flavor }}"
         STAGING_API_BASE_URL: "${{ vars.STAGING_API_BASE_URL }}"
         PRODUCTION_API_BASE_URL: "${{ vars.PRODUCTION_API_BASE_URL }}"
+        SHARING_HOST: "${{ vars.PALLADIN_SHARING_HOST }}"
       run: |
         set -euo pipefail
+
+        # Host whose /share/* and /agent-pairing/* links open the app. Empty keeps
+        # app links disabled (the checked-in sharing.invalid placeholder).
+        if [ -n "$SHARING_HOST" ] && ! [[ "$SHARING_HOST" =~ ^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$ ]]; then
+          echo "::error::PALLADIN_SHARING_HOST must be a bare lowercase DNS host"
+          exit 1
+        fi
 
         backend_environment="${BACKEND_ENVIRONMENT}"
         if [ "${backend_environment}" = "matching" ]; then
@@ -468,6 +492,7 @@ jobs:
           echo "api_base_url=$api_base_url"
           echo "backend_environment=${backend_environment}"
           echo "target=lib/main_${FLAVOR}.dart"
+          echo "sharing_host=$SHARING_HOST"
         } >> "$GITHUB_OUTPUT"
     - name: Prepare Firebase client configuration
       env:
@@ -484,10 +509,17 @@ jobs:
         API_BASE_URL: "${{ steps.runtime_config.outputs.api_base_url }}"
         BUILD_NAME: "${{ steps.app_version.outputs.build_name }}"
         BUILD_NUMBER: "${{ steps.app_version.outputs.build_number }}"
+        SHARING_HOST: "${{ steps.runtime_config.outputs.sharing_host }}"
       run: |
         set -euo pipefail
         test -n "$CONTACT_EMAIL" || { echo "CONTACT_EMAIL is required for store artifacts" >&2; exit 1; }
+        sharing_defines=()
+        if [ -n "$SHARING_HOST" ]; then
+          export FLUTTER_XCODE_PALLADIN_SHARING_HOST="$SHARING_HOST"
+          sharing_defines=(--dart-define="PALLADIN_SHARING_WEB_ORIGIN=https://$SHARING_HOST")
+        fi
         flutter build ipa \
+          ${sharing_defines[@]+"${sharing_defines[@]}"} \
           --release \
           --flavor "${FLAVOR}" \
           -t "${TARGET}" \

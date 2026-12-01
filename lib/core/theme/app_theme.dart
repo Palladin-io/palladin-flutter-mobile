@@ -9,6 +9,9 @@ abstract final class AppTheme {
   static ThemeData light() {
     return ThemeData(
       brightness: Brightness.light,
+      // Phone density everywhere: a desktop-hosted preview would otherwise
+      // default to compact and render inputs 8px shorter than on device.
+      visualDensity: VisualDensity.standard,
       textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
       scaffoldBackgroundColor: AppColors.lightBackground,
       colorScheme: const ColorScheme.light(
@@ -36,6 +39,9 @@ abstract final class AppTheme {
   static ThemeData dark() {
     return ThemeData(
       brightness: Brightness.dark,
+      // Phone density everywhere: a desktop-hosted preview would otherwise
+      // default to compact and render inputs 8px shorter than on device.
+      visualDensity: VisualDensity.standard,
       textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
       scaffoldBackgroundColor: AppColors.darkBackground,
       colorScheme: const ColorScheme.dark(
