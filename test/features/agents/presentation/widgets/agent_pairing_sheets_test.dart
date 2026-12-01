@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/theme/app_spacing.dart';
 import 'package:mobile_palladin/core/widgets/info_zone.dart';
 import 'package:mobile_palladin/features/agents/data/repositories/agent_pairing_repository.dart';
 import 'package:mobile_palladin/features/agents/domain/agent_pairing_metadata.dart';
@@ -199,43 +201,73 @@ void main() {
       expect(result, 'agent-9');
     });
 
-    testWidgets('inputs share the 44dp control height with small text', (
-      tester,
-    ) async {
-      _phone(tester);
-      tester.platformDispatcher.textScaleFactorTestValue = 0.6;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await tester.pumpWidget(
-        _app(
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () =>
-                  AgentPairingSheet.show(context, createCubit: cubit),
-              child: const Text('open'),
+    testWidgets(
+      'inputs render the same 44dp box and text inset at any density',
+      (tester) async {
+        _phone(tester);
+        // App font metrics and Material 3 (with its outline input gap), as
+        // in production.
+        await (FontLoader('InterMetrics')..addFont(
+              Future.value(
+                ByteData.sublistView(
+                  File('assets/fonts/Inter.ttf').readAsBytesSync(),
+                ),
+              ),
+            ))
+            .load();
+        await tester.pumpWidget(
+          MaterialApp(
+            // Compact is the default density of desktop hosts such as the
+            // browser preview.
+            theme: ThemeData(
+              fontFamily: 'InterMetrics',
+              visualDensity: VisualDensity.compact,
+            ),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () =>
+                      AgentPairingSheet.show(context, createCubit: cubit),
+                  child: const Text('open'),
+                ),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
 
-      final heights = {
-        for (final field in tester.widgetList(find.byType(TextField)))
-          tester.getSize(find.byWidget(field)).height,
-        tester
-            .getSize(
-              find
-                  .ancestor(
-                    of: find.byType(DropdownButtonHideUnderline),
-                    matching: find.byType(Container),
-                  )
-                  .first,
+        final name = find.byType(InputDecorator).first;
+        final type = find.byType(InputDecorator).at(1);
+        final dropdown = find
+            .ancestor(
+              of: find.byType(DropdownButtonHideUnderline),
+              matching: find.byType(Container),
             )
-            .height,
-      };
-      expect(heights, {44});
-      await tester.pumpWidget(const SizedBox());
-    });
+            .first;
+        for (final box in [name, type, dropdown]) {
+          expect(tester.getSize(box).height, AppSpacing.controlHeight);
+        }
+        double inset(Finder box, Finder text) =>
+            tester.getTopLeft(text).dx - tester.getTopLeft(box).dx;
+        final nameInset = inset(
+          name,
+          find.descendant(of: name, matching: find.byType(EditableText)),
+        );
+        expect(
+          inset(dropdown, find.text('CI · pl_••••ab12').first),
+          closeTo(nameInset, 0.5),
+        );
+        final chevrons = find.byIcon(Icons.expand_more);
+        expect(
+          tester.getCenter(chevrons.first).dx,
+          closeTo(tester.getCenter(chevrons.last).dx, 0.5),
+        );
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
 
     testWidgets('reject ends the request', (tester) async {
       _phone(tester);

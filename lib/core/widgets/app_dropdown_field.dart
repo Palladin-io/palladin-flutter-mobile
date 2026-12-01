@@ -55,8 +55,17 @@ class AppDropdownField<T> extends StatelessWidget {
           const SizedBox(height: AppSpacing.innerGap),
         ],
         Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.fieldGap),
+          height: AppSpacing.controlHeight,
+          // Matches OnboardingTextField: text starts at 16 content padding +
+          // the Material 3 outline input gap (4), and the chevron is centred
+          // where a suffix icon sits (22 from the edge). Container adds the
+          // 1px border to this padding.
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl - 1,
+            0,
+            AppSpacing.md,
+            0,
+          ),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: filled ? AppColors.inputFill(brightness) : null,
