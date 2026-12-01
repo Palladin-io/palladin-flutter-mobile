@@ -154,19 +154,16 @@ void main() {
       expect(find.text('MCowBQYD…Ed3k='), findsOneWidget);
       // Editable inputs come first, then read-only metadata, then the zone.
       double top(Finder finder) => tester.getTopLeft(finder).dy;
-      expect(
-        top(find.text('Display name')),
-        lessThan(top(find.text('Agent type'))),
-      );
-      expect(top(find.text('Agent type')), lessThan(top(find.text('Icon'))));
-      expect(
-        top(find.text('Icon')),
-        lessThan(top(find.text('Logical API key'))),
-      );
-      expect(
-        top(find.text('Logical API key')),
-        lessThan(top(find.text('sandbox-runner'))),
-      );
+      final order = [
+        find.text('Display name'),
+        find.text('Agent type'),
+        find.text('Logical API key'),
+        find.text('Icon'),
+        find.text('sandbox-runner'),
+      ];
+      for (var k = 1; k < order.length; k++) {
+        expect(top(order[k - 1]), lessThan(top(order[k])));
+      }
       expect(
         top(find.text('sandbox-runner')),
         lessThan(top(find.byType(InfoZone))),
@@ -197,7 +194,47 @@ void main() {
       ]);
       expect(requests.last.data['newApiKeyName'], 'Bot key');
       expect(requests.last.data.containsKey('type'), isFalse);
+      // The default initials tile stays selected, so no icon is sent.
+      expect(requests.last.data.containsKey('iconKey'), isFalse);
       expect(result, 'agent-9');
+    });
+
+    testWidgets('inputs share the 44dp control height with small text', (
+      tester,
+    ) async {
+      _phone(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 0.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  AgentPairingSheet.show(context, createCubit: cubit),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final heights = {
+        for (final field in tester.widgetList(find.byType(TextField)))
+          tester.getSize(find.byWidget(field)).height,
+        tester
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.byType(DropdownButtonHideUnderline),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            )
+            .height,
+      };
+      expect(heights, {44});
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('reject ends the request', (tester) async {

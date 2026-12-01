@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import 'agent_format.dart';
 
 /// Free-form text input that surfaces a filtered list of built-in agent
@@ -112,66 +113,20 @@ class _AgentTypeAutocompleteState extends State<AgentTypeAutocomplete> {
     final brightness = Theme.of(context).brightness;
     final l10n = AppLocalizations.of(context)!;
 
-    final field = CompositedTransformTarget(
+    return CompositedTransformTarget(
       link: _link,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.inputFill(brightness),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.inputBorder(brightness)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.fieldGap),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _focus,
-                style: TextStyle(
-                  color: AppColors.inputText(brightness),
-                  fontSize: 14,
-                ),
-                cursorColor: AppColors.inputText(brightness),
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  isCollapsed: true,
-                  hintText: l10n.agentTypePlaceholder,
-                  hintStyle: TextStyle(
-                    color: AppColors.inputHint(brightness),
-                    fontSize: 14,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.cardPadding,
-                  ),
-                ),
-                textInputAction: TextInputAction.next,
-              ),
-            ),
-            Icon(
-              Icons.expand_more,
-              size: 18,
-              color: AppColors.onSurfaceSubtle(brightness),
-            ),
-          ],
+      child: OnboardingTextField(
+        controller: widget.controller,
+        focusNode: _focus,
+        label: l10n.agentTypeLabel,
+        hintText: l10n.agentTypePlaceholder,
+        textInputAction: TextInputAction.next,
+        suffixIcon: Icon(
+          Icons.expand_more,
+          size: 18,
+          color: AppColors.onSurfaceSubtle(brightness),
         ),
       ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.agentTypeLabel,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.onSurfaceMuted(brightness),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        field,
-      ],
     );
   }
 
@@ -182,8 +137,7 @@ class _AgentTypeAutocompleteState extends State<AgentTypeAutocomplete> {
     if (renderBox == null || !renderBox.attached) {
       return const SizedBox.shrink();
     }
-    // The leader is the input box, below the label.
-    final size = _link.leaderSize ?? renderBox.size;
+    final size = renderBox.size;
     final filtered = _filteredOptions(l10n);
     if (filtered.isEmpty) return const SizedBox.shrink();
 

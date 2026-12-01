@@ -117,6 +117,34 @@ class _ChoiceRing extends StatelessWidget {
   }
 }
 
+/// Selectable picker slot for an owner-rendered identity (e.g. an initials
+/// avatar). Shares the ring and tap target of every other picker tile.
+class IconChoiceTile extends StatelessWidget {
+  const IconChoiceTile({
+    super.key,
+    required this.isSelected,
+    required this.onTap,
+    required this.builder,
+  });
+
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  /// Builds the identity at the available tile [size].
+  final Widget Function(double size) builder;
+
+  @override
+  Widget build(BuildContext context) => _ChoiceRing(
+    selected: isSelected,
+    child: _TapTile(
+      onTap: onTap,
+      child: LayoutBuilder(
+        builder: (_, constraints) => builder(constraints.biggest.shortestSide),
+      ),
+    ),
+  );
+}
+
 /// Icon picker tile — mirrors [EntityIconFrame] so a choice looks like its
 /// result: neutral fill and a border in the glyph colour. Selection adds the
 /// shared neutral ring; it never tints the fill.
@@ -139,17 +167,13 @@ class IconPresetTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = isSelected ? selectedColor : paletteColor;
-    return _ChoiceRing(
-      selected: isSelected,
-      child: _TapTile(
-        onTap: onTap,
-        child: LayoutBuilder(
-          builder: (_, constraints) => EntityIconFrame(
-            size: constraints.biggest.shortestSide,
-            color: color,
-            child: Icon(icon, size: 20, color: color),
-          ),
-        ),
+    return IconChoiceTile(
+      isSelected: isSelected,
+      onTap: onTap,
+      builder: (size) => EntityIconFrame(
+        size: size,
+        color: color,
+        child: Icon(icon, size: 20, color: color),
       ),
     );
   }

@@ -258,19 +258,7 @@ class _PairingFormState extends State<_PairingForm> {
             controller: _type,
             onChanged: (value, _) => _typeValue = value,
           ),
-          const SizedBox(height: AppSpacing.lg),
-          AgentIconPicker(
-            selected: _iconKey,
-            selectedColor: _iconColor,
-            allowCustomImage: false,
-            onChanged: busy
-                ? (_, _) {}
-                : (iconKey, color) => setState(() {
-                    _iconKey = iconKey;
-                    _iconColor = color;
-                  }),
-          ),
-          const SizedBox(height: AppSpacing.section),
+          const SizedBox(height: AppSpacing.fieldGap),
           if (claim.apiKeys.isEmpty && !claim.canCreateApiKey)
             Text(
               l10n.agentPairingNoAvailableApiKey,
@@ -316,6 +304,19 @@ class _PairingFormState extends State<_PairingForm> {
               onChanged: () => setState(() => _newKeyTouched = true),
             ),
           ],
+          const SizedBox(height: AppSpacing.section),
+          AgentIconPicker(
+            selected: _iconKey,
+            selectedColor: _iconColor,
+            allowCustomImage: false,
+            initials: (agentId: claim.pairingId, name: _name.text.trim()),
+            onChanged: busy
+                ? (_, _) {}
+                : (iconKey, color) => setState(() {
+                    _iconKey = iconKey;
+                    _iconColor = color;
+                  }),
+          ),
           if (ready.actionError != null) ...[
             const SizedBox(height: AppSpacing.fieldGap),
             Text(

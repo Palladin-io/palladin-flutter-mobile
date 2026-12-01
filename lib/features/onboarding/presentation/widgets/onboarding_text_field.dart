@@ -251,6 +251,7 @@ class OnboardingTextField extends StatelessWidget {
       enabled: enabled,
       onSubmitted: onSubmitted,
       onChanged: onChanged,
+      textAlignVertical: maxLines == 1 ? TextAlignVertical.center : null,
       style: TextStyle(
         color: AppColors.inputText(brightness),
         fontSize: 13,
@@ -260,6 +261,11 @@ class OnboardingTextField extends StatelessWidget {
         // isDense + tighter vertical padding brings the field to ~44px, in line with the app's
         // buttons/controls (the default was ~48-52, which read as oversized).
         isDense: true,
+        // Text metrics alone leave a single-line field near 40px; the shared
+        // control height keeps it level with dropdowns, search and password.
+        constraints: maxLines == 1
+            ? const BoxConstraints(minHeight: AppSpacing.controlHeight)
+            : null,
         hintText: hintText,
         hintStyle: TextStyle(
           color: AppColors.inputHint(brightness),

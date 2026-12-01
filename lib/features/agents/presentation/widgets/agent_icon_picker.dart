@@ -5,8 +5,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/icon_color_browser_sheet.dart';
 import '../../../../core/widgets/icon_picker_grid.dart'
-    show IconPickerGrid, IconMoreTile, IconPresetTile;
+    show IconChoiceTile, IconPickerGrid, IconMoreTile, IconPresetTile;
 import '../../../../l10n/generated/app_localizations.dart';
+import 'agent_avatar.dart';
 import 'agent_format.dart';
 
 /// Agent preset icon grid plus the "more" tile opening the full icon browser.
@@ -18,6 +19,7 @@ class AgentIconPicker extends StatelessWidget {
     required this.selectedColor,
     required this.onChanged,
     this.allowCustomImage = true,
+    this.initials,
   });
 
   final String? selected;
@@ -26,6 +28,10 @@ class AgentIconPicker extends StatelessWidget {
 
   /// Pairing has no Agent id to upload against yet, so it offers presets only.
   final bool allowCustomImage;
+
+  /// Adds a leading default tile showing the Agent's initials avatar; it is
+  /// selected while no icon is chosen and selecting it clears the icon.
+  final ({String agentId, String? name})? initials;
 
   Future<void> _openBrowser(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
@@ -90,6 +96,15 @@ class AgentIconPicker extends StatelessWidget {
               ? onChanged(null, selectedColor)
               : onChanged(iconKey, agentIconColor(iconKey)),
         );
+      },
+      leadingTile: switch (initials) {
+        (:final agentId, :final name) => IconChoiceTile(
+          isSelected: current == null,
+          onTap: () => onChanged(null, selectedColor),
+          builder: (size) =>
+              AgentAvatar(agentId: agentId, name: name, size: size),
+        ),
+        null => null,
       },
       moreTile: IconMoreTile(onTap: () => _openBrowser(context)),
     );
