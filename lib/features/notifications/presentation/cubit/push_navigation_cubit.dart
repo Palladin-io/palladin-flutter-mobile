@@ -29,6 +29,7 @@ class PushNavigationCubit extends Cubit<String?> {
   PushMessage? _pending;
   bool _sessionReady = false;
   bool _resolving = false;
+  int _accountGeneration = 0;
 
   /// Handles a notification the user tapped. Fires the
   /// `mb:push:notification-tapped` analytics event and keeps the tap until
@@ -56,6 +57,7 @@ class PushNavigationCubit extends Cubit<String?> {
 
   /// Drops any tap that belonged to the signed-out account.
   void reset() {
+    _accountGeneration++;
     _sessionReady = false;
     _pending = null;
     emit(null);
@@ -64,17 +66,27 @@ class PushNavigationCubit extends Cubit<String?> {
   Future<void> _resolvePending() async {
     while (_sessionReady && !_resolving && _pending != null) {
       final message = _pending!;
+      final generation = _accountGeneration;
       _pending = null;
       _resolving = true;
       try {
         final id = await _resolveAuthorizedInboxId(message);
-        if (id != null && _sessionReady) {
+        if (generation != _accountGeneration) continue;
+        if (!_sessionReady) {
+          // Locked mid-lookup: retry against the Inbox after unlock.
+          _pending ??= message;
+          continue;
+        }
+        if (id != null) {
           emit(null);
           emit('/inbox?focus=${Uri.encodeQueryComponent(id)}');
         }
       } catch (_) {
         // 401/403/404, deleted references and network failures fail closed.
         AppLogger.w('Push', 'Inbox notification could not be resolved');
+        if (generation == _accountGeneration && !_sessionReady) {
+          _pending ??= message;
+        }
       } finally {
         _resolving = false;
       }

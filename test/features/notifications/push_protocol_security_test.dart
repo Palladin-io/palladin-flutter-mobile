@@ -555,4 +555,55 @@ void main() {
     verify(() => repository.list(cursor: any(named: 'cursor'))).called(1);
     await cubit.close();
   });
+
+  test('a lock during the Inbox lookup keeps the tap for the next unlock', () async {
+    final repository = _Repository();
+    final firstLookup = Completer<NotificationPage>();
+    var calls = 0;
+    when(() => repository.list(cursor: any(named: 'cursor'))).thenAnswer((_) {
+      calls++;
+      return calls == 1
+          ? firstLookup.future
+          : Future.value(NotificationPage(items: [_inbox()]));
+    });
+    final cubit = PushNavigationCubit(
+      analytics: AnalyticsService.instance,
+      repository: repository,
+    );
+
+    await cubit.sessionReady();
+    final tap = cubit.onNotificationTapped(_push());
+    cubit.sessionLocked();
+    firstLookup.complete(NotificationPage(items: [_inbox()]));
+    await tap;
+    expect(cubit.state, isNull);
+
+    await cubit.sessionReady();
+    expect(cubit.state, '/inbox?focus=notification');
+    expect(calls, 2);
+    await cubit.close();
+  });
+
+  test('a sign-out during the Inbox lookup discards its result', () async {
+    final repository = _Repository();
+    final firstLookup = Completer<NotificationPage>();
+    when(
+      () => repository.list(cursor: any(named: 'cursor')),
+    ).thenAnswer((_) => firstLookup.future);
+    final cubit = PushNavigationCubit(
+      analytics: AnalyticsService.instance,
+      repository: repository,
+    );
+
+    await cubit.sessionReady();
+    final tap = cubit.onNotificationTapped(_push());
+    cubit.reset();
+    final nextSession = cubit.sessionReady();
+    firstLookup.complete(NotificationPage(items: [_inbox()]));
+    await tap;
+    await nextSession;
+    expect(cubit.state, isNull);
+    verify(() => repository.list(cursor: any(named: 'cursor'))).called(1);
+    await cubit.close();
+  });
 }
