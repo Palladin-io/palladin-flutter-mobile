@@ -12,6 +12,9 @@ import 'package:mobile_palladin/features/agents/domain/agent_pairing_metadata.da
 import 'package:mobile_palladin/features/agents/presentation/bloc/agent_pairing_cubit.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/add_agent_sheet.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/agent_pairing_sheet.dart';
+import 'package:mobile_palladin/core/widgets/icon_picker_grid.dart';
+import 'package:mobile_palladin/features/agents/presentation/widgets/agent_format.dart';
+import 'package:mobile_palladin/features/agents/presentation/widgets/approve_agent_sheet.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
 const _id = '0f1e2d3c-4b5a-4968-8778-a6b5c4d3e2f1';
@@ -29,6 +32,17 @@ void _phone(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('Agent approval keeps its colour choice in the icon browser', (
+    tester,
+  ) async {
+    _phone(tester);
+    await tester.pumpWidget(_app(const ApproveAgentSheet(initialName: 'Bot')));
+    await tester.ensureVisible(find.byType(IconMoreTile));
+    await tester.tap(find.byType(IconMoreTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Color'), findsOneWidget);
+  });
+
   testWidgets('Add Agent copies the pairing message for the chosen name', (
     tester,
   ) async {
@@ -115,6 +129,7 @@ void main() {
                       'keyProtection': 'convenience',
                     },
                     'approve-with-new-key' => {'agentId': 'agent-9'},
+                    'approve' => {'agentId': 'agent-8'},
                     _ => null,
                   },
                 ),
@@ -268,6 +283,47 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       },
     );
+
+    testWidgets('icon browser offers icons only; approve sends just the icon', (
+      tester,
+    ) async {
+      _phone(tester);
+      String? result;
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => result = await AgentPairingSheet.show(
+                context,
+                createCubit: cubit,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byType(IconMoreTile));
+      await tester.tap(find.byType(IconMoreTile));
+      await tester.pumpAndSettle();
+      expect(find.text('Browse icons'), findsOneWidget);
+      expect(find.text('Color'), findsNothing);
+      await tester.tap(find.byIcon(agentIconData('memory')).last);
+      await tester.pump();
+      await tester.tap(find.text('Choose'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Approve and activate'));
+      await tester.pumpAndSettle();
+
+      final body = requests.last.data as Map;
+      expect(requests.last.path, endsWith('/approve'));
+      expect(body['iconKey'], 'memory');
+      expect(body.keys.where((k) => k.toString().contains('olor')), isEmpty);
+      expect(result, 'agent-8');
+    });
 
     testWidgets('reject ends the request', (tester) async {
       _phone(tester);

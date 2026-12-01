@@ -19,6 +19,7 @@ class AgentIconPicker extends StatelessWidget {
     required this.selectedColor,
     required this.onChanged,
     this.allowCustomImage = true,
+    this.allowColorChoice = true,
     this.initials,
   });
 
@@ -28,6 +29,10 @@ class AgentIconPicker extends StatelessWidget {
 
   /// Pairing has no Agent id to upload against yet, so it offers presets only.
   final bool allowCustomImage;
+
+  /// False where the owner cannot persist a colour (pairing approval): the
+  /// browser offers icons only and each preset keeps its own colour.
+  final bool allowColorChoice;
 
   /// Adds a leading default tile showing the Agent's initials avatar; it is
   /// selected while no icon is chosen and selecting it clears the icon.
@@ -46,7 +51,7 @@ class AgentIconPicker extends StatelessWidget {
             ),
           )
           .toList(),
-      colorOptions: agentColorOptions,
+      colorOptions: allowColorChoice ? agentColorOptions : const [],
       initialIconKey: selected,
       initialColor: selectedColor,
       title: l10n.agentIconBrowserTitle,

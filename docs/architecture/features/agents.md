@@ -54,8 +54,9 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
   `AgentTypeAutocomplete`, a thin adapter over `AppAutocompleteField`, defaulting to the
   runtime-declared type), API key choice, then the icon picker. Its first tile
   is the default initials `AgentAvatar` for the current name (web parity); while
-  it is selected no `iconKey` is sent. Presets stay selectable; there is no
-  custom upload because no Agent id exists yet. Then read-only
+  it is selected no `iconKey` is sent. Presets stay selectable in their own
+  colour (approve persists no colour, as on web, so the icon browser is
+  icon-only); there is no custom upload because no Agent id exists yet. Then read-only
   host, IP, public-key hint (backend `prefix…suffix`), expiry and key-protection
   row; then `AgentKeyProtectionInfo`. Reject/Approve stay pinned. A 404 from reserve, approve or reject before the deadline (completed elsewhere) ends the flow as unavailable, like a 404 on claim. The optional
   `type` is sent with either approve request only when it is non-empty and

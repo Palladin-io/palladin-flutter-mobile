@@ -154,7 +154,6 @@ class _PairingFormState extends State<_PairingForm> {
   String? _typeValue;
   String? _keyChoice;
   String? _iconKey;
-  Color _iconColor = defaultAgentColor;
   bool _nameTouched = false;
   bool _nameEdited = false;
   bool _newKeyTouched = false;
@@ -292,15 +291,18 @@ class _PairingFormState extends State<_PairingForm> {
           const SizedBox(height: AppSpacing.section),
           AgentIconPicker(
             selected: _iconKey,
-            selectedColor: _iconColor,
+            // Approve persists only the icon, so each preset keeps its own
+            // colour (web parity) and no colour choice is offered.
+            selectedColor: switch (_iconKey) {
+              final key? => agentIconColor(key),
+              null => defaultAgentColor,
+            },
             allowCustomImage: false,
+            allowColorChoice: false,
             initials: (agentId: claim.pairingId, name: _name.text.trim()),
             onChanged: busy
                 ? (_, _) {}
-                : (iconKey, color) => setState(() {
-                    _iconKey = iconKey;
-                    _iconColor = color;
-                  }),
+                : (iconKey, _) => setState(() => _iconKey = iconKey),
           ),
           if (ready.actionError != null) ...[
             const SizedBox(height: AppSpacing.fieldGap),
