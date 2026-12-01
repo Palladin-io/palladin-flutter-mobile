@@ -133,4 +133,45 @@ void main() {
       );
     });
   }
+
+  for (final field in ['wrapperSuiteId', 'purpose']) {
+    test('an explicit null $field is malformed-descriptor', () async {
+      final vector = (vectors['positive'] as List)
+          .cast<Map<String, dynamic>>()
+          .firstWhere(
+            (vector) =>
+                (vector['descriptor'] as Map)['wrapperSuiteId'] ==
+                'palladin-xwing-v1',
+          );
+      final descriptor = KeyWrapperDescriptor.fromJson({
+        ...Map<String, dynamic>.from(vector['descriptor'] as Map),
+        field: null,
+      });
+      final malformed = throwsA(
+        isA<KeyWrapperException>().having(
+          (error) => error.error,
+          'error',
+          KeyWrapperError.malformedDescriptor,
+        ),
+      );
+      expect(() => wrapper.encodeContext(descriptor), malformed);
+      await expectLater(
+        () => wrapper.seal(
+          descriptor: descriptor,
+          key: Uint8List(32),
+          recipient: recipientOf(vector),
+        ),
+        malformed,
+      );
+      await expectLater(
+        () => wrapper.open(
+          descriptor: descriptor,
+          encodedPackage: vector['encodedSealedKeyPackage'] as String,
+          recipient: recipientOf(vector),
+          recipientPrivateKey: privateKeyOf(vector),
+        ),
+        malformed,
+      );
+    });
+  }
 }

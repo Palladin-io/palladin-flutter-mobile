@@ -442,6 +442,10 @@ class KeyWrapper {
     KeyWrapperDescriptor descriptor, {
     required bool seal,
   }) {
+    // A present null is malformed even for the discriminators (absentFields).
+    if (descriptor.hasNullFields) {
+      throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
+    }
     final suite = WrapperSuite.parse(descriptor.wrapperSuiteId);
     if (seal && !suite.canSeal) {
       throw const KeyWrapperException(KeyWrapperError.suiteNotWritable);
@@ -457,9 +461,7 @@ class KeyWrapper {
   _Context _validate(KeyWrapperDescriptor d, KeyWrapperPurpose purpose) {
     Never malformed() =>
         throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
-    if (d.hasUnknownFields || d.hasNullFields || d.protocolVersion != 2) {
-      malformed();
-    }
+    if (d.hasUnknownFields || d.protocolVersion != 2) malformed();
     final scope = d.scope;
     if (scope is! Map) malformed();
     final known = {for (final (field, _) in _scopeOrder) field};
