@@ -108,10 +108,9 @@ class SecretKeyTransferRemoteDatasource {
     final body = response.data;
     return ClaimedTransfer(
       accountId: transferString(body, 'accountId'),
-      envelope: PairingEnvelope(
-        kemCiphertext: transferString(body, 'kemCiphertext'),
-        ciphertext: transferString(body, 'ciphertext'),
-      ),
+      // The envelope shape is fixed by the public pairing protocol, not by
+      // this API: anything but its two fields is rejected before opening.
+      envelope: PairingEnvelope.fromJson({...?body}..remove('accountId')),
     );
   });
 

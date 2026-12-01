@@ -19,13 +19,19 @@ light backgrounds and the existing per-step layout remain unchanged.
   `SecureTokenStorage`, never from the response. The 32-byte `recoveryProof`
   goes with `PUT /api/account/recovery`. Any failure is one
   `RecoveryChallengeException`; the proof is wiped after upload.
-- **Secret Key:** recovery keeps the member key but generates a new Secret Key,
-  KDF salt and recovery phrase. The new Secret Key is written to
-  `AccountSecretStore` **before** the irreversible `PUT`, so a lost response
-  never loses the only copy. A definite rejection (HTTP 4xx other than 401 and
-  408) restores the previous copy; an ambiguous failure, including a 401 that
-  the auth interceptor reports after a token-refresh retry, keeps the new one. The new Emergency Kit
-  is shown before the new phrase.
+- **Order (identity-kdf v3 `recovery`):** `completeRecovery` derives the new
+  Secret Key, KDF salt, recovery phrase and wrappers in memory only and emits
+  `RecoveryAwaitingConfirmation`. The page shows the new Emergency Kit, then
+  the new phrase; only after the user confirms it does `confirmRecovery`
+  store the new Secret Key in `AccountSecretStore` and send the irreversible
+  `PUT`, so a lost response never loses the only copy. Nothing is stored
+  while the user is on the Kit or phrase screens, so leaving the flow there
+  keeps the current Secret Key valid. A definite rejection (HTTP 4xx other
+  than 401 and 408) restores the previous copy; an ambiguous failure,
+  including a 401 that the auth interceptor reports after a token-refresh
+  retry, keeps the new one. The `PUT` is sent once: the one-time challenge
+  is consumed, and the backend has no "already applied" answer for a retry
+  with the same values yet.
 - A password-only version-1 account fails closed with
   `AccountRecreationRequiredException`; it is re-created, not recovered.
 

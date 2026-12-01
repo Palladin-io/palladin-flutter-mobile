@@ -184,6 +184,20 @@ final class PairingEnvelope {
     required this.kemCiphertext,
     required this.ciphertext,
   });
+
+  /// Exactly the two envelope fields of `identity-kdf/v3`; an unknown or
+  /// missing field is `malformed-envelope` before decapsulation.
+  factory PairingEnvelope.fromJson(Map<String, Object?> json) {
+    final kemCiphertext = json['kemCiphertext'];
+    final ciphertext = json['ciphertext'];
+    if (json.length != 2 || kemCiphertext is! String || ciphertext is! String) {
+      throw const DevicePairingException(DevicePairingError.malformedEnvelope);
+    }
+    return PairingEnvelope(
+      kemCiphertext: kemCiphertext,
+      ciphertext: ciphertext,
+    );
+  }
   final String kemCiphertext;
   final String ciphertext;
 }

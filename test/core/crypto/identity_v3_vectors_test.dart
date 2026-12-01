@@ -257,6 +257,31 @@ void main() {
       );
     });
 
+    for (final negative
+        in (vector['envelopeNegative'] as List).cast<Map<String, dynamic>>()) {
+      test(
+        'rejects envelope ${negative['name']} as ${negative['error']}',
+        () async {
+          await expectLater(
+            () async => crypto.open(
+              offer: offer(),
+              envelope: PairingEnvelope.fromJson(
+                Map<String, dynamic>.from(negative['envelope'] as Map),
+              ),
+              recipientSeed: seed,
+            ),
+            throwsA(
+              isA<DevicePairingException>().having(
+                (error) => error.error,
+                'error',
+                _pairingError(negative['error'] as String),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
     test('a backend-substituted recipient key creates no offer', () {
       final substituted = XWing(sodium).publicKeyFromSeed(Uint8List(32));
       expect(
@@ -334,5 +359,37 @@ void main() {
         throwsA(isA<DevicePairingException>()),
       );
     });
+
+    for (final negative
+        in (vector['packageNegative'] as List).cast<Map<String, dynamic>>()) {
+      test(
+        'rejects package ${negative['name']} as ${negative['error']}',
+        () async {
+          final crypto = RecoveryChallengeV2Crypto(
+            sodiumLoader: () async => sodium,
+          );
+          await expectLater(
+            () => crypto.open(
+              encodedPackage: negative['package'] as String,
+              userId: vector['userId'] as String,
+              memberSeed: hexBytes(vector['memberSeedHex'] as String),
+            ),
+            throwsA(
+              isA<DevicePairingException>().having(
+                (error) => error.error,
+                'error',
+                _pairingError(negative['error'] as String),
+              ),
+            ),
+          );
+        },
+      );
+    }
   });
 }
+
+DevicePairingError _pairingError(String code) => switch (code) {
+  'malformed-envelope' => DevicePairingError.malformedEnvelope,
+  'aead-failure' => DevicePairingError.aeadFailure,
+  _ => throw ArgumentError.value(code, 'code'),
+};

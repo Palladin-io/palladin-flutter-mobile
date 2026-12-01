@@ -121,6 +121,7 @@ void main() {
   Future<void> recover(RecoveryCubit cubit) async {
     await cubit.validateAndProceed(validMnemonic);
     await cubit.completeRecovery('newMasterPassword!');
+    await cubit.confirmRecovery();
   }
 
   group('RecoveryCubit', () {
@@ -159,6 +160,30 @@ void main() {
                 statusCode: status,
               ),
       );
+
+      test('shows the new Emergency Kit and phrase before anything is stored or committed', () async {
+        final cubit = cubitWithStore();
+        await cubit.validateAndProceed(validMnemonic);
+        await cubit.completeRecovery('newMasterPassword!');
+
+        expect(
+          cubit.state,
+          isA<RecoveryAwaitingConfirmation>()
+              .having(
+                (s) => s.accountId,
+                'accountId',
+                accountWithRecovery.userId,
+              )
+              .having((s) => s.newRecoveryMnemonic, 'mnemonic', hasLength(24)),
+        );
+        expect(cubit.newAccountSecret, List.filled(32, 9));
+        verifyNever(() => store.write(any(), any()));
+        verifyNever(() => datasource.recoverAccount(any()));
+
+        await cubit.close();
+        expect(fakeResult.newAccountSecret, everyElement(0));
+        expect(fakeResult.request.recoveryProof, everyElement(0));
+      });
 
       test(
         'stores the new Secret Key before the irreversible commit',
@@ -432,11 +457,13 @@ void main() {
         isA<RecoveryLoading>(),
         isA<RecoveryKeyValidated>(),
         isA<RecoveryLoading>(),
-        isA<RecoveryCompleted>().having(
+        isA<RecoveryAwaitingConfirmation>().having(
           (s) => s.newRecoveryMnemonic.length,
           'newRecoveryMnemonic.length',
           24,
         ),
+        isA<RecoveryLoading>(),
+        isA<RecoveryCompleted>(),
       ],
       verify: (_) {
         verify(() => datasource.createRecoveryChallenge()).called(1);
@@ -483,6 +510,8 @@ void main() {
       expect: () => [
         isA<RecoveryLoading>(),
         isA<RecoveryKeyValidated>(),
+        isA<RecoveryLoading>(),
+        isA<RecoveryAwaitingConfirmation>(),
         isA<RecoveryLoading>(),
         isA<RecoveryFailed>().having(
           (s) => s.error,

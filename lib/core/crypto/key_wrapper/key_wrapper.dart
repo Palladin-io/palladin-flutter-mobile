@@ -258,6 +258,7 @@ final class KeyWrapperDescriptor {
     required this.recipientFingerprint,
     this.parentDescriptorHash,
     this.hasUnknownFields = false,
+    this.hasNullFields = false,
   });
 
   final Object? protocolVersion;
@@ -272,6 +273,9 @@ final class KeyWrapperDescriptor {
   final Object? recipientFingerprint;
   final Object? parentDescriptorHash;
   final bool hasUnknownFields;
+
+  /// A field present with an explicit null; absent fields are omitted.
+  final bool hasNullFields;
 
   static const _fields = {
     'protocolVersion',
@@ -301,6 +305,7 @@ final class KeyWrapperDescriptor {
         recipientFingerprint: json['recipientFingerprint'],
         parentDescriptorHash: json['parentDescriptorHash'],
         hasUnknownFields: json.keys.any((key) => !_fields.contains(key)),
+        hasNullFields: json.values.any((value) => value == null),
       );
 
   Map<String, Object?> toJson() => {
@@ -452,11 +457,17 @@ class KeyWrapper {
   _Context _validate(KeyWrapperDescriptor d, KeyWrapperPurpose purpose) {
     Never malformed() =>
         throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
-    if (d.hasUnknownFields || d.protocolVersion != 2) malformed();
+    if (d.hasUnknownFields || d.hasNullFields || d.protocolVersion != 2) {
+      malformed();
+    }
     final scope = d.scope;
     if (scope is! Map) malformed();
     final known = {for (final (field, _) in _scopeOrder) field};
-    if (scope.keys.any((key) => !known.contains(key))) malformed();
+    if (scope.entries.any(
+      (entry) => !known.contains(entry.key) || entry.value == null,
+    )) {
+      malformed();
+    }
     final ids = <Uint8List>[];
     for (final (field, bit) in _scopeOrder) {
       final value = scope[field];

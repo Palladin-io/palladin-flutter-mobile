@@ -78,14 +78,18 @@ the returned buffer; the cubit wipes its own copy and the recipient seed on
 close.
 
 - **Show a code:** a fresh in-memory recipient key, `createAsRecipient`, QR
-  `palladin-pair:v2:r:`, SAS, then `claim` polling for at most 300 s.
+  `palladin-pair:v2:r:`, SAS, then `claim` polling until 300 s have passed
+  (a claim at exactly 300 s still opens). The first open consumes the
+  session: the seed is wiped and nothing is claimed again.
 - **Scan a computer code:** `palladin-pair:v2:s:` supplies the transfer id and
   the challenge; the phone attaches its key with `attachRecipient`. The
   challenge in the SAS and envelope transcript is the scanned one, not a
   backend value.
 - The claimed `accountId` must equal the bootstrap account, and the envelope
   must authenticate against the local transcript; otherwise nothing is
-  returned.
+  returned. Besides `accountId` the claim may carry exactly `kemCiphertext`
+  and `ciphertext` (`PairingEnvelope.fromJson`); an unknown or missing field
+  is `malformed-envelope` before decapsulation.
 - The phone has no action while the computer decides; the screen says to
   approve on the computer if the codes match. A scanned `v2:r:` code shows
   "Wrong code" and points to Add a device on a signed-in phone.

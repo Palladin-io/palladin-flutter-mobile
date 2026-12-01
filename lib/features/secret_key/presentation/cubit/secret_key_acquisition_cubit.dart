@@ -228,7 +228,7 @@ class SecretKeyAcquisitionCubit extends Cubit<SecretKeyAcquisitionState> {
     DateTime expiresAt,
   ) async {
     while (generation == _generation && !isClosed) {
-      if (!_now().isBefore(expiresAt)) {
+      if (_now().isAfter(expiresAt)) {
         throw const SecretKeyTransferException(
           SecretKeyTransferErrorKind.expired,
         );

@@ -64,9 +64,9 @@ void main() {
     accountSecret: _secret,
   );
 
-  void stubClaim(Future<ClaimedTransfer?> Function() answer) => when(
-    () => datasource.claim(transferId: _transferId, pollToken: 'poll'),
-  ).thenAnswer((_) => answer());
+  void stubClaim(Future<ClaimedTransfer?> Function() answer) =>
+      when(() => datasource.claim(transferId: _transferId, pollToken: 'poll'))
+          .thenAnswer((_) => answer());
 
   Uint8List captureCreatedKey() => decodeTransferBytes(
     verify(() => datasource.createAsRecipient(captureAny())).captured.single
@@ -171,6 +171,79 @@ void main() {
       ).called(1);
       await cubit.close();
     });
+  });
+
+  group('recipient session lifecycle (identity-kdf v3 sessionNegative)', () {
+    final pairing =
+        readJsonFixture(
+              'test/fixtures/identity-kdf-v3/vectors.json',
+            )['devicePairing']
+            as Map<String, dynamic>;
+    final start = DateTime.utc(2026, 12);
+
+    setUp(() {
+      when(() => datasource.createAsRecipient(any())).thenAnswer(
+        (_) async => RecipientTransferSession(
+          transferId: _transferId,
+          challenge: encodeTransferBytes(_challenge),
+          pollToken: 'poll',
+        ),
+      );
+      stubClaim(
+        () async => ClaimedTransfer(
+          accountId: _accountId,
+          envelope: await sealFor(captureCreatedKey(), _challenge),
+        ),
+      );
+    });
+
+    /// The session starts at [start]; each later clock read is the next claim.
+    Future<SecretKeyAcquisitionCubit> claimAt(List<int> seconds) async {
+      final reads = [
+        start,
+        for (final second in seconds) start.add(Duration(seconds: second)),
+      ];
+      var read = 0;
+      final cubit = build(
+        now: () => reads[read < reads.length ? read++ : reads.length - 1],
+      );
+      await cubit.showCode();
+      return cubit;
+    }
+
+    test('a claim at exactly the session lifetime still opens', () async {
+      final cubit = await claimAt([300]);
+      expect((cubit.state as SecretKeyAcquisitionAcquired).secret, _secret);
+      await cubit.close();
+    });
+
+    for (final negative
+        in (pairing['sessionNegative'] as List).cast<Map<String, dynamic>>()) {
+      final seconds = (negative['claimsAtSeconds'] as List).cast<int>();
+      test('${negative['name']} ends as ${negative['error']}', () async {
+        final cubit = await claimAt(seconds);
+        if (negative['error'] == 'expired-session' || seconds.first > 300) {
+          expect(
+            (cubit.state as SecretKeyAcquisitionFailed).failure,
+            DeviceTransferFailure.expired,
+          );
+          verifyNever(
+            () => datasource.claim(
+              transferId: any(named: 'transferId'),
+              pollToken: any(named: 'pollToken'),
+            ),
+          );
+        } else {
+          // The first open consumes the session: the seed is gone and no
+          // further claim is sent.
+          expect(cubit.state, isA<SecretKeyAcquisitionAcquired>());
+          verify(
+            () => datasource.claim(transferId: _transferId, pollToken: 'poll'),
+          ).called(1);
+        }
+        await cubit.close();
+      });
+    }
   });
 
   test(
