@@ -63,7 +63,6 @@ class LoginCubit extends Cubit<LoginState> {
   /// Secret Key obtained on this device in this attempt; persisted only after
   /// the server accepts the derived credential.
   Uint8List? _newAccountSecret;
-  IdentityKdfVersion? _kdfVersion;
 
   String? _challengeToken;
   Uint8List? _masterKey;
@@ -81,29 +80,22 @@ class LoginCubit extends Cubit<LoginState> {
         email,
         profileId: IdentityKdfProfileV2.id,
       );
-      final version = _verifiedVersion(bootstrap);
-      if (version == IdentityKdfVersion.accountSecretV2) {
-        final stored = await accountSecrets.read(bootstrap.accountId);
-        if (_isCanceled) {
-          stored?.fillRange(0, stored.length, 0);
-          return;
-        }
-        if (stored == null) {
-          _pendingEmail = email;
-          _pendingPassword = password;
-          _pendingBootstrap = bootstrap;
-          emit(
-            LoginSecretKeyRequired(
-              accountId: bootstrap.accountId,
-              email: email,
-            ),
-          );
-          return;
-        }
-        await _signIn(email, password, bootstrap, version, stored);
-      } else {
-        await _signIn(email, password, bootstrap, version, null);
+      _requireCurrentProfile(bootstrap);
+      final stored = await accountSecrets.read(bootstrap.accountId);
+      if (_isCanceled) {
+        stored?.fillRange(0, stored.length, 0);
+        return;
       }
+      if (stored == null) {
+        _pendingEmail = email;
+        _pendingPassword = password;
+        _pendingBootstrap = bootstrap;
+        emit(
+          LoginSecretKeyRequired(accountId: bootstrap.accountId, email: email),
+        );
+        return;
+      }
+      await _signIn(email, password, bootstrap, stored);
     } catch (e, s) {
       AppLogger.w('Login', 'Login failed: ${e.runtimeType}');
       _clearSecrets();
@@ -129,7 +121,6 @@ class LoginCubit extends Cubit<LoginState> {
         email,
         password,
         bootstrap,
-        IdentityKdfVersion.accountSecretV2,
         Uint8List.fromList(accountSecret),
       );
     } catch (e, s) {
@@ -145,22 +136,21 @@ class LoginCubit extends Cubit<LoginState> {
     if (!isClosed) emit(const LoginInitial());
   }
 
-  IdentityKdfVersion _verifiedVersion(LoginKdfBootstrap bootstrap) {
-    final v1 =
-        bootstrap.profileId == IdentityKdfProfile.id &&
-        bootstrap.securityVersion == IdentityKdfProfile.securityVersion &&
-        bootstrap.memoryKiB == IdentityKdfProfile.memoryKiB &&
-        bootstrap.iterations == IdentityKdfProfile.iterations &&
-        bootstrap.parallelism == IdentityKdfProfile.parallelism;
-    final v2 =
+  /// Password-only version-1 accounts are not supported; they are
+  /// re-created and their data imported from a `palladin-json` export.
+  void _requireCurrentProfile(LoginKdfBootstrap bootstrap) {
+    if (bootstrap.securityVersion == IdentityKdfProfile.securityVersion) {
+      throw const AccountRecreationRequiredException();
+    }
+    final current =
         bootstrap.profileId == IdentityKdfProfileV2.id &&
         bootstrap.securityVersion == IdentityKdfProfileV2.securityVersion &&
         bootstrap.memoryKiB == IdentityKdfProfileV2.memoryKiB &&
         bootstrap.iterations == IdentityKdfProfileV2.iterations &&
         bootstrap.parallelism == IdentityKdfProfileV2.parallelism;
-    if (v2) return IdentityKdfVersion.accountSecretV2;
-    if (v1) return IdentityKdfVersion.passwordV1;
-    throw const UnsupportedIdentityKdfException('unsupported-kdf-profile');
+    if (!current) {
+      throw const UnsupportedIdentityKdfException('unsupported-kdf-profile');
+    }
   }
 
   /// Unknown accounts receive a same-shaped deterministic pseudo-bootstrap;
@@ -170,30 +160,22 @@ class LoginCubit extends Cubit<LoginState> {
     String email,
     String password,
     LoginKdfBootstrap bootstrap,
-    IdentityKdfVersion version,
-    Uint8List? accountSecret,
+    Uint8List accountSecret,
   ) async {
     final salt = Uint8List.fromList(
       base64Url.decode(base64Url.normalize(bootstrap.kdfSalt)),
     );
     final IdentityKdfOutputs outputs;
     try {
-      outputs = switch (version) {
-        IdentityKdfVersion.passwordV1 => await identityKdfService.derive(
-          password: password,
-          accountId: bootstrap.accountId,
-          kdfSalt: salt,
-        ),
-        IdentityKdfVersion.accountSecretV2 => await identityKdfService.deriveV2(
-          password: password,
-          accountId: bootstrap.accountId,
-          kdfSalt: salt,
-          accountSecret: accountSecret!,
-        ),
-      };
+      outputs = await identityKdfService.deriveV2(
+        password: password,
+        accountId: bootstrap.accountId,
+        kdfSalt: salt,
+        accountSecret: accountSecret,
+      );
     } finally {
       salt.fillRange(0, salt.length, 0);
-      accountSecret?.fillRange(0, accountSecret.length, 0);
+      accountSecret.fillRange(0, accountSecret.length, 0);
     }
     if (_isCanceled) {
       outputs.dispose();
@@ -202,7 +184,6 @@ class LoginCubit extends Cubit<LoginState> {
     _masterKey?.fillRange(0, _masterKey!.length, 0);
     _masterKey = Uint8List.fromList(outputs.masterKey);
     _accountId = bootstrap.accountId;
-    _kdfVersion = version;
     final authCredential = base64Url
         .encode(outputs.authCredential)
         .replaceAll('=', '');
@@ -210,7 +191,6 @@ class LoginCubit extends Cubit<LoginState> {
     final response = await datasource.login(
       email: email,
       authCredential: authCredential,
-      kdfVersion: version,
     );
 
     if (_isCanceled) {
@@ -274,13 +254,6 @@ class LoginCubit extends Cubit<LoginState> {
     if (newSecret != null && _accountId != null) {
       await accountSecrets.write(_accountId!, newSecret);
     }
-    if (_kdfVersion == IdentityKdfVersion.passwordV1) {
-      // The security upgrade runs from the unlock screen, where the password
-      // is entered once more; no keys are handed to the session here.
-      _clearSecrets();
-      if (!isClosed) emit(const LoginSucceededLocked());
-      return;
-    }
 
     final account = await accountDatasource.getAccount();
     if (_isCanceled) {
@@ -331,7 +304,6 @@ class LoginCubit extends Cubit<LoginState> {
     _pendingEmail = null;
     _pendingPassword = null;
     _pendingBootstrap = null;
-    _kdfVersion = null;
     _newAccountSecret?.fillRange(0, _newAccountSecret!.length, 0);
     _newAccountSecret = null;
     _biometricGeneration = null;
@@ -355,7 +327,10 @@ class LoginCubit extends Cubit<LoginState> {
         error is PasswordAuthServerException) {
       return error;
     }
-    if (error is AccountSecretRequiredException) return error;
+    if (error is AccountSecretRequiredException ||
+        error is AccountRecreationRequiredException) {
+      return error;
+    }
     // Master-key derivation or an unexpected failure — surface as a
     // generic server error the page can localize.
     AppLogger.e(

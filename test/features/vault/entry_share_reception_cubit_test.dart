@@ -458,9 +458,6 @@ void main() {
           isOnboarded: false,
           emailVerified: false,
         );
-        await changeAuth(initial);
-        expect(continuation.accountRoute, '/onboarding');
-        expect(continuation.ready, false);
         await changeAuth(initial.copyWith(isOnboarded: true));
         expect(continuation.accountRoute, '/verify-email');
         expect(continuation.ready, false);

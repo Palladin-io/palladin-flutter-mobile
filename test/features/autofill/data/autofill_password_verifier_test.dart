@@ -257,26 +257,21 @@ void main() {
       },
     );
 
-    test('legacy password-only account still authorizes', () async {
+    test('password-only version-1 account fails closed', () async {
       FlutterSecureStorage.setMockInitialValues({});
-      final outputs = await IdentityKdfService(sodiumLoader: () async => sodium)
-          .derive(password: password, accountId: accountId, kdfSalt: salt);
-      final String ciphertext;
-      try {
-        ciphertext = wrapPrivateKey(outputs.masterKey);
-      } finally {
-        outputs.dispose();
-      }
       var authorized = false;
-      await verify(
-        kdf: metadata(
-          IdentityKdfProfile.securityVersion,
-          IdentityKdfProfile.id,
+      await expectLater(
+        verify(
+          kdf: metadata(
+            IdentityKdfProfile.securityVersion,
+            IdentityKdfProfile.id,
+          ),
+          encryptedPrivateKey: await secretKeyAccountCiphertext(),
+          onAuthorized: () => authorized = true,
         ),
-        encryptedPrivateKey: ciphertext,
-        onAuthorized: () => authorized = true,
+        throwsA(isA<AccountRecreationRequiredException>()),
       );
-      expect(authorized, isTrue);
+      expect(authorized, isFalse);
     });
   });
 }

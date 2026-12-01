@@ -110,23 +110,6 @@ jobs:
           echo "backend_environment=${backend_environment}"
           echo "target=lib/main_${FLAVOR}.dart"
         } >> "$GITHUB_OUTPUT"
-    - name: Prepare Google OAuth build configuration
-      env:
-        FLAVOR: "${{ fromJSON(inputs.record).flavor }}"
-        BACKEND_ENVIRONMENT: "${{ steps.runtime_config.outputs.backend_environment
-          }}"
-        STAGING_GOOGLE_SERVER_CLIENT_ID: "${{ vars.STAGING_GOOGLE_SERVER_CLIENT_ID
-          }}"
-        PRODUCTION_GOOGLE_SERVER_CLIENT_ID: "${{ vars.PRODUCTION_GOOGLE_SERVER_CLIENT_ID
-          }}"
-      run: |
-        set -euo pipefail
-        if [ "$BACKEND_ENVIRONMENT" = production ]; then
-          export GOOGLE_SERVER_CLIENT_ID="$PRODUCTION_GOOGLE_SERVER_CLIENT_ID"
-        else
-          export GOOGLE_SERVER_CLIENT_ID="$STAGING_GOOGLE_SERVER_CLIENT_ID"
-        fi
-        python3 tool/configure_google_oauth.py --flavor "$FLAVOR" --platform android
     - name: Prepare Firebase client configuration
       env:
         FLAVOR: "${{ fromJSON(inputs.record).flavor }}"
@@ -152,7 +135,6 @@ jobs:
           --dart-define="PALLADIN_BACKEND_ENVIRONMENT=${BACKEND_ENVIRONMENT}" \
           --dart-define="PALLADIN_API_BASE_URL=${API_BASE_URL}" \
           --dart-define="PALLADIN_CONTACT_EMAIL=${CONTACT_EMAIL}" \
-          --dart-define-from-file="config/google-oauth-${FLAVOR}.local.json" \
           --build-name "${BUILD_NAME}" \
           --build-number "${BUILD_NUMBER}"
     - name: Stage the signed Android artifact
@@ -487,24 +469,6 @@ jobs:
           echo "backend_environment=${backend_environment}"
           echo "target=lib/main_${FLAVOR}.dart"
         } >> "$GITHUB_OUTPUT"
-    - name: Prepare Google OAuth build configuration
-      env:
-        FLAVOR: "${{ fromJSON(inputs.record).flavor }}"
-        BACKEND_ENVIRONMENT: "${{ steps.runtime_config.outputs.backend_environment
-          }}"
-        STAGING_GOOGLE_SERVER_CLIENT_ID: "${{ vars.STAGING_GOOGLE_SERVER_CLIENT_ID
-          }}"
-        PRODUCTION_GOOGLE_SERVER_CLIENT_ID: "${{ vars.PRODUCTION_GOOGLE_SERVER_CLIENT_ID
-          }}"
-        GOOGLE_IOS_CLIENT_ID: "${{ vars.GOOGLE_IOS_CLIENT_ID }}"
-      run: |
-        set -euo pipefail
-        if [ "$BACKEND_ENVIRONMENT" = production ]; then
-          export GOOGLE_SERVER_CLIENT_ID="$PRODUCTION_GOOGLE_SERVER_CLIENT_ID"
-        else
-          export GOOGLE_SERVER_CLIENT_ID="$STAGING_GOOGLE_SERVER_CLIENT_ID"
-        fi
-        python3 tool/configure_google_oauth.py --flavor "$FLAVOR" --platform ios
     - name: Prepare Firebase client configuration
       env:
         FLAVOR: "${{ fromJSON(inputs.record).flavor }}"
@@ -530,7 +494,6 @@ jobs:
           --dart-define="PALLADIN_BACKEND_ENVIRONMENT=${BACKEND_ENVIRONMENT}" \
           --dart-define="PALLADIN_API_BASE_URL=${API_BASE_URL}" \
           --dart-define="PALLADIN_CONTACT_EMAIL=${CONTACT_EMAIL}" \
-          --dart-define-from-file="config/google-oauth-${FLAVOR}.local.json" \
           --build-name "${BUILD_NAME}" \
           --build-number "${BUILD_NUMBER}" \
           --export-options-plist=ios/ExportOptions.plist

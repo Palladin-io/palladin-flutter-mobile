@@ -41,7 +41,6 @@ final class EntryShareAccountContinuation extends ChangeNotifier
     '/login',
     '/register',
     '/verify-email',
-    '/onboarding',
     '/unlock',
   };
 
@@ -104,7 +103,6 @@ final class EntryShareAccountContinuation extends ChangeNotifier
   String get accountRoute {
     final state = _auth.state;
     if (state is! AuthAuthenticated) return _entryRoute;
-    if (!state.isOnboarded) return '/onboarding';
     if (!state.emailVerified) return '/verify-email';
     return '/unlock';
   }

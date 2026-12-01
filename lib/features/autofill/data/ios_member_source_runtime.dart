@@ -51,7 +51,7 @@ final class IosMemberSourceRuntime {
     required Future<void> Function(Map<String, Object?>) completeNative,
 
     /// Native read of this account's Secret Key from the dedicated shared
-    /// Keychain group; used only by the password path of a v2 account.
+    /// Keychain group; used only by the password path.
     required Future<Uint8List?> Function() readAccountSecret,
     EntryV2CryptoService? entryCrypto,
   }) async {
@@ -120,14 +120,12 @@ final class IosMemberSourceRuntime {
         final kdf = IdentityKdfMetadata.fromJson(
           Map<String, dynamic>.from(account['kdf'] as Map),
         );
-        if (IdentityKdfService().assertSupported(kdf) ==
-            IdentityKdfVersion.accountSecretV2) {
-          accountSecret = await readAccountSecret();
-          if (accountSecret == null || accountSecret.length != 32) {
-            throw const IosMemberSourceException(
-              IosMemberSourceFailure.unavailable,
-            );
-          }
+        unlock.assertSupported(kdf);
+        accountSecret = await readAccountSecret();
+        if (accountSecret == null || accountSecret.length != 32) {
+          throw const IosMemberSourceException(
+            IosMemberSourceFailure.unavailable,
+          );
         }
         unlocked = await unlock.deriveAndDecrypt(
           masterPassword: password as String,

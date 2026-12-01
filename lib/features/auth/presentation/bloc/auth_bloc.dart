@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/storage/biometric_key_store.dart';
 import '../../../../core/crypto/vault_session_store.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
@@ -18,13 +17,11 @@ export 'auth_state.dart';
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({required this.authRepository, this._vaultSessionStore})
     : super(const AuthInitial()) {
-    on<AuthLoginWithGoogle>(_onLoginWithGoogle);
     on<AuthRefreshRequested>(_onRefreshRequested);
     on<AuthLogoutRequested>(_onLogout);
     on<AuthCheckRequested>(_onCheck);
     on<VaultUnlocked>(_onVaultUnlocked);
     on<VaultLockRequested>(_onVaultLockRequested);
-    on<OnboardingCompleted>(_onOnboardingCompleted);
     on<PasswordSessionEstablished>(_onPasswordSessionEstablished);
     on<AuthEmailVerified>(_onEmailVerified);
   }
@@ -35,38 +32,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   void _emitUnauthenticated(Emitter<AuthState> emit) {
     _vaultSessionStore?.clear();
     emit(const AuthUnauthenticated());
-  }
-
-  Future<void> _onLoginWithGoogle(
-    AuthLoginWithGoogle event,
-    Emitter<AuthState> emit,
-  ) async {
-    AppLogger.d('AuthBloc', 'LoginWithGoogle started');
-    emit(const AuthLoading());
-    try {
-      final result = await authRepository.loginWithGoogle();
-      final permissions = await authRepository.getPermissions();
-      final email = await authRepository.getEmail();
-      final emailVerified = await authRepository.isEmailVerified();
-      final authProvider = await authRepository.getAuthProvider();
-      AppLogger.i('AuthBloc', 'Authenticated: userId=${result.userId}');
-      emit(
-        AuthAuthenticated(
-          userId: result.userId,
-          isOnboarded: result.isOnboarded,
-          permissions: permissions,
-          email: email,
-          emailVerified: emailVerified,
-          authProvider: authProvider,
-        ),
-      );
-    } on AuthCancelledException {
-      AppLogger.i('AuthBloc', 'Sign-in cancelled, returning unauthenticated');
-      _emitUnauthenticated(emit);
-    } catch (e) {
-      AppLogger.w('AuthBloc', 'Auth error: ${e.runtimeType}');
-      emit(AuthError(e));
-    }
   }
 
   Future<void> _onRefreshRequested(
@@ -216,52 +181,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AppLogger.i('AuthBloc', 'Vault lock requested');
     _vaultSessionStore?.clear();
     emit(current.copyWith(isVaultLocked: true, clearKeys: true));
-  }
-
-  /// Called when the onboarding wizard finishes setup.
-  ///
-  /// When the event carries the freshly derived [masterKey] and
-  /// [privateKey] (fresh setup), the vault is marked unlocked and the
-  /// keys are carried into [AuthAuthenticated] — exactly the state a
-  /// successful unlock produces, so no need to re-enter the master
-  /// password that was just set. If the keys are absent (the "already
-  /// onboarded" 409 path), the vault stays locked so the router forwards
-  /// to `/unlock` — never leave an "unlocked" state with null keys.
-  Future<void> _onOnboardingCompleted(
-    OnboardingCompleted event,
-    Emitter<AuthState> emit,
-  ) async {
-    final userId = await authRepository.getUserId();
-    if (userId == null) {
-      AppLogger.w('AuthBloc', 'OnboardingCompleted — no userId in storage');
-      _emitUnauthenticated(emit);
-      return;
-    }
-    final permissions = await authRepository.getPermissions();
-    final email = await authRepository.getEmail();
-    final emailVerified = await authRepository.isEmailVerified();
-    final authProvider = await authRepository.getAuthProvider();
-    final hasKeys = event.masterKey != null && event.privateKey != null;
-    if (event.privateKey != null) {
-      _vaultSessionStore?.setMemberPrivateKey(event.privateKey!);
-    }
-    AppLogger.i(
-      'AuthBloc',
-      'Onboarding completed for userId=$userId (vaultUnlocked=$hasKeys)',
-    );
-    emit(
-      AuthAuthenticated(
-        userId: userId,
-        isOnboarded: true,
-        isVaultLocked: !hasKeys,
-        masterKey: event.masterKey,
-        privateKey: event.privateKey,
-        permissions: permissions,
-        email: email,
-        emailVerified: emailVerified,
-        authProvider: authProvider,
-      ),
-    );
   }
 
   /// Handles a completed email + master-password authentication. The

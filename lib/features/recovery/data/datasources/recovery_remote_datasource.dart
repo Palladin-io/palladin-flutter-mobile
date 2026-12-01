@@ -24,7 +24,7 @@ class RecoveryRemoteDatasource {
   Future<AccountResponse> getAccount() => _accountDatasource.getAccount();
 
   /// `POST /api/account/recovery/challenge` — issues a fresh one-time
-  /// `account-recovery-challenge-v1` package sealed to the account key and
+  /// X-Wing recovery challenge v2 sealed to the account key and
   /// returns its base64url `sealedChallenge`. 404 means the account has no
   /// public key.
   Future<String> createRecoveryChallenge() async {

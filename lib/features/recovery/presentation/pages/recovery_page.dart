@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/app_brand_background.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../secret_key/presentation/widgets/emergency_kit_step_screen.dart';
+
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/analytics/analytics_service.dart';
@@ -24,6 +26,7 @@ import '../../../auth/presentation/widgets/password_security_status.dart';
 import '../../../onboarding/domain/password_strength.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../unlock/data/services/identity_kdf_service.dart';
 import '../../domain/recovery_exceptions.dart';
 import '../cubit/recovery_cubit.dart';
 
@@ -39,8 +42,7 @@ enum _RecoveryStep {
   /// Step 2 — user picks a new master password.
   newPassword,
 
-  /// Version-2 accounts: the new Secret Key's Emergency Kit, before the
-  /// new phrase.
+  /// The new Secret Key's Emergency Kit, before the new phrase.
   emergencyKit,
 
   /// Step 3 — user is shown the freshly generated recovery mnemonic
@@ -291,9 +293,7 @@ class _RecoveryViewState extends State<_RecoveryView> {
       setState(() {
         _kitAccountId = state.accountId;
         _kitEmail = state.email;
-        _step = state.accountId == null
-            ? _RecoveryStep.saveNewKey
-            : _RecoveryStep.emergencyKit;
+        _step = _RecoveryStep.emergencyKit;
         _newMnemonic = List<String>.from(state.newRecoveryMnemonic);
         _newKeySaved = false;
       });
@@ -310,6 +310,9 @@ class _RecoveryViewState extends State<_RecoveryView> {
     if (error is WrongRecoveryKeyException) return 'wrong_recovery_key';
     if (error is RecoveryMaterialMissingException) return 'material_missing';
     if (error is RecoveryServerException) return 'server_error';
+    if (error is AccountRecreationRequiredException) {
+      return 'account_recreation_required';
+    }
     return 'unknown';
   }
 
@@ -467,6 +470,9 @@ class _EnterKeyStep extends StatelessWidget {
     if (error is WrongRecoveryKeyException) return l10n.recoveryWrongKey;
     if (error is RecoveryMaterialMissingException) {
       return l10n.recoveryMaterialMissing;
+    }
+    if (error is AccountRecreationRequiredException) {
+      return l10n.accountRecreationRequired;
     }
     if (error is RecoveryServerException) {
       return switch (error.kind) {
@@ -703,6 +709,9 @@ class _NewPasswordStep extends StatelessWidget {
     if (error is WrongRecoveryKeyException) return l10n.recoveryWrongKey;
     if (error is RecoveryMaterialMissingException) {
       return l10n.recoveryMaterialMissing;
+    }
+    if (error is AccountRecreationRequiredException) {
+      return l10n.accountRecreationRequired;
     }
     if (error is RecoveryServerException) {
       return switch (error.kind) {

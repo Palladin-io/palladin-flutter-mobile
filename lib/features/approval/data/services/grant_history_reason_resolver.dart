@@ -230,18 +230,9 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
         context.vaultKey,
         expectedKeyVersion: reason.agentMessageKeyVersion,
       );
-      WrapperSuite? suite;
-      for (final candidate in VaultRotationCryptoService.agentMessageKeySuites(
-        context.vault,
-        reason.agentMessageKeyVersion,
-      )) {
-        if (await _messageKeyFingerprint(privateKey, candidate) ==
-            reason.recipientAgentMessageKeyFingerprint) {
-          suite = candidate;
-          break;
-        }
-      }
-      if (suite == null) {
+      const suite = WrapperSuite.active;
+      if (await _messageKeyFingerprint(privateKey, suite) !=
+          reason.recipientAgentMessageKeyFingerprint) {
         throw const FormatException('Encrypted reason recipient mismatch');
       }
       final fingerprint = reason.recipientAgentMessageKeyFingerprint;
@@ -264,7 +255,6 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
   ) async {
     final publicKey = VaultRotationCryptoService.agentMessagePublicKey(
       await SodiumProvider.instance(),
-      suite,
       privateKey,
     );
     try {

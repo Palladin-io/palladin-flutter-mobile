@@ -1,7 +1,5 @@
 import 'dart:typed_data';
 
-import '../../../security_upgrade/domain/security_upgrade_start.dart';
-
 /// Base class for all states of the unlock screen.
 sealed class UnlockState {
   const UnlockState();
@@ -54,11 +52,4 @@ final class UnlockSecretKeyRequired extends UnlockState {
 
   final String accountId;
   final String email;
-}
-
-/// The account must finish the security upgrade before the vault opens.
-final class UnlockSecurityUpgradeRequired extends UnlockState {
-  const UnlockSecurityUpgradeRequired(this.start);
-
-  final SecurityUpgradeStart start;
 }

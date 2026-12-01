@@ -13,22 +13,19 @@ light backgrounds and the existing per-step layout remain unchanged.
   onboarding's domain.
 - **Layering:** full data / domain / presentation split. `RecoveryCryptoService` re-derives keys from the mnemonic (libsodium, `try/finally` zero-out).
 - **Key-possession proof:** each completion attempt fetches a fresh one-time
-  `POST /api/account/recovery/challenge` package. `RecoveryCryptoService`
-  opens it with the recovered private key as `account-recovery-challenge-v1`
-  (exactly 104 B sealed / 56 B plaintext, `PLDNRCV1` magic and the user id of
-  the authenticated session from `SecureTokenStorage`, never from the
-  response) and sends the 32-byte `recoveryProof` with
-  `PUT /api/account/recovery`. Any failure is one `RecoveryChallengeException`;
-  the proof is wiped after upload. Vectors: `test/fixtures/account-recovery-challenge-v1/`.
-
-- **Version 2:** a security-version-2 account receives the X-Wing
-  `recoveryChallenge` v2 (1168 B, `RecoveryChallengeV2Crypto`). Recovery keeps
-  the member key and the account's profile, but generates a new Secret Key,
-  KDF salt and recovery phrase. After `PUT /api/account/recovery` succeeds the
-  old Secret Key copy is deleted, the new one stored, and the new Emergency
-  Kit is shown before the new phrase. If device storage fails after the
-  server accepted the recovery, the cubit still owns the new Secret Key and
-  shows the Emergency Kit and phrase. A version-1 account recovers in version
-  1 and upgrades on its next unlock.
+  `POST /api/account/recovery/challenge` package: the X-Wing recovery
+  challenge v2 (1168 B, `RecoveryChallengeV2Crypto`), opened with the recovered
+  member seed and bound to the user id of the authenticated session from
+  `SecureTokenStorage`, never from the response. The 32-byte `recoveryProof`
+  goes with `PUT /api/account/recovery`. Any failure is one
+  `RecoveryChallengeException`; the proof is wiped after upload.
+- **Secret Key:** recovery keeps the member key but generates a new Secret Key,
+  KDF salt and recovery phrase. The new Secret Key is written to
+  `AccountSecretStore` **before** the irreversible `PUT`, so a lost response
+  never loses the only copy. A definite rejection (HTTP 4xx) restores the
+  previous copy; an ambiguous failure keeps the new one. The new Emergency Kit
+  is shown before the new phrase.
+- A password-only version-1 account fails closed with
+  `AccountRecreationRequiredException`; it is re-created, not recovered.
 
 **Cross-feature deps:** `vault` (`VaultProtocolBytes` strict base64url), `onboarding` (mnemonic utilities + shared widgets), `auth` (post-recovery sign-in state).

@@ -20,6 +20,7 @@ import '../../../auth/presentation/widgets/auth_brand_header.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../../secret_key/presentation/pages/secret_key_acquisition_page.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../data/services/identity_kdf_service.dart';
 import '../../domain/unlock_exceptions.dart';
 import '../cubit/unlock_cubit.dart';
 
@@ -345,10 +346,6 @@ class _UnlockViewState extends State<_UnlockView> with WidgetsBindingObserver {
       }
       return;
     }
-    if (state is UnlockSecurityUpgradeRequired) {
-      context.go(AppRoutes.securityUpgrade, extra: state.start);
-      return;
-    }
     if (state is UnlockSuccess) {
       if (state.viaBiometrics) {
         AnalyticsService.instance.capture('unlock', 'biometric-used');
@@ -380,8 +377,8 @@ class _UnlockViewState extends State<_UnlockView> with WidgetsBindingObserver {
     if (error is BiometricKeyMissingException) return 'biometric_missing';
     if (error is BiometricAuthFailedException) return 'biometric_failed';
     if (error is UnlockServerException) return 'server_error';
-    if (error is SecurityUpgradeNeedsPasswordException) {
-      return 'upgrade_needs_password';
+    if (error is AccountRecreationRequiredException) {
+      return 'account_recreation_required';
     }
     return 'unknown';
   }
@@ -400,8 +397,8 @@ class _UnlockViewState extends State<_UnlockView> with WidgetsBindingObserver {
     if (error is BiometricAuthFailedException) {
       return l10n.unlockBiometricFailed;
     }
-    if (error is SecurityUpgradeNeedsPasswordException) {
-      return l10n.unlockSecurityUpgradeNeedsPassword;
+    if (error is AccountRecreationRequiredException) {
+      return l10n.accountRecreationRequired;
     }
     if (error is UnlockServerException) {
       return switch (error.kind) {

@@ -18,8 +18,6 @@ import 'package:mobile_palladin/features/auth/presentation/cubit/verify_email_cu
 import 'package:mobile_palladin/features/auth/presentation/pages/verify_email_page.dart';
 import 'package:mobile_palladin/features/onboarding/data/services/default_vault_provisioner.dart';
 import 'package:mobile_palladin/features/privacy/presentation/consent_cubit.dart';
-import 'package:mobile_palladin/features/onboarding/presentation/pages/onboarding_wizard_page.dart';
-import 'package:mobile_palladin/features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
 import 'package:mobile_palladin/features/agents/presentation/bloc/agents_cubit.dart';
@@ -36,9 +34,6 @@ import 'package:mobile_palladin/features/unlock/presentation/pages/unlock_page.d
 import '../../features/privacy/privacy_fixture.dart';
 
 class _Hibp extends Mock implements HibpService {}
-
-class _OnboardingCubit extends MockCubit<OnboardingState>
-    implements OnboardingCubit {}
 
 class _AuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -74,7 +69,6 @@ void main() {
     await loader.load();
   });
   for (final scenario in [
-    (onboarded: false, locked: true, verified: false, path: '/onboarding'),
     (onboarded: true, locked: true, verified: false, path: '/unlock'),
     (onboarded: true, locked: true, verified: false, path: '/unlock'),
     (onboarded: true, locked: false, verified: false, path: '/'),
@@ -144,9 +138,7 @@ void main() {
         );
       }
       expect(find.byType(BottomSheet), findsNothing);
-      if (!scenario.onboarded) {
-        expect(find.byType(OnboardingWizardPage), findsOneWidget);
-      } else if (scenario.locked) {
+      if (scenario.locked) {
         expect(find.byType(UnlockPage), findsOneWidget);
         expect(find.byType(DashboardPage), findsNothing);
       } else {
@@ -343,9 +335,6 @@ class _VerificationFixture {
       ),
     );
     getIt.registerSingleton<HibpService>(_Hibp());
-    final onboarding = _OnboardingCubit();
-    when(() => onboarding.state).thenReturn(const OnboardingState());
-    getIt.registerFactory<OnboardingCubit>(() => onboarding);
     final unlock = _UnlockCubit();
     when(() => unlock.state).thenReturn(const UnlockInitial());
     when(() => unlock.isBiometricAvailable()).thenAnswer((_) async => false);

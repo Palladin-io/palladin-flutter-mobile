@@ -36,12 +36,8 @@ void main() {
     rotation = _rotation();
     claim = _claim(rotation);
     when(() => remote.listPending(any())).thenAnswer((_) async => [rotation]);
-    when(
-      () => remote.claim(rotation.vaultId, rotation.id, any()),
-    ).thenAnswer((_) async => claim);
-    when(
-      () => remote.currentAgentMessageKeySuite(any(), any(), any(), any()),
-    ).thenAnswer((_) async => WrapperSuite.xwingV1);
+    when(() => remote.claim(rotation.vaultId, rotation.id, any()))
+        .thenAnswer((_) async => claim);
     when(
       () => crypto.openMemberVaultKey(
         any(),
@@ -60,17 +56,15 @@ void main() {
         manifestSigningSeed: Uint8List.fromList(List.filled(32, 9)),
       ),
     );
-    when(
-      () => crypto.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List.filled(32, 3)));
-    when(() => crypto.openPrivateKey(any(), any())).thenAnswer((
-      invocation,
-    ) async {
-      final envelope = invocation.positionalArguments.first as Map;
-      return Uint8List.fromList(
-        List.filled(32, envelope['privateKeyKind'] == 1 ? 4 : 5),
-      );
-    });
+    when(() => crypto.openDiscoveryKey(any(), any()))
+        .thenAnswer((_) async => Uint8List.fromList(List.filled(32, 3)));
+    when(() => crypto.openPrivateKey(any(), any()))
+        .thenAnswer((invocation) async {
+          final envelope = invocation.positionalArguments.first as Map;
+          return Uint8List.fromList(
+            List.filled(32, envelope['privateKeyKind'] == 1 ? 4 : 5),
+          );
+        });
     when(
       () => crypto.encryptKeyMaterial(
         source: any(named: 'source'),
@@ -98,12 +92,10 @@ void main() {
       () =>
           remote.fullGrants(rotation.vaultId, rotation.id, any(), any(), any()),
     ).thenAnswer((_) async => const RotationPage(items: []));
-    when(
-      () => remote.agents(rotation.vaultId, any(), any()),
-    ).thenAnswer((_) async => const RotationPage(items: []));
-    when(
-      () => remote.commit(rotation.vaultId, rotation.id, any(), any()),
-    ).thenAnswer((_) async => const RotationCommitResult(committed: true));
+    when(() => remote.agents(rotation.vaultId, any(), any()))
+        .thenAnswer((_) async => const RotationPage(items: []));
+    when(() => remote.commit(rotation.vaultId, rotation.id, any(), any()))
+        .thenAnswer((_) async => const RotationCommitResult(committed: true));
   });
 
   test('claims, seeds, processes bounded pages and commits', () async {
@@ -149,9 +141,8 @@ void main() {
       final pending = _memberVaultKeyEnvelope();
       claim = _claim(rotation, pendingMemberVaultKey: pending);
       when(() => remote.listPending(any())).thenAnswer((_) async => [rotation]);
-      when(
-        () => remote.claim(rotation.vaultId, rotation.id, any()),
-      ).thenAnswer((_) async => claim);
+      when(() => remote.claim(rotation.vaultId, rotation.id, any()))
+          .thenAnswer((_) async => claim);
 
       await service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
@@ -178,9 +169,8 @@ void main() {
         organizationId: '99999999-9999-4999-8999-999999999999',
       );
       claim = _claim(rotation, currentMemberVaultKey: wrongEnvelope);
-      when(
-        () => remote.claim(rotation.vaultId, rotation.id, any()),
-      ).thenAnswer((_) async => claim);
+      when(() => remote.claim(rotation.vaultId, rotation.id, any()))
+          .thenAnswer((_) async => claim);
       when(
         () => crypto.openMemberVaultKey(
           wrongEnvelope,
@@ -207,9 +197,8 @@ void main() {
 
   test('fails closed when claim changes the listed plan', () async {
     final changed = _rotation(targetGeneration: 9);
-    when(
-      () => remote.claim(rotation.vaultId, rotation.id, any()),
-    ).thenAnswer((_) async => _claim(changed));
+    when(() => remote.claim(rotation.vaultId, rotation.id, any()))
+        .thenAnswer((_) async => _claim(changed));
 
     await expectLater(
       service.resumeAfterUnlock(
@@ -232,21 +221,11 @@ void main() {
     rotation = _manifestSigningRotation();
     claim = _claim(rotation);
     when(() => remote.listPending(any())).thenAnswer((_) async => [rotation]);
-    when(
-      () => remote.claim(rotation.vaultId, rotation.id, any()),
-    ).thenAnswer((_) async => claim);
-    when(
-      () => remote.currentAgentMessageKeySuite(
-        rotation.vaultId,
-        rotation.id,
-        any(),
-        any(),
-      ),
-    ).thenAnswer((_) async => WrapperSuite.x25519SealedBoxV1);
+    when(() => remote.claim(rotation.vaultId, rotation.id, any()))
+        .thenAnswer((_) async => claim);
     when(
       () => crypto.createPublicTrustAnchors(
         agentMessagePrivateKey: any(named: 'agentMessagePrivateKey'),
-        agentMessageKeySuite: any(named: 'agentMessageKeySuite'),
         manifestSigningPrivateKey: any(named: 'manifestSigningPrivateKey'),
         agentMessageKeyVersion: any(named: 'agentMessageKeyVersion'),
         manifestSigningKeyVersion: any(named: 'manifestSigningKeyVersion'),
@@ -301,7 +280,6 @@ void main() {
     verify(
       () => crypto.createPublicTrustAnchors(
         agentMessagePrivateKey: any(named: 'agentMessagePrivateKey'),
-        agentMessageKeySuite: WrapperSuite.x25519SealedBoxV1,
         manifestSigningPrivateKey: any(named: 'manifestSigningPrivateKey'),
         agentMessageKeyVersion: any(named: 'agentMessageKeyVersion'),
         manifestSigningKeyVersion: any(named: 'manifestSigningKeyVersion'),

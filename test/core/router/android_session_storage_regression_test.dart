@@ -54,7 +54,6 @@ void main() {
           tokenStorage: tokens,
           biometricKeyStore: biometrics,
           autoFillCacheInvalidator: _AutoFillInvalidator(),
-          googleServerClientId: '',
         ),
         vaultSessionStore: keys,
       );

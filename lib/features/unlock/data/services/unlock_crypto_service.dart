@@ -11,14 +11,7 @@ import 'identity_kdf_service.dart';
 /// key material that downstream features (vault decryption, grant
 /// approval, etc.) need in memory.
 class UnlockResult {
-  const UnlockResult({
-    required this.masterKey,
-    required this.privateKey,
-    this.kdfVersion = IdentityKdfVersion.accountSecretV2,
-  });
-
-  /// Profile the password was derived with; version 1 requires the upgrade.
-  final IdentityKdfVersion kdfVersion;
+  const UnlockResult({required this.masterKey, required this.privateKey});
 
   /// 32-byte Argon2id-derived master key.
   final Uint8List masterKey;
@@ -50,6 +43,10 @@ class UnlockCryptoService {
   final Future<SodiumSumo> Function() _sodiumLoader;
   final IdentityKdfService _identityKdfService;
 
+  /// Rejects account metadata this release cannot unlock, before any key use.
+  void assertSupported(IdentityKdfMetadata kdf) =>
+      _identityKdfService.assertSupported(kdf);
+
   /// Derives the master key from [masterPassword] and [saltBase64],
   /// then decrypts [encryptedPrivateKeyBase64] with it.
   ///
@@ -61,32 +58,24 @@ class UnlockCryptoService {
     required String encryptedPrivateKeyBase64,
     Uint8List? accountSecret,
   }) async {
-    final version = _identityKdfService.assertSupported(kdf);
+    _identityKdfService.assertSupported(kdf);
     final sodium = await _sodiumLoader();
     final salt = _decodeWireBytes(kdf.kdfSalt);
     IdentityKdfOutputs? outputs;
     SecureKey? masterKey;
     try {
-      outputs = switch (version) {
-        IdentityKdfVersion.passwordV1 => await _identityKdfService.derive(
-          password: masterPassword,
-          accountId: accountId,
-          kdfSalt: salt,
-        ),
-        IdentityKdfVersion.accountSecretV2 when accountSecret != null =>
-          await _identityKdfService.deriveV2(
-            password: masterPassword,
-            accountId: accountId,
-            kdfSalt: salt,
-            accountSecret: accountSecret,
-          ),
-        IdentityKdfVersion.accountSecretV2 =>
-          await _identityKdfService.deriveWithStoredSecret(
-            password: masterPassword,
-            accountId: accountId,
-            kdfSalt: salt,
-          ),
-      };
+      outputs = accountSecret != null
+          ? await _identityKdfService.deriveV2(
+              password: masterPassword,
+              accountId: accountId,
+              kdfSalt: salt,
+              accountSecret: accountSecret,
+            )
+          : await _identityKdfService.deriveWithStoredSecret(
+              password: masterPassword,
+              accountId: accountId,
+              kdfSalt: salt,
+            );
       masterKey = SecureKey.fromList(sodium, outputs.masterKey);
       final privateKeyBytes = _openPrivateKey(
         sodium,
@@ -100,7 +89,6 @@ class UnlockCryptoService {
       return UnlockResult(
         masterKey: Uint8List.fromList(outputs.masterKey),
         privateKey: privateKeyBytes,
-        kdfVersion: version,
       );
     } finally {
       salt.fillRange(0, salt.length, 0);

@@ -19,11 +19,7 @@ class RecoverAccountRequest {
     required this.newRecoverySalt,
     required this.newEncryptedPrivateKeyByRecovery,
     required this.recoveryProof,
-    this.kdfVersion = IdentityKdfVersion.passwordV1,
   });
-
-  /// The account's own profile; recovery never changes the security version.
-  final IdentityKdfVersion kdfVersion;
 
   /// 16-byte Argon2id salt for the new master-password key derivation.
   final int baseCredentialRevision;
@@ -55,15 +51,8 @@ class RecoverAccountRequest {
 
   Map<String, dynamic> toJson() {
     return {
-      'securityVersion': switch (kdfVersion) {
-        IdentityKdfVersion.passwordV1 => IdentityKdfProfile.securityVersion,
-        IdentityKdfVersion.accountSecretV2 =>
-          IdentityKdfProfileV2.securityVersion,
-      },
-      'kdfProfileId': switch (kdfVersion) {
-        IdentityKdfVersion.passwordV1 => IdentityKdfProfile.id,
-        IdentityKdfVersion.accountSecretV2 => IdentityKdfProfileV2.id,
-      },
+      'securityVersion': IdentityKdfProfileV2.securityVersion,
+      'kdfProfileId': IdentityKdfProfileV2.id,
       'baseCredentialRevision': baseCredentialRevision,
       'basePrivateKeyWrapRevision': basePrivateKeyWrapRevision,
       'newKdfSalt': _encode(newKdfSalt),

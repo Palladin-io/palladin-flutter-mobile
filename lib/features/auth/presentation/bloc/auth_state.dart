@@ -57,11 +57,11 @@ final class AuthAuthenticated extends AuthState {
   /// `true` only for an email + master-password account — the only kind
   /// that has an `authHash` / can enrol TOTP. A `null` provider (unknown /
   /// pre-marker session) reads as non-password so a broken action is never
-  /// shown to an OAuth user.
+  /// shown.
   bool get isPasswordAccount => authProvider == AuthProviderId.password;
 
   /// Whether the account's email is verified (JWT `email_verified` claim).
-  /// Defaults to `true` — OAuth sessions are always verified. A freshly
+  /// Defaults to `true` when the claim is missing. A freshly
   /// registered password account is `false`, which routes the user to the
   /// "verify your email" gate before the vault. Read-only on mobile.
   final bool emailVerified;

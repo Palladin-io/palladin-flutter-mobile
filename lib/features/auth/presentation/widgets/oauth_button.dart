@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 
-/// A full-width provider action using the app's standard glass outline style.
+/// A full-width secondary action using the app's standard glass outline style.
 ///
 /// [icon] uses a fixed leading slot while [label] stays centered on the
-/// button's axis, so labels align identically across providers.
+/// button's axis.
 class OAuthButton extends StatelessWidget {
   const OAuthButton({
     super.key,

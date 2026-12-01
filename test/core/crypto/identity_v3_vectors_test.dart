@@ -58,7 +58,7 @@ void main() {
       expect(b64url(outputs.masterKey), expected['masterKeyBase64url']);
     });
 
-    test('selects profiles only from the release registry', () {
+    test('accepts only the version-2 profile from the release registry', () {
       IdentityKdfMetadata metadata(int version, String id, {int minimum = 1}) =>
           IdentityKdfMetadata(
             securityVersion: version,
@@ -69,14 +69,14 @@ void main() {
             privateKeyWrapRevision: 1,
           );
       expect(
-        service.assertSupported(metadata(1, IdentityKdfProfile.id)),
-        IdentityKdfVersion.passwordV1,
+        () => service.assertSupported(metadata(1, IdentityKdfProfile.id)),
+        throwsA(isA<AccountRecreationRequiredException>()),
       );
       expect(
-        service.assertSupported(
+        () => service.assertSupported(
           metadata(2, IdentityKdfProfileV2.id, minimum: 2),
         ),
-        IdentityKdfVersion.accountSecretV2,
+        returnsNormally,
       );
       expect(
         () => service.assertSupported(

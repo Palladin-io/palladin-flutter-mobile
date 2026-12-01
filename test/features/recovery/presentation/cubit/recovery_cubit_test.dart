@@ -34,9 +34,9 @@ void main() {
     salt: 'c2FsdC1pcy1zaXh0ZWVuISE=',
     encryptedPrivateKey: 'ZW5jcnlwdGVk',
     kdf: IdentityKdfMetadata(
-      securityVersion: 1,
-      minimumSecurityVersion: 1,
-      profileId: 'identity-argon2id-password-v1',
+      securityVersion: 2,
+      minimumSecurityVersion: 2,
+      profileId: 'identity-argon2id-account-secret-v2',
       kdfSalt: 'AAECAwQFBgcICQoLDA0ODw',
       credentialRevision: 1,
       privateKeyWrapRevision: 1,
@@ -77,6 +77,7 @@ void main() {
     fakeResult = RecoveryResult(
       request: buildRequest(),
       newRecoveryMnemonic: List<String>.generate(24, (i) => 'word${i + 1}'),
+      newAccountSecret: Uint8List.fromList(List.filled(32, 9)),
     );
   });
 
@@ -87,9 +88,8 @@ void main() {
   );
 
   void stubPipeline() {
-    when(
-      () => datasource.getAccount(),
-    ).thenAnswer((_) async => accountWithRecovery);
+    when(() => datasource.getAccount())
+        .thenAnswer((_) async => accountWithRecovery);
     when(
       () => crypto.validateRecoveryMnemonic(
         recoveryMnemonic: any(named: 'recoveryMnemonic'),
@@ -99,9 +99,8 @@ void main() {
         ),
       ),
     ).thenAnswer((_) async {});
-    when(
-      () => datasource.createRecoveryChallenge(),
-    ).thenAnswer((_) async => sealedChallenge);
+    when(() => datasource.createRecoveryChallenge())
+        .thenAnswer((_) async => sealedChallenge);
     when(
       () => crypto.recoverAccount(
         recoveryMnemonic: any(named: 'recoveryMnemonic'),
@@ -125,47 +124,140 @@ void main() {
   }
 
   group('RecoveryCubit', () {
-    test(
-      'a committed recovery keeps the new Secret Key when storage fails',
-      () async {
+    group('Secret Key durability', () {
+      late _MockSecretStore store;
+      late List<List<int>> writes;
+      final previous = List<int>.filled(32, 4);
+
+      setUp(() {
         stubPipeline();
-        final secret = Uint8List.fromList(List.filled(32, 9));
-        fakeResult = RecoveryResult(
-          request: buildRequest(),
-          newRecoveryMnemonic: List<String>.generate(24, (i) => 'word$i'),
-          newAccountSecret: secret,
-        );
-        when(() => datasource.recoverAccount(any())).thenAnswer(
-          (_) async => Response<dynamic>(
-            requestOptions: RequestOptions(path: '/api/account/recovery'),
-            statusCode: 204,
-          ),
-        );
-        final store = _MockSecretStore();
-        when(() => store.delete(any())).thenAnswer((_) async {});
-        when(
-          () => store.write(any(), any()),
-        ).thenThrow(Exception('keychain unavailable'));
-        final cubit = RecoveryCubit(
-          datasource: datasource,
-          cryptoService: crypto,
-          sessionUserId: () async => sessionUserId,
-          accountSecrets: store,
-        );
+        store = _MockSecretStore();
+        when(() => store.read(any()))
+            .thenAnswer((_) async => Uint8List.fromList(previous));
+        writes = [];
+        when(() => store.write(any(), any())).thenAnswer((invocation) async {
+          writes.add(List.of(invocation.positionalArguments[1] as Uint8List));
+        });
+      });
+
+      RecoveryCubit cubitWithStore() => RecoveryCubit(
+        datasource: datasource,
+        cryptoService: crypto,
+        sessionUserId: () async => sessionUserId,
+        accountSecrets: store,
+      );
+
+      DioException failure({int? status}) => DioException(
+        requestOptions: RequestOptions(path: '/api/account/recovery'),
+        type: status == null
+            ? DioExceptionType.connectionError
+            : DioExceptionType.badResponse,
+        response: status == null
+            ? null
+            : Response<dynamic>(
+                requestOptions: RequestOptions(path: '/api/account/recovery'),
+                statusCode: status,
+              ),
+      );
+
+      test(
+        'stores the new Secret Key before the irreversible commit',
+        () async {
+          when(() => datasource.recoverAccount(any())).thenAnswer(
+            (_) async => Response<dynamic>(
+              requestOptions: RequestOptions(path: '/api/account/recovery'),
+              statusCode: 204,
+            ),
+          );
+          final cubit = cubitWithStore();
+
+          await recover(cubit);
+
+          verifyInOrder([
+            () => store.write(accountWithRecovery.userId, any()),
+            () => datasource.recoverAccount(any()),
+          ]);
+          expect(cubit.state, isA<RecoveryCompleted>());
+          expect(cubit.newAccountSecret, List.filled(32, 9));
+          final secret = cubit.newAccountSecret!;
+          await cubit.close();
+          expect(secret, everyElement(0));
+        },
+      );
+
+      test(
+        'does not commit when the device cannot store the Secret Key',
+        () async {
+          when(() => store.write(any(), any()))
+              .thenThrow(Exception('keychain unavailable'));
+          final cubit = cubitWithStore();
+
+          await recover(cubit);
+
+          verifyNever(() => datasource.recoverAccount(any()));
+          expect(cubit.state, isA<RecoveryFailed>());
+          expect(fakeResult.newAccountSecret, everyElement(0));
+          await cubit.close();
+        },
+      );
+
+      test('a definite rejection restores the previous Secret Key', () async {
+        when(() => datasource.recoverAccount(any()))
+            .thenThrow(failure(status: 409));
+        final cubit = cubitWithStore();
 
         await recover(cubit);
 
-        expect(
-          cubit.state,
-          isA<RecoveryCompleted>()
-              .having((s) => s.newRecoveryMnemonic, 'phrase', hasLength(24))
-              .having((s) => s.accountId, 'accountId', isNotNull),
-        );
-        expect(cubit.newAccountSecret, List.filled(32, 9));
+        expect(writes, [List.filled(32, 9), previous]);
+        expect(cubit.state, isA<RecoveryFailed>());
         await cubit.close();
-        expect(secret, everyElement(0));
-      },
-    );
+      });
+
+      test('a lost response keeps the new Secret Key on the device', () async {
+        when(() => datasource.recoverAccount(any())).thenThrow(failure());
+        final cubit = cubitWithStore();
+
+        await recover(cubit);
+
+        expect(writes, [List.filled(32, 9)]);
+        verifyNever(() => store.delete(any()));
+        expect(cubit.state, isA<RecoveryFailed>());
+        await cubit.close();
+      });
+    });
+
+    test('a password-only version-1 account must be re-created', () async {
+      stubPipeline();
+      when(() => datasource.getAccount()).thenAnswer(
+        (_) async => const AccountResponse(
+          userId: '00112233-4455-6677-8899-aabbccddeeff',
+          kdf: IdentityKdfMetadata(
+            securityVersion: 1,
+            minimumSecurityVersion: 1,
+            profileId: 'identity-argon2id-password-v1',
+            kdfSalt: 'AAECAwQFBgcICQoLDA0ODw',
+            credentialRevision: 1,
+            privateKeyWrapRevision: 1,
+          ),
+          recoverySalt: 'cmVjb3Zlcnktc2FsdC0xNiE=',
+          encryptedPrivateKeyByRecovery: 'cmVjLWVuY3J5cHRlZA==',
+        ),
+      );
+      final cubit = buildCubit();
+
+      await cubit.validateAndProceed(validMnemonic);
+
+      expect(
+        cubit.state,
+        isA<RecoveryFailed>().having(
+          (s) => s.error,
+          'error',
+          isA<AccountRecreationRequiredException>(),
+        ),
+      );
+      verifyNever(() => datasource.createRecoveryChallenge());
+      await cubit.close();
+    });
 
     test('initial state is RecoveryInitial', () {
       final cubit = buildCubit();
@@ -192,9 +284,8 @@ void main() {
     blocTest<RecoveryCubit, RecoveryState>(
       'validateAndProceed emits Loading then KeyValidated on success',
       build: () {
-        when(
-          () => datasource.getAccount(),
-        ).thenAnswer((_) async => accountWithRecovery);
+        when(() => datasource.getAccount())
+            .thenAnswer((_) async => accountWithRecovery);
         when(
           () => crypto.validateRecoveryMnemonic(
             recoveryMnemonic: any(named: 'recoveryMnemonic'),
@@ -220,9 +311,8 @@ void main() {
     blocTest<RecoveryCubit, RecoveryState>(
       'validateAndProceed emits Failed(WrongRecoveryKey) on crypto failure',
       build: () {
-        when(
-          () => datasource.getAccount(),
-        ).thenAnswer((_) async => accountWithRecovery);
+        when(() => datasource.getAccount())
+            .thenAnswer((_) async => accountWithRecovery);
         when(
           () => crypto.validateRecoveryMnemonic(
             recoveryMnemonic: any(named: 'recoveryMnemonic'),
@@ -248,9 +338,8 @@ void main() {
     blocTest<RecoveryCubit, RecoveryState>(
       'validateAndProceed emits Failed(MaterialMissing) when account lacks recovery fields',
       build: () {
-        when(
-          () => datasource.getAccount(),
-        ).thenAnswer((_) async => accountWithoutRecovery);
+        when(() => datasource.getAccount())
+            .thenAnswer((_) async => accountWithoutRecovery);
         return buildCubit();
       },
       act: (cubit) => cubit.validateAndProceed(validMnemonic),

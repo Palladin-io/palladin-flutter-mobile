@@ -4,12 +4,10 @@ import 'dart:typed_data';
 import 'package:sodium/sodium_sumo.dart';
 
 import '../../../../core/crypto/sodium_provider.dart';
-import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/identity/device_pairing.dart';
 import '../../../onboarding/domain/crypto_params.dart';
 import '../../../onboarding/domain/mnemonic.dart' as mnemonic;
 import '../../../unlock/data/services/identity_kdf_service.dart';
-import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../../domain/recovery_exceptions.dart';
 import '../models/recover_account_request.dart';
 
@@ -22,15 +20,14 @@ class RecoveryResult {
   const RecoveryResult({
     required this.request,
     required this.newRecoveryMnemonic,
-    this.newAccountSecret,
+    required this.newAccountSecret,
   });
 
   final RecoverAccountRequest request;
   final List<String> newRecoveryMnemonic;
 
-  /// New Secret Key of a version-2 account; the caller stores it after the
-  /// server accepts the recovery and wipes it afterwards.
-  final Uint8List? newAccountSecret;
+  /// New Secret Key; the caller owns and wipes it.
+  final Uint8List newAccountSecret;
 }
 
 /// Zero-knowledge crypto pipeline for the account-recovery flow.
@@ -91,101 +88,22 @@ class RecoveryCryptoService {
     }
   }
 
-  static const _challengeMagic = 'PLDNRCV1';
-  static const _challengePlaintextBytes = 8 + 16 + 32;
-  static const _challengeSealedBytes = _challengePlaintextBytes + 48;
-
-  /// Opens an `account-recovery-challenge-v1` sealed box with the account's
-  /// X25519 [privateKey] and returns the 32-byte `recoveryProof`.
-  ///
-  /// [sessionUserId] must come from the authenticated session, never from
-  /// the challenge response: the magic and user binding stop a server from
-  /// submitting another package sealed to the same key (for example a Vault
-  /// key wrapper) and harvesting its plaintext as "proof".
-  ///
-  /// Throws [RecoveryChallengeException] for every failure.
-  Future<Uint8List> openRecoveryChallenge({
-    required String sealedChallenge,
-    required String sessionUserId,
-    required Uint8List privateKey,
-  }) async => _openRecoveryChallenge(
-    await _sodiumLoader(),
-    sealedChallenge: sealedChallenge,
-    sessionUserId: sessionUserId,
-    privateKey: privateKey,
-  );
-
-  Uint8List _openRecoveryChallenge(
-    SodiumSumo sodium, {
-    required String sealedChallenge,
-    required String sessionUserId,
-    required Uint8List privateKey,
-  }) {
-    SecureKey? secret;
-    Uint8List? opened;
-    try {
-      final expectedUserId = EnvelopeId.parse(sessionUserId).bytes;
-      final sealed = VaultProtocolBytes.base64UrlDecode(
-        sealedChallenge,
-        maximumBytes: _challengeSealedBytes,
-      );
-      if (sealed.length != _challengeSealedBytes || privateKey.length != 32) {
-        throw const RecoveryChallengeException();
-      }
-      secret = SecureKey.fromList(sodium, privateKey);
-      opened = sodium.crypto.box.sealOpen(
-        cipherText: sealed,
-        publicKey: sodium.crypto.scalarmult.base(n: secret),
-        secretKey: secret,
-      );
-      if (opened.length != _challengePlaintextBytes ||
-          !_constantTimeEqual(
-            Uint8List.sublistView(opened, 0, 8),
-            ascii.encode(_challengeMagic),
-          ) ||
-          !_constantTimeEqual(
-            Uint8List.sublistView(opened, 8, 24),
-            expectedUserId,
-          )) {
-        throw const RecoveryChallengeException();
-      }
-      return Uint8List.fromList(Uint8List.sublistView(opened, 24));
-    } on RecoveryChallengeException {
-      rethrow;
-    } catch (_) {
-      throw const RecoveryChallengeException();
-    } finally {
-      opened?.fillRange(0, opened.length, 0);
-      secret?.dispose();
-    }
-  }
-
-  Future<Uint8List> _openRecoveryChallengeV2(
+  Future<Uint8List> _openRecoveryChallenge(
     SodiumSumo sodium, {
     required String sealedChallenge,
     required String sessionUserId,
     required Uint8List memberSeed,
   }) async {
     try {
-      return await RecoveryChallengeV2Crypto(
-        sodiumLoader: () async => sodium,
-      ).open(
-        encodedPackage: sealedChallenge,
-        userId: sessionUserId,
-        memberSeed: memberSeed,
-      );
+      return await RecoveryChallengeV2Crypto(sodiumLoader: () async => sodium)
+          .open(
+            encodedPackage: sealedChallenge,
+            userId: sessionUserId,
+            memberSeed: memberSeed,
+          );
     } catch (_) {
       throw const RecoveryChallengeException();
     }
-  }
-
-  static bool _constantTimeEqual(Uint8List left, List<int> right) {
-    if (left.length != right.length) return false;
-    var difference = 0;
-    for (var i = 0; i < left.length; i++) {
-      difference |= left[i] ^ right[i];
-    }
-    return difference == 0;
   }
 
   /// Runs the end-to-end recovery pipeline.
@@ -208,11 +126,9 @@ class RecoveryCryptoService {
     required String sealedChallenge,
     required int baseCredentialRevision,
     required int basePrivateKeyWrapRevision,
-    IdentityKdfVersion accountVersion = IdentityKdfVersion.passwordV1,
   }) async {
     final sodium = await _sodiumLoader();
     final recoverySalt = base64.decode(recoverySaltBase64);
-    final v2 = accountVersion == IdentityKdfVersion.accountSecretV2;
     Uint8List? newAccountSecret;
 
     final recoveryKey = _deriveKey(sodium, recoveryMnemonic, recoverySalt);
@@ -227,39 +143,24 @@ class RecoveryCryptoService {
         recoveryKey,
         encryptedPrivateKeyByRecoveryBase64,
       );
-      recoveryProof = v2
-          ? await _openRecoveryChallengeV2(
-              sodium,
-              sealedChallenge: sealedChallenge,
-              sessionUserId: sessionUserId,
-              memberSeed: privateKey,
-            )
-          : _openRecoveryChallenge(
-              sodium,
-              sealedChallenge: sealedChallenge,
-              sessionUserId: sessionUserId,
-              privateKey: privateKey,
-            );
+      recoveryProof = await _openRecoveryChallenge(
+        sodium,
+        sealedChallenge: sealedChallenge,
+        sessionUserId: sessionUserId,
+        memberSeed: privateKey,
+      );
 
       // Step 2: re-wrap under a fresh MK derived from the new password.
-      final newSalt = sodium.randombytes.buf(IdentityKdfProfile.saltBytes);
-      if (v2) {
-        newAccountSecret = sodium.randombytes.buf(
-          IdentityKdfProfileV2.accountSecretBytes,
-        );
-        outputs = await _identityKdfService.deriveV2(
-          password: newPassword,
-          accountId: accountId,
-          kdfSalt: newSalt,
-          accountSecret: newAccountSecret,
-        );
-      } else {
-        outputs = await _identityKdfService.derive(
-          password: newPassword,
-          accountId: accountId,
-          kdfSalt: newSalt,
-        );
-      }
+      final newSalt = sodium.randombytes.buf(IdentityKdfProfileV2.saltBytes);
+      newAccountSecret = sodium.randombytes.buf(
+        IdentityKdfProfileV2.accountSecretBytes,
+      );
+      outputs = await _identityKdfService.deriveV2(
+        password: newPassword,
+        accountId: accountId,
+        kdfSalt: newSalt,
+        accountSecret: newAccountSecret,
+      );
       final newMasterKey = SecureKey.fromList(sodium, outputs.masterKey);
       late final Uint8List newEncryptedPrivateKey;
       try {
@@ -305,7 +206,6 @@ class RecoveryCryptoService {
           newRecoverySalt: newRecoverySalt,
           newEncryptedPrivateKeyByRecovery: newEncryptedPrivateKeyByRecovery,
           recoveryProof: recoveryProof,
-          kdfVersion: accountVersion,
         ),
         newRecoveryMnemonic: newMnemonic,
         newAccountSecret: newAccountSecret,

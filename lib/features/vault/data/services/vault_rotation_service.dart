@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/recipient_key_wrapper.dart'
-    show KeyMigrationPendingException, WrapperSuite;
+    show KeyMigrationPendingException;
 
 import '../datasources/vault_rotation_remote_datasource.dart';
 import '../models/vault_rotation_models.dart';
@@ -129,20 +129,6 @@ final class VaultRotationService {
     if (!listed.samePlan(lease.claim.rotation)) {
       throw const VaultRotationException('rotation-plan-changed');
     }
-    // Only Agent-facing material names the message key suite: a rotated key
-    // is created on the active suite, an unrotated one keeps its own.
-    final needsMessageKeySuite =
-        listed.rotates('Vdk') || listed.rotates('ManifestSigning');
-    final messageKeySuite = listed.rotates('AgentMessage')
-        ? WrapperSuite.active
-        : needsMessageKeySuite
-        ? await _remote.currentAgentMessageKeySuite(
-            listed.vaultId,
-            listed.id,
-            lease.token,
-            token,
-          )
-        : null;
     final secrets = await _loadSecrets(lease.claim, memberPrivateKey);
     var seedEstablished =
         lease.claim.pendingMemberVaultKey != null ||
@@ -185,7 +171,6 @@ final class VaultRotationService {
       if (listed.rotates('AgentMessage') || listed.rotates('ManifestSigning')) {
         final anchors = await _crypto.createPublicTrustAnchors(
           agentMessagePrivateKey: secrets.targetMessagePrivateKey,
-          agentMessageKeySuite: messageKeySuite!,
           manifestSigningPrivateKey: secrets.targetSigningSeed,
           agentMessageKeyVersion: listed.targetKeyEpoch.agentMessageKeyVersion,
           manifestSigningKeyVersion:
@@ -209,7 +194,6 @@ final class VaultRotationService {
           lease,
           memberPrivateKey,
           secrets,
-          messageKeySuite,
           seedEstablished,
           token,
         );
@@ -383,7 +367,6 @@ final class VaultRotationService {
     _RotationLease lease,
     Uint8List memberPrivateKey,
     _RotationSecrets secrets,
-    WrapperSuite? messageKeySuite,
     bool seedEstablished,
     CancelToken token,
   ) async {
@@ -557,7 +540,6 @@ final class VaultRotationService {
                 epoch: rotation.targetKeyEpoch,
                 vdk: secrets.targetVdk,
                 messagePrivateKey: secrets.targetMessagePrivateKey,
-                messageKeySuite: messageKeySuite!,
                 signingSeed: secrets.targetSigningSeed,
               ),
             );

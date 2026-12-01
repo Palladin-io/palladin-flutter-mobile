@@ -1,11 +1,11 @@
 import 'package:mobile_palladin/core/storage/biometric_key_store.dart';
+
 import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:mobile_palladin/features/auth/data/models/auth_result_model.dart';
 import 'package:mobile_palladin/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:mobile_palladin/features/auth/domain/repositories/auth_repository.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
@@ -31,38 +31,7 @@ void main() {
     when(() => mockRepo.getAuthProvider()).thenAnswer((_) async => null);
   });
 
-  const authResult = AuthResultModel(
-    accessToken: 'access-123',
-    refreshToken: 'refresh-456',
-    userId: 'user-789',
-    isOnboarded: true,
-  );
-
   group('AuthBloc', () {
-    blocTest<AuthBloc, AuthState>(
-      'new OAuth accounts still require setup',
-      build: () {
-        when(() => mockRepo.loginWithGoogle()).thenAnswer(
-          (_) async => const AuthResultModel(
-            accessToken: 'access',
-            refreshToken: 'refresh',
-            userId: 'user-789',
-            isOnboarded: false,
-            isNewUser: true,
-          ),
-        );
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(const AuthLoginWithGoogle()),
-      expect: () => [
-        isA<AuthLoading>(),
-        isA<AuthAuthenticated>().having(
-          (state) => state.isOnboarded,
-          'setup required',
-          false,
-        ),
-      ],
-    );
     blocTest<AuthBloc, AuthState>(
       'password registration retains the email verification gate',
       build: () {
@@ -86,9 +55,8 @@ void main() {
     blocTest<AuthBloc, AuthState>(
       'initial storage failure exits restoration without deleting the session',
       build: () {
-        when(
-          () => mockRepo.isAuthenticated(),
-        ).thenThrow(StateError('storage unavailable'));
+        when(() => mockRepo.isAuthenticated())
+            .thenThrow(StateError('storage unavailable'));
         return AuthBloc(authRepository: mockRepo);
       },
       act: (bloc) => bloc.add(const AuthCheckRequested()),
@@ -101,57 +69,6 @@ void main() {
       expect(bloc.state, isA<AuthInitial>());
       bloc.close();
     });
-
-    blocTest<AuthBloc, AuthState>(
-      'emits [AuthLoading, AuthAuthenticated] on successful Google login',
-      build: () {
-        when(
-          () => mockRepo.loginWithGoogle(),
-        ).thenAnswer((_) async => authResult);
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(const AuthLoginWithGoogle()),
-      expect: () => [
-        isA<AuthLoading>(),
-        isA<AuthAuthenticated>()
-            .having((s) => s.userId, 'userId', 'user-789')
-            .having((s) => s.isOnboarded, 'isOnboarded', true),
-      ],
-      verify: (_) {
-        verify(() => mockRepo.loginWithGoogle()).called(1);
-      },
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'emits [AuthLoading, AuthError] when Google login fails',
-      build: () {
-        when(
-          () => mockRepo.loginWithGoogle(),
-        ).thenThrow(Exception('Network error'));
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(const AuthLoginWithGoogle()),
-      expect: () => [
-        isA<AuthLoading>(),
-        isA<AuthError>().having(
-          (s) => s.error.toString(),
-          'error',
-          contains('Network error'),
-        ),
-      ],
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'emits [AuthUnauthenticated] when user cancels Google sign-in',
-      build: () {
-        when(
-          () => mockRepo.loginWithGoogle(),
-        ).thenThrow(AuthCancelledException());
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(const AuthLoginWithGoogle()),
-      expect: () => [isA<AuthLoading>(), isA<AuthUnauthenticated>()],
-    );
 
     blocTest<AuthBloc, AuthState>(
       'emits [AuthLoading, AuthUnauthenticated] on logout',
@@ -176,9 +93,8 @@ void main() {
     blocTest<AuthBloc, AuthState>(
       'clears session memory and exposes failed biometric cleanup after token revocation',
       build: () {
-        when(
-          () => mockRepo.logout(),
-        ).thenThrow(const BiometricKeyCleanupException());
+        when(() => mockRepo.logout())
+            .thenThrow(const BiometricKeyCleanupException());
         return AuthBloc(
           authRepository: mockRepo,
           vaultSessionStore: vaultSessionStore,
@@ -268,9 +184,8 @@ void main() {
     blocTest<AuthBloc, AuthState>(
       'emits [AuthUnauthenticated] when token refresh fails',
       build: () {
-        when(
-          () => mockRepo.refreshToken(),
-        ).thenThrow(AuthNoRefreshTokenException());
+        when(() => mockRepo.refreshToken())
+            .thenThrow(AuthNoRefreshTokenException());
         return AuthBloc(
           authRepository: mockRepo,
           vaultSessionStore: vaultSessionStore,
@@ -330,24 +245,6 @@ void main() {
     );
 
     blocTest<AuthBloc, AuthState>(
-      'AuthAuthenticated starts with isVaultLocked=true after login',
-      build: () {
-        when(
-          () => mockRepo.loginWithGoogle(),
-        ).thenAnswer((_) async => authResult);
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(const AuthLoginWithGoogle()),
-      expect: () => [
-        isA<AuthLoading>(),
-        isA<AuthAuthenticated>()
-            .having((s) => s.isVaultLocked, 'isVaultLocked', true)
-            .having((s) => s.masterKey, 'masterKey', isNull)
-            .having((s) => s.privateKey, 'privateKey', isNull),
-      ],
-    );
-
-    blocTest<AuthBloc, AuthState>(
       'VaultUnlocked carries keys into AuthAuthenticated state',
       build: () => AuthBloc(authRepository: mockRepo),
       seed: () =>
@@ -377,54 +274,6 @@ void main() {
         ),
       ),
       expect: () => const <AuthState>[],
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'OnboardingCompleted with keys → unlocked AuthAuthenticated carrying them',
-      build: () {
-        when(() => mockRepo.getUserId()).thenAnswer((_) async => 'user-789');
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(
-        OnboardingCompleted(
-          masterKey: Uint8List.fromList(List.filled(32, 0xAA)),
-          privateKey: Uint8List.fromList(List.filled(32, 0xBB)),
-        ),
-      ),
-      expect: () => [
-        isA<AuthAuthenticated>()
-            .having((s) => s.userId, 'userId', 'user-789')
-            .having((s) => s.isOnboarded, 'isOnboarded', true)
-            .having((s) => s.isVaultLocked, 'isVaultLocked', false)
-            .having((s) => s.masterKey, 'masterKey', isNotNull)
-            .having((s) => s.privateKey, 'privateKey', isNotNull),
-      ],
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'OnboardingCompleted without keys → locked vault (never unlocked with null keys)',
-      build: () {
-        when(() => mockRepo.getUserId()).thenAnswer((_) async => 'user-789');
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(const OnboardingCompleted()),
-      expect: () => [
-        isA<AuthAuthenticated>()
-            .having((s) => s.isOnboarded, 'isOnboarded', true)
-            .having((s) => s.isVaultLocked, 'isVaultLocked', true)
-            .having((s) => s.masterKey, 'masterKey', isNull)
-            .having((s) => s.privateKey, 'privateKey', isNull),
-      ],
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'OnboardingCompleted → unauthenticated when userId is missing',
-      build: () {
-        when(() => mockRepo.getUserId()).thenAnswer((_) async => null);
-        return AuthBloc(authRepository: mockRepo);
-      },
-      act: (bloc) => bloc.add(const OnboardingCompleted()),
-      expect: () => [isA<AuthUnauthenticated>()],
     );
 
     blocTest<AuthBloc, AuthState>(

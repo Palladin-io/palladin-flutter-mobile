@@ -74,8 +74,6 @@ AAD and signed into the Script package (`wrapperSuiteId`). A key still on the
 read-only `palladin-x25519-sealed-box-v1` suite fails with
 `KeyMigrationPendingException`, shown as `ApprovalErrorKind.keyMigrationPending`.
 
-Encrypted reasons open under the Vault Agent message key suite named by the
-encrypted Vault response (`vaultAgentMessageKeySuiteId`) for the current key
-version. The response names no suite for earlier versions, so their
-VK-protected private key is accepted only under the supported suite whose
-suite-bound fingerprint matches the reason; a reason matching no suite fails.
+Vault Agent message keys are X-Wing (`palladin-xwing-v1`). An encrypted reason
+opens only when the X-Wing fingerprint of the VK-protected message private key
+matches the reason's recipient fingerprint; anything else fails.

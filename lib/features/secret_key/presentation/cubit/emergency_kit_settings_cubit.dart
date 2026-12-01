@@ -126,11 +126,10 @@ class EmergencyKitSettingsCubit extends Cubit<EmergencyKitSettingsState> {
         if (!isClosed) emit(const EmergencyKitSettingsMissing());
         return;
       }
-      if (kdf == null ||
-          kdfService.assertSupported(kdf) !=
-              IdentityKdfVersion.accountSecretV2) {
-        throw const UnsupportedIdentityKdfException('unsupported-kdf-profile');
+      if (kdf == null) {
+        throw const UnsupportedIdentityKdfException('missing-kdf-metadata');
       }
+      kdfService.assertSupported(kdf);
       salt = Uint8List.fromList(
         base64Url.decode(base64Url.normalize(kdf.kdfSalt)),
       );

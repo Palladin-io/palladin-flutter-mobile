@@ -73,11 +73,13 @@ class RecoveryCubit extends Cubit<RecoveryState> {
       final account = await datasource.getAccount();
       final recoverySalt = account.recoverySalt;
       final encryptedByRecovery = account.encryptedPrivateKeyByRecovery;
-      if (recoverySalt == null || encryptedByRecovery == null) {
+      final kdf = account.kdf;
+      if (recoverySalt == null || encryptedByRecovery == null || kdf == null) {
         AppLogger.w('Recovery', 'Account missing recovery material');
         emit(const RecoveryFailed(RecoveryMaterialMissingException()));
         return;
       }
+      _requireCurrentProfile(kdf);
 
       // Cheaper than the full pipeline — we just need to verify the
       // mnemonic unwraps the private key. The real pipeline runs in
@@ -130,6 +132,7 @@ class RecoveryCubit extends Cubit<RecoveryState> {
         emit(const RecoveryFailed(RecoveryMaterialMissingException()));
         return;
       }
+      _requireCurrentProfile(kdf);
 
       final sessionUserId = await _sessionUserId();
       if (sessionUserId == null) {
@@ -152,41 +155,24 @@ class RecoveryCubit extends Cubit<RecoveryState> {
         sealedChallenge: sealedChallenge,
         baseCredentialRevision: kdf.credentialRevision,
         basePrivateKeyWrapRevision: kdf.privateKeyWrapRevision,
-        accountVersion:
-            kdf.securityVersion == IdentityKdfProfileV2.securityVersion
-            ? IdentityKdfVersion.accountSecretV2
-            : IdentityKdfVersion.passwordV1,
       );
 
+      final secret = result.newAccountSecret;
       try {
-        await datasource.recoverAccount(result.request);
+        await _commitWithDurableSecretKey(account.userId, result);
+      } catch (_) {
+        secret.fillRange(0, secret.length, 0);
+        rethrow;
       } finally {
         result.request.wipeSecrets();
       }
-
+      _newAccountSecret = secret;
       AppLogger.i('Recovery', 'Account recovery completed');
-      final secret = result.newAccountSecret;
-      if (secret != null) {
-        // The server already accepted the new credentials: own the Secret Key
-        // before any fallible storage so the Emergency Kit step still gets it.
-        _newAccountSecret = secret;
-        try {
-          // The old Secret Key no longer opens anything; replace this
-          // device's copy (identity-kdf v3 deleteOn: account recovery).
-          await accountSecrets?.delete(account.userId);
-          await accountSecrets?.write(account.userId, secret);
-        } catch (e) {
-          AppLogger.w(
-            'Recovery',
-            'Secret Key not stored on this device: ${e.runtimeType}',
-          );
-        }
-      }
       emit(
         RecoveryCompleted(
           newRecoveryMnemonic: result.newRecoveryMnemonic,
-          accountId: secret == null ? null : account.userId,
-          email: secret == null ? null : account.email,
+          accountId: account.userId,
+          email: account.email,
         ),
       );
     } on WrongRecoveryKeyException catch (e) {
@@ -218,6 +204,53 @@ class RecoveryCubit extends Cubit<RecoveryState> {
     } catch (e, s) {
       AppLogger.e('Recovery', 'Recovery failed', error: e, stackTrace: s);
       emit(RecoveryFailed(e));
+    }
+  }
+
+  void _requireCurrentProfile(IdentityKdfMetadata kdf) {
+    if (kdf.securityVersion == IdentityKdfProfile.securityVersion) {
+      throw const AccountRecreationRequiredException();
+    }
+  }
+
+  /// Stores the new Secret Key on this device before the irreversible
+  /// commit, so a lost response never loses the only copy. Only a definite
+  /// rejection restores the previous copy; an ambiguous failure keeps the new
+  /// one because the server may already have committed it.
+  Future<void> _commitWithDurableSecretKey(
+    String accountId,
+    RecoveryResult result,
+  ) async {
+    final store = accountSecrets;
+    final previous = await store?.read(accountId);
+    try {
+      await store?.write(accountId, result.newAccountSecret);
+      try {
+        await datasource.recoverAccount(result.request);
+      } on DioException catch (e) {
+        final status = e.response?.statusCode;
+        if (status != null && status >= 400 && status < 500) {
+          await _restoreSecretKey(accountId, previous);
+        }
+        rethrow;
+      }
+    } finally {
+      previous?.fillRange(0, previous.length, 0);
+    }
+  }
+
+  Future<void> _restoreSecretKey(String accountId, Uint8List? previous) async {
+    try {
+      if (previous == null) {
+        await accountSecrets?.delete(accountId);
+      } else {
+        await accountSecrets?.write(accountId, previous);
+      }
+    } catch (e) {
+      AppLogger.w(
+        'Recovery',
+        'Previous Secret Key not restored: ${e.runtimeType}',
+      );
     }
   }
 

@@ -195,9 +195,6 @@ void main() {
     setUp(() {
       store = _Store();
       kdf = _Kdf();
-      when(
-        () => kdf.assertSupported(any()),
-      ).thenReturn(IdentityKdfVersion.accountSecretV2);
     });
 
     EmergencyKitSettingsCubit build() => EmergencyKitSettingsCubit(

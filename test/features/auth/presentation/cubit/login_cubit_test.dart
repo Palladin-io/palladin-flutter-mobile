@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:mobile_palladin/core/storage/account_secret_store.dart';
 import 'package:mobile_palladin/core/storage/biometric_key_store.dart';
 import 'package:mobile_palladin/features/auth/data/models/password_session_model.dart';
@@ -62,7 +63,6 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
-    registerFallbackValue(IdentityKdfVersion.accountSecretV2);
     registerFallbackValue(
       const BiometricPromptCopy(
         promptTitle: "dummy",
@@ -81,9 +81,8 @@ void main() {
     tokenStorage = _MockTokenStorage();
     keys = _Keys();
     secrets = _Secrets();
-    when(
-      () => secrets.read(any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List.filled(32, 5)));
+    when(() => secrets.read(any()))
+        .thenAnswer((_) async => Uint8List.fromList(List.filled(32, 5)));
     when(() => secrets.write(any(), any())).thenAnswer((_) async {});
     when(() => keys.generation).thenReturn(0);
     when(() => keys.purgeLegacyRawKey()).thenAnswer((_) async {});
@@ -101,18 +100,6 @@ void main() {
       () => datasource.fetchLoginKdf(any(), profileId: any(named: 'profileId')),
     ).thenAnswer((_) async => bootstrap);
     when(
-      () => identityKdfService.derive(
-        password: any(named: 'password'),
-        accountId: any(named: 'accountId'),
-        kdfSalt: any(named: 'kdfSalt'),
-      ),
-    ).thenAnswer(
-      (_) async => IdentityKdfOutputs(
-        authCredential: Uint8List(32),
-        masterKey: Uint8List.fromList(List.filled(32, 7)),
-      ),
-    );
-    when(
       () => identityKdfService.deriveV2(
         password: any(named: 'password'),
         accountId: any(named: 'accountId'),
@@ -129,7 +116,6 @@ void main() {
       () => datasource.login(
         email: any(named: 'email'),
         authCredential: any(named: 'authCredential'),
-        kdfVersion: any(named: 'kdfVersion'),
       ),
     ).thenAnswer(
       (_) async => const LoginTotpRequired(challengeToken: 'challenge-1'),
@@ -159,7 +145,6 @@ void main() {
         () => datasource.login(
           email: any(named: 'email'),
           authCredential: any(named: 'authCredential'),
-          kdfVersion: any(named: 'kdfVersion'),
         ),
       ).thenAnswer(
         (_) async => const LoginSession(
@@ -255,25 +240,23 @@ void main() {
 
   test('unknown account still performs the KDF and backend login', () async {
     const pseudoAccountId = 'ffeeddcc-bbaa-4a99-8877-665544332211';
-    when(() => secrets.read(any())).thenAnswer((_) async => null);
     when(
       () => datasource.fetchLoginKdf(any(), profileId: any(named: 'profileId')),
     ).thenAnswer(
       (_) async => const LoginKdfBootstrap(
         accountId: pseudoAccountId,
-        profileId: IdentityKdfProfile.id,
-        securityVersion: IdentityKdfProfile.securityVersion,
+        profileId: IdentityKdfProfileV2.id,
+        securityVersion: IdentityKdfProfileV2.securityVersion,
         kdfSalt: 'AAECAwQFBgcICQoLDA0ODw',
-        memoryKiB: IdentityKdfProfile.memoryKiB,
-        iterations: IdentityKdfProfile.iterations,
-        parallelism: IdentityKdfProfile.parallelism,
+        memoryKiB: IdentityKdfProfileV2.memoryKiB,
+        iterations: IdentityKdfProfileV2.iterations,
+        parallelism: IdentityKdfProfileV2.parallelism,
       ),
     );
     when(
       () => datasource.login(
         email: any(named: 'email'),
         authCredential: any(named: 'authCredential'),
-        kdfVersion: any(named: 'kdfVersion'),
       ),
     ).thenThrow(const InvalidCredentialsException());
     final cubit = buildCubit();
@@ -290,17 +273,17 @@ void main() {
       ),
     );
     verify(
-      () => identityKdfService.derive(
+      () => identityKdfService.deriveV2(
         password: 'password',
         accountId: pseudoAccountId,
         kdfSalt: any(named: 'kdfSalt'),
+        accountSecret: any(named: 'accountSecret'),
       ),
     ).called(1);
     verify(
       () => datasource.login(
         email: 'unknown@example.com',
         authCredential: any(named: 'authCredential'),
-        kdfVersion: any(named: 'kdfVersion'),
       ),
     ).called(1);
   });
@@ -310,7 +293,6 @@ void main() {
       () => datasource.login(
         email: any(named: 'email'),
         authCredential: any(named: 'authCredential'),
-        kdfVersion: any(named: 'kdfVersion'),
       ),
     ).thenAnswer(
       (_) async => const LoginSession(
@@ -390,7 +372,6 @@ void main() {
       () => datasource.login(
         email: any(named: 'email'),
         authCredential: any(named: 'authCredential'),
-        kdfVersion: any(named: 'kdfVersion'),
       ),
     ).thenThrow(const InvalidCredentialsException());
     final cubit = buildCubit();
@@ -403,28 +384,36 @@ void main() {
     verifyNever(() => secrets.write(any(), any()));
   });
 
-  test(
-    'a version-1 account signs in locked so unlock runs the upgrade',
-    () async {
-      when(
-        () =>
-            datasource.fetchLoginKdf(any(), profileId: any(named: 'profileId')),
-      ).thenAnswer((_) async => legacyBootstrap);
-      stubSession();
-      final cubit = buildCubit();
-      addTearDown(cubit.close);
+  test('a password-only version-1 account must be re-created', () async {
+    when(
+      () => datasource.fetchLoginKdf(any(), profileId: any(named: 'profileId')),
+    ).thenAnswer((_) async => legacyBootstrap);
+    final cubit = buildCubit();
+    addTearDown(cubit.close);
 
-      await cubit.login(email: 'member@example.com', password: 'password');
+    await cubit.login(email: 'member@example.com', password: 'password');
 
-      expect(cubit.state, isA<LoginSucceededLocked>());
-      verify(
-        () => datasource.login(
-          email: 'member@example.com',
-          authCredential: any(named: 'authCredential'),
-          kdfVersion: IdentityKdfVersion.passwordV1,
-        ),
-      ).called(1);
-      verifyNever(() => accountDatasource.getAccount());
-    },
-  );
+    expect(
+      cubit.state,
+      isA<LoginFailure>().having(
+        (state) => state.error,
+        'error',
+        isA<AccountRecreationRequiredException>(),
+      ),
+    );
+    verifyNever(
+      () => identityKdfService.deriveV2(
+        password: any(named: 'password'),
+        accountId: any(named: 'accountId'),
+        kdfSalt: any(named: 'kdfSalt'),
+        accountSecret: any(named: 'accountSecret'),
+      ),
+    );
+    verifyNever(
+      () => datasource.login(
+        email: any(named: 'email'),
+        authCredential: any(named: 'authCredential'),
+      ),
+    );
+  });
 }

@@ -18,8 +18,6 @@ import '../../features/autofill/data/autofill_source_invalidator.dart';
 import '../../features/autofill/data/autofill_source_preparation_service.dart';
 import '../../features/autofill/data/autofill_source_configuration_loader.dart';
 import '../storage/account_secret_store.dart';
-import '../../features/security_upgrade/data/security_upgrade_remote_datasource.dart';
-import '../../features/security_upgrade/data/security_upgrade_service.dart';
 import '../crypto/identity/device_pairing.dart';
 import '../crypto/identity/qr_sign_in.dart';
 import '../storage/device_owner_verifier.dart';
@@ -69,11 +67,7 @@ import '../../features/autofill/data/autofill_cache_bridge.dart';
 import '../../features/autofill/data/autofill_mutation_notifier.dart';
 import '../../features/autofill/domain/autofill_cache_invalidator.dart';
 import '../../features/onboarding/data/datasources/onboarding_remote_datasource.dart';
-import '../../features/onboarding/data/repositories/onboarding_repository_impl.dart';
 import '../../features/onboarding/data/services/default_vault_provisioner.dart';
-import '../../features/onboarding/data/services/onboarding_crypto_service.dart';
-import '../../features/onboarding/domain/repositories/onboarding_repository.dart';
-import '../../features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import '../../features/api_keys/presentation/bloc/api_keys_cubit.dart';
 import '../../features/agents/data/datasources/agents_remote_data_source.dart';
 import '../../features/agents/data/repositories/agents_repository_impl.dart';
@@ -162,7 +156,6 @@ import '../../features/vault/data/services/member_entry_list_service.dart';
 import '../../features/vault/data/services/member_index_preparation_service.dart';
 import '../../features/vault/data/services/member_vault_key_context_store.dart';
 import '../../features/vault/data/services/totp_service.dart';
-import '../../features/vault/data/services/agent_message_key_migration_service.dart';
 import '../../features/vault/data/services/vault_crypto_service.dart';
 import '../../features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import '../../features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
@@ -320,7 +313,6 @@ void configureDependencies(EnvConfig config) {
       autoFillCacheInvalidator: getIt<AutoFillCacheInvalidator>(),
       currentEntryCacheInvalidator: getIt<MemberSyncService>(),
       accountSecrets: getIt<AccountSecretStore>(),
-      googleServerClientId: config.googleServerClientId,
     ),
   );
 
@@ -392,12 +384,9 @@ void configureDependencies(EnvConfig config) {
   // resolved links via GoRouter.
   getIt.registerLazySingleton<DeepLinkService>(() => DeepLinkService());
 
-  // Onboarding — data layer
+  // Default Vault provisioning
   getIt.registerLazySingleton<OnboardingRemoteDatasource>(
     () => OnboardingRemoteDatasource(getIt<Dio>()),
-  );
-  getIt.registerLazySingleton<OnboardingCryptoService>(
-    () => OnboardingCryptoService(),
   );
   getIt.registerLazySingleton<DefaultVaultProvisioner>(
     () => DefaultVaultProvisioner(
@@ -408,24 +397,6 @@ void configureDependencies(EnvConfig config) {
       onDefaultVaultCreated: () =>
           getIt<AgentTestsVaultSeeder>().requestAfterDefaultVault(),
     ),
-  );
-  getIt.registerLazySingleton<OnboardingRepository>(
-    () => OnboardingRepositoryImpl(
-      remoteDatasource: getIt<OnboardingRemoteDatasource>(),
-      cryptoService: getIt<OnboardingCryptoService>(),
-      // VaultCryptoService is needed to generate a wrapped VK for the
-      // default vault during onboarding, before the private key is cached
-      // in auth state. Registered after the vault section below; get_it
-      // resolves lazily so ordering in this file does not matter.
-      defaultVaultProvisioner: getIt<DefaultVaultProvisioner>(),
-      tokenStorage: getIt<SecureTokenStorage>(),
-    ),
-  );
-
-  // Onboarding — presentation layer (factory: fresh wizard state
-  // per entry, never persisted across sessions)
-  getIt.registerFactory<OnboardingCubit>(
-    () => OnboardingCubit(repository: getIt<OnboardingRepository>()),
   );
 
   // Unlock — data layer
@@ -498,28 +469,9 @@ void configureDependencies(EnvConfig config) {
 
   // Unlock — presentation layer (factory: fresh cubit on each mount
   // so failed-password state doesn't leak between unlock sessions)
-  getIt.registerLazySingleton<SecurityUpgradeRemoteDatasource>(
-    () => SecurityUpgradeRemoteDatasource(getIt<Dio>()),
-  );
-  getIt.registerLazySingleton<SecurityUpgradeService>(
-    () => SecurityUpgradeService(
-      remote: getIt<SecurityUpgradeRemoteDatasource>(),
-      vaults: getIt<VaultRemoteDatasource>(),
-      identityKdf: getIt<IdentityKdfService>(),
-      accountSecrets: getIt<AccountSecretStore>(),
-      messageKeys: AgentMessageKeyMigrationService(
-        rotations: getIt<VaultRotationRemoteDatasource>(),
-        vaults: getIt<VaultRemoteDatasource>(),
-        vaultCrypto: getIt<VaultCryptoService>(),
-        rotationCrypto: getIt<VaultRotationCryptoService>(),
-      ),
-      accessToken: () => getIt<SecureTokenStorage>().accessToken,
-    ),
-  );
   getIt.registerFactory<UnlockCubit>(
     () => UnlockCubit(
       accountSecrets: getIt<AccountSecretStore>(),
-      securityUpgrade: getIt<SecurityUpgradeService>(),
       datasource: getIt<AccountRemoteDatasource>(),
       cryptoService: getIt<UnlockCryptoService>(),
       keyStore: getIt<BiometricKeyStore>(),

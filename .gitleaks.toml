@@ -4,7 +4,6 @@ useDefault = true
 [[allowlists]]
 description = "Deterministic cryptographic fixtures with no production secrets"
 paths = [
-  '''^test/fixtures/account-recovery-challenge-v1/vectors\.json$''',
   '''^test/fixtures/crypto/envelope-xchacha-hkdf\.json$''',
   '''^test/fixtures/identity-kdf-v3/(?:v2-derivation-vectors|vectors)\.json$''',
   '''^test/fixtures/key-wrapper-v1/vectors\.json$''',

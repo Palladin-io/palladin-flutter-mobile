@@ -37,9 +37,6 @@ abstract final class IdentityKdfProfileV2 {
   static const masterKeyInfo = 'palladin:identity:v2:master-key';
 }
 
-/// Registered profiles this release can derive.
-enum IdentityKdfVersion { passwordV1, accountSecretV2 }
-
 /// Public metadata authenticated by the backend Identity state machine.
 final class IdentityKdfMetadata {
   const IdentityKdfMetadata({
@@ -76,6 +73,12 @@ final class IdentityKdfMetadata {
 final class UnsupportedIdentityKdfException implements Exception {
   const UnsupportedIdentityKdfException(this.code);
   final String code;
+}
+
+/// A password-only security-version-1 account; this release cannot sign in
+/// to it (`upgrade-required`) and the owner re-creates it.
+final class AccountRecreationRequiredException implements Exception {
+  const AccountRecreationRequiredException();
 }
 
 /// The account is at security version 2 but this device holds no Secret Key.
@@ -141,10 +144,10 @@ class IdentityKdfService {
     ),
   );
 
-  /// Validates all server-selected metadata before allocating KDF memory and
-  /// returns the profile to derive. A version-1 profile is accepted only while
-  /// the account minimum still allows it (unlock-and-migrate).
-  IdentityKdfVersion assertSupported(IdentityKdfMetadata metadata) {
+  /// Validates all server-selected metadata before allocating KDF memory.
+  /// Password-only version-1 accounts are not supported and must be
+  /// re-created.
+  void assertSupported(IdentityKdfMetadata metadata) {
     if (metadata.minimumSecurityVersion >
         IdentityKdfProfileV2.securityVersion) {
       throw const UnsupportedIdentityKdfException('upgrade-required');
@@ -152,20 +155,17 @@ class IdentityKdfService {
     if (metadata.securityVersion < metadata.minimumSecurityVersion) {
       throw const UnsupportedIdentityKdfException('security-version-downgrade');
     }
-    final version = switch ((metadata.securityVersion, metadata.profileId)) {
-      (IdentityKdfProfile.securityVersion, IdentityKdfProfile.id) =>
-        IdentityKdfVersion.passwordV1,
-      (IdentityKdfProfileV2.securityVersion, IdentityKdfProfileV2.id) =>
-        IdentityKdfVersion.accountSecretV2,
-      _ => throw const UnsupportedIdentityKdfException(
-        'unsupported-kdf-profile',
-      ),
-    };
+    if (metadata.securityVersion == IdentityKdfProfile.securityVersion) {
+      throw const AccountRecreationRequiredException();
+    }
+    if (metadata.securityVersion != IdentityKdfProfileV2.securityVersion ||
+        metadata.profileId != IdentityKdfProfileV2.id) {
+      throw const UnsupportedIdentityKdfException('unsupported-kdf-profile');
+    }
     _decodeBase64Url(
       metadata.kdfSalt,
-      IdentityKdfProfile.saltBytes,
-    ).fillRange(0, IdentityKdfProfile.saltBytes, 0);
-    return version;
+      IdentityKdfProfileV2.saltBytes,
+    ).fillRange(0, IdentityKdfProfileV2.saltBytes, 0);
   }
 
   /// Generates a fresh per-account v1 Argon2id salt.
@@ -174,8 +174,7 @@ class IdentityKdfService {
     return sodium.randombytes.buf(IdentityKdfProfile.saltBytes);
   }
 
-  /// Derives password-only v1 outputs; used only to unlock and migrate a
-  /// security-version-1 account.
+  /// Derives password-only v1 outputs (frozen contract vectors).
   Future<IdentityKdfOutputs> derive({
     required String password,
     required String accountId,

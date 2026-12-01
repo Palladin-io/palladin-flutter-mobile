@@ -65,25 +65,14 @@ class PasswordAuthRemoteDatasource {
   Future<LoginResponse> login({
     required String email,
     required String authCredential,
-    required IdentityKdfVersion kdfVersion,
   }) async {
-    final (securityVersion, profileId) = switch (kdfVersion) {
-      IdentityKdfVersion.passwordV1 => (
-        IdentityKdfProfile.securityVersion,
-        IdentityKdfProfile.id,
-      ),
-      IdentityKdfVersion.accountSecretV2 => (
-        IdentityKdfProfileV2.securityVersion,
-        IdentityKdfProfileV2.id,
-      ),
-    };
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/auth/login',
         data: {
           'email': email,
-          'securityVersion': securityVersion,
-          'kdfProfileId': profileId,
+          'securityVersion': IdentityKdfProfileV2.securityVersion,
+          'kdfProfileId': IdentityKdfProfileV2.id,
           'authCredential': authCredential,
         },
       );

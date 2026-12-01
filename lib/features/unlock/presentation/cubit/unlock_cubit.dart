@@ -8,8 +8,6 @@ import '../../../../core/storage/biometric_key_store.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/storage/account_secret_store.dart';
 import '../../../onboarding/data/services/default_vault_provisioner.dart';
-import '../../../security_upgrade/data/security_upgrade_service.dart';
-import '../../../security_upgrade/domain/security_upgrade_start.dart';
 import '../../data/datasources/account_remote_datasource.dart';
 import '../../data/models/account_response.dart';
 import '../../data/services/identity_kdf_service.dart';
@@ -43,7 +41,6 @@ class UnlockCubit extends Cubit<UnlockState> {
     required this.defaultVaultProvisioner,
     this.captureRequestAuthorization,
     this.accountSecrets,
-    this.securityUpgrade,
   }) : super(const UnlockInitial());
 
   final AccountRemoteDatasource datasource;
@@ -54,7 +51,6 @@ class UnlockCubit extends Cubit<UnlockState> {
   captureRequestAuthorization;
 
   final AccountSecretStore? accountSecrets;
-  final SecurityUpgradeService? securityUpgrade;
 
   /// Held in memory only while the page obtains this device's Secret Key.
   String? _pendingPassword;
@@ -143,25 +139,8 @@ class UnlockCubit extends Cubit<UnlockState> {
       }
 
       if (canceled()) return;
-      if (accountSecret != null &&
-          result.kdfVersion == IdentityKdfVersion.accountSecretV2) {
+      if (accountSecret != null) {
         await accountSecrets?.write(account.userId, accountSecret);
-      }
-      if (result.kdfVersion == IdentityKdfVersion.passwordV1) {
-        emit(
-          UnlockSecurityUpgradeRequired(
-            FreshSecurityUpgrade(
-              password: password,
-              account: account,
-              legacyPrivateKey: Uint8List.fromList(result.privateKey),
-            ),
-          ),
-        );
-        return;
-      }
-      if (await _emitResumeIfPending(account, result)) {
-        keysHandedOff = true;
-        return;
       }
       await keyStore.purgeLegacyRawKey();
       if (canceled()) return;
@@ -255,20 +234,16 @@ class UnlockCubit extends Cubit<UnlockState> {
       if (encryptedPrivateKey == null) {
         throw UnsupportedIdentityKdfException('missing-account-key-material');
       }
-      if (account.kdf?.securityVersion !=
-          IdentityKdfProfileV2.securityVersion) {
-        emit(const UnlockFailed(SecurityUpgradeNeedsPasswordException()));
-        return;
+      final kdf = account.kdf;
+      if (kdf == null) {
+        throw UnsupportedIdentityKdfException('missing-account-key-material');
       }
+      cryptoService.assertSupported(kdf);
       result = await cryptoService.decryptWithMasterKey(
         masterKey: recoveredKey,
         encryptedPrivateKeyBase64: encryptedPrivateKey,
       );
       if (canceled()) return;
-      if (await _emitResumeIfPending(account, result)) {
-        keysHandedOff = true;
-        return;
-      }
       if (keyStore case final VerifiedBiometricKeyMigration migration) {
         await migration.commitVerifiedKey(
           result.masterKey,
@@ -322,34 +297,6 @@ class UnlockCubit extends Cubit<UnlockState> {
         }
       }
     }
-  }
-
-  /// A committed upgrade whose envelopes still address the old key resumes
-  /// on the upgrade screen; the keys move into the resume start.
-  Future<bool> _emitResumeIfPending(
-    AccountResponse account,
-    UnlockResult result,
-  ) async {
-    final service = securityUpgrade;
-    if (service == null ||
-        account.legacyMemberKey == null ||
-        !await service.hasPendingWorkHere()) {
-      return false;
-    }
-    final keys = await service.resumeKeys(
-      account: account,
-      masterKey: result.masterKey,
-      memberPrivateKey: result.privateKey,
-    );
-    if (keys == null) return false;
-    result.masterKey.fillRange(0, result.masterKey.length, 0);
-    result.privateKey.fillRange(0, result.privateKey.length, 0);
-    if (isClosed) {
-      keys.dispose();
-      return true;
-    }
-    emit(UnlockSecurityUpgradeRequired(ResumedSecurityUpgrade(keys)));
-    return true;
   }
 
   Future<void> _provisionDefaultVault({

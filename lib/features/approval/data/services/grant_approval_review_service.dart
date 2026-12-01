@@ -138,38 +138,25 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
             expectedKeyVersion: reason.agentMessageKeyVersion,
           );
       messagePrivateKey = openedMessagePrivateKey;
-      final sodium = await SodiumProvider.instance();
-      WrapperSuite? matchedSuite;
-      for (final candidate in VaultRotationCryptoService.agentMessageKeySuites(
-        vault,
-        reason.agentMessageKeyVersion,
-      )) {
-        final candidatePublicKey =
-            VaultRotationCryptoService.agentMessagePublicKey(
-              sodium,
-              candidate,
-              openedMessagePrivateKey,
-            );
-        try {
-          final fingerprint = VaultProtocolBytes.base64UrlEncode(
-            recipientFingerprint(
-              candidate,
-              RecipientKeyKind.vaultAgentMessage.id,
-              candidatePublicKey,
-            ),
-          );
-          if (fingerprint == reason.recipientAgentMessageKeyFingerprint) {
-            matchedSuite = candidate;
-            break;
-          }
-        } finally {
-          candidatePublicKey.fillRange(0, candidatePublicKey.length, 0);
+      const messageKeySuite = WrapperSuite.active;
+      final messagePublicKey = VaultRotationCryptoService.agentMessagePublicKey(
+        await SodiumProvider.instance(),
+        openedMessagePrivateKey,
+      );
+      try {
+        final fingerprint = VaultProtocolBytes.base64UrlEncode(
+          recipientFingerprint(
+            messageKeySuite,
+            RecipientKeyKind.vaultAgentMessage.id,
+            messagePublicKey,
+          ),
+        );
+        if (fingerprint != reason.recipientAgentMessageKeyFingerprint) {
+          throw const FormatException('Encrypted reason recipient mismatch');
         }
+      } finally {
+        messagePublicKey.fillRange(0, messagePublicKey.length, 0);
       }
-      if (matchedSuite == null) {
-        throw const FormatException('Encrypted reason recipient mismatch');
-      }
-      final messageKeySuite = matchedSuite;
       stage = 'reason-key';
       reasonKey = await _reasonCrypto.verifyAndOpenKey(
         reason: reason,

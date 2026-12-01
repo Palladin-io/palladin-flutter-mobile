@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../../core/storage/account_secret_store.dart';
 import '../../../../core/storage/biometric_key_store.dart';
@@ -11,41 +10,26 @@ import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/jwt_claims.dart';
 import '../../../autofill/domain/autofill_cache_invalidator.dart';
 import '../../../autofill/data/generated_password_history_bridge.dart';
-import '../../domain/auth_provider_id.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
-import '../models/auth_result_model.dart';
 import '../models/refresh_token_result_model.dart';
 
 /// Concrete implementation of [AuthRepository].
 ///
-/// Orchestrates Google Sign-In, backend token exchange, and secure
-/// local storage of JWT credentials.
+/// Orchestrates token refresh, logout and secure local storage of JWT
+/// credentials.
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
     required this.remoteDatasource,
     required this.tokenStorage,
     required this.biometricKeyStore,
     required this.autoFillCacheInvalidator,
-    required String googleServerClientId,
     this.currentEntryCacheInvalidator,
     this.accountSecrets,
     GeneratedPasswordHistoryBridge? generatedPasswordHistory,
-    GoogleSignIn? googleSignIn,
     this.operationTimeout = const Duration(seconds: 4),
   }) : _generatedPasswordHistory =
-           generatedPasswordHistory ?? GeneratedPasswordHistoryBridge(),
-       _googleConfigured = googleServerClientId.trim().isNotEmpty,
-       _googleSignIn =
-           googleSignIn ??
-           GoogleSignIn(
-             scopes: ['email'],
-             // serverClientId ensures the ID token audience matches the backend's
-             // web OAuth client ID, enabling server-side token validation.
-             serverClientId: googleServerClientId.isEmpty
-                 ? null
-                 : googleServerClientId,
-           );
+           generatedPasswordHistory ?? GeneratedPasswordHistoryBridge();
 
   final AuthRemoteDatasource remoteDatasource;
   final SecureTokenStorage tokenStorage;
@@ -56,54 +40,8 @@ class AuthRepositoryImpl implements AuthRepository {
   final BiometricKeyStore biometricKeyStore;
   final AutoFillCacheInvalidator autoFillCacheInvalidator;
   final GeneratedPasswordHistoryBridge _generatedPasswordHistory;
-  final GoogleSignIn _googleSignIn;
-  final bool _googleConfigured;
   final Duration operationTimeout;
   final CurrentEntryCacheInvalidator? currentEntryCacheInvalidator;
-
-  @override
-  Future<AuthResultModel> loginWithGoogle() async {
-    // Never fall back to a client ID embedded in the Firebase platform config.
-    if (!_googleConfigured) throw const AuthGoogleConfigurationException();
-    AppLogger.d('Auth', 'Starting Google Sign-In');
-    final account = await _googleSignIn.signIn();
-    if (account == null) {
-      AppLogger.i('Auth', 'Sign-in cancelled by user');
-      throw AuthCancelledException();
-    }
-
-    final auth = await account.authentication;
-    final idToken = auth.idToken;
-    AppLogger.d('Auth', 'Got auth tokens, idToken present: ${idToken != null}');
-    if (idToken == null) {
-      throw AuthNoIdTokenException();
-    }
-
-    final AuthResultModel result;
-    try {
-      AppLogger.d('Auth', 'Exchanging token with backend');
-      result = await remoteDatasource.oauthGoogle(idToken);
-    } on DioException catch (e, s) {
-      AppLogger.e('Auth', 'Backend exchange failed', error: e, stackTrace: s);
-      throw AuthServerException(_classifyError(e));
-    } on FormatException catch (e) {
-      AppLogger.e('Auth', 'Invalid backend response', error: e);
-      throw AuthServerException(AuthServerErrorKind.invalidResponse);
-    }
-
-    await tokenStorage.saveTokens(
-      accessToken: result.accessToken,
-      refreshToken: result.refreshToken,
-      userId: result.userId,
-      isOnboarded: result.isOnboarded,
-    );
-    // Mark this session as Google-authenticated so password-only account
-    // actions (change master password, TOTP) stay hidden for OAuth users.
-    await tokenStorage.setAuthProvider(AuthProviderId.google);
-
-    AppLogger.i('Auth', 'Login successful, userId: ${result.userId}');
-    return result;
-  }
 
   @override
   Future<void> refreshToken() async {
@@ -219,7 +157,7 @@ class AuthRepositoryImpl implements AuthRepository {
       }
     }
 
-    // Best-effort, time-boxed remote revoke + Google sign-out. Never let these
+    // Best-effort, time-boxed remote revoke. Never let it
     // block logout (backend down, no APNs, simulator quirks, etc.).
     if (currentRefreshToken != null && currentRefreshToken.isNotEmpty) {
       try {
@@ -234,14 +172,6 @@ class AuthRepositoryImpl implements AuthRepository {
       }
     }
 
-    try {
-      await _googleSignIn.signOut().timeout(operationTimeout);
-    } catch (e) {
-      AppLogger.w(
-        'Auth',
-        'Google sign-out failed (best-effort): ${e.runtimeType}',
-      );
-    }
     if (biometricCleanupError != null) throw biometricCleanupError;
     AppLogger.i('Auth', 'Logout complete, tokens cleared');
   }
@@ -290,18 +220,6 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<String?> getAuthProvider() => tokenStorage.authProvider;
 }
 
-/// Thrown when the user cancels the Google Sign-In dialog.
-class AuthCancelledException implements Exception {
-  @override
-  String toString() => 'Sign in was cancelled';
-}
-
-/// Thrown when Google Sign-In succeeds but no ID token is returned.
-class AuthNoIdTokenException implements Exception {
-  @override
-  String toString() => 'Failed to obtain ID token from Google';
-}
-
 /// Thrown when a token refresh is attempted without a stored refresh token.
 class AuthNoRefreshTokenException implements Exception {
   @override
@@ -328,8 +246,4 @@ enum AuthServerErrorKind {
   cannotConnect,
   connectionFailed,
   invalidResponse,
-}
-
-class AuthGoogleConfigurationException implements Exception {
-  const AuthGoogleConfigurationException();
 }

@@ -50,12 +50,6 @@ final class LoginSecretKeyRequired extends LoginState {
   final String email;
 }
 
-/// A version-1 account signed in; the session stays locked so the unlock
-/// screen runs the security upgrade.
-final class LoginSucceededLocked extends LoginState {
-  const LoginSucceededLocked();
-}
-
 /// Login failed. Carries the typed [error] so the page resolves a
 /// localized message.
 final class LoginFailure extends LoginState {

@@ -46,7 +46,6 @@ Before UI changes read `docs/design/mobile-ui-alignment.md` → "Current approve
 | api_keys | `docs/architecture/features/api_keys.md` |
 | autofill | `docs/architecture/features/autofill.md` |
 | secret_key | `docs/architecture/features/secret-key.md` |
-| security_upgrade | `docs/architecture/features/security-upgrade.md` |
 
 ## Explicit variants and contracts
 
@@ -164,7 +163,7 @@ Security rules for all AutoFill work:
 | Crypto | libsodium via FFI | Zero-knowledge encryption on-device |
 | Key Storage | OS Keychain / Android Keystore | Biometric unlock support |
 | Push | Firebase Cloud Messaging | FCM for Android, APNs for iOS |
-| Auth | flutter_appauth | OAuth 2.0 (Google, Apple, X) |
+| Auth | E-mail + master password | Identity security version 2 (password + Secret Key); no OAuth |
 | HTTP | dio + retrofit | REST API client |
 | Models | freezed + json_serializable | Immutable data classes |
 | Analytics | PostHog | `mb:{module}:{event}` convention |
@@ -286,7 +285,7 @@ These belong conceptually to `core` but currently sit in a feature folder. Reuse
 | `AgentCard` | `lib/features/agents/presentation/widgets/agent_card.dart` | Tappable agent identity/type/status row; lifecycle dates belong in Details |
 | `AgentKeyProtectionHint` + `agentKeyProtectionText` | `lib/features/agents/presentation/widgets/agent_key_protection_row.dart` | Localized key-protection tier (Hardened/Convenience) and tap-to-explain Tooltip. Used by Agent details and the approval sheet; informational only, never a grant restriction |
 | `GrantDetailRow` | `lib/features/grants/presentation/widgets/org_grant_card.dart` (exported) | Fixed 76px label column + value text row. Used by `OrgGrantCard`, `NotificationCard` |
-| `EmergencyKitStep` | `lib/features/secret_key/presentation/widgets/emergency_kit_step.dart` | Mandatory save-your-Emergency-Kit step (local PDF + share sheet, confirm before Continue). Reused by onboarding, security upgrade and recovery |
+| `EmergencyKitStep` | `lib/features/secret_key/presentation/widgets/emergency_kit_step.dart` | Mandatory save-your-Emergency-Kit step (local PDF + share sheet, confirm before Continue). Reused by registration and recovery |
 
 ### Widgets to extract (missing shared widgets)
 

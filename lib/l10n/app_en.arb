@@ -217,41 +217,11 @@
   "@loginRotatingEncrypted": {
     "description": "Rotating welcome line on the login screen — always encrypted"
   },
-  "continueWithGoogle": "Continue with Google",
-  "@continueWithGoogle": {
-    "description": "Label for the Google OAuth sign-in button"
-  },
-  "continueWithApple": "Continue with Apple",
-  "@continueWithApple": {
-    "description": "Label for the Apple OAuth sign-in button"
-  },
-  "continueWithX": "Sign in with X",
-  "@continueWithX": {
-    "description": "Label for the X (formerly Twitter) OAuth sign-in button"
-  },
-  "continueWithEmail": "Continue with Email",
-  "@continueWithEmail": {
-    "description": "Button that opens the email and master password sign-in form"
-  },
-  "authOtherSignInOptions": "Other sign-in options",
-  "@authOtherSignInOptions": {
-    "description": "Button that returns from the email form to the sign-in method picker"
-  },
   "legalFooterPrefix": "By continuing, you agree to our ",
   "legalTermsLink": "Terms",
   "legalFooterSeparator": " & ",
   "legalPrivacyLink": "Privacy Policy",
   "legalLinkOpenError": "Unable to open this link.",
-  "providerComingSoon": "{provider} sign-in coming soon",
-  "@providerComingSoon": {
-    "description": "Snackbar message when a disabled OAuth provider is tapped",
-    "placeholders": {
-      "provider": {
-        "type": "String",
-        "example": "Apple"
-      }
-    }
-  },
   "errorServerNotResponding": "Server not responding. Please try again.",
   "@errorServerNotResponding": {
     "description": "Error shown when the backend request times out"
@@ -267,42 +237,6 @@
   "errorInvalidServerResponse": "Invalid server response. Please try again.",
   "@errorInvalidServerResponse": {
     "description": "Error shown when the backend returns unparseable data"
-  },
-  "onboardingMasterPasswordTitle": "Set Your Master Password",
-  "@onboardingMasterPasswordTitle": {
-    "description": "Headline on the master password setup screen"
-  },
-  "onboardingMasterPasswordSubtitle": "This password encrypts your vault locally. We never see it.",
-  "@onboardingMasterPasswordSubtitle": {
-    "description": "Supporting copy below the master password headline"
-  },
-  "onboardingMasterPasswordLabel": "Master Password",
-  "@onboardingMasterPasswordLabel": {
-    "description": "Label for the master password input field"
-  },
-  "onboardingConfirmPasswordLabel": "Confirm Password",
-  "@onboardingConfirmPasswordLabel": {
-    "description": "Label for the password confirmation input field"
-  },
-  "onboardingPasswordRequirementsTitle": "Requirements",
-  "@onboardingPasswordRequirementsTitle": {
-    "description": "Title for the password requirements checklist"
-  },
-  "onboardingPasswordReqLength": "At least 12 characters",
-  "@onboardingPasswordReqLength": {
-    "description": "Requirement: password length"
-  },
-  "onboardingPasswordReqCase": "Uppercase & lowercase",
-  "@onboardingPasswordReqCase": {
-    "description": "Requirement: mixed case"
-  },
-  "onboardingPasswordReqNumber": "At least one number",
-  "@onboardingPasswordReqNumber": {
-    "description": "Requirement: digit"
-  },
-  "onboardingPasswordReqSymbol": "At least one symbol",
-  "@onboardingPasswordReqSymbol": {
-    "description": "Requirement: symbol"
   },
   "onboardingPasswordStrengthTooShort": "Too short",
   "@onboardingPasswordStrengthTooShort": {
@@ -403,10 +337,6 @@
   "onboardingConfirmVerify": "Verify & Complete Setup",
   "@onboardingConfirmVerify": {
     "description": "Primary button on screen 3 that runs the crypto pipeline"
-  },
-  "onboardingAlreadyCompleted": "This account has already been set up. Please sign in again.",
-  "@onboardingAlreadyCompleted": {
-    "description": "Error shown when the backend returns 409 during setup"
   },
   "unlockTitle": "Enter your master password",
   "@unlockTitle": {
@@ -3562,10 +3492,6 @@
   "@authRegisterButton": {
     "description": "Primary registration button"
   },
-  "authOrDivider": "or",
-  "@authOrDivider": {
-    "description": "Divider between password sign-in and OAuth providers"
-  },
   "authRegisterTitle": "Create your account",
   "@authRegisterTitle": {
     "description": "Registration screen headline"
@@ -5168,42 +5094,10 @@
   "secretKeyEntryErrorKitAccount": "This Emergency Kit belongs to a different account.",
   "secretKeyEntryErrorKitQr": "This isn't an Emergency Kit QR code.",
   "secretKeyEntryCantScan": "Can't scan? Use Emergency Kit",
-  "securityUpgradeTitle": "Updating your account security",
-  "securityUpgradeSubtitle": "We're moving your keys to stronger encryption. Keep the app open — it takes about a minute.",
-  "securityUpgradeStepAccountKey": "Account key",
-  "securityUpgradeStepVaults": "Vaults",
-  "securityUpgradeStepAgents": "Agents",
-  "securityUpgradeStatusWaiting": "Waiting",
-  "securityUpgradeStatusRunning": "In progress",
-  "securityUpgradeStatusDone": "Done",
-  "securityUpgradeStatusStopped": "Stopped",
-  "securityUpgradeCount": "{done} of {total}",
-  "@securityUpgradeCount": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
-  "securityUpgradeStoppedAt": "Stopped at {done} of {total}",
-  "@securityUpgradeStoppedAt": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
-  "securityUpgradeEntriesUnchanged": "Your entries stay as they are. Only the way your keys are shared changes.",
-  "securityUpgradeErrorTitle": "Update paused",
-  "securityUpgradeNetworkError": "Connection lost. Your progress is saved, so nothing will be repeated.",
-  "securityUpgradeServerError": "Something went wrong. Your progress is saved, so try again.",
-  "securityUpgradeRetry": "Retry",
-  "securityUpgradePhraseTitle": "Save your new recovery phrase",
-  "securityUpgradePhraseSubtitle": "Your account key changed, so your old recovery phrase no longer works. Write down these 24 words.",
-  "securityUpgradePhraseWarningTitle": "Keep it offline",
-  "securityUpgradePhraseWarning": "Store it apart from your Emergency Kit. Anyone holding it can take over your account.",
-  "securityUpgradePhraseWritten": "I wrote it down",
-  "securityUpgradeConfirmTitle": "Confirm your recovery phrase",
-  "securityUpgradeConfirmSubtitle": "Enter three words to make sure you saved it correctly.",
-  "securityUpgradeConfirmWord": "Word #{position}",
-  "@securityUpgradeConfirmWord": {"placeholders": {"position": {"type": "int"}}},
-  "securityUpgradeConfirmAction": "Confirm",
-  "securityUpgradeConfirmMismatch": "These words don't match. Check your phrase and try again.",
-  "securityUpgradeConfirmBack": "Show the phrase again",
-  "securityUpgradeDoneTitle": "Your account is up to date",
-  "securityUpgradeDoneSubtitle": "Your keys use stronger encryption and your account has a Secret Key.",
-  "securityUpgradeDoneDevicesTitle": "Other devices",
-  "securityUpgradeDoneDevices": "Your other devices will ask for the Secret Key once. Approve them from this phone or use your Emergency Kit.",
-  "securityUpgradeDoneAction": "Done",
-  "unlockSecurityUpgradeNeedsPassword": "Enter your master password to finish the account security update.",
+  "accountRecreationRequired": "This account must be re-created.",
+  "@accountRecreationRequired": {
+    "description": "Error \u2014 a password-only (security version 1) account can no longer sign in or unlock"
+  },
   "qrSignInTitle": "Approve sign-in",
   "qrSignInBrowser": "Browser",
   "qrSignInSystem": "Operating system",

@@ -102,12 +102,6 @@ The application also exposes Flutter's runtime licence registry from Settings â†
 | `glob` | `2.1.3` | `3c32b53167c7` |
 | `go_router` | `15.1.3` | `89519eca6f7b` |
 | `google_fonts` | `8.2.0` | `420f7739f169` |
-| `google_identity_services_web` | `0.3.3+1` | `89519eca6f7b` |
-| `google_sign_in` | `6.3.0` | `89519eca6f7b` |
-| `google_sign_in_android` | `6.2.1` | `89519eca6f7b` |
-| `google_sign_in_ios` | `5.9.0` | `89519eca6f7b` |
-| `google_sign_in_platform_interface` | `2.5.0` | `89519eca6f7b` |
-| `google_sign_in_web` | `0.12.4+4` | `89519eca6f7b` |
 | `graphs` | `2.3.2` | `ea97a7558a7b` |
 | `gtk` | `2.2.0` | `1f256ecad192` |
 | `hex` | `0.2.0` | `774a6434984e`, `ed04661fe23e` |
@@ -2667,7 +2661,7 @@ Applies to: win32_registry 2.1.0 (LICENSE)
 
 SHA-256: `89519eca6f7b9529b35bdddd623a58c3af06a88c458dbd6531ddb4675acf75a9`
 
-Applies to: flutter_lints 6.0.0 (LICENSE), go_router 15.1.3 (LICENSE), google_identity_services_web 0.3.3+1 (LICENSE), google_sign_in 6.3.0 (LICENSE), google_sign_in_android 6.2.1 (LICENSE), google_sign_in_ios 5.9.0 (LICENSE), google_sign_in_platform_interface 2.5.0 (LICENSE), google_sign_in_web 0.12.4+4 (LICENSE), image_picker_linux 0.2.2 (LICENSE), image_picker_windows 0.2.2 (LICENSE), local_auth 2.3.0 (LICENSE), local_auth_darwin 1.6.1 (LICENSE), local_auth_windows 1.0.11 (LICENSE), path_provider 2.1.5 (LICENSE), path_provider_linux 2.2.1 (LICENSE), path_provider_platform_interface 2.1.2 (LICENSE), path_provider_windows 2.3.0 (LICENSE), plugin_platform_interface 2.1.8 (LICENSE), shared_preferences_linux 2.4.1 (LICENSE), shared_preferences_web 2.4.3 (LICENSE), shared_preferences_windows 2.4.1 (LICENSE), url_launcher 6.3.2 (LICENSE), url_launcher_platform_interface 2.3.2 (LICENSE), xdg_directories 1.1.0 (LICENSE)
+Applies to: flutter_lints 6.0.0 (LICENSE), go_router 15.1.3 (LICENSE), image_picker_linux 0.2.2 (LICENSE), image_picker_windows 0.2.2 (LICENSE), local_auth 2.3.0 (LICENSE), local_auth_darwin 1.6.1 (LICENSE), local_auth_windows 1.0.11 (LICENSE), path_provider 2.1.5 (LICENSE), path_provider_linux 2.2.1 (LICENSE), path_provider_platform_interface 2.1.2 (LICENSE), path_provider_windows 2.3.0 (LICENSE), plugin_platform_interface 2.1.8 (LICENSE), shared_preferences_linux 2.4.1 (LICENSE), shared_preferences_web 2.4.3 (LICENSE), shared_preferences_windows 2.4.1 (LICENSE), url_launcher 6.3.2 (LICENSE), url_launcher_platform_interface 2.3.2 (LICENSE), xdg_directories 1.1.0 (LICENSE)
 
     Copyright 2013 The Flutter Authors. All rights reserved.
     

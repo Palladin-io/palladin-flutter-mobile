@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+
 import 'activity_adapters.dart';
 import 'vault_adapters.dart';
+
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 
@@ -118,8 +120,7 @@ class PreviewAuth extends Bloc<AuthEvent, AuthState> implements AuthBloc {
       } else if (event is VaultLockRequested) {
         emit(demoSession(locked: true));
       } else if (event is VaultUnlocked ||
-          event is PasswordSessionEstablished ||
-          event is AuthLoginWithGoogle) {
+          event is PasswordSessionEstablished) {
         emit(demoSession());
       } else {
         throw UnsupportedError('Preview auth event: ${event.runtimeType}');
@@ -277,8 +278,6 @@ class PreviewEnvironment implements EnvConfig {
   String get posthogKey => '';
   @override
   String get posthogHost => '';
-  @override
-  String get googleServerClientId => '';
   @override
   bool get usesStagingBackend => false;
   @override

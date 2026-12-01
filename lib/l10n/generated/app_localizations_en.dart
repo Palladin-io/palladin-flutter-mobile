@@ -664,21 +664,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginRotatingEncrypted => 'Always encrypted.';
 
   @override
-  String get continueWithGoogle => 'Continue with Google';
-
-  @override
-  String get continueWithApple => 'Continue with Apple';
-
-  @override
-  String get continueWithX => 'Sign in with X';
-
-  @override
-  String get continueWithEmail => 'Continue with Email';
-
-  @override
-  String get authOtherSignInOptions => 'Other sign-in options';
-
-  @override
   String get legalFooterPrefix => 'By continuing, you agree to our ';
 
   @override
@@ -694,11 +679,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get legalLinkOpenError => 'Unable to open this link.';
 
   @override
-  String providerComingSoon(String provider) {
-    return '$provider sign-in coming soon';
-  }
-
-  @override
   String get errorServerNotResponding =>
       'Server not responding. Please try again.';
 
@@ -712,34 +692,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorInvalidServerResponse =>
       'Invalid server response. Please try again.';
-
-  @override
-  String get onboardingMasterPasswordTitle => 'Set Your Master Password';
-
-  @override
-  String get onboardingMasterPasswordSubtitle =>
-      'This password encrypts your vault locally. We never see it.';
-
-  @override
-  String get onboardingMasterPasswordLabel => 'Master Password';
-
-  @override
-  String get onboardingConfirmPasswordLabel => 'Confirm Password';
-
-  @override
-  String get onboardingPasswordRequirementsTitle => 'Requirements';
-
-  @override
-  String get onboardingPasswordReqLength => 'At least 12 characters';
-
-  @override
-  String get onboardingPasswordReqCase => 'Uppercase & lowercase';
-
-  @override
-  String get onboardingPasswordReqNumber => 'At least one number';
-
-  @override
-  String get onboardingPasswordReqSymbol => 'At least one symbol';
 
   @override
   String get onboardingPasswordStrengthTooShort => 'Too short';
@@ -813,10 +765,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingConfirmVerify => 'Verify & Complete Setup';
-
-  @override
-  String get onboardingAlreadyCompleted =>
-      'This account has already been set up. Please sign in again.';
 
   @override
   String get unlockTitle => 'Enter your master password';
@@ -3756,9 +3704,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authRegisterButton => 'Sign Up';
 
   @override
-  String get authOrDivider => 'or';
-
-  @override
   String get authRegisterTitle => 'Create your account';
 
   @override
@@ -5939,120 +5884,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get secretKeyEntryCantScan => 'Can\'t scan? Use Emergency Kit';
 
   @override
-  String get securityUpgradeTitle => 'Updating your account security';
-
-  @override
-  String get securityUpgradeSubtitle =>
-      'We\'re moving your keys to stronger encryption. Keep the app open — it takes about a minute.';
-
-  @override
-  String get securityUpgradeStepAccountKey => 'Account key';
-
-  @override
-  String get securityUpgradeStepVaults => 'Vaults';
-
-  @override
-  String get securityUpgradeStepAgents => 'Agents';
-
-  @override
-  String get securityUpgradeStatusWaiting => 'Waiting';
-
-  @override
-  String get securityUpgradeStatusRunning => 'In progress';
-
-  @override
-  String get securityUpgradeStatusDone => 'Done';
-
-  @override
-  String get securityUpgradeStatusStopped => 'Stopped';
-
-  @override
-  String securityUpgradeCount(int done, int total) {
-    return '$done of $total';
-  }
-
-  @override
-  String securityUpgradeStoppedAt(int done, int total) {
-    return 'Stopped at $done of $total';
-  }
-
-  @override
-  String get securityUpgradeEntriesUnchanged =>
-      'Your entries stay as they are. Only the way your keys are shared changes.';
-
-  @override
-  String get securityUpgradeErrorTitle => 'Update paused';
-
-  @override
-  String get securityUpgradeNetworkError =>
-      'Connection lost. Your progress is saved, so nothing will be repeated.';
-
-  @override
-  String get securityUpgradeServerError =>
-      'Something went wrong. Your progress is saved, so try again.';
-
-  @override
-  String get securityUpgradeRetry => 'Retry';
-
-  @override
-  String get securityUpgradePhraseTitle => 'Save your new recovery phrase';
-
-  @override
-  String get securityUpgradePhraseSubtitle =>
-      'Your account key changed, so your old recovery phrase no longer works. Write down these 24 words.';
-
-  @override
-  String get securityUpgradePhraseWarningTitle => 'Keep it offline';
-
-  @override
-  String get securityUpgradePhraseWarning =>
-      'Store it apart from your Emergency Kit. Anyone holding it can take over your account.';
-
-  @override
-  String get securityUpgradePhraseWritten => 'I wrote it down';
-
-  @override
-  String get securityUpgradeConfirmTitle => 'Confirm your recovery phrase';
-
-  @override
-  String get securityUpgradeConfirmSubtitle =>
-      'Enter three words to make sure you saved it correctly.';
-
-  @override
-  String securityUpgradeConfirmWord(int position) {
-    return 'Word #$position';
-  }
-
-  @override
-  String get securityUpgradeConfirmAction => 'Confirm';
-
-  @override
-  String get securityUpgradeConfirmMismatch =>
-      'These words don\'t match. Check your phrase and try again.';
-
-  @override
-  String get securityUpgradeConfirmBack => 'Show the phrase again';
-
-  @override
-  String get securityUpgradeDoneTitle => 'Your account is up to date';
-
-  @override
-  String get securityUpgradeDoneSubtitle =>
-      'Your keys use stronger encryption and your account has a Secret Key.';
-
-  @override
-  String get securityUpgradeDoneDevicesTitle => 'Other devices';
-
-  @override
-  String get securityUpgradeDoneDevices =>
-      'Your other devices will ask for the Secret Key once. Approve them from this phone or use your Emergency Kit.';
-
-  @override
-  String get securityUpgradeDoneAction => 'Done';
-
-  @override
-  String get unlockSecurityUpgradeNeedsPassword =>
-      'Enter your master password to finish the account security update.';
+  String get accountRecreationRequired => 'This account must be re-created.';
 
   @override
   String get qrSignInTitle => 'Approve sign-in';

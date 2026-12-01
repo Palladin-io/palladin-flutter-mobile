@@ -1250,36 +1250,6 @@ abstract class AppLocalizations {
   /// **'Always encrypted.'**
   String get loginRotatingEncrypted;
 
-  /// Label for the Google OAuth sign-in button
-  ///
-  /// In en, this message translates to:
-  /// **'Continue with Google'**
-  String get continueWithGoogle;
-
-  /// Label for the Apple OAuth sign-in button
-  ///
-  /// In en, this message translates to:
-  /// **'Continue with Apple'**
-  String get continueWithApple;
-
-  /// Label for the X (formerly Twitter) OAuth sign-in button
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with X'**
-  String get continueWithX;
-
-  /// Button that opens the email and master password sign-in form
-  ///
-  /// In en, this message translates to:
-  /// **'Continue with Email'**
-  String get continueWithEmail;
-
-  /// Button that returns from the email form to the sign-in method picker
-  ///
-  /// In en, this message translates to:
-  /// **'Other sign-in options'**
-  String get authOtherSignInOptions;
-
   /// No description provided for @legalFooterPrefix.
   ///
   /// In en, this message translates to:
@@ -1310,12 +1280,6 @@ abstract class AppLocalizations {
   /// **'Unable to open this link.'**
   String get legalLinkOpenError;
 
-  /// Snackbar message when a disabled OAuth provider is tapped
-  ///
-  /// In en, this message translates to:
-  /// **'{provider} sign-in coming soon'**
-  String providerComingSoon(String provider);
-
   /// Error shown when the backend request times out
   ///
   /// In en, this message translates to:
@@ -1339,60 +1303,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invalid server response. Please try again.'**
   String get errorInvalidServerResponse;
-
-  /// Headline on the master password setup screen
-  ///
-  /// In en, this message translates to:
-  /// **'Set Your Master Password'**
-  String get onboardingMasterPasswordTitle;
-
-  /// Supporting copy below the master password headline
-  ///
-  /// In en, this message translates to:
-  /// **'This password encrypts your vault locally. We never see it.'**
-  String get onboardingMasterPasswordSubtitle;
-
-  /// Label for the master password input field
-  ///
-  /// In en, this message translates to:
-  /// **'Master Password'**
-  String get onboardingMasterPasswordLabel;
-
-  /// Label for the password confirmation input field
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Password'**
-  String get onboardingConfirmPasswordLabel;
-
-  /// Title for the password requirements checklist
-  ///
-  /// In en, this message translates to:
-  /// **'Requirements'**
-  String get onboardingPasswordRequirementsTitle;
-
-  /// Requirement: password length
-  ///
-  /// In en, this message translates to:
-  /// **'At least 12 characters'**
-  String get onboardingPasswordReqLength;
-
-  /// Requirement: mixed case
-  ///
-  /// In en, this message translates to:
-  /// **'Uppercase & lowercase'**
-  String get onboardingPasswordReqCase;
-
-  /// Requirement: digit
-  ///
-  /// In en, this message translates to:
-  /// **'At least one number'**
-  String get onboardingPasswordReqNumber;
-
-  /// Requirement: symbol
-  ///
-  /// In en, this message translates to:
-  /// **'At least one symbol'**
-  String get onboardingPasswordReqSymbol;
 
   /// Strength label when the password is under 8 characters
   ///
@@ -1525,12 +1435,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Verify & Complete Setup'**
   String get onboardingConfirmVerify;
-
-  /// Error shown when the backend returns 409 during setup
-  ///
-  /// In en, this message translates to:
-  /// **'This account has already been set up. Please sign in again.'**
-  String get onboardingAlreadyCompleted;
 
   /// Subtitle on the master-password unlock screen
   ///
@@ -6704,12 +6608,6 @@ abstract class AppLocalizations {
   /// **'Sign Up'**
   String get authRegisterButton;
 
-  /// Divider between password sign-in and OAuth providers
-  ///
-  /// In en, this message translates to:
-  /// **'or'**
-  String get authOrDivider;
-
   /// Registration screen headline
   ///
   /// In en, this message translates to:
@@ -10373,203 +10271,11 @@ abstract class AppLocalizations {
   /// **'Can\'t scan? Use Emergency Kit'**
   String get secretKeyEntryCantScan;
 
-  /// No description provided for @securityUpgradeTitle.
+  /// Error — a password-only (security version 1) account can no longer sign in or unlock
   ///
   /// In en, this message translates to:
-  /// **'Updating your account security'**
-  String get securityUpgradeTitle;
-
-  /// No description provided for @securityUpgradeSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'We\'re moving your keys to stronger encryption. Keep the app open — it takes about a minute.'**
-  String get securityUpgradeSubtitle;
-
-  /// No description provided for @securityUpgradeStepAccountKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Account key'**
-  String get securityUpgradeStepAccountKey;
-
-  /// No description provided for @securityUpgradeStepVaults.
-  ///
-  /// In en, this message translates to:
-  /// **'Vaults'**
-  String get securityUpgradeStepVaults;
-
-  /// No description provided for @securityUpgradeStepAgents.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents'**
-  String get securityUpgradeStepAgents;
-
-  /// No description provided for @securityUpgradeStatusWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting'**
-  String get securityUpgradeStatusWaiting;
-
-  /// No description provided for @securityUpgradeStatusRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'In progress'**
-  String get securityUpgradeStatusRunning;
-
-  /// No description provided for @securityUpgradeStatusDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Done'**
-  String get securityUpgradeStatusDone;
-
-  /// No description provided for @securityUpgradeStatusStopped.
-  ///
-  /// In en, this message translates to:
-  /// **'Stopped'**
-  String get securityUpgradeStatusStopped;
-
-  /// No description provided for @securityUpgradeCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{done} of {total}'**
-  String securityUpgradeCount(int done, int total);
-
-  /// No description provided for @securityUpgradeStoppedAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Stopped at {done} of {total}'**
-  String securityUpgradeStoppedAt(int done, int total);
-
-  /// No description provided for @securityUpgradeEntriesUnchanged.
-  ///
-  /// In en, this message translates to:
-  /// **'Your entries stay as they are. Only the way your keys are shared changes.'**
-  String get securityUpgradeEntriesUnchanged;
-
-  /// No description provided for @securityUpgradeErrorTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Update paused'**
-  String get securityUpgradeErrorTitle;
-
-  /// No description provided for @securityUpgradeNetworkError.
-  ///
-  /// In en, this message translates to:
-  /// **'Connection lost. Your progress is saved, so nothing will be repeated.'**
-  String get securityUpgradeNetworkError;
-
-  /// No description provided for @securityUpgradeServerError.
-  ///
-  /// In en, this message translates to:
-  /// **'Something went wrong. Your progress is saved, so try again.'**
-  String get securityUpgradeServerError;
-
-  /// No description provided for @securityUpgradeRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get securityUpgradeRetry;
-
-  /// No description provided for @securityUpgradePhraseTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Save your new recovery phrase'**
-  String get securityUpgradePhraseTitle;
-
-  /// No description provided for @securityUpgradePhraseSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your account key changed, so your old recovery phrase no longer works. Write down these 24 words.'**
-  String get securityUpgradePhraseSubtitle;
-
-  /// No description provided for @securityUpgradePhraseWarningTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep it offline'**
-  String get securityUpgradePhraseWarningTitle;
-
-  /// No description provided for @securityUpgradePhraseWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Store it apart from your Emergency Kit. Anyone holding it can take over your account.'**
-  String get securityUpgradePhraseWarning;
-
-  /// No description provided for @securityUpgradePhraseWritten.
-  ///
-  /// In en, this message translates to:
-  /// **'I wrote it down'**
-  String get securityUpgradePhraseWritten;
-
-  /// No description provided for @securityUpgradeConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm your recovery phrase'**
-  String get securityUpgradeConfirmTitle;
-
-  /// No description provided for @securityUpgradeConfirmSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter three words to make sure you saved it correctly.'**
-  String get securityUpgradeConfirmSubtitle;
-
-  /// No description provided for @securityUpgradeConfirmWord.
-  ///
-  /// In en, this message translates to:
-  /// **'Word #{position}'**
-  String securityUpgradeConfirmWord(int position);
-
-  /// No description provided for @securityUpgradeConfirmAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm'**
-  String get securityUpgradeConfirmAction;
-
-  /// No description provided for @securityUpgradeConfirmMismatch.
-  ///
-  /// In en, this message translates to:
-  /// **'These words don\'t match. Check your phrase and try again.'**
-  String get securityUpgradeConfirmMismatch;
-
-  /// No description provided for @securityUpgradeConfirmBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Show the phrase again'**
-  String get securityUpgradeConfirmBack;
-
-  /// No description provided for @securityUpgradeDoneTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your account is up to date'**
-  String get securityUpgradeDoneTitle;
-
-  /// No description provided for @securityUpgradeDoneSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your keys use stronger encryption and your account has a Secret Key.'**
-  String get securityUpgradeDoneSubtitle;
-
-  /// No description provided for @securityUpgradeDoneDevicesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Other devices'**
-  String get securityUpgradeDoneDevicesTitle;
-
-  /// No description provided for @securityUpgradeDoneDevices.
-  ///
-  /// In en, this message translates to:
-  /// **'Your other devices will ask for the Secret Key once. Approve them from this phone or use your Emergency Kit.'**
-  String get securityUpgradeDoneDevices;
-
-  /// No description provided for @securityUpgradeDoneAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Done'**
-  String get securityUpgradeDoneAction;
-
-  /// No description provided for @unlockSecurityUpgradeNeedsPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your master password to finish the account security update.'**
-  String get unlockSecurityUpgradeNeedsPassword;
+  /// **'This account must be re-created.'**
+  String get accountRecreationRequired;
 
   /// No description provided for @qrSignInTitle.
   ///
