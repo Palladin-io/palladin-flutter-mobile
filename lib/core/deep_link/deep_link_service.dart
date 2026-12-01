@@ -3,21 +3,29 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../features/agents/data/repositories/agent_pairing_repository.dart';
+import '../router/app_router.dart';
 import '../utils/app_logger.dart';
 
-/// Resolves custom-scheme deep links (`palladin://…`) into in-app routes.
+/// Resolves app links into in-app routes.
 ///
-/// Currently handles the email-verification link
-/// `palladin://verify-email?token=<token>`, mapping it to the
-/// `/verify-email?token=<token>` route. Only explicitly recognized hosts
-/// are mapped — an unknown link resolves to `null` so a malicious or
-/// malformed URL can never drive arbitrary navigation.
+/// Handles the email-verification link
+/// `palladin://verify-email?token=<token>` (→ `/verify-email?token=<token>`)
+/// and the browser-pairing approval link
+/// `<web origin>/agent-pairing/<uuid>` (→ `/agent-pairing/<uuid>`). Only
+/// explicitly recognized shapes are mapped — an unknown link resolves to
+/// `null` so a malicious or malformed URL can never drive arbitrary
+/// navigation. Entry-share links never reach this service; native ingress
+/// owns them.
 ///
 /// The token is opaque and single-use server-side; it is never logged.
 class DeepLinkService {
-  DeepLinkService({AppLinks? appLinks}) : _appLinks = appLinks ?? AppLinks();
+  DeepLinkService({AppLinks? appLinks, String? webOrigin})
+    : _appLinks = appLinks ?? AppLinks(),
+      _webOrigin = webOrigin == null ? null : Uri.tryParse(webOrigin);
 
   final AppLinks _appLinks;
+  final Uri? _webOrigin;
   StreamSubscription<Uri>? _subscription;
 
   static const _scheme = 'palladin';
@@ -53,7 +61,7 @@ class DeepLinkService {
   String? routeForUri(Uri uri) => _routeFor(uri);
 
   String? _routeFor(Uri uri) {
-    if (uri.scheme != _scheme) return null;
+    if (uri.scheme != _scheme) return _webRouteFor(uri);
     // Both `palladin://verify-email?token=…` (host) and
     // `palladin:///verify-email?token=…` (path) shapes are tolerated.
     final target = uri.host.isNotEmpty ? uri.host : uri.pathSegments.firstOrNull;
@@ -69,6 +77,26 @@ class DeepLinkService {
         AppLogger.w('DeepLink', 'Unhandled deep link');
         return null;
     }
+  }
+
+  String? _webRouteFor(Uri uri) {
+    final origin = _webOrigin;
+    if (origin == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        !uri.hasAuthority ||
+        uri.origin != origin.origin ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return null;
+    }
+    final segments = uri.pathSegments;
+    if (segments.length != 2 ||
+        segments.first != 'agent-pairing' ||
+        !AgentPairingRepository.isPairingId(segments[1])) {
+      return null;
+    }
+    return AppRoutes.agentPairing(segments[1].toLowerCase());
   }
 
   void dispose() {

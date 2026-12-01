@@ -17,6 +17,8 @@ import 'preview_binding.dart';
 import 'phone_frame.dart';
 import 'bootstrap.dart';
 import 'activity_adapters.dart';
+import 'pairing_adapters.dart';
+import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
 import 'vault_adapters.dart';
 
 Future<void> main() async {
@@ -25,6 +27,7 @@ Future<void> main() async {
   await registerVaultPreview();
   registerActivityPreview();
   await registerSettingsPreview();
+  registerPairingPreview();
   final auth = getIt<AuthBloc>().state;
   if (auth is AuthAuthenticated) {
     await getIt<VaultListCubit>().loadVaults(auth.privateKey);
@@ -40,7 +43,20 @@ class MobilePreviewApp extends StatefulWidget {
 
 class _MobilePreviewAppState extends State<MobilePreviewApp> {
   final prefs = PreviewPreferences();
-  late final router = createRouter(getIt<AuthBloc>());
+  late final router = createRouter(
+    getIt<AuthBloc>(),
+    pendingLink: PendingLinkRoute(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Simulates an opened approval link; with `screen=unlock` it resumes
+    // after unlocking, like a native app link.
+    final pairingId = previewPairingIds[Uri.base.queryParameters['pairing']];
+    if (pairingId != null) router.go(AppRoutes.agentPairing(pairingId));
+  }
+
   @override
   void dispose() {
     router.dispose();

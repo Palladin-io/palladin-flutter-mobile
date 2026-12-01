@@ -36,4 +36,10 @@ abstract final class Permissions {
 
   static const int readApiKey = 4096;
   static const int writeApiKey = 8192;
+
+  /// Mirrors web `canPairAgent`: Agent management plus a way to bind an API
+  /// key (an existing readable key or a new one). The backend re-checks.
+  static bool canPairAgent(int permissions) =>
+      (permissions & agentManage) != 0 &&
+      (permissions & (readApiKey | writeApiKey)) != 0;
 }

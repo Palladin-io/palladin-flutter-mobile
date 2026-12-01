@@ -14,6 +14,7 @@ import 'core/theme/app_theme.dart';
 import 'l10n/generated/app_localizations.dart';
 
 import 'config/env_config.dart';
+import 'core/deep_link/pending_link_route.dart';
 import 'core/deep_link/deep_link_service.dart';
 import 'core/di/injection.dart';
 import 'core/l10n/locale_cubit.dart';
@@ -103,6 +104,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     shellNavigatorKey: _shellNavigatorKey,
     sharingIngress: _sharingIngress,
     sharingAccount: _sharingAccount,
+    pendingLink: PendingLinkRoute(),
   );
   late final EntryShareIngress? _sharingIngress = _createSharingIngress();
   late final EntryShareAccountContinuation? _sharingAccount =
@@ -301,7 +303,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       _pushNavigationCubit.onNotificationTapped(message);
     });
 
-    // Custom-scheme deep links (palladin://verify-email?token=…). Resume /
+    // App links (palladin://verify-email, https agent pairing). Resume /
     // warm links route immediately; a cold-start link is applied once the
     // first frame is up so the router has settled its initial redirect.
     _deepLink.listen((route) {

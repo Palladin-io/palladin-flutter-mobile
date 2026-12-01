@@ -126,6 +126,11 @@ class _FieldFeedbackSlotState extends State<FieldFeedbackSlot>
 /// For error state pass [AppColors.brandRed] to both border params and
 /// set [feedbackVisible] to true with a red-styled [feedbackChild].
 class OnboardingTextField extends StatelessWidget {
+  // The painted field is its vertical padding plus one text line: a fixed
+  // 20px line keeps a single-line field at the 44px control height
+  // (12 + 20 + 12) instead of depending on theme/font line metrics.
+  static const double _lineHeight = 20 / 13;
+
   const OnboardingTextField({
     super.key,
     required this.controller,
@@ -254,16 +259,21 @@ class OnboardingTextField extends StatelessWidget {
       style: TextStyle(
         color: AppColors.inputText(brightness),
         fontSize: 13,
+        height: _lineHeight,
         fontFamily: monospace ? 'monospace' : null,
       ),
       decoration: InputDecoration(
         // isDense + tighter vertical padding brings the field to ~44px, in line with the app's
         // buttons/controls (the default was ~48-52, which read as oversized).
         isDense: true,
+        // Desktop-hosted builds default to compact density, which would shave
+        // 8px off the painted field; inputs keep phone geometry everywhere.
+        visualDensity: VisualDensity.standard,
         hintText: hintText,
         hintStyle: TextStyle(
           color: AppColors.inputHint(brightness),
           fontSize: 13,
+          height: _lineHeight,
         ),
         filled: true,
         fillColor: fillColor ?? AppColors.inputFill(brightness),

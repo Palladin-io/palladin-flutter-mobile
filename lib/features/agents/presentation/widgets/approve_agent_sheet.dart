@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
-import '../../../../core/widgets/icon_color_browser_sheet.dart';
-import '../../../../core/widgets/icon_picker_grid.dart'
-    show IconPickerGrid, IconMoreTile, IconPresetTile;
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../domain/entities/agent_key_protection.dart';
 import 'agent_format.dart';
+import 'agent_icon_picker.dart';
+import 'agent_type_autocomplete.dart';
 import 'agent_key_protection_row.dart';
 
 /// Values an admin sets when approving a pending agent.
@@ -84,12 +82,8 @@ class ApproveAgentSheet extends StatefulWidget {
 
 class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
   late final TextEditingController _nameController;
-  late final TextEditingController _typeController;
 
-  /// Resolved wire value for the selected type. Stays in sync with
-  /// [_typeController]: when the user picks a built-in option it stores
-  /// the camelCase wire value; when they type freely it stores the raw
-  /// text (mirrors the web combobox semantics).
+  /// Wire value of the chosen type: a built-in value or the typed text.
   String? _selectedTypeValue;
 
   /// Selected Material icon name, or `null` when none chosen.
@@ -106,16 +100,12 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
       text: widget.initialName?.trim() ?? '',
     );
     final type = widget.initialType?.trim() ?? '';
-    _typeController = TextEditingController(text: type);
-    // Seed the wire value directly — setting the controller text before the
-    // autocomplete mounts does not fire its onChanged listener.
     _selectedTypeValue = type.isEmpty ? null : type;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _typeController.dispose();
     super.dispose();
   }
 
@@ -158,25 +148,18 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: AppSpacing.lg),
-          _FieldLabel(label: l10n.agentTypeLabel),
-          const SizedBox(height: AppSpacing.sm),
-          _AgentTypeAutocomplete(
-            controller: _typeController,
-            onChanged: (value, _) {
-              setState(() => _selectedTypeValue = value);
-            },
+          AgentTypeAutocomplete(
+            initialType: _selectedTypeValue,
+            onChanged: (value) => _selectedTypeValue = value,
           ),
           const SizedBox(height: AppSpacing.lg),
-          _FieldLabel(label: l10n.agentIconLabel),
-          const SizedBox(height: AppSpacing.sm),
-          _IconGrid(
+          AgentIconPicker(
             selected: _selectedIcon,
             selectedColor: _selectedColor,
-            onSelected: (value) => setState(() {
-              _selectedIcon = value;
-              if (value != null) _selectedColor = agentIconColor(value);
+            onChanged: (iconKey, color) => setState(() {
+              _selectedIcon = iconKey;
+              _selectedColor = color;
             }),
-            onMoreTapped: _openIconBrowser,
           ),
           if (widget.keyProtection case final protection?) ...[
             const SizedBox(height: AppSpacing.xl),
@@ -191,352 +174,6 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
         confirmLabel: l10n.agentsApprove,
         confirmColor: AppColors.positiveAccent,
       ),
-    );
-  }
-
-  Future<void> _openIconBrowser() async {
-    final l10n = AppLocalizations.of(context)!;
-    final result = await IconColorBrowserSheet.show(
-      context,
-      icons: agentIconAll
-          .map(
-            (name) => (
-              name: name,
-              icon: agentIconData(name),
-              paletteColor: agentIconColor(name),
-            ),
-          )
-          .toList(),
-      colorOptions: agentColorOptions,
-      initialIconKey: _selectedIcon,
-      initialColor: _selectedColor,
-      title: l10n.agentIconBrowserTitle,
-      confirmLabel: l10n.agentIconChoose,
-      onPickCustom: () async {
-        final file = await ImagePicker().pickImage(
-          source: ImageSource.gallery,
-          maxWidth: 512,
-          maxHeight: 512,
-          imageQuality: 85,
-        );
-        if (file == null) return null;
-        return 'file://${file.path}';
-      },
-    );
-    if (!mounted || result == null) return;
-    setState(() {
-      _selectedIcon = result.iconKey;
-      _selectedColor = result.color;
-    });
-  }
-}
-
-// ────────────────────────────────────────────────────────────────────────
-// Field label — small caps muted label used above the type/icon groups
-// ────────────────────────────────────────────────────────────────────────
-
-/// Small section label matching the [OnboardingTextField] label style so
-/// the type and icon groups align with the name input above them.
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        color: AppColors.onSurfaceMuted(brightness),
-      ),
-    );
-  }
-}
-
-// ────────────────────────────────────────────────────────────────────────
-// Agent type autocomplete combobox
-// ────────────────────────────────────────────────────────────────────────
-
-/// Free-form text input that surfaces a filtered list of built-in agent
-/// types as a dropdown overlay. Mirrors the web panel's
-/// `AgentTypeCombobox`:
-///
-/// * Typing filters the suggestions (case-insensitive substring match
-///   on the localized label).
-/// * Tapping a suggestion fills the field with the localized label and
-///   stores the camelCase wire value for the parent.
-/// * The user may also keep the freely-typed text as a custom type —
-///   the wire value falls back to whatever they typed.
-///
-/// Selection is communicated to the parent via [onChanged]
-/// `(wireValue, label)` so the sheet can preserve the canonical wire
-/// value for the API call while showing the friendly label in the
-/// input.
-class _AgentTypeAutocomplete extends StatefulWidget {
-  const _AgentTypeAutocomplete({
-    required this.controller,
-    required this.onChanged,
-  });
-
-  final TextEditingController controller;
-
-  /// Fired whenever the wire value changes — either because the user
-  /// picked a suggestion (wireValue = preset value, label = localized
-  /// label) or typed free text (wireValue = label = raw text).
-  final void Function(String wireValue, String label) onChanged;
-
-  @override
-  State<_AgentTypeAutocomplete> createState() => _AgentTypeAutocompleteState();
-}
-
-class _AgentTypeAutocompleteState extends State<_AgentTypeAutocomplete> {
-  final LayerLink _link = LayerLink();
-  final FocusNode _focus = FocusNode();
-  OverlayEntry? _overlay;
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(_handleFocusChange);
-    widget.controller.addListener(_handleTextChange);
-  }
-
-  @override
-  void dispose() {
-    _hideOverlay();
-    _focus
-      ..removeListener(_handleFocusChange)
-      ..dispose();
-    widget.controller.removeListener(_handleTextChange);
-    super.dispose();
-  }
-
-  void _handleFocusChange() {
-    if (_focus.hasFocus) {
-      _showOverlay();
-    } else {
-      // Defer hide so a tap on a suggestion is still registered.
-      Future<void>.delayed(const Duration(milliseconds: 120), _hideOverlay);
-    }
-  }
-
-  void _handleTextChange() {
-    widget.onChanged(widget.controller.text, widget.controller.text);
-    if (_focus.hasFocus) {
-      _refreshOverlay();
-    }
-  }
-
-  void _showOverlay() {
-    if (_overlay != null) return;
-    _overlay = OverlayEntry(builder: _buildOverlay);
-    Overlay.of(context, rootOverlay: true).insert(_overlay!);
-  }
-
-  void _refreshOverlay() => _overlay?.markNeedsBuild();
-
-  void _hideOverlay() {
-    _overlay?.remove();
-    _overlay = null;
-  }
-
-  void _selectOption({required String wireValue, required String label}) {
-    widget.controller
-      ..text = label
-      ..selection = TextSelection.collapsed(offset: label.length);
-    widget.onChanged(wireValue, label);
-    _focus.unfocus();
-    _hideOverlay();
-  }
-
-  List<({String value, String label})> _filteredOptions(AppLocalizations l10n) {
-    final query = widget.controller.text.trim().toLowerCase();
-    final options = agentTypeOptions(l10n);
-    if (query.isEmpty) return options;
-    return options
-        .where((opt) => opt.label.toLowerCase().contains(query))
-        .toList();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final l10n = AppLocalizations.of(context)!;
-
-    return CompositedTransformTarget(
-      link: _link,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.inputFill(brightness),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.inputBorder(brightness)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.fieldGap),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _focus,
-                style: TextStyle(
-                  color: AppColors.inputText(brightness),
-                  fontSize: 14,
-                ),
-                cursorColor: AppColors.inputText(brightness),
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  isCollapsed: true,
-                  hintText: l10n.agentTypePlaceholder,
-                  hintStyle: TextStyle(
-                    color: AppColors.inputHint(brightness),
-                    fontSize: 14,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.cardPadding,
-                  ),
-                ),
-                textInputAction: TextInputAction.next,
-              ),
-            ),
-            Icon(
-              Icons.expand_more,
-              size: 18,
-              color: AppColors.onSurfaceSubtle(brightness),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOverlay(BuildContext overlayContext) {
-    final brightness = Theme.of(context).brightness;
-    final l10n = AppLocalizations.of(context)!;
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null || !renderBox.attached) {
-      return const SizedBox.shrink();
-    }
-    final size = renderBox.size;
-    final filtered = _filteredOptions(l10n);
-    if (filtered.isEmpty) return const SizedBox.shrink();
-
-    return Positioned(
-      width: size.width,
-      child: CompositedTransformFollower(
-        link: _link,
-        showWhenUnlinked: false,
-        offset: Offset(0, size.height + 4),
-        child: Material(
-          elevation: 0,
-          color: Colors.transparent,
-          child: Container(
-            constraints: const BoxConstraints(maxHeight: 220),
-            decoration: BoxDecoration(
-              color: AppColors.modalBackground(brightness),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.cardBorder(brightness)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.dropdownShadow(brightness),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              shrinkWrap: true,
-              itemCount: filtered.length,
-              itemBuilder: (_, index) {
-                final option = filtered[index];
-                return InkWell(
-                  onTap: () => _selectOption(
-                    wireValue: option.value,
-                    label: option.label,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.cardPadding,
-                      vertical: AppSpacing.cardGap,
-                    ),
-                    child: Text(
-                      option.label,
-                      style: TextStyle(
-                        color: AppColors.onSurface(brightness),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ────────────────────────────────────────────────────────────────────────
-// Icon grid (presets + "more" tile)
-// ────────────────────────────────────────────────────────────────────────
-
-/// Two-row responsive grid of preset icon squares with a trailing "more"
-/// tile that opens the full icon browser.
-///
-/// When an icon from the browser is active it replaces the last preset
-/// slot so the "more" tile always stays at the end of the second row.
-class _IconGrid extends StatelessWidget {
-  const _IconGrid({
-    required this.selected,
-    required this.selectedColor,
-    required this.onSelected,
-    required this.onMoreTapped,
-  });
-
-  final String? selected;
-  final Color selectedColor;
-  final ValueChanged<String?> onSelected;
-  final VoidCallback onMoreTapped;
-
-  @override
-  Widget build(BuildContext context) {
-    final presets = agentIconOptions;
-    // file:// paths (custom images picked via the browser) are never
-    // injected into the preset grid — the icon grid just shows "none selected"
-    // while the custom image is stored internally.
-    final isCustomUrl =
-        selected != null &&
-        (selected!.startsWith('file://') ||
-            selected!.startsWith('https://') ||
-            selected!.startsWith('http://'));
-    final isFromBrowser =
-        !isCustomUrl && selected != null && !presets.contains(selected);
-    // When a browser-picked icon is active, inject it at the end of the
-    // preset list (replacing the last slot) so the grid still has
-    // exactly the same pool size and "more" stays last.
-    final effectivePresets = isFromBrowser
-        ? [...presets.sublist(0, presets.length - 1), selected!]
-        : presets;
-
-    return IconPickerGrid(
-      itemCount: effectivePresets.length,
-      itemBuilder: (i, _) {
-        final iconKey = effectivePresets[i];
-        return IconPresetTile(
-          icon: agentIconData(iconKey),
-          paletteColor: agentIconColor(iconKey),
-          isSelected: selected == iconKey,
-          selectedColor: selectedColor,
-          onTap: () => onSelected(selected == iconKey ? null : iconKey),
-        );
-      },
-      moreTile: IconMoreTile(onTap: onMoreTapped),
     );
   }
 }

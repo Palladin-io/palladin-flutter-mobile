@@ -9,7 +9,9 @@ class SceneDelegate: FlutterSceneDelegate {
     willConnectTo session: UISceneSession,
     options connectionOptions: UIScene.ConnectionOptions
   ) {
-    let sharing = connectionOptions.userActivities.filter(EntryShareActivityPrivacy.intercepts)
+    let sharing = connectionOptions.userActivities.filter {
+      EntryShareActivityPrivacy.intercepts($0) && !EntryShareNativeIngress.shared.isAgentPairing($0)
+    }
     if sharing.count == 1, let activity = sharing.first {
       if EntryShareNativeIngress.shared.consume(activity) {
         receivedSharingGeneration = EntryShareNativeIngress.shared.generation

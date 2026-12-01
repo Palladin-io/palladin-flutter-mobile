@@ -15,9 +15,16 @@ final class EntryShareNativeIngress {
     origin = "https://" + host
   }
 
+  func isAgentPairing(_ activity: NSUserActivity) -> Bool {
+    AgentPairingLinkPolicy.accepts(activity, origin: origin)
+  }
+
+  /// Browsing activities other than pairing links are consumed here, so a
+  /// share secret never reaches Flutter's generic link handling.
   @discardableResult
   func consume(_ activity: NSUserActivity) -> Bool {
-    guard EntryShareActivityPrivacy.intercepts(activity) else { return false }
+    guard !isAgentPairing(activity),
+          EntryShareActivityPrivacy.intercepts(activity) else { return false }
     let candidate = activity.activityType == NSUserActivityTypeBrowsingWeb
       ? activity.webpageURL?.absoluteString : nil
     EntryShareActivityPrivacy.scrub(activity)
