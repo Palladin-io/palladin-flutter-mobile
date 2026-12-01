@@ -1,7 +1,6 @@
 import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../bloc/agents_cubit.dart';
-import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../../core/di/injection.dart';
 import '../../../audit/domain/entities/audit_log_entry.dart';
 import '../../../audit/domain/repositories/audit_repository.dart';
@@ -20,7 +19,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/approve_action_button.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import 'agent_key_protection_row.dart';
+import 'agent_metadata_card.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../approval/presentation/widgets/grant_access_sheet.dart';
 import '../../../grants/presentation/widgets/context_grants_tab.dart';
@@ -207,7 +206,7 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                           : AppSpacing.section,
                     ),
                     children: [
-                      _DetailsCard(agent: widget.agent),
+                      _MetadataList(agent: widget.agent),
                       if (canManage) ...[
                         const SizedBox(height: AppSpacing.section),
                         _ActionZone(
@@ -286,58 +285,37 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
   }
 }
 
-class _DetailsCard extends StatelessWidget {
-  const _DetailsCard({required this.agent});
+/// Read-only metadata list — public key + connected / enrolled /
+/// deactivated dates. Renders only the rows that have data, in the same
+/// order as the web panel.
+class _MetadataList extends StatelessWidget {
+  const _MetadataList({required this.agent});
+
   final Agent agent;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.cardFill(brightness),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder(brightness)),
-      ),
-      child: _MetadataList(agent: agent, l10n: l10n),
-    );
-  }
-}
-
-/// Read-only metadata list — public key + connected / enrolled /
-/// deactivated dates. Renders only the rows that have data, in the same
-/// order as the web panel.
-class _MetadataList extends StatelessWidget {
-  const _MetadataList({required this.agent, required this.l10n});
-
-  final Agent agent;
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
     final rows = <Widget>[
-      _DetailRow(
+      AgentMetadataRow(
         label: l10n.agentTypeLabel,
         value: agentTypeLabel(l10n, agent.type) ?? l10n.agentsTypeUnknown,
       ),
       if (agent.keyProtection case final protection?)
-        _keyProtectionRow(agentKeyProtectionText(l10n, protection)),
+        AgentKeyProtectionRow(value: protection),
       if (agent.description?.isNotEmpty == true)
-        _DetailRow(
+        AgentMetadataRow(
           label: l10n.agentsEditDescription,
           value: agent.description!,
         ),
-      _DetailRow(label: l10n.agentsDetailId, value: agent.agentId, mono: true),
-      _DetailRow(
+      AgentMetadataRow(label: l10n.agentsDetailId, value: agent.agentId),
+      AgentMetadataRow(
         label: l10n.agentsDetailPublicKey,
         value: agent.publicKeyDisplay,
-        mono: true,
       ),
       if (agent.enrolledAt != null)
-        _DetailRow(
+        AgentMetadataRow(
           label: l10n.agentsDetailEnrolledAt,
           value: _withSignedBy(
             formatAgentDate(agent.enrolledAt!, locale),
@@ -345,7 +323,7 @@ class _MetadataList extends StatelessWidget {
           ),
         ),
       if (agent.deactivatedAt != null)
-        _DetailRow(
+        AgentMetadataRow(
           label: l10n.agentsDetailDeactivatedAt,
           value: _withSignedBy(
             formatAgentDate(agent.deactivatedAt!, locale),
@@ -353,35 +331,19 @@ class _MetadataList extends StatelessWidget {
           ),
         ),
       if (agent.lastIp != null)
-        _DetailRow(
-          label: l10n.agentsDetailLastIp,
-          value: agent.lastIp!,
-          mono: true,
-        ),
+        AgentMetadataRow(label: l10n.agentsDetailLastIp, value: agent.lastIp!),
       if (agent.lastHostname != null)
-        _DetailRow(
+        AgentMetadataRow(
           label: l10n.agentsDetailLastHostname,
           value: agent.lastHostname!,
         ),
-      _DetailRow(
+      AgentMetadataRow(
         label: l10n.agentsDetailCreatedAt,
         value: formatAgentDateTime(agent.createdAt, locale),
       ),
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0)
-            Divider(
-              height: 1,
-              color: AppColors.cardBorder(Theme.of(context).brightness),
-            ),
-          rows[i],
-        ],
-      ],
-    );
+    return AgentMetadataCard(rows: rows);
   }
 
   /// Appends `· {name}` after the formatted date when an attribution
@@ -490,44 +452,5 @@ class _PositiveZone extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// Red-bordered destructive-action card — section label, a heading + hint
-/// and the full-width deactivate CTA.
-// ─────────────────────────────────────────────────────────────────────────
-// Detail metadata
-// ─────────────────────────────────────────────────────────────────────────
-
-Widget _keyProtectionRow(({String label, String value, String hint}) text) =>
-    AgentKeyProtectionHint(
-      hint: text.hint,
-      child: _DetailRow(label: text.label, value: text.value),
-    );
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.label,
-    required this.value,
-    this.mono = false,
-  });
-
-  final String label;
-  final String value;
-
-  /// When true, renders [value] in a monospace font — used for the
-  /// public key suffix.
-  final bool mono;
-
-  @override
-  Widget build(BuildContext context) {
-    return EntryFieldRow(
-      icon: Icons.info_outline,
-      value: value,
-      isMasked: false,
-      revealed: true,
-      onToggleReveal: null,
-      onCopy: null,
-    ).labeled(label);
   }
 }

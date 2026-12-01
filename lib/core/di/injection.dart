@@ -58,6 +58,7 @@ import '../../features/onboarding/domain/repositories/onboarding_repository.dart
 import '../../features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import '../../features/api_keys/presentation/bloc/api_keys_cubit.dart';
 import '../../features/agents/data/datasources/agents_remote_data_source.dart';
+import '../../features/agents/data/repositories/agent_pairing_repository.dart';
 import '../../features/agents/data/repositories/agents_repository_impl.dart';
 import '../../features/agents/domain/repositories/agents_repository.dart';
 import '../../features/agents/presentation/bloc/agents_cubit.dart';
@@ -365,10 +366,12 @@ void configureDependencies(EnvConfig config) {
     ),
   );
 
-  // Custom-scheme deep links. Singleton — owns the link stream
-  // subscription for the whole session; the app-level listener routes
+  // Custom-scheme and verified https app links. Singleton — owns the link
+  // stream subscription for the whole session; the app-level listener routes
   // resolved links via GoRouter.
-  getIt.registerLazySingleton<DeepLinkService>(() => DeepLinkService());
+  getIt.registerLazySingleton<DeepLinkService>(
+    () => DeepLinkService(webOrigin: config.sharingWebOrigin),
+  );
 
   // Onboarding — data layer
   getIt.registerLazySingleton<OnboardingRemoteDatasource>(
@@ -871,6 +874,9 @@ void configureDependencies(EnvConfig config) {
   // Agents — data layer
   getIt.registerLazySingleton<AgentsRemoteDataSource>(
     () => AgentsRemoteDataSource(getIt<Dio>()),
+  );
+  getIt.registerLazySingleton<AgentPairingRepository>(
+    () => AgentPairingRepository(getIt<Dio>()),
   );
   getIt.registerLazySingleton<AgentsRepository>(
     () => AgentsRepositoryImpl(getIt<AgentsRemoteDataSource>()),

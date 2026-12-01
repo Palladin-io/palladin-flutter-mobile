@@ -47,6 +47,8 @@ import '../../config/env_config.dart';
 import '../di/injection.dart';
 import '../permissions.dart';
 import '../widgets/privacy_cover.dart';
+import '../../features/agents/data/repositories/agent_pairing_repository.dart';
+import '../deep_link/pending_link_route.dart';
 import 'shell_tab_page.dart';
 
 /// Centralized route paths and builders, so widgets navigate via
@@ -79,6 +81,17 @@ abstract final class AppRoutes {
       '$settingsPermissions/$roleId';
 
   static String settingsApiKey(String keyId) => '$settingsApiKeys/$keyId';
+
+  static const String agents = '/agents';
+  static const String agentPairingPrefix = '/agent-pairing/';
+
+  /// External browser-pairing approval link target.
+  static String agentPairing(String pairingId) =>
+      '$agentPairingPrefix$pairingId';
+
+  /// Agents list with the pairing approval sheet open.
+  static String agentsWithPairing(String pairingId) =>
+      Uri(path: agents, queryParameters: {'pairing': pairingId}).toString();
 
   /// Agent detail screen for [agentId] (e.g. `/agents/abc`).
   static String agentDetail(String agentId) => '/agents/$agentId';
@@ -158,6 +171,7 @@ GoRouter createRouter(
   GlobalKey<NavigatorState>? shellNavigatorKey,
   EntryShareIngress? sharingIngress,
   EntryShareAccountContinuation? sharingAccount,
+  PendingLinkRoute? pendingLink,
 }) {
   Widget accountFrame(Widget child) => sharingAccount == null
       ? child
@@ -180,6 +194,15 @@ GoRouter createRouter(
         return state.uri.hasQuery || state.uri.hasFragment
             ? AppRoutes.entryShare
             : null;
+      }
+      // An approval link opened before the session is ready resumes after
+      // the normal login/unlock redirects below.
+      if (location.startsWith(AppRoutes.agentPairingPrefix) &&
+          !(authState is AuthAuthenticated &&
+              authState.isOnboarded &&
+              authState.emailVerified &&
+              !authState.isVaultLocked)) {
+        pendingLink?.remember(location);
       }
       final isOnLoginPage = location == '/login';
       final isOnRegisterPage = location == '/register';
@@ -250,7 +273,7 @@ GoRouter createRouter(
         if (sharingAccount?.active == true) {
           return sharingAccount!.ready ? AppRoutes.entryShare : null;
         }
-        return '/';
+        return pendingLink?.take() ?? '/';
       }
       return null;
     },
@@ -307,6 +330,20 @@ GoRouter createRouter(
       ),
       GoRoute(path: '/recovery', builder: (_, _) => const RecoveryPage()),
       GoRoute(
+        path: '${AppRoutes.agentPairingPrefix}:pairingId',
+        redirect: (_, state) {
+          final auth = authBloc.state;
+          if (auth is! AuthAuthenticated ||
+              !Permissions.canPairAgent(auth.permissions)) {
+            return '/';
+          }
+          final pairingId = state.pathParameters['pairingId']!;
+          return AgentPairingRepository.isPairingId(pairingId)
+              ? AppRoutes.agentsWithPairing(pairingId.toLowerCase())
+              : AppRoutes.agents;
+        },
+      ),
+      GoRoute(
         // Master-password change — a focused full-screen flow
         // pushed from Settings; sits outside the shell so it has no bottom
         // nav. Guarded by the unlock redirect above (needs a session).
@@ -361,9 +398,12 @@ GoRouter createRouter(
           // bottom nav) mounted across navigation, matching
           // `/vaults/:vaultId`.
           GoRoute(
-            path: '/agents',
-            pageBuilder: (context, state) =>
-                _shellTabPage(context, state, const AgentsPage()),
+            path: AppRoutes.agents,
+            pageBuilder: (context, state) => _shellTabPage(
+              context,
+              state,
+              AgentsPage(pairingId: state.uri.queryParameters['pairing']),
+            ),
             routes: [
               GoRoute(
                 path: ':agentId',

@@ -1,0 +1,208 @@
+import 'dart:math';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/widgets/info_zone.dart';
+import 'package:mobile_palladin/features/agents/data/repositories/agent_pairing_repository.dart';
+import 'package:mobile_palladin/features/agents/domain/agent_pairing_metadata.dart';
+import 'package:mobile_palladin/features/agents/presentation/bloc/agent_pairing_cubit.dart';
+import 'package:mobile_palladin/features/agents/presentation/widgets/add_agent_sheet.dart';
+import 'package:mobile_palladin/features/agents/presentation/widgets/agent_pairing_sheet.dart';
+import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
+
+const _id = '0f1e2d3c-4b5a-4968-8778-a6b5c4d3e2f1';
+
+Widget _app(Widget home) => MaterialApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(body: home),
+);
+
+void _phone(WidgetTester tester) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.reset);
+}
+
+void main() {
+  testWidgets('Add Agent copies the pairing message for the chosen name', (
+    tester,
+  ) async {
+    _phone(tester);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        const AddAgentSheet(
+          apiBaseUrl: 'https://api.stage.palladin.io',
+          canCreateApiKey: false,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField).first, 'Build assistant');
+    await tester.pump();
+    expect(find.text('CLI profile: build-assistant'), findsOneWidget);
+    expect(find.byType(InfoZone), findsOneWidget);
+
+    await tester.tap(find.text('Copy message'));
+    await tester.pump();
+
+    expect(
+      copied,
+      contains(
+        'palladin pair-agent --id build-assistant '
+        '--host https://api.stage.palladin.io --setup-descriptor '
+        '${AgentPairingMetadata.setupDescriptor('Build assistant')}',
+      ),
+    );
+    expect(find.text('Agent message copied'), findsOneWidget);
+  });
+
+  group('pairing approval', () {
+    late List<RequestOptions> requests;
+
+    AgentPairingCubit cubit() {
+      requests = [];
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              requests.add(options);
+              final action = options.path.split('/$_id/').last;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: switch (action) {
+                    'claim' => {
+                      'pairingId': _id,
+                      'hostname': 'sandbox-runner',
+                      'ip': null,
+                      'displayName': 'Build bot',
+                      'type': null,
+                      'publicKeyHint': 'MCowBQYD…Ed3k=',
+                      'expiresAt': DateTime.now()
+                          .add(const Duration(minutes: 10))
+                          .toUtc()
+                          .toIso8601String(),
+                      'canCreateApiKey': true,
+                      'apiKeys': [
+                        {
+                          'apiKeyId': 'key-1',
+                          'name': 'CI',
+                          'keyHint': 'pl_••••ab12',
+                        },
+                      ],
+                      'keyProtection': 'convenience',
+                    },
+                    'approve-with-new-key' => {'agentId': 'agent-9'},
+                    _ => null,
+                  },
+                ),
+              );
+            },
+          ),
+        );
+      return AgentPairingCubit(
+        repository: AgentPairingRepository(dio),
+        pairingId: _id,
+        canReadApiKeys: true,
+        languageCode: 'en',
+        random: Random(1),
+      );
+    }
+
+    testWidgets('approves with a new key and returns the Agent id', (
+      tester,
+    ) async {
+      _phone(tester);
+      String? result;
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => result = await AgentPairingSheet.show(
+                context,
+                createCubit: cubit,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('sandbox-runner'), findsOneWidget);
+      expect(find.text('MCowBQYD…Ed3k='), findsOneWidget);
+      expect(find.text('Not declared'), findsOneWidget);
+      expect(find.text('CI · pl_••••ab12'), findsOneWidget);
+      expect(find.byType(InfoZone), findsOneWidget);
+
+      await tester.ensureVisible(find.text('CI · pl_••••ab12'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('CI · pl_••••ab12'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create a new API key').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, '').last,
+        'Bot key',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.text('Approve and activate'));
+      await tester.tap(find.text('Approve and activate'));
+      await tester.pumpAndSettle();
+
+      expect(
+        requests.map((r) => r.path.split('/$_id/').last),
+        ['claim', 'display-name/reserve', 'approve-with-new-key'],
+      );
+      expect(requests.last.data['newApiKeyName'], 'Bot key');
+      expect(result, 'agent-9');
+    });
+
+    testWidgets('reject ends the request', (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  AgentPairingSheet.show(context, createCubit: cubit),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Reject'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('This pairing request has already been rejected.'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+}

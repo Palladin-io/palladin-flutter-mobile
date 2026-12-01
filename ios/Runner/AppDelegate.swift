@@ -52,7 +52,7 @@ import Security
     }
     if let activities = options[.userActivityDictionary] as? [AnyHashable: Any] {
       let sensitive = activities.values.compactMap { $0 as? NSUserActivity }
-        .filter(EntryShareActivityPrivacy.intercepts)
+        .filter { EntryShareActivityPrivacy.intercepts($0) && !EntryShareNativeIngress.shared.isAgentPairing($0) }
       if !sensitive.isEmpty {
         // Launch dictionaries are not a verified Universal Link continuation.
         sensitive.forEach(EntryShareActivityPrivacy.scrub)

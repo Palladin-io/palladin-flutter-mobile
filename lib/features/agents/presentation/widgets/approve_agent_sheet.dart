@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
-import '../../../../core/widgets/icon_color_browser_sheet.dart';
-import '../../../../core/widgets/icon_picker_grid.dart'
-    show IconPickerGrid, IconMoreTile, IconPresetTile;
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../domain/entities/agent_key_protection.dart';
 import 'agent_format.dart';
+import 'agent_icon_picker.dart';
 import 'agent_key_protection_row.dart';
 
 /// Values an admin sets when approving a pending agent.
@@ -167,16 +164,13 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
             },
           ),
           const SizedBox(height: AppSpacing.lg),
-          _FieldLabel(label: l10n.agentIconLabel),
-          const SizedBox(height: AppSpacing.sm),
-          _IconGrid(
+          AgentIconPicker(
             selected: _selectedIcon,
             selectedColor: _selectedColor,
-            onSelected: (value) => setState(() {
-              _selectedIcon = value;
-              if (value != null) _selectedColor = agentIconColor(value);
+            onChanged: (iconKey, color) => setState(() {
+              _selectedIcon = iconKey;
+              _selectedColor = color;
             }),
-            onMoreTapped: _openIconBrowser,
           ),
           if (widget.keyProtection case final protection?) ...[
             const SizedBox(height: AppSpacing.xl),
@@ -192,42 +186,6 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
         confirmColor: AppColors.positiveAccent,
       ),
     );
-  }
-
-  Future<void> _openIconBrowser() async {
-    final l10n = AppLocalizations.of(context)!;
-    final result = await IconColorBrowserSheet.show(
-      context,
-      icons: agentIconAll
-          .map(
-            (name) => (
-              name: name,
-              icon: agentIconData(name),
-              paletteColor: agentIconColor(name),
-            ),
-          )
-          .toList(),
-      colorOptions: agentColorOptions,
-      initialIconKey: _selectedIcon,
-      initialColor: _selectedColor,
-      title: l10n.agentIconBrowserTitle,
-      confirmLabel: l10n.agentIconChoose,
-      onPickCustom: () async {
-        final file = await ImagePicker().pickImage(
-          source: ImageSource.gallery,
-          maxWidth: 512,
-          maxHeight: 512,
-          imageQuality: 85,
-        );
-        if (file == null) return null;
-        return 'file://${file.path}';
-      },
-    );
-    if (!mounted || result == null) return;
-    setState(() {
-      _selectedIcon = result.iconKey;
-      _selectedColor = result.color;
-    });
   }
 }
 
@@ -478,65 +436,6 @@ class _AgentTypeAutocompleteState extends State<_AgentTypeAutocomplete> {
           ),
         ),
       ),
-    );
-  }
-}
-
-// ────────────────────────────────────────────────────────────────────────
-// Icon grid (presets + "more" tile)
-// ────────────────────────────────────────────────────────────────────────
-
-/// Two-row responsive grid of preset icon squares with a trailing "more"
-/// tile that opens the full icon browser.
-///
-/// When an icon from the browser is active it replaces the last preset
-/// slot so the "more" tile always stays at the end of the second row.
-class _IconGrid extends StatelessWidget {
-  const _IconGrid({
-    required this.selected,
-    required this.selectedColor,
-    required this.onSelected,
-    required this.onMoreTapped,
-  });
-
-  final String? selected;
-  final Color selectedColor;
-  final ValueChanged<String?> onSelected;
-  final VoidCallback onMoreTapped;
-
-  @override
-  Widget build(BuildContext context) {
-    final presets = agentIconOptions;
-    // file:// paths (custom images picked via the browser) are never
-    // injected into the preset grid — the icon grid just shows "none selected"
-    // while the custom image is stored internally.
-    final isCustomUrl =
-        selected != null &&
-        (selected!.startsWith('file://') ||
-            selected!.startsWith('https://') ||
-            selected!.startsWith('http://'));
-    final isFromBrowser =
-        !isCustomUrl && selected != null && !presets.contains(selected);
-    // When a browser-picked icon is active, inject it at the end of the
-    // preset list (replacing the last slot) so the grid still has
-    // exactly the same pool size and "more" stays last.
-    final effectivePresets = isFromBrowser
-        ? [...presets.sublist(0, presets.length - 1), selected!]
-        : presets;
-
-    return IconPickerGrid(
-      itemCount: effectivePresets.length,
-      itemBuilder: (i, _) {
-        final iconKey = effectivePresets[i];
-        return IconPresetTile(
-          icon: agentIconData(iconKey),
-          paletteColor: agentIconColor(iconKey),
-          isSelected: selected == iconKey,
-          selectedColor: selectedColor,
-          onTap: () => onSelected(selected == iconKey ? null : iconKey),
-        );
-      },
-      moreTile: IconMoreTile(onTap: onMoreTapped),
     );
   }
 }

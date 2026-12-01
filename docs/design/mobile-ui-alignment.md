@@ -68,6 +68,12 @@ superseded decisions; never implement an old variant from that history.
 
 ## Preview setup and historical implementation notes
 
+Agent pairing preview (fictional, offline fixtures): the Agents tab FAB opens
+Add Agent. `?pairing=hardened`, `convenience`, `new-key`, `expired` or
+`unavailable` opens the approval sheet through the production
+`/agent-pairing/<id>` route; approving activates a fixture Agent and opens its
+details, and reopening the same link then shows it as unavailable. Combine with
+`screen=unlock` to check that the link resumes after unlock.
 
 The approved design shipped in PR #169, squash commit `6cd5fbd0`.
 The preview uses the same production components while preserving current AutoFill

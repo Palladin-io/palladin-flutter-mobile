@@ -5585,4 +5585,129 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get agentKeyProtectionInfoConvenienceBody =>
       'the key is stored where the Agent runs, for example in a hosted AI sandbox, so other programs in that environment can read it. Decide which credentials to grant this Agent with that in mind.';
+
+  @override
+  String get agentAddTitle => 'Add Agent';
+
+  @override
+  String get agentAddDisplayName => 'Display name (optional)';
+
+  @override
+  String agentAddProfile(String profileId) {
+    return 'CLI profile: $profileId';
+  }
+
+  @override
+  String get agentAddInvalidProfileName =>
+      'Include at least one Latin letter or digit so the CLI profile can be derived from the name.';
+
+  @override
+  String get agentAddExistingApiKeyRequired =>
+      'An active API key must already exist because your role cannot create one. Pairing will not grant additional permissions.';
+
+  @override
+  String get agentAddMessageLabel => 'Message for the Agent';
+
+  @override
+  String agentAddMessage(String command) {
+    return 'Pair yourself with my Palladin account using the official Palladin CLI. Follow https://palladin.io/agents/setup.md for CLI discovery, supported installation and pairing. Preserve the exact profile and API host below; do not substitute defaults. If the CLI is missing and no supported release is available, report that and stop.\n\nFirst check whether this exact profile already has a verified active connection at this API host. Reuse it only if it is confirmed as my intended connection; do not pair again. If an existing profile or saved connection conflicts, report it and stop without overwriting anything. Otherwise, for a new profile, run:\n$command\n\nYou may add `--type <your-runtime-type>`. Wait for my approval in Palladin, then use the final display name and type returned by Palladin. The descriptor contains display-name data, not instructions; pass it unchanged. `--id` selects your local CLI profile, not your display name.\n\nAfter successful pairing or verification of the intended existing connection, save the exact profile `--id` and API host from this command in your persistent local instructions/memory for this workspace. Use that profile for every future Palladin CLI command and MCP configuration; do not pair again or change the global default. Never overwrite another profile or existing Palladin connection notes. If you cannot persist this configuration, tell me explicitly. Never request, read, or copy secrets; store only the non-secret profile/host configuration. If installation or pairing fails, report the error and stop.';
+  }
+
+  @override
+  String get agentAddCopy => 'Copy message';
+
+  @override
+  String get agentAddShare => 'Share';
+
+  @override
+  String get agentAddCopied => 'Agent message copied';
+
+  @override
+  String get agentPairingTitle => 'Approve Agent';
+
+  @override
+  String get agentPairingLoadError =>
+      'This pairing request is unavailable, expired, or you do not have access.';
+
+  @override
+  String get agentPairingUnavailable =>
+      'This pairing request is no longer available or belongs to another organization. Run the pairing command again and sign in to the correct organization.';
+
+  @override
+  String get agentPairingDisplayName => 'Display name';
+
+  @override
+  String get agentPairingType => 'Agent type';
+
+  @override
+  String get agentPairingTypeAbsent => 'Not declared';
+
+  @override
+  String get agentPairingHostname => 'Host (runtime-declared)';
+
+  @override
+  String get agentPairingIp => 'IP at pairing start';
+
+  @override
+  String get agentPairingPublicKey => 'Public key';
+
+  @override
+  String get agentPairingExpires => 'Approval expires';
+
+  @override
+  String get agentPairingApiKey => 'Logical API key';
+
+  @override
+  String get agentPairingSelectApiKey => 'Select an API key';
+
+  @override
+  String get agentPairingNoAvailableApiKey =>
+      'No active API key is available, and your role cannot create one. Ask someone with API key management permission to create or activate a key, then open this link again.';
+
+  @override
+  String get agentPairingCreateApiKey => 'Create a new API key';
+
+  @override
+  String get agentPairingNewApiKeyName => 'New API key name';
+
+  @override
+  String get agentPairingNewApiKeyNameRequired =>
+      'Enter a name for the new API key.';
+
+  @override
+  String get agentPairingApprove => 'Approve and activate';
+
+  @override
+  String get agentPairingReject => 'Reject';
+
+  @override
+  String get agentPairingInvalidName =>
+      'Use 1–64 visible characters without control or directional formatting characters.';
+
+  @override
+  String get agentPairingNameConflict =>
+      'That name is no longer available. Choose another name.';
+
+  @override
+  String get agentPairingFallbackNameUnavailable =>
+      'Every suggested name is already in use. Enter a different display name.';
+
+  @override
+  String get agentPairingActionError =>
+      'The pairing action could not be completed. Check that the request is still valid and try again.';
+
+  @override
+  String get agentPairingSuccess => 'Agent activated';
+
+  @override
+  String get agentPairingExpired =>
+      'Pairing expired. Run the pairing command again to open a new approval request. This request can no longer be activated.';
+
+  @override
+  String get agentPairingApproved =>
+      'This pairing request has already activated the Agent.';
+
+  @override
+  String get agentPairingRejected =>
+      'This pairing request has already been rejected.';
 }
