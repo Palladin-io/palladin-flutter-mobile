@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/network/auth_interceptor.dart';
+
 import '../models/agent_discovery_provisioning.dart';
 
 abstract interface class AgentDiscoveryRemote {
@@ -55,4 +57,24 @@ final class AgentDiscoveryRemoteDatasource implements AgentDiscoveryRemote {
     } while (afterId != null);
     return List.unmodifiable(result);
   }
+
+  /// Uploads one client-created Discovery envelope and its signed manifest.
+  Future<void> provision(
+    String vaultId,
+    String agentId, {
+    required Object envelope,
+    required Object manifest,
+    required bool Function() isSessionCurrent,
+  }) => _dio.put<void>(
+    '/api/vaults/$vaultId/discovery/agents/$agentId',
+    data: {
+      'vaultId': vaultId,
+      'agentId': agentId,
+      'envelope': envelope,
+      'manifest': manifest,
+    },
+    options: Options(
+      extra: {AuthInterceptor.sessionGuardKey: isSessionCurrent},
+    ),
+  );
 }
