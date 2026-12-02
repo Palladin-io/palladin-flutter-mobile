@@ -55,52 +55,55 @@ class NotificationCenterRemoteDatasource {
 
   Future<void> markAllRead() => _dio.put<void>('/api/notifications/read-all');
 
-  Future<List<NotificationPreferenceModel>> preferences() async {
+  Future<NotificationPreferenceSettingsModel> preferences() async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/notifications/preferences',
     );
-    final data = response.data ?? const <String, dynamic>{};
-    final rawItems = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return rawItems
-        .map(
-          (item) => NotificationPreferenceModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList(growable: false);
+    return NotificationPreferenceSettingsModel.fromJson(
+      response.data ?? const <String, dynamic>{},
+    );
   }
 
   /// Upserts the full channel triple for one type and returns the effective
   /// state. Callers send all three booleans (the backend stores non-nullable
   /// flags, so a partial payload would zero the omitted channels). The backend
   /// still ignores inbox/realtime changes on mandatory types.
-  Future<List<NotificationPreferenceModel>> updatePreferences({
+  Future<NotificationPreferenceSettingsModel> updatePreferences({
     required String type,
     bool? inboxEnabled,
     bool? signalREnabled,
     bool? pushEnabled,
-  }) async {
+  }) {
+    return _putPreferences(<String, dynamic>{
+      'items': [
+        <String, dynamic>{
+          'type': type,
+          'inboxEnabled': ?inboxEnabled,
+          'signalREnabled': ?signalREnabled,
+          'pushEnabled': ?pushEnabled,
+        },
+      ],
+    });
+  }
+
+  Future<NotificationPreferenceSettingsModel> updateShowAgentNameInPush(
+    bool value,
+  ) {
+    return _putPreferences(<String, dynamic>{
+      'items': const <dynamic>[],
+      'showAgentNameInPush': value,
+    });
+  }
+
+  Future<NotificationPreferenceSettingsModel> _putPreferences(
+    Map<String, dynamic> body,
+  ) async {
     final response = await _dio.put<Map<String, dynamic>>(
       '/api/notifications/preferences',
-      data: <String, dynamic>{
-        'items': [
-          <String, dynamic>{
-            'type': type,
-            'inboxEnabled': ?inboxEnabled,
-            'signalREnabled': ?signalREnabled,
-            'pushEnabled': ?pushEnabled,
-          },
-        ],
-      },
+      data: body,
     );
-    final data = response.data ?? const <String, dynamic>{};
-    final rawItems = data['items'] as List<dynamic>? ?? const <dynamic>[];
-    return rawItems
-        .map(
-          (item) => NotificationPreferenceModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList(growable: false);
+    return NotificationPreferenceSettingsModel.fromJson(
+      response.data ?? const <String, dynamic>{},
+    );
   }
 }

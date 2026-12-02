@@ -12,6 +12,8 @@ class NotificationPreferencesState {
     this.status = NotificationPreferencesStatus.initial,
     this.items = const [],
     this.savingKeys = const {},
+    this.showAgentNameInPush = true,
+    this.savingShowAgentNameInPush = false,
     this.error,
   });
 
@@ -21,12 +23,16 @@ class NotificationPreferencesState {
   /// `${type}:${channel.name}` keys currently being persisted — used to show a
   /// per-row spinner / disable a toggle mid-flight.
   final Set<String> savingKeys;
+  final bool showAgentNameInPush;
+  final bool savingShowAgentNameInPush;
   final NotificationCenterErrorKind? error;
 
   NotificationPreferencesState copyWith({
     NotificationPreferencesStatus? status,
     List<NotificationPreference>? items,
     Set<String>? savingKeys,
+    bool? showAgentNameInPush,
+    bool? savingShowAgentNameInPush,
     NotificationCenterErrorKind? error,
     bool clearError = false,
   }) {
@@ -34,6 +40,9 @@ class NotificationPreferencesState {
       status: status ?? this.status,
       items: items ?? this.items,
       savingKeys: savingKeys ?? this.savingKeys,
+      showAgentNameInPush: showAgentNameInPush ?? this.showAgentNameInPush,
+      savingShowAgentNameInPush:
+          savingShowAgentNameInPush ?? this.savingShowAgentNameInPush,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -57,11 +66,12 @@ class NotificationPreferencesCubit extends Cubit<NotificationPreferencesState> {
       ),
     );
     try {
-      final items = await repository.preferences();
+      final settings = await repository.preferences();
       emit(
         state.copyWith(
           status: NotificationPreferencesStatus.loaded,
-          items: items,
+          items: settings.items,
+          showAgentNameInPush: settings.showAgentNameInPush,
         ),
       );
     } on NotificationCenterException catch (error) {
@@ -127,13 +137,52 @@ class NotificationPreferencesCubit extends Cubit<NotificationPreferencesState> {
       );
       emit(
         state.copyWith(
-          items: _merge(state.items, effective),
+          items: _merge(state.items, effective.items),
           savingKeys: {...state.savingKeys}..remove(key),
         ),
       );
     } catch (_) {
       AppLogger.w('Notifications', 'Preference update failed');
-      emit(previous.copyWith(error: NotificationCenterErrorKind.unknown));
+      emit(
+        previous.copyWith(
+          showAgentNameInPush: state.showAgentNameInPush,
+          savingShowAgentNameInPush: state.savingShowAgentNameInPush,
+          error: NotificationCenterErrorKind.unknown,
+        ),
+      );
+    }
+  }
+
+  /// Optimistically flips the account-level agent-name push flag. Only the
+  /// flag is reconciled or rolled back, so a concurrent per-type toggle keeps
+  /// its own state.
+  Future<void> setShowAgentNameInPush(bool value) async {
+    if (state.savingShowAgentNameInPush) return;
+    final previous = state.showAgentNameInPush;
+    emit(
+      state.copyWith(
+        showAgentNameInPush: value,
+        savingShowAgentNameInPush: true,
+        clearError: true,
+      ),
+    );
+    try {
+      final effective = await repository.updateShowAgentNameInPush(value);
+      emit(
+        state.copyWith(
+          showAgentNameInPush: effective.showAgentNameInPush,
+          savingShowAgentNameInPush: false,
+        ),
+      );
+    } catch (_) {
+      AppLogger.w('Notifications', 'Agent name push preference update failed');
+      emit(
+        state.copyWith(
+          showAgentNameInPush: previous,
+          savingShowAgentNameInPush: false,
+          error: NotificationCenterErrorKind.unknown,
+        ),
+      );
     }
   }
 

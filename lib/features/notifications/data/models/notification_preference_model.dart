@@ -39,3 +39,37 @@ class NotificationPreferenceModel {
     mandatory: mandatory,
   );
 }
+
+/// JSON ⇄ entity mapper for the preferences response:
+/// `{ items, showAgentNameInPush }`.
+class NotificationPreferenceSettingsModel {
+  const NotificationPreferenceSettingsModel({
+    required this.items,
+    required this.showAgentNameInPush,
+  });
+
+  final List<NotificationPreferenceModel> items;
+  final bool showAgentNameInPush;
+
+  factory NotificationPreferenceSettingsModel.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    final rawItems = json['items'] as List<dynamic>? ?? const <dynamic>[];
+    return NotificationPreferenceSettingsModel(
+      items: rawItems
+          .map(
+            (item) => NotificationPreferenceModel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(growable: false),
+      // Servers predating the account-level flag keep the agent name visible.
+      showAgentNameInPush: json['showAgentNameInPush'] as bool? ?? true,
+    );
+  }
+
+  NotificationPreferenceSettings toEntity() => NotificationPreferenceSettings(
+    items: items.map((item) => item.toEntity()).toList(growable: false),
+    showAgentNameInPush: showAgentNameInPush,
+  );
+}

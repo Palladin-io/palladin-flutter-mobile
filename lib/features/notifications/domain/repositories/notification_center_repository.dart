@@ -10,12 +10,14 @@ abstract interface class NotificationCenterRepository {
 
   Future<void> markAllRead();
 
-  Future<List<NotificationPreference>> preferences();
+  Future<NotificationPreferenceSettings> preferences();
 
-  Future<List<NotificationPreference>> updatePreference({
+  Future<NotificationPreferenceSettings> updatePreference({
     required String type,
     bool? inboxEnabled,
     bool? signalREnabled,
     bool? pushEnabled,
   });
+
+  Future<NotificationPreferenceSettings> updateShowAgentNameInPush(bool value);
 }

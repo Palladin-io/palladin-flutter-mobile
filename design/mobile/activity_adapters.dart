@@ -145,6 +145,7 @@ class ActivityPreviewStore
   final notifications = <InboxNotification>[];
   final logs = <AuditLogEntry>[];
   final preferenceRows = <NotificationPreference>[];
+  bool showAgentNameInPush = true;
 
   ActivityPreviewStore() {
     for (var i = 0; i < 2; i++) {
@@ -1023,10 +1024,21 @@ class ActivityPreviewStore
   }
 
   @override
-  Future<List<NotificationPreference>> preferences() async =>
-      List.of(preferenceRows);
+  Future<NotificationPreferenceSettings> preferences() async =>
+      NotificationPreferenceSettings(
+        items: List.of(preferenceRows),
+        showAgentNameInPush: showAgentNameInPush,
+      );
   @override
-  Future<List<NotificationPreference>> updatePreference({
+  Future<NotificationPreferenceSettings> updateShowAgentNameInPush(
+    bool value,
+  ) async {
+    showAgentNameInPush = value;
+    return preferences();
+  }
+
+  @override
+  Future<NotificationPreferenceSettings> updatePreference({
     required String type,
     bool? inboxEnabled,
     bool? signalREnabled,

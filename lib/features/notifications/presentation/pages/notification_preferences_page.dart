@@ -123,6 +123,22 @@ class _Content extends StatelessWidget {
         const SizedBox(height: AppSpacing.cardGap),
         for (final pref in state.items)
           _PreferenceRow(pref: pref, savingKeys: state.savingKeys),
+        const SizedBox(height: AppSpacing.section - AppSpacing.cardGap),
+        _PreferenceCard(
+          label: Text(
+            l10n.notifPrefsShowAgentNameInPush,
+            style: _rowLabelStyle(brightness),
+          ),
+          toggles: [
+            _ToggleCell(
+              value: state.showAgentNameInPush,
+              saving: state.savingShowAgentNameInPush,
+              onChanged: context
+                  .read<NotificationPreferencesCubit>()
+                  .setShowAgentNameInPush,
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -194,69 +210,49 @@ class _PreferenceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.cardPadding,
-        AppSpacing.innerGap,
-        AppSpacing.chipGap,
-        AppSpacing.innerGap,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.cardFill(brightness),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder(brightness)),
-      ),
-      child: Row(
+    return _PreferenceCard(
+      label: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _typeLabel(context, pref.type),
-                  style: TextStyle(
-                    color: AppColors.onSurface(brightness),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (pref.mandatory) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    AppLocalizations.of(context)!.notifPrefsMandatory,
-                    style: TextStyle(
-                      color: AppColors.onSurfaceSubtle(brightness),
-                      fontSize: 10,
-                    ),
-                  ),
-                ],
-              ],
+          Text(
+            _typeLabel(context, pref.type),
+            style: _rowLabelStyle(brightness),
+          ),
+          if (pref.mandatory) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              AppLocalizations.of(context)!.notifPrefsMandatory,
+              style: TextStyle(
+                color: AppColors.onSurfaceSubtle(brightness),
+                fontSize: 10,
+              ),
             ),
-          ),
-          _ChannelToggle(
-            pref: pref,
-            channel: NotificationChannel.inbox,
-            value: pref.inboxEnabled,
-            locked: pref.mandatory,
-            savingKeys: savingKeys,
-          ),
-          _ChannelToggle(
-            pref: pref,
-            channel: NotificationChannel.realtime,
-            value: pref.signalREnabled,
-            locked: pref.mandatory,
-            savingKeys: savingKeys,
-          ),
-          _ChannelToggle(
-            pref: pref,
-            channel: NotificationChannel.push,
-            value: pref.pushEnabled,
-            locked: false,
-            savingKeys: savingKeys,
-          ),
+          ],
         ],
       ),
+      toggles: [
+        _ChannelToggle(
+          pref: pref,
+          channel: NotificationChannel.inbox,
+          value: pref.inboxEnabled,
+          locked: pref.mandatory,
+          savingKeys: savingKeys,
+        ),
+        _ChannelToggle(
+          pref: pref,
+          channel: NotificationChannel.realtime,
+          value: pref.signalREnabled,
+          locked: pref.mandatory,
+          savingKeys: savingKeys,
+        ),
+        _ChannelToggle(
+          pref: pref,
+          channel: NotificationChannel.push,
+          value: pref.pushEnabled,
+          locked: false,
+          savingKeys: savingKeys,
+        ),
+      ],
     );
   }
 
@@ -293,7 +289,73 @@ class _ChannelToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final saving = savingKeys.contains('${pref.type}:${channel.name}');
+    return _ToggleCell(
+      value: value,
+      saving: savingKeys.contains('${pref.type}:${channel.name}'),
+      onChanged: locked
+          ? null
+          : (next) => context.read<NotificationPreferencesCubit>().toggle(
+              type: pref.type,
+              channel: channel,
+              value: next,
+            ),
+    );
+  }
+}
+
+TextStyle _rowLabelStyle(Brightness brightness) => TextStyle(
+  color: AppColors.onSurface(brightness),
+  fontSize: 13,
+  fontWeight: FontWeight.w600,
+);
+
+/// Preference card: label on the left, toggles in fixed channel columns on
+/// the right, aligned under [_ChannelLegend].
+class _PreferenceCard extends StatelessWidget {
+  const _PreferenceCard({required this.label, required this.toggles});
+
+  final Widget label;
+  final List<Widget> toggles;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.cardPadding,
+        AppSpacing.innerGap,
+        AppSpacing.chipGap,
+        AppSpacing.innerGap,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.cardFill(brightness),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.cardBorder(brightness)),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: label),
+          ...toggles,
+        ],
+      ),
+    );
+  }
+}
+
+class _ToggleCell extends StatelessWidget {
+  const _ToggleCell({
+    required this.value,
+    required this.saving,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final bool saving;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
     return SizedBox(
       width: _channelColumnWidth,
       child: Center(
@@ -306,17 +368,7 @@ class _ChannelToggle extends StatelessWidget {
                   color: AppColors.brandRed,
                 ),
               )
-            : AppToggle(
-                value: value,
-                onChanged: locked
-                    ? null
-                    : (next) =>
-                          context.read<NotificationPreferencesCubit>().toggle(
-                            type: pref.type,
-                            channel: channel,
-                            value: next,
-                          ),
-              ),
+            : AppToggle(value: value, onChanged: onChanged),
       ),
     );
   }
