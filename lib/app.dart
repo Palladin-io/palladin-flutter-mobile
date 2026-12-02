@@ -371,8 +371,10 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         // user's own screenshots.
         WidgetsBinding.instance.scheduleWarmUpFrame();
         _vaultRotation.pause();
-        _agentDiscovery.cancel();
+        _agentDiscovery.suspend();
         _searchSession.lock();
+      } else {
+        _agentDiscovery.resume();
       }
     }
 
@@ -667,6 +669,10 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                   privateKey: authenticated.privateKey!,
                 ),
               );
+              if (WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed) {
+                _agentDiscovery.resume();
+              }
               unawaited(_agentDiscovery.reconcile(authenticated.privateKey!));
               unawaited(_agentTestsAutoSeed.run());
             },
@@ -688,7 +694,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               _searchSession.lock();
               getIt<NotificationCenterCubit>().lock();
               _vaultRotation.pause();
-              _agentDiscovery.cancel();
+              _agentDiscovery.suspend();
               _exportService.cancel();
               _presentationAssets.lock();
               PaintingBinding.instance.imageCache

@@ -35,12 +35,16 @@ final class AgentDiscoveryReconciler {
 
   Future<bool>? _active;
   int _generation = 0;
+  bool _suspended = false;
 
   /// Runs one complete pass after any in-flight pass, so an Agent activated
   /// during an older snapshot is not missed. Returns whether every pending
   /// Agent in every Vault was provisioned; failures are logged without values
   /// and retried by the next pass.
   Future<bool> reconcile(Uint8List memberPrivateKey) async {
+    // Checked with the generation in one step: nothing starts in background or
+    // after a lock; the resume/unlock repair runs the pass instead.
+    if (_suspended) return false;
     // Captured before waiting: a lock while queued must abandon this call.
     final generation = _generation;
     final key = Uint8List.fromList(memberPrivateKey);
@@ -61,8 +65,15 @@ final class AgentDiscoveryReconciler {
     }
   }
 
-  /// Stops the running pass at its next step (vault lock or logout).
-  void cancel() => _generation++;
+  /// Stops the running pass at its next step and refuses new passes until
+  /// [resume] (backgrounding, vault lock or logout).
+  void suspend() {
+    _suspended = true;
+    _generation++;
+  }
+
+  /// Allows passes again once the app is in the foreground and unlocked.
+  void resume() => _suspended = false;
 
   Future<bool> _pass(Uint8List memberPrivateKey, int generation) async {
     try {

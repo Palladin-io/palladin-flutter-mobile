@@ -244,7 +244,7 @@ void main() {
     expect(await subject.reconcile(memberPrivateKey), isTrue);
     final guard = backend.uploadGuards.single;
     expect(guard(), isTrue);
-    subject.cancel();
+    subject.suspend();
     expect(guard(), isFalse);
   });
 
@@ -252,7 +252,7 @@ void main() {
     if (skipped()) return;
     late AgentDiscoveryReconciler subject;
     final backend = _Backend(vault: vault, agents: agents);
-    subject = reconciler(backend, afterMaterial: () => subject.cancel());
+    subject = reconciler(backend, afterMaterial: () => subject.suspend());
 
     expect(await subject.reconcile(memberPrivateKey), isFalse);
 
@@ -279,7 +279,7 @@ void main() {
     await pumpEventQueue();
     final queued = subject.reconcile(memberPrivateKey);
     await pumpEventQueue();
-    subject.cancel();
+    subject.suspend();
     gate.complete();
 
     expect(await running, isFalse);
@@ -287,6 +287,23 @@ void main() {
     expect(backend.requests.where((r) => r == 'GET /api/vaults'), hasLength(1));
     expect(backend.uploads, isEmpty);
   });
+
+  test(
+    'nothing starts while suspended; the resume repair provisions',
+    () async {
+      if (skipped()) return;
+      final backend = _Backend(vault: vault, agents: agents);
+      final subject = reconciler(backend)..suspend();
+
+      // An approval finishing in background must not open keys or upload.
+      expect(await subject.reconcile(memberPrivateKey), isFalse);
+      expect(backend.requests, isEmpty);
+
+      subject.resume();
+      expect(await subject.reconcile(memberPrivateKey), isTrue);
+      expect(backend.uploads, hasLength(1));
+    },
+  );
 
   test('a Vault from another organization is never provisioned', () async {
     if (skipped()) return;
@@ -322,7 +339,7 @@ void main() {
     final backend = _Backend(
       vault: vault,
       agents: agents,
-      onDiscoveryList: () => subject.cancel(),
+      onDiscoveryList: () => subject.suspend(),
     );
     subject = reconciler(backend);
 

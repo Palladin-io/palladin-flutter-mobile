@@ -490,7 +490,10 @@ Edit routes with one pinned AppActionFooter. Preserve existing permission guards
 `AgentDiscoveryReconciler` mirrors the web panel's `reconcileAgentDiscovery`
 while the Vault is unlocked. It runs after unlock, on foreground repair and
 right after a pairing approval; passes are serialized (a request during a pass
-runs a fresh pass afterwards) and lock/backgrounding cancels the running pass.
+runs a fresh pass afterwards). Backgrounding and lock suspend the reconciler:
+the running pass stops and no pass can start (for example from a pairing
+approval that completes in background) until the app is back in the
+foreground and unlocked, where the resume/unlock repair runs it.
 
 - For each Vault it first lists `GET /api/vaults/{id}/discovery/agents`; Vault
   keys are opened only when an Agent is `pending`.
