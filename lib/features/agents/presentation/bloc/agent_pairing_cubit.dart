@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/app_logger.dart';
 import '../../data/repositories/agent_pairing_repository.dart';
 import '../../domain/agent_pairing_metadata.dart';
 import '../../domain/entities/agent_pairing.dart';
@@ -91,7 +92,9 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
     required this.languageCode,
     DateTime Function()? now,
     Random? random,
+    Future<void> Function()? provisionDiscovery,
   }) : _repository = repository,
+       _provisionDiscovery = provisionDiscovery,
        _now = now ?? DateTime.now,
        _random = random,
        super(const AgentPairingLoading());
@@ -105,6 +108,10 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
   final String languageCode;
   final DateTime Function() _now;
   final Random? _random;
+
+  /// Provisions Agent Discovery after activation so the Agent can search the
+  /// Vault index at once; a failure is retried by the unlocked reconciler.
+  final Future<void> Function()? _provisionDiscovery;
   Timer? _deadline;
 
   Future<void> load() async {
@@ -156,6 +163,7 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
         clearActionError: true,
       ),
     );
+    final String agentId;
     try {
       try {
         await _repository.reserveDisplayName(pairingId, name);
@@ -164,7 +172,7 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
         _emitIfOpen(ready.copyWith(clearAction: true, nameConflict: true));
         return;
       }
-      final agentId = switch (key) {
+      agentId = switch (key) {
         ExistingPairingKey(:final apiKeyId) =>
           await _repository.approveWithExistingKey(
             pairingId,
@@ -183,12 +191,22 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
           ),
       };
       _deadline?.cancel();
-      _emitIfOpen(
-        AgentPairingFinished(AgentPairingOutcome.approved, agentId: agentId),
-      );
     } catch (e) {
       _failAction(ready, e);
+      return;
     }
+    // The Agent is already active: Discovery failure must not undo approval.
+    try {
+      await _provisionDiscovery?.call();
+    } catch (error) {
+      AppLogger.w(
+        'AgentPairing',
+        'Discovery provisioning deferred: ${error.runtimeType}',
+      );
+    }
+    _emitIfOpen(
+      AgentPairingFinished(AgentPairingOutcome.approved, agentId: agentId),
+    );
   }
 
   /// Only a non-empty change from the declared type is sent; null keeps it.

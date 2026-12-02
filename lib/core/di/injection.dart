@@ -17,6 +17,7 @@ import 'package:get_it/get_it.dart';
 
 import '../../features/vault/data/datasources/entry_sharing_remote_datasource.dart';
 import '../../features/vault/data/datasources/entry_share_copy_datasource.dart';
+import '../../features/vault/data/services/agent_discovery_reconciler.dart';
 import '../../features/vault/data/services/entry_sharing/entry_share_copy_service.dart';
 import '../../features/vault/data/services/entry_sharing/entry_share_crypto_service.dart';
 import '../../features/vault/data/services/entry_sharing/entry_share_recipient_authority.dart';
@@ -536,6 +537,15 @@ void configureDependencies(EnvConfig config) {
   getIt.registerLazySingleton<VaultRotationCryptoService>(
     () => VaultRotationCryptoService(
       envelopes: getIt<VaultProtocolEnvelopeService>(),
+    ),
+  );
+  getIt.registerLazySingleton<AgentDiscoveryReconciler>(
+    () => AgentDiscoveryReconciler(
+      vaults: getIt<VaultRemoteDatasource>(),
+      discovery: getIt<AgentDiscoveryRemoteDatasource>(),
+      vaultCrypto: getIt<VaultCryptoService>(),
+      crypto: getIt<VaultRotationCryptoService>(),
+      organizationId: () => getIt<AuthRepository>().getOrganizationId(),
     ),
   );
   getIt.registerLazySingleton<VaultRotationService>(
