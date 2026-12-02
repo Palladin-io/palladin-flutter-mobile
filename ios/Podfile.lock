@@ -8,6 +8,9 @@ PODS:
     - Flutter
   - PalladinAutoFillBridge (1.0.0):
     - Flutter
+  - sqflite_darwin (0.0.4):
+    - Flutter
+    - FlutterMacOS
 
 DEPENDENCIES:
   - biometric_storage (from `.symlinks/plugins/biometric_storage/ios`)
@@ -15,6 +18,7 @@ DEPENDENCIES:
   - flutter_local_notifications (from `.symlinks/plugins/flutter_local_notifications/ios`)
   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
   - PalladinAutoFillBridge (from `AutoFillBridge`)
+  - sqflite_darwin (from `.symlinks/plugins/sqflite_darwin/darwin`)
 
 EXTERNAL SOURCES:
   biometric_storage:
@@ -27,6 +31,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/flutter_secure_storage/ios"
   PalladinAutoFillBridge:
     :path: AutoFillBridge
+  sqflite_darwin:
+    :path: ".symlinks/plugins/sqflite_darwin/darwin"
 
 SPEC CHECKSUMS:
   biometric_storage: 662167ef947fba48891850f0b3042f892a839e9a
@@ -34,7 +40,8 @@ SPEC CHECKSUMS:
   flutter_local_notifications: 395056b3175ba4f08480a7c5de30cd36d69827e4
   flutter_secure_storage: 1ed9476fba7e7a782b22888f956cce43e2c62f13
   PalladinAutoFillBridge: 2545ae0824083c7596589896c30faaf00b10d735
+  sqflite_darwin: 20b2a3a3b70e43edae938624ce550a3cbf66a3d0
 
-PODFILE CHECKSUM: 96ec6e2bd6e7b6fe6a8cb12e203264080b5bc9e0
+PODFILE CHECKSUM: c6c996e7adea4a4995d234ec41dd12df7004cc4b
 
 COCOAPODS: 1.16.2

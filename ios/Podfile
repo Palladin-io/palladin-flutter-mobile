@@ -52,7 +52,6 @@ target 'CredentialProvider' do
   use_frameworks!
   pod 'Flutter', :path => 'Flutter'
   pod 'sqflite_darwin', :path => '.symlinks/plugins/sqflite_darwin/darwin'
-  pod 'sodium_libs', :path => '.symlinks/plugins/sodium_libs/darwin'
 end
 
 post_install do |installer|
