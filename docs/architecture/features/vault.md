@@ -484,3 +484,30 @@ The Login-only sign-in method sheet uses a horizontally scrollable provider-logo
 See `docs/design/mobile-ui-alignment.md` (Current approved UI contract). Resource
 lists reuse AppRecordList/AppRecordRow; metadata uses read-only details and root
 Edit routes with one pinned AppActionFooter. Preserve existing permission guards.
+
+## Agent Discovery provisioning
+
+`AgentDiscoveryReconciler` mirrors the web panel's `reconcileAgentDiscovery`
+while the Vault is unlocked. It runs after unlock, on foreground repair and
+right after a pairing approval; passes are serialized (a request during a pass
+runs a fresh pass afterwards) and lock/backgrounding cancels the running pass.
+
+- For each Vault it first lists `GET /api/vaults/{id}/discovery/agents`; Vault
+  keys are opened only when an Agent is `pending`.
+- Bindings use independent authorities: the session JWT organization must equal
+  the Vault response, the opened member-VK wrapper scope, the VDK descriptor
+  scope and both Vault private-key descriptor scopes; the VDK descriptor version
+  must equal the current `vdkVersion`, and private keys open only at the
+  current epoch versions.
+- `VaultRotationCryptoService.createAgentDiscoveryMaterial` seals the VDK to the
+  Agent X25519 key under the canonical `agentVdk` wrapper context and signs the
+  `PLDNV2SIG:VAULT-MANIFEST:` manifest (`manifestRevision` = previous + 1). Apart
+  from the random sealed box it matches web byte for byte; vectors generated
+  from the web implementation live in
+  `test/fixtures/agent_discovery/web_material_vectors.json`.
+- A 64-byte manifest signing key must equal the expansion of its embedded seed.
+  The canonical opener accepts the 32-byte rotation seed and the 64-byte key
+  that Vault creation stores.
+- VK, VDK, both Vault private keys and the copied member key are wiped in
+  `finally`; per-Vault and per-Agent failures are logged by type only and
+  retried by the next pass.

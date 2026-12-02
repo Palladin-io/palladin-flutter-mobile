@@ -48,6 +48,7 @@ import 'features/notifications/presentation/notification_foreground_repair.dart'
 import 'features/notifications/presentation/cubit/push_navigation_cubit.dart';
 import 'features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'features/dashboard/presentation/cubit/search_session_controller.dart';
+import 'features/vault/data/services/agent_discovery_reconciler.dart';
 import 'features/vault/data/services/agent_tests_vault_seeder.dart';
 import 'features/vault/data/services/member_index_preparation_service.dart';
 import 'features/vault/data/services/member_sync_session_authority_provider.dart';
@@ -164,6 +165,8 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   final VaultListCubit _vaultList = getIt<VaultListCubit>();
   final DashboardCubit _dashboard = getIt<DashboardCubit>();
   final VaultRotationService _vaultRotation = getIt<VaultRotationService>();
+  final AgentDiscoveryReconciler _agentDiscovery =
+      getIt<AgentDiscoveryReconciler>();
   final CanonicalExportService _exportService = getIt<CanonicalExportService>();
   final ProtectedExportStaging _exportStaging = getIt<ProtectedExportStaging>();
   final EncryptedPresentationAssetService _presentationAssets =
@@ -368,6 +371,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         // user's own screenshots.
         WidgetsBinding.instance.scheduleWarmUpFrame();
         _vaultRotation.pause();
+        _agentDiscovery.cancel();
         _searchSession.lock();
       }
     }
@@ -392,6 +396,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               privateKey: authenticated.privateKey!,
             ),
           );
+          unawaited(_agentDiscovery.reconcile(authenticated.privateKey!));
         }
 
         final lifecycle = _autoFillAuthLifecycle;
@@ -662,6 +667,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                   privateKey: authenticated.privateKey!,
                 ),
               );
+              unawaited(_agentDiscovery.reconcile(authenticated.privateKey!));
               unawaited(_agentTestsAutoSeed.run());
             },
           ),
@@ -682,6 +688,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               _searchSession.lock();
               getIt<NotificationCenterCubit>().lock();
               _vaultRotation.pause();
+              _agentDiscovery.cancel();
               _exportService.cancel();
               _presentationAssets.lock();
               PaintingBinding.instance.imageCache

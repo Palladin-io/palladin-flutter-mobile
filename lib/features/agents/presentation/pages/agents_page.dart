@@ -11,6 +11,7 @@ import '../../../../core/permissions.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/widgets/app_fab.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../vault/data/services/agent_discovery_reconciler.dart';
 import '../../data/repositories/agent_pairing_repository.dart';
 import '../bloc/agent_pairing_cubit.dart';
 import '../widgets/add_agent_sheet.dart';
@@ -135,6 +136,7 @@ class _AgentsViewState extends State<_AgentsView> {
     final l10n = AppLocalizations.of(context)!;
     final permissions = _permissions;
     final languageCode = Localizations.localeOf(context).languageCode;
+    final authBloc = context.read<AuthBloc>();
     final agentId = await AgentPairingSheet.show(
       context,
       createCubit: () => AgentPairingCubit(
@@ -142,6 +144,16 @@ class _AgentsViewState extends State<_AgentsView> {
         pairingId: pairingId,
         canReadApiKeys: (permissions & Permissions.readApiKey) != 0,
         languageCode: languageCode,
+        provisionDiscovery: () async {
+          // Needs the unlocked member key; a locked session is healed by the
+          // reconciler that runs after the next unlock.
+          if (authBloc.state case AuthAuthenticated(
+            isVaultLocked: false,
+            privateKey: final privateKey?,
+          )) {
+            await getIt<AgentDiscoveryReconciler>().reconcile(privateKey);
+          }
+        },
       ),
     );
     if (!mounted) return;

@@ -55,4 +55,20 @@ final class AgentDiscoveryRemoteDatasource implements AgentDiscoveryRemote {
     } while (afterId != null);
     return List.unmodifiable(result);
   }
+
+  /// Uploads one client-created Discovery envelope and its signed manifest.
+  Future<void> provision(
+    String vaultId,
+    String agentId, {
+    required Object envelope,
+    required Object manifest,
+  }) => _dio.put<void>(
+    '/api/vaults/$vaultId/discovery/agents/$agentId',
+    data: {
+      'vaultId': vaultId,
+      'agentId': agentId,
+      'envelope': envelope,
+      'manifest': manifest,
+    },
+  );
 }
