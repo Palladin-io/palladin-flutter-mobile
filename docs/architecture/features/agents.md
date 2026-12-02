@@ -62,9 +62,12 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
   `type` is sent with either approve request only when it is non-empty and
   differs from the declared type (null keeps the declared type). Expiry, 404 and terminal results replace the form. After
   approval the Agents list refreshes and Agent details open.
-- **Gap:** mobile has no Agent Discovery reconciler (web `reconcileAgentDiscovery`
-  provisions per-Vault Discovery material after approval). A mobile-approved
-  Agent gets Discovery when an unlocked web panel next reconciles.
+- **Discovery provisioning:** right after approval (the Approve action stays
+  busy) and after every unlock / foreground repair, `AgentDiscoveryReconciler`
+  (vault feature) provisions every pending Agent in every Vault, so a
+  phone-approved Agent can search the Vault index immediately. A failure never
+  undoes the approval; the next unlocked pass retries. See
+  `docs/architecture/features/vault.md` → Agent Discovery provisioning.
 - **Platforms:** Android `MainActivity` has an `autoVerify` filter for
   `/agent-pairing/` on `PALLADIN_SHARING_HOST`; Entry-share links keep their
   dedicated activity. On iOS, `AgentPairingLinkPolicy` lets only exact pairing

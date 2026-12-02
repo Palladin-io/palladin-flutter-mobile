@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
@@ -73,6 +74,7 @@ AgentPairingCubit _cubit(
   _Server server, {
   bool canReadApiKeys = true,
   DateTime Function()? now,
+  Future<void> Function()? provisionDiscovery,
 }) => AgentPairingCubit(
   repository: AgentPairingRepository(server.dio),
   pairingId: _id,
@@ -80,6 +82,7 @@ AgentPairingCubit _cubit(
   languageCode: 'en',
   now: now ?? () => DateTime.utc(2029),
   random: Random(1),
+  provisionDiscovery: provisionDiscovery,
 );
 
 void main() {
@@ -268,6 +271,89 @@ void main() {
         expect(body.containsKey('type'), sent != null);
       });
     }
+
+    test(
+      'provisions Discovery after approval while the action stays busy',
+      () async {
+        final server = _Server({
+          'claim': _claim(),
+          'display-name/reserve': '',
+          'approve': {'agentId': 'agent-1'},
+        });
+        final provisioning = Completer<void>();
+        final cubit = _cubit(
+          server,
+          provisionDiscovery: () => provisioning.future,
+        );
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        final approval = cubit.approve(
+          displayName: 'Build bot',
+          key: const ExistingPairingKey('key-1'),
+        );
+        await pumpEventQueue();
+        expect(server.actions.last, 'approve');
+        expect(
+          (cubit.state as AgentPairingReady).action,
+          AgentPairingAction.approving,
+        );
+
+        provisioning.complete();
+        await approval;
+        expect(
+          (cubit.state as AgentPairingFinished).outcome,
+          AgentPairingOutcome.approved,
+        );
+      },
+    );
+
+    test('a Discovery failure never undoes an approved Agent', () async {
+      final server = _Server({
+        'claim': _claim(),
+        'display-name/reserve': '',
+        'approve': {'agentId': 'agent-1'},
+      });
+      final cubit = _cubit(
+        server,
+        provisionDiscovery: () async => throw StateError('offline'),
+      );
+      addTearDown(cubit.close);
+
+      await cubit.load();
+      await cubit.approve(
+        displayName: 'Build bot',
+        key: const ExistingPairingKey('key-1'),
+      );
+
+      final state = cubit.state as AgentPairingFinished;
+      expect(
+        (state.outcome, state.agentId),
+        (AgentPairingOutcome.approved, 'agent-1'),
+      );
+    });
+
+    test('a failed approval never provisions Discovery', () async {
+      var provisioned = false;
+      final cubit = _cubit(
+        _Server({
+          'claim': _claim(),
+          'display-name/reserve': '',
+          'approve': 500,
+        }),
+        provisionDiscovery: () async => provisioned = true,
+      );
+      addTearDown(cubit.close);
+
+      await cubit.load();
+      await cubit.approve(
+        displayName: 'Build bot',
+        key: const ExistingPairingKey('key-1'),
+      );
+
+      expect(provisioned, isFalse);
+      expect(cubit.state, isA<AgentPairingReady>());
+    });
 
     test('a taken name keeps the form open with a conflict', () async {
       final server = _Server({'claim': _claim(), 'display-name/reserve': 409});

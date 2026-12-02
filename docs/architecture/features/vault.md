@@ -484,3 +484,46 @@ The Login-only sign-in method sheet uses a horizontally scrollable provider-logo
 See `docs/design/mobile-ui-alignment.md` (Current approved UI contract). Resource
 lists reuse AppRecordList/AppRecordRow; metadata uses read-only details and root
 Edit routes with one pinned AppActionFooter. Preserve existing permission guards.
+
+## Agent Discovery provisioning
+
+`AgentDiscoveryReconciler` mirrors the web panel's `reconcileAgentDiscovery`
+while the Vault is unlocked. It runs after unlock, on foreground repair and
+right after a pairing approval; passes are serialized (a request during a pass
+runs a fresh pass afterwards). Backgrounding and lock suspend the reconciler:
+the running pass stops and no pass can start (for example from a pairing
+approval that completes in background) until the app is back in the
+foreground and unlocked, where the resume/unlock repair runs it.
+
+- For each Vault it first lists `GET /api/vaults/{id}/discovery/agents`; Vault
+  keys are opened only when an Agent is `pending`.
+- Bindings use independent authorities: the session JWT organization must equal
+  the Vault response, the opened member-VK wrapper scope, the VDK descriptor
+  scope and both Vault private-key descriptor scopes; the VDK descriptor version
+  must equal the current `vdkVersion`, and private keys open only at the
+  current epoch versions.
+- `VaultRotationCryptoService.createAgentDiscoveryMaterial` shares the rotation
+  Discovery builder. It seals the VDK under the canonical `agentVdk` wrapper
+  context with the suite the Agent row publishes (`keySuiteId`), and the
+  manifest names the Vault's `vaultAgentMessageKeySuiteId` from `GET
+  /api/vaults/{id}`. The wrapper descriptor omits absent fields (protocol
+  key-wrapper/v1). An Agent or Vault message key still on the read-only X25519
+  suite raises `KeyMigrationPendingException` and is skipped without counting
+  as a failure, like web. It signs the `PLDNV2SIG:VAULT-MANIFEST:` manifest
+  (`manifestRevision` = previous + 1). Legacy-suite vectors generated from the
+  web implementation live in
+  `test/fixtures/agent_discovery/web_material_vectors.json` and pin the
+  deterministic builder.
+- The canonical manifest signing-key opener accepts the 32-byte rotation seed
+  and the 64-byte key that Vault creation stores, returns the seed, and rejects
+  (and wipes) a 64-byte key that is not the expansion of its embedded seed, so
+  FULL grant approval, Script packages and Discovery only ever receive
+  validated keys.
+- A call queued behind a running pass, or a pass interrupted while material is
+  built, never uploads after lock/backgrounding: the cancellation generation
+  is captured before waiting, re-checked before each upload, and the `PUT`
+  carries the `AuthInterceptor` session guard so it cannot be dispatched or
+  retried after the lock either.
+- VK, VDK, both Vault private keys and the copied member key are wiped in
+  `finally`; per-Vault and per-Agent failures are logged by type only and
+  retried by the next pass.

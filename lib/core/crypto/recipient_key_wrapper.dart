@@ -169,44 +169,10 @@ final class WrapperContext {
   static Uint8List hashParent(EnvelopeDescriptor descriptor) =>
       Uint8List.fromList(sha256.convert(descriptor.encodeAad()).bytes);
 
-  /// Wire `WrappedKeyContract`: the descriptor with every scope slot and
-  /// optional field present (null when absent) plus the sealed package.
+  /// Wire `WrappedKeyContract`. key-wrapper/v1 omits absent descriptor fields;
+  /// an explicit null is malformed.
   Map<String, Object?> wrappedKeyJson(List<int> sealedPackage) => {
-    'descriptor': {
-      'protocolVersion': protocolVersion,
-      'wrapperSuiteId': suiteId.wireValue,
-      'purpose': purpose.id,
-      'scope': {
-        'organizationId': _uuid(scope.organizationId),
-        'vaultId': _uuid(scope.vaultId),
-        'entryId': switch (scope.entryId) {
-          final id? => _uuid(id),
-          null => null,
-        },
-        'grantOrRequestId': switch (scope.grantOrRequestId) {
-          final id? => _uuid(id),
-          null => null,
-        },
-        'agentId': switch (scope.agentId) {
-          final id? => _uuid(id),
-          null => null,
-        },
-        'memberId': switch (scope.memberId) {
-          final id? => _uuid(id),
-          null => null,
-        },
-      },
-      'resourceRevision': resourceRevision.toString(),
-      'wrappedKeyVersion': wrappedKeyVersion,
-      'memberKeyGeneration': memberKeyGeneration,
-      'recipientKeyKind': recipientKeyKind,
-      'recipientKeyVersion': recipientKeyVersion,
-      'recipientFingerprint': _b64(recipientFingerprint),
-      'parentDescriptorHash': switch (parentDescriptorHash) {
-        final hash? => _b64(hash),
-        null => null,
-      },
-    },
+    'descriptor': toDescriptor().toJson(),
     'encodedSealedKeyPackage': _b64(sealedPackage),
   };
 

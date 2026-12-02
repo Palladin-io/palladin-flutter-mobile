@@ -31,7 +31,12 @@ final class MemberCredentialRuntime {
         if let masterPassword { arguments["masterPassword"] = masterPassword; accountSecretReadable = true }
         if let masterKey { arguments["masterKey"] = FlutterStandardTypedData(bytes: masterKey) }
         opening = arguments; onRows = rows; onFailure = failure
-        guard let assets = Bundle(path: Bundle.main.bundlePath + "/Frameworks/App.framework") else {
+        // App Store forbids frameworks inside an extension: the Dart program and
+        // Flutter runtime are embedded once in the host app (Runner.app/Frameworks).
+        let hostFrameworks = Bundle.main.bundleURL
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Frameworks", isDirectory: true)
+        guard let assets = Bundle(url: hostFrameworks.appendingPathComponent("App.framework")) else {
             close(); throw SharedMemberSourceError.unavailable
         }
         let project = FlutterDartProject(precompiledDartBundle: assets)

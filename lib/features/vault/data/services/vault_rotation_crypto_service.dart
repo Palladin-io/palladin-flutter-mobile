@@ -2,13 +2,17 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sodium/sodium_sumo.dart';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/kem/xwing.dart';
+import '../../../../core/crypto/key_wrapper/key_wrapper.dart'
+    show memberPublicKeyFromPrivate;
 import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
+import '../models/agent_discovery_provisioning.dart';
 import '../models/vault_rotation_models.dart';
 import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
@@ -241,7 +245,7 @@ class VaultRotationCryptoService {
         try {
           return (
             publicKey: Uint8List.fromList(pair.publicKey),
-            privateKey: Uint8List.fromList(pair.secretKey.extractBytes()),
+            privateKey: pair.secretKey.extractBytes(),
           );
         } finally {
           pair.secretKey.dispose();
@@ -253,14 +257,43 @@ class VaultRotationCryptoService {
     if (value.length != sodium.crypto.sign.secretKeyBytes) {
       throw const FormatException('Vault signing key length is invalid');
     }
-    final secretKey = SecureKey.fromList(sodium, value);
+    return (
+      publicKey: _verifiedExpandedPublicKey(sodium, value),
+      privateKey: Uint8List.fromList(value),
+    );
+  }
+
+  /// A 64-byte Ed25519 key must be exactly the expansion of its embedded seed,
+  /// so a tampered public half can never sign under a substituted identity.
+  /// Returns the verified public key.
+  static Uint8List _verifiedExpandedPublicKey(
+    SodiumSumo sodium,
+    Uint8List value,
+  ) {
+    final seed = SecureKey.fromList(
+      sodium,
+      Uint8List.sublistView(value, 0, sodium.crypto.sign.seedBytes),
+    );
     try {
-      return (
-        publicKey: Uint8List.fromList(sodium.crypto.sign.skToPk(secretKey)),
-        privateKey: Uint8List.fromList(value),
-      );
+      final pair = sodium.crypto.sign.seedKeyPair(seed);
+      final expanded = pair.secretKey.extractBytes();
+      try {
+        var difference = expanded.length ^ value.length;
+        for (var i = 0; i < expanded.length && i < value.length; i++) {
+          difference |= expanded[i] ^ value[i];
+        }
+        if (difference != 0) {
+          throw const FormatException(
+            'Vault signing key does not match its embedded seed',
+          );
+        }
+        return Uint8List.fromList(pair.publicKey);
+      } finally {
+        expanded.fillRange(0, expanded.length, 0);
+        pair.secretKey.dispose();
+      }
     } finally {
-      secretKey.dispose();
+      seed.dispose();
     }
   }
 
@@ -399,7 +432,10 @@ class VaultRotationCryptoService {
     vaultKey,
     expectedKeyVersion: expectedKeyVersion,
     expectedPurpose: EnvelopePurpose.manifestPrivateByVk,
-    label: 'Vault manifest signing seed',
+    label: 'Vault manifest signing key',
+    // Vault creation stores the 64-byte libsodium secret key; rotation stores
+    // its 32-byte seed. Both open to the seed.
+    allowedLengths: const {32, 64},
   );
 
   Future<Uint8List> _openCanonicalVaultPrivateKey(
@@ -408,6 +444,7 @@ class VaultRotationCryptoService {
     required int expectedKeyVersion,
     required EnvelopePurpose expectedPurpose,
     required String label,
+    Set<int> allowedLengths = const {32},
   }) async {
     final descriptorJson = envelope['descriptor'];
     final encodedPayload = envelope['encodedSuitePayload'];
@@ -467,32 +504,23 @@ class VaultRotationCryptoService {
           rootKey: vaultKey,
           payload: EncodedSuitePayload.fromBase64Url(encodedPayload),
         );
-    if (expectedPurpose == EnvelopePurpose.manifestPrivateByVk &&
-        opened.length == 64) {
-      // Clients store libsodium's 64-byte Ed25519 secret key (seed || public
-      // key); hand out the seed only after the embedded public key checks.
+    if (!allowedLengths.contains(opened.length)) {
+      opened.fillRange(0, opened.length, 0);
+      throw FormatException('$label has an invalid length');
+    }
+    if (opened.length == 64) {
+      // libsodium's 64-byte Ed25519 secret key (seed || public key): hand out
+      // the seed only after the embedded public key checks.
       try {
-        final sodium = await _sodiumLoader();
-        final seed = Uint8List.fromList(opened.sublist(0, 32));
-        final normalized = _normalizeSigningKey(sodium, seed);
-        final matches = VaultProtocolBytes.constantTimeEquals(
-          normalized.publicKey,
-          Uint8List.sublistView(opened, 32),
+        final publicKey = _verifiedExpandedPublicKey(
+          await _sodiumLoader(),
+          opened,
         );
-        normalized.publicKey.fillRange(0, 32, 0);
-        normalized.privateKey.fillRange(0, normalized.privateKey.length, 0);
-        if (!matches) {
-          seed.fillRange(0, seed.length, 0);
-          throw FormatException('$label does not match its public key');
-        }
-        return seed;
+        publicKey.fillRange(0, publicKey.length, 0);
+        return Uint8List.fromList(Uint8List.sublistView(opened, 0, 32));
       } finally {
         opened.fillRange(0, opened.length, 0);
       }
-    }
-    if (opened.length != 32) {
-      opened.fillRange(0, opened.length, 0);
-      throw FormatException('$label must be 32 bytes');
     }
     return opened;
   }
@@ -782,11 +810,8 @@ class VaultRotationCryptoService {
     };
   }
 
-  /// Discovery provisioning for one Agent: the VDK sealed with the suite of
-  /// the Agent's published encryption key, and a signed manifest that names
-  /// the Vault Agent message key suite.
-  /// An Agent still on a read-only suite fails with
-  /// [KeyMigrationPendingException].
+  /// Discovery material for one Agent after rotation; the new Vault Agent
+  /// message key is always on the active suite.
   Future<Map<String, dynamic>> createAgentMaterial({
     required RotationAgentRecipient agent,
     required String organizationId,
@@ -796,39 +821,92 @@ class VaultRotationCryptoService {
     required Uint8List messagePrivateKey,
     required Uint8List signingSeed,
     DateTime? now,
-  }) async {
-    if (!agent.keySuite.canSeal) throw const KeyMigrationPendingException();
-    final sodium = await _sodiumLoader();
-    final agentPublicKey = Uint8List.fromList(base64.decode(agent.publicKey));
-    final agentEd = Uint8List.fromList(base64.decode(agent.ed25519PublicKey));
-    final seedSecret = SecureKey.fromList(sodium, signingSeed);
-    final signingPair = sodium.crypto.sign.seedKeyPair(seedSecret);
-    final signingPrivateKey = signingPair.secretKey.extractBytes();
-    final messagePublic = agentMessagePublicKey(sodium, messagePrivateKey);
-    try {
-      final Uint8List agentFingerprint;
-      try {
-        agentFingerprint = recipientFingerprint(
-          agent.keySuite,
-          RecipientKeyKind.agentEncryption.id,
-          agentPublicKey,
-        );
-      } on KeyWrapperException {
-        throw const FormatException('Agent key does not match its suite');
-      }
-      final context = WrapperContext(
-        suiteId: agent.keySuite,
-        purpose: WrapperPurpose.agentVdk,
-        scope: EnvelopeScope(
-          organizationId: EnvelopeId.parse(organizationId),
-          vaultId: EnvelopeId.parse(vaultId),
-          agentId: EnvelopeId.parse(agent.agentId),
-        ),
-        resourceRevision: epoch.vdkVersion,
-        wrappedKeyVersion: epoch.vdkVersion,
-        recipientKeyKind: RecipientKeyKind.agentEncryption.id,
+  }) => _sealAgentDiscoveryMaterial(
+    agent: agent,
+    organizationId: organizationId,
+    vaultId: vaultId,
+    vdkVersion: epoch.vdkVersion,
+    agentMessageKeyVersion: epoch.agentMessageKeyVersion,
+    manifestSigningKeyVersion: epoch.manifestSigningKeyVersion,
+    vdk: vdk,
+    agentMessageKeySuite: WrapperSuite.active,
+    agentMessagePrivateKey: messagePrivateKey,
+    manifestSigningPrivateKey: signingSeed,
+    now: now,
+  );
+
+  /// Agent Discovery material for `PUT /api/vaults/{id}/discovery/agents/{agentId}`.
+  /// [agentMessageKeySuite] is the Vault's authenticated
+  /// `vaultAgentMessageKeySuiteId`. An Agent or Vault message key still on a
+  /// read-only suite fails with [KeyMigrationPendingException].
+  Future<Map<String, Object?>> createAgentDiscoveryMaterial({
+    required AgentDiscoveryProvisioning agent,
+    required String organizationId,
+    required String vaultId,
+    required int vdkVersion,
+    required int agentMessageKeyVersion,
+    required int manifestSigningKeyVersion,
+    required Uint8List vdk,
+    required WrapperSuite agentMessageKeySuite,
+    required Uint8List agentMessagePrivateKey,
+    required Uint8List manifestSigningPrivateKey,
+    DateTime? now,
+  }) => _sealAgentDiscoveryMaterial(
+    agent: _recipient(agent),
+    organizationId: organizationId,
+    vaultId: vaultId,
+    vdkVersion: vdkVersion,
+    agentMessageKeyVersion: agentMessageKeyVersion,
+    manifestSigningKeyVersion: manifestSigningKeyVersion,
+    vdk: vdk,
+    agentMessageKeySuite: agentMessageKeySuite,
+    agentMessagePrivateKey: agentMessagePrivateKey,
+    manifestSigningPrivateKey: manifestSigningPrivateKey,
+    now: now,
+  );
+
+  static RotationAgentRecipient _recipient(AgentDiscoveryProvisioning agent) =>
+      RotationAgentRecipient(
+        agentId: agent.agentId,
+        publicKey: agent.publicKey,
+        keySuite:
+            WrapperSuite.tryParse(agent.keySuiteId) ??
+            (throw const FormatException('Unknown recipient key suite')),
+        ed25519PublicKey: agent.ed25519PublicKey,
         recipientKeyVersion: agent.recipientKeyVersion,
-        recipientFingerprint: agentFingerprint,
+        manifestRevision: agent.manifestRevision,
+      );
+
+  Future<Map<String, Object?>> _sealAgentDiscoveryMaterial({
+    required RotationAgentRecipient agent,
+    required String organizationId,
+    required String vaultId,
+    required int vdkVersion,
+    required int agentMessageKeyVersion,
+    required int manifestSigningKeyVersion,
+    required Uint8List vdk,
+    required WrapperSuite agentMessageKeySuite,
+    required Uint8List agentMessagePrivateKey,
+    required Uint8List manifestSigningPrivateKey,
+    DateTime? now,
+  }) async {
+    if (!agent.keySuite.canSeal || !agentMessageKeySuite.canSeal) {
+      throw const KeyMigrationPendingException();
+    }
+    if (vdk.length != 32) {
+      throw const FormatException('VDK must be 32 bytes');
+    }
+    final agentPublicKey = _decodeAgentKey(
+      agent.publicKey,
+      agent.keySuite.publicKeyBytes,
+    );
+    try {
+      final context = _agentVdkContext(
+        agent: agent,
+        agentPublicKey: agentPublicKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        vdkVersion: vdkVersion,
       );
       final wrapped = await RecipientKeyWrapper(sodiumLoader: _sodiumLoader)
           .seal(
@@ -841,84 +919,191 @@ class VaultRotationCryptoService {
               publicKey: agentPublicKey,
             ),
           );
+      return await buildAgentDiscoveryMaterial(
+        agent: agent,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        vdkVersion: vdkVersion,
+        agentMessageKeyVersion: agentMessageKeyVersion,
+        manifestSigningKeyVersion: manifestSigningKeyVersion,
+        wrappedVdk: wrapped,
+        agentMessageKeySuite: agentMessageKeySuite,
+        agentMessagePrivateKey: agentMessagePrivateKey,
+        manifestSigningPrivateKey: manifestSigningPrivateKey,
+        now: now,
+      );
+    } finally {
+      agentPublicKey.fillRange(0, agentPublicKey.length, 0);
+    }
+  }
+
+  /// Deterministic part of Discovery material for an already sealed VDK
+  /// package; exposed so cross-client vectors can pin it.
+  @visibleForTesting
+  Future<Map<String, Object?>> buildAgentDiscoveryMaterial({
+    required RotationAgentRecipient agent,
+    required String organizationId,
+    required String vaultId,
+    required int vdkVersion,
+    required int agentMessageKeyVersion,
+    required int manifestSigningKeyVersion,
+    required Uint8List wrappedVdk,
+    required WrapperSuite agentMessageKeySuite,
+    required Uint8List agentMessagePrivateKey,
+    required Uint8List manifestSigningPrivateKey,
+    DateTime? now,
+  }) async {
+    if (agentMessagePrivateKey.length != 32 ||
+        wrappedVdk.length != agent.keySuite.packageBytes) {
+      throw const FormatException('Invalid Discovery key material length');
+    }
+    final sodium = await _sodiumLoader();
+    Uint8List? agentPublicKey;
+    Uint8List? agentEd;
+    ({Uint8List publicKey, Uint8List privateKey})? signing;
+    Uint8List? messagePublic;
+    // Every copy is allocated inside the try so a rejected input is wiped too.
+    try {
+      agentPublicKey = _decodeAgentKey(
+        agent.publicKey,
+        agent.keySuite.publicKeyBytes,
+      );
+      agentEd = _decodeAgentKey(agent.ed25519PublicKey, 32);
+      signing = _normalizeSigningKey(sodium, manifestSigningPrivateKey);
+      messagePublic = memberPublicKeyFromPrivate(
+        sodium,
+        agentMessagePrivateKey,
+        suite: agentMessageKeySuite,
+      );
+      final context = _agentVdkContext(
+        agent: agent,
+        agentPublicKey: agentPublicKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        vdkVersion: vdkVersion,
+      );
       final digest = Uint8List.fromList(
         sha256
             .convert(
               VaultProtocolBytes.concat([
                 VaultProtocolBytes.utf8Encode('PLDNV2DG:AGENT-WRAPPED-VDK:'),
                 VaultProtocolBytes.u16(2),
-                wrapped,
+                wrappedVdk,
               ]),
             )
             .bytes,
       );
-      final revision = _next(agent.manifestRevision ?? '0');
+      final scope = {'organizationId': organizationId, 'vaultId': vaultId};
+      final manifestRevision = _next(agent.manifestRevision ?? '0');
       final unsigned = <String, Object?>{
         'protocolVersion': 2,
         'cryptoSuiteId': CryptoSuiteId.palladinVaultXChaChaV1.wireValue,
         'wrapperSuiteId': agent.keySuite.wireValue,
         'signatureSuiteId': 'palladin-ed25519-v1',
-        'organizationId': organizationId,
-        'vaultId': vaultId,
+        ...scope,
         'agentId': agent.agentId,
         'agentX25519Fingerprint': VaultProtocolBytes.base64UrlEncode(
-          agentFingerprint,
+          context.recipientFingerprint,
         ),
         'agentEd25519Fingerprint': _fingerprint(
           VaultPublicKeyKind.agentSigning,
           agentEd,
         ),
         'vaultSigningPublicKey': VaultProtocolBytes.base64UrlEncode(
-          signingPair.publicKey,
+          signing.publicKey,
         ),
         'vaultSigningKeyFingerprint': _fingerprint(
           VaultPublicKeyKind.vaultSigning,
-          signingPair.publicKey,
+          signing.publicKey,
         ),
-        'manifestSigningKeyVersion': epoch.manifestSigningKeyVersion,
+        'manifestSigningKeyVersion': manifestSigningKeyVersion,
         'vaultAgentMessagePublicKey': VaultProtocolBytes.base64UrlEncode(
           messagePublic,
         ),
         'vaultAgentMessageKeyFingerprint': VaultProtocolBytes.base64UrlEncode(
           recipientFingerprint(
-            WrapperSuite.active,
+            agentMessageKeySuite,
             RecipientKeyKind.vaultAgentMessage.id,
             messagePublic,
           ),
         ),
-        'vaultAgentMessageKeySuiteId': WrapperSuite.active.wireValue,
-        'agentMessageKeyVersion': epoch.agentMessageKeyVersion,
-        'vdkVersion': epoch.vdkVersion,
+        // The pre-successor manifest schema has no message-key suite field.
+        if (agentMessageKeySuite != WrapperSuite.x25519SealedBoxV1)
+          'vaultAgentMessageKeySuiteId': agentMessageKeySuite.wireValue,
+        'agentMessageKeyVersion': agentMessageKeyVersion,
+        'vdkVersion': vdkVersion,
         'agentWrappedVdkDigest': VaultProtocolBytes.base64UrlEncode(digest),
-        'manifestRevision': revision,
+        'manifestRevision': manifestRevision,
         'issuedAt': _canonicalInstant(now ?? DateTime.now().toUtc()),
         'minimumAgentRuntimeProtocol': 2,
       };
       final signature = await _signatures.sign(
         domainPrefix: 'PLDNV2SIG:VAULT-MANIFEST:',
         unsignedObject: unsigned,
-        privateKey: signingPrivateKey,
+        privateKey: signing.privateKey,
       );
       return {
         'agentId': agent.agentId,
         'envelope': {
           'protocolVersion': 2,
-          'organizationId': organizationId,
-          'vaultId': vaultId,
+          ...scope,
           'agentId': agent.agentId,
-          'vdkVersion': epoch.vdkVersion,
-          'wrappedVdk': context.wrappedKeyJson(wrapped),
-          'manifestRevision': revision,
+          'vdkVersion': vdkVersion,
+          'wrappedVdk': context.wrappedKeyJson(wrappedVdk),
+          'manifestRevision': manifestRevision,
           'manifestSignature': signature,
         },
         'manifest': {...unsigned, 'signature': signature},
       };
     } finally {
-      seedSecret.dispose();
-      signingPair.dispose();
-      signingPrivateKey.fillRange(0, signingPrivateKey.length, 0);
-      messagePublic.fillRange(0, messagePublic.length, 0);
+      messagePublic?.fillRange(0, messagePublic.length, 0);
+      signing?.privateKey.fillRange(0, signing.privateKey.length, 0);
+      signing?.publicKey.fillRange(0, signing.publicKey.length, 0);
+      agentPublicKey?.fillRange(0, agentPublicKey.length, 0);
+      agentEd?.fillRange(0, agentEd.length, 0);
     }
+  }
+
+  static WrapperContext _agentVdkContext({
+    required RotationAgentRecipient agent,
+    required Uint8List agentPublicKey,
+    required String organizationId,
+    required String vaultId,
+    required int vdkVersion,
+  }) {
+    final Uint8List fingerprint;
+    try {
+      fingerprint = recipientFingerprint(
+        agent.keySuite,
+        RecipientKeyKind.agentEncryption.id,
+        agentPublicKey,
+      );
+    } on KeyWrapperException {
+      throw const FormatException('Agent key does not match its suite');
+    }
+    return WrapperContext(
+      suiteId: agent.keySuite,
+      purpose: WrapperPurpose.agentVdk,
+      scope: EnvelopeScope(
+        organizationId: EnvelopeId.parse(organizationId),
+        vaultId: EnvelopeId.parse(vaultId),
+        agentId: EnvelopeId.parse(agent.agentId),
+      ),
+      resourceRevision: vdkVersion,
+      wrappedKeyVersion: vdkVersion,
+      recipientKeyKind: RecipientKeyKind.agentEncryption.id,
+      recipientKeyVersion: agent.recipientKeyVersion,
+      recipientFingerprint: fingerprint,
+    );
+  }
+
+  static Uint8List _decodeAgentKey(String encoded, int length) {
+    final decoded = Uint8List.fromList(base64.decode(encoded));
+    if (decoded.length != length) {
+      decoded.fillRange(0, decoded.length, 0);
+      throw const FormatException('Agent public key length is invalid');
+    }
+    return decoded;
   }
 
   Map<String, Object?> _header(
