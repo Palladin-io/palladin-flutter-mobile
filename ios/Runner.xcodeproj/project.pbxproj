@@ -414,7 +414,6 @@
 				49A256B6FF9AB389746CBFF6 /* Sources */,
 				B26C041C6DE81F86F743036C /* Frameworks */,
 				CBF214B810DB47D05489BE36 /* Resources */,
-				6625EDBAAF68088E1B79F5DC /* Embed shared Flutter runtime */,
 			);
 			buildRules = (
 			);
@@ -555,25 +554,6 @@
 				"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}",
 			);
 			name = "Thin Binary";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" embed_and_thin";
-		};
-		6625EDBAAF68088E1B79F5DC /* Embed shared Flutter runtime */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Embed shared Flutter runtime";
-			outputFileListPaths = (
-			);
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
