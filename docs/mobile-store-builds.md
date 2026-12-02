@@ -79,6 +79,8 @@ Apple profiles must be App Store distribution profiles for the app and Credentia
 
 ## Validation and current limits
 
+The iOS build job runs `tool/verify_ios_ipa.py` on the exported IPA before staging it: an app extension must not contain a `Frameworks` directory, nested framework or dylib, and the host must embed `App.framework` and `Flutter.framework` (App Store Connect otherwise rejects the upload with a bundle-identifier collision and disallowed nested bundles).
+
 Local: `python3 -m unittest discover -s tool/tests`, `bundle exec ruby fastlane/tests/mobile_delivery_test.rb`, `actionlint .github/workflows/*.yml`. The reusable Test workflow also runs Flutter checks, secret scan and existing budgets.
 
 Real acceptance remains required after merge and provisioning: install both internal builds on devices, then resume the same run without new binaries. The historical iOS profile lacking Associated Domains and the biometric cleanup and physical-device validation gates are not solved by release automation. No real store success can be inferred from the script tests.
