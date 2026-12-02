@@ -924,6 +924,7 @@
   "notifPrefsTypeGrantApproved": "Zatwierdzenie dostępu",
   "notifPrefsTypeGrantDenied": "Odrzucenie dostępu",
   "notifPrefsTypeCredentialStale": "Nieaktualne hasło",
+  "notifPrefsShowAgentNameInPush": "Pokazuj nazwę Agenta w powiadomieniach push",
   "auditSearchHint": "Szukaj w dzienniku…",
   "auditLoadMore": "Wczytaj więcej",
   "auditLoadMoreError": "Nie udało się wczytać kolejnych wpisów.",

@@ -5,6 +5,7 @@ import '../../domain/entities/notification_preference.dart';
 import '../../domain/exceptions/notification_center_exceptions.dart';
 import '../../domain/repositories/notification_center_repository.dart';
 import '../datasources/notification_center_remote_datasource.dart';
+import '../models/notification_preference_model.dart';
 
 class NotificationCenterRepositoryImpl implements NotificationCenterRepository {
   NotificationCenterRepositoryImpl(this._datasource);
@@ -58,30 +59,34 @@ class NotificationCenterRepositoryImpl implements NotificationCenterRepository {
   }
 
   @override
-  Future<List<NotificationPreference>> preferences() async {
-    try {
-      final items = await _datasource.preferences();
-      return items.map((item) => item.toEntity()).toList(growable: false);
-    } on DioException catch (error) {
-      throw NotificationCenterException(_classify(error));
-    }
-  }
+  Future<NotificationPreferenceSettings> preferences() =>
+      _guardPreferences(_datasource.preferences);
 
   @override
-  Future<List<NotificationPreference>> updatePreference({
+  Future<NotificationPreferenceSettings> updatePreference({
     required String type,
     bool? inboxEnabled,
     bool? signalREnabled,
     bool? pushEnabled,
-  }) async {
+  }) => _guardPreferences(
+    () => _datasource.updatePreferences(
+      type: type,
+      inboxEnabled: inboxEnabled,
+      signalREnabled: signalREnabled,
+      pushEnabled: pushEnabled,
+    ),
+  );
+
+  @override
+  Future<NotificationPreferenceSettings> updateShowAgentNameInPush(
+    bool value,
+  ) => _guardPreferences(() => _datasource.updateShowAgentNameInPush(value));
+
+  Future<NotificationPreferenceSettings> _guardPreferences(
+    Future<NotificationPreferenceSettingsModel> Function() request,
+  ) async {
     try {
-      final items = await _datasource.updatePreferences(
-        type: type,
-        inboxEnabled: inboxEnabled,
-        signalREnabled: signalREnabled,
-        pushEnabled: pushEnabled,
-      );
-      return items.map((item) => item.toEntity()).toList(growable: false);
+      return (await request()).toEntity();
     } on DioException catch (error) {
       throw NotificationCenterException(_classify(error));
     }

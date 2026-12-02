@@ -2921,6 +2921,7 @@
   "notifPrefsTypeGrantApproved": "Access approved",
   "notifPrefsTypeGrantDenied": "Access denied",
   "notifPrefsTypeCredentialStale": "Credential stale",
+  "notifPrefsShowAgentNameInPush": "Show agent name in push notifications",
   "auditSearchHint": "Search audit log…",
   "auditLoadMore": "Load more",
   "auditLoadMoreError": "Couldn't load more logs.",
