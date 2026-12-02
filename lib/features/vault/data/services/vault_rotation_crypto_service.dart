@@ -231,7 +231,7 @@ class VaultRotationCryptoService {
         try {
           return (
             publicKey: Uint8List.fromList(pair.publicKey),
-            privateKey: Uint8List.fromList(pair.secretKey.extractBytes()),
+            privateKey: pair.secretKey.extractBytes(),
           );
         } finally {
           pair.secretKey.dispose();
@@ -243,8 +243,19 @@ class VaultRotationCryptoService {
     if (value.length != sodium.crypto.sign.secretKeyBytes) {
       throw const FormatException('Vault signing key length is invalid');
     }
-    // A 64-byte key must be exactly the expansion of its embedded seed, so a
-    // tampered public half can never sign under a substituted identity.
+    return (
+      publicKey: _verifiedExpandedPublicKey(sodium, value),
+      privateKey: Uint8List.fromList(value),
+    );
+  }
+
+  /// A 64-byte Ed25519 key must be exactly the expansion of its embedded seed,
+  /// so a tampered public half can never sign under a substituted identity.
+  /// Returns the verified public key.
+  static Uint8List _verifiedExpandedPublicKey(
+    SodiumSumo sodium,
+    Uint8List value,
+  ) {
     final seed = SecureKey.fromList(
       sodium,
       Uint8List.sublistView(value, 0, sodium.crypto.sign.seedBytes),
@@ -253,8 +264,8 @@ class VaultRotationCryptoService {
       final pair = sodium.crypto.sign.seedKeyPair(seed);
       final expanded = pair.secretKey.extractBytes();
       try {
-        var difference = 0;
-        for (var i = 0; i < expanded.length; i++) {
+        var difference = expanded.length ^ value.length;
+        for (var i = 0; i < expanded.length && i < value.length; i++) {
           difference |= expanded[i] ^ value[i];
         }
         if (difference != 0) {
@@ -262,10 +273,7 @@ class VaultRotationCryptoService {
             'Vault signing key does not match its embedded seed',
           );
         }
-        return (
-          publicKey: Uint8List.fromList(pair.publicKey),
-          privateKey: Uint8List.fromList(value),
-        );
+        return Uint8List.fromList(pair.publicKey);
       } finally {
         expanded.fillRange(0, expanded.length, 0);
         pair.secretKey.dispose();
@@ -485,6 +493,18 @@ class VaultRotationCryptoService {
     if (!allowedLengths.contains(opened.length)) {
       opened.fillRange(0, opened.length, 0);
       throw FormatException('$label has an invalid length');
+    }
+    if (opened.length == 64) {
+      try {
+        final publicKey = _verifiedExpandedPublicKey(
+          await _sodiumLoader(),
+          opened,
+        );
+        publicKey.fillRange(0, publicKey.length, 0);
+      } catch (_) {
+        opened.fillRange(0, opened.length, 0);
+        rethrow;
+      }
     }
     return opened;
   }
@@ -936,12 +956,17 @@ class VaultRotationCryptoService {
       throw const FormatException('Invalid Discovery key material length');
     }
     final sodium = await _sodiumLoader();
-    final agentX = _agentPublicKey(agent.x25519PublicKey);
-    final agentEd = _agentPublicKey(agent.ed25519PublicKey);
-    final messageSecret = SecureKey.fromList(sodium, agentMessagePrivateKey);
-    final signing = _normalizeSigningKey(sodium, manifestSigningPrivateKey);
+    Uint8List? agentX;
+    Uint8List? agentEd;
+    SecureKey? messageSecret;
+    ({Uint8List publicKey, Uint8List privateKey})? signing;
     Uint8List? messagePublic;
+    // Every copy is allocated inside the try so a rejected input is wiped too.
     try {
+      agentX = _agentPublicKey(agent.x25519PublicKey);
+      agentEd = _agentPublicKey(agent.ed25519PublicKey);
+      messageSecret = SecureKey.fromList(sodium, agentMessagePrivateKey);
+      signing = _normalizeSigningKey(sodium, manifestSigningPrivateKey);
       messagePublic = Uint8List.fromList(
         sodium.crypto.scalarmult.base(n: messageSecret),
       );
@@ -1033,11 +1058,12 @@ class VaultRotationCryptoService {
         'manifest': {...unsigned, 'signature': signature},
       };
     } finally {
-      messageSecret.dispose();
+      messageSecret?.dispose();
       messagePublic?.fillRange(0, messagePublic.length, 0);
-      signing.privateKey.fillRange(0, signing.privateKey.length, 0);
-      agentX.fillRange(0, agentX.length, 0);
-      agentEd.fillRange(0, agentEd.length, 0);
+      signing?.privateKey.fillRange(0, signing.privateKey.length, 0);
+      signing?.publicKey.fillRange(0, signing.publicKey.length, 0);
+      agentX?.fillRange(0, agentX.length, 0);
+      agentEd?.fillRange(0, agentEd.length, 0);
     }
   }
 

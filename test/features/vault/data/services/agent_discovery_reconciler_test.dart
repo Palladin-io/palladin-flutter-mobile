@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -7,6 +8,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
+import 'package:mobile_palladin/core/network/auth_interceptor.dart';
+import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
 import 'package:mobile_palladin/core/crypto/x25519_key_wrapper.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
@@ -32,14 +35,15 @@ class _Backend {
 
   final Map<String, dynamic> vault;
   final List<Map<String, Object?>> agents;
-  final void Function()? onDiscoveryList;
+  final FutureOr<void> Function()? onDiscoveryList;
   final requests = <String>[];
   final uploads = <Map<String, dynamic>>[];
+  final uploadGuards = <bool Function()>[];
 
   late final Dio dio = Dio()
     ..interceptors.add(
       InterceptorsWrapper(
-        onRequest: (options, handler) {
+        onRequest: (options, handler) async {
           requests.add('${options.method} ${options.path}');
           Object? data;
           if (options.method == 'GET' && options.path == '/api/vaults') {
@@ -48,12 +52,15 @@ class _Backend {
               'total': 1,
             };
           } else if (options.path == '/api/vaults/$_vaultId/discovery/agents') {
-            onDiscoveryList?.call();
+            await onDiscoveryList?.call();
             data = {'items': agents, 'nextAfterId': null};
           } else if (options.path == '/api/vaults/$_vaultId') {
             data = vault;
           } else if (options.method == 'PUT') {
             uploads.add(Map<String, dynamic>.from(options.data as Map));
+            uploadGuards.add(
+              options.extra[AuthInterceptor.sessionGuardKey] as bool Function(),
+            );
           }
           handler.resolve(
             Response(requestOptions: options, statusCode: 200, data: data),
@@ -155,21 +162,14 @@ void main() {
   AgentDiscoveryReconciler reconciler(
     _Backend backend, {
     String? organizationId = _organizationId,
+    void Function()? afterMaterial,
   }) {
     final loaded = sodium!;
     return AgentDiscoveryReconciler(
       vaults: VaultRemoteDatasource(backend.dio),
       discovery: AgentDiscoveryRemoteDatasource(backend.dio),
       vaultCrypto: VaultCryptoService(sodiumLoader: () async => loaded),
-      crypto: VaultRotationCryptoService(
-        sodiumLoader: () async => loaded,
-        envelopes: VaultProtocolEnvelopeService(
-          sodiumLoader: () async => loaded,
-        ),
-        signatures: VaultProtocolSignatureService(
-          sodiumLoader: () async => loaded,
-        ),
-      ),
+      crypto: _Crypto(loaded, afterMaterial: afterMaterial),
       organizationId: () async => organizationId,
     );
   }
@@ -236,6 +236,58 @@ void main() {
     );
   });
 
+  test('the upload carries a session guard that a lock revokes', () async {
+    if (skipped()) return;
+    final backend = _Backend(vault: vault, agents: agents);
+    final subject = reconciler(backend);
+
+    expect(await subject.reconcile(memberPrivateKey), isTrue);
+    final guard = backend.uploadGuards.single;
+    expect(guard(), isTrue);
+    subject.cancel();
+    expect(guard(), isFalse);
+  });
+
+  test('a lock while material is built prevents the upload', () async {
+    if (skipped()) return;
+    late AgentDiscoveryReconciler subject;
+    final backend = _Backend(vault: vault, agents: agents);
+    subject = reconciler(backend, afterMaterial: () => subject.cancel());
+
+    expect(await subject.reconcile(memberPrivateKey), isFalse);
+
+    expect(backend.uploads, isEmpty);
+    expect(backend.requests.where((r) => r.startsWith('PUT')), isEmpty);
+  });
+
+  test('a call queued behind a pass is abandoned by a lock', () async {
+    if (skipped()) return;
+    final gate = Completer<void>();
+    var first = true;
+    final backend = _Backend(
+      vault: vault,
+      agents: agents,
+      onDiscoveryList: () async {
+        if (!first) return;
+        first = false;
+        await gate.future;
+      },
+    );
+    final subject = reconciler(backend);
+
+    final running = subject.reconcile(memberPrivateKey);
+    await pumpEventQueue();
+    final queued = subject.reconcile(memberPrivateKey);
+    await pumpEventQueue();
+    subject.cancel();
+    gate.complete();
+
+    expect(await running, isFalse);
+    expect(await queued, isFalse);
+    expect(backend.requests.where((r) => r == 'GET /api/vaults'), hasLength(1));
+    expect(backend.uploads, isEmpty);
+  });
+
   test('a Vault from another organization is never provisioned', () async {
     if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
@@ -293,4 +345,49 @@ void main() {
     );
     expect(backend.requests, isEmpty);
   });
+}
+
+/// Real crypto with an optional hook right after Discovery material exists.
+final class _Crypto extends VaultRotationCryptoService {
+  _Crypto(sodium_ffi.SodiumSumo sodium, {this.afterMaterial})
+    : super(
+        sodiumLoader: () async => sodium,
+        envelopes: VaultProtocolEnvelopeService(
+          sodiumLoader: () async => sodium,
+        ),
+        signatures: VaultProtocolSignatureService(
+          sodiumLoader: () async => sodium,
+        ),
+      );
+
+  final void Function()? afterMaterial;
+
+  @override
+  Future<Map<String, Object?>> createAgentDiscoveryMaterial({
+    required AgentDiscoveryProvisioning agent,
+    required String organizationId,
+    required String vaultId,
+    required int vdkVersion,
+    required int agentMessageKeyVersion,
+    required int manifestSigningKeyVersion,
+    required Uint8List vdk,
+    required Uint8List agentMessagePrivateKey,
+    required Uint8List manifestSigningPrivateKey,
+    DateTime? now,
+  }) async {
+    final material = await super.createAgentDiscoveryMaterial(
+      agent: agent,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      vdkVersion: vdkVersion,
+      agentMessageKeyVersion: agentMessageKeyVersion,
+      manifestSigningKeyVersion: manifestSigningKeyVersion,
+      vdk: vdk,
+      agentMessagePrivateKey: agentMessagePrivateKey,
+      manifestSigningPrivateKey: manifestSigningPrivateKey,
+      now: now,
+    );
+    afterMaterial?.call();
+    return material;
+  }
 }

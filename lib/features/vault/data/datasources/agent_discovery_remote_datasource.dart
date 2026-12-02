@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/network/auth_interceptor.dart';
+
 import '../models/agent_discovery_provisioning.dart';
 
 abstract interface class AgentDiscoveryRemote {
@@ -62,6 +64,7 @@ final class AgentDiscoveryRemoteDatasource implements AgentDiscoveryRemote {
     String agentId, {
     required Object envelope,
     required Object manifest,
+    required bool Function() isSessionCurrent,
   }) => _dio.put<void>(
     '/api/vaults/$vaultId/discovery/agents/$agentId',
     data: {
@@ -70,5 +73,8 @@ final class AgentDiscoveryRemoteDatasource implements AgentDiscoveryRemote {
       'envelope': envelope,
       'manifest': manifest,
     },
+    options: Options(
+      extra: {AuthInterceptor.sessionGuardKey: isSessionCurrent},
+    ),
   );
 }

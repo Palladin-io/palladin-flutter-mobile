@@ -41,15 +41,23 @@ final class AgentDiscoveryReconciler {
   /// Agent in every Vault was provisioned; failures are logged without values
   /// and retried by the next pass.
   Future<bool> reconcile(Uint8List memberPrivateKey) async {
-    for (var active = _active; active != null; active = _active) {
-      await active;
-    }
-    final pass = _pass(Uint8List.fromList(memberPrivateKey), _generation);
-    _active = pass;
+    // Captured before waiting: a lock while queued must abandon this call.
+    final generation = _generation;
+    final key = Uint8List.fromList(memberPrivateKey);
     try {
-      return await pass;
+      for (var active = _active; active != null; active = _active) {
+        await active;
+      }
+      if (generation != _generation) return false;
+      final pass = _pass(key, generation);
+      _active = pass;
+      try {
+        return await pass;
+      } finally {
+        if (identical(_active, pass)) _active = null;
+      }
     } finally {
-      if (identical(_active, pass)) _active = null;
+      key.fillRange(0, key.length, 0);
     }
   }
 
@@ -102,8 +110,6 @@ final class AgentDiscoveryReconciler {
         'Discovery reconciliation deferred: ${error.runtimeType}',
       );
       return false;
-    } finally {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
     }
   }
 
@@ -175,12 +181,18 @@ final class AgentDiscoveryReconciler {
             agentMessagePrivateKey: messageKey,
             manifestSigningPrivateKey: signingKey,
           );
+          // Never upload after a lock that happened while material was built;
+          // the guard also stops dispatch or a token-refresh retry later on.
+          _ensureCurrent(generation);
           await _discovery.provision(
             vaultId,
             agent.agentId,
             envelope: material['envelope']!,
             manifest: material['manifest']!,
+            isSessionCurrent: () => generation == _generation,
           );
+        } on _Cancelled {
+          rethrow;
         } catch (error) {
           complete = false;
           AppLogger.w(

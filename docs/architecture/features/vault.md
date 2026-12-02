@@ -505,9 +505,15 @@ runs a fresh pass afterwards) and lock/backgrounding cancels the running pass.
   from the random sealed box it matches web byte for byte; vectors generated
   from the web implementation live in
   `test/fixtures/agent_discovery/web_material_vectors.json`.
-- A 64-byte manifest signing key must equal the expansion of its embedded seed.
-  The canonical opener accepts the 32-byte rotation seed and the 64-byte key
-  that Vault creation stores.
+- The canonical manifest signing-key opener accepts the 32-byte rotation seed
+  and the 64-byte key that Vault creation stores, and rejects (and wipes) a
+  64-byte key that is not the expansion of its embedded seed, so FULL grant
+  approval, Script packages and Discovery only ever receive validated keys.
+- A call queued behind a running pass, or a pass interrupted while material is
+  built, never uploads after lock/backgrounding: the cancellation generation
+  is captured before waiting, re-checked before each upload, and the `PUT`
+  carries the `AuthInterceptor` session guard so it cannot be dispatched or
+  retried after the lock either.
 - VK, VDK, both Vault private keys and the copied member key are wiped in
   `finally`; per-Vault and per-Agent failures are logged by type only and
   retried by the next pass.
