@@ -128,6 +128,9 @@ only the biometric key read in `UnlockCubit`). That prompt reports `inactive`, a
 covering the locked unlock screen made the logo jump; `hidden`/`paused` still cover
 the app-switcher snapshot. `PalladinApp` re-evaluates the cover when the prompt
 ends, so a still-inactive app is covered again before unlock completes.
+The cover anchors its lockup at `BrandHero.authTopSpacing` below the safe area,
+the same position as the unlock and auth screens, so uncovering never moves the
+logo. The OS-owned native splash (centered by Android 12+) still differs.
 
 Launcher resources include adaptive icons in both `mipmap-anydpi-v26` and
 `mipmap-night-anydpi-v26`, sharing the white background without a night override.
