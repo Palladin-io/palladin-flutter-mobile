@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_auth_prompt.dart';
+
 import '../theme/app_colors.dart';
 import 'brand_hero.dart';
 import 'auth_brand_layout.dart';
@@ -8,6 +10,10 @@ import 'auth_brand_layout.dart';
 /// app-switcher snapshot masks any open vault or secret.
 class PrivacyCover extends StatelessWidget {
   const PrivacyCover({super.key});
+
+  static bool covers(AppLifecycleState state) =>
+      state != AppLifecycleState.resumed &&
+      !(state == AppLifecycleState.inactive && AppAuthPrompt.active.value > 0);
 
   @override
   Widget build(BuildContext context) {
