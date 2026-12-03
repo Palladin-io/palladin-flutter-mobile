@@ -84,6 +84,20 @@ void main() {
             (vector['descriptor'] as Map)['wrapperSuiteId'] ==
             'palladin-xwing-v1',
       )) {
+    test('reproduces the shared package of ${vector['name']}', () async {
+      // Cross-implementation seal check: Rust and TypeScript reproduce the
+      // same bytes from the published encapsulation randomness.
+      final sealed = await wrapper.sealDerandomized(
+        descriptor: descriptorOf(vector),
+        key: hexBytes(vector['wrappedKeyHex'] as String),
+        recipient: recipientOf(vector),
+        encapsulationRandomness: hexBytes(
+          vector['encapsulationRandomnessHex'] as String,
+        ),
+      );
+      expect(sealed, vector['encodedSealedKeyPackage']);
+    });
+
     test('seals and reopens ${vector['name']}', () async {
       final descriptor = descriptorOf(vector);
       final key = hexBytes(vector['wrappedKeyHex'] as String);

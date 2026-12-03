@@ -142,6 +142,18 @@ void main() {
         'agentMessageKeyVersion': 1,
         'manifestSigningKeyVersion': 1,
       });
+      // key-wrapper v1 (palladin-protocol 942f3bb): absent descriptor fields are
+      // omitted; the backend rejects an explicit null as malformed.
+      final wire = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
+      final creatorDescriptor =
+          ((wire['creatorVaultKey'] as Map<String, dynamic>)['wrappedVaultKey']
+                  as Map<String, dynamic>)['descriptor']
+              as Map<String, dynamic>;
+      expect(jsonEncode(creatorDescriptor), isNot(contains('null')));
+      expect(
+        (creatorDescriptor['scope'] as Map).keys,
+        unorderedEquals({'organizationId', 'vaultId', 'memberId'}),
+      );
       final serialized = jsonEncode(payload);
       expect(serialized, isNot(contains('Highly Secret Vault')));
       expect(serialized, isNot(contains('Confidential description')));

@@ -417,9 +417,16 @@ class KeyWrapper {
     final hash = _contextHash(context.encode());
     final publicKey = recipient.publicKey;
     final xwing = XWing(sodium);
-    final (sharedSecret, kemCiphertext) = randomness == null
-        ? xwing.encapsulate(publicKey)
-        : xwing.encapsulateDerandomized(publicKey, randomness);
+    final Uint8List sharedSecret;
+    final Uint8List kemCiphertext;
+    try {
+      (sharedSecret, kemCiphertext) = randomness == null
+          ? xwing.encapsulate(publicKey)
+          : xwing.encapsulateDerandomized(publicKey, randomness);
+    } on ArgumentError {
+      // Wrong length or a key failing the FIPS 203 modulus check.
+      throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
+    }
     final aeadKey = _xwingAeadKey(sharedSecret, hash, publicKey, kemCiphertext);
     final secureKey = SecureKey.fromList(sodium, aeadKey);
     try {
