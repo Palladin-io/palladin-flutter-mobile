@@ -12,7 +12,6 @@ import '../../../../core/storage/biometric_key_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/auth_brand_layout.dart';
-import '../../../../core/widgets/privacy_cover.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/widgets/auth_brand_header.dart';
@@ -317,12 +316,9 @@ class _UnlockViewState extends State<_UnlockView> with WidgetsBindingObserver {
     _autoBiometricAttempted = true;
     FocusScope.of(context).unfocus();
     final l10n = AppLocalizations.of(context)!;
-    final cubit = context.read<UnlockCubit>();
-    await AppAuthPrompt.guard(
-      () => cubit.unlockWithBiometrics(
-        copy: _biometricCopy(l10n),
-        defaultVaultName: l10n.defaultVaultName,
-      ),
+    await context.read<UnlockCubit>().unlockWithBiometrics(
+      copy: _biometricCopy(l10n),
+      defaultVaultName: l10n.defaultVaultName,
     );
   }
 

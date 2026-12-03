@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/utils/app_auth_prompt.dart';
 import 'package:mobile_palladin/core/widgets/privacy_cover.dart';
 
 void main() {
