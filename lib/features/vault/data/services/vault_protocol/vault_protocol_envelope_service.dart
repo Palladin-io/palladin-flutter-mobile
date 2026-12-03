@@ -21,11 +21,6 @@ final class VaultEnvelopeExpectations {
 abstract interface class VaultEnvelopeCryptography {
   Future<Uint8List> randomKey();
 
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
-  });
-
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
@@ -170,28 +165,6 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
       message.fillRange(0, message.length, 0);
       nonce.fillRange(0, nonce.length, 0);
       aad.fillRange(0, aad.length, 0);
-    }
-  }
-
-  @override
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
-  }) async {
-    if (packageBytes.isEmpty ||
-        packageBytes.length > _maximumSealedPlaintextBytes ||
-        recipientPublicKey.length != 32) {
-      throw const FormatException('invalid Vault package or recipient key');
-    }
-    final sodium = await _sodiumLoader();
-    final plaintext = Uint8List.fromList(packageBytes);
-    try {
-      return sodium.crypto.box.seal(
-        message: plaintext,
-        publicKey: recipientPublicKey,
-      );
-    } finally {
-      plaintext.fillRange(0, plaintext.length, 0);
     }
   }
 

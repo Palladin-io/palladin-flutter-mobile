@@ -27,7 +27,6 @@ import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
 import 'vault_protocol/vault_protocol_envelope_service.dart';
 import 'vault_protocol/vault_protocol_kdf.dart';
-import 'vault_protocol/vault_protocol_fingerprint.dart';
 import 'vault_protocol/vault_protocol_signature_service.dart';
 import 'vault_rotation_crypto_service.dart';
 import 'agent_visibility_projector.dart';
@@ -1300,13 +1299,15 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         organizationId: organizationId,
         vaultId: expected.vaultId,
         entryId: expected.id,
-        entryRevision: nextRevision,
+        entryRevision: int.parse(nextRevision),
         memberKeyGeneration: generation,
-        type: type,
-        agentLabel: memberSecret['agentLabel'] as String,
-        description: description,
-        content: canonicalContent,
-        policy: policy,
+        projection: () => (
+          type: type,
+          agentLabel: memberSecret['agentLabel'] as String,
+          description: description,
+          content: canonicalContent,
+          policy: policy,
+        ),
       );
       final response = await _commitAutoFillAwareMutation(
         () => _entries.updateCanonicalEntry(expected.vaultId, expected.id, {
@@ -1482,13 +1483,13 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         vaultDiscoveryKey: discoveryKey,
         existingEntryDek: entryDek,
       );
-      final grantEnvelopes = await _refreshActiveGrantsV2(
+      final grantEnvelopes = await _refreshActiveGrants(
         organizationId: organizationId,
         vaultId: expected.vaultId,
         entryId: expected.id,
         entryRevision: nextRevision,
         memberKeyGeneration: generation,
-        secret: canonicalSecret,
+        projection: () => _grantProjection(canonicalSecret),
       );
       final scriptGrantRefresh = await _refreshActiveScriptGrants(
         organizationId: organizationId,
@@ -2078,13 +2079,13 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         vaultDiscoveryKey: discoveryKey,
         existingEntryDek: entryDek,
       );
-      final grants = await _refreshActiveGrantsV2(
+      final grants = await _refreshActiveGrants(
         organizationId: organizationId,
         vaultId: vaultId,
         entryId: archived.entryId,
         entryRevision: nextRevision,
         memberKeyGeneration: generation,
-        secret: secret,
+        projection: () => _grantProjection(secret),
       );
       final request = <String, dynamic>{
         'baseRevision': snapshot.entry['currentRevision'],
@@ -2141,70 +2142,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     } on DioException catch (error) {
       throw CanonicalEntryDetailException(_classifyDio(error));
     }
-  }
-
-  Future<List<Map<String, dynamic>>> _refreshActiveGrants({
-    required String organizationId,
-    required String vaultId,
-    required String entryId,
-    required String entryRevision,
-    required int memberKeyGeneration,
-    required EntryType type,
-    required String agentLabel,
-    required String description,
-    required Map<String, dynamic> content,
-    required AgentVisibilityPolicy policy,
-  }) async {
-    final active = <GrantModel>[];
-    final seenCursors = <String>{};
-    String? cursor;
-    do {
-      final page = await _grants.listGrants(
-        vaultId,
-        status: 'active',
-        cursor: cursor,
-        pageSize: 100,
-      );
-      active.addAll(page.grants);
-      if (active.length > 1000) {
-        throw const FormatException('Active grant refresh exceeds limit');
-      }
-      cursor = page.nextCursor;
-      if (cursor != null && !seenCursors.add(cursor)) {
-        throw const FormatException('Repeated active grant cursor');
-      }
-    } while (cursor != null);
-
-    final result = <Map<String, dynamic>>[];
-    for (final model in active) {
-      final grant = model.toEntity();
-      if (grant.scope != GrantScope.granular) continue;
-      final scopes = grant.entryScopes
-          .where((scope) => scope.entryId == entryId)
-          .toList(growable: false);
-      if (scopes.isEmpty) continue;
-      if (scopes.length != 1 ||
-          grant.agentPublicKey == null ||
-          grant.agentPublicKey!.isEmpty ||
-          grant.recipientAgentKeyVersion == null) {
-        throw const FormatException('Incomplete active grant metadata');
-      }
-      result.add(
-        await _refreshGrant(
-          organizationId: organizationId,
-          grant: grant,
-          scope: scopes.single,
-          entryRevision: entryRevision,
-          memberKeyGeneration: memberKeyGeneration,
-          type: type,
-          agentLabel: agentLabel,
-          description: description,
-          content: content,
-          policy: policy,
-        ),
-      );
-    }
-    return result;
   }
 
   MemberSecret _canonicalSecret({
@@ -2393,13 +2330,16 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     return uri == null || uri.host.isEmpty ? null : uri.host.toLowerCase();
   }
 
-  Future<List<Map<String, dynamic>>> _refreshActiveGrantsV2({
+  /// Re-seals every active GRANULAR grant on this Entry to the published
+  /// suite of its Agent key; a recipient still on a read-only suite fails the
+  /// whole edit with [KeyMigrationPendingException] instead of being skipped.
+  Future<List<Map<String, dynamic>>> _refreshActiveGrants({
     required String organizationId,
     required String vaultId,
     required String entryId,
     required int entryRevision,
     required int memberKeyGeneration,
-    required MemberSecret secret,
+    required _GrantProjection Function() projection,
   }) async {
     final active = <GrantModel>[];
     String? cursor;
@@ -2421,6 +2361,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       }
     } while (cursor != null);
     final result = <Map<String, dynamic>>[];
+    _GrantProjection? projected;
     for (final model in active) {
       final grant = model.toEntity();
       if (grant.scope != GrantScope.granular) continue;
@@ -2428,66 +2369,71 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           .where((scope) => scope.entryId == entryId)
           .toList();
       if (scopes.isEmpty) continue;
+      final agentId = grant.agentId;
+      final publicKey = grant.agentPublicKey;
+      final recipientKeyVersion = grant.recipientAgentKeyVersion;
       if (scopes.length != 1 ||
-          grant.agentPublicKey == null ||
-          grant.recipientAgentKeyVersion == null) {
+          agentId == null ||
+          publicKey == null ||
+          publicKey.isEmpty ||
+          recipientKeyVersion == null) {
         throw const FormatException('Incomplete active grant metadata');
       }
+      final entryV2 =
+          _entryV2 ??
+          (throw const FormatException('Missing canonical grant cryptography'));
       final scope = scopes.single;
-      final recipient = Uint8List.fromList(
-        base64.decode(grant.agentPublicKey!),
+      final source = projected ??= projection();
+      final entryType = VaultEntryType.values.byName(source.type.name);
+      final allowed = AgentVisibilityProjector.grantableFieldIds(
+        type: source.type,
+        agentLabel: source.agentLabel,
+        description: source.description,
+        content: source.content,
+        policy: source.policy,
+      ).map((id) => _canonicalGrantFieldId(entryType, id)).toSet();
+      final fields =
+          (scope.fieldSelectionMode == 'all'
+                  ? allowed
+                  : scope.fieldSelectionMode == 'selected'
+                  ? scope.selectedFieldIds ?? scope.fieldIds
+                  : scope.fieldIds)
+              .map((id) => _canonicalGrantFieldId(entryType, id))
+              .where(allowed.contains)
+              .toList()
+            ..sort();
+      if (fields.isEmpty) {
+        throw const FormatException('Entry has no grantable fields');
+      }
+      final remaining = grant.queryLimit == null
+          ? null
+          : grant.queryLimit! - (grant.queryCount ?? 0);
+      if (remaining != null && remaining <= 0) {
+        throw const FormatException('Active grant has no remaining uses');
+      }
+      final payload = AgentVisibilityProjector.grantPayloadV2(
+        type: source.type,
+        vaultId: vaultId,
+        agentLabel: source.agentLabel,
+        description: source.description,
+        content: source.content,
+        policy: source.policy,
+        approvedFieldIds: fields,
+      );
+      final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
+        payload,
+      );
+      if (envelopeFieldIds.length != fields.length ||
+          envelopeFieldIds.indexed.any((item) => item.$2 != fields[item.$1])) {
+        throw const FormatException('Grant field projection drift');
+      }
+      final agentKeySuite = _agentKeySuite(grant.agentKeySuiteId);
+      final recipient = VaultProtocolBytes.base64Decode(
+        publicKey,
+        maximumBytes: agentKeySuite.publicKeyBytes,
       );
       try {
-        final projection = _grantProjection(secret);
-        final allowed = AgentVisibilityProjector.grantableFieldIds(
-          type: projection.type,
-          agentLabel: projection.agentLabel,
-          description: projection.description,
-          content: projection.content,
-          policy: projection.policy,
-        ).map((id) => _canonicalGrantFieldId(secret.entryType, id)).toSet();
-        final fields =
-            (scope.fieldSelectionMode == 'all'
-                    ? allowed
-                    : scope.fieldSelectionMode == 'selected'
-                    ? scope.selectedFieldIds ?? scope.fieldIds
-                    : scope.fieldIds)
-                .map((id) => _canonicalGrantFieldId(secret.entryType, id))
-                .where(allowed.contains)
-                .toList()
-              ..sort();
-        if (fields.isEmpty) {
-          throw const FormatException('Entry has no grantable fields');
-        }
-        final remaining = grant.queryLimit == null
-            ? null
-            : grant.queryLimit! - (grant.queryCount ?? 0);
-        if (remaining != null && remaining <= 0) {
-          throw const FormatException('Active grant has no remaining uses');
-        }
-        final agentId = grant.agentId;
-        if (agentId == null) {
-          throw const FormatException('Active grant has no Agent principal');
-        }
-        final payload = AgentVisibilityProjector.grantPayloadV2(
-          type: projection.type,
-          vaultId: vaultId,
-          agentLabel: projection.agentLabel,
-          description: projection.description,
-          content: projection.content,
-          policy: projection.policy,
-          approvedFieldIds: fields,
-        );
-        final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
-          payload,
-        );
-        if (envelopeFieldIds.length != fields.length ||
-            envelopeFieldIds.indexed.any(
-              (item) => item.$2 != fields[item.$1],
-            )) {
-          throw const FormatException('Grant field projection drift');
-        }
-        final envelope = await _entryV2!.sealGrant(
+        final envelope = await entryV2.sealGrant(
           organizationId: organizationId,
           vaultId: vaultId,
           entryId: entryId,
@@ -2496,10 +2442,10 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           entryRevision: entryRevision,
           memberKeyGeneration: memberKeyGeneration,
           agentPublicKey: recipient,
-          agentKeySuite: _agentKeySuite(grant.agentKeySuiteId),
-          recipientKeyVersion: grant.recipientAgentKeyVersion!,
+          agentKeySuite: agentKeySuite,
+          recipientKeyVersion: recipientKeyVersion,
           approvedMethods: _methodBits(grant.methods),
-          deliveryPolicy: 0,
+          deliveryPolicy: source.type.deliveryPolicyCode(),
           fieldIds: envelopeFieldIds,
           grantPayload: payload,
           grantEnvelopeRevision: int.parse(
@@ -2797,14 +2743,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     }
   }
 
-  ({
-    EntryType type,
-    String agentLabel,
-    String description,
-    Map<String, dynamic> content,
-    AgentVisibilityPolicy policy,
-  })
-  _grantProjection(MemberSecret secret) {
+  _GrantProjection _grantProjection(MemberSecret secret) {
     final adapted = adaptCanonicalSecret(
       Map<String, dynamic>.from(secret.toJson()),
     );
@@ -2860,164 +2799,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     (_, final value) => value.startsWith('custom:') ? value : 'custom:$value',
   };
 
-  Future<Map<String, dynamic>> _refreshGrant({
-    required String organizationId,
-    required Grant grant,
-    required GrantEntryScope scope,
-    required String entryRevision,
-    required int memberKeyGeneration,
-    required EntryType type,
-    required String agentLabel,
-    required String description,
-    required Map<String, dynamic> content,
-    required AgentVisibilityPolicy policy,
-  }) async {
-    Uint8List? grantKey;
-    Uint8List? recipientKey;
-    Uint8List? fingerprint;
-    Uint8List? plaintext;
-    Uint8List? wrappedKey;
-    try {
-      final envelopeRevision = _incrementValue(
-        scope.grantEnvelopeRevision,
-        'grantEnvelopeRevision',
-      );
-      final grantKeyVersion = _incrementInt(
-        scope.grantKeyVersion,
-        'grantKeyVersion',
-      );
-      final recipientKeyVersion = grant.recipientAgentKeyVersion!;
-      try {
-        recipientKey = Uint8List.fromList(base64.decode(grant.agentPublicKey!));
-      } on FormatException {
-        throw const FormatException('Invalid Agent public key');
-      }
-      if (recipientKey.length != 32) {
-        throw const FormatException('Invalid Agent public key');
-      }
-      fingerprint = vaultPublicKeyFingerprint(
-        VaultPublicKeyKind.agentEncryption,
-        recipientKey,
-      );
-      final fingerprintWire = VaultProtocolBytes.base64UrlEncode(fingerprint);
-      final approvedMethods = _methodBits(grant.methods);
-      final remainingUses = grant.queryLimit == null
-          ? null
-          : grant.queryLimit! - (grant.queryCount ?? 0);
-      if (remainingUses != null && remainingUses <= 0) {
-        throw const FormatException('Active grant has no remaining uses');
-      }
-      final expiresAt = grant.expiresAt == null
-          ? null
-          : _canonicalInstant(grant.expiresAt!);
-      final grantable =
-          AgentVisibilityProjector.grantableFieldIds(
-                type: type,
-                agentLabel: agentLabel,
-                description: description,
-                content: content,
-                policy: policy,
-              )
-              .map(
-                (id) => _canonicalGrantFieldId(
-                  VaultEntryType.values.byName(type.name),
-                  id,
-                ),
-              )
-              .toSet();
-      final approvedFieldIds =
-          (scope.fieldSelectionMode == 'all'
-                  ? grantable
-                  : scope.fieldSelectionMode == 'selected'
-                  ? scope.selectedFieldIds ?? scope.fieldIds
-                  : scope.fieldIds)
-              .map(
-                (id) => _canonicalGrantFieldId(
-                  VaultEntryType.values.byName(type.name),
-                  id,
-                ),
-              )
-              .where(grantable.contains)
-              .toList()
-            ..sort();
-      if (approvedFieldIds.isEmpty) {
-        throw const FormatException('Entry has no grantable fields');
-      }
-      final payload = AgentVisibilityProjector.grantPayloadV2(
-        type: type,
-        vaultId: grant.vaultId,
-        agentLabel: agentLabel,
-        description: description,
-        content: content,
-        policy: policy,
-        approvedFieldIds: approvedFieldIds,
-      );
-      final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
-        payload,
-      );
-      plaintext = VaultProtocolBytes.utf8Encode(canonicalizeVaultJson(payload));
-      grantKey = await _envelopes.randomKey();
-      final context = <String, Object?>{
-        'organizationId': organizationId,
-        'vaultId': grant.vaultId,
-        'entryId': scope.entryId,
-        'grantId': grant.id,
-        'agentId': grant.agentId,
-        'grantEnvelopeRevision': envelopeRevision,
-        'entryRevision': entryRevision,
-        'grantKeyVersion': grantKeyVersion,
-        'approvedMethods': approvedMethods,
-        'expiresAt': ?expiresAt,
-        'useLimit': ?remainingUses,
-        'recipientAgentKeyVersion': recipientKeyVersion,
-        'recipientAgentKeyFingerprint': fingerprintWire,
-        'header': {
-          'protocolVersion': 2,
-          'algorithmSuite': 1,
-          'resourceKind': 4,
-          'projectionKind': 6,
-          'resourceRevision': envelopeRevision,
-          'keyVersion': grantKeyVersion,
-          'memberKeyGeneration': memberKeyGeneration,
-          'nonce': '',
-        },
-      };
-      final encrypted = await _envelopes.encrypt(
-        profile: VaultAadProfile.grantPayload,
-        context: context,
-        plaintext: plaintext,
-        key: grantKey,
-      );
-      wrappedKey = await _envelopes.sealPackage(
-        packageBytes: grantKey,
-        recipientPublicKey: recipientKey,
-      );
-      return {
-        'organizationId': organizationId,
-        'vaultId': grant.vaultId,
-        'grantId': grant.id,
-        'entryId': scope.entryId,
-        'grantEnvelopeRevision': envelopeRevision,
-        'entryRevision': entryRevision,
-        'protocolVersion': 2,
-        'algorithmSuite': 1,
-        'grantKeyVersion': grantKeyVersion,
-        'memberKeyGeneration': memberKeyGeneration,
-        'recipientAgentKeyVersion': recipientKeyVersion,
-        'ciphertext': encrypted['ciphertext'],
-        'nonce': encrypted['nonce'],
-        'agentWrappedGrantDek': VaultProtocolBytes.base64UrlEncode(wrappedKey),
-        'agentWrapperSuite': 1,
-        'agentKeyFingerprint': fingerprintWire,
-        'fieldIds': envelopeFieldIds,
-        'expiresAt': ?expiresAt,
-        'remainingUses': ?remainingUses,
-      };
-    } finally {
-      _wipe([grantKey, recipientKey, fingerprint, plaintext, wrappedKey]);
-    }
-  }
-
   int _methodBits(List<GrantMethod> methods) {
     var bits = 0;
     for (final method in methods) {
@@ -3047,12 +2828,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       throw FormatException('$name invalid');
     }
     return raw + 1;
-  }
-
-  String _canonicalInstant(DateTime value) {
-    final wire = value.toUtc().toIso8601String();
-    final withoutZeros = wire.replaceFirst(RegExp(r'0+Z$'), 'Z');
-    return withoutZeros.replaceFirst('.Z', 'Z');
   }
 
   void _validateScope(Map<String, dynamic> value, EntryEntity expected) {
@@ -3267,3 +3042,11 @@ WrapperSuite _agentKeySuite(String? keySuiteId) => keySuiteId == null
     ? WrapperSuite.x25519SealedBoxV1
     : WrapperSuite.tryParse(keySuiteId) ??
           (throw const FormatException('Unknown Agent key suite'));
+
+typedef _GrantProjection = ({
+  EntryType type,
+  String agentLabel,
+  String description,
+  Map<String, dynamic> content,
+  AgentVisibilityPolicy policy,
+});

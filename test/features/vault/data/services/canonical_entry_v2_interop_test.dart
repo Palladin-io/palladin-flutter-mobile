@@ -3,8 +3,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
-    show WrapperSuite;
+import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
+import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
+import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:sodium/sodium_sumo.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
@@ -45,6 +48,13 @@ class _Grants extends Mock implements GrantsRemoteDatasource {}
 
 class _EntryV2 extends Mock implements EntryV2CryptoService {}
 
+bool _containsNull(Object? value) => switch (value) {
+  null => true,
+  Map() => value.values.any(_containsNull),
+  List() => value.any(_containsNull),
+  _ => false,
+};
+
 class _UnusedEnvelopes implements VaultEnvelopeCryptography {
   Never _unused() => throw StateError('legacy envelope path used');
   @override
@@ -63,11 +73,6 @@ class _UnusedEnvelopes implements VaultEnvelopeCryptography {
   }) async => _unused();
   @override
   Future<Uint8List> randomKey() async => _unused();
-  @override
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
-  }) async => _unused();
 }
 
 void main() {
@@ -2344,4 +2349,297 @@ void main() {
       ).called(1);
     },
   );
+
+  group('granular grant refresh on Entry edit', () {
+    const grantId = '77777777-7777-4777-8777-777777777777';
+    const agentId = '88888888-8888-4888-8888-888888888888';
+
+    GrantModel activeGrant({
+      required String agentPublicKey,
+      required String? agentKeySuiteId,
+    }) => GrantModel(
+      id: grantId,
+      vaultId: vaultId,
+      agentId: agentId,
+      status: 'active',
+      type: GrantScope.granular,
+      createdAt: '2026-11-01T00:00:00Z',
+      agentPublicKey: agentPublicKey,
+      agentKeySuiteId: agentKeySuiteId,
+      recipientAgentKeyVersion: 2,
+      methods: 'Get',
+      queryLimit: 5,
+      queryCount: 1,
+      entryScopes: [
+        GrantEntryScope(
+          entryId: entryId,
+          fieldIds: const ['key.value'],
+          grantEnvelopeRevision: '1',
+          grantKeyVersion: 1,
+        ),
+      ],
+    );
+
+    void stubGrants(GrantModel grant) => when(
+      () => grants.listGrants(
+        vaultId,
+        status: 'active',
+        cursor: any(named: 'cursor'),
+        pageSize: 100,
+      ),
+    ).thenAnswer((_) async => GrantPage(grants: [grant]));
+
+    void forwardSealGrant(EntryV2CryptoService real) =>
+        when(
+          () => crypto.sealGrant(
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
+            entryId: any(named: 'entryId'),
+            grantId: any(named: 'grantId'),
+            agentId: any(named: 'agentId'),
+            entryRevision: any(named: 'entryRevision'),
+            memberKeyGeneration: any(named: 'memberKeyGeneration'),
+            agentPublicKey: any(named: 'agentPublicKey'),
+            agentKeySuite: any(named: 'agentKeySuite'),
+            recipientKeyVersion: any(named: 'recipientKeyVersion'),
+            approvedMethods: any(named: 'approvedMethods'),
+            deliveryPolicy: any(named: 'deliveryPolicy'),
+            fieldIds: any(named: 'fieldIds'),
+            grantPayload: any(named: 'grantPayload'),
+            grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
+            grantKeyVersion: any(named: 'grantKeyVersion'),
+            expiresAt: any(named: 'expiresAt'),
+            remainingUses: any(named: 'remainingUses'),
+          ),
+        ).thenAnswer(
+          (invocation) =>
+              Function.apply(
+                    real.sealGrant,
+                    const [],
+                    invocation.namedArguments,
+                  )
+                  as Future<Map<String, Object?>>,
+        );
+
+    Future<void> editKey() => service.update(
+      snapshot: CanonicalEntrySnapshot(
+        entry: head(),
+        secret: {
+          'agentLabel': 'Key',
+          'agentVisibilityPolicy': {
+            'discoverable': true,
+            'fields': {'agentLabel': 'discovery', 'value': 'onGrantValue'},
+          },
+        },
+        payload: {'value': 'synthetic-old'},
+      ),
+      expected: EntryEntity(
+        id: entryId,
+        vaultId: vaultId,
+        label: 'Key',
+        type: EntryType.key,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ),
+      label: 'Key',
+      description: '',
+      icon: '',
+      type: EntryType.key,
+      content: {'value': 'synthetic-new'},
+      memberPrivateKey: Uint8List(32),
+    );
+
+    test(
+      'seals the GrantDEK to an X-Wing Agent in the canonical key-wrapper shape',
+      () async {
+        final SodiumSumo sodium;
+        try {
+          sodium = await SodiumSumoInit.init();
+        } catch (_) {
+          markTestSkipped('libsodium unavailable');
+          return;
+        }
+        final xwing = XWing(sodium);
+        final agentSeed = xwing.generateSeed();
+        final agentPublicKey = xwing.publicKeyFromSeed(agentSeed);
+        addTearDown(() => agentSeed.fillRange(0, agentSeed.length, 0));
+        stubGrants(
+          activeGrant(
+            agentPublicKey: base64.encode(agentPublicKey),
+            agentKeySuiteId: 'palladin-xwing-v1',
+          ),
+        );
+        forwardSealGrant(
+          EntryV2CryptoService(sodiumLoader: () async => sodium),
+        );
+        Map<String, dynamic>? request;
+        when(
+          () => entries.updateCanonicalEntry(vaultId, entryId, any()),
+        ).thenAnswer((invocation) async {
+          request = invocation.positionalArguments[2] as Map<String, dynamic>;
+          return Response(
+            requestOptions: RequestOptions(path: '/update'),
+            statusCode: 200,
+          );
+        });
+
+        await editKey();
+
+        final envelope = Map<String, dynamic>.from(
+          (request!['grantEnvelopes'] as List).single as Map,
+        );
+        expect(envelope.keys.toSet(), {
+          'descriptor',
+          'encodedSuitePayload',
+          'wrappedGrantDek',
+          'fieldIds',
+        });
+        expect(envelope.values.any((value) => value == null), isFalse);
+        expect(envelope['fieldIds'], ['key.value']);
+        final descriptorJson = Map<String, dynamic>.from(
+          envelope['descriptor'] as Map,
+        );
+        final binding = Map<String, dynamic>.from(
+          descriptorJson['binding'] as Map,
+        );
+        expect(descriptorJson['resourceRevision'], '2');
+        expect(descriptorJson['keyVersion'], 2);
+        expect(descriptorJson['memberKeyGeneration'], 3);
+        expect(binding['entryRevision'], '8');
+        expect(binding['wrapperSuiteId'], 'palladin-xwing-v1');
+        expect(binding['recipientKeyVersion'], 2);
+        expect(binding['approvedMethods'], 1);
+        expect(binding['deliveryPolicy'], 0);
+        expect(binding['remainingUses'], 4);
+
+        final wrapped = Map<String, dynamic>.from(
+          envelope['wrappedGrantDek'] as Map,
+        );
+        final wrapperJson = Map<String, dynamic>.from(
+          wrapped['descriptor'] as Map,
+        );
+        expect(
+          _containsNull(wrapped),
+          isFalse,
+          reason: 'key-wrapper/v1 omits absent fields; null is malformed',
+        );
+        expect(wrapperJson['wrapperSuiteId'], 'palladin-xwing-v1');
+        expect(wrapperJson['purpose'], WrapperPurpose.grantDek.id);
+        expect((wrapperJson['scope'] as Map).keys.toSet(), {
+          'organizationId',
+          'vaultId',
+          'entryId',
+          'grantOrRequestId',
+          'agentId',
+        });
+
+        final fingerprint = recipientFingerprint(
+          WrapperSuite.xwingV1,
+          RecipientKeyKind.agentEncryption.id,
+          agentPublicKey,
+        );
+        final scope = EnvelopeScope(
+          organizationId: EnvelopeId.parse(orgId),
+          vaultId: EnvelopeId.parse(vaultId),
+          entryId: EnvelopeId.parse(entryId),
+          grantOrRequestId: EnvelopeId.parse(grantId),
+          agentId: EnvelopeId.parse(agentId),
+        );
+        final descriptor = EnvelopeDescriptor(
+          purpose: EnvelopePurpose.grant,
+          scope: scope,
+          resourceRevision: 2,
+          keyVersion: 2,
+          memberKeyGeneration: 3,
+          purposeData: GrantPurposeData(
+            entryRevision: 8,
+            wrapperSuite: WrapperSuite.xwingV1,
+            recipientKeyVersion: 2,
+            recipientFingerprint: fingerprint,
+            methods: 1,
+            deliveryPolicy: 0,
+            fieldSetCommitment: computeFieldSetCommitment(['key.value']),
+            remainingUses: 4,
+          ),
+        );
+        Uint8List? grantDek;
+        Uint8List? plaintext;
+        try {
+          grantDek = await RecipientKeyWrapper(sodiumLoader: () async => sodium)
+              .open(
+                wrapped: base64Url.decode(
+                  base64Url.normalize(
+                    wrapped['encodedSealedKeyPackage'] as String,
+                  ),
+                ),
+                context: WrapperContext(
+                  suiteId: WrapperSuite.xwingV1,
+                  purpose: WrapperPurpose.grantDek,
+                  scope: scope,
+                  resourceRevision: 2,
+                  wrappedKeyVersion: 2,
+                  memberKeyGeneration: 3,
+                  recipientKeyVersion: 2,
+                  recipientFingerprint: fingerprint,
+                  parentDescriptorHash: WrapperContext.hashParent(descriptor),
+                ),
+                recipientSecretKey: agentSeed,
+              );
+          plaintext =
+              await XChaChaVaultEnvelopeSuite(
+                sodiumLoader: () async => sodium,
+              ).open(
+                descriptor: descriptor,
+                rootKey: grantDek,
+                payload: EncodedSuitePayload.fromBase64Url(
+                  envelope['encodedSuitePayload'] as String,
+                ),
+              );
+          final payload = jsonDecode(utf8.decode(plaintext)) as Map;
+          expect(payload['schema'], 'palladin.grant-payload.v2');
+          expect(
+            (payload['fields'] as List).single,
+            containsPair('value', 'synthetic-new'),
+          );
+        } finally {
+          grantDek?.fillRange(0, grantDek.length, 0);
+          plaintext?.fillRange(0, plaintext.length, 0);
+        }
+      },
+    );
+
+    for (final suiteId in [null, 'palladin-x25519-sealed-box-v1']) {
+      test(
+        'fails closed for an Agent publishing only a legacy key ($suiteId)',
+        () async {
+          final SodiumSumo sodium;
+          try {
+            sodium = await SodiumSumoInit.init();
+          } catch (_) {
+            markTestSkipped('libsodium unavailable');
+            return;
+          }
+          stubGrants(
+            activeGrant(
+              agentPublicKey: base64.encode(
+                sodium.crypto.box.keyPair().publicKey,
+              ),
+              agentKeySuiteId: suiteId,
+            ),
+          );
+          forwardSealGrant(
+            EntryV2CryptoService(sodiumLoader: () async => sodium),
+          );
+
+          await expectLater(
+            editKey(),
+            throwsA(isA<KeyMigrationPendingException>()),
+          );
+          verifyNever(
+            () => entries.updateCanonicalEntry(vaultId, entryId, any()),
+          );
+        },
+      );
+    }
+  });
 }

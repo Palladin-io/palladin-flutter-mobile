@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
+    show WrapperSuite;
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
@@ -12,6 +14,7 @@ import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_d
 import 'package:mobile_palladin/features/grants/data/models/grant_model.dart';
 import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
@@ -27,6 +30,8 @@ class _Keys extends Mock implements VaultRotationCryptoService {}
 
 class _Grants extends Mock implements GrantsRemoteDatasource {}
 
+class _EntryV2 extends Mock implements EntryV2CryptoService {}
+
 class _RecordingEnvelopes implements VaultEnvelopeCryptography {
   final encrypted =
       <
@@ -39,12 +44,6 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
 
   @override
   Future<Uint8List> randomKey() async => Uint8List.fromList(List.filled(32, 7));
-
-  @override
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
-  }) async => Uint8List.fromList(List.filled(80, 8));
 
   @override
   Future<Uint8List> decrypt({
@@ -216,6 +215,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(<String, dynamic>{});
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(WrapperSuite.xwingV1);
   });
 
   setUp(() {
@@ -572,6 +572,81 @@ void main() {
     },
   );
 
+  ({CanonicalEntryDetailService service, _EntryV2 crypto}) grantRefresher() {
+    final crypto = _EntryV2();
+    when(
+      () => crypto.sealGrant(
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
+        grantId: any(named: 'grantId'),
+        agentId: any(named: 'agentId'),
+        entryRevision: any(named: 'entryRevision'),
+        memberKeyGeneration: any(named: 'memberKeyGeneration'),
+        agentPublicKey: any(named: 'agentPublicKey'),
+        agentKeySuite: any(named: 'agentKeySuite'),
+        recipientKeyVersion: any(named: 'recipientKeyVersion'),
+        approvedMethods: any(named: 'approvedMethods'),
+        deliveryPolicy: any(named: 'deliveryPolicy'),
+        fieldIds: any(named: 'fieldIds'),
+        grantPayload: any(named: 'grantPayload'),
+        grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
+        grantKeyVersion: any(named: 'grantKeyVersion'),
+        expiresAt: any(named: 'expiresAt'),
+        remainingUses: any(named: 'remainingUses'),
+      ),
+    ).thenAnswer((_) async => {'sealed': true});
+    return (
+      service: CanonicalEntryDetailService(
+        entries: entries,
+        vaults: vaults,
+        keys: keys,
+        envelopes: envelopes,
+        grants: grants,
+        entryV2: crypto,
+        autoFillMutationNotifier: autoFillMutationNotifier,
+      ),
+      crypto: crypto,
+    );
+  }
+
+  Map<Symbol, dynamic> sealedGrant(_EntryV2 crypto) =>
+      verify(
+        () => crypto.sealGrant(
+          organizationId: organizationId,
+          vaultId: vaultId,
+          entryId: entryId,
+          grantId: '44444444-4444-4444-8444-444444444444',
+          agentId: '55555555-5555-4555-8555-555555555555',
+          entryRevision: captureAny(named: 'entryRevision'),
+          memberKeyGeneration: 3,
+          agentPublicKey: any(named: 'agentPublicKey'),
+          agentKeySuite: WrapperSuite.xwingV1,
+          recipientKeyVersion: 3,
+          approvedMethods: captureAny(named: 'approvedMethods'),
+          deliveryPolicy: 0,
+          fieldIds: captureAny(named: 'fieldIds'),
+          grantPayload: captureAny(named: 'grantPayload'),
+          grantEnvelopeRevision: captureAny(named: 'grantEnvelopeRevision'),
+          grantKeyVersion: captureAny(named: 'grantKeyVersion'),
+          expiresAt: null,
+          remainingUses: captureAny(named: 'remainingUses'),
+        ),
+      ).captured.asMap().map(
+        (index, value) => MapEntry(
+          const [
+            #entryRevision,
+            #approvedMethods,
+            #fieldIds,
+            #grantPayload,
+            #grantEnvelopeRevision,
+            #grantKeyVersion,
+            #remainingUses,
+          ][index],
+          value,
+        ),
+      );
+
   test(
     'refreshes every active grant to the exact N+1 revision atomically',
     () async {
@@ -582,7 +657,8 @@ void main() {
         status: 'active',
         type: GrantScope.granular,
         createdAt: '2026-07-01T00:00:00Z',
-        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+        agentPublicKey: base64.encode(List<int>.filled(1216, 4)),
+        agentKeySuiteId: 'palladin-xwing-v1',
         recipientAgentKeyVersion: 3,
         methods: 'Exec',
         queryLimit: 10,
@@ -608,6 +684,7 @@ void main() {
           pageSize: 100,
         ),
       ).thenAnswer((_) async => GrantPage(grants: [activeGrant]));
+      final refresher = grantRefresher();
       Map<String, dynamic>? request;
       when(
         () => entries.updateCanonicalEntry(vaultId, entryId, any()),
@@ -620,7 +697,7 @@ void main() {
         );
       });
 
-      await service.update(
+      await refresher.service.update(
         snapshot: snapshot(),
         expected: entry,
         label: 'New',
@@ -635,19 +712,17 @@ void main() {
         memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 3)),
       );
 
-      final grantEnvelopes = request!['grantEnvelopes'] as List;
-      expect(grantEnvelopes, hasLength(1));
-      final envelope = grantEnvelopes.single as Map;
-      expect(envelope['entryRevision'], '8');
-      expect(envelope['grantEnvelopeRevision'], '5');
-      expect(envelope['grantKeyVersion'], 6);
-      expect(envelope['remainingUses'], 8);
-      expect(envelope['fieldIds'], ['credential.password']);
-      final encryptedGrant = envelopes.encrypted.singleWhere(
-        (value) => value.profile == VaultAadProfile.grantPayload,
-      );
-      final payload = jsonDecode(utf8.decode(encryptedGrant.plaintext)) as Map;
-      expect(payload, {
+      expect(request!['grantEnvelopes'], [
+        {'sealed': true},
+      ]);
+      final sealed = sealedGrant(refresher.crypto);
+      expect(sealed[#entryRevision], 8);
+      expect(sealed[#approvedMethods], 2);
+      expect(sealed[#grantEnvelopeRevision], 5);
+      expect(sealed[#grantKeyVersion], 6);
+      expect(sealed[#remainingUses], 8);
+      expect(sealed[#fieldIds], ['credential.password']);
+      expect(sealed[#grantPayload], {
         'schema': 'palladin.grant-payload.v2',
         'entryType': 'credential',
         'fields': [
@@ -680,7 +755,8 @@ void main() {
         status: 'active',
         type: GrantScope.granular,
         createdAt: '2026-07-01T00:00:00Z',
-        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+        agentPublicKey: base64.encode(List<int>.filled(1216, 4)),
+        agentKeySuiteId: 'palladin-xwing-v1',
         recipientAgentKeyVersion: 3,
         methods: 'Inject',
         entryScopes: const [
@@ -704,19 +780,18 @@ void main() {
           pageSize: 100,
         ),
       ).thenAnswer((_) async => GrantPage(grants: [activeGrant]));
-      Map<String, dynamic>? request;
+      final refresher = grantRefresher();
       when(
         () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-      ).thenAnswer((invocation) async {
-        request = invocation.positionalArguments[2] as Map<String, dynamic>;
-        return Response(
+      ).thenAnswer(
+        (_) async => Response(
           requestOptions: RequestOptions(path: '/entries'),
           statusCode: 200,
           data: {'currentRevision': '8'},
-        );
-      });
+        ),
+      );
 
-      await service.update(
+      await refresher.service.update(
         snapshot: CanonicalEntrySnapshot(
           entry: canonicalEntry(),
           payload: {
@@ -746,13 +821,9 @@ void main() {
         memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 3)),
       );
 
-      final envelope = (request!['grantEnvelopes'] as List).single as Map;
-      expect(envelope['fieldIds'], ['key.url']);
-      final encryptedGrant = envelopes.encrypted.singleWhere(
-        (value) => value.profile == VaultAadProfile.grantPayload,
-      );
-      final payload = jsonDecode(utf8.decode(encryptedGrant.plaintext)) as Map;
-      expect(payload, {
+      final sealed = sealedGrant(refresher.crypto);
+      expect(sealed[#fieldIds], ['key.url']);
+      expect(sealed[#grantPayload], {
         'schema': 'palladin.grant-payload.v2',
         'entryType': 'key',
         'fields': [

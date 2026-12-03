@@ -216,10 +216,7 @@ class EntryV2CryptoService {
           );
       return {
         ...envelope,
-        'wrappedGrantDek': {
-          'descriptor': _wrapperJson(wrapper),
-          'encodedSealedKeyPackage': _b64(sealed),
-        },
+        'wrappedGrantDek': wrapper.wrappedKeyJson(sealed),
         'fieldIds': [...fieldIds]..sort(),
       };
     } finally {
@@ -535,32 +532,5 @@ String _id(EnvelopeId value) {
       .join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
-
-Map<String, Object?> _wrapperJson(WrapperContext value) => {
-  'protocolVersion': value.protocolVersion,
-  'wrapperSuiteId': value.suiteId.wireValue,
-  'purpose': value.purpose.id,
-  'scope': {
-    'organizationId': _id(value.scope.organizationId),
-    'vaultId': _id(value.scope.vaultId),
-    'entryId': value.scope.entryId == null ? null : _id(value.scope.entryId!),
-    'grantOrRequestId': value.scope.grantOrRequestId == null
-        ? null
-        : _id(value.scope.grantOrRequestId!),
-    'agentId': value.scope.agentId == null ? null : _id(value.scope.agentId!),
-    'memberId': value.scope.memberId == null
-        ? null
-        : _id(value.scope.memberId!),
-  },
-  'resourceRevision': value.resourceRevision.toString(),
-  'wrappedKeyVersion': value.wrappedKeyVersion,
-  'memberKeyGeneration': value.memberKeyGeneration,
-  'recipientKeyKind': value.recipientKeyKind,
-  'recipientKeyVersion': value.recipientKeyVersion,
-  'recipientFingerprint': _b64(value.recipientFingerprint),
-  'parentDescriptorHash': value.parentDescriptorHash == null
-      ? null
-      : _b64(value.parentDescriptorHash!),
-};
 
 String _b64(List<int> value) => base64UrlEncode(value).replaceAll('=', '');

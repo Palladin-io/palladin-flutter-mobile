@@ -75,12 +75,6 @@ class _RestoreCryptography implements VaultEnvelopeCryptography {
 
   @override
   Future<Uint8List> randomKey() async => Uint8List(32);
-
-  @override
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
-  }) async => Uint8List(80);
 }
 
 String _b64(int length) => base64Url
