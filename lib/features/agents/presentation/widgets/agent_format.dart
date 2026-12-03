@@ -104,14 +104,15 @@ List<({String value, String label})> agentTypeOptions(AppLocalizations l10n) {
   ];
 }
 
-/// Resolves a type wire value to its localized label, or `null` when the
-/// value is unknown / unset — used by the detail screen's type badge.
+/// Resolves a type to its localized preset label, or the type itself when it
+/// is custom (agents may self-report any type); `null` only when unset.
 String? agentTypeLabel(AppLocalizations l10n, String? type) {
-  if (type == null) return null;
+  final trimmed = type?.trim();
+  if (trimmed == null || trimmed.isEmpty) return null;
   for (final option in agentTypeOptions(l10n)) {
-    if (option.value == type) return option.label;
+    if (option.value == trimmed) return option.label;
   }
-  return null;
+  return trimmed;
 }
 
 /// Material icon names offered in the approve form's icon picker,
