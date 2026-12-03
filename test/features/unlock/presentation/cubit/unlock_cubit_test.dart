@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/core/storage/biometric_key_store.dart';
+import 'package:mobile_palladin/core/utils/app_auth_prompt.dart';
 import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_datasource.dart';
 import 'package:mobile_palladin/features/onboarding/data/services/default_vault_provisioner.dart';
 import 'package:mobile_palladin/features/unlock/data/models/account_response.dart';
@@ -197,6 +198,36 @@ void main() {
       );
       expect(recovered, everyElement(0));
       await cubit.close();
+    },
+  );
+
+  test(
+    'auth-prompt hold covers only the OS prompt, not account work',
+    () async {
+      final prompt = Completer<Uint8List?>();
+      final account = Completer<AccountResponse>();
+      when(() => keyStore.unlockKey(any())).thenAnswer((_) => prompt.future);
+      when(
+        () => datasource.getUnlockAccount(),
+      ).thenAnswer((_) => account.future);
+      final cubit = buildCubit();
+      final unlock = cubit.unlockWithBiometrics(copy: copy);
+      await Future<void>.delayed(Duration.zero);
+      expect(AppAuthPrompt.active.value, 1);
+
+      prompt.complete(Uint8List(32));
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state, isA<UnlockLoading>());
+      expect(AppAuthPrompt.active.value, 0);
+
+      account.completeError(
+        DioException(
+          requestOptions: RequestOptions(path: '/api/account'),
+          type: DioExceptionType.connectionTimeout,
+        ),
+      );
+      await unlock.timeout(const Duration(seconds: 1));
+      expect(AppAuthPrompt.active.value, 0);
     },
   );
 

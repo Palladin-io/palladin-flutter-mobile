@@ -23,6 +23,7 @@ import 'core/router/app_router.dart';
 import 'core/storage/user_preferences.dart';
 import 'core/utils/app_logger.dart';
 import 'core/theme/theme_cubit.dart';
+import 'core/utils/app_auth_prompt.dart';
 import 'core/widgets/privacy_cover.dart';
 import 'features/agents/presentation/bloc/agents_cubit.dart';
 import 'features/approval/presentation/cubit/pending_grants_cubit.dart';
@@ -197,6 +198,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    AppAuthPrompt.active.addListener(_syncPrivacyCover);
     _autoFillSave.biometricPrompt = () {
       final context = _navigatorKey.currentContext;
       return context == null
@@ -328,6 +330,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     unawaited(_agentTestsRequests?.cancel());
     _autoFillSave.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    AppAuthPrompt.active.removeListener(_syncPrivacyCover);
     unawaited(_inboxRepair.dispose());
     _vaultInvalidationRepairRetry?.cancel();
     _sessionLossAutoFillRetry?.cancel();
@@ -354,15 +357,14 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     );
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_autoFillSave.resume());
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      _autoFillSave.background();
-    }
-    _inboxRepair.setForeground(state == AppLifecycleState.resumed);
-    final obscured = state != AppLifecycleState.resumed;
+  /// An app-initiated auth prompt may end while the app is still inactive
+  /// (e.g. notification shade opened), so the cover is re-evaluated then too.
+  void _syncPrivacyCover() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null) _setObscured(PrivacyCover.covers(state));
+  }
+
+  void _setObscured(bool obscured) {
     if (obscured != _obscured) {
       setState(() => _obscured = obscured);
       if (obscured) {
@@ -377,6 +379,17 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         _agentDiscovery.resume();
       }
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_autoFillSave.resume());
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _autoFillSave.background();
+    }
+    _inboxRepair.setForeground(state == AppLifecycleState.resumed);
+    _setObscured(PrivacyCover.covers(state));
 
     // On returning to the foreground, re-open the real-time channel (idempotent)
     // and quietly refresh live lists so anything that changed while backgrounded
