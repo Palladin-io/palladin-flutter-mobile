@@ -20,6 +20,9 @@ class BrandHero extends StatelessWidget {
     this.logoWordmarkGap = AppSpacing.xxl + AppSpacing.xs,
   });
 
+  /// Distance from the safe area to the lockup on every auth surface.
+  static const double authTopSpacing = AppSpacing.xxxl * 3;
+
   /// Color for the "Palladin" portion of the wordmark. Use [textColorFor] to
   /// derive it from the current [Brightness] consistently across screens.
   final Color textColor;

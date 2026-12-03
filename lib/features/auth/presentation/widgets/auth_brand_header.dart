@@ -18,7 +18,7 @@ class AuthBrandHeader extends StatelessWidget {
   /// Fixed distance below the safe area shared by every auth and
   /// confirmation screen. Keeping this explicit prevents a form's intrinsic
   /// height from moving the lockup inside an [AnimatedSwitcher].
-  static const double defaultTopSpacing = AppSpacing.xxxl * 3;
+  static const double defaultTopSpacing = BrandHero.authTopSpacing;
 
   /// Canonical distance from the bottom of the brand lockup to the first
   /// control on authentication forms. The method picker, e-mail sign-in, and
