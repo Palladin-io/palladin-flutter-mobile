@@ -122,6 +122,10 @@ byte-for-byte from `assets/images/logo.png`; API 31+ uses the existing transpare
 adaptive foreground in the OS splash slot. Both day and night launch themes
 explicitly use the dark startup background. The app-switcher `PrivacyCover`
 remains opaque and unchanged; the native splash does not expose application data.
+The cover appears on every non-resumed lifecycle state except `inactive` while
+an in-app OS authentication prompt guarded by `AppAuthPrompt` is open (currently
+biometric unlock). That prompt reports `inactive`, and covering the locked unlock
+screen made the logo jump; `hidden`/`paused` still cover the app-switcher snapshot.
 
 Launcher resources include adaptive icons in both `mipmap-anydpi-v26` and
 `mipmap-night-anydpi-v26`, sharing the white background without a night override.

@@ -362,7 +362,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       _autoFillSave.background();
     }
     _inboxRepair.setForeground(state == AppLifecycleState.resumed);
-    final obscured = state != AppLifecycleState.resumed;
+    final obscured = PrivacyCover.covers(state);
     if (obscured != _obscured) {
       setState(() => _obscured = obscured);
       if (obscured) {
