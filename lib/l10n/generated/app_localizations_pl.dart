@@ -3043,6 +3043,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notifPrefsTypeCredentialStale => 'Nieaktualne hasło';
 
   @override
+  String get notifPrefsShowAgentNameInPush =>
+      'Pokazuj nazwę Agenta w powiadomieniach push';
+
+  @override
   String get auditSearchHint => 'Szukaj w dzienniku…';
 
   @override

@@ -124,6 +124,7 @@ acceptance remains required.
 - **Cubits:** `NotificationCenterCubit`, `NotificationPreferencesCubit`, `PushNavigationCubit`.
 - **Push tap:** `PushNavigationCubit` keeps the tapped structural message until the session is unlocked (`sessionReady`), then resolves it against the authenticated Inbox and opens `/inbox?focus=<id>`. A lock keeps the tap so unlocking continues to it; sign-out drops it. Without this, the unlock redirect sent a cold-start or locked tap to Home.
 - **Pages:** `NotificationCenterPage` (segment: All / Todo / History), `NotificationPreferencesPage`, `InboxGrantsPage`.
+- **Preferences:** per-type Inbox / Live / Push rows plus one account-level `showAgentNameInPush` row (CVT-780) in the Push column. GET/PUT `/api/notifications/preferences` carry the flag next to `items`; a missing flag means on. The flag is sent alone with empty `items`, and per-type updates omit it so the server keeps the stored value. Its optimistic rollback touches only the flag.
 - **Widgets:** `NotificationCard`.
 - **Transport (data layer):** `NotificationSignalRService` (in-app real-time via `/hubs/notifications`) + `PushNotificationService` (FCM/APNs background). SignalR has no OS notification → must call `showLocalNotification` manually.
 - **Layering:** full data / domain / presentation split.

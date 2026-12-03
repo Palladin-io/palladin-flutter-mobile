@@ -300,15 +300,21 @@ class _FakeRepository implements NotificationCenterRepository {
   Future<void> markAllRead() async => didMarkAllRead = true;
 
   @override
-  Future<List<NotificationPreference>> preferences() async => const [];
+  Future<NotificationPreferenceSettings> preferences() async =>
+      const NotificationPreferenceSettings(items: [], showAgentNameInPush: true);
 
   @override
-  Future<List<NotificationPreference>> updatePreference({
+  Future<NotificationPreferenceSettings> updatePreference({
     required String type,
     bool? inboxEnabled,
     bool? signalREnabled,
     bool? pushEnabled,
-  }) async => const [];
+  }) => preferences();
+
+  @override
+  Future<NotificationPreferenceSettings> updateShowAgentNameInPush(
+    bool value,
+  ) => preferences();
 }
 
 InboxNotification _pendingNotification({

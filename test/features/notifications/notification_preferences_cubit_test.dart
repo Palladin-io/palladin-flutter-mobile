@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/notifications/domain/entities/inbox_notification.dart';
 import 'package:mobile_palladin/features/notifications/domain/entities/notification_preference.dart';
+import 'package:mobile_palladin/features/notifications/domain/exceptions/notification_center_exceptions.dart';
 import 'package:mobile_palladin/features/notifications/domain/repositories/notification_center_repository.dart';
 import 'package:mobile_palladin/features/notifications/presentation/cubit/notification_preferences_cubit.dart';
 
@@ -84,6 +85,50 @@ void main() {
     expect(repository.lastUpdate, isNull, reason: 'no network call made');
   });
 
+  test('load exposes the account-level agent name flag', () async {
+    repository.showAgentNameInPush = false;
+    await cubit.load();
+    expect(cubit.state.showAgentNameInPush, isFalse);
+  });
+
+  test('agent name flag defaults on and persists a change', () async {
+    await cubit.load();
+    expect(cubit.state.showAgentNameInPush, isTrue);
+
+    await cubit.setShowAgentNameInPush(false);
+
+    expect(repository.agentNameUpdates, [false]);
+    expect(cubit.state.showAgentNameInPush, isFalse);
+    expect(cubit.state.savingShowAgentNameInPush, isFalse);
+    expect(repository.lastUpdate, isNull, reason: 'no per-type update sent');
+  });
+
+  test('failed agent name update rolls back only the flag', () async {
+    await cubit.load();
+    repository.failAgentNameUpdate = true;
+
+    await cubit.setShowAgentNameInPush(false);
+
+    expect(cubit.state.showAgentNameInPush, isTrue);
+    expect(cubit.state.savingShowAgentNameInPush, isFalse);
+    expect(cubit.state.error, NotificationCenterErrorKind.unknown);
+    expect(cubit.state.items, hasLength(2));
+  });
+
+  test('per-type toggle keeps the agent name flag', () async {
+    repository.showAgentNameInPush = false;
+    await cubit.load();
+    repository.showAgentNameInPush = true;
+
+    await cubit.toggle(
+      type: 'grant_approved',
+      channel: NotificationChannel.push,
+      value: true,
+    );
+
+    expect(cubit.state.showAgentNameInPush, isFalse);
+  });
+
   test('mandatory push toggle is allowed', () async {
     await cubit.load();
     await cubit.toggle(
@@ -101,29 +146,36 @@ void main() {
 class _FakeRepository implements NotificationCenterRepository {
   ({String type, bool? inboxEnabled, bool? signalREnabled, bool? pushEnabled})?
   lastUpdate;
+  bool showAgentNameInPush = true;
+  bool failAgentNameUpdate = false;
+  final List<bool> agentNameUpdates = [];
 
   @override
-  Future<List<NotificationPreference>> preferences() async => const [
-    NotificationPreference(
-      type: 'grant_pending',
-      category: 'ActionRequired',
-      inboxEnabled: true,
-      signalREnabled: true,
-      pushEnabled: true,
-      mandatory: true,
-    ),
-    NotificationPreference(
-      type: 'grant_approved',
-      category: 'Update',
-      inboxEnabled: true,
-      signalREnabled: true,
-      pushEnabled: false,
-      mandatory: false,
-    ),
-  ];
+  Future<NotificationPreferenceSettings> preferences() async =>
+      NotificationPreferenceSettings(
+        items: const [
+          NotificationPreference(
+            type: 'grant_pending',
+            category: 'ActionRequired',
+            inboxEnabled: true,
+            signalREnabled: true,
+            pushEnabled: true,
+            mandatory: true,
+          ),
+          NotificationPreference(
+            type: 'grant_approved',
+            category: 'Update',
+            inboxEnabled: true,
+            signalREnabled: true,
+            pushEnabled: false,
+            mandatory: false,
+          ),
+        ],
+        showAgentNameInPush: showAgentNameInPush,
+      );
 
   @override
-  Future<List<NotificationPreference>> updatePreference({
+  Future<NotificationPreferenceSettings> updatePreference({
     required String type,
     bool? inboxEnabled,
     bool? signalREnabled,
@@ -135,7 +187,25 @@ class _FakeRepository implements NotificationCenterRepository {
       signalREnabled: signalREnabled,
       pushEnabled: pushEnabled,
     );
-    return const []; // echo nothing → keep optimistic state
+    // Echo no items → keep optimistic state.
+    return NotificationPreferenceSettings(
+      items: const [],
+      showAgentNameInPush: showAgentNameInPush,
+    );
+  }
+
+  @override
+  Future<NotificationPreferenceSettings> updateShowAgentNameInPush(
+    bool value,
+  ) async {
+    agentNameUpdates.add(value);
+    if (failAgentNameUpdate) {
+      throw const NotificationCenterException(
+        NotificationCenterErrorKind.serverError,
+      );
+    }
+    showAgentNameInPush = value;
+    return preferences();
   }
 
   // Unused in these tests.

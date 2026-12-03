@@ -44,5 +44,16 @@ class NotificationPreference {
   }
 }
 
+/// Account-level notification settings with the per-type preferences.
+class NotificationPreferenceSettings {
+  const NotificationPreferenceSettings({
+    required this.items,
+    required this.showAgentNameInPush,
+  });
+
+  final List<NotificationPreference> items;
+  final bool showAgentNameInPush;
+}
+
 /// The three toggleable delivery channels.
 enum NotificationChannel { inbox, realtime, push }

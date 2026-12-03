@@ -3020,6 +3020,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifPrefsTypeCredentialStale => 'Credential stale';
 
   @override
+  String get notifPrefsShowAgentNameInPush =>
+      'Show agent name in push notifications';
+
+  @override
   String get auditSearchHint => 'Search audit log…';
 
   @override

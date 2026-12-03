@@ -5414,6 +5414,12 @@ abstract class AppLocalizations {
   /// **'Credential stale'**
   String get notifPrefsTypeCredentialStale;
 
+  /// No description provided for @notifPrefsShowAgentNameInPush.
+  ///
+  /// In en, this message translates to:
+  /// **'Show agent name in push notifications'**
+  String get notifPrefsShowAgentNameInPush;
+
   /// No description provided for @auditSearchHint.
   ///
   /// In en, this message translates to:
