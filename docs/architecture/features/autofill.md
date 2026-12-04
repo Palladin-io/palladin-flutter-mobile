@@ -217,6 +217,13 @@ was verified against first-party [asset links](https://www.ifirma.pl/.well-known
 Public download metadata: `https://d.apkpure.net/b/XAPK/pl.ifirma.ifirmafaktury?version=latest`.
 No APK is redistributed.
 
+Dietly (2026-11-30) is static association evidence only, without a device
+trace: its React Native Android app has verified App Links for the apex host
+(the `www` statement redirects and cannot verify), and its iOS association file
+has no `webcredentials`. The existing exact-host `VERIFIED_NATIVE` and iOS
+empty-identifier manual paths apply; no application rule was added. See
+[observed-dietly.md](../../../tool/android-autofill-harness/observed-dietly.md).
+
 ## iOS service matching
 
 Credential lists, QuickType identity selection and the final handoff validate
