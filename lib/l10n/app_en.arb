@@ -217,41 +217,11 @@
   "@loginRotatingEncrypted": {
     "description": "Rotating welcome line on the login screen — always encrypted"
   },
-  "continueWithGoogle": "Continue with Google",
-  "@continueWithGoogle": {
-    "description": "Label for the Google OAuth sign-in button"
-  },
-  "continueWithApple": "Continue with Apple",
-  "@continueWithApple": {
-    "description": "Label for the Apple OAuth sign-in button"
-  },
-  "continueWithX": "Sign in with X",
-  "@continueWithX": {
-    "description": "Label for the X (formerly Twitter) OAuth sign-in button"
-  },
-  "continueWithEmail": "Continue with Email",
-  "@continueWithEmail": {
-    "description": "Button that opens the email and master password sign-in form"
-  },
-  "authOtherSignInOptions": "Other sign-in options",
-  "@authOtherSignInOptions": {
-    "description": "Button that returns from the email form to the sign-in method picker"
-  },
   "legalFooterPrefix": "By continuing, you agree to our ",
   "legalTermsLink": "Terms",
   "legalFooterSeparator": " & ",
   "legalPrivacyLink": "Privacy Policy",
   "legalLinkOpenError": "Unable to open this link.",
-  "providerComingSoon": "{provider} sign-in coming soon",
-  "@providerComingSoon": {
-    "description": "Snackbar message when a disabled OAuth provider is tapped",
-    "placeholders": {
-      "provider": {
-        "type": "String",
-        "example": "Apple"
-      }
-    }
-  },
   "errorServerNotResponding": "Server not responding. Please try again.",
   "@errorServerNotResponding": {
     "description": "Error shown when the backend request times out"
@@ -267,42 +237,6 @@
   "errorInvalidServerResponse": "Invalid server response. Please try again.",
   "@errorInvalidServerResponse": {
     "description": "Error shown when the backend returns unparseable data"
-  },
-  "onboardingMasterPasswordTitle": "Set Your Master Password",
-  "@onboardingMasterPasswordTitle": {
-    "description": "Headline on the master password setup screen"
-  },
-  "onboardingMasterPasswordSubtitle": "This password encrypts your vault locally. We never see it.",
-  "@onboardingMasterPasswordSubtitle": {
-    "description": "Supporting copy below the master password headline"
-  },
-  "onboardingMasterPasswordLabel": "Master Password",
-  "@onboardingMasterPasswordLabel": {
-    "description": "Label for the master password input field"
-  },
-  "onboardingConfirmPasswordLabel": "Confirm Password",
-  "@onboardingConfirmPasswordLabel": {
-    "description": "Label for the password confirmation input field"
-  },
-  "onboardingPasswordRequirementsTitle": "Requirements",
-  "@onboardingPasswordRequirementsTitle": {
-    "description": "Title for the password requirements checklist"
-  },
-  "onboardingPasswordReqLength": "At least 12 characters",
-  "@onboardingPasswordReqLength": {
-    "description": "Requirement: password length"
-  },
-  "onboardingPasswordReqCase": "Uppercase & lowercase",
-  "@onboardingPasswordReqCase": {
-    "description": "Requirement: mixed case"
-  },
-  "onboardingPasswordReqNumber": "At least one number",
-  "@onboardingPasswordReqNumber": {
-    "description": "Requirement: digit"
-  },
-  "onboardingPasswordReqSymbol": "At least one symbol",
-  "@onboardingPasswordReqSymbol": {
-    "description": "Requirement: symbol"
   },
   "onboardingPasswordStrengthTooShort": "Too short",
   "@onboardingPasswordStrengthTooShort": {
@@ -403,10 +337,6 @@
   "onboardingConfirmVerify": "Verify & Complete Setup",
   "@onboardingConfirmVerify": {
     "description": "Primary button on screen 3 that runs the crypto pipeline"
-  },
-  "onboardingAlreadyCompleted": "This account has already been set up. Please sign in again.",
-  "@onboardingAlreadyCompleted": {
-    "description": "Error shown when the backend returns 409 during setup"
   },
   "unlockTitle": "Enter your master password",
   "@unlockTitle": {
@@ -2781,6 +2711,10 @@
   "@approvalErrorVaultLocked": {
     "description": "Error — vault locked, no in-memory key to produce the envelope"
   },
+  "approvalErrorKeyMigrationPending": "This agent must update its encryption key before it can receive access.",
+  "@approvalErrorKeyMigrationPending": {
+    "description": "Error \u2014 the agent's published encryption key is on a read-only suite (key-migration-pending)"
+  },
   "approvalErrorUnknown": "Something went wrong. Please try again.",
   "@approvalErrorUnknown": {
     "description": "Error — unexpected failure on approval"
@@ -3558,10 +3492,6 @@
   "authRegisterButton": "Sign Up",
   "@authRegisterButton": {
     "description": "Primary registration button"
-  },
-  "authOrDivider": "or",
-  "@authOrDivider": {
-    "description": "Divider between password sign-in and OAuth providers"
   },
   "authRegisterTitle": "Create your account",
   "@authRegisterTitle": {
@@ -5047,12 +4977,142 @@
     }
   },
   "auditSentenceLoginFailedUnknownTarget": "Failed sign-in",
-"teamSentLabel": "Sent",
-"teamExpiresLabel": "Expires",
-"teamInvitedByLabel": "Invited by",
   "agentTestsCreateVault": "Create Agent Tests Vault",
   "agentTestsExpectedPhrase": "Expected agent phrase",
   "agentTestsExpectedExecFingerprint": "Expected exec fingerprint",
+  "emergencyKitTitle": "Save your Emergency Kit",
+  "emergencyKitIntro": "If you lose every signed-in device, the kit and your password are the only way back in.",
+  "emergencyKitSecretKeyTitle": "Secret Key",
+  "emergencyKitSecretKeyHint": "In your Emergency Kit. Signs you in on a new device, together with your password.",
+  "emergencyKitRecoveryPhraseTitle": "Recovery phrase",
+  "emergencyKitRecoveryPhraseHint": "The 24 words you saved. Resets a forgotten password.",
+  "emergencyKitPreviewAccount": "Account",
+  "emergencyKitPreviewPassword": "Master password",
+  "emergencyKitContents": "What's inside: e-mail, Secret Key, QR code and a blank password field. Never your recovery phrase.",
+  "emergencyKitSave": "Save Emergency Kit (PDF)",
+  "emergencyKitStoreSeparatelyTitle": "Store separately",
+  "emergencyKitStoreSeparatelyMessage": "Keep the kit away from your recovery phrase, for example in Files or printed.",
+  "emergencyKitSavedConfirm": "I saved my Emergency Kit",
+  "emergencyKitContinue": "Continue",
+  "emergencyKitSaveFailed": "Couldn't create the Emergency Kit. Try again.",
+  "emergencyKitPdfTitle": "Palladin Emergency Kit",
+  "emergencyKitPdfIntro": "Use this kit with your master password to sign in on a new device when no other signed-in device is available.",
+  "emergencyKitPdfAccount": "Account e-mail",
+  "emergencyKitPdfSecretKey": "Secret Key",
+  "emergencyKitPdfQr": "Secret Key QR code",
+  "emergencyKitPdfPassword": "Master password",
+  "emergencyKitPdfSignIn": "Sign-in address",
+  "emergencyKitPdfGenerated": "Created",
+  "emergencyKitPdfFooter": "Created on your device. Palladin never receives a copy. Keep this kit away from your recovery phrase.",
+  "emergencyKitSettingsTitle": "Emergency Kit",
+  "emergencyKitSettingsSubtitle": "Secret Key",
+  "emergencyKitSettingsTileTitle": "Save Emergency Kit",
+  "emergencyKitSettingsTileHint": "Your Secret Key for signing in on a new device",
+  "emergencyKitSettingsConfirmTitle": "Confirm your password",
+  "emergencyKitSettingsConfirmMessage": "Your Emergency Kit contains your Secret Key. The PDF is created on this phone and never uploaded.",
+  "emergencyKitSettingsPasswordLabel": "Master password",
+  "emergencyKitSettingsCreate": "Create Emergency Kit",
+  "emergencyKitSettingsWrongPassword": "Incorrect master password.",
+  "emergencyKitSettingsMissing": "This phone doesn't have your Secret Key. Sign in again with your Emergency Kit or approve this phone from another signed-in device.",
+  "emergencyKitSettingsLocked": "Unlock Palladin to save your Emergency Kit.",
+  "emergencyKitSettingsLoadFailed": "Couldn't load your account. Try again.",
+  "emergencyKitSettingsRetry": "Try again",
+  "emergencyKitSettingsShared": "Emergency Kit created.",
+  "deviceTransferSettingsTitle": "Devices",
+  "deviceTransferSettingsSubtitle": "Give a new phone or browser your Secret Key.",
+  "deviceTransferDevicesSubtitle": "Give a new phone or browser your Secret Key by scanning the code it shows.",
+  "deviceTransferThisPhone": "This phone",
+  "deviceTransferSecretKeySaved": "Secret Key saved in secure storage",
+  "deviceTransferSecretKeyMissing": "This phone doesn't have the Secret Key",
+  "deviceTransferCurrent": "Current",
+  "deviceTransferAddDevice": "Add a device",
+  "deviceTransferAddDeviceHint": "Scan the QR code shown by a browser or a new phone.",
+  "deviceTransferScanInstruction": "Point your camera at the QR code on the browser or new phone.",
+  "deviceTransferCompareTitle": "Compare codes",
+  "deviceTransferCompareBody": "Approve only if the other device shows this code.",
+  "deviceTransferCodeOnThisPhone": "Code on this phone",
+  "deviceTransferReject": "Reject",
+  "deviceTransferApprove": "Approve",
+  "deviceTransferNotYou": "Didn't start this? Reject it and change your master password.",
+  "deviceTransferApprovedTitle": "Device approved",
+  "deviceTransferApprovedBody": "The new device received your Secret Key and can now sign in with your password.",
+  "deviceTransferDone": "Done",
+  "deviceTransferRejectedTitle": "Request rejected",
+  "deviceTransferRejectedBody": "Nothing was sent. If you didn't start this, change your master password.",
+  "deviceTransferExpiredTitle": "Code expired",
+  "deviceTransferExpiredBody": "Code expired.",
+  "deviceTransferScanAgain": "Scan again",
+  "deviceTransferTryAgain": "Try again",
+  "deviceTransferFailedTitle": "Couldn't finish",
+  "deviceTransferErrorInvalidCode": "This isn't a Palladin device code.",
+  "deviceTransferWrongCodeTitle": "Wrong code",
+  "deviceTransferErrorCodeForSignedInDevice": "This code is for a phone that's already signed in. On that phone, open Settings › Add a device and scan it there.",
+  "deviceTransferErrorCodeForNewDevice": "This code is for a new phone. Scan it on the new phone from the Set up this phone screen.",
+  "deviceTransferErrorKeyMismatch": "The code doesn't match the request on the server. Nothing was sent.",
+  "deviceTransferErrorAccountMismatch": "This code belongs to a different account.",
+  "deviceTransferErrorDecrypt": "The Secret Key couldn't be received. Start again on both devices.",
+  "deviceTransferErrorSecretKeyMissing": "This phone doesn't have your Secret Key, so it can't approve other devices.",
+  "deviceTransferErrorNetwork": "Couldn't connect. Check your connection and try again.",
+  "deviceTransferErrorServer": "Something went wrong. Try again.",
+  "deviceTransferCameraDenied": "Camera access is off. Allow it in system settings to scan the code.",
+  "deviceTransferOpenSettings": "Open settings",
+  "deviceTransferExpiresIn": "Expires in {time}",
+  "@deviceTransferExpiresIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "secretKeyEntryTitle": "Set up this phone",
+  "secretKeyEntryIntro": "This phone needs your Secret Key once. Get it from a device where you're already signed in, or from your Emergency Kit.",
+  "secretKeyEntryScanComputer": "Scan code from a computer",
+  "secretKeyEntryScanComputerHint": "Open Settings › Add a phone in the web panel.",
+  "secretKeyEntryScanComputerInstruction": "In the web panel, open Settings › Add a phone and point your camera at the code.",
+  "secretKeyEntryShowCode": "Show a code to another phone",
+  "secretKeyEntryShowCodeHint": "Scan it with Palladin on your signed-in phone.",
+  "secretKeyEntryOr": "or",
+  "secretKeyEntryUseKit": "Use Emergency Kit",
+  "secretKeyEntryUseKitHint": "Scan the kit QR code or type the Secret Key.",
+  "secretKeyEntryCompareComputerBody": "Check the code on your computer. If it matches the code below, approve there. There's nothing to tap on this phone.",
+  "secretKeyEntryApproveOnComputerTitle": "Approve on your computer",
+  "secretKeyEntryWaitingComputer": "Waiting for approval on your computer…",
+  "secretKeyEntryShowCodeTitle": "Show code to your phone",
+  "secretKeyEntryShowCodeBody": "On your signed-in phone, open Settings › Add a device and scan this code.",
+  "secretKeyEntrySameCode": "Your other phone should show the same code",
+  "secretKeyEntryWaiting": "Waiting for approval…",
+  "secretKeyEntryReceivedTitle": "Secret Key received",
+  "secretKeyEntryReceivedBody": "Saving it on this phone and signing you in…",
+  "secretKeyEntryCancel": "Cancel",
+  "secretKeyEntryKitBody": "Scan the QR code on your kit, or type the Secret Key printed next to it.",
+  "secretKeyEntryScanKit": "Scan kit QR code",
+  "secretKeyEntryScanKitInstruction": "Point your camera at the QR code on your Emergency Kit.",
+  "secretKeyEntryFieldLabel": "Secret Key",
+  "secretKeyEntryFieldHint": "Starts with PSK2, then 9 groups of 6 characters. Dashes and spaces are optional.",
+  "secretKeyEntryContinue": "Continue",
+  "secretKeyEntryErrorMalformed": "This doesn't look like a Secret Key. Check the characters and try again.",
+  "secretKeyEntryErrorChecksum": "This Secret Key doesn't match this account. Check for typos.",
+  "secretKeyEntryErrorKitAccount": "This Emergency Kit belongs to a different account.",
+  "secretKeyEntryErrorKitQr": "This isn't an Emergency Kit QR code.",
+  "secretKeyEntryCantScan": "Can't scan? Use Emergency Kit",
+  "accountRecreationRequired": "This account must be re-created.",
+  "@accountRecreationRequired": {
+    "description": "Error \u2014 a password-only (security version 1) account can no longer sign in or unlock"
+  },
+  "qrSignInTitle": "Approve sign-in",
+  "qrSignInBrowser": "Browser",
+  "qrSignInSystem": "Operating system",
+  "qrSignInNetwork": "Network",
+  "qrSignInTime": "Time",
+  "qrSignInUnknown": "Unknown",
+  "qrSignInWarningTitle": "Warning",
+  "qrSignInWarning": "Approve only a sign-in on a device in front of you.",
+  "qrSignInVerifyReason": "Approve sign-in on another device",
+  "qrSignInApprovedTitle": "Sign-in approved",
+  "qrSignInRejectedTitle": "Sign-in rejected",
+  "qrSignInNothingSent": "Nothing was sent.",
+  "deviceTransferErrorStepUpRequired": "Sign in again on this phone, then approve.",
+  "deviceTransferErrorVerificationUnavailable": "Couldn't verify it's you with biometrics or the device passcode. Nothing was sent.",
   "agentKeyProtectionLabel": "Key protection",
   "agentKeyProtectionHardened": "Hardened",
   "agentKeyProtectionConvenience": "Convenience",

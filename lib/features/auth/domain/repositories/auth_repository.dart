@@ -1,14 +1,8 @@
-import '../../data/models/auth_result_model.dart';
-
 /// Contract for authentication operations.
 ///
 /// Abstract in the domain layer; implemented by [AuthRepositoryImpl]
 /// in the data layer.
 abstract class AuthRepository {
-  /// Initiates Google Sign-In flow, exchanges the ID token with the
-  /// backend, and persists the resulting JWT credentials.
-  Future<AuthResultModel> loginWithGoogle();
-
   /// Refreshes the token pair while preserving stored session metadata.
   Future<void> refreshToken();
 
@@ -49,7 +43,7 @@ abstract class AuthRepository {
   Future<bool> isEmailVerified();
 
   /// Returns how the current session was authenticated
-  /// (`AuthProviderId.password` / `AuthProviderId.google`), or `null` when
+  /// (`AuthProviderId.password`), or `null` when
   /// unknown. Persisted at login time (the JWT carries no provider claim)
   /// and used to gate password-only account actions.
   Future<String?> getAuthProvider();

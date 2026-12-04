@@ -20,12 +20,10 @@ class AutoFillSourceConfigurationException implements Exception {
 /// fenced until the source owner acknowledges native publication.
 final class AutoFillSourceConfigurationLoader {
   const AutoFillSourceConfigurationLoader({
-    required MemberSyncSessionAuthorityProvider authorityProvider,
-    required AccountRemoteDatasource accountDatasource,
-    required EnvConfig config,
-  }) : _authorityProvider = authorityProvider,
-       _accountDatasource = accountDatasource,
-       _config = config;
+    required this._authorityProvider,
+    required this._accountDatasource,
+    required this._config,
+  });
 
   final MemberSyncSessionAuthorityProvider _authorityProvider;
   final AccountRemoteDatasource _accountDatasource;

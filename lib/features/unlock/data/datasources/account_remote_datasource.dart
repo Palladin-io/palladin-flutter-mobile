@@ -9,10 +9,9 @@ import '../models/account_response.dart';
 class AccountRemoteDatasource {
   AccountRemoteDatasource(
     this._dio, {
-    int Function()? sessionRevision,
-    Future<AccountResponse> Function()? readProtectedUnlock,
-  }) : _sessionRevision = sessionRevision,
-       _readProtectedUnlock = readProtectedUnlock;
+    this._sessionRevision,
+    this._readProtectedUnlock,
+  });
 
   final Dio _dio;
   final int Function()? _sessionRevision;

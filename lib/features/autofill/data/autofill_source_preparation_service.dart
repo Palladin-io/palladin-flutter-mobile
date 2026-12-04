@@ -10,12 +10,10 @@ import 'autofill_source_access_service.dart';
 final class AutoFillSourcePreparationService
     implements AutoFillPreparedCacheSynchronizer {
   AutoFillSourcePreparationService({
-    required AutoFillSourceAccessService source,
-    required MemberAutoFillMetadataReader metadata,
-    required MemberSyncSessionAuthorityProvider authority,
-  }) : _source = source,
-       _metadata = metadata,
-       _authority = authority;
+    required this._source,
+    required this._metadata,
+    required this._authority,
+  });
 
   final AutoFillSourceAccessService _source;
   final MemberAutoFillMetadataReader _metadata;

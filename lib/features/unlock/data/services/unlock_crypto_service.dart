@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:sodium/sodium_sumo.dart';
 
 import '../../../../core/crypto/sodium_provider.dart';
 import '../../domain/unlock_exceptions.dart';
@@ -16,7 +16,7 @@ class UnlockResult {
   /// 32-byte Argon2id-derived master key.
   final Uint8List masterKey;
 
-  /// 32-byte X25519 private key decrypted with [masterKey].
+  /// 32-byte member private key decrypted with [masterKey].
   final Uint8List privateKey;
 }
 
@@ -43,6 +43,10 @@ class UnlockCryptoService {
   final Future<SodiumSumo> Function() _sodiumLoader;
   final IdentityKdfService _identityKdfService;
 
+  /// Rejects account metadata this release cannot unlock, before any key use.
+  void assertSupported(IdentityKdfMetadata kdf) =>
+      _identityKdfService.assertSupported(kdf);
+
   /// Derives the master key from [masterPassword] and [saltBase64],
   /// then decrypts [encryptedPrivateKeyBase64] with it.
   ///
@@ -52,6 +56,7 @@ class UnlockCryptoService {
     required String accountId,
     required IdentityKdfMetadata kdf,
     required String encryptedPrivateKeyBase64,
+    Uint8List? accountSecret,
   }) async {
     _identityKdfService.assertSupported(kdf);
     final sodium = await _sodiumLoader();
@@ -59,11 +64,18 @@ class UnlockCryptoService {
     IdentityKdfOutputs? outputs;
     SecureKey? masterKey;
     try {
-      outputs = await _identityKdfService.derive(
-        password: masterPassword,
-        accountId: accountId,
-        kdfSalt: salt,
-      );
+      outputs = accountSecret != null
+          ? await _identityKdfService.deriveV2(
+              password: masterPassword,
+              accountId: accountId,
+              kdfSalt: salt,
+              accountSecret: accountSecret,
+            )
+          : await _identityKdfService.deriveWithStoredSecret(
+              password: masterPassword,
+              accountId: accountId,
+              kdfSalt: salt,
+            );
       masterKey = SecureKey.fromList(sodium, outputs.masterKey);
       final privateKeyBytes = _openPrivateKey(
         sodium,
@@ -73,8 +85,7 @@ class UnlockCryptoService {
 
       // Copy the raw MK bytes into a detached Uint8List so the
       // presentation layer can hold them after we dispose the
-      // SecureKey wrapper. `extractBytes()` already returns a copy
-      // (not backed by the native buffer) so this is safe.
+      // SecureKey wrapper.
       return UnlockResult(
         masterKey: Uint8List.fromList(outputs.masterKey),
         privateKey: privateKeyBytes,

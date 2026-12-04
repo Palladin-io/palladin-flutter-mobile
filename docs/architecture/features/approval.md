@@ -27,8 +27,9 @@ Zero-knowledge grant approval/denial — the crypto-sensitive heart of access co
 
 - Granular approval and active-grant refresh emit the canonical JSON object `{"schema":"palladin.grant-payload.v2","entryType":...,"fields":[...]}`. Fields are unique and sorted by their canonical production `id`; every field contains exactly `id`, `kind`, `mode`, and `value`.
 - Built-ins are mapped once by `AgentVisibilityProjector`; custom IDs use `custom:{uuid}`. Description remains Discovery-only and never enters GrantPayload. Script references always leave the projector with `env`, `vaultId`, `entryId`, and canonical `fieldId`; an older blob that omits `vaultId` is normalized to the Script Entry's current Vault.
-- `GrantCryptoService`, initial approval, re-grant, and active-envelope refresh all call the same projector and derive their submitted field list from the completed payload. The public synthetic V2 registry and vectors are pinned in `test/fixtures/grant-payload/v2/` and consumed by exact-byte tests shared with React and Rust. The separate Script reference package retains V1 and derived codes; it must never copy the source into a V1 field.
-- `Get`, `Exec`, and `Inject` are owner-selected grant permissions, independent of the encrypted Entry type. Every type preserves the selected method mask unchanged and uses the standard delivery policy unless a future explicit policy is chosen. Refreshing an Entry follows its retained field selection: `all` includes every currently populated shareable field, including later additions; `selected` intersects the retained allowlist with current policy. Missing mode preserves the existing delivered `FieldIds`. Empty current scope remains invalid. Methods and lifecycle limits remain unchanged.
+- Initial approval, re-grant, and active-envelope refresh all call the same projector and derive their submitted field list from the completed payload. The public synthetic V2 registry and vectors are pinned in `test/fixtures/grant-payload/v2/` and consumed by exact-byte tests shared with React and Rust. The separate Script reference package retains V1 and derived codes; it must never copy the source into a V1 field.
+- `Get`, `Exec`, and `Inject` are owner-selected grant permissions, independent of the encrypted Entry type. Every type preserves the selected method mask unchanged and binds its Entry type's delivery policy (`EntryType.deliveryPolicyCode`), the same value the Entry update request carries. Refreshing an Entry follows its retained field selection: `all` includes every currently populated shareable field, including later additions; `selected` intersects the retained allowlist with current policy. Missing mode preserves the existing delivered `FieldIds`. Empty current scope remains invalid. Methods and lifecycle limits remain unchanged.
+- Approval and active-grant refresh on Entry edit/restore seal only through `EntryV2CryptoService.sealGrant`, to the suite in the grant response's `agentKeySuiteId` (the Agent's published key). A missing or read-only suite fails the whole operation with `KeyMigrationPendingException`; no grant is skipped and nothing falls back to a classical sealed box. `wrappedGrantDek` is a key-wrapper/v1 descriptor that omits absent fields.
 - The repository refetches the request and Entry revision before submit. A `409` is a dedicated conflict: decrypted review state is wiped and the user must explicitly fetch and review again; there is no silent retry. Denial has no reason field or request body and never decrypts or transmits secret material.
 
 **Cross-feature deps:** `auth` (private key), `grants` (domain entities). Its sheets are invoked from `vault`, `agents`, and `notifications`.
@@ -63,3 +64,17 @@ code and excludes the source. Renewable Script references require an explicit
 future package-producer migration, not a global helper version replacement.
 
 - The approval sheet shows the requesting Agent's `agentKeyProtection` as a labelled section with the same tap-to-explain hint. It is informational; the owner decides what to grant.
+
+## Recipient key suites
+
+Every key sealed to an Agent (Grant DEK, FULL Vault key, Script package DEK,
+Discovery key) uses the suite of the Agent's published encryption key
+(`keySuiteId` on the Agent and Discovery rows, `agentKeySuiteId` on grants),
+never configuration or an envelope field. The suite is bound into the Grant
+AAD and signed into the Script package (`wrapperSuiteId`). A key still on the
+read-only `palladin-x25519-sealed-box-v1` suite fails with
+`KeyMigrationPendingException`, shown as `ApprovalErrorKind.keyMigrationPending`.
+
+Vault Agent message keys are X-Wing (`palladin-xwing-v1`). An encrypted reason
+opens only when the X-Wing fingerprint of the VK-protected message private key
+matches the reason's recipient fingerprint; anything else fails.

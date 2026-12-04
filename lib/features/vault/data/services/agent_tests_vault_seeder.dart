@@ -18,14 +18,11 @@ import 'vault_creation_service.dart';
 /// Vault and Entry creation services; the server never receives plaintext.
 final class AgentTestsVaultSeeder {
   AgentTestsVaultSeeder({
-    required VaultCreator vaults,
-    required CanonicalEntryCreator entries,
-    required OnlineMemberEntryListLoader index,
+    required this._vaults,
+    required this._entries,
+    required this._index,
     Random? random,
-  }) : _vaults = vaults,
-       _entries = entries,
-       _index = index,
-       _random = random ?? Random.secure();
+  }) : _random = random ?? Random.secure();
 
   /// System Vault name, English in every locale (product decision).
   static const vaultName = 'Agent Tests';

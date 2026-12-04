@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/storage/biometric_key_store.dart';
 import '../../../../core/utils/app_auth_prompt.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/storage/account_secret_store.dart';
 import '../../../onboarding/data/services/default_vault_provisioner.dart';
 import '../../data/datasources/account_remote_datasource.dart';
 import '../../data/models/account_response.dart';
@@ -40,6 +41,7 @@ class UnlockCubit extends Cubit<UnlockState> {
     required this.keyStore,
     required this.defaultVaultProvisioner,
     this.captureRequestAuthorization,
+    this.accountSecrets,
   }) : super(const UnlockInitial());
 
   final AccountRemoteDatasource datasource;
@@ -49,11 +51,55 @@ class UnlockCubit extends Cubit<UnlockState> {
   final FutureOr<Future<void> Function()?> Function()?
   captureRequestAuthorization;
 
+  final AccountSecretStore? accountSecrets;
+
+  /// Held in memory only while the page obtains this device's Secret Key.
+  String? _pendingPassword;
+  String? _pendingDefaultVaultName;
+
+  /// Continues a password unlock with a Secret Key obtained from another
+  /// device or the Emergency Kit. Takes ownership of [accountSecret]; it is
+  /// stored only after it opens the account key.
+  Future<void> unlockWithSecretKey(Uint8List accountSecret) async {
+    final password = _pendingPassword;
+    if (password == null) {
+      accountSecret.fillRange(0, accountSecret.length, 0);
+      return;
+    }
+    try {
+      await unlock(
+        password,
+        defaultVaultName: _pendingDefaultVaultName,
+        accountSecret: accountSecret,
+      );
+    } finally {
+      accountSecret.fillRange(0, accountSecret.length, 0);
+    }
+  }
+
+  void cancelSecretKeyRequest() {
+    _pendingPassword = null;
+    _pendingDefaultVaultName = null;
+    if (!isClosed) emit(const UnlockInitial());
+  }
+
+  @override
+  Future<void> close() {
+    _pendingPassword = null;
+    return super.close();
+  }
+
   /// Runs the master-password unlock pipeline.
   ///
   /// Biometric enrollment is a separate explicit action after unlock.
-  Future<void> unlock(String password, {String? defaultVaultName}) async {
+  Future<void> unlock(
+    String password, {
+    String? defaultVaultName,
+    Uint8List? accountSecret,
+  }) async {
     if (password.isEmpty || isClosed || state is UnlockLoading) return;
+    _pendingPassword = null;
+    _pendingDefaultVaultName = null;
     final generation = keyStore.generation;
     bool canceled() => isClosed || generation != keyStore.generation;
     AppLogger.d('Unlock', 'Password unlock requested');
@@ -71,14 +117,32 @@ class UnlockCubit extends Cubit<UnlockState> {
       if (kdf == null || encryptedPrivateKey == null) {
         throw UnsupportedIdentityKdfException('missing-account-key-material');
       }
-      result = await cryptoService.deriveAndDecrypt(
-        masterPassword: password,
-        accountId: account.userId,
-        kdf: kdf,
-        encryptedPrivateKeyBase64: encryptedPrivateKey,
-      );
+      try {
+        result = await cryptoService.deriveAndDecrypt(
+          masterPassword: password,
+          accountId: account.userId,
+          kdf: kdf,
+          encryptedPrivateKeyBase64: encryptedPrivateKey,
+          accountSecret: accountSecret,
+        );
+      } on AccountSecretRequiredException {
+        _pendingPassword = password;
+        _pendingDefaultVaultName = defaultVaultName;
+        if (!isClosed) {
+          emit(
+            UnlockSecretKeyRequired(
+              accountId: account.userId,
+              email: account.email,
+            ),
+          );
+        }
+        return;
+      }
 
       if (canceled()) return;
+      if (accountSecret != null) {
+        await accountSecrets?.write(account.userId, accountSecret);
+      }
       await keyStore.purgeLegacyRawKey();
       if (canceled()) return;
 
@@ -171,11 +235,15 @@ class UnlockCubit extends Cubit<UnlockState> {
       if (encryptedPrivateKey == null) {
         throw UnsupportedIdentityKdfException('missing-account-key-material');
       }
+      final kdf = account.kdf;
+      if (kdf == null) {
+        throw UnsupportedIdentityKdfException('missing-account-key-material');
+      }
+      cryptoService.assertSupported(kdf);
       result = await cryptoService.decryptWithMasterKey(
         masterKey: recoveredKey,
         encryptedPrivateKeyBase64: encryptedPrivateKey,
       );
-
       if (canceled()) return;
       if (keyStore case final VerifiedBiometricKeyMigration migration) {
         await migration.commitVerifiedKey(

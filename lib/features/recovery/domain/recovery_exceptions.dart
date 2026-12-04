@@ -27,7 +27,7 @@ class RecoveryMaterialMissingException implements Exception {
 }
 
 /// Thrown when the server's account-recovery challenge cannot be opened
-/// as an `account-recovery-challenge-v1` package bound to the session user.
+/// as an X-Wing recovery challenge v2 bound to the session user.
 /// Deliberately carries no detail about which check failed.
 class RecoveryChallengeException implements Exception {
   const RecoveryChallengeException();

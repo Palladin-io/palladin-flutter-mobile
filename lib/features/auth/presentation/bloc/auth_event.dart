@@ -5,11 +5,6 @@ sealed class AuthEvent {
   const AuthEvent();
 }
 
-/// Triggers the Google OAuth sign-in flow.
-final class AuthLoginWithGoogle extends AuthEvent {
-  const AuthLoginWithGoogle();
-}
-
 /// Requests a token refresh using stored credentials.
 final class AuthRefreshRequested extends AuthEvent {
   const AuthRefreshRequested();
@@ -69,19 +64,4 @@ final class PasswordSessionEstablished extends AuthEvent {
 /// not currently authenticated.
 final class AuthEmailVerified extends AuthEvent {
   const AuthEmailVerified();
-}
-
-/// Fired by the onboarding wizard after setup completes.
-///
-/// On a fresh setup it carries the just-derived [masterKey] and
-/// [privateKey] so `AuthBloc` can mark the vault unlocked immediately —
-/// the user just set their master password, so there is no need to
-/// unlock again. On the "already onboarded" (409) path both are `null`,
-/// and `AuthBloc` keeps the vault locked so the router forwards the user
-/// to `/unlock` (never an "unlocked" state with no keys).
-final class OnboardingCompleted extends AuthEvent {
-  const OnboardingCompleted({this.masterKey, this.privateKey});
-
-  final Uint8List? masterKey;
-  final Uint8List? privateKey;
 }

@@ -502,16 +502,23 @@ foreground and unlocked, where the resume/unlock repair runs it.
   scope and both Vault private-key descriptor scopes; the VDK descriptor version
   must equal the current `vdkVersion`, and private keys open only at the
   current epoch versions.
-- `VaultRotationCryptoService.createAgentDiscoveryMaterial` seals the VDK to the
-  Agent X25519 key under the canonical `agentVdk` wrapper context and signs the
-  `PLDNV2SIG:VAULT-MANIFEST:` manifest (`manifestRevision` = previous + 1). Apart
-  from the random sealed box it matches web byte for byte; vectors generated
-  from the web implementation live in
-  `test/fixtures/agent_discovery/web_material_vectors.json`.
+- `VaultRotationCryptoService.createAgentDiscoveryMaterial` shares the rotation
+  Discovery builder. It seals the VDK under the canonical `agentVdk` wrapper
+  context with the suite the Agent row publishes (`keySuiteId`), and the
+  manifest names the Vault's `vaultAgentMessageKeySuiteId` from `GET
+  /api/vaults/{id}`. The wrapper descriptor omits absent fields (protocol
+  key-wrapper/v1). An Agent or Vault message key still on the read-only X25519
+  suite raises `KeyMigrationPendingException` and is skipped without counting
+  as a failure, like web. It signs the `PLDNV2SIG:VAULT-MANIFEST:` manifest
+  (`manifestRevision` = previous + 1). Legacy-suite vectors generated from the
+  web implementation live in
+  `test/fixtures/agent_discovery/web_material_vectors.json` and pin the
+  deterministic builder.
 - The canonical manifest signing-key opener accepts the 32-byte rotation seed
-  and the 64-byte key that Vault creation stores, and rejects (and wipes) a
-  64-byte key that is not the expansion of its embedded seed, so FULL grant
-  approval, Script packages and Discovery only ever receive validated keys.
+  and the 64-byte key that Vault creation stores, returns the seed, and rejects
+  (and wipes) a 64-byte key that is not the expansion of its embedded seed, so
+  FULL grant approval, Script packages and Discovery only ever receive
+  validated keys.
 - A call queued behind a running pass, or a pass interrupted while material is
   built, never uploads after lock/backgrounding: the cancellation generation
   is captured before waiting, re-checked before each upload, and the `PUT`

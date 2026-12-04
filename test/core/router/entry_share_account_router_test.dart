@@ -248,8 +248,6 @@ void main() {
     'cancel confirmation preserves login input and does not revoke link or account',
     (tester) async {
       await mount(tester);
-      await tester.tap(find.text('Continue with Email'));
-      await tester.pumpAndSettle();
       final input = find.byType(EditableText).first;
       await tester.enterText(input, 'draft@example.invalid');
       final originalInput = tester.state(input);
@@ -348,9 +346,6 @@ void main() {
         await tester.tap(find.text(l10n.sharingKeepReception));
         await tester.pumpAndSettle();
         expect(continuation.active, true);
-        await tester.ensureVisible(find.text(l10n.continueWithEmail));
-        await tester.tap(find.text(l10n.continueWithEmail));
-        await tester.pumpAndSettle();
         final email = find.byType(EditableText).first;
         await tester.ensureVisible(email);
         await tester.enterText(email, 'recipient@example.invalid');

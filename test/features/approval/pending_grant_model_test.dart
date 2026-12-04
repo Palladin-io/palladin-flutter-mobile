@@ -1,8 +1,10 @@
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
 import 'package:mobile_palladin/features/approval/data/services/grant_approval_review_service.dart';
+import 'package:mobile_palladin/features/approval/data/services/pending_grant_reason_binding.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
@@ -34,7 +36,7 @@ Map<String, dynamic> _reason(
     'keyVersion': 1,
     'memberKeyGeneration': 1,
     'binding': {
-      'wrapperSuiteId': 'palladin-x25519-sealed-box-v1',
+      'wrapperSuiteId': 'palladin-xwing-v1',
       'recipientKeyVersion': 1,
       'recipientKeyFingerprint': 'fingerprint',
       'requestedMethods': 1,
@@ -115,6 +117,37 @@ void main() {
       verifyZeroInteractions(entries);
     });
   }
+  test('the reason binding accepts only the X-Wing message-key suite', () {
+    Map<String, dynamic> wire(String suite) {
+      final reason = _reason('g-1', 'v-1', 'a-1', 'e-1');
+      ((reason['descriptor'] as Map)['binding'] as Map)['wrapperSuiteId'] =
+          suite;
+      return {
+        'grantId': 'g-1',
+        'vaultId': 'v-1',
+        'agentId': 'a-1',
+        'entryId': 'e-1',
+        'agentPublicKey': 'public',
+        'methods': 1,
+        'createdAt': '2026-09-19T12:00:00Z',
+        'encryptedReason': reason,
+      };
+    }
+
+    expect(
+      requireBoundGrantReason(
+        PendingGrantModel.fromJson(wire('palladin-xwing-v1')).toEntity(),
+      ).grantRequestId,
+      'g-1',
+    );
+    expect(
+      () => requireBoundGrantReason(
+        PendingGrantModel.fromJson(wire('palladin-x25519-sealed-box-v1'))
+            .toEntity(),
+      ),
+      throwsFormatException,
+    );
+  });
   group('PendingGrantModel.fromJson → toEntity', () {
     test('maps a full pending request with reason + agent public key', () {
       final entity = PendingGrantModel.fromJson(<String, dynamic>{

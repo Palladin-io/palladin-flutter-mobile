@@ -14,10 +14,9 @@ final class EntryShareAccountContinuation extends ChangeNotifier
   EntryShareAccountContinuation({
     required AuthBloc auth,
     required EntryShareIngress ingress,
-    required Future<EntryShareRecipientOwner?> Function(String?) ownerReader,
+    required this._ownerReader,
   }) : _auth = auth,
-       _ingress = ingress,
-       _ownerReader = ownerReader {
+       _ingress = ingress {
     _subscription = auth.stream.listen(_authChanged);
     ingress.addListener(_linkChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -42,7 +41,6 @@ final class EntryShareAccountContinuation extends ChangeNotifier
     '/login',
     '/register',
     '/verify-email',
-    '/onboarding',
     '/unlock',
   };
 
@@ -105,7 +103,6 @@ final class EntryShareAccountContinuation extends ChangeNotifier
   String get accountRoute {
     final state = _auth.state;
     if (state is! AuthAuthenticated) return _entryRoute;
-    if (!state.isOnboarded) return '/onboarding';
     if (!state.emailVerified) return '/verify-email';
     return '/unlock';
   }

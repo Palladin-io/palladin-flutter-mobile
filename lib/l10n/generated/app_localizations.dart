@@ -1250,36 +1250,6 @@ abstract class AppLocalizations {
   /// **'Always encrypted.'**
   String get loginRotatingEncrypted;
 
-  /// Label for the Google OAuth sign-in button
-  ///
-  /// In en, this message translates to:
-  /// **'Continue with Google'**
-  String get continueWithGoogle;
-
-  /// Label for the Apple OAuth sign-in button
-  ///
-  /// In en, this message translates to:
-  /// **'Continue with Apple'**
-  String get continueWithApple;
-
-  /// Label for the X (formerly Twitter) OAuth sign-in button
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with X'**
-  String get continueWithX;
-
-  /// Button that opens the email and master password sign-in form
-  ///
-  /// In en, this message translates to:
-  /// **'Continue with Email'**
-  String get continueWithEmail;
-
-  /// Button that returns from the email form to the sign-in method picker
-  ///
-  /// In en, this message translates to:
-  /// **'Other sign-in options'**
-  String get authOtherSignInOptions;
-
   /// No description provided for @legalFooterPrefix.
   ///
   /// In en, this message translates to:
@@ -1310,12 +1280,6 @@ abstract class AppLocalizations {
   /// **'Unable to open this link.'**
   String get legalLinkOpenError;
 
-  /// Snackbar message when a disabled OAuth provider is tapped
-  ///
-  /// In en, this message translates to:
-  /// **'{provider} sign-in coming soon'**
-  String providerComingSoon(String provider);
-
   /// Error shown when the backend request times out
   ///
   /// In en, this message translates to:
@@ -1339,60 +1303,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invalid server response. Please try again.'**
   String get errorInvalidServerResponse;
-
-  /// Headline on the master password setup screen
-  ///
-  /// In en, this message translates to:
-  /// **'Set Your Master Password'**
-  String get onboardingMasterPasswordTitle;
-
-  /// Supporting copy below the master password headline
-  ///
-  /// In en, this message translates to:
-  /// **'This password encrypts your vault locally. We never see it.'**
-  String get onboardingMasterPasswordSubtitle;
-
-  /// Label for the master password input field
-  ///
-  /// In en, this message translates to:
-  /// **'Master Password'**
-  String get onboardingMasterPasswordLabel;
-
-  /// Label for the password confirmation input field
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Password'**
-  String get onboardingConfirmPasswordLabel;
-
-  /// Title for the password requirements checklist
-  ///
-  /// In en, this message translates to:
-  /// **'Requirements'**
-  String get onboardingPasswordRequirementsTitle;
-
-  /// Requirement: password length
-  ///
-  /// In en, this message translates to:
-  /// **'At least 12 characters'**
-  String get onboardingPasswordReqLength;
-
-  /// Requirement: mixed case
-  ///
-  /// In en, this message translates to:
-  /// **'Uppercase & lowercase'**
-  String get onboardingPasswordReqCase;
-
-  /// Requirement: digit
-  ///
-  /// In en, this message translates to:
-  /// **'At least one number'**
-  String get onboardingPasswordReqNumber;
-
-  /// Requirement: symbol
-  ///
-  /// In en, this message translates to:
-  /// **'At least one symbol'**
-  String get onboardingPasswordReqSymbol;
 
   /// Strength label when the password is under 8 characters
   ///
@@ -1525,12 +1435,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Verify & Complete Setup'**
   String get onboardingConfirmVerify;
-
-  /// Error shown when the backend returns 409 during setup
-  ///
-  /// In en, this message translates to:
-  /// **'This account has already been set up. Please sign in again.'**
-  String get onboardingAlreadyCompleted;
 
   /// Subtitle on the master-password unlock screen
   ///
@@ -4964,6 +4868,12 @@ abstract class AppLocalizations {
   /// **'Unlock your vault first to approve this request.'**
   String get approvalErrorVaultLocked;
 
+  /// Error — the agent's published encryption key is on a read-only suite (key-migration-pending)
+  ///
+  /// In en, this message translates to:
+  /// **'This agent must update its encryption key before it can receive access.'**
+  String get approvalErrorKeyMigrationPending;
+
   /// Error — unexpected failure on approval
   ///
   /// In en, this message translates to:
@@ -6703,12 +6613,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign Up'**
   String get authRegisterButton;
-
-  /// Divider between password sign-in and OAuth providers
-  ///
-  /// In en, this message translates to:
-  /// **'or'**
-  String get authOrDivider;
 
   /// Registration screen headline
   ///
@@ -9724,6 +9628,744 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expected exec fingerprint'**
   String get agentTestsExpectedExecFingerprint;
+
+  /// No description provided for @emergencyKitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your Emergency Kit'**
+  String get emergencyKitTitle;
+
+  /// No description provided for @emergencyKitIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'If you lose every signed-in device, the kit and your password are the only way back in.'**
+  String get emergencyKitIntro;
+
+  /// No description provided for @emergencyKitSecretKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret Key'**
+  String get emergencyKitSecretKeyTitle;
+
+  /// No description provided for @emergencyKitSecretKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In your Emergency Kit. Signs you in on a new device, together with your password.'**
+  String get emergencyKitSecretKeyHint;
+
+  /// No description provided for @emergencyKitRecoveryPhraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery phrase'**
+  String get emergencyKitRecoveryPhraseTitle;
+
+  /// No description provided for @emergencyKitRecoveryPhraseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The 24 words you saved. Resets a forgotten password.'**
+  String get emergencyKitRecoveryPhraseHint;
+
+  /// No description provided for @emergencyKitPreviewAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get emergencyKitPreviewAccount;
+
+  /// No description provided for @emergencyKitPreviewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get emergencyKitPreviewPassword;
+
+  /// No description provided for @emergencyKitContents.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s inside: e-mail, Secret Key, QR code and a blank password field. Never your recovery phrase.'**
+  String get emergencyKitContents;
+
+  /// No description provided for @emergencyKitSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Emergency Kit (PDF)'**
+  String get emergencyKitSave;
+
+  /// No description provided for @emergencyKitStoreSeparatelyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Store separately'**
+  String get emergencyKitStoreSeparatelyTitle;
+
+  /// No description provided for @emergencyKitStoreSeparatelyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the kit away from your recovery phrase, for example in Files or printed.'**
+  String get emergencyKitStoreSeparatelyMessage;
+
+  /// No description provided for @emergencyKitSavedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I saved my Emergency Kit'**
+  String get emergencyKitSavedConfirm;
+
+  /// No description provided for @emergencyKitContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get emergencyKitContinue;
+
+  /// No description provided for @emergencyKitSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create the Emergency Kit. Try again.'**
+  String get emergencyKitSaveFailed;
+
+  /// No description provided for @emergencyKitPdfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Palladin Emergency Kit'**
+  String get emergencyKitPdfTitle;
+
+  /// No description provided for @emergencyKitPdfIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this kit with your master password to sign in on a new device when no other signed-in device is available.'**
+  String get emergencyKitPdfIntro;
+
+  /// No description provided for @emergencyKitPdfAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account e-mail'**
+  String get emergencyKitPdfAccount;
+
+  /// No description provided for @emergencyKitPdfSecretKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret Key'**
+  String get emergencyKitPdfSecretKey;
+
+  /// No description provided for @emergencyKitPdfQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret Key QR code'**
+  String get emergencyKitPdfQr;
+
+  /// No description provided for @emergencyKitPdfPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get emergencyKitPdfPassword;
+
+  /// No description provided for @emergencyKitPdfSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in address'**
+  String get emergencyKitPdfSignIn;
+
+  /// No description provided for @emergencyKitPdfGenerated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get emergencyKitPdfGenerated;
+
+  /// No description provided for @emergencyKitPdfFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Created on your device. Palladin never receives a copy. Keep this kit away from your recovery phrase.'**
+  String get emergencyKitPdfFooter;
+
+  /// No description provided for @emergencyKitSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Kit'**
+  String get emergencyKitSettingsTitle;
+
+  /// No description provided for @emergencyKitSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret Key'**
+  String get emergencyKitSettingsSubtitle;
+
+  /// No description provided for @emergencyKitSettingsTileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Emergency Kit'**
+  String get emergencyKitSettingsTileTitle;
+
+  /// No description provided for @emergencyKitSettingsTileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Secret Key for signing in on a new device'**
+  String get emergencyKitSettingsTileHint;
+
+  /// No description provided for @emergencyKitSettingsConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your password'**
+  String get emergencyKitSettingsConfirmTitle;
+
+  /// No description provided for @emergencyKitSettingsConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Emergency Kit contains your Secret Key. The PDF is created on this phone and never uploaded.'**
+  String get emergencyKitSettingsConfirmMessage;
+
+  /// No description provided for @emergencyKitSettingsPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get emergencyKitSettingsPasswordLabel;
+
+  /// No description provided for @emergencyKitSettingsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Emergency Kit'**
+  String get emergencyKitSettingsCreate;
+
+  /// No description provided for @emergencyKitSettingsWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect master password.'**
+  String get emergencyKitSettingsWrongPassword;
+
+  /// No description provided for @emergencyKitSettingsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone doesn\'t have your Secret Key. Sign in again with your Emergency Kit or approve this phone from another signed-in device.'**
+  String get emergencyKitSettingsMissing;
+
+  /// No description provided for @emergencyKitSettingsLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Palladin to save your Emergency Kit.'**
+  String get emergencyKitSettingsLocked;
+
+  /// No description provided for @emergencyKitSettingsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your account. Try again.'**
+  String get emergencyKitSettingsLoadFailed;
+
+  /// No description provided for @emergencyKitSettingsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get emergencyKitSettingsRetry;
+
+  /// No description provided for @emergencyKitSettingsShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency Kit created.'**
+  String get emergencyKitSettingsShared;
+
+  /// No description provided for @deviceTransferSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get deviceTransferSettingsTitle;
+
+  /// No description provided for @deviceTransferSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a new phone or browser your Secret Key.'**
+  String get deviceTransferSettingsSubtitle;
+
+  /// No description provided for @deviceTransferDevicesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a new phone or browser your Secret Key by scanning the code it shows.'**
+  String get deviceTransferDevicesSubtitle;
+
+  /// No description provided for @deviceTransferThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get deviceTransferThisPhone;
+
+  /// No description provided for @deviceTransferSecretKeySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret Key saved in secure storage'**
+  String get deviceTransferSecretKeySaved;
+
+  /// No description provided for @deviceTransferSecretKeyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone doesn\'t have the Secret Key'**
+  String get deviceTransferSecretKeyMissing;
+
+  /// No description provided for @deviceTransferCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get deviceTransferCurrent;
+
+  /// No description provided for @deviceTransferAddDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a device'**
+  String get deviceTransferAddDevice;
+
+  /// No description provided for @deviceTransferAddDeviceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the QR code shown by a browser or a new phone.'**
+  String get deviceTransferAddDeviceHint;
+
+  /// No description provided for @deviceTransferScanInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Point your camera at the QR code on the browser or new phone.'**
+  String get deviceTransferScanInstruction;
+
+  /// No description provided for @deviceTransferCompareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare codes'**
+  String get deviceTransferCompareTitle;
+
+  /// No description provided for @deviceTransferCompareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve only if the other device shows this code.'**
+  String get deviceTransferCompareBody;
+
+  /// No description provided for @deviceTransferCodeOnThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Code on this phone'**
+  String get deviceTransferCodeOnThisPhone;
+
+  /// No description provided for @deviceTransferReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get deviceTransferReject;
+
+  /// No description provided for @deviceTransferApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get deviceTransferApprove;
+
+  /// No description provided for @deviceTransferNotYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t start this? Reject it and change your master password.'**
+  String get deviceTransferNotYou;
+
+  /// No description provided for @deviceTransferApprovedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device approved'**
+  String get deviceTransferApprovedTitle;
+
+  /// No description provided for @deviceTransferApprovedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The new device received your Secret Key and can now sign in with your password.'**
+  String get deviceTransferApprovedBody;
+
+  /// No description provided for @deviceTransferDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get deviceTransferDone;
+
+  /// No description provided for @deviceTransferRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected'**
+  String get deviceTransferRejectedTitle;
+
+  /// No description provided for @deviceTransferRejectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was sent. If you didn\'t start this, change your master password.'**
+  String get deviceTransferRejectedBody;
+
+  /// No description provided for @deviceTransferExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Code expired'**
+  String get deviceTransferExpiredTitle;
+
+  /// No description provided for @deviceTransferExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Code expired.'**
+  String get deviceTransferExpiredBody;
+
+  /// No description provided for @deviceTransferScanAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get deviceTransferScanAgain;
+
+  /// No description provided for @deviceTransferTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deviceTransferTryAgain;
+
+  /// No description provided for @deviceTransferFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t finish'**
+  String get deviceTransferFailedTitle;
+
+  /// No description provided for @deviceTransferErrorInvalidCode.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t a Palladin device code.'**
+  String get deviceTransferErrorInvalidCode;
+
+  /// No description provided for @deviceTransferWrongCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong code'**
+  String get deviceTransferWrongCodeTitle;
+
+  /// No description provided for @deviceTransferErrorCodeForSignedInDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is for a phone that\'s already signed in. On that phone, open Settings › Add a device and scan it there.'**
+  String get deviceTransferErrorCodeForSignedInDevice;
+
+  /// No description provided for @deviceTransferErrorCodeForNewDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is for a new phone. Scan it on the new phone from the Set up this phone screen.'**
+  String get deviceTransferErrorCodeForNewDevice;
+
+  /// No description provided for @deviceTransferErrorKeyMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The code doesn\'t match the request on the server. Nothing was sent.'**
+  String get deviceTransferErrorKeyMismatch;
+
+  /// No description provided for @deviceTransferErrorAccountMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'This code belongs to a different account.'**
+  String get deviceTransferErrorAccountMismatch;
+
+  /// No description provided for @deviceTransferErrorDecrypt.
+  ///
+  /// In en, this message translates to:
+  /// **'The Secret Key couldn\'t be received. Start again on both devices.'**
+  String get deviceTransferErrorDecrypt;
+
+  /// No description provided for @deviceTransferErrorSecretKeyMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone doesn\'t have your Secret Key, so it can\'t approve other devices.'**
+  String get deviceTransferErrorSecretKeyMissing;
+
+  /// No description provided for @deviceTransferErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect. Check your connection and try again.'**
+  String get deviceTransferErrorNetwork;
+
+  /// No description provided for @deviceTransferErrorServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get deviceTransferErrorServer;
+
+  /// No description provided for @deviceTransferCameraDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off. Allow it in system settings to scan the code.'**
+  String get deviceTransferCameraDenied;
+
+  /// No description provided for @deviceTransferOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get deviceTransferOpenSettings;
+
+  /// No description provided for @deviceTransferExpiresIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {time}'**
+  String deviceTransferExpiresIn(String time);
+
+  /// No description provided for @secretKeyEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up this phone'**
+  String get secretKeyEntryTitle;
+
+  /// No description provided for @secretKeyEntryIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone needs your Secret Key once. Get it from a device where you\'re already signed in, or from your Emergency Kit.'**
+  String get secretKeyEntryIntro;
+
+  /// No description provided for @secretKeyEntryScanComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan code from a computer'**
+  String get secretKeyEntryScanComputer;
+
+  /// No description provided for @secretKeyEntryScanComputerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings › Add a phone in the web panel.'**
+  String get secretKeyEntryScanComputerHint;
+
+  /// No description provided for @secretKeyEntryScanComputerInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'In the web panel, open Settings › Add a phone and point your camera at the code.'**
+  String get secretKeyEntryScanComputerInstruction;
+
+  /// No description provided for @secretKeyEntryShowCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a code to another phone'**
+  String get secretKeyEntryShowCode;
+
+  /// No description provided for @secretKeyEntryShowCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan it with Palladin on your signed-in phone.'**
+  String get secretKeyEntryShowCodeHint;
+
+  /// No description provided for @secretKeyEntryOr.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get secretKeyEntryOr;
+
+  /// No description provided for @secretKeyEntryUseKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Emergency Kit'**
+  String get secretKeyEntryUseKit;
+
+  /// No description provided for @secretKeyEntryUseKitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the kit QR code or type the Secret Key.'**
+  String get secretKeyEntryUseKitHint;
+
+  /// No description provided for @secretKeyEntryCompareComputerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the code on your computer. If it matches the code below, approve there. There\'s nothing to tap on this phone.'**
+  String get secretKeyEntryCompareComputerBody;
+
+  /// No description provided for @secretKeyEntryApproveOnComputerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve on your computer'**
+  String get secretKeyEntryApproveOnComputerTitle;
+
+  /// No description provided for @secretKeyEntryWaitingComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval on your computer…'**
+  String get secretKeyEntryWaitingComputer;
+
+  /// No description provided for @secretKeyEntryShowCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show code to your phone'**
+  String get secretKeyEntryShowCodeTitle;
+
+  /// No description provided for @secretKeyEntryShowCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On your signed-in phone, open Settings › Add a device and scan this code.'**
+  String get secretKeyEntryShowCodeBody;
+
+  /// No description provided for @secretKeyEntrySameCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Your other phone should show the same code'**
+  String get secretKeyEntrySameCode;
+
+  /// No description provided for @secretKeyEntryWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval…'**
+  String get secretKeyEntryWaiting;
+
+  /// No description provided for @secretKeyEntryReceivedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret Key received'**
+  String get secretKeyEntryReceivedTitle;
+
+  /// No description provided for @secretKeyEntryReceivedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving it on this phone and signing you in…'**
+  String get secretKeyEntryReceivedBody;
+
+  /// No description provided for @secretKeyEntryCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get secretKeyEntryCancel;
+
+  /// No description provided for @secretKeyEntryKitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the QR code on your kit, or type the Secret Key printed next to it.'**
+  String get secretKeyEntryKitBody;
+
+  /// No description provided for @secretKeyEntryScanKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan kit QR code'**
+  String get secretKeyEntryScanKit;
+
+  /// No description provided for @secretKeyEntryScanKitInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Point your camera at the QR code on your Emergency Kit.'**
+  String get secretKeyEntryScanKitInstruction;
+
+  /// No description provided for @secretKeyEntryFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret Key'**
+  String get secretKeyEntryFieldLabel;
+
+  /// No description provided for @secretKeyEntryFieldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts with PSK2, then 9 groups of 6 characters. Dashes and spaces are optional.'**
+  String get secretKeyEntryFieldHint;
+
+  /// No description provided for @secretKeyEntryContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get secretKeyEntryContinue;
+
+  /// No description provided for @secretKeyEntryErrorMalformed.
+  ///
+  /// In en, this message translates to:
+  /// **'This doesn\'t look like a Secret Key. Check the characters and try again.'**
+  String get secretKeyEntryErrorMalformed;
+
+  /// No description provided for @secretKeyEntryErrorChecksum.
+  ///
+  /// In en, this message translates to:
+  /// **'This Secret Key doesn\'t match this account. Check for typos.'**
+  String get secretKeyEntryErrorChecksum;
+
+  /// No description provided for @secretKeyEntryErrorKitAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This Emergency Kit belongs to a different account.'**
+  String get secretKeyEntryErrorKitAccount;
+
+  /// No description provided for @secretKeyEntryErrorKitQr.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn\'t an Emergency Kit QR code.'**
+  String get secretKeyEntryErrorKitQr;
+
+  /// No description provided for @secretKeyEntryCantScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t scan? Use Emergency Kit'**
+  String get secretKeyEntryCantScan;
+
+  /// Error — a password-only (security version 1) account can no longer sign in or unlock
+  ///
+  /// In en, this message translates to:
+  /// **'This account must be re-created.'**
+  String get accountRecreationRequired;
+
+  /// No description provided for @qrSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve sign-in'**
+  String get qrSignInTitle;
+
+  /// No description provided for @qrSignInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
+  String get qrSignInBrowser;
+
+  /// No description provided for @qrSignInSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Operating system'**
+  String get qrSignInSystem;
+
+  /// No description provided for @qrSignInNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get qrSignInNetwork;
+
+  /// No description provided for @qrSignInTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get qrSignInTime;
+
+  /// No description provided for @qrSignInUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get qrSignInUnknown;
+
+  /// No description provided for @qrSignInWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get qrSignInWarningTitle;
+
+  /// No description provided for @qrSignInWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve only a sign-in on a device in front of you.'**
+  String get qrSignInWarning;
+
+  /// No description provided for @qrSignInVerifyReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve sign-in on another device'**
+  String get qrSignInVerifyReason;
+
+  /// No description provided for @qrSignInApprovedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in approved'**
+  String get qrSignInApprovedTitle;
+
+  /// No description provided for @qrSignInRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in rejected'**
+  String get qrSignInRejectedTitle;
+
+  /// No description provided for @qrSignInNothingSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was sent.'**
+  String get qrSignInNothingSent;
+
+  /// No description provided for @deviceTransferErrorStepUpRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again on this phone, then approve.'**
+  String get deviceTransferErrorStepUpRequired;
+
+  /// No description provided for @deviceTransferErrorVerificationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify it\'s you with biometrics or the device passcode. Nothing was sent.'**
+  String get deviceTransferErrorVerificationUnavailable;
 
   /// No description provided for @agentKeyProtectionLabel.
   ///

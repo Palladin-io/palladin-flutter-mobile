@@ -44,3 +44,12 @@ final class UnlockFailed extends UnlockState {
 
   final Object error;
 }
+
+/// This device has no Secret Key for the version-2 account; the page obtains
+/// one and calls `UnlockCubit.unlockWithSecretKey`.
+final class UnlockSecretKeyRequired extends UnlockState {
+  const UnlockSecretKeyRequired({required this.accountId, required this.email});
+
+  final String accountId;
+  final String email;
+}

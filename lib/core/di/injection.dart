@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import '../../features/autofill/data/autofill_token_authority_guard.dart';
 import '../../features/autofill/data/shared_member_database.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
+
 import '../storage/device_secure_storage.dart';
+import '../utils/app_logger.dart';
 import '../storage/ios_biometric_key_store.dart';
 import '../storage/protected_account_unlock_reader.dart';
 import '../../features/autofill/data/autofill_request_controller.dart';
@@ -12,6 +17,17 @@ import '../../features/autofill/data/autofill_source_access_service.dart';
 import '../../features/autofill/data/autofill_source_invalidator.dart';
 import '../../features/autofill/data/autofill_source_preparation_service.dart';
 import '../../features/autofill/data/autofill_source_configuration_loader.dart';
+import '../storage/account_secret_store.dart';
+import '../crypto/identity/device_pairing.dart';
+import '../crypto/identity/qr_sign_in.dart';
+import '../storage/device_owner_verifier.dart';
+import '../../features/secret_key/data/datasources/qr_sign_in_remote_datasource.dart';
+import '../../features/secret_key/presentation/cubit/qr_sign_in_approval_cubit.dart';
+import '../../features/secret_key/data/datasources/secret_key_transfer_remote_datasource.dart';
+import '../../features/secret_key/presentation/cubit/device_transfer_sender_cubit.dart';
+import '../../features/secret_key/presentation/cubit/secret_key_acquisition_cubit.dart';
+import '../../features/secret_key/data/services/emergency_kit_pdf_service.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -52,11 +68,7 @@ import '../../features/autofill/data/autofill_cache_bridge.dart';
 import '../../features/autofill/data/autofill_mutation_notifier.dart';
 import '../../features/autofill/domain/autofill_cache_invalidator.dart';
 import '../../features/onboarding/data/datasources/onboarding_remote_datasource.dart';
-import '../../features/onboarding/data/repositories/onboarding_repository_impl.dart';
 import '../../features/onboarding/data/services/default_vault_provisioner.dart';
-import '../../features/onboarding/data/services/onboarding_crypto_service.dart';
-import '../../features/onboarding/domain/repositories/onboarding_repository.dart';
-import '../../features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import '../../features/api_keys/presentation/bloc/api_keys_cubit.dart';
 import '../../features/agents/data/datasources/agents_remote_data_source.dart';
 import '../../features/agents/data/repositories/agent_pairing_repository.dart';
@@ -302,7 +314,7 @@ void configureDependencies(EnvConfig config) {
       biometricKeyStore: getIt<BiometricKeyStore>(),
       autoFillCacheInvalidator: getIt<AutoFillCacheInvalidator>(),
       currentEntryCacheInvalidator: getIt<MemberSyncService>(),
-      googleServerClientId: config.googleServerClientId,
+      accountSecrets: getIt<AccountSecretStore>(),
     ),
   );
 
@@ -329,6 +341,7 @@ void configureDependencies(EnvConfig config) {
   // dropped when the cubit closes.
   getIt.registerFactory<RegisterCubit>(
     () => RegisterCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
       datasource: getIt<PasswordAuthRemoteDatasource>(),
       cryptoService: getIt<PasswordAuthCryptoService>(),
       tokenStorage: getIt<SecureTokenStorage>(),
@@ -336,6 +349,7 @@ void configureDependencies(EnvConfig config) {
   );
   getIt.registerFactory<LoginCubit>(
     () => LoginCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
       datasource: getIt<PasswordAuthRemoteDatasource>(),
       identityKdfService: getIt<IdentityKdfService>(),
       accountDatasource: getIt<AccountRemoteDatasource>(),
@@ -374,12 +388,9 @@ void configureDependencies(EnvConfig config) {
     () => DeepLinkService(webOrigin: config.sharingWebOrigin),
   );
 
-  // Onboarding — data layer
+  // Default Vault provisioning
   getIt.registerLazySingleton<OnboardingRemoteDatasource>(
     () => OnboardingRemoteDatasource(getIt<Dio>()),
-  );
-  getIt.registerLazySingleton<OnboardingCryptoService>(
-    () => OnboardingCryptoService(),
   );
   getIt.registerLazySingleton<DefaultVaultProvisioner>(
     () => DefaultVaultProvisioner(
@@ -390,24 +401,6 @@ void configureDependencies(EnvConfig config) {
       onDefaultVaultCreated: () =>
           getIt<AgentTestsVaultSeeder>().requestAfterDefaultVault(),
     ),
-  );
-  getIt.registerLazySingleton<OnboardingRepository>(
-    () => OnboardingRepositoryImpl(
-      remoteDatasource: getIt<OnboardingRemoteDatasource>(),
-      cryptoService: getIt<OnboardingCryptoService>(),
-      // VaultCryptoService is needed to generate a wrapped VK for the
-      // default vault during onboarding, before the private key is cached
-      // in auth state. Registered after the vault section below; get_it
-      // resolves lazily so ordering in this file does not matter.
-      defaultVaultProvisioner: getIt<DefaultVaultProvisioner>(),
-      tokenStorage: getIt<SecureTokenStorage>(),
-    ),
-  );
-
-  // Onboarding — presentation layer (factory: fresh wizard state
-  // per entry, never persisted across sessions)
-  getIt.registerFactory<OnboardingCubit>(
-    () => OnboardingCubit(repository: getIt<OnboardingRepository>()),
   );
 
   // Unlock — data layer
@@ -425,12 +418,64 @@ void configureDependencies(EnvConfig config) {
     ),
   );
   getIt.registerLazySingleton<UnlockCryptoService>(() => UnlockCryptoService());
-  getIt.registerLazySingleton<IdentityKdfService>(IdentityKdfService.new);
+  getIt.registerLazySingleton<IdentityKdfService>(
+    () => IdentityKdfService(accountSecrets: getIt<AccountSecretStore>()),
+  );
+
+  // Secret Key — trusted-device copy and device-to-device transfer relay.
+  getIt.registerLazySingleton<AccountSecretStore>(AccountSecretStore.new);
+  unawaited(
+    getIt<AccountSecretStore>().migrateLegacyKeychainItems().catchError((
+      Object error,
+    ) {
+      AppLogger.w(
+        'SecretKey',
+        'Keychain migration deferred: ${error.runtimeType}',
+      );
+    }),
+  );
+  getIt.registerLazySingleton<DevicePairingCrypto>(DevicePairingCrypto.new);
+  getIt.registerLazySingleton<SecretKeyTransferRemoteDatasource>(
+    () => SecretKeyTransferRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerFactoryParam<DeviceTransferSenderCubit, String, void>(
+    (accountId, _) => DeviceTransferSenderCubit(
+      accountId: accountId,
+      datasource: getIt<SecretKeyTransferRemoteDatasource>(),
+      crypto: getIt<DevicePairingCrypto>(),
+      secretStore: getIt<AccountSecretStore>(),
+    ),
+  );
+  getIt.registerLazySingleton<QrSignInRemoteDatasource>(
+    () => QrSignInRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerFactoryParam<QrSignInApprovalCubit, String, void>(
+    (accountId, _) => QrSignInApprovalCubit(
+      accountId: accountId,
+      datasource: getIt<QrSignInRemoteDatasource>(),
+      accountDatasource: getIt<AccountRemoteDatasource>(),
+      crypto: QrSignInCrypto(),
+      secretStore: getIt<AccountSecretStore>(),
+      sessionStore: getIt<VaultSessionStore>(),
+      verifier: DeviceOwnerVerifier(),
+    ),
+  );
+  getIt.registerFactoryParam<SecretKeyAcquisitionCubit, String, void>(
+    (accountId, _) => SecretKeyAcquisitionCubit(
+      accountId: accountId,
+      datasource: getIt<SecretKeyTransferRemoteDatasource>(),
+      crypto: getIt<DevicePairingCrypto>(),
+    ),
+  );
+  getIt.registerLazySingleton<EmergencyKitPdfService>(
+    EmergencyKitPdfService.new,
+  );
 
   // Unlock — presentation layer (factory: fresh cubit on each mount
   // so failed-password state doesn't leak between unlock sessions)
   getIt.registerFactory<UnlockCubit>(
     () => UnlockCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
       datasource: getIt<AccountRemoteDatasource>(),
       cryptoService: getIt<UnlockCryptoService>(),
       keyStore: getIt<BiometricKeyStore>(),
@@ -460,6 +505,7 @@ void configureDependencies(EnvConfig config) {
   // any failed-recovery state is discarded when the user leaves)
   getIt.registerFactory<RecoveryCubit>(
     () => RecoveryCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
       datasource: getIt<RecoveryRemoteDatasource>(),
       cryptoService: getIt<RecoveryCryptoService>(),
       sessionUserId: () => getIt<SecureTokenStorage>().userId,

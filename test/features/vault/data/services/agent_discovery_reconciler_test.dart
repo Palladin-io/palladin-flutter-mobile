@@ -1,16 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
+import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/core/network/auth_interceptor.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
-import 'package:mobile_palladin/core/crypto/x25519_key_wrapper.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/agent_discovery_reconciler.dart';
@@ -84,27 +83,13 @@ class _Backend {
 }
 
 void main() {
-  sodium_ffi.SodiumSumo? sodium;
+  late sodium_ffi.SodiumSumo sodium;
 
   setUpAll(() async {
-    try {
-      sodium = await sodium_ffi.SodiumSumoInit.init(
-        () => DynamicLibrary.open(
-          Platform.environment['PALLADIN_LIBSODIUM_PATH'] ?? 'libsodium.so',
-        ),
-      );
-      SodiumProvider.debugOverride = sodium;
-    } catch (_) {
-      sodium = null;
-    }
+    sodium = await sodium_ffi.SodiumSumoInit.init();
+    SodiumProvider.debugOverride = sodium;
   });
   tearDownAll(() => SodiumProvider.debugOverride = null);
-
-  bool skipped() {
-    if (sodium != null) return false;
-    markTestSkipped('libsodium is unavailable on this test host');
-    return true;
-  }
 
   late Uint8List memberPrivateKey;
   late CreatedVaultBundle bundle;
@@ -114,9 +99,8 @@ void main() {
 
   setUp(() async {
     final loaded = sodium;
-    if (loaded == null) return;
-    final member = loaded.crypto.box.keyPair();
-    memberPrivateKey = member.secretKey.extractBytes();
+    final xwing = XWing(loaded);
+    memberPrivateKey = xwing.generateSeed();
     bundle = await VaultCryptoService(sodiumLoader: () async => loaded)
         .createVaultBundle(
           organizationId: _organizationId,
@@ -140,16 +124,17 @@ void main() {
       'currentKeyEpoch': request['currentKeyEpoch'],
       'discoveryKey': request['discoveryKey'],
       'vaultPrivateKeys': request['vaultPrivateKeys'],
+      'vaultAgentMessageKeySuiteId': 'palladin-xwing-v1',
     };
-    final agentBox = loaded.crypto.box.keyPair();
     final agentSign = loaded.crypto.sign.keyPair();
-    agentPrivateKey = agentBox.secretKey.extractBytes();
+    agentPrivateKey = xwing.generateSeed();
     Map<String, Object?> agent(String id, String status) => {
       'agentId': id,
       'agentName': 'Fictional Agent',
       'recipientKeyVersion': 1,
       'status': status,
-      'x25519PublicKey': base64.encode(agentBox.publicKey),
+      'publicKey': base64.encode(xwing.publicKeyFromSeed(agentPrivateKey)),
+      'keySuiteId': 'palladin-xwing-v1',
       'ed25519PublicKey': base64.encode(agentSign.publicKey),
       'manifestRevision': null,
     };
@@ -164,7 +149,7 @@ void main() {
     String? organizationId = _organizationId,
     void Function()? afterMaterial,
   }) {
-    final loaded = sodium!;
+    final loaded = sodium;
     return AgentDiscoveryReconciler(
       vaults: VaultRemoteDatasource(backend.dio),
       discovery: AgentDiscoveryRemoteDatasource(backend.dio),
@@ -175,7 +160,6 @@ void main() {
   }
 
   test('provisions only pending Agents with material they can open', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
 
     expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
@@ -191,12 +175,13 @@ void main() {
     final wrapped = envelope['wrappedVdk']! as Map<String, Object?>;
     final descriptor = wrapped['descriptor']! as Map<String, Object?>;
     final epoch = vault['currentKeyEpoch'] as Map;
-    final vdk =
-        await X25519SealedBoxKeyWrapper(sodiumLoader: () async => sodium!).open(
+    final vdk = await RecipientKeyWrapper(sodiumLoader: () async => sodium)
+        .open(
           wrapped: VaultProtocolBytes.base64UrlDecode(
             wrapped['encodedSealedKeyPackage']! as String,
           ),
           context: WrapperContext(
+            suiteId: WrapperSuite.xwingV1,
             purpose: WrapperPurpose.agentVdk,
             scope: EnvelopeScope(
               organizationId: EnvelopeId.parse(_organizationId),
@@ -223,7 +208,7 @@ void main() {
     expect(manifest['vaultSigningPublicKey'], signingKey['encodedPublicKey']);
     expect(
       await VaultProtocolSignatureService(
-        sodiumLoader: () async => sodium!,
+        sodiumLoader: () async => sodium,
       ).verify(
         domainPrefix: 'PLDNV2SIG:VAULT-MANIFEST:',
         unsignedObject: manifest,
@@ -236,8 +221,23 @@ void main() {
     );
   });
 
+  test('an Agent still on the read-only suite is left for migration', () async {
+    final backend = _Backend(
+      vault: vault,
+      agents: [
+        {
+          ...agents.first,
+          'publicKey': base64.encode(Uint8List(32)..fillRange(0, 32, 7)),
+          'keySuiteId': 'palladin-x25519-sealed-box-v1',
+        },
+      ],
+    );
+
+    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+    expect(backend.uploads, isEmpty);
+  });
+
   test('the upload carries a session guard that a lock revokes', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
     final subject = reconciler(backend);
 
@@ -249,7 +249,6 @@ void main() {
   });
 
   test('a lock while material is built prevents the upload', () async {
-    if (skipped()) return;
     late AgentDiscoveryReconciler subject;
     final backend = _Backend(vault: vault, agents: agents);
     subject = reconciler(backend, afterMaterial: () => subject.suspend());
@@ -261,7 +260,6 @@ void main() {
   });
 
   test('a call queued behind a pass is abandoned by a lock', () async {
-    if (skipped()) return;
     final gate = Completer<void>();
     var first = true;
     final backend = _Backend(
@@ -291,7 +289,6 @@ void main() {
   test(
     'nothing starts while suspended; the resume repair provisions',
     () async {
-      if (skipped()) return;
       final backend = _Backend(vault: vault, agents: agents);
       final subject = reconciler(backend)..suspend();
 
@@ -306,7 +303,6 @@ void main() {
   );
 
   test('a Vault from another organization is never provisioned', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
 
     final result = await reconciler(
@@ -319,7 +315,6 @@ void main() {
   });
 
   test('Vault keys stay closed when every Agent is current', () async {
-    if (skipped()) return;
     final backend = _Backend(
       vault: vault,
       agents: [
@@ -334,7 +329,6 @@ void main() {
   });
 
   test('cancellation stops the pass before Vault keys are opened', () async {
-    if (skipped()) return;
     late AgentDiscoveryReconciler subject;
     final backend = _Backend(
       vault: vault,
@@ -350,7 +344,6 @@ void main() {
   });
 
   test('without a session organization nothing is requested', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
 
     expect(
@@ -388,6 +381,7 @@ final class _Crypto extends VaultRotationCryptoService {
     required int agentMessageKeyVersion,
     required int manifestSigningKeyVersion,
     required Uint8List vdk,
+    required WrapperSuite agentMessageKeySuite,
     required Uint8List agentMessagePrivateKey,
     required Uint8List manifestSigningPrivateKey,
     DateTime? now,
@@ -400,6 +394,7 @@ final class _Crypto extends VaultRotationCryptoService {
       agentMessageKeyVersion: agentMessageKeyVersion,
       manifestSigningKeyVersion: manifestSigningKeyVersion,
       vdk: vdk,
+      agentMessageKeySuite: agentMessageKeySuite,
       agentMessagePrivateKey: agentMessagePrivateKey,
       manifestSigningPrivateKey: manifestSigningPrivateKey,
       now: now,

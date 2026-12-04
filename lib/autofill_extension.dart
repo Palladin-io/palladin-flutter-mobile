@@ -46,6 +46,10 @@ final class _AutoFillExtensionBridge {
               );
               return accepted == true && !_closed && generation == _generation;
             },
+            readAccountSecret: () async {
+              if (_closed || generation != _generation) return null;
+              return _channel.invokeMethod<Uint8List>('readAccountSecret');
+            },
             completeNative: (value) async {
               if (_closed || generation != _generation) {
                 throw const IosMemberSourceException(

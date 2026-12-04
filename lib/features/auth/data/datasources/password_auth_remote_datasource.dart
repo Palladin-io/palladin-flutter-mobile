@@ -33,7 +33,7 @@ class PasswordAuthRemoteDatasource {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/auth/login/salt',
-        data: {'email': email, 'profileId': profileId},
+        data: {'email': email},
       );
       return LoginKdfBootstrap.fromJson(_requireBody(response));
     } on DioException catch (e) {
@@ -71,8 +71,8 @@ class PasswordAuthRemoteDatasource {
         '/api/auth/login',
         data: {
           'email': email,
-          'securityVersion': IdentityKdfProfile.securityVersion,
-          'kdfProfileId': IdentityKdfProfile.id,
+          'securityVersion': IdentityKdfProfileV2.securityVersion,
+          'kdfProfileId': IdentityKdfProfileV2.id,
           'authCredential': authCredential,
         },
       );
@@ -209,8 +209,8 @@ class PasswordAuthRemoteDatasource {
       await _dio.put<dynamic>(
         '/api/account/password',
         data: {
-          'securityVersion': IdentityKdfProfile.securityVersion,
-          'kdfProfileId': IdentityKdfProfile.id,
+          'securityVersion': IdentityKdfProfileV2.securityVersion,
+          'kdfProfileId': IdentityKdfProfileV2.id,
           'baseCredentialRevision': baseCredentialRevision,
           'basePrivateKeyWrapRevision': basePrivateKeyWrapRevision,
           'currentAuthCredential': _encode(currentAuthCredential),

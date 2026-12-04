@@ -6,10 +6,10 @@ import 'package:dio/dio.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mobile_palladin/core/crypto/asymmetric_keys.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
-import 'package:mobile_palladin/core/crypto/x25519_key_wrapper.dart';
+import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/member_sync_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
@@ -21,7 +21,6 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_service
 import 'package:mobile_palladin/features/vault/data/services/member_sync_session_authority_provider.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_vault_key_context_store.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
-import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_performance_budget.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
@@ -75,11 +74,13 @@ Future<List<Map<String, Object>>> runBenchmark({
     })}',
   );
   final sodium = await SodiumProvider.instance();
-  final pair = sodium.crypto.box.keyPair();
-  final privateKey = pair.secretKey.extractBytes();
-  final fingerprint = vaultPublicKeyFingerprint(
-    VaultPublicKeyKind.memberX25519,
-    pair.publicKey,
+  final xwing = XWing(sodium);
+  final privateKey = xwing.generateSeed();
+  final publicKey = xwing.publicKeyFromSeed(privateKey);
+  final fingerprint = recipientFingerprint(
+    WrapperSuite.memberKeySuite,
+    RecipientKeyKind.memberEncryption.id,
+    publicKey,
   );
   final crypto = _CountingEntryCrypto();
   final vaultKeys = _CountingVaultKeys();
@@ -115,6 +116,7 @@ Future<List<Map<String, Object>>> runBenchmark({
       final vaultId = _id(v + 1);
       final vaultKey = sodium.randombytes.buf(32);
       final wrapperContext = WrapperContext(
+        suiteId: WrapperSuite.memberKeySuite,
         purpose: WrapperPurpose.memberVaultKey,
         scope: EnvelopeScope(
           organizationId: EnvelopeId.parse(_organization),
@@ -129,16 +131,21 @@ Future<List<Map<String, Object>>> runBenchmark({
         recipientFingerprint: fingerprint,
       );
       try {
-        final sealed = await X25519SealedBoxKeyWrapper().seal(
+        final sealed = await RecipientKeyWrapper().seal(
           key: vaultKey,
           context: wrapperContext,
-          recipient: X25519PublicKey(pair.publicKey),
+          recipient: RecipientPublicKey(
+            suite: wrapperContext.suiteId,
+            keyKind: RecipientKeyKind.memberEncryption,
+            keyVersion: wrapperContext.recipientKeyVersion,
+            publicKey: publicKey,
+          ),
         );
         wrappers[vaultId] = {
           'wrappedVaultKey': {
             'descriptor': {
               'protocolVersion': 2,
-              'wrapperSuiteId': 'palladin-x25519-sealed-box-v1',
+              'wrapperSuiteId': WrapperSuite.memberKeySuite.wireValue,
               'purpose': 1,
               'scope': {
                 'organizationId': _organization,
@@ -576,7 +583,6 @@ Future<List<Map<String, Object>>> runBenchmark({
     await database.close();
     await directory.delete(recursive: true);
     privateKey.fillRange(0, privateKey.length, 0);
-    pair.secretKey.dispose();
     fingerprint.fillRange(0, fingerprint.length, 0);
   }
 }

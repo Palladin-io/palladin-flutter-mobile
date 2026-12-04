@@ -57,6 +57,12 @@ public final class PalladinAutoFillBridgePlugin: NSObject, FlutterPlugin {
             }
             return
         }
+        if call.method == "accountSecretKeychainGroups" {
+            let info = Bundle.main.infoDictionary ?? [:]
+            result(["shared": info["PalladinSecretKeyKeychainGroup"] as? String,
+                    "legacy": info["PalladinDefaultKeychainGroup"] as? String])
+            return
+        }
         if call.method == "getProviderStatus" {
             ASCredentialIdentityStore.shared.getState { state in
                 DispatchQueue.main.async {

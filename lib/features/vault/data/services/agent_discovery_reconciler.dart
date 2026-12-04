@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
+import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../datasources/agent_discovery_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
@@ -13,16 +14,12 @@ import 'vault_rotation_crypto_service.dart';
 /// each Vault. Mirrors the web panel's `reconcileAgentDiscovery`.
 final class AgentDiscoveryReconciler {
   AgentDiscoveryReconciler({
-    required VaultRemoteDatasource vaults,
-    required AgentDiscoveryRemoteDatasource discovery,
-    required VaultCryptoService vaultCrypto,
-    required VaultRotationCryptoService crypto,
-    required Future<String?> Function() organizationId,
-  }) : _vaults = vaults,
-       _discovery = discovery,
-       _vaultCrypto = vaultCrypto,
-       _crypto = crypto,
-       _organizationId = organizationId;
+    required this._vaults,
+    required this._discovery,
+    required this._vaultCrypto,
+    required this._crypto,
+    required this._organizationId,
+  });
 
   final VaultRemoteDatasource _vaults;
   final AgentDiscoveryRemoteDatasource _discovery;
@@ -139,6 +136,9 @@ final class AgentDiscoveryReconciler {
     if (json['organizationId'] != organizationId || json['id'] != vaultId) {
       throw const FormatException('Vault binding mismatch');
     }
+    final messageKeySuite =
+        WrapperSuite.tryParse(json['vaultAgentMessageKeySuiteId']) ??
+        (throw const FormatException('Unknown Vault message key suite'));
     OpenedVaultProjection? opened;
     Uint8List? messageKey;
     Uint8List? signingKey;
@@ -189,6 +189,7 @@ final class AgentDiscoveryReconciler {
             agentMessageKeyVersion: epoch.agentMessageKeyVersion,
             manifestSigningKeyVersion: epoch.manifestSigningKeyVersion,
             vdk: vdk,
+            agentMessageKeySuite: messageKeySuite,
             agentMessagePrivateKey: messageKey,
             manifestSigningPrivateKey: signingKey,
           );
@@ -204,6 +205,9 @@ final class AgentDiscoveryReconciler {
           );
         } on _Cancelled {
           rethrow;
+        } on KeyMigrationPendingException {
+          // Retried once the Agent and Vault message keys are on an active suite.
+          continue;
         } catch (error) {
           complete = false;
           AppLogger.w(

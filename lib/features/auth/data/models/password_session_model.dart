@@ -1,8 +1,7 @@
 /// DTO returned by `POST /api/auth/register`, a non-TOTP
 /// `POST /api/auth/login`, and `POST /api/auth/login/totp`.
 ///
-/// Mirrors [AuthResultModel] (OAuth) plus the [emailVerified] flag that
-/// gates a freshly-registered password account into the "verify your
+/// Carries the [emailVerified] flag that gates a freshly-registered password account into the "verify your
 /// email" state before it can use the vault.
 class PasswordSessionModel {
   const PasswordSessionModel({

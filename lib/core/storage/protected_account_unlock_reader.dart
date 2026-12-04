@@ -15,14 +15,12 @@ final class ProtectedAccountUnlockUnavailable implements Exception {
 /// needed here, so offline bootstrap cannot recurse through itself.
 final class ProtectedAccountUnlockReader {
   const ProtectedAccountUnlockReader({
-    required MemberSyncSessionAuthorityProvider authority,
-    required EnvConfig config,
-    MethodChannel channel = const MethodChannel(
+    required this._authority,
+    required this._config,
+    this._channel = const MethodChannel(
       'io.palladin.mobile/autofill-request',
     ),
-  }) : _authority = authority,
-       _config = config,
-       _channel = channel;
+  });
 
   final MemberSyncSessionAuthorityProvider _authority;
   final EnvConfig _config;

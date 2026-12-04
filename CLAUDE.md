@@ -45,6 +45,7 @@ Before UI changes read `docs/design/mobile-ui-alignment.md` → "Current approve
 | settings | `docs/architecture/features/settings.md` |
 | api_keys | `docs/architecture/features/api_keys.md` |
 | autofill | `docs/architecture/features/autofill.md` |
+| secret_key | `docs/architecture/features/secret-key.md` |
 
 ## Explicit variants and contracts
 
@@ -137,7 +138,7 @@ System AutoFill on iOS and Android is required for MVP. The implementation must 
 Current implementation:
 - `ios/CredentialProvider/` is an `ASCredentialProviderExtension` embedded in the Runner app.
 - Runner and extension use the AutoFill entitlement and the per-flavor `APP_GROUP_IDENTIFIER` configured in Xcode/Apple Developer.
-- iOS reads the explicit per-flavor `APP_GROUP_IDENTIFIER` from signed build configuration and shares the canonical encrypted Member SQLite source with the extension. Matching opens index metadata; only the selected credential body is decrypted by the iOS provider. Optional biometric unlock uses a dedicated shared wrapping key and encrypted MK envelope, never the Runner general Keychain group. Never derive the App Group identifier from a bundle ID.
+- iOS reads the explicit per-flavor `APP_GROUP_IDENTIFIER` from signed build configuration and shares the canonical encrypted Member SQLite source with the extension. Matching opens index metadata; only the selected credential body is decrypted by the iOS provider. Optional biometric unlock uses a dedicated shared wrapping key and encrypted MK envelope, never the Runner general Keychain group. The Secret Key alone lives in a second dedicated per-flavor Keychain group (`<team>.<app bundle id>.secret-key`) shared only by Runner and the extension; never store any other key there. Never derive the App Group identifier from a bundle ID.
 - Android routes OS requests through the existing app session and canonical encrypted Member source. Password or enrolled biometric authorization is bound to the original request; no second bulk credential export is prepared on unlock. Canonical list rows use the typed index username. For legacy indexes without it, mounted Android/global Entries rows may open one guarded local body to obtain only its username, clear the body, and retain only that username in view memory; never perform a whole-Vault preview or persist/export the plaintext. Actual fill still requires an independently validated selected-body read. Native source fences and independent claims protect both platforms, including offline selected reads under original finite leases.
 - Android verifies reported web domains through exact OS-verified App Links or the allowlisted system Chrome identity. On API 31+, credential filling in non-browser apps can additionally use a direct exact-host HTTPS Digital Asset Links statement with `delegate_permission/common.get_login_creds` for the requesting package and all current installed signing certificates. A successful null App Links query (no declared HTTP/HTTPS domains) permits this independent credential proof lookup, but missing services and failed queries remain denied. The bounded, short-lived in-memory proof cannot override disabled link handling, redirects, ambiguous origins or private-address restrictions; origin/certificate/expiry and selected-source authorization are rechecked before handoff. Save and password generation remain OS-bound. API31+ non-browser credential flows, including app WebViews, use locked dataset authentication and an explicit picker returning an ephemeral Dataset; a WebView picker remains restricted to its original exact verified WEB host. Browser/API26–30 flows retain their response contract. Native non-browser forms without a domain use an explicit chooser over the app's exact verified hosts. If none are available, a separate manual mode requires authorization from the current app-owned cryptographically unlocked session (or one password/biometric unlock when locked), an unverified-app/domain warning and explicit one-operation selection. Product-owner decision of 2026-11-09 permits the Android picker row tap itself to grant that one-operation consent after the visible warning; no second Fill once button is required. Product-owner decision of 2026-11-05 permits reuse of the active in-memory unlocked app session for each new request, including manual mode; bind authorization to the exact current principal, source session and unlock-key identity, and invalidate on lock/logout/account or key replacement/process death. Never infer unlock from source initialization or persist a session authorization grant.
 - iOS permits the same authenticated manual selection only when the OS supplies no service identifiers. Manual consent authorizes one operation; it is never domain verification or a remembered association. Product-owner decision of 2026-11-07 additionally permits Android API31+ non-browser HTTPS WebViews with one canonical but unverified host to use a distinct MANUAL_WEB flow: exact-host candidate filtering, installed app label/package, explicit warning and one-operation Fill once consent. The reported host is never marked verified; errors, disabled link handling, HTTP, malformed/ambiguous domains and browser requests cannot use this fallback. Final package-signature, origin eligibility, session, lease and revocation checks remain mandatory. No saved association, generation or SaveInfo is authorized by this consent. iOS remains unchanged.
@@ -162,7 +163,7 @@ Security rules for all AutoFill work:
 | Crypto | libsodium via FFI | Zero-knowledge encryption on-device |
 | Key Storage | OS Keychain / Android Keystore | Biometric unlock support |
 | Push | Firebase Cloud Messaging | FCM for Android, APNs for iOS |
-| Auth | flutter_appauth | OAuth 2.0 (Google, Apple, X) |
+| Auth | E-mail + master password | Identity security version 2 (password + Secret Key); no OAuth |
 | HTTP | dio + retrofit | REST API client |
 | Models | freezed + json_serializable | Immutable data classes |
 | Analytics | PostHog | `mb:{module}:{event}` convention |
@@ -284,6 +285,7 @@ These belong conceptually to `core` but currently sit in a feature folder. Reuse
 | `AgentCard` | `lib/features/agents/presentation/widgets/agent_card.dart` | Tappable agent identity/type/status row; lifecycle dates belong in Details |
 | `AgentKeyProtectionHint` + `agentKeyProtectionText` | `lib/features/agents/presentation/widgets/agent_key_protection_row.dart` | Localized key-protection tier (Hardened/Convenience) and tap-to-explain Tooltip. Used by Agent details and the approval sheet; informational only, never a grant restriction |
 | `GrantDetailRow` | `lib/features/grants/presentation/widgets/org_grant_card.dart` (exported) | Fixed 76px label column + value text row. Used by `OrgGrantCard`, `NotificationCard` |
+| `EmergencyKitStep` | `lib/features/secret_key/presentation/widgets/emergency_kit_step.dart` | Mandatory save-your-Emergency-Kit step (local PDF + share sheet, confirm before Continue). Reused by registration and recovery |
 
 ### Widgets to extract (missing shared widgets)
 
@@ -352,6 +354,8 @@ Brightness-aware semantic colors are static methods (`AppColors.onSurface(bright
 - `Colors.white.withValues(alpha: x)` — add a named constant to `AppColors`
 - `Color(0xFFxxxxxx)` — always add to `AppColors` with a descriptive name
 - `onPrimary: Colors.white` in `ThemeData` — use `AppColors.onBrandRed`
+
+**Monospace text:** use `fontFamily: AppFonts.monospace` with `fontFamilyFallback: AppFonts.monospaceFallback` (`lib/core/theme/app_fonts.dart`); a bare `'monospace'` family does not exist on iOS.
 
 **Audit Log colors:** roles map to `AppColors`: `positiveAccent` (#10B981 success), `vaultPeach` (#FFAB87 = pending / `grant.requested`), `vaultBlue` (#60A5FA info), `brandRed` (danger), `textTertiary` (#8A95A6 neutral). Consumed in `lib/features/audit/.../audit_log_format.dart`. Web ↔ mobile parity required; `agent.enrolled` = vaultBlue, `agent.reactivated` = positiveAccent.
 

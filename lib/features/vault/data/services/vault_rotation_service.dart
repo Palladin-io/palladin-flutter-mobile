@@ -3,6 +3,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../../core/crypto/recipient_key_wrapper.dart'
+    show KeyMigrationPendingException;
+
 import '../datasources/vault_rotation_remote_datasource.dart';
 import '../models/vault_rotation_models.dart';
 import 'vault_protocol/vault_protocol_aad.dart';
@@ -64,12 +67,10 @@ final class _RotationLease {
 /// or plaintext progress. Cancellation safely pauses at network/batch bounds.
 final class VaultRotationService {
   VaultRotationService({
-    required VaultRotationRemoteDatasource remote,
-    required VaultRotationCryptoService crypto,
+    required this._remote,
+    required this._crypto,
     DateTime Function()? now,
-  }) : _remote = remote,
-       _crypto = crypto,
-       _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
 
   static const _leaseRenewAfter = Duration(seconds: 55);
   static const _maximumCommitReconciliations = 3;
@@ -144,13 +145,15 @@ final class VaultRotationService {
           seedEstablished,
           token,
         );
-        final envelope = await _crypto.sealMemberVaultKey(
-          recipient: self,
-          organizationId: secrets.organizationId,
-          vaultId: listed.vaultId,
-          vkVersion: listed.targetKeyEpoch.vaultKeyVersion,
-          memberKeyGeneration: listed.targetMemberKeyGeneration,
-          vaultKey: secrets.targetVaultKey,
+        final envelope = await _sealForCurrentRecipient(
+          () => _crypto.sealMemberVaultKey(
+            recipient: self,
+            organizationId: secrets.organizationId,
+            vaultId: listed.vaultId,
+            vkVersion: listed.targetKeyEpoch.vaultKeyVersion,
+            memberKeyGeneration: listed.targetMemberKeyGeneration,
+            vaultKey: secrets.targetVaultKey,
+          ),
         );
         await _remote.prepare(listed.vaultId, listed.id, lease.token, {
           'memberVaultKeys': [envelope],
@@ -381,13 +384,15 @@ final class VaultRotationService {
         final envelopes = <Map<String, dynamic>>[];
         for (final recipient in page.items) {
           envelopes.add(
-            await _crypto.sealMemberVaultKey(
-              recipient: recipient,
-              organizationId: secrets.organizationId,
-              vaultId: rotation.vaultId,
-              vkVersion: rotation.targetKeyEpoch.vaultKeyVersion,
-              memberKeyGeneration: rotation.targetMemberKeyGeneration,
-              vaultKey: secrets.targetVaultKey,
+            await _sealForCurrentRecipient(
+              () => _crypto.sealMemberVaultKey(
+                recipient: recipient,
+                organizationId: secrets.organizationId,
+                vaultId: rotation.vaultId,
+                vkVersion: rotation.targetKeyEpoch.vaultKeyVersion,
+                memberKeyGeneration: rotation.targetMemberKeyGeneration,
+                vaultKey: secrets.targetVaultKey,
+              ),
             ),
           );
         }
@@ -460,15 +465,17 @@ final class VaultRotationService {
         final wrappers = <Map<String, Object?>>[];
         for (final recipient in page.items) {
           wrappers.add(
-            await _crypto.sealAgentVaultKey(
-              recipient: recipient,
-              organizationId: secrets.organizationId,
-              vaultId: rotation.vaultId,
-              vaultKeyVersion: rotation.targetKeyEpoch.vaultKeyVersion,
-              vaultKey: secrets.targetVaultKey,
-              vaultSigningKeyVersion:
-                  rotation.targetKeyEpoch.manifestSigningKeyVersion,
-              vaultSigningPrivateKey: secrets.targetSigningSeed,
+            await _sealForCurrentRecipient(
+              () => _crypto.sealAgentVaultKey(
+                recipient: recipient,
+                organizationId: secrets.organizationId,
+                vaultId: rotation.vaultId,
+                vaultKeyVersion: rotation.targetKeyEpoch.vaultKeyVersion,
+                vaultKey: secrets.targetVaultKey,
+                vaultSigningKeyVersion:
+                    rotation.targetKeyEpoch.manifestSigningKeyVersion,
+                vaultSigningPrivateKey: secrets.targetSigningSeed,
+              ),
             ),
           );
         }
@@ -524,17 +531,22 @@ final class VaultRotationService {
         final page = await _remote.agents(rotation.vaultId, cursor, token);
         final items = <Map<String, dynamic>>[];
         for (final agent in page.items) {
-          items.add(
-            await _crypto.createAgentMaterial(
-              agent: agent,
-              organizationId: secrets.organizationId,
-              vaultId: rotation.vaultId,
-              epoch: rotation.targetKeyEpoch,
-              vdk: secrets.targetVdk,
-              messagePrivateKey: secrets.targetMessagePrivateKey,
-              signingSeed: secrets.targetSigningSeed,
-            ),
-          );
+          try {
+            items.add(
+              await _crypto.createAgentMaterial(
+                agent: agent,
+                organizationId: secrets.organizationId,
+                vaultId: rotation.vaultId,
+                epoch: rotation.targetKeyEpoch,
+                vdk: secrets.targetVdk,
+                messagePrivateKey: secrets.targetMessagePrivateKey,
+                signingSeed: secrets.targetSigningSeed,
+              ),
+            );
+          } on KeyMigrationPendingException {
+            // Discovery reconciliation re-provisions the Agent after it
+            // rotates its encryption key onto the active suite.
+          }
         }
         if (items.isNotEmpty) {
           await _remote.prepare(rotation.vaultId, rotation.id, lease.token, {
@@ -543,6 +555,16 @@ final class VaultRotationService {
         }
         cursor = page.nextAfterId;
       } while (cursor != null);
+    }
+  }
+
+  /// A VK recipient (member or FULL grant) still on a read-only suite blocks
+  /// the rotation: the backend accepts no new envelope sealed to it.
+  Future<T> _sealForCurrentRecipient<T>(Future<T> Function() seal) async {
+    try {
+      return await seal();
+    } on KeyMigrationPendingException {
+      throw const VaultRotationException('key-migration-pending');
     }
   }
 

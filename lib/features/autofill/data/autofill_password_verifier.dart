@@ -7,14 +7,11 @@ import 'autofill_request_controller.dart';
 /// crypto without provisioning, changing app keys, or enrolling biometrics.
 final class AutoFillPasswordVerifier {
   const AutoFillPasswordVerifier({
-    required AccountRemoteDatasource account,
-    required UnlockCryptoService crypto,
-    required MemberSyncSessionAuthorityProvider authority,
-    required Future<void> Function() Function() captureAuthorization,
-  }) : _account = account,
-       _crypto = crypto,
-       _authority = authority,
-       _captureAuthorization = captureAuthorization;
+    required this._account,
+    required this._crypto,
+    required this._authority,
+    required this._captureAuthorization,
+  });
   final AccountRemoteDatasource _account;
   final UnlockCryptoService _crypto;
   final MemberSyncSessionAuthorityProvider _authority;

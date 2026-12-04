@@ -98,12 +98,10 @@ final class AutoFillRequest {
 /// proof; account keys are returned to the existing unlock owner, never retained.
 final class AutoFillRequestController extends ChangeNotifier {
   AutoFillRequestController({
-    required AutoFillSourceAccessService source,
-    MemberSyncSessionAuthorityProvider? authority,
+    required this._source,
+    this._authority,
     MethodChannel? channel,
-  }) : _source = source,
-       _authority = authority,
-       _channel =
+  }) : _channel =
            channel ??
            const MethodChannel('io.palladin.mobile/autofill-request') {
     _channel.setMethodCallHandler(_onNativeEvent);
