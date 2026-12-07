@@ -1,6 +1,7 @@
 import 'privacy_fixture.dart';
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/analytics/analytics_service.dart';
 import 'package:mobile_palladin/features/privacy/domain/user_consent.dart';
@@ -265,6 +266,68 @@ void main() {
         );
       expect(await cubit.save(decision(true)), isTrue);
       expect(analytics.isInitialized, isFalse);
+    },
+  );
+  test('a foreground session sends no periodic consent reads', () {
+    fakeAsync((async) {
+      cubit.bind('account', 'en');
+      async.flushMicrotasks();
+      expect(remote.reads, 1);
+      async.elapse(const Duration(minutes: 5));
+      expect(remote.reads, 1);
+    });
+  });
+
+  test('returning to the foreground reads the authoritative choice', () async {
+    await cubit.bind('account', 'en');
+    expect(cubit.state.analyticsAuthorized, isFalse);
+    cubit.setForeground(false);
+    remote.current = consent(
+      status: 'granted',
+      revision: 1,
+      activationRevision: 1,
+    );
+    cubit.setForeground(true);
+    await Future<void>.delayed(Duration.zero);
+    expect(remote.reads, 2);
+    expect(cubit.state.analyticsAuthorized, isTrue);
+    expect(analytics.isInitialized, isTrue);
+  });
+
+  test(
+    'activity after expiry re-reads once before analytics resumes',
+    () async {
+      var clock = DateTime.utc(2026, 12, 7);
+      DateTime now() => clock;
+      final timedAnalytics = AnalyticsService(now: now)
+        ..configure(
+          projectKey: 'test-project',
+          host: 'https://eu.i.posthog.com',
+          released: true,
+        );
+      final timed = ConsentCubit(remote, timedAnalytics, now: now);
+      addTearDown(timed.close);
+      remote.current = consent(
+        status: 'granted',
+        revision: 1,
+        activationRevision: 1,
+      );
+      await timed.bind('account', 'en');
+      expect(timedAnalytics.isInitialized, isTrue);
+      clock = clock.add(const Duration(seconds: 59));
+      timed.refreshIfStale();
+      expect(remote.reads, 1);
+      clock = clock.add(const Duration(seconds: 2));
+      expect(timedAnalytics.isInitialized, isFalse);
+      remote.pendingRead = Completer<UserConsents>();
+      timed.refreshIfStale();
+      timed.refreshIfStale();
+      expect(remote.reads, 2);
+      expect(timedAnalytics.isInitialized, isFalse);
+      remote.pendingRead!.complete(UserConsents([remote.current], 60));
+      await Future<void>.delayed(Duration.zero);
+      expect(timedAnalytics.isInitialized, isTrue);
+      expect(remote.reads, 2);
     },
   );
 }

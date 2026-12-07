@@ -51,7 +51,8 @@ class ConsentCubit extends Cubit<ConsentState> {
   bool hasOfferedChoices(String userId) => _offeredChoices.contains(userId);
   void markChoicesOffered(String userId) => _offeredChoices.add(userId);
   bool _foreground = true;
-  Timer? _poll;
+  DateTime? _readStartedAt;
+  Duration _maxAge = const Duration(seconds: 60);
   CancelToken? _read;
   CancelToken? _write;
 
@@ -64,15 +65,12 @@ class ConsentCubit extends Cubit<ConsentState> {
     _readVersion++;
     _read?.cancel();
     _write?.cancel();
-    _poll?.cancel();
+    _readStartedAt = null;
     _pauses.clear();
     await _analytics.reset();
     if (isClosed || generation != _generation) return;
     emit(ConsentState(userId: userId, loading: userId != null));
     if (userId == null) return;
-    _poll = Timer.periodic(const Duration(seconds: 30), (_) {
-      unawaited(refresh());
-    });
     // Every account/session requires its own authoritative response.
     if (accountChanged || _foreground) await refresh();
   }
@@ -88,6 +86,14 @@ class ConsentCubit extends Cubit<ConsentState> {
     }
   }
 
+  /// User activity renews an expired snapshot with at most one read per
+  /// server max age; an idle foreground app sends no consent requests.
+  void refreshIfStale() {
+    final startedAt = _readStartedAt;
+    if (startedAt != null && _now().isBefore(startedAt.add(_maxAge))) return;
+    unawaited(refresh());
+  }
+
   Future<void> refresh() async {
     final userId = _userId;
     if (userId == null || !_foreground || state.saving || isClosed) return;
@@ -95,7 +101,7 @@ class ConsentCubit extends Cubit<ConsentState> {
     final version = ++_readVersion;
     _read?.cancel();
     final cancellation = _read = CancelToken();
-    final observedAt = _now();
+    final observedAt = _readStartedAt = _now();
     try {
       final response = await _remote.get(_locale, cancelToken: cancellation);
       if (generation != _generation ||
@@ -104,6 +110,7 @@ class ConsentCubit extends Cubit<ConsentState> {
           !_foreground) {
         return;
       }
+      _maxAge = Duration(seconds: response.maxAgeSeconds);
       final analyticsConsent = response.consents
           .where((value) => value.purpose == 'product_analytics')
           .firstOrNull;
@@ -282,7 +289,6 @@ class ConsentCubit extends Cubit<ConsentState> {
     _readVersion++;
     _read?.cancel();
     _write?.cancel();
-    _poll?.cancel();
     unawaited(_analytics.reset());
     return super.close();
   }

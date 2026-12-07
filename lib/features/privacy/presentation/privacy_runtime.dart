@@ -95,6 +95,11 @@ class _PrivacyRuntimeState extends State<PrivacyRuntime>
     );
   }
 
+  void _onRouteChanged() {
+    _consents.refreshIfStale();
+    _pageview();
+  }
+
   void _pageview() {
     _offerChoices();
     final delegate = widget.router.routerDelegate;
@@ -113,7 +118,7 @@ class _PrivacyRuntimeState extends State<PrivacyRuntime>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.router.routerDelegate.addListener(_pageview);
+    widget.router.routerDelegate.addListener(_onRouteChanged);
   }
 
   @override
@@ -131,7 +136,7 @@ class _PrivacyRuntimeState extends State<PrivacyRuntime>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.router.routerDelegate.removeListener(_pageview);
+    widget.router.routerDelegate.removeListener(_onRouteChanged);
     unawaited(_consents.close());
     super.dispose();
   }

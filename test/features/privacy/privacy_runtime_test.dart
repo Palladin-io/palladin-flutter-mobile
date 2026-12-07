@@ -30,7 +30,7 @@ class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 void main() {
   testWidgets(
-    'Privacy in the drawer preserves route and edited input, and does not prompt again on polling',
+    'Privacy in the drawer preserves route and edited input, and does not prompt again on refresh',
     (tester) async {
       PackageInfo.setMockInitialValues(
         appName: 'Test',
@@ -208,6 +208,98 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'idle foreground sends no consent reads; navigation after expiry reads once before capture resumes',
+    (tester) async {
+      final auth = _Auth();
+      when(() => auth.state).thenReturn(
+        const AuthAuthenticated(
+          userId: 'account',
+          isOnboarded: true,
+          emailVerified: true,
+          isVaultLocked: false,
+        ),
+      );
+      var clock = DateTime.utc(2026, 12, 7);
+      DateTime now() => clock;
+      final adapter = CaptureAdapter();
+      final analytics =
+          AnalyticsService(
+            transport: Dio()..httpClientAdapter = adapter,
+            now: now,
+          )..configure(
+            projectKey: 'test-project',
+            host: 'https://eu.i.posthog.com',
+            released: true,
+          );
+      final remote = Remote()
+        ..current = consent(
+          status: 'granted',
+          revision: 1,
+          activationRevision: 1,
+        );
+      final cubit = ConsentCubit(remote, analytics, now: now);
+      final router = GoRouter(
+        initialLocation: '/vaults',
+        routes: [
+          GoRoute(
+            path: '/vaults',
+            builder: (_, _) => const Scaffold(body: Text('Vaults')),
+          ),
+          GoRoute(
+            path: '/agents',
+            builder: (_, _) => const Scaffold(body: Text('Agents')),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthBloc>.value(value: auth),
+            BlocProvider.value(value: cubit),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (_, child) => PrivacyRuntime(
+              router: router,
+              analytics: analytics,
+              child: child!,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final reads = remote.reads;
+      expect(analytics.isInitialized, isTrue);
+      clock = clock.add(const Duration(minutes: 5));
+      await tester.pump(const Duration(minutes: 5));
+      expect(remote.reads, reads);
+      expect(analytics.isInitialized, isFalse);
+      remote.pendingRead = Completer<UserConsents>();
+      router.go('/agents');
+      await tester.pump();
+      expect(remote.reads, reads + 1);
+      expect(analytics.isInitialized, isFalse);
+      expect(adapter.payloads.map((p) => p['properties']['route']), [
+        '/vaults',
+      ]);
+      remote.pendingRead!.complete(UserConsents([remote.current], 60));
+      remote.pendingRead = null;
+      await tester.pumpAndSettle();
+      expect(remote.reads, reads + 1);
+      expect(analytics.isInitialized, isTrue);
+      expect(adapter.payloads.map((p) => p['properties']['route']), [
+        '/vaults',
+        '/agents',
+      ]);
+      await tester.pumpWidget(const SizedBox());
+      router.dispose();
+      if (!cubit.isClosed) await cubit.close();
+      await auth.close();
+    },
+  );
   for (final shell in [false, true]) {
     testWidgets(
       'imperative pageviews use visible templates, dedupe and redact IDs/query/fragment: shell=$shell',
@@ -419,7 +511,7 @@ void main() {
   for (final slowRead in [false, true]) {
     for (final save in [false, true]) {
       testWidgets(
-        'delayed poll preserves form route, input and return stack: slow=$slowRead save=$save',
+        'delayed consent read preserves form route, input and return stack: slow=$slowRead save=$save',
         (tester) async {
           final auth = _Auth();
           when(() => auth.state).thenReturn(
@@ -473,8 +565,13 @@ void main() {
             remote.pendingRead!.complete(UserConsents([remote.current], 60));
             remote.pendingRead = null;
           } else {
-            // Exercise the actual periodic recovery, not a direct call to refresh.
-            await tester.pump(const Duration(seconds: 30));
+            // Exercise the actual lifecycle recovery, not a direct call to refresh.
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.inactive,
+            );
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
           }
           await tester.pumpAndSettle();
           expect(find.byType(BottomSheet), findsOneWidget);

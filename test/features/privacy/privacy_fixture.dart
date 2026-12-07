@@ -31,9 +31,11 @@ class Remote extends ConsentRemoteDataSource {
   Completer<void>? readStarted;
   bool networkFails = false;
   int? writeStatus;
+  int reads = 0;
   bool failReadAfterWrite = false;
   @override
   Future<UserConsents> get(String locale, {CancelToken? cancelToken}) async {
+    reads++;
     if (networkFails) throw StateError('network');
     readStarted?.complete();
     return pendingRead == null

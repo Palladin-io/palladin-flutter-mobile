@@ -31,18 +31,22 @@ an accepted version. A different current notice version still requires explicit 
 Unknown, denied and withdrawn choices never authorize capture.
 
 A form holds a memory-only suspension while editing a withdrawal or saving a batch.
-Polling cannot override that suspension. Successful completion releases it;
+A consent refresh cannot override that suspension. Successful completion releases it;
 closing/cancelling the form discards its draft and resumes the saved account choice
 within the normal freshness/lifecycle rules. Closing Privacy never revokes a grant.
 Failed writes remain visible with an explicit retry; no reconnect queues a decision.
 Account replacement and logout invalidate in-flight reads/writes.
 
 
-The client reads consent on authentication, locale change and foreground resume,
-and polls every 30 seconds while foregrounded. Polling also discovers network
-recovery within that interval. A read failure stops collection immediately. Each
-confirmed snapshot expires after server `maxAgeSeconds` (default 60, maximum 300);
-no event extends this deadline. Backgrounding cancels work and clears memory
+The client reads consent on authentication, locale change, foreground resume,
+after a write and on explicit Retry; it never polls on an interval, so an idle
+foreground app sends no consent requests. A read failure stops collection
+immediately. Each confirmed snapshot expires after server `maxAgeSeconds`
+(default 60, maximum 300); no event extends this deadline. User navigation
+(`PrivacyRuntime` route-change listener → `ConsentCubit.refreshIfStale`) starts
+one new read once the last read is older than the last server max age, at most
+one per max age. Capture stays stopped until that fresh response re-authorizes
+it; events in between are dropped. A failed read retries on the same triggers. Backgrounding cancels work and clears memory
 session IDs. A resume needs a new response. No offline queue is retained.
 
 `AnalyticsService` uses a separate, five-second Dio capture transport with no API
@@ -222,14 +226,14 @@ the real Continue button with the production router, verification cubit and Auth
 
 For both new and existing accounts, `PrivacyRuntime` presents the shared root-native sheet over
 the mounted destination, including safe first entry. A slow initial read or later
-successful poll never redirects away from the destination. Save and dismissal pop only
+successful refresh never redirects away from the destination. Save and dismissal pop only
 the sheet, retaining the current route, query, form state and previous Back stack.
 The runtime rechecks authentication, foreground state, route and consent after the
 frame before presenting; token verification pages are left uninterrupted. Route
 checks use the delegate's top state, including imperative pushes, so visiting
 Privacy settings consumes the once-per-session offer there as well.
 
-`privacy_runtime_test.dart` exercises slow reads and actual 30-second polling with
+`privacy_runtime_test.dart` exercises slow reads and foreground-resume recovery with
 an edited stateful input, both Save and Close, and Back to the original route.
 400/403 widget regressions retain choices/error across repeated authoritative
 reads, recover failed reads, and reconfirm without replaying rejected request IDs.
