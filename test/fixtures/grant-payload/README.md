@@ -26,7 +26,7 @@ V1 fixtures stay unchanged for Script packages and legacy compatibility.
 
 `v3/registry.json` and `v3/vectors.json` are byte-identical public files from
 `Palladin-io/palladin-protocol` `contracts/grant-payload/v3/`, generated at
-source commit `7e7689ff7dfe5d47f4f0918d6f192dca598d69f3` (protocol PR #23).
+squash commit `7fafe8bdf27f355967a0390c9767c93b2213f232` on main (protocol PR #23).
 V3 is V2 plus the Member's label on each granted custom field.
 
 SHA-256:
