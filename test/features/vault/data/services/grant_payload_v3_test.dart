@@ -41,7 +41,7 @@ void main() {
       }
     },
   );
-  test('V2 cannot widen a private native or custom TOTP', () {
+  test('V3 cannot widen a private native or custom TOTP', () {
     const customId = '11111111-2222-4333-8444-555555555555';
     final content = <String, dynamic>{
       'totp': {'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'},
@@ -55,7 +55,7 @@ void main() {
     };
     for (final id in ['totp', customId]) {
       expect(
-        () => AgentVisibilityProjector.grantPayloadV2(
+        () => AgentVisibilityProjector.grantPayloadV3(
           type: EntryType.credential,
           vaultId: '11112222-3333-4444-8555-666677778888',
           agentLabel: '',
@@ -80,10 +80,23 @@ void main() {
           as Map;
   for (final vector in fixtures['vectors'] as List) {
     test(
-      'V2 producer matches published bytes and later codes: ${vector['id']}',
+      'V3 producer keeps published V2 TOTP sources and later codes: ${vector['id']}',
       () {
         final expected = vector['plaintext'] as Map;
         final expectedFields = expected['fields'] as List;
+        // V3 is V2 plus the Member's label on each custom field.
+        final expectedV3 = {
+          ...expected,
+          'schema': 'palladin.grant-payload.v3',
+          'fields': [
+            for (final field in expectedFields)
+              {
+                ...field as Map,
+                if ((field['id'] as String).startsWith('custom:'))
+                  'label': 'Backup TOTP',
+              },
+          ],
+        };
         final source = Map<String, dynamic>.from(
           expectedFields.first['value'] as Map,
         )..remove('source');
@@ -91,7 +104,12 @@ void main() {
         final content = <String, dynamic>{
           'totp': source,
           'fields': [
-            {'id': customId, 'type': 'totp', 'value': source},
+            {
+              'id': customId,
+              'label': 'Backup TOTP',
+              'type': 'totp',
+              'value': source,
+            },
           ],
         };
         final policy = AgentVisibilityPolicy(
@@ -101,7 +119,7 @@ void main() {
             customId: AgentFieldAccess.onGrantDerived,
           },
         );
-        final payload = AgentVisibilityProjector.grantPayloadV2(
+        final payload = AgentVisibilityProjector.grantPayloadV3(
           type: EntryType.credential,
           vaultId: '11112222-3333-4444-8555-666677778888',
           agentLabel: 'Synthetic',
@@ -110,7 +128,10 @@ void main() {
           policy: policy,
           approvedFieldIds: [customId, 'totp'],
         );
-        expect(canonicalizeVaultJson(payload), vector['plaintextCanonical']);
+        expect(
+          canonicalizeVaultJson(payload),
+          canonicalizeVaultJson(expectedV3),
+        );
         expect(
           AgentVisibilityProjector.grantPayloadFieldIds(payload),
           expectedFields.map((dynamic f) => f['id']).toList(),
@@ -131,6 +152,85 @@ void main() {
       },
     );
   }
+  final v3 =
+      jsonDecode(
+            File(
+              'test/fixtures/grant-payload/v3/vectors.json',
+            ).readAsStringSync(),
+          )
+          as Map;
+  final labelled = (v3['vectors'] as List).firstWhere(
+    (dynamic vector) => vector['id'] == 'credential-custom-labels',
+  );
+
+  Map<String, dynamic> labelledPayload({String? authTokenLabel}) {
+    final fields = (labelled['plaintext'] as Map)['fields'] as List;
+    Map field(String id) => fields.firstWhere((dynamic f) => f['id'] == id);
+    final totp = Map<String, dynamic>.from(field('credential.totp')['value'])
+      ..remove('source');
+    final custom = [
+      for (final f in fields.where(
+        (dynamic f) => (f['id'] as String).startsWith('custom:'),
+      ))
+        {
+          'id': (f['id'] as String).substring(7),
+          'label': f['label'] == 'auth_token'
+              ? authTokenLabel ?? 'auth_token'
+              : f['label'],
+          'type': f['kind'],
+          'value': f['kind'] == 'totp' ? totp : f['value'],
+        },
+    ];
+    return AgentVisibilityProjector.grantPayloadV3(
+      type: EntryType.credential,
+      vaultId: '11112222-3333-4444-8555-666677778888',
+      agentLabel: 'Synthetic',
+      description: '',
+      content: {
+        'username': field('credential.username')['value'],
+        'password': 'not-granted',
+        'url': field('credential.url')['value'],
+        'totp': totp,
+        'fields': custom,
+      },
+      policy: AgentVisibilityPolicy(
+        discoverable: false,
+        fields: {
+          'username': AgentFieldAccess.onGrantValue,
+          'url': AgentFieldAccess.onGrantValue,
+          'totp': AgentFieldAccess.onGrantDerived,
+          for (final f in custom)
+            f['id'] as String: f['type'] == 'totp'
+                ? AgentFieldAccess.onGrantDerived
+                : AgentFieldAccess.onGrantValue,
+        },
+      ),
+      approvedFieldIds: [
+        'username',
+        'url',
+        'totp',
+        for (final f in custom) f['id'] as String,
+      ],
+    );
+  }
+
+  test('V3 producer matches published labelled bytes', () {
+    expect(
+      canonicalizeVaultJson(labelledPayload()),
+      labelled['plaintextCanonical'],
+    );
+  });
+
+  test('V3 producer rejects a label the Agent runtime would refuse', () {
+    for (final label in ['', 'e\u0301', 'a' * 129]) {
+      expect(
+        () => labelledPayload(authTokenLabel: label),
+        throwsFormatException,
+        reason: label,
+      );
+    }
+  });
+
   for (final vector in fixtures['invalidSources'] as List) {
     test('reject published invalid source: ${vector['id']}', () {
       final fields = (vector['plaintext'] as Map)['fields'] as List;

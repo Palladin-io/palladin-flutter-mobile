@@ -2477,7 +2477,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         if (agentId == null) {
           throw const FormatException('Active grant has no Agent principal');
         }
-        final payload = AgentVisibilityProjector.grantPayloadV2(
+        final payload = AgentVisibilityProjector.grantPayloadV3(
           type: projection.type,
           vaultId: vaultId,
           agentLabel: projection.agentLabel,
@@ -2951,7 +2951,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       if (approvedFieldIds.isEmpty) {
         throw const FormatException('Entry has no grantable fields');
       }
-      final payload = AgentVisibilityProjector.grantPayloadV2(
+      final payload = AgentVisibilityProjector.grantPayloadV3(
         type: type,
         vaultId: grant.vaultId,
         agentLabel: agentLabel,

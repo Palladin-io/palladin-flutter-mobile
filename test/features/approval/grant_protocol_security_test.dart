@@ -253,7 +253,7 @@ void main() {
         ),
       );
       final payload = jsonDecode(utf8.decode(opened)) as Map<String, dynamic>;
-      expect(payload['schema'], 'palladin.grant-payload.v2');
+      expect(payload['schema'], 'palladin.grant-payload.v3');
       expect(payload['entryType'], 'credential');
       final fields = payload['fields'] as List;
       expect(fields, hasLength(1));

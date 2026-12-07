@@ -21,3 +21,14 @@ SHA-256:
 Eight positive vectors prove canonical payload bytes and operation-time code
 outputs; fourteen invalid-source vectors enforce the closed protocol boundary.
 V1 fixtures stay unchanged for Script packages and legacy compatibility.
+
+## V3 custom field labels
+
+`v3/registry.json` and `v3/vectors.json` are byte-identical public files from
+`Palladin-io/palladin-protocol` `contracts/grant-payload/v3/`, generated at
+source commit `7e7689ff7dfe5d47f4f0918d6f192dca598d69f3` (protocol PR #23).
+V3 is V2 plus the Member's label on each granted custom field.
+
+SHA-256:
+- registry: `5c413315e2fba5cae457243eb3ca2bec1923b269b24bec16d457f47e2c2e70a5`
+- vectors: `ff99b5a88a43ddcc683bf13ca84fb357b813e50e0dd6a1eccb201bd225e79df1`
