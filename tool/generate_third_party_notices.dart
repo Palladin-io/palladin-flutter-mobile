@@ -9,6 +9,8 @@ const _packageConfigPath = '.dart_tool/package_config.json';
 const _lockfilePath = 'pubspec.lock';
 const _expectedFlutterVersion = '3.47.9';
 const _robotoLicensePath = 'assets/fonts/Roboto_LICENSE.txt';
+const _mldsaNativeDirectory = 'third_party/mldsa-native';
+const _mldsaNativeVersion = 'v2.1.0';
 
 void main(List<String> arguments) {
   final checkOnly = arguments.contains('--check');
@@ -172,6 +174,21 @@ String _generate() {
     ..writeln();
   for (final line in const LineSplitter().convert(
     _libsodiumLicense(configuredPackages['sodium'], configUri),
+  )) {
+    buffer.writeln('    $line');
+  }
+  buffer
+    ..writeln()
+    ..writeln('## Bundled native mldsa-native')
+    ..writeln()
+    ..writeln(
+      'ML-DSA-65 is compiled from mldsa-native $_mldsaNativeVersion '
+      '(`$_mldsaNativeDirectory`, see its `PROVENANCE.md`), licensed under '
+      'Apache-2.0 OR ISC OR MIT. Its licence file:',
+    )
+    ..writeln();
+  for (final line in const LineSplitter().convert(
+    _normalize(File('$_mldsaNativeDirectory/LICENSE').readAsStringSync()),
   )) {
     buffer.writeln('    $line');
   }

@@ -160,7 +160,7 @@ Security rules for all AutoFill work:
 | State Management | flutter_bloc | Cubit for simple, Bloc for complex |
 | DI | get_it + injectable | Service locator pattern |
 | Navigation | go_router | Declarative routing |
-| Crypto | libsodium via FFI | Zero-knowledge encryption on-device |
+| Crypto | libsodium via FFI; ML-DSA-65 from vendored mldsa-native | Zero-knowledge encryption on-device; signature suites in `docs/architecture/signature-suite.md` |
 | Key Storage | OS Keychain / Android Keystore | Biometric unlock support |
 | Push | Firebase Cloud Messaging | FCM for Android, APNs for iOS |
 | Auth | E-mail + master password | Identity security version 2 (password + Secret Key); no OAuth |

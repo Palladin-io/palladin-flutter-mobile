@@ -47,6 +47,12 @@ dependencies:
   # (Argon2id, X25519, crypto_secretbox, X-Wing crypto_kem)
   sodium: ^4.1.2+1
 
+  # ML-DSA-65 from vendored mldsa-native (third_party/), compiled by
+  # hook/build.dart
+  code_assets: ^2.1.0
+  hooks: ^2.2.0
+  native_toolchain_c: ^0.19.5
+
   # BIP-39 mnemonic for recovery key
   bip39: ^1.0.6
 

@@ -36,3 +36,5 @@ The **shared widget catalog lives in [`../../CLAUDE.md`](../../CLAUDE.md)** (sec
 **Rule: before working on a feature, read `docs/architecture/features/<feature>.md` first.** It tells you the cubit/bloc, the existing pages and widgets, the layering, and the cross-feature dependencies — so you extend rather than duplicate.
 
 Account consent and the client analytics lifecycle are documented in [features/privacy.md](features/privacy.md).
+
+Signature suites and the native ML-DSA-65 build are documented in [signature-suite.md](signature-suite.md).
