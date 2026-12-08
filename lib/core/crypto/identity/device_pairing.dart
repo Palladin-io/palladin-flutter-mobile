@@ -5,7 +5,6 @@ import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../kem/xwing.dart';
-import '../key_wrapper/key_wrapper.dart';
 
 /// Rejections from `identity-kdf/v3` `devicePairing.reject`.
 enum DevicePairingError {
@@ -72,7 +71,7 @@ final class PairingOffer {
     this.accountId,
     this._transferId,
     this._challenge,
-    this._digest,
+    this._recipientPublicKey,
   );
 
   /// Builds the offer from backend session state, checking it against the
@@ -107,7 +106,7 @@ final class PairingOffer {
       accountId,
       _uuidBytes(transferId),
       Uint8List.fromList(challenge),
-      digest,
+      Uint8List.fromList(recipientPublicKey),
     );
   }
 
@@ -121,55 +120,30 @@ final class PairingOffer {
     accountId,
     _uuidBytes(transferId),
     Uint8List.fromList(challenge),
-    Uint8List.fromList(sha256.convert(recipientPublicKey).bytes),
+    Uint8List.fromList(recipientPublicKey),
   );
 
   final String accountId;
   final Uint8List _transferId;
   final Uint8List _challenge;
-  final Uint8List _digest;
+  final Uint8List _recipientPublicKey;
 
-  Uint8List get offerBytes => Uint8List.fromList([
-    ...ascii.encode('PLDNID3DO'),
-    ..._u16(2),
-    ..._uuidBytes(accountId),
-    ..._transferId,
-    ..._challenge,
-    ..._digest,
-  ]);
+  Uint8List get offerBytes => _guard(
+    () => core.pairingOffer(
+      accountId: accountId,
+      transferId: _b64(_transferId),
+      challenge: _b64(_challenge),
+      recipientPublicKey: _recipientPublicKey,
+    ),
+  );
 
   String get sas => shortAuthenticationString(offerBytes);
-
-  Uint8List _transcriptHash(Uint8List kemCiphertext) => Uint8List.fromList(
-    sha256.convert([
-      ...ascii.encode('PLDNID3DT'),
-      ..._u16(2),
-      ..._uuidBytes(accountId),
-      ..._transferId,
-      ..._challenge,
-      ..._digest,
-      ...sha256.convert(kemCiphertext).bytes,
-    ]).bytes,
-  );
 }
 
 /// First 50 bits of `SHA-256(offerBytes)`, lowercase Crockford, `5-5`;
 /// shared by device pairing and QR sign-in over their own offer bytes.
-String shortAuthenticationString(List<int> offerBytes) {
-  final digest = sha256.convert(offerBytes).bytes;
-  var value = 0;
-  for (final byte in digest.sublist(0, 7)) {
-    value = (value << 8) | byte;
-  }
-  value >>= 6;
-  const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
-  final out = StringBuffer();
-  for (var index = 9; index >= 0; index--) {
-    out.write(alphabet[(value >> (index * 5)) & 31]);
-  }
-  final text = out.toString();
-  return '${text.substring(0, 5)}-${text.substring(5)}';
-}
+String shortAuthenticationString(List<int> offerBytes) =>
+    core.pairingSas(offer: offerBytes);
 
 /// Marker that the user compared the SAS on both devices.
 final class ConfirmedPairingOffer {
@@ -205,11 +179,9 @@ final class PairingEnvelope {
 class DevicePairingCrypto {
   const DevicePairingCrypto();
 
-  static const _kekInfo = 'palladin:identity:v3:device-pairing-account-secret';
-
   /// Fresh single-use recipient key pair kept in memory only.
   Future<(Uint8List seed, Uint8List publicKey)> generateRecipientKey() async {
-    final xwing = const XWing();
+    const xwing = XWing();
     final seed = xwing.generateSeed();
     return (seed, xwing.publicKeyFromSeed(seed));
   }
@@ -222,90 +194,46 @@ class DevicePairingCrypto {
   }) async {
     final offer = confirmed.offer;
     if (accountSecret.length != 32 ||
-        !_equal(sha256.convert(recipientPublicKey).bytes, offer._digest)) {
+        !_equal(recipientPublicKey, offer._recipientPublicKey)) {
       throw const DevicePairingException(
         DevicePairingError.recipientKeyDigestMismatch,
       );
     }
-    final xwing = const XWing();
-    final (sharedSecret, kemCiphertext) = encapsulationRandomness == null
-        ? xwing.encapsulate(recipientPublicKey)
-        : xwing.encapsulateDerandomized(
-            recipientPublicKey,
-            encapsulationRandomness,
-          );
-    final transcript = offer._transcriptHash(kemCiphertext);
-    final kek = hkdfSha256(
-      ikm: sharedSecret,
-      salt: transcript,
-      info: Uint8List.fromList(ascii.encode(_kekInfo)),
+    final envelope = _guard(
+      () => core.pairingSeal(
+        accountId: offer.accountId,
+        transferId: _b64(offer._transferId),
+        challenge: _b64(offer._challenge),
+        recipientPublicKey: recipientPublicKey,
+        accountSecret: accountSecret,
+        encapsulationRandomness: encapsulationRandomness,
+      ),
     );
-    try {
-      final ciphertext = core.xchachaSeal(
-        plaintext: accountSecret,
-        aad: _aad(transcript),
-        nonce: Uint8List(24),
-        key: kek,
-      );
-      return PairingEnvelope(
-        kemCiphertext: _b64(kemCiphertext),
-        ciphertext: _b64(ciphertext),
-      );
-    } finally {
-      sharedSecret.fillRange(0, sharedSecret.length, 0);
-      kek.fillRange(0, kek.length, 0);
-    }
+    return PairingEnvelope(
+      kemCiphertext: envelope.kemCiphertext,
+      ciphertext: envelope.ciphertext,
+    );
   }
 
   Future<Uint8List> open({
     required PairingOffer offer,
     required PairingEnvelope envelope,
     required Uint8List recipientSeed,
-  }) async {
-    final kemCiphertext = _decode(
-      envelope.kemCiphertext,
-      XWing.ciphertextBytes,
-      DevicePairingError.malformedEnvelope,
-    );
-    final ciphertext = _decode(
-      envelope.ciphertext,
-      48,
-      DevicePairingError.malformedEnvelope,
-    );
-    final sharedSecret = const XWing().decapsulate(
-      kemCiphertext,
-      recipientSeed,
-    );
-    final transcript = offer._transcriptHash(kemCiphertext);
-    final kek = hkdfSha256(
-      ikm: sharedSecret,
-      salt: transcript,
-      info: Uint8List.fromList(ascii.encode(_kekInfo)),
-    );
-    try {
-      return core.xchachaOpen(
-        ciphertext: ciphertext,
-        aad: _aad(transcript),
-        nonce: Uint8List(24),
-        key: kek,
-      );
-    } on core.PalladinCryptoException {
-      throw const DevicePairingException(DevicePairingError.aeadFailure);
-    } finally {
-      sharedSecret.fillRange(0, sharedSecret.length, 0);
-      kek.fillRange(0, kek.length, 0);
-    }
-  }
-
-  static Uint8List _aad(Uint8List transcript) =>
-      Uint8List.fromList([...ascii.encode('PLDNID3DA'), ...transcript]);
+  }) async => _guard(
+    () => core.pairingOpen(
+      accountId: offer.accountId,
+      transferId: _b64(offer._transferId),
+      challenge: _b64(offer._challenge),
+      seed: recipientSeed,
+      kemCiphertext: envelope.kemCiphertext,
+      ciphertext: envelope.ciphertext,
+    ),
+  );
 }
 
 /// Opens the X-Wing account recovery challenge v2 (`identity-kdf/v3`).
 class RecoveryChallengeV2Crypto {
   const RecoveryChallengeV2Crypto();
-
-  static const packageBytes = 1168;
 
   /// Returns the 32-byte challenge secret; [userId] is the authenticated
   /// session user, never a value from the challenge response.
@@ -313,45 +241,32 @@ class RecoveryChallengeV2Crypto {
     required String encodedPackage,
     required String userId,
     required Uint8List memberSeed,
-  }) async {
-    final package = _decode(
-      encodedPackage,
-      packageBytes,
-      DevicePairingError.malformedEnvelope,
-    );
-    final xwing = const XWing();
-    final publicKey = xwing.publicKeyFromSeed(memberSeed);
-    final kemCiphertext = Uint8List.sublistView(
-      package,
-      0,
-      XWing.ciphertextBytes,
-    );
-    final sharedSecret = xwing.decapsulate(kemCiphertext, memberSeed);
-    final user = _uuidBytes(userId);
-    final aeadKey = hkdfSha256(
-      ikm: sharedSecret,
-      salt: Uint8List(0),
-      info: Uint8List.fromList([
-        ...ascii.encode('PLDNRCV2'),
-        ...user,
-        ...sha256.convert(publicKey).bytes,
-        ...sha256.convert(kemCiphertext).bytes,
-      ]),
-    );
-    try {
-      return core.xchachaOpen(
-        ciphertext: Uint8List.sublistView(package, XWing.ciphertextBytes),
-        aad: Uint8List.fromList([...ascii.encode('PLDNRCV2'), ...user]),
-        nonce: Uint8List(24),
-        key: aeadKey,
-      );
-    } on core.PalladinCryptoException {
-      throw const DevicePairingException(DevicePairingError.aeadFailure);
-    } finally {
-      sharedSecret.fillRange(0, sharedSecret.length, 0);
-      aeadKey.fillRange(0, aeadKey.length, 0);
-      package.fillRange(0, package.length, 0);
-    }
+  }) async => _guard(
+    () => core.openAccountRecoveryChallenge(
+      version: 2,
+      challenge: encodedPackage,
+      userId: userId,
+      privateKey: memberSeed,
+    ),
+  );
+}
+
+/// Maps the core's pairing and recovery codes onto [DevicePairingError].
+T _guard<T>(T Function() call) {
+  try {
+    return call();
+  } on core.PalladinCryptoException catch (error) {
+    final code = switch (error.message) {
+      'malformed-qr' => DevicePairingError.malformedQr,
+      'recipient-key-digest-mismatch' =>
+        DevicePairingError.recipientKeyDigestMismatch,
+      'challenge-mismatch' => DevicePairingError.challengeMismatch,
+      'malformed-envelope' => DevicePairingError.malformedEnvelope,
+      'aead-failure' => DevicePairingError.aeadFailure,
+      _ => null,
+    };
+    if (code == null) rethrow;
+    throw DevicePairingException(code);
   }
 }
 
@@ -395,8 +310,5 @@ String _uuidString(Uint8List bytes) {
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
-
-Uint8List _u16(int value) =>
-    (ByteData(2)..setUint16(0, value)).buffer.asUint8List();
 
 String _b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
