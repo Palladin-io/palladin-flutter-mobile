@@ -314,9 +314,12 @@ void main() {
     () {
       for (final version in ['7', '8']) {
         final id = '00112233-4455-${version}677-8899-aabbccddeeff';
-        expect(entryShareUuid(id), hasLength(16));
+        expect(entryShareAad(_scope({'entryId': id})), isNotEmpty);
         expect(() => VaultProtocolBytes.uuid(id), throwsFormatException);
-        expect(() => entryShareUuid(id.toUpperCase()), _invalidSnapshot);
+        expect(
+          () => entryShareAad(_scope({'entryId': id.toUpperCase()})),
+          _invalidSnapshot,
+        );
       }
     },
   );
