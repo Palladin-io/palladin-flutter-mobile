@@ -7,14 +7,15 @@ import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_rotation_models.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:sodium/sodium_sumo.dart' show SecureKey;
 
 /// Legacy-suite vectors produced by the web client's
 /// `createAgentDiscoveryMaterial` before X-Wing; the sealed box is random, so
@@ -45,20 +46,37 @@ Object? _withoutNulls(Object? value) => switch (value) {
 void main() {
   late sodium_ffi.SodiumSumo sodium;
   late VaultRotationCryptoService service;
+  late SignatureSuiteService suites;
 
   setUpAll(() async {
     sodium = await sodium_ffi.SodiumSumoInit.init();
+    suites = SignatureSuiteService(sodium);
     service = VaultRotationCryptoService(
       sodiumLoader: () async => sodium,
       envelopes: VaultProtocolEnvelopeService(sodiumLoader: () async => sodium),
-      signatures: VaultProtocolSignatureService(
-        sodiumLoader: () async => sodium,
-      ),
     );
   });
 
   Uint8List decode(Map<String, dynamic> input, String key) =>
       Uint8List.fromList(base64.decode(input[key] as String));
+
+  /// The frozen Ed25519 signer of a legacy vector: a seed or libsodium's
+  /// `seed || publicKey`, published under its public key.
+  VaultSigner legacySigner(Uint8List secretKey, int keyVersion) =>
+      VaultSigner.open(
+        suites: suites,
+        publication: SigningKeyPublication(
+          signatureSuiteId: SignatureSuiteIds.ed25519,
+          keyKind: SigningKeyKinds.vaultSigning,
+          keyVersion: keyVersion,
+          publicKey: VaultProtocolBytes.base64UrlEncode(
+            secretKey.length == 64
+                ? secretKey.sublist(32)
+                : suites.derivePublicKey(SignatureSuiteIds.ed25519, secretKey),
+          ),
+        ),
+        plaintext: secretKey,
+      );
 
   RotationAgentRecipient legacyAgent(Map<String, dynamic> input) {
     final agent = input['agent'] as Map<String, dynamic>;
@@ -84,19 +102,23 @@ void main() {
                 as Map)['encodedSealedKeyPackage']
             as String,
       );
+      final signer = legacySigner(
+        decode(input, 'manifestSigningPrivateKey'),
+        versions['manifestSigningKeyVersion'] as int,
+      );
       final material = await service.buildAgentDiscoveryMaterial(
         agent: legacyAgent(input),
         organizationId: _organizationId,
         vaultId: _vaultId,
         vdkVersion: versions['vdkVersion'] as int,
         agentMessageKeyVersion: versions['agentMessageKeyVersion'] as int,
-        manifestSigningKeyVersion: versions['manifestSigningKeyVersion'] as int,
         wrappedVdk: wrapped,
         agentMessageKeySuite: WrapperSuite.x25519SealedBoxV1,
         agentMessagePrivateKey: decode(input, 'agentMessagePrivateKey'),
-        manifestSigningPrivateKey: decode(input, 'manifestSigningPrivateKey'),
+        signer: signer,
         now: DateTime.parse(input['now'] as String),
       );
+      signer.dispose();
 
       // Ed25519 is deterministic: equal JSON includes an identical signature
       // over identical canonical manifest bytes.
@@ -111,22 +133,37 @@ void main() {
     late Uint8List agentSeed;
     late Uint8List agentPublicKey;
     late Uint8List messageSeed;
+    late VaultSigner signer;
+    final agentJson = input['agent'] as Map<String, dynamic>;
+    final agentSigningKey = {
+      'signatureSuiteId': SignatureSuiteIds.ed25519,
+      'keyKind': SigningKeyKinds.agentSigning,
+      'keyVersion': 1,
+      'publicKey': VaultProtocolBytes.base64UrlEncode(
+        base64.decode(agentJson['ed25519PublicKey'] as String),
+      ),
+    };
 
     setUp(() {
       final xwing = XWing(sodium);
       agentSeed = xwing.generateSeed();
       agentPublicKey = xwing.publicKeyFromSeed(agentSeed);
       messageSeed = xwing.generateSeed();
+      signer = VaultSigner.generate(suites: suites, keyVersion: 4);
     });
+
+    tearDown(() => signer.dispose());
 
     AgentDiscoveryProvisioning agent({
       String suite = 'palladin-xwing-v1',
       Uint8List? publicKey,
+      Object? signingKey = const {},
     }) => AgentDiscoveryProvisioning.fromJson({
-      ...(input['agent'] as Map<String, dynamic>),
+      ...agentJson,
       'publicKey': base64.encode(publicKey ?? agentPublicKey),
       'keySuiteId': suite,
       'status': 'pending',
+      'agentSigningKey': signingKey == const {} ? agentSigningKey : signingKey,
     });
 
     Future<Map<String, Object?>> create({
@@ -134,19 +171,16 @@ void main() {
       WrapperSuite messageSuite = WrapperSuite.xwingV1,
       Uint8List? messageKey,
       Uint8List? vdk,
-      Uint8List? signingKey,
     }) => service.createAgentDiscoveryMaterial(
       agent: recipient ?? agent(),
       organizationId: _organizationId,
       vaultId: _vaultId,
       vdkVersion: 7,
       agentMessageKeyVersion: 5,
-      manifestSigningKeyVersion: 4,
       vdk: vdk ?? decode(input, 'vdk'),
       agentMessageKeySuite: messageSuite,
       agentMessagePrivateKey: messageKey ?? messageSeed,
-      manifestSigningPrivateKey:
-          signingKey ?? decode(input, 'manifestSigningPrivateKey'),
+      signer: signer,
     );
 
     test(
@@ -208,19 +242,65 @@ void main() {
           ),
         );
         expect(manifest['manifestRevision'], '42');
-        final signature = manifest.remove('signature')! as String;
         expect(
-          await VaultProtocolSignatureService(
-            sodiumLoader: () async => sodium,
-          ).verify(
-            domainPrefix: 'PLDNV2SIG:VAULT-MANIFEST:',
-            unsignedObject: manifest,
+          envelope['manifestSignature'],
+          manifest['signature'],
+          reason: 'the envelope carries the same hybrid signature',
+        );
+        final signature = manifest.remove('signature')! as String;
+        suites.verify(
+          pinned: PinnedSigningKey(
+            signatureSuiteId: signer.signatureSuiteId,
+            keyKind: SigningKeyKinds.vaultSigning,
+            keyVersion: 4,
+            fingerprint: signer.fingerprint,
+          ),
+          publication: signer.publication,
+          envelope: SignatureEnvelope(
+            signatureSuiteId: SignatureSuiteIds.ed25519MlDsa65,
             signature: signature,
-            publicKey: VaultProtocolBytes.base64UrlDecode(
-              manifest['vaultSigningPublicKey']! as String,
+          ),
+          context: VaultSignatureContexts.manifest,
+          message: vaultSignatureInput(
+            VaultSignatureContexts.manifest,
+            manifest,
+          ),
+        );
+      },
+    );
+
+    test(
+      'the hybrid manifest names the Agent signing key publication',
+      () async {
+        final manifest = (await create())['manifest']! as Map<String, Object?>;
+        expect(manifest.containsKey('agentEd25519Fingerprint'), isFalse);
+        expect(manifest['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
+        expect(manifest['manifestSigningKeyVersion'], 4);
+        expect(manifest['vaultSigningPublicKey'], hasLength(2646));
+        expect(manifest['vaultSigningKeyFingerprint'], signer.fingerprint);
+        expect(manifest['agentSigningKeySuiteId'], SignatureSuiteIds.ed25519);
+        expect(manifest['agentSigningKeyVersion'], 1);
+        expect(
+          manifest['agentSigningKeyFingerprint'],
+          VaultProtocolBytes.base64UrlEncode(
+            suites.fingerprint(SigningKeyPublication.fromJson(agentSigningKey)),
+          ),
+        );
+      },
+    );
+
+    test(
+      'a hybrid manifest without the Agent signing key is refused',
+      () async {
+        await expectLater(
+          create(recipient: agent(signingKey: null)),
+          throwsA(
+            isA<ClientSigningKeyException>().having(
+              (error) => error.code,
+              'code',
+              ClientSigningKeyErrorCode.agentKeyMismatch,
             ),
           ),
-          isTrue,
         );
       },
     );
@@ -257,16 +337,26 @@ void main() {
       );
     });
 
-    test(
-      'rejects a 64-byte signing key that does not match its seed',
-      () async {
-        expect(_vectors['webRejectsSeedMismatch'], isTrue);
-        final signing = decode(input, 'manifestSigningPrivateKey');
-        expect(signing, hasLength(64));
-        signing[40] ^= 1;
-        await expectLater(create(signingKey: signing), throwsFormatException);
-      },
-    );
+    test('rejects a 64-byte Ed25519 key that does not match its seed', () {
+      expect(_vectors['webRejectsSeedMismatch'], isTrue);
+      final signing = decode(input, 'manifestSigningPrivateKey');
+      expect(signing, hasLength(64));
+      final publicKey = Uint8List.fromList(signing.sublist(32));
+      signing[40] ^= 1;
+      expect(
+        () => VaultSigner.open(
+          suites: suites,
+          publication: SigningKeyPublication(
+            signatureSuiteId: SignatureSuiteIds.ed25519,
+            keyKind: SigningKeyKinds.vaultSigning,
+            keyVersion: 4,
+            publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
+          ),
+          plaintext: signing,
+        ),
+        throwsA(isA<ClientSigningKeyException>()),
+      );
+    });
 
     test('rejects key material of the wrong length', () async {
       await expectLater(create(vdk: Uint8List(31)), throwsFormatException);
@@ -309,34 +399,20 @@ void main() {
           expectedKeyVersion: 4,
         );
 
-    Uint8List expandedKey() {
-      final pair = sodium.crypto.sign.seedKeyPair(
-        SecureKey.fromList(sodium, Uint8List(32)..fillRange(0, 32, 0x33)),
-      );
-      try {
-        return pair.secretKey.extractBytes();
-      } finally {
-        pair.secretKey.dispose();
-      }
-    }
-
-    test('opens a matching 64-byte key to its seed and wipes it', () async {
-      final suite = _FixedSuite(expandedKey());
-      final opened = await open(suite);
-      expect(opened, Uint8List(32)..fillRange(0, 32, 0x33));
-      expect(suite.lastResult!.every((byte) => byte == 0), isTrue);
-    });
-
     test(
-      'rejects a tampered 64-byte key for every consumer and wipes it',
+      'returns the suite private key for VaultSigner and keeps it',
       () async {
-        final tampered = expandedKey()..[40] ^= 1;
-        final suite = _FixedSuite(tampered);
-        await expectLater(open(suite), throwsFormatException);
-        expect(suite.lastResult, isNotNull);
-        expect(suite.lastResult!.every((byte) => byte == 0), isTrue);
+        final hybrid = Uint8List(64)..fillRange(0, 64, 0x33);
+        final opened = await open(_FixedSuite(hybrid));
+        expect(opened, hybrid);
       },
     );
+
+    test('rejects key material of another length and wipes it', () async {
+      final suite = _FixedSuite(Uint8List(48)..fillRange(0, 48, 0x33));
+      await expectLater(open(suite), throwsFormatException);
+      expect(suite.lastResult!.every((byte) => byte == 0), isTrue);
+    });
   });
 }
 

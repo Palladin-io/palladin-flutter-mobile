@@ -23,11 +23,16 @@ import '../../../grants/data/models/grant_model.dart';
 import '../../../grants/domain/entities/grant.dart';
 import '../datasources/entry_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
+import '../models/vault_signing_key_migration.dart';
 import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
 import 'vault_protocol/vault_protocol_envelope_service.dart';
 import 'vault_protocol/vault_protocol_kdf.dart';
 import 'vault_protocol/vault_protocol_signature_service.dart';
+import 'vault_protocol/vault_signing_key.dart';
+import 'vault_signing_key_migration_service.dart';
+import '../../../../core/crypto/signature/signature_suite.dart'
+    show SignatureSuiteIds;
 import 'vault_rotation_crypto_service.dart';
 import 'agent_visibility_projector.dart';
 import 'entry_v2_crypto_service.dart';
@@ -308,7 +313,8 @@ final class CanonicalEntryHistorySnapshot {
 /// in `finally` paths. The update is one optimistic backend transaction: a
 /// new immutable MemberSecret revision and the matching MemberIndex and
 /// AgentDiscovery heads either all advance or none do.
-class CanonicalEntryDetailService implements EntryArchiveRestorer {
+class CanonicalEntryDetailService
+    implements EntryArchiveRestorer, VaultScriptPackageRebuilder {
   CanonicalEntryDetailService({
     required this._entries,
     required this._vaults,
@@ -319,6 +325,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     this._entryV2,
     required this._autoFillMutationNotifier,
     ScriptExecutionPackageService? scriptPackages,
+    this._signingKeyMigration,
   }) : _scriptPackages = scriptPackages ?? ScriptExecutionPackageService();
 
   final EntryRemoteDatasource _entries;
@@ -330,6 +337,10 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
   final EntryV2CryptoService? _entryV2;
   final ScriptExecutionPackageService _scriptPackages;
   final AutoFillMutationNotifier _autoFillMutationNotifier;
+
+  /// Required before re-signing Script packages; absent only where this
+  /// service never edits Entries.
+  final VaultSigningKeyMigrationService? _signingKeyMigration;
 
   /// Re-encodes an authenticated in-memory snapshot for inclusion in a
   /// Script execution package. The caller owns and must wipe the returned
@@ -2535,14 +2546,38 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       );
     }
 
+    final loaded = await _vaults.getEncryptedVault(vaultId);
+    final migration = _signingKeyMigration;
+    final vault = migration == null
+        ? await _requireHybridWithoutMigration(loaded)
+        : await migration.requireHybridSigningKey(
+            organizationId: organizationId,
+            vaultId: vaultId,
+            memberPrivateKey: memberPrivateKey,
+            vault: loaded,
+          );
+    if (!identical(vault, loaded)) {
+      // The migration rebuilt every package under the new key; refresh from
+      // the migrated grants.
+      return _refreshActiveScriptGrants(
+        organizationId: organizationId,
+        vaultId: vaultId,
+        updatedEntryId: updatedEntryId,
+        updatedEntryRevision: updatedEntryRevision,
+        updatedEntryRemainsScript: updatedEntryRemainsScript,
+        updatedSecret: updatedSecret,
+        updatedPayload: updatedPayload,
+        updatedEntry: updatedEntry,
+        memberPrivateKey: memberPrivateKey,
+      );
+    }
     final opened = <String, CanonicalEntrySnapshot>{};
     final projections = <CanonicalGrantFieldProjection>[];
     final encoded = <Uint8List>[];
     final recipientKeys = <Uint8List>[];
     Uint8List? vaultKey;
-    Uint8List? vaultSigningPrivateKey;
+    VaultSigner? signer;
     try {
-      final vault = await _vaults.getEncryptedVault(vaultId);
       final vaultOrganizationId = vault['organizationId'];
       final memberKeyGeneration = vault['memberKeyGeneration'];
       final epochValue = vault['currentKeyEpoch'];
@@ -2553,8 +2588,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       }
       final epoch = Map<String, dynamic>.from(epochValue);
       final vaultKeyVersion = epoch['vaultKeyVersion'];
-      final vaultSigningKeyVersion = epoch['manifestSigningKeyVersion'];
-      if (vaultKeyVersion is! int || vaultSigningKeyVersion is! int) {
+      if (vaultKeyVersion is! int) {
         throw const FormatException('Malformed encrypted Vault key epoch');
       }
       vaultKey = await _keys.openMemberVaultKey(
@@ -2565,22 +2599,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         expectedVaultKeyVersion: vaultKeyVersion,
         expectedMemberKeyGeneration: memberKeyGeneration,
       );
-      final signingEnvelope = (vault['vaultPrivateKeys'] as List)
-          .whereType<Map>()
-          .map((value) => Map<String, dynamic>.from(value))
-          .singleWhere(
-            (value) =>
-                EnvelopePurpose.parseWire(
-                  (value['descriptor'] as Map)['purpose'],
-                ) ==
-                EnvelopePurpose.manifestPrivateByVk,
-          );
-      vaultSigningPrivateKey = await _keys
-          .openCanonicalManifestSigningPrivateKey(
-            signingEnvelope,
-            vaultKey,
-            expectedKeyVersion: vaultSigningKeyVersion,
-          );
+      signer = await _keys.openVaultSigner(vault: vault, vaultKey: vaultKey);
       Future<CanonicalEntrySnapshot> revealEntry(String entryId) async {
         final cached = opened[entryId];
         if (cached != null) return cached;
@@ -2716,8 +2735,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
             agentPublicKey: recipientKey,
             agentKeySuite: agentKeySuite,
             recipientAgentKeyVersion: recipientVersion,
-            vaultSigningKeyVersion: vaultSigningKeyVersion,
-            vaultSigningPrivateKey: vaultSigningPrivateKey,
+            signer: signer,
             scriptEntry: scriptEntry,
             scriptPayload: scriptPayload,
             referencedEntries: referenceInputs,
@@ -2727,7 +2745,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       return (packages: result, revokedGrantIds: revokedGrantIds);
     } finally {
       vaultKey?.fillRange(0, vaultKey.length, 0);
-      vaultSigningPrivateKey?.fillRange(0, vaultSigningPrivateKey.length, 0);
+      signer?.dispose();
       for (final snapshot in opened.values) {
         snapshot.clear();
       }
@@ -2741,6 +2759,143 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         key.fillRange(0, key.length, 0);
       }
     }
+  }
+
+  /// Without the migration service an Ed25519 Vault is never re-signed.
+  Future<Map<String, dynamic>> _requireHybridWithoutMigration(
+    Map<String, dynamic> vault,
+  ) async {
+    final publication = vaultSigningPublication(
+      vault['vaultManifestSigningPublicKey'],
+      await _keys.signatureSuites(),
+    );
+    if (publication.signatureSuiteId == SignatureSuiteIds.ed25519) {
+      throw StateError('Vault signing key migration is unavailable');
+    }
+    return vault;
+  }
+
+  /// Rebuilds Script packages for a new Vault signing key as in-place
+  /// refreshes: the same grant, Agent recipient key, Script revision and
+  /// scope revisions as the current package, `packageRevision + 1` and a
+  /// fresh package DEK. A Script or referenced Entry whose current revision
+  /// differs from the package scope fails instead of widening the grant.
+  @override
+  Future<List<Map<String, Object?>>> rebuildScriptPackagesForSigningKey({
+    required String organizationId,
+    required String vaultId,
+    required List<VaultSigningKeyMigrationScriptGrant> grants,
+    required VaultSigner signer,
+    required Uint8List memberPrivateKey,
+  }) async {
+    final result = <Map<String, Object?>>[];
+    for (final grant in grants) {
+      final package = grant.scriptExecutionPackage;
+      final scriptEntryId = package['scriptEntryId'];
+      final scriptRevision = package['scriptRevision'];
+      final packageRevision = int.tryParse('${package['packageRevision']}');
+      final accessEpoch = package['agentAccessEpoch'];
+      final scopes = package['scopes'];
+      if (package['organizationId'] != organizationId ||
+          package['vaultId'] != vaultId ||
+          package['grantId'] != grant.grantId ||
+          package['agentId'] != grant.agentId ||
+          scriptEntryId is! String ||
+          scriptRevision is! String ||
+          packageRevision == null ||
+          accessEpoch is! int ||
+          scopes is! List) {
+        throw const FormatException('Malformed Script execution package');
+      }
+      final scopeRevisions = <String, Object?>{
+        for (final scope in scopes.whereType<Map>())
+          scope['entryId'] as String: scope['entryRevision'],
+      };
+      CanonicalEntrySnapshot? script;
+      final projections = <CanonicalGrantFieldProjection>[];
+      Uint8List? recipientKey;
+      try {
+        script = await reveal(
+          expected: EntryEntity(
+            id: scriptEntryId,
+            vaultId: vaultId,
+            label: '',
+            type: EntryType.script,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+            updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+          memberPrivateKey: memberPrivateKey,
+        );
+        if (script.secret['entryType'] != EntryType.script.toWire() ||
+            script.entry['currentRevision'] != scriptRevision ||
+            scopeRevisions[scriptEntryId] != scriptRevision) {
+          throw const FormatException('Script package is not current');
+        }
+        final fieldIdsByEntry = <String, Set<String>>{};
+        for (final reference in ScriptRef.listFromPayload(script.payload)) {
+          fieldIdsByEntry
+              .putIfAbsent(reference.entryId, () => <String>{})
+              .add(reference.field);
+        }
+        if (scopeRevisions.length != fieldIdsByEntry.length + 1) {
+          throw const FormatException('Script package is not current');
+        }
+        final inputs = <ScriptExecutionPackageEntryInput>[];
+        for (final entryId in fieldIdsByEntry.keys.toList()..sort()) {
+          final projection = await projectGrantFields(
+            expected: EntryEntity(
+              id: entryId,
+              vaultId: vaultId,
+              label: '',
+              type: EntryType.key,
+              createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+              updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+            ),
+            memberPrivateKey: memberPrivateKey,
+            fieldIds: fieldIdsByEntry[entryId]!,
+          );
+          projections.add(projection);
+          if (scopeRevisions[entryId] != projection.entryRevision) {
+            throw const FormatException('Script package is not current');
+          }
+          inputs.add(
+            ScriptExecutionPackageEntryInput(
+              entryId: projection.entryId,
+              entryRevision: projection.entryRevision,
+              fieldIds: projection.fieldIds,
+              encodedGrantPayload: projection.encodedGrantPayload,
+            ),
+          );
+        }
+        final agentKeySuite = _agentKeySuite(grant.keySuiteId);
+        recipientKey = VaultProtocolBytes.base64Decode(
+          grant.publicKey,
+          maximumBytes: agentKeySuite.publicKeyBytes,
+        );
+        result.add(
+          await _scriptPackages.seal(
+            grantId: grant.grantId,
+            packageRevision: packageRevision + 1,
+            agentId: grant.agentId,
+            agentAccessEpoch: accessEpoch,
+            agentPublicKey: recipientKey,
+            agentKeySuite: agentKeySuite,
+            recipientAgentKeyVersion: grant.recipientKeyVersion,
+            signer: signer,
+            scriptEntry: script.entry,
+            scriptPayload: script.payload,
+            referencedEntries: inputs,
+          ),
+        );
+      } finally {
+        script?.clear();
+        for (final projection in projections) {
+          projection.clear();
+        }
+        recipientKey?.fillRange(0, recipientKey.length, 0);
+      }
+    }
+    return result;
   }
 
   _GrantProjection _grantProjection(MemberSecret secret) {

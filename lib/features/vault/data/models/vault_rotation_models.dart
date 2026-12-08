@@ -1,4 +1,6 @@
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart' show WrapperSuite;
+import '../../../../core/crypto/signature/signature_suite.dart'
+    show SigningKeyPublication;
 
 /// Frozen structural plan for one staged Vault key rotation.
 final class VaultRotationModel {
@@ -221,6 +223,7 @@ final class RotationAgentRecipient {
     required this.keySuite,
     required this.ed25519PublicKey,
     required this.recipientKeyVersion,
+    this.agentSigningKey,
     this.manifestRevision,
   });
 
@@ -230,6 +233,9 @@ final class RotationAgentRecipient {
         publicKey: _string(json, 'publicKey'),
         keySuite: _keySuite(json),
         ed25519PublicKey: _string(json, 'ed25519PublicKey'),
+        agentSigningKey: SigningKeyPublication.tryFromJson(
+          json['agentSigningKey'],
+        ),
         recipientKeyVersion: _uint(json, 'recipientKeyVersion'),
         manifestRevision: json['manifestRevision'] as String?,
       );
@@ -240,6 +246,10 @@ final class RotationAgentRecipient {
   /// Suite of [publicKey] from the authenticated key directory.
   final WrapperSuite keySuite;
   final String ed25519PublicKey;
+
+  /// The Agent's current signing key publication; a hybrid VaultManifest
+  /// names it. Absent or unreadable refuses a hybrid manifest.
+  final SigningKeyPublication? agentSigningKey;
   final int recipientKeyVersion;
   final String? manifestRevision;
 }

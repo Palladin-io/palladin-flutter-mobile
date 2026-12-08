@@ -33,6 +33,8 @@ import 'package:get_it/get_it.dart';
 
 import '../../features/vault/data/datasources/entry_sharing_remote_datasource.dart';
 import '../../features/vault/data/datasources/entry_share_copy_datasource.dart';
+import '../../features/vault/data/datasources/vault_signing_key_remote_datasource.dart';
+import '../../features/vault/data/services/vault_signing_key_migration_service.dart';
 import '../../features/vault/data/services/agent_discovery_reconciler.dart';
 import '../../features/vault/data/services/entry_sharing/entry_share_copy_service.dart';
 import '../../features/vault/data/services/entry_sharing/entry_share_crypto_service.dart';
@@ -585,12 +587,26 @@ void configureDependencies(EnvConfig config) {
       envelopes: getIt<VaultProtocolEnvelopeService>(),
     ),
   );
+  getIt.registerLazySingleton<VaultSigningKeyRemoteDatasource>(
+    () => VaultSigningKeyRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerLazySingleton<VaultSigningKeyMigrationService>(
+    () => VaultSigningKeyMigrationService(
+      vaults: getIt<VaultRemoteDatasource>(),
+      remote: getIt<VaultSigningKeyRemoteDatasource>(),
+      vaultCrypto: getIt<VaultCryptoService>(),
+      keys: getIt<VaultRotationCryptoService>(),
+      // Lazy: the canonical Entry service also depends on this migration.
+      scriptPackages: () => getIt<CanonicalEntryDetailService>(),
+    ),
+  );
   getIt.registerLazySingleton<AgentDiscoveryReconciler>(
     () => AgentDiscoveryReconciler(
       vaults: getIt<VaultRemoteDatasource>(),
       discovery: getIt<AgentDiscoveryRemoteDatasource>(),
       vaultCrypto: getIt<VaultCryptoService>(),
       crypto: getIt<VaultRotationCryptoService>(),
+      signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
       organizationId: () => getIt<AuthRepository>().getOrganizationId(),
     ),
   );
@@ -636,6 +652,7 @@ void configureDependencies(EnvConfig config) {
       entryV2: getIt<EntryV2CryptoService>(),
       autoFillMutationNotifier: getIt<AutoFillMutationNotifier>(),
       scriptPackages: getIt<ScriptExecutionPackageService>(),
+      signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
     ),
   );
   getIt.registerLazySingleton<ScriptAccessImpactService>(
@@ -1134,6 +1151,7 @@ void configureDependencies(EnvConfig config) {
       vaultKeys: getIt<VaultRotationCryptoService>(),
       canonicalEntries: getIt<CanonicalEntryDetailService>(),
       discovery: getIt<AgentDiscoveryRemoteDatasource>(),
+      signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
       scriptPackages: getIt<ScriptExecutionPackageService>(),
     ),
   );

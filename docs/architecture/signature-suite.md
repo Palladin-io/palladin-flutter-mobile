@@ -27,6 +27,38 @@ A missing or unreadable publication is a refusal, never a default Ed25519 key.
 - Mobile has no submission screen; the submission verifier is a tested service.
   The signing-key fingerprint is not displayed: web has no pattern for it yet.
 
+## Vault signing key (client-signing-keys v1)
+
+`vault_protocol/vault_signing_key.dart` implements the Vault signing key of
+`contracts/client-signing-keys/v1` (key kind 3). `VaultSigner` is the only
+Vault-key signer: it takes the suite from the Vault's authenticated
+`vaultManifestSigningPublicKey` publication of the current keyVersion, never
+from the `manifestPrivateByVk` plaintext length, derives the public key and
+compares it in constant time with the publication before signing. Ed25519 keys
+are a 32-byte seed or libsodium's `seed || publicKey`; hybrid keys are
+`ML-DSA-65 seed || Ed25519 seed`. Signers are wiped by `dispose()`.
+
+- New Vaults and Manifest-signing rotations generate a fresh hybrid key.
+  Rotation sends `vaultManifestSigningKeyContinuitySignature`, signed by the
+  current key in its suite over the `PLDNV2SIG:VAULT-SIGNING-KEY-CONTINUITY:`
+  transcript; its authority is the fenced rotation source `public-keys`.
+- Hybrid manifests replace `agentEd25519Fingerprint` with the Agent's current
+  `agentSigningKey` (suite, version, suite fingerprint) from the Discovery
+  provisioning list; without that publication the manifest is refused.
+  AgentWrappedVaultKey and ScriptExecutionPackage carry `signatureSuiteId`; in
+  the package it is a transport field, so the AAD and parent descriptor hash
+  bind it.
+- `VaultSigningKeyMigrationService` (ADR D1) moves an Ed25519 Vault key to
+  hybrid keyVersion + 1 before Discovery provisioning, FULL grant creation,
+  Script grant creation and Script package refresh. One request carries the
+  continuity proof, the new private-key envelope, every current Discovery
+  manifest, every FULL wrapper (sealed Vault key reused verbatim after its
+  Ed25519 producer signature and scope verified with the current key) and every
+  Script package rebuilt as an in-place refresh. A lost compare-and-swap
+  reloads and retries once; `migration-too-large` is reported to the user.
+- A rotation without Manifest signing keeps signing with the current key in its
+  suite, so an Ed25519 Vault keeps the frozen formats until its migration.
+
 - `SignatureSuiteService` signs, verifies, derives public keys, generates
   64-byte seed keys and computes suite fingerprints. Verification selects the
   algorithm from the publication matched against an independently pinned
@@ -51,3 +83,6 @@ vector from `test/fixtures/signature-suite-v1/` byte for byte, including the
 RFC 10073 known answer. `test/features/approval/agent_structure_signature_verifier_test.dart`
 replays the submission and EncryptedReason vectors of
 `test/fixtures/agent-structure-signatures-v1/`.
+`test/features/vault/data/services/client_signing_keys_vectors_test.dart`
+replays the continuity, manifest and producer transcripts of
+`test/fixtures/client-signing-keys-v1/` and every producer vector.

@@ -347,12 +347,13 @@ Future<Map<String, Object?>> buildAgentWrappedVaultKeyContract({
   required WrapperSuite agentKeySuite,
   required int recipientKeyVersion,
   required int vaultSigningKeyVersion,
-  required Uint8List vaultSigningKeyFingerprint,
-  required Future<String> Function(Map<String, Object?> unsignedContract)
+  required String vaultSigningKeyFingerprint,
+  required String? signatureSuiteId,
+  required String Function(Map<String, Object?> unsignedContract)
   signProducer,
   Future<SodiumSumo> Function()? sodiumLoader,
 }) async {
-  if (vaultSigningKeyVersion <= 0 || vaultSigningKeyFingerprint.length != 32) {
+  if (vaultSigningKeyVersion <= 0) {
     throw const FormatException('Vault signing producer binding is invalid');
   }
   if (!agentKeySuite.canSeal) throw const KeyMigrationPendingException();
@@ -392,27 +393,15 @@ Future<Map<String, Object?>> buildAgentWrappedVaultKeyContract({
         publicKey: agentPublicKey,
       ),
     );
+    // The successor format names the hybrid suite; the frozen Ed25519 format
+    // has no suite field.
     final unsigned = <String, Object?>{
-      'vaultSigningKeyFingerprint': base64UrlEncode(
-        vaultSigningKeyFingerprint,
-      ).replaceAll('=', ''),
+      'signatureSuiteId': ?signatureSuiteId,
+      'vaultSigningKeyFingerprint': vaultSigningKeyFingerprint,
       'vaultSigningKeyVersion': vaultSigningKeyVersion,
       'wrappedVaultKey': context.wrappedKeyJson(sealed),
     };
-    final producerSignature = await signProducer(unsigned);
-    final signatureBytes = base64Url.decode(
-      base64Url.normalize(producerSignature),
-    );
-    try {
-      if (signatureBytes.length != 64) {
-        throw const FormatException(
-          'Vault wrapper producer signature is invalid',
-        );
-      }
-    } finally {
-      signatureBytes.fillRange(0, signatureBytes.length, 0);
-    }
-    return {...unsigned, 'producerSignature': producerSignature};
+    return {...unsigned, 'producerSignature': signProducer(unsigned)};
   } finally {
     fingerprint.fillRange(0, fingerprint.length, 0);
     sealed?.fillRange(0, sealed.length, 0);

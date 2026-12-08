@@ -37,6 +37,10 @@ enum ApprovalErrorKind {
   /// the request does not verify; nothing was decrypted.
   agentSignatureUnverified,
 
+  /// The Vault's signing key must move to the hybrid suite first, but the
+  /// Vault has more Agents and grants than one migration request carries.
+  vaultSigningKeyMigrationTooLarge,
+
   /// Any other unexpected failure.
   unknown,
 }

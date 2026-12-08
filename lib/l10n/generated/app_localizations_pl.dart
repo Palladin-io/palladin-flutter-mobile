@@ -2757,6 +2757,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get approvalErrorUnknown => 'Coś poszło nie tak. Spróbuj ponownie.';
 
   @override
+  String get approvalErrorVaultSigningKeyMigrationTooLarge =>
+      'Sejf ma zbyt wielu agentów i dostępów, by zaktualizować jego klucz podpisu w jednym kroku.';
+
+  @override
   String get grantAccessTitleAgent => 'Dodaj agenta';
 
   @override

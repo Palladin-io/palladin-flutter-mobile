@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sodium/sodium_sumo.dart';
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
 import 'package:mobile_palladin/features/approval/data/repositories/approval_repository_impl.dart';
 import 'package:mobile_palladin/features/approval/data/services/script_execution_package_service.dart';
@@ -16,7 +18,9 @@ import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_dat
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 
 class _Approval extends Mock implements ApprovalRemoteDatasource {}
@@ -37,8 +41,33 @@ class _Packages extends Mock implements ScriptExecutionPackageService {}
 
 class _Entry extends Fake implements EntryEntity {}
 
+class _Migration extends Mock implements VaultSigningKeyMigrationService {}
+
+_Migration _hybridVaults() {
+  final migration = _Migration();
+  when(
+    () => migration.requireHybridSigningKey(
+      organizationId: any(named: 'organizationId'),
+      vaultId: any(named: 'vaultId'),
+      memberPrivateKey: any(named: 'memberPrivateKey'),
+      vault: any(named: 'vault'),
+    ),
+  ).thenAnswer(
+    (invocation) async =>
+        invocation.namedArguments[#vault] as Map<String, dynamic>,
+  );
+  return migration;
+}
+
 void main() {
-  setUpAll(() {
+  late VaultSigner signer;
+
+  setUpAll(() async {
+    signer = VaultSigner.generate(
+      suites: SignatureSuiteService(await SodiumSumoInit.init()),
+      keyVersion: 5,
+    );
+    registerFallbackValue(signer);
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(WrapperSuite.xwingV1);
     registerFallbackValue(<String, dynamic>{});
@@ -98,12 +127,11 @@ void main() {
       ),
     ).thenAnswer((_) async => Uint8List(32));
     when(
-      () => vaultKeys.openCanonicalManifestSigningPrivateKey(
-        any(),
-        any(),
-        expectedKeyVersion: any(named: 'expectedKeyVersion'),
+      () => vaultKeys.openVaultSigner(
+        vault: any(named: 'vault'),
+        vaultKey: any(named: 'vaultKey'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => signer);
     when(
       () => canonical.reveal(
         expected: any(named: 'expected'),
@@ -169,8 +197,7 @@ void main() {
         agentPublicKey: any(named: 'agentPublicKey'),
         agentKeySuite: any(named: 'agentKeySuite'),
         recipientAgentKeyVersion: any(named: 'recipientAgentKeyVersion'),
-        vaultSigningKeyVersion: any(named: 'vaultSigningKeyVersion'),
-        vaultSigningPrivateKey: any(named: 'vaultSigningPrivateKey'),
+        signer: any(named: 'signer'),
         scriptEntry: any(named: 'scriptEntry'),
         scriptPayload: any(named: 'scriptPayload'),
         referencedEntries: any(named: 'referencedEntries'),
@@ -204,6 +231,7 @@ void main() {
       vaultKeys: vaultKeys,
       canonicalEntries: canonical,
       discovery: _Discovery(),
+      signingKeyMigration: _hybridVaults(),
       scriptPackages: packages,
     );
     await repository.createScriptExecutionGrant(
@@ -278,6 +306,7 @@ void main() {
       vaultKeys: _VaultKeys(),
       canonicalEntries: canonical,
       discovery: _Discovery(),
+      signingKeyMigration: _hybridVaults(),
       scriptPackages: _Packages(),
     );
 

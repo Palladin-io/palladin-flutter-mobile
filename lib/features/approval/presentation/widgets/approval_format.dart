@@ -16,6 +16,8 @@ String approvalErrorMessage(AppLocalizations l10n, ApprovalErrorKind kind) {
       l10n.approvalErrorKeyMigrationPending,
     ApprovalErrorKind.agentSignatureUnverified =>
       l10n.approvalErrorAgentSignature,
+    ApprovalErrorKind.vaultSigningKeyMigrationTooLarge =>
+      l10n.approvalErrorVaultSigningKeyMigrationTooLarge,
     ApprovalErrorKind.unknown => l10n.approvalErrorUnknown,
   };
 }

@@ -6,18 +6,23 @@ import '../../../../core/utils/app_logger.dart';
 import '../datasources/agent_discovery_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
 import 'vault_crypto_service.dart';
+import 'vault_protocol/vault_signing_key.dart';
 import 'vault_rotation_crypto_service.dart';
+import 'vault_signing_key_migration_service.dart';
 
 /// Provisions organization-wide Agent Discovery while the Vault is unlocked.
 /// The server supplies only public Agent keys; every VDK wrapper and manifest
 /// signature is produced on device, and secret key material is wiped after
-/// each Vault. Mirrors the web panel's `reconcileAgentDiscovery`.
+/// each Vault. A Vault still on an Ed25519 signing key is migrated to the
+/// hybrid suite before anything is signed. Mirrors the web panel's
+/// `reconcileAgentDiscovery`.
 final class AgentDiscoveryReconciler {
   AgentDiscoveryReconciler({
     required this._vaults,
     required this._discovery,
     required this._vaultCrypto,
     required this._crypto,
+    required this._signingKeyMigration,
     required this._organizationId,
   });
 
@@ -25,6 +30,7 @@ final class AgentDiscoveryReconciler {
   final AgentDiscoveryRemoteDatasource _discovery;
   final VaultCryptoService _vaultCrypto;
   final VaultRotationCryptoService _crypto;
+  final VaultSigningKeyMigrationService _signingKeyMigration;
   final Future<String?> Function() _organizationId;
 
   // Same bounded Vault budget as the mobile Vault list.
@@ -132,16 +138,23 @@ final class AgentDiscoveryReconciler {
     )).where((agent) => !agent.isCurrent).toList(growable: false);
     if (pending.isEmpty) return true;
     _ensureCurrent(generation);
-    final json = await _vaults.getEncryptedVault(vaultId);
-    if (json['organizationId'] != organizationId || json['id'] != vaultId) {
+    final loaded = await _vaults.getEncryptedVault(vaultId);
+    if (loaded['organizationId'] != organizationId || loaded['id'] != vaultId) {
       throw const FormatException('Vault binding mismatch');
     }
+    final json = await _signingKeyMigration.requireHybridSigningKey(
+      organizationId: organizationId,
+      vaultId: vaultId,
+      memberPrivateKey: memberPrivateKey,
+      vault: loaded,
+    );
+    _ensureCurrent(generation);
     final messageKeySuite =
         WrapperSuite.tryParse(json['vaultAgentMessageKeySuiteId']) ??
         (throw const FormatException('Unknown Vault message key suite'));
     OpenedVaultProjection? opened;
     Uint8List? messageKey;
-    Uint8List? signingKey;
+    VaultSigner? signer;
     try {
       opened = await _vaultCrypto.openVaultProjection(
         json: json,
@@ -167,15 +180,9 @@ final class AgentDiscoveryReconciler {
         opened.vaultKey,
         expectedKeyVersion: epoch.agentMessageKeyVersion,
       );
-      signingKey = await _crypto.openCanonicalManifestSigningPrivateKey(
-        _privateKey(
-          json,
-          EnvelopePurpose.manifestPrivateByVk,
-          organizationId,
-          vaultId,
-        ),
-        opened.vaultKey,
-        expectedKeyVersion: epoch.manifestSigningKeyVersion,
+      signer = await _crypto.openVaultSigner(
+        vault: json,
+        vaultKey: opened.vaultKey,
       );
       var complete = true;
       for (final agent in pending) {
@@ -187,11 +194,10 @@ final class AgentDiscoveryReconciler {
             vaultId: vaultId,
             vdkVersion: epoch.vdkVersion,
             agentMessageKeyVersion: epoch.agentMessageKeyVersion,
-            manifestSigningKeyVersion: epoch.manifestSigningKeyVersion,
             vdk: vdk,
             agentMessageKeySuite: messageKeySuite,
             agentMessagePrivateKey: messageKey,
-            manifestSigningPrivateKey: signingKey,
+            signer: signer,
           );
           // Never upload after a lock that happened while material was built;
           // the guard also stops dispatch or a token-refresh retry later on.
@@ -218,11 +224,11 @@ final class AgentDiscoveryReconciler {
       }
       return complete;
     } finally {
+      signer?.dispose();
       for (final key in [
         opened?.vaultKey,
         opened?.vaultDiscoveryKey,
         messageKey,
-        signingKey,
       ]) {
         key?.fillRange(0, key.length, 0);
       }

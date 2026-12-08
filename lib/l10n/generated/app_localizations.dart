@@ -4886,6 +4886,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get approvalErrorUnknown;
 
+  /// Error — the vault signing key must move to the post-quantum suite before signing, but the vault exceeds the per-request migration limit
+  ///
+  /// In en, this message translates to:
+  /// **'This vault has too many agents and grants to upgrade its signing key in one step.'**
+  String get approvalErrorVaultSigningKeyMigrationTooLarge;
+
   /// No description provided for @grantAccessTitleAgent.
   ///
   /// In en, this message translates to:

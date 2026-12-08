@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/core/network/auth_interceptor.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
@@ -16,9 +17,13 @@ import 'package:mobile_palladin/features/vault/data/services/agent_discovery_rec
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
+import 'package:mobile_palladin/features/vault/data/datasources/vault_signing_key_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 const _organizationId = '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
@@ -26,6 +31,8 @@ const _memberId = '3e9c3b5d-4f60-4b82-9d2e-3f4a5b6c7d8e';
 const _vaultId = '1c7a1f3b-2d4e-4f60-9b0c-1d2e3f4a5b6c';
 const _pendingAgentId = '2d8b2a4c-3e5f-4a71-8c1d-2e3f4a5b6c7d';
 const _currentAgentId = '4fa0c6e7-5a71-4c93-8e3f-4a5b6c7d8e9f';
+
+class _Migration extends Mock implements VaultSigningKeyMigrationService {}
 
 /// In-memory backend for one Vault: records every request and the uploaded
 /// Discovery material.
@@ -88,6 +95,8 @@ void main() {
   setUpAll(() async {
     sodium = await sodium_ffi.SodiumSumoInit.init();
     SodiumProvider.debugOverride = sodium;
+    registerFallbackValue(Uint8List(0));
+    registerFallbackValue(<String, dynamic>{});
   });
   tearDownAll(() => SodiumProvider.debugOverride = null);
 
@@ -96,6 +105,7 @@ void main() {
   late Map<String, dynamic> vault;
   late Uint8List agentPrivateKey;
   late List<Map<String, Object?>> agents;
+  late _Migration migration;
 
   setUp(() async {
     final loaded = sodium;
@@ -125,7 +135,20 @@ void main() {
       'discoveryKey': request['discoveryKey'],
       'vaultPrivateKeys': request['vaultPrivateKeys'],
       'vaultAgentMessageKeySuiteId': 'palladin-xwing-v1',
+      'vaultManifestSigningPublicKey': request['vaultManifestSigningPublicKey'],
     };
+    migration = _Migration();
+    when(
+      () => migration.requireHybridSigningKey(
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        vault: any(named: 'vault'),
+      ),
+    ).thenAnswer(
+      (invocation) async =>
+          invocation.namedArguments[#vault] as Map<String, dynamic>,
+    );
     final agentSign = loaded.crypto.sign.keyPair();
     agentPrivateKey = xwing.generateSeed();
     Map<String, Object?> agent(String id, String status) => {
@@ -136,6 +159,12 @@ void main() {
       'publicKey': base64.encode(xwing.publicKeyFromSeed(agentPrivateKey)),
       'keySuiteId': 'palladin-xwing-v1',
       'ed25519PublicKey': base64.encode(agentSign.publicKey),
+      'agentSigningKey': {
+        'signatureSuiteId': SignatureSuiteIds.ed25519,
+        'keyKind': SigningKeyKinds.agentSigning,
+        'keyVersion': 1,
+        'publicKey': VaultProtocolBytes.base64UrlEncode(agentSign.publicKey),
+      },
       'manifestRevision': null,
     };
     agents = [
@@ -155,6 +184,7 @@ void main() {
       discovery: AgentDiscoveryRemoteDatasource(backend.dio),
       vaultCrypto: VaultCryptoService(sodiumLoader: () async => loaded),
       crypto: _Crypto(loaded, afterMaterial: afterMaterial),
+      signingKeyMigration: migration,
       organizationId: () async => organizationId,
     );
   }
@@ -204,21 +234,62 @@ void main() {
     );
     final signature = manifest.remove('signature')! as String;
     final request = bundle.request.toJson();
-    final signingKey = request['vaultManifestSigningPublicKey']! as Map;
-    expect(manifest['vaultSigningPublicKey'], signingKey['encodedPublicKey']);
-    expect(
-      await VaultProtocolSignatureService(
-        sodiumLoader: () async => sodium,
-      ).verify(
-        domainPrefix: 'PLDNV2SIG:VAULT-MANIFEST:',
-        unsignedObject: manifest,
-        signature: signature,
-        publicKey: VaultProtocolBytes.base64UrlDecode(
-          manifest['vaultSigningPublicKey']! as String,
-        ),
-      ),
-      isTrue,
+    final suites = SignatureSuiteService(sodium);
+    final publication = vaultSigningPublication(
+      request['vaultManifestSigningPublicKey'],
+      suites,
     );
+    expect(manifest['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
+    expect(manifest['vaultSigningPublicKey'], publication.publicKey);
+    suites.verify(
+      pinned: PinnedSigningKey(
+        signatureSuiteId: publication.signatureSuiteId,
+        keyKind: publication.keyKind,
+        keyVersion: publication.keyVersion,
+        fingerprint: manifest['vaultSigningKeyFingerprint']! as String,
+      ),
+      publication: publication,
+      envelope: SignatureEnvelope(
+        signatureSuiteId: publication.signatureSuiteId,
+        signature: signature,
+      ),
+      context: VaultSignatureContexts.manifest,
+      message: vaultSignatureInput(VaultSignatureContexts.manifest, manifest),
+    );
+  });
+
+  test('the signing key is made hybrid before anything is signed', () async {
+    final backend = _Backend(vault: vault, agents: agents);
+
+    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+
+    verify(
+      () => migration.requireHybridSigningKey(
+        organizationId: _organizationId,
+        vaultId: _vaultId,
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        vault: any(named: 'vault'),
+      ),
+    ).called(1);
+  });
+
+  test('a failed signing key migration defers provisioning', () async {
+    when(
+      () => migration.requireHybridSigningKey(
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        vault: any(named: 'vault'),
+      ),
+    ).thenThrow(
+      const VaultSigningKeyMigrationException(
+        VaultSigningKeyMigrationErrorKind.tooLarge,
+      ),
+    );
+    final backend = _Backend(vault: vault, agents: agents);
+
+    expect(await reconciler(backend).reconcile(memberPrivateKey), isFalse);
+    expect(backend.uploads, isEmpty);
   });
 
   test('an Agent still on the read-only suite is left for migration', () async {
@@ -365,9 +436,6 @@ final class _Crypto extends VaultRotationCryptoService {
         envelopes: VaultProtocolEnvelopeService(
           sodiumLoader: () async => sodium,
         ),
-        signatures: VaultProtocolSignatureService(
-          sodiumLoader: () async => sodium,
-        ),
       );
 
   final void Function()? afterMaterial;
@@ -379,11 +447,10 @@ final class _Crypto extends VaultRotationCryptoService {
     required String vaultId,
     required int vdkVersion,
     required int agentMessageKeyVersion,
-    required int manifestSigningKeyVersion,
     required Uint8List vdk,
     required WrapperSuite agentMessageKeySuite,
     required Uint8List agentMessagePrivateKey,
-    required Uint8List manifestSigningPrivateKey,
+    required VaultSigner signer,
     DateTime? now,
   }) async {
     final material = await super.createAgentDiscoveryMaterial(
@@ -392,11 +459,10 @@ final class _Crypto extends VaultRotationCryptoService {
       vaultId: vaultId,
       vdkVersion: vdkVersion,
       agentMessageKeyVersion: agentMessageKeyVersion,
-      manifestSigningKeyVersion: manifestSigningKeyVersion,
       vdk: vdk,
       agentMessageKeySuite: agentMessageKeySuite,
       agentMessagePrivateKey: agentMessagePrivateKey,
-      manifestSigningPrivateKey: manifestSigningPrivateKey,
+      signer: signer,
       now: now,
     );
     afterMaterial?.call();

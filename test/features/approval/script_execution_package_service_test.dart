@@ -6,9 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/services/script_execution_package_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
-import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:sodium/sodium_sumo.dart';
@@ -22,6 +23,16 @@ Future<SodiumSumo?> _loadSodium() async {
 }
 
 void main() {
+  late VaultSigner hybridSigner;
+
+  setUpAll(() async {
+    hybridSigner = VaultSigner.generate(
+      suites: SignatureSuiteService(await SodiumSumoInit.init()),
+      keyVersion: 5,
+    );
+  });
+  tearDownAll(() => hybridSigner.dispose());
+
   test(
     'missing references represents the canonical empty Script ref list',
     () async {
@@ -36,8 +47,7 @@ void main() {
           agentPublicKey: Uint8List(XWing.publicKeyBytes),
           agentKeySuite: WrapperSuite.xwingV1,
           recipientAgentKeyVersion: 1,
-          vaultSigningKeyVersion: 1,
-          vaultSigningPrivateKey: Uint8List(32),
+          signer: hybridSigner,
           scriptEntry: const {
             'organizationId': '11111111-1111-4111-8111-111111111111',
             'vaultId': '22222222-2222-4222-8222-222222222222',
@@ -71,8 +81,7 @@ void main() {
         agentPublicKey: Uint8List(XWing.publicKeyBytes),
         agentKeySuite: WrapperSuite.xwingV1,
         recipientAgentKeyVersion: 1,
-        vaultSigningKeyVersion: 1,
-        vaultSigningPrivateKey: Uint8List(32),
+        signer: hybridSigner,
         scriptEntry: const {
           'organizationId': '11111111-1111-4111-8111-111111111111',
           'vaultId': '22222222-2222-4222-8222-222222222222',
@@ -108,8 +117,7 @@ void main() {
           agentPublicKey: Uint8List(XWing.publicKeyBytes),
           agentKeySuite: WrapperSuite.xwingV1,
           recipientAgentKeyVersion: 1,
-          vaultSigningKeyVersion: 1,
-          vaultSigningPrivateKey: Uint8List(32),
+          signer: hybridSigner,
           scriptEntry: const {
             'organizationId': '11111111-1111-4111-8111-111111111111',
             'vaultId': '22222222-2222-4222-8222-222222222222',
@@ -157,10 +165,8 @@ void main() {
       'key.value',
     ];
     final xwing = XWing(sodium);
-    final signer = sodium.crypto.sign.keyPair();
     final agentPrivateKey = xwing.generateSeed();
     final agentPublicKey = xwing.publicKeyFromSeed(agentPrivateKey);
-    final signingPrivateKey = signer.secretKey.extractBytes();
     final entries = <ScriptExecutionPackageEntryInput>[];
     final entryPlaintexts = <Uint8List>[];
     for (var index = 0; index < referenceIds.length; index++) {
@@ -224,8 +230,7 @@ void main() {
             agentPublicKey: agentPublicKey,
             agentKeySuite: WrapperSuite.xwingV1,
             recipientAgentKeyVersion: 4,
-            vaultSigningKeyVersion: 5,
-            vaultSigningPrivateKey: signingPrivateKey,
+            signer: hybridSigner,
             scriptEntry: const {
               'organizationId': organizationId,
               'vaultId': vaultId,
@@ -263,21 +268,14 @@ void main() {
       expect(package['grantId'], grantId);
       expect(package['packageRevision'], '1');
       expect(package['vaultSigningKeyVersion'], 5);
+      expect(package['vaultSigningKeyFingerprint'], hybridSigner.fingerprint);
+      expect(package['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
       expect(package['scopes'], hasLength(5));
-      final unsignedPackage = <String, Object?>{
-        for (final item in package.entries)
-          if (item.key != 'producerSignature') item.key: item.value,
-      };
-      expect(
-        await VaultProtocolSignatureService(
-          sodiumLoader: () async => sodium,
-        ).verify(
-          domainPrefix: 'PLDNV2SIG:SCRIPT-EXECUTION-PACKAGE:',
-          unsignedObject: unsignedPackage,
-          signature: package['producerSignature'] as String,
-          publicKey: signer.publicKey,
-        ),
-        isTrue,
+      verifyVaultProducerSignature(
+        suites: SignatureSuiteService(sodium),
+        pinned: hybridSigner.publication,
+        context: VaultSignatureContexts.scriptExecutionPackage,
+        object: package,
       );
       final transport = <String, Object?>{
         for (final item in package.entries)
@@ -290,6 +288,9 @@ void main() {
         ...ascii.encode('PLDNSCRIPTAAD1'),
         ...aad,
       ]);
+      // The suite is a direct transport field: the AAD and the parent
+      // descriptor hash below include it, or the package would not open.
+      expect(transport['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
       parentHash = Uint8List.fromList(sha256.convert(parentInput).bytes);
       fingerprint = recipientFingerprint(
         WrapperSuite.xwingV1,
@@ -398,8 +399,6 @@ void main() {
         value?.fillRange(0, value.length, 0);
       }
       agentPrivateKey.fillRange(0, agentPrivateKey.length, 0);
-      signingPrivateKey.fillRange(0, signingPrivateKey.length, 0);
-      signer.dispose();
     }
   });
 }

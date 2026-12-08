@@ -52,7 +52,8 @@ Uint8List vaultSignatureInput(String domainPrefix, Object unsignedObject) {
   ]);
 }
 
-/// Dedicated Ed25519 signing and verification service for protocol objects.
+/// Verifies frozen Ed25519 protocol-v2 objects. Vault-key signing goes
+/// through `VaultSigner`, which takes its suite from the Vault publication.
 final class VaultProtocolSignatureService {
   VaultProtocolSignatureService({Future<SodiumSumo> Function()? sodiumLoader})
     : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
@@ -83,27 +84,6 @@ final class VaultProtocolSignatureService {
     } finally {
       input.fillRange(0, input.length, 0);
       signatureBytes.fillRange(0, signatureBytes.length, 0);
-    }
-  }
-
-  Future<String> sign({
-    required String domainPrefix,
-    required Object unsignedObject,
-    required Uint8List privateKey,
-  }) async {
-    final sodium = await _sodiumLoader();
-    if (privateKey.length != sodium.crypto.sign.secretKeyBytes) {
-      throw const FormatException('Ed25519 private key must be 64 bytes');
-    }
-    final input = vaultSignatureInput(domainPrefix, unsignedObject);
-    final secretKey = SecureKey.fromList(sodium, privateKey);
-    try {
-      return VaultProtocolBytes.base64UrlEncode(
-        sodium.crypto.sign.detached(message: input, secretKey: secretKey),
-      );
-    } finally {
-      input.fillRange(0, input.length, 0);
-      secretKey.dispose();
     }
   }
 }

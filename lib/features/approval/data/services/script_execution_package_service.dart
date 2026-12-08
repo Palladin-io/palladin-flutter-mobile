@@ -7,8 +7,7 @@ import 'package:sodium/sodium_sumo.dart';
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
-import '../../../vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
-import '../../../vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/domain/entities/vault_plaintext.dart';
 
@@ -41,8 +40,7 @@ class ScriptExecutionPackageService {
     required Uint8List agentPublicKey,
     required WrapperSuite agentKeySuite,
     required int recipientAgentKeyVersion,
-    required int vaultSigningKeyVersion,
-    required Uint8List vaultSigningPrivateKey,
+    required VaultSigner signer,
     required Map<String, dynamic> scriptEntry,
     required Map<String, dynamic> scriptPayload,
     required List<ScriptExecutionPackageEntryInput> referencedEntries,
@@ -50,10 +48,7 @@ class ScriptExecutionPackageService {
     if (packageRevision <= 0 ||
         agentAccessEpoch <= 0 ||
         recipientAgentKeyVersion <= 0 ||
-        vaultSigningKeyVersion <= 0 ||
         agentPublicKey.length != agentKeySuite.publicKeyBytes ||
-        (vaultSigningPrivateKey.length != 32 &&
-            vaultSigningPrivateKey.length != 64) ||
         referencedEntries.length > 64) {
       throw const FormatException('Invalid Script package context');
     }
@@ -133,9 +128,6 @@ class ScriptExecutionPackageService {
     Uint8List? manifestBytes;
     Uint8List? digestInput;
     Uint8List? fingerprint;
-    Uint8List? vaultSigningPublicKey;
-    Uint8List? normalizedVaultSigningPrivateKey;
-    Uint8List? vaultSigningFingerprint;
     Uint8List? aad;
     Uint8List? parentHashInput;
     Uint8List? parentHash;
@@ -208,13 +200,8 @@ class ScriptExecutionPackageService {
         agentPublicKey,
       );
       final sodium = await _sodiumLoader();
-      final signing = _normalizeSigningKey(sodium, vaultSigningPrivateKey);
-      vaultSigningPublicKey = signing.publicKey;
-      normalizedVaultSigningPrivateKey = signing.privateKey;
-      vaultSigningFingerprint = vaultPublicKeyFingerprint(
-        VaultPublicKeyKind.vaultSigning,
-        vaultSigningPublicKey,
-      );
+      // signatureSuiteId is a direct transport field of the successor format,
+      // so the package AAD and the parent descriptor hash bind the suite.
       final transport = <String, Object?>{
         'contractVersion': contractVersion,
         'organizationId': organizationId,
@@ -228,8 +215,9 @@ class ScriptExecutionPackageService {
         'recipientAgentKeyVersion': recipientAgentKeyVersion,
         'recipientAgentKeyFingerprint': _b64(fingerprint),
         'wrapperSuiteId': agentKeySuite.wireValue,
-        'vaultSigningKeyVersion': vaultSigningKeyVersion,
-        'vaultSigningKeyFingerprint': _b64(vaultSigningFingerprint),
+        'signatureSuiteId': ?signer.producerSignatureSuiteId,
+        'vaultSigningKeyVersion': signer.keyVersion,
+        'vaultSigningKeyFingerprint': signer.fingerprint,
         'manifestDigest': manifestDigest,
         'scopes': transportScopes,
       };
@@ -327,12 +315,10 @@ class ScriptExecutionPackageService {
         ...transport,
         'encodedPackageCiphertext': _b64(containerBytes),
       };
-      final producerSignature =
-          await VaultProtocolSignatureService(sodiumLoader: _sodiumLoader).sign(
-            domainPrefix: 'PLDNV2SIG:SCRIPT-EXECUTION-PACKAGE:',
-            unsignedObject: unsignedPackage,
-            privateKey: normalizedVaultSigningPrivateKey,
-          );
+      final producerSignature = signer.signProducer(
+        VaultSignatureContexts.scriptExecutionPackage,
+        unsignedPackage,
+      );
       return <String, dynamic>{
         ...unsignedPackage,
         'producerSignature': producerSignature,
@@ -342,9 +328,6 @@ class ScriptExecutionPackageService {
         manifestBytes,
         digestInput,
         fingerprint,
-        vaultSigningPublicKey,
-        normalizedVaultSigningPrivateKey,
-        vaultSigningFingerprint,
         aad,
         parentHashInput,
         parentHash,
@@ -387,38 +370,4 @@ class ScriptExecutionPackageService {
       '${value['vaultId']}\u0000${value['entryId']}\u0000${value['fieldId']}\u0000${value['entryRevision']}';
 
   String _b64(List<int> value) => base64UrlEncode(value).replaceAll('=', '');
-
-  ({Uint8List publicKey, Uint8List privateKey}) _normalizeSigningKey(
-    SodiumSumo sodium,
-    Uint8List value,
-  ) {
-    if (value.length == sodium.crypto.sign.seedBytes) {
-      final seed = SecureKey.fromList(sodium, value);
-      try {
-        final pair = sodium.crypto.sign.seedKeyPair(seed);
-        try {
-          return (
-            publicKey: Uint8List.fromList(pair.publicKey),
-            privateKey: Uint8List.fromList(pair.secretKey.extractBytes()),
-          );
-        } finally {
-          pair.secretKey.dispose();
-        }
-      } finally {
-        seed.dispose();
-      }
-    }
-    if (value.length != sodium.crypto.sign.secretKeyBytes) {
-      throw const FormatException('Vault signing key length is invalid');
-    }
-    final secretKey = SecureKey.fromList(sodium, value);
-    try {
-      return (
-        publicKey: Uint8List.fromList(sodium.crypto.sign.skToPk(secretKey)),
-        privateKey: Uint8List.fromList(value),
-      );
-    } finally {
-      secretKey.dispose();
-    }
-  }
 }

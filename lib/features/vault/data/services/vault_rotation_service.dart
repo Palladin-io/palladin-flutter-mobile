@@ -10,6 +10,7 @@ import '../datasources/vault_rotation_remote_datasource.dart';
 import '../models/vault_rotation_models.dart';
 import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
+import 'vault_protocol/vault_signing_key.dart';
 import 'vault_rotation_crypto_service.dart';
 
 final class VaultRotationException implements Exception {
@@ -27,7 +28,9 @@ final class _RotationSecrets {
     required this.currentVdk,
     required this.targetVdk,
     required this.targetMessagePrivateKey,
-    required this.targetSigningSeed,
+    required this.targetSigningPrivateKey,
+    required this.targetSigner,
+    required this.continuitySignature,
     required this.pendingDiscoveryKey,
     required this.pendingPrivateKeys,
   });
@@ -38,18 +41,26 @@ final class _RotationSecrets {
   final Uint8List currentVdk;
   final Uint8List targetVdk;
   final Uint8List targetMessagePrivateKey;
-  final Uint8List targetSigningSeed;
+  final Uint8List targetSigningPrivateKey;
+
+  /// Signs every object prepared for the target epoch: the new hybrid key
+  /// when the rotation includes Manifest signing, otherwise the current key.
+  final VaultSigner targetSigner;
+
+  /// Proof by the current signing key for a rotated successor.
+  final String? continuitySignature;
   final Map<String, dynamic>? pendingDiscoveryKey;
   final List<Map<String, dynamic>> pendingPrivateKeys;
 
   void dispose() {
+    targetSigner.dispose();
     for (final key in [
       currentVaultKey,
       targetVaultKey,
       currentVdk,
       targetVdk,
       targetMessagePrivateKey,
-      targetSigningSeed,
+      targetSigningPrivateKey,
     ]) {
       key.fillRange(0, key.length, 0);
     }
@@ -129,7 +140,16 @@ final class VaultRotationService {
     if (!listed.samePlan(lease.claim.rotation)) {
       throw const VaultRotationException('rotation-plan-changed');
     }
-    final secrets = await _loadSecrets(lease.claim, memberPrivateKey);
+    final secrets = await _loadSecrets(
+      lease.claim,
+      memberPrivateKey,
+      await _remote.currentManifestSigningPublicKey(
+        listed.vaultId,
+        listed.id,
+        lease.token,
+        token,
+      ),
+    );
     var seedEstablished =
         lease.claim.pendingMemberVaultKey != null ||
         lease.claim.pendingDiscoveryKey != null ||
@@ -171,16 +191,17 @@ final class VaultRotationService {
       if (listed.rotates('AgentMessage') || listed.rotates('ManifestSigning')) {
         final anchors = await _crypto.createPublicTrustAnchors(
           agentMessagePrivateKey: secrets.targetMessagePrivateKey,
-          manifestSigningPrivateKey: secrets.targetSigningSeed,
+          manifestSigner: secrets.targetSigner,
           agentMessageKeyVersion: listed.targetKeyEpoch.agentMessageKeyVersion,
-          manifestSigningKeyVersion:
-              listed.targetKeyEpoch.manifestSigningKeyVersion,
         );
         await _remote.prepare(listed.vaultId, listed.id, lease.token, {
           if (listed.rotates('AgentMessage'))
             'vaultAgentMessagePublicKey': anchors['agentMessage'],
-          if (listed.rotates('ManifestSigning'))
+          if (listed.rotates('ManifestSigning')) ...{
             'vaultManifestSigningPublicKey': anchors['manifestSigning'],
+            'vaultManifestSigningKeyContinuitySignature':
+                secrets.continuitySignature,
+          },
         }, token);
       }
       seedEstablished = true;
@@ -215,6 +236,7 @@ final class VaultRotationService {
   Future<_RotationSecrets> _loadSecrets(
     VaultRotationClaimModel claim,
     Uint8List memberPrivateKey,
+    Map<String, dynamic> currentSigningAnchor,
   ) async {
     final rotation = claim.rotation;
     final organizationId = claim.organizationId;
@@ -232,6 +254,8 @@ final class VaultRotationService {
     Uint8List? targetVdk;
     Uint8List? targetMessage;
     Uint8List? targetSigning;
+    VaultSigner? currentSigner;
+    VaultSigner? targetSigner;
     try {
       targetVaultKey = claim.pendingMemberVaultKey != null
           ? await _crypto.openMemberVaultKey(
@@ -293,8 +317,57 @@ final class VaultRotationService {
       targetSigning = await targetPrivate(
         2,
         rotation.rotates('ManifestSigning'),
-        generated.manifestSigningSeed,
+        generated.manifestSigningPrivateKey,
       );
+      final currentPublication = vaultSigningPublication(
+        currentSigningAnchor,
+        await _crypto.signatureSuites(),
+      );
+      if (currentPublication.keyVersion !=
+          rotation.baseKeyEpoch.manifestSigningKeyVersion) {
+        throw const VaultRotationException('signing-key-anchor-changed');
+      }
+      String? continuitySignature;
+      if (rotation.rotates('ManifestSigning')) {
+        // A new generation is always hybrid and proven by the current key.
+        targetSigner = await _crypto.openRotationTargetSigner(
+          targetSigning,
+          keyVersion: rotation.targetKeyEpoch.manifestSigningKeyVersion,
+        );
+        final current = currentPrivate[2];
+        if (current == null) {
+          throw const VaultRotationException(
+            'current-vault-private-key-missing',
+          );
+        }
+        final currentKey = await _crypto.openPrivateKey(
+          current,
+          currentVaultKey,
+        );
+        try {
+          currentSigner = VaultSigner.open(
+            suites: await _crypto.signatureSuites(),
+            publication: currentPublication,
+            plaintext: currentKey,
+          );
+        } finally {
+          currentKey.fillRange(0, currentKey.length, 0);
+        }
+        continuitySignature = currentSigner.signContinuity(
+          organizationId: organizationId,
+          vaultId: rotation.vaultId,
+          next: targetSigner.publication,
+        );
+      } else {
+        // Without Manifest signing in scope the current key keeps signing
+        // in its own suite; an Ed25519 Vault keeps the frozen formats until
+        // its migration.
+        targetSigner = VaultSigner.open(
+          suites: await _crypto.signatureSuites(),
+          publication: currentPublication,
+          plaintext: targetSigning,
+        );
+      }
       final rewrapAll = rotation.rotates('VaultKey');
       final pendingDiscovery =
           claim.pendingDiscoveryKey ??
@@ -341,11 +414,14 @@ final class VaultRotationService {
         currentVdk: currentVdk,
         targetVdk: targetVdk,
         targetMessagePrivateKey: targetMessage,
-        targetSigningSeed: targetSigning,
+        targetSigningPrivateKey: targetSigning,
+        targetSigner: targetSigner,
+        continuitySignature: continuitySignature,
         pendingDiscoveryKey: pendingDiscovery,
         pendingPrivateKeys: pendingKeys,
       );
     } catch (_) {
+      targetSigner?.dispose();
       currentVaultKey.fillRange(0, currentVaultKey.length, 0);
       for (final key in [
         targetVaultKey,
@@ -358,6 +434,7 @@ final class VaultRotationService {
       }
       rethrow;
     } finally {
+      currentSigner?.dispose();
       generated.dispose();
     }
   }
@@ -472,9 +549,7 @@ final class VaultRotationService {
                 vaultId: rotation.vaultId,
                 vaultKeyVersion: rotation.targetKeyEpoch.vaultKeyVersion,
                 vaultKey: secrets.targetVaultKey,
-                vaultSigningKeyVersion:
-                    rotation.targetKeyEpoch.manifestSigningKeyVersion,
-                vaultSigningPrivateKey: secrets.targetSigningSeed,
+                signer: secrets.targetSigner,
               ),
             ),
           );
@@ -540,7 +615,7 @@ final class VaultRotationService {
                 epoch: rotation.targetKeyEpoch,
                 vdk: secrets.targetVdk,
                 messagePrivateKey: secrets.targetMessagePrivateKey,
-                signingSeed: secrets.targetSigningSeed,
+                signer: secrets.targetSigner,
               ),
             );
           } on KeyMigrationPendingException {
@@ -679,7 +754,7 @@ final class VaultRotationService {
             opened.last,
             kind == 1
                 ? secrets.targetMessagePrivateKey
-                : secrets.targetSigningSeed,
+                : secrets.targetSigningPrivateKey,
           );
         } else {
           throw const VaultRotationException('pending-private-key-missing');

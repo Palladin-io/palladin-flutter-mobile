@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:sodium/sodium_sumo.dart';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
@@ -10,11 +9,13 @@ import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
 import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/kem/xwing.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
+import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../../core/crypto/vault_session_store.dart';
 import '../../domain/entities/vault_entity.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../models/vault_v2_contracts.dart';
 import 'vault_protocol/vault_protocol_fingerprint.dart' as protocol;
+import 'vault_protocol/vault_signing_key.dart';
 
 /// Zero-knowledge crypto pipeline for vault creation.
 ///
@@ -309,7 +310,46 @@ class VaultCryptoService {
     }
   }
 
-  /// Builds the complete challenge-bound protocol-v2 Vault transition.
+  /// Seals [signer]'s private key into the Vault's `manifestPrivateByVk`
+  /// envelope for its keyVersion, advancing the envelope revision by one.
+  Future<Map<String, Object?>> sealManifestSigningPrivateKey({
+    required String organizationId,
+    required String vaultId,
+    required Uint8List vaultKey,
+    required int vaultKeyVersion,
+    required int memberKeyGeneration,
+    required int resourceRevision,
+    required VaultSigner signer,
+  }) async {
+    final descriptor = EnvelopeDescriptor(
+      purpose: EnvelopePurpose.manifestPrivateByVk,
+      scope: EnvelopeScope(
+        organizationId: EnvelopeId.parse(organizationId),
+        vaultId: EnvelopeId.parse(vaultId),
+      ),
+      resourceRevision: resourceRevision,
+      keyVersion: signer.keyVersion,
+      memberKeyGeneration: memberKeyGeneration,
+      purposeData: WrappingPurposeData(
+        wrappingVaultKeyVersion: vaultKeyVersion,
+      ),
+    );
+    final plaintext = signer.privateKeyCopy();
+    try {
+      final payload = await XChaChaVaultEnvelopeSuite(
+        sodiumLoader: _sodiumLoader,
+      ).seal(descriptor: descriptor, rootKey: vaultKey, plaintext: plaintext);
+      return {
+        'descriptor': _descriptorJson(descriptor),
+        'encodedSuitePayload': payload.toBase64Url(),
+      };
+    } finally {
+      plaintext.fillRange(0, plaintext.length, 0);
+    }
+  }
+
+  /// Builds the complete challenge-bound protocol-v2 Vault transition. The
+  /// Vault signing key is a fresh hybrid generation at keyVersion 1.
   Future<CreatedVaultBundle> createVaultBundle({
     required String organizationId,
     required String memberId,
@@ -328,11 +368,14 @@ class VaultCryptoService {
     final xwing = XWing(sodium);
     final messagePrivate = xwing.generateSeed();
     final messagePublic = xwing.publicKeyFromSeed(messagePrivate);
-    final signingKeys = sodium.crypto.sign.keyPair();
+    final signer = VaultSigner.generate(
+      suites: SignatureSuiteService(sodium),
+      keyVersion: 1,
+    );
     Uint8List? signingPrivate;
     Uint8List? metadataPlaintext;
     try {
-      signingPrivate = signingKeys.secretKey.extractBytes();
+      signingPrivate = signer.privateKeyCopy();
       final memberPublic = memberPublicKeyFromPrivate(sodium, memberPrivateKey);
       final scope = EnvelopeScope(
         organizationId: EnvelopeId.parse(organizationId),
@@ -415,7 +458,6 @@ class VaultCryptoService {
         RecipientKeyKind.vaultAgentMessage.id,
         messagePublic,
       );
-      final signingFingerprint = _fingerprint(signingKeys.publicKey, 3);
       final request = CreateVaultV2Request(
         vaultId: vaultId,
         memberVaultMetadata: VaultOpaqueEnvelopeModel(
@@ -454,11 +496,11 @@ class VaultCryptoService {
           fingerprint: _b64(messageFingerprint),
         ),
         vaultManifestSigningPublicKey: VaultPublicKeyContractModel(
-          schemeId: 'palladin-ed25519-v1',
+          schemeId: signer.signatureSuiteId,
           keyKind: VaultPublicKeyKind.manifestSigning,
-          keyVersion: 1,
-          encodedPublicKey: _b64(signingKeys.publicKey),
-          fingerprint: _b64(signingFingerprint),
+          keyVersion: signer.keyVersion,
+          encodedPublicKey: signer.publication.publicKey,
+          fingerprint: signer.fingerprint,
         ),
       );
       return CreatedVaultBundle(
@@ -474,7 +516,7 @@ class VaultCryptoService {
       messagePrivate.fillRange(0, messagePrivate.length, 0);
       signingPrivate?.fillRange(0, signingPrivate.length, 0);
       metadataPlaintext?.fillRange(0, metadataPlaintext.length, 0);
-      signingKeys.dispose();
+      signer.dispose();
     }
   }
 
@@ -609,19 +651,6 @@ X25519WrapperDescriptorModel _wrapperJson(WrapperContext value) =>
           ? null
           : _b64(value.parentDescriptorHash!),
     );
-
-Uint8List _fingerprint(List<int> publicKey, int kind) {
-  final data = ByteData(4)
-    ..setUint16(0, 2, Endian.big)
-    ..setUint16(2, kind, Endian.big);
-  return Uint8List.fromList(
-    sha256.convert([
-      ...ascii.encode('PLDNV2FP'),
-      ...data.buffer.asUint8List(),
-      ...publicKey,
-    ]).bytes,
-  );
-}
 
 Uint8List _memberFingerprint(List<int> publicKey) => recipientFingerprint(
   WrapperSuite.memberKeySuite,

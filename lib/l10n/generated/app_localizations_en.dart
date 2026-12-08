@@ -2733,6 +2733,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get approvalErrorUnknown => 'Something went wrong. Please try again.';
 
   @override
+  String get approvalErrorVaultSigningKeyMigrationTooLarge =>
+      'This vault has too many agents and grants to upgrade its signing key in one step.';
+
+  @override
   String get grantAccessTitleAgent => 'Add agent';
 
   @override

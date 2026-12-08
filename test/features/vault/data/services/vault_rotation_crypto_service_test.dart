@@ -11,11 +11,12 @@ import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_rotation_models.dart';
 import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:sodium/sodium_sumo.dart' show SecureKey;
 
 void main() {
   test('opens the canonical Agent-message private-key contract', () async {
@@ -233,9 +234,6 @@ void main() {
     final service = VaultRotationCryptoService(
       sodiumLoader: () async => sodium,
       envelopes: VaultProtocolEnvelopeService(sodiumLoader: () async => sodium),
-      signatures: VaultProtocolSignatureService(
-        sodiumLoader: () async => sodium,
-      ),
     );
     final xwing = XWing(sodium);
     final privateKey = xwing.generateSeed();
@@ -327,8 +325,10 @@ void main() {
     final vaultKey = Uint8List.fromList(
       List<int>.generate(32, (index) => index + 1),
     );
-    final signingPair = sodium.crypto.sign.keyPair();
-    final signingPrivateKey = signingPair.secretKey.extractBytes();
+    final signer = VaultSigner.generate(
+      suites: SignatureSuiteService(sodium),
+      keyVersion: 4,
+    );
     final service = VaultRotationCryptoService(
       sodiumLoader: () async => sodium,
     );
@@ -348,8 +348,7 @@ void main() {
       vaultId: vaultId,
       vaultKeyVersion: 3,
       vaultKey: vaultKey,
-      vaultSigningKeyVersion: 4,
-      vaultSigningPrivateKey: signingPrivateKey,
+      signer: signer,
     );
     final wrapped = Map<String, Object?>.from(
       contract['wrappedVaultKey']! as Map,
@@ -362,18 +361,12 @@ void main() {
     expect(descriptor['wrappedKeyVersion'], 3);
     expect(descriptor['memberKeyGeneration'], isNull);
     expect(contract['vaultSigningKeyVersion'], 4);
-    expect(contract['producerSignature'], isA<String>());
-    final unsigned = Map<String, Object?>.from(contract)
-      ..remove('producerSignature');
-    expect(
-      await VaultProtocolSignatureService(sodiumLoader: () async => sodium)
-          .verify(
-            domainPrefix: 'PLDNV2SIG:AGENT-WRAPPED-VAULT-KEY:',
-            unsignedObject: unsigned,
-            signature: contract['producerSignature']! as String,
-            publicKey: Uint8List.fromList(signingPair.publicKey),
-          ),
-      isTrue,
+    expect(contract['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
+    verifyVaultProducerSignature(
+      suites: SignatureSuiteService(sodium),
+      pinned: signer.publication,
+      context: VaultSignatureContexts.agentWrappedVaultKey,
+      object: contract,
     );
     final opened = await RecipientKeyWrapper(sodiumLoader: () async => sodium)
         .open(
@@ -402,8 +395,7 @@ void main() {
     privateKey.fillRange(0, privateKey.length, 0);
     fingerprint.fillRange(0, fingerprint.length, 0);
     vaultKey.fillRange(0, vaultKey.length, 0);
-    signingPrivateKey.fillRange(0, signingPrivateKey.length, 0);
-    signingPair.dispose();
+    signer.dispose();
   });
 
   group('recipient suite from the authenticated key directory', () {
@@ -466,27 +458,28 @@ void main() {
         final pair = sodium.crypto.box.keyPair();
         addTearDown(pair.dispose);
         await expectLater(
-          VaultRotationCryptoService(sodiumLoader: () async => sodium)
-              .sealMemberVaultKey(
-                recipient: RotationMemberRecipient(
-                  memberId: memberId,
-                  recipientKeyVersion: 1,
-                  recipientKeyFingerprint: VaultProtocolBytes.base64UrlEncode(
-                    recipientFingerprint(
-                      WrapperSuite.x25519SealedBoxV1,
-                      RecipientKeyKind.memberEncryption.id,
-                      pair.publicKey,
-                    ),
-                  ),
-                  publicKey: VaultProtocolBytes.base64UrlEncode(pair.publicKey),
-                  keySuite: WrapperSuite.x25519SealedBoxV1,
+          VaultRotationCryptoService(
+            sodiumLoader: () async => sodium,
+          ).sealMemberVaultKey(
+            recipient: RotationMemberRecipient(
+              memberId: memberId,
+              recipientKeyVersion: 1,
+              recipientKeyFingerprint: VaultProtocolBytes.base64UrlEncode(
+                recipientFingerprint(
+                  WrapperSuite.x25519SealedBoxV1,
+                  RecipientKeyKind.memberEncryption.id,
+                  pair.publicKey,
                 ),
-                organizationId: organizationId,
-                vaultId: vaultId,
-                vkVersion: 2,
-                memberKeyGeneration: 1,
-                vaultKey: Uint8List(32),
               ),
+              publicKey: VaultProtocolBytes.base64UrlEncode(pair.publicKey),
+              keySuite: WrapperSuite.x25519SealedBoxV1,
+            ),
+            organizationId: organizationId,
+            vaultId: vaultId,
+            vkVersion: 2,
+            memberKeyGeneration: 1,
+            vaultKey: Uint8List(32),
+          ),
           throwsA(isA<KeyMigrationPendingException>()),
         );
       },
@@ -499,33 +492,34 @@ void main() {
         final xwing = XWing(sodium);
         final publicKey = xwing.publicKeyFromSeed(xwing.generateSeed());
         await expectLater(
-          VaultRotationCryptoService(sodiumLoader: () async => sodium)
-              .sealMemberVaultKey(
-                recipient: RotationMemberRecipient(
-                  memberId: memberId,
-                  recipientKeyVersion: 1,
-                  // A fingerprint that omits the suite id from its preimage.
-                  recipientKeyFingerprint: VaultProtocolBytes.base64UrlEncode(
-                    Uint8List.fromList(
-                      sha256.convert([
-                        ...ascii.encode('PLDNV2FP'),
-                        0,
-                        2,
-                        0,
-                        5,
-                        ...publicKey,
-                      ]).bytes,
-                    ),
-                  ),
-                  publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
-                  keySuite: WrapperSuite.xwingV1,
+          VaultRotationCryptoService(
+            sodiumLoader: () async => sodium,
+          ).sealMemberVaultKey(
+            recipient: RotationMemberRecipient(
+              memberId: memberId,
+              recipientKeyVersion: 1,
+              // A fingerprint that omits the suite id from its preimage.
+              recipientKeyFingerprint: VaultProtocolBytes.base64UrlEncode(
+                Uint8List.fromList(
+                  sha256.convert([
+                    ...ascii.encode('PLDNV2FP'),
+                    0,
+                    2,
+                    0,
+                    5,
+                    ...publicKey,
+                  ]).bytes,
                 ),
-                organizationId: organizationId,
-                vaultId: vaultId,
-                vkVersion: 2,
-                memberKeyGeneration: 1,
-                vaultKey: Uint8List(32),
               ),
+              publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
+              keySuite: WrapperSuite.xwingV1,
+            ),
+            organizationId: organizationId,
+            vaultId: vaultId,
+            vkVersion: 2,
+            memberKeyGeneration: 1,
+            vaultKey: Uint8List(32),
+          ),
           throwsFormatException,
         );
       },
@@ -544,13 +538,22 @@ void main() {
       );
       final vdk = sodium.randombytes.buf(32);
       final messageSeed = xwing.generateSeed();
-      final signingSeed = sodium.randombytes.buf(32);
+      final suites = SignatureSuiteService(sodium);
+      final signer = VaultSigner.generate(suites: suites, keyVersion: 1);
+      addTearDown(signer.dispose);
       const agentId = '55555555-5555-4555-8555-555555555555';
+      final agentSigningKey = SigningKeyPublication(
+        signatureSuiteId: SignatureSuiteIds.ed25519,
+        keyKind: SigningKeyKinds.agentSigning,
+        keyVersion: 1,
+        publicKey: VaultProtocolBytes.base64UrlEncode(agentSigning.publicKey),
+      );
       final agent = RotationAgentRecipient(
         agentId: agentId,
         publicKey: base64.encode(agentPublicKey),
         keySuite: WrapperSuite.xwingV1,
         ed25519PublicKey: base64.encode(agentSigning.publicKey),
+        agentSigningKey: agentSigningKey,
         recipientKeyVersion: 3,
       );
       const epoch = VaultKeyEpochModel(
@@ -566,7 +569,7 @@ void main() {
         epoch: epoch,
         vdk: vdk,
         messagePrivateKey: messageSeed,
-        signingSeed: signingSeed,
+        signer: signer,
       );
       final manifest = Map<String, Object?>.from(material['manifest'] as Map);
       expect(manifest['wrapperSuiteId'], 'palladin-xwing-v1');
@@ -577,19 +580,26 @@ void main() {
           xwing.publicKeyFromSeed(messageSeed),
         ),
       );
-      final signing = sodium.crypto.sign.seedKeyPair(
-        SecureKey.fromList(sodium, signingSeed),
-      );
-      addTearDown(signing.dispose);
-      expect(
-        await VaultProtocolSignatureService(sodiumLoader: () async => sodium)
-            .verify(
-              domainPrefix: 'PLDNV2SIG:VAULT-MANIFEST:',
-              unsignedObject: Map.of(manifest)..remove('signature'),
-              signature: manifest['signature']! as String,
-              publicKey: signing.publicKey,
-            ),
-        isTrue,
+      expect(manifest['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
+      expect(manifest.containsKey('agentEd25519Fingerprint'), isFalse);
+      expect(manifest['agentSigningKeyVersion'], 1);
+      suites.verify(
+        pinned: PinnedSigningKey(
+          signatureSuiteId: signer.signatureSuiteId,
+          keyKind: SigningKeyKinds.vaultSigning,
+          keyVersion: 1,
+          fingerprint: signer.fingerprint,
+        ),
+        publication: signer.publication,
+        envelope: SignatureEnvelope(
+          signatureSuiteId: signer.signatureSuiteId,
+          signature: manifest['signature']! as String,
+        ),
+        context: VaultSignatureContexts.manifest,
+        message: vaultSignatureInput(
+          VaultSignatureContexts.manifest,
+          Map.of(manifest)..remove('signature'),
+        ),
       );
       final wrapped = Map<String, dynamic>.from(
         (material['envelope'] as Map)['wrappedVdk'] as Map,
@@ -638,7 +648,7 @@ void main() {
           epoch: epoch,
           vdk: vdk,
           messagePrivateKey: messageSeed,
-          signingSeed: signingSeed,
+          signer: signer,
         ),
         throwsA(isA<KeyMigrationPendingException>()),
       );
@@ -653,14 +663,14 @@ void main() {
     final service = VaultRotationCryptoService(
       sodiumLoader: () async => sodium,
       envelopes: envelopeService,
-      signatures: VaultProtocolSignatureService(
-        sodiumLoader: () async => sodium,
-      ),
     );
-    final root = jsonDecode(
-      File('test/fixtures/vault_protocol_2/vectors/envelopes.json')
-          .readAsStringSync(),
-    ) as Map<String, dynamic>;
+    final root =
+        jsonDecode(
+              File(
+                'test/fixtures/vault_protocol_2/vectors/envelopes.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, dynamic>;
     final vector = (root['aeadVectors'] as List)
         .cast<Map<String, dynamic>>()
         .singleWhere((item) => item['id'] == 'vault-entry-key');

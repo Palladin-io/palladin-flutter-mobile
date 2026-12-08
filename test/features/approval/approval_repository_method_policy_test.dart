@@ -8,7 +8,9 @@ import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provi
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sodium/sodium_sumo.dart';
 
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
 import 'package:mobile_palladin/features/approval/data/repositories/approval_repository_impl.dart';
@@ -20,7 +22,10 @@ import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_dat
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/datasources/vault_signing_key_remote_datasource.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 
 class _Approval extends Mock implements ApprovalRemoteDatasource {}
@@ -37,6 +42,25 @@ class _CanonicalEntries extends Mock implements CanonicalEntryDetailService {}
 
 class _Discovery extends Mock implements AgentDiscoveryRemote {}
 
+class _Migration extends Mock implements VaultSigningKeyMigrationService {}
+
+/// Returns the loaded Vault unchanged: its signing key is already hybrid.
+_Migration _hybridVaults() {
+  final migration = _Migration();
+  when(
+    () => migration.requireHybridSigningKey(
+      organizationId: any(named: 'organizationId'),
+      vaultId: any(named: 'vaultId'),
+      memberPrivateKey: any(named: 'memberPrivateKey'),
+      vault: any(named: 'vault'),
+    ),
+  ).thenAnswer(
+    (invocation) async =>
+        invocation.namedArguments[#vault] as Map<String, dynamic>,
+  );
+  return migration;
+}
+
 class _Entry extends Fake implements EntryEntity {}
 
 void main() {
@@ -44,11 +68,16 @@ void main() {
   const entryId = '33333333-3333-4333-8333-333333333333';
   const agentId = '55555555-5555-4555-8555-555555555555';
 
-  setUpAll(() {
+  late SignatureSuiteService suites;
+
+  setUpAll(() async {
+    suites = SignatureSuiteService(await SodiumSumoInit.init());
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(WrapperSuite.xwingV1);
     registerFallbackValue(<String, Object?>{});
     registerFallbackValue(_Entry());
+    registerFallbackValue(<String, dynamic>{});
+    registerFallbackValue(VaultSigner.generate(suites: suites, keyVersion: 1));
   });
 
   for (final fixture
@@ -176,6 +205,7 @@ void main() {
           vaultKeys: vaultKeys,
           canonicalEntries: canonical,
           discovery: discovery,
+          signingKeyMigration: _hybridVaults(),
         );
         final create = repository.createGranularGrant(
           vaultId: vaultId,
@@ -440,6 +470,7 @@ void main() {
           vaultKeys: vaultKeys,
           canonicalEntries: canonical,
           discovery: discovery,
+          signingKeyMigration: _hybridVaults(),
         );
         final create = repository.createGranularGrant(
           vaultId: vaultId,
@@ -515,9 +546,8 @@ void main() {
       final openedVaultKey = Uint8List.fromList(
         List<int>.generate(32, (i) => i + 1),
       );
-      final openedSigningKey = Uint8List.fromList(
-        List<int>.generate(32, (i) => 32 - i),
-      );
+      final signer = VaultSigner.generate(suites: suites, keyVersion: 9);
+      final migration = _hybridVaults();
       const wrappedVaultKey = <String, Object?>{
         'wrappedVaultKey': <String, Object?>{
           'encodedSealedKeyPackage': 'synthetic',
@@ -555,12 +585,11 @@ void main() {
         ),
       ).thenAnswer((_) async => openedVaultKey);
       when(
-        () => vaultKeys.openCanonicalManifestSigningPrivateKey(
-          any(),
-          any(),
-          expectedKeyVersion: any(named: 'expectedKeyVersion'),
+        () => vaultKeys.openVaultSigner(
+          vault: any(named: 'vault'),
+          vaultKey: any(named: 'vaultKey'),
         ),
-      ).thenAnswer((_) async => openedSigningKey);
+      ).thenAnswer((_) async => signer);
       when(
         () => crypto.sealAgentVaultKey(
           vaultKey: any(named: 'vaultKey'),
@@ -573,8 +602,7 @@ void main() {
           agentPublicKey: any(named: 'agentPublicKey'),
           agentKeySuite: any(named: 'agentKeySuite'),
           recipientKeyVersion: any(named: 'recipientKeyVersion'),
-          vaultSigningKeyVersion: any(named: 'vaultSigningKeyVersion'),
-          vaultSigningPrivateKey: any(named: 'vaultSigningPrivateKey'),
+          signer: any(named: 'signer'),
         ),
       ).thenAnswer((_) async => wrappedVaultKey);
       when(
@@ -597,6 +625,7 @@ void main() {
         vaultKeys: vaultKeys,
         canonicalEntries: canonical,
         discovery: discovery,
+        signingKeyMigration: migration,
       );
 
       await repository.createFullGrant(
@@ -623,8 +652,15 @@ void main() {
           agentPublicKey: any(named: 'agentPublicKey'),
           agentKeySuite: any(named: 'agentKeySuite'),
           recipientKeyVersion: 3,
-          vaultSigningKeyVersion: 9,
-          vaultSigningPrivateKey: openedSigningKey,
+          signer: signer,
+        ),
+      ).called(1);
+      verify(
+        () => migration.requireHybridSigningKey(
+          organizationId: '11111111-1111-4111-8111-111111111111',
+          vaultId: vaultId,
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          vault: any(named: 'vault'),
         ),
       ).called(1);
       verify(
@@ -651,7 +687,76 @@ void main() {
         ),
       );
       expect(openedVaultKey, everyElement(0));
-      expect(openedSigningKey, everyElement(0));
+      expect(signer.privateKeyCopy(), everyElement(0));
+    },
+  );
+
+  test(
+    'a Vault too large to migrate its signing key is reported, not signed',
+    () async {
+      final approval = _Approval();
+      final vaults = _Vaults();
+      final crypto = _Crypto();
+      final migration = _Migration();
+      when(() => vaults.getEncryptedVault(vaultId)).thenAnswer(
+        (_) async => <String, dynamic>{
+          'organizationId': '11111111-1111-4111-8111-111111111111',
+        },
+      );
+      when(
+        () => migration.requireHybridSigningKey(
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          vault: any(named: 'vault'),
+        ),
+      ).thenThrow(
+        const VaultSigningKeyMigrationException(
+          VaultSigningKeyMigrationErrorKind.tooLarge,
+        ),
+      );
+      final repository = ApprovalRepositoryImpl(
+        approvalDatasource: approval,
+        entryDatasource: _Entries(),
+        vaultDatasource: vaults,
+        cryptoService: crypto,
+        vaultKeys: _VaultKeys(),
+        canonicalEntries: _CanonicalEntries(),
+        discovery: _Discovery(),
+        signingKeyMigration: migration,
+      );
+
+      await expectLater(
+        repository.createFullGrant(
+          vaultId: vaultId,
+          agentId: agentId,
+          agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+          agentKeySuiteId: 'palladin-xwing-v1',
+          recipientKeyVersion: 3,
+          agentAccessEpoch: 2,
+          privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+          limit: const GrantUseLimit(5),
+          methods: const [GrantMethod.get],
+        ),
+        throwsA(
+          isA<ApprovalException>().having(
+            (error) => error.kind,
+            'kind',
+            ApprovalErrorKind.vaultSigningKeyMigrationTooLarge,
+          ),
+        ),
+      );
+      verifyNever(
+        () => approval.createFullGrant(
+          vaultId: any(named: 'vaultId'),
+          grantId: any(named: 'grantId'),
+          agentId: any(named: 'agentId'),
+          agentWrappedVaultKey: any(named: 'agentWrappedVaultKey'),
+          expiresAt: any(named: 'expiresAt'),
+          queryLimit: any(named: 'queryLimit'),
+          methods: any(named: 'methods'),
+        ),
+      );
     },
   );
 }

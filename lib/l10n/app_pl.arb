@@ -821,6 +821,7 @@
   "approvalErrorKeyMigrationPending": "Ten agent musi najpierw zaktualizować swój klucz szyfrujący, zanim otrzyma dostęp.",
   "approvalErrorAgentSignature": "Nie udało się zweryfikować podpisu agenta pod tą prośbą. Nie można jej zatwierdzić.",
   "approvalErrorUnknown": "Coś poszło nie tak. Spróbuj ponownie.",
+  "approvalErrorVaultSigningKeyMigrationTooLarge": "Sejf ma zbyt wielu agentów i dostępów, by zaktualizować jego klucz podpisu w jednym kroku.",
   "grantAccessTitleAgent": "Dodaj agenta",
   "grantAccessTitleVault": "Przyznaj dostęp",
   "grantAccessPickAgent": "Agent",

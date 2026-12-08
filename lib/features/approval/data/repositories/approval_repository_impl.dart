@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
-import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../vault/data/datasources/entry_remote_datasource.dart';
 import '../../../vault/data/datasources/vault_remote_datasource.dart';
@@ -14,6 +13,9 @@ import '../../../vault/data/services/canonical_entry_detail_service.dart';
 import '../../../vault/data/services/agent_visibility_projector.dart';
 import '../../../vault/data/services/entry_v2_crypto_service.dart';
 import '../../../vault/data/services/vault_rotation_crypto_service.dart';
+import '../../../vault/data/datasources/vault_signing_key_remote_datasource.dart';
+import '../../../vault/data/services/vault_signing_key_migration_service.dart';
+import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../services/script_execution_package_service.dart';
 import '../services/pending_grant_reason_binding.dart';
@@ -46,6 +48,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     required this._vaultKeys,
     required this._canonicalEntries,
     required this._discovery,
+    required this._signingKeyMigration,
     ScriptExecutionPackageService? scriptPackages,
   }) : _approval = approvalDatasource,
        _entries = entryDatasource,
@@ -60,6 +63,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
   final VaultRotationCryptoService _vaultKeys;
   final CanonicalEntryDetailService _canonicalEntries;
   final AgentDiscoveryRemote _discovery;
+  final VaultSigningKeyMigrationService _signingKeyMigration;
   final ScriptExecutionPackageService _scriptPackages;
 
   @override
@@ -286,21 +290,18 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     }
 
     Uint8List? vaultKey;
-    Uint8List? vaultSigningPrivateKey;
+    VaultSigner? signer;
     try {
-      final vault = await _vaults.getEncryptedVault(vaultId);
-      final organizationId = vault['organizationId'];
+      final vault = await _requireHybridSigningKey(vaultId, privateKey);
+      final organizationId = vault['organizationId'] as String;
       final memberKeyGeneration = vault['memberKeyGeneration'];
       final epochValue = vault['currentKeyEpoch'];
-      if (organizationId is! String ||
-          memberKeyGeneration is! int ||
-          epochValue is! Map) {
+      if (memberKeyGeneration is! int || epochValue is! Map) {
         throw const FormatException('Malformed encrypted Vault key context');
       }
       final epoch = Map<String, dynamic>.from(epochValue);
       final vaultKeyVersion = epoch['vaultKeyVersion'];
-      final vaultSigningKeyVersion = epoch['manifestSigningKeyVersion'];
-      if (vaultKeyVersion is! int || vaultSigningKeyVersion is! int) {
+      if (vaultKeyVersion is! int) {
         throw const FormatException('Malformed encrypted Vault key epoch');
       }
       final memberEnvelope = Map<String, dynamic>.from(
@@ -314,22 +315,10 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         expectedVaultKeyVersion: vaultKeyVersion,
         expectedMemberKeyGeneration: memberKeyGeneration,
       );
-      final signingEnvelope = (vault['vaultPrivateKeys'] as List)
-          .whereType<Map>()
-          .map((value) => Map<String, dynamic>.from(value))
-          .singleWhere(
-            (value) =>
-                EnvelopePurpose.parseWire(
-                  (value['descriptor'] as Map)['purpose'],
-                ) ==
-                EnvelopePurpose.manifestPrivateByVk,
-          );
-      vaultSigningPrivateKey = await _vaultKeys
-          .openCanonicalManifestSigningPrivateKey(
-            signingEnvelope,
-            vaultKey,
-            expectedKeyVersion: vaultSigningKeyVersion,
-          );
+      signer = await _vaultKeys.openVaultSigner(
+        vault: vault,
+        vaultKey: vaultKey,
+      );
       final agentWrappedVaultKey = await _crypto.sealAgentVaultKey(
         vaultKey: vaultKey,
         organizationId: organizationId,
@@ -341,8 +330,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         agentPublicKey: Uint8List.fromList(base64.decode(agentPublicKey)),
         agentKeySuite: agentKeySuite,
         recipientKeyVersion: recipientKeyVersion,
-        vaultSigningKeyVersion: vaultSigningKeyVersion,
-        vaultSigningPrivateKey: vaultSigningPrivateKey,
+        signer: signer,
       );
       await _approval.createFullGrant(
         vaultId: vaultId,
@@ -357,12 +345,14 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       throw ApprovalException(_classifyError(e));
     } on ApprovalException {
       rethrow;
+    } on VaultSigningKeyMigrationException catch (e) {
+      throw ApprovalException(_migrationError(e));
     } catch (e, s) {
       AppLogger.e('Approval', 'FULL re-grant failed', error: e, stackTrace: s);
       throw const ApprovalException(ApprovalErrorKind.cryptoFailure);
     } finally {
       vaultKey?.fillRange(0, vaultKey.length, 0);
-      vaultSigningPrivateKey?.fillRange(0, vaultSigningPrivateKey.length, 0);
+      signer?.dispose();
     }
   }
 
@@ -524,24 +514,21 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     final wire = limit.toWire();
     CanonicalEntrySnapshot? script;
     Uint8List? vaultKey;
-    Uint8List? vaultSigningPrivateKey;
+    VaultSigner? signer;
     Uint8List? agentRecipientKey;
     final references = <CanonicalGrantFieldProjection>[];
     final encodedReferences = <ScriptExecutionPackageEntryInput>[];
     try {
-      final vault = await _vaults.getEncryptedVault(vaultId);
-      final organizationId = vault['organizationId'];
+      final vault = await _requireHybridSigningKey(vaultId, privateKey);
+      final organizationId = vault['organizationId'] as String;
       final memberKeyGeneration = vault['memberKeyGeneration'];
       final epochValue = vault['currentKeyEpoch'];
-      if (organizationId is! String ||
-          memberKeyGeneration is! int ||
-          epochValue is! Map) {
+      if (memberKeyGeneration is! int || epochValue is! Map) {
         throw const FormatException('Malformed encrypted Vault key context');
       }
       final epoch = Map<String, dynamic>.from(epochValue);
       final vaultKeyVersion = epoch['vaultKeyVersion'];
-      final vaultSigningKeyVersion = epoch['manifestSigningKeyVersion'];
-      if (vaultKeyVersion is! int || vaultSigningKeyVersion is! int) {
+      if (vaultKeyVersion is! int) {
         throw const FormatException('Malformed encrypted Vault key epoch');
       }
       vaultKey = await _vaultKeys.openMemberVaultKey(
@@ -552,22 +539,10 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         expectedVaultKeyVersion: vaultKeyVersion,
         expectedMemberKeyGeneration: memberKeyGeneration,
       );
-      final signingEnvelope = (vault['vaultPrivateKeys'] as List)
-          .whereType<Map>()
-          .map((value) => Map<String, dynamic>.from(value))
-          .singleWhere(
-            (value) =>
-                EnvelopePurpose.parseWire(
-                  (value['descriptor'] as Map)['purpose'],
-                ) ==
-                EnvelopePurpose.manifestPrivateByVk,
-          );
-      vaultSigningPrivateKey = await _vaultKeys
-          .openCanonicalManifestSigningPrivateKey(
-            signingEnvelope,
-            vaultKey,
-            expectedKeyVersion: vaultSigningKeyVersion,
-          );
+      signer = await _vaultKeys.openVaultSigner(
+        vault: vault,
+        vaultKey: vaultKey,
+      );
       script = await _canonicalEntries.reveal(
         expected: EntryEntity(
           id: scriptEntryId,
@@ -629,8 +604,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         agentPublicKey: agentRecipientKey,
         agentKeySuite: agentKeySuite,
         recipientAgentKeyVersion: recipientKeyVersion,
-        vaultSigningKeyVersion: vaultSigningKeyVersion,
-        vaultSigningPrivateKey: vaultSigningPrivateKey,
+        signer: signer,
         scriptEntry: script.entry,
         scriptPayload: script.payload,
         referencedEntries: encodedReferences,
@@ -649,6 +623,8 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       throw ApprovalException(_classifyError(error));
     } on ApprovalException {
       rethrow;
+    } on VaultSigningKeyMigrationException catch (error) {
+      throw ApprovalException(_migrationError(error));
     } catch (error) {
       AppLogger.w(
         'Approval',
@@ -657,7 +633,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       throw const ApprovalException(ApprovalErrorKind.cryptoFailure);
     } finally {
       vaultKey?.fillRange(0, vaultKey.length, 0);
-      vaultSigningPrivateKey?.fillRange(0, vaultSigningPrivateKey.length, 0);
+      signer?.dispose();
       agentRecipientKey?.fillRange(0, agentRecipientKey.length, 0);
       script?.clear();
       for (final projection in references) {
@@ -665,6 +641,33 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       }
     }
   }
+
+  /// Loads the Vault for a Vault-key signing operation, migrating its signing
+  /// key to the hybrid suite first when it is still Ed25519.
+  Future<Map<String, dynamic>> _requireHybridSigningKey(
+    String vaultId,
+    Uint8List memberPrivateKey,
+  ) async {
+    final vault = await _vaults.getEncryptedVault(vaultId);
+    final organizationId = vault['organizationId'];
+    if (organizationId is! String) {
+      throw const FormatException('Malformed encrypted Vault key context');
+    }
+    return _signingKeyMigration.requireHybridSigningKey(
+      organizationId: organizationId,
+      vaultId: vaultId,
+      memberPrivateKey: memberPrivateKey,
+      vault: vault,
+    );
+  }
+
+  static ApprovalErrorKind _migrationError(
+    VaultSigningKeyMigrationException error,
+  ) => switch (error.kind) {
+    VaultSigningKeyMigrationErrorKind.changed => ApprovalErrorKind.conflict,
+    VaultSigningKeyMigrationErrorKind.tooLarge =>
+      ApprovalErrorKind.vaultSigningKeyMigrationTooLarge,
+  };
 
   /// Resolves the suite an Agent's encryption key is published under. A key
   /// still on a read-only suite cannot receive new access until the Agent

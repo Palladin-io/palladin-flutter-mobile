@@ -2723,6 +2723,10 @@
   "@approvalErrorUnknown": {
     "description": "Error — unexpected failure on approval"
   },
+  "approvalErrorVaultSigningKeyMigrationTooLarge": "This vault has too many agents and grants to upgrade its signing key in one step.",
+  "@approvalErrorVaultSigningKeyMigrationTooLarge": {
+    "description": "Error — the vault signing key must move to the post-quantum suite before signing, but the vault exceeds the per-request migration limit"
+  },
   "grantAccessTitleAgent": "Add agent",
   "grantAccessTitleVault": "Grant access",
   "grantAccessPickAgent": "Agent",

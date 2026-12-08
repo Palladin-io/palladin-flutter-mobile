@@ -4,12 +4,18 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_rotation_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_rotation_models.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_service.dart';
+import 'package:sodium/sodium_sumo.dart';
+
+import '../../../../support/native_sodium.dart';
 
 class _Remote extends Mock implements VaultRotationRemoteDatasource {}
 
@@ -21,12 +27,43 @@ void main() {
   late VaultRotationService service;
   late VaultRotationModel rotation;
   late VaultRotationClaimModel claim;
+  late SodiumSumo sodium;
+  late SignatureSuiteService suites;
+  late VaultRotationCryptoService realCrypto;
+  // The current Vault signing key: the Ed25519 seed the claim's current
+  // private-key projection opens to.
+  final currentSeed = Uint8List.fromList(List.filled(32, 5));
+  late Map<String, Object> currentAnchor;
 
-  setUpAll(() {
+  setUpAll(() async {
+    sodium = await loadTestSodium();
+    suites = SignatureSuiteService(sodium);
+    realCrypto = VaultRotationCryptoService(sodiumLoader: () async => sodium);
+    final publicKey = suites.derivePublicKey(
+      SignatureSuiteIds.ed25519,
+      currentSeed,
+    );
+    final publication = SigningKeyPublication(
+      signatureSuiteId: SignatureSuiteIds.ed25519,
+      keyKind: SigningKeyKinds.vaultSigning,
+      keyVersion: 1,
+      publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
+    );
+    currentAnchor = {
+      'protocolVersion': 2,
+      'schemeId': SignatureSuiteIds.ed25519,
+      'keyKind': 'manifestSigning',
+      'keyVersion': 1,
+      'encodedPublicKey': publication.publicKey,
+      'fingerprint': VaultProtocolBytes.base64UrlEncode(
+        suites.fingerprint(publication),
+      ),
+    };
     registerFallbackValue(CancelToken());
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(VaultAadProfile.vaultDiscoveryKey);
     registerFallbackValue(WrapperSuite.xwingV1);
+    registerFallbackValue(VaultSigner.generate(suites: suites, keyVersion: 1));
   });
 
   setUp(() {
@@ -36,8 +73,29 @@ void main() {
     rotation = _rotation();
     claim = _claim(rotation);
     when(() => remote.listPending(any())).thenAnswer((_) async => [rotation]);
-    when(() => remote.claim(rotation.vaultId, rotation.id, any()))
-        .thenAnswer((_) async => claim);
+    when(
+      () => remote.claim(rotation.vaultId, rotation.id, any()),
+    ).thenAnswer((_) async => claim);
+    when(
+      () => remote.currentManifestSigningPublicKey(
+        rotation.vaultId,
+        rotation.id,
+        any(),
+        any(),
+      ),
+    ).thenAnswer((_) async => Map<String, dynamic>.of(currentAnchor));
+    when(() => crypto.signatureSuites()).thenAnswer((_) async => suites);
+    when(
+      () => crypto.openRotationTargetSigner(
+        any(),
+        keyVersion: any(named: 'keyVersion'),
+      ),
+    ).thenAnswer(
+      (invocation) => realCrypto.openRotationTargetSigner(
+        invocation.positionalArguments.first as Uint8List,
+        keyVersion: invocation.namedArguments[#keyVersion] as int,
+      ),
+    );
     when(
       () => crypto.openMemberVaultKey(
         any(),
@@ -53,18 +111,22 @@ void main() {
         vaultKey: Uint8List(32),
         vdk: Uint8List.fromList(List.filled(32, 7)),
         agentMessagePrivateKey: Uint8List.fromList(List.filled(32, 8)),
-        manifestSigningSeed: Uint8List.fromList(List.filled(32, 9)),
+        manifestSigningPrivateKey: suites
+            .generateKeyPair(SignatureSuiteIds.ed25519MlDsa65)
+            .privateKey,
       ),
     );
-    when(() => crypto.openDiscoveryKey(any(), any()))
-        .thenAnswer((_) async => Uint8List.fromList(List.filled(32, 3)));
-    when(() => crypto.openPrivateKey(any(), any()))
-        .thenAnswer((invocation) async {
-          final envelope = invocation.positionalArguments.first as Map;
-          return Uint8List.fromList(
-            List.filled(32, envelope['privateKeyKind'] == 1 ? 4 : 5),
-          );
-        });
+    when(
+      () => crypto.openDiscoveryKey(any(), any()),
+    ).thenAnswer((_) async => Uint8List.fromList(List.filled(32, 3)));
+    when(() => crypto.openPrivateKey(any(), any())).thenAnswer((
+      invocation,
+    ) async {
+      final envelope = invocation.positionalArguments.first as Map;
+      return Uint8List.fromList(
+        List.filled(32, envelope['privateKeyKind'] == 1 ? 4 : 5),
+      );
+    });
     when(
       () => crypto.encryptKeyMaterial(
         source: any(named: 'source'),
@@ -92,10 +154,12 @@ void main() {
       () =>
           remote.fullGrants(rotation.vaultId, rotation.id, any(), any(), any()),
     ).thenAnswer((_) async => const RotationPage(items: []));
-    when(() => remote.agents(rotation.vaultId, any(), any()))
-        .thenAnswer((_) async => const RotationPage(items: []));
-    when(() => remote.commit(rotation.vaultId, rotation.id, any(), any()))
-        .thenAnswer((_) async => const RotationCommitResult(committed: true));
+    when(
+      () => remote.agents(rotation.vaultId, any(), any()),
+    ).thenAnswer((_) async => const RotationPage(items: []));
+    when(
+      () => remote.commit(rotation.vaultId, rotation.id, any(), any()),
+    ).thenAnswer((_) async => const RotationCommitResult(committed: true));
   });
 
   test('claims, seeds, processes bounded pages and commits', () async {
@@ -141,8 +205,9 @@ void main() {
       final pending = _memberVaultKeyEnvelope();
       claim = _claim(rotation, pendingMemberVaultKey: pending);
       when(() => remote.listPending(any())).thenAnswer((_) async => [rotation]);
-      when(() => remote.claim(rotation.vaultId, rotation.id, any()))
-          .thenAnswer((_) async => claim);
+      when(
+        () => remote.claim(rotation.vaultId, rotation.id, any()),
+      ).thenAnswer((_) async => claim);
 
       await service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
@@ -169,8 +234,9 @@ void main() {
         organizationId: '99999999-9999-4999-8999-999999999999',
       );
       claim = _claim(rotation, currentMemberVaultKey: wrongEnvelope);
-      when(() => remote.claim(rotation.vaultId, rotation.id, any()))
-          .thenAnswer((_) async => claim);
+      when(
+        () => remote.claim(rotation.vaultId, rotation.id, any()),
+      ).thenAnswer((_) async => claim);
       when(
         () => crypto.openMemberVaultKey(
           wrongEnvelope,
@@ -197,8 +263,9 @@ void main() {
 
   test('fails closed when claim changes the listed plan', () async {
     final changed = _rotation(targetGeneration: 9);
-    when(() => remote.claim(rotation.vaultId, rotation.id, any()))
-        .thenAnswer((_) async => _claim(changed));
+    when(
+      () => remote.claim(rotation.vaultId, rotation.id, any()),
+    ).thenAnswer((_) async => _claim(changed));
 
     await expectLater(
       service.resumeAfterUnlock(
@@ -217,23 +284,79 @@ void main() {
     verifyNever(() => remote.commit(any(), any(), any(), any()));
   });
 
+  test('a rotation without Manifest signing keeps the current key', () async {
+    await service.resumeAfterUnlock(
+      memberId: '44444444-4444-4444-8444-444444444444',
+      memberPrivateKey: Uint8List(32),
+    );
+
+    verifyNever(
+      () => crypto.openRotationTargetSigner(
+        any(),
+        keyVersion: any(named: 'keyVersion'),
+      ),
+    );
+    final batches = verify(
+      () => remote.prepare(
+        rotation.vaultId,
+        rotation.id,
+        any(),
+        captureAny(),
+        any(),
+      ),
+    ).captured.cast<Map<String, dynamic>>();
+    expect(
+      batches.any(
+        (batch) => batch.containsKey('vaultManifestSigningPublicKey'),
+      ),
+      isFalse,
+    );
+  });
+
+  test('a stale current signing anchor stops the rotation', () async {
+    when(
+      () => remote.currentManifestSigningPublicKey(
+        rotation.vaultId,
+        rotation.id,
+        any(),
+        any(),
+      ),
+    ).thenAnswer(
+      (_) async => {
+        ...currentAnchor,
+        'encodedPublicKey': VaultProtocolBytes.base64UrlEncode(Uint8List(32)),
+      },
+    );
+
+    await expectLater(
+      service.resumeAfterUnlock(
+        memberId: '44444444-4444-4444-8444-444444444444',
+        memberPrivateKey: Uint8List(32),
+      ),
+      throwsA(isA<ClientSigningKeyException>()),
+    );
+    verifyNever(() => remote.prepare(any(), any(), any(), any(), any()));
+  });
+
   test('signing-only rotation re-signs every active FULL wrapper', () async {
     rotation = _manifestSigningRotation();
     claim = _claim(rotation);
     when(() => remote.listPending(any())).thenAnswer((_) async => [rotation]);
-    when(() => remote.claim(rotation.vaultId, rotation.id, any()))
-        .thenAnswer((_) async => claim);
+    when(
+      () => remote.claim(rotation.vaultId, rotation.id, any()),
+    ).thenAnswer((_) async => claim);
     when(
       () => crypto.createPublicTrustAnchors(
         agentMessagePrivateKey: any(named: 'agentMessagePrivateKey'),
-        manifestSigningPrivateKey: any(named: 'manifestSigningPrivateKey'),
+        manifestSigner: any(named: 'manifestSigner'),
         agentMessageKeyVersion: any(named: 'agentMessageKeyVersion'),
-        manifestSigningKeyVersion: any(named: 'manifestSigningKeyVersion'),
       ),
     ).thenAnswer(
-      (_) async => {
+      (invocation) async => {
         'agentMessage': <String, Object>{'keyVersion': 1},
-        'manifestSigning': <String, Object>{'keyVersion': 2},
+        'manifestSigning':
+            (invocation.namedArguments[#manifestSigner] as VaultSigner)
+                .publicKeyContract(),
       },
     );
     const recipient = RotationFullGrantRecipient(
@@ -256,8 +379,7 @@ void main() {
         vaultId: rotation.vaultId,
         vaultKeyVersion: 1,
         vaultKey: any(named: 'vaultKey'),
-        vaultSigningKeyVersion: 2,
-        vaultSigningPrivateKey: any(named: 'vaultSigningPrivateKey'),
+        signer: any(named: 'signer'),
       ),
     ).thenAnswer((_) async => <String, Object?>{'grantId': recipient.grantId});
 
@@ -266,23 +388,25 @@ void main() {
       memberPrivateKey: Uint8List(32),
     );
 
-    verify(
-      () => crypto.sealAgentVaultKey(
-        recipient: recipient,
-        organizationId: '11111111-1111-4111-8111-111111111111',
-        vaultId: rotation.vaultId,
-        vaultKeyVersion: 1,
-        vaultKey: any(named: 'vaultKey'),
-        vaultSigningKeyVersion: 2,
-        vaultSigningPrivateKey: any(named: 'vaultSigningPrivateKey'),
-      ),
-    ).called(1);
+    final signer =
+        verify(
+              () => crypto.sealAgentVaultKey(
+                recipient: recipient,
+                organizationId: '11111111-1111-4111-8111-111111111111',
+                vaultId: rotation.vaultId,
+                vaultKeyVersion: 1,
+                vaultKey: any(named: 'vaultKey'),
+                signer: captureAny(named: 'signer'),
+              ),
+            ).captured.single
+            as VaultSigner;
+    expect(signer.signatureSuiteId, SignatureSuiteIds.ed25519MlDsa65);
+    expect(signer.keyVersion, 2);
     verify(
       () => crypto.createPublicTrustAnchors(
         agentMessagePrivateKey: any(named: 'agentMessagePrivateKey'),
-        manifestSigningPrivateKey: any(named: 'manifestSigningPrivateKey'),
+        manifestSigner: any(named: 'manifestSigner'),
         agentMessageKeyVersion: any(named: 'agentMessageKeyVersion'),
-        manifestSigningKeyVersion: any(named: 'manifestSigningKeyVersion'),
       ),
     ).called(1);
     final prepared = verify(
@@ -300,6 +424,40 @@ void main() {
         predicate<Map<String, dynamic>>(
           (value) => value['agentWrappedVaultKeys'] is List,
         ),
+      ),
+    );
+    final anchorBatch = prepared.singleWhere(
+      (batch) => batch.containsKey('vaultManifestSigningPublicKey'),
+    );
+    final next = vaultSigningPublication(
+      anchorBatch['vaultManifestSigningPublicKey'],
+      suites,
+    );
+    expect(next.signatureSuiteId, SignatureSuiteIds.ed25519MlDsa65);
+    expect(next.keyVersion, 2);
+    // The continuity proof is the current Ed25519 key's signature over the
+    // client-signing-keys transcript naming the hybrid successor.
+    final current = vaultSigningPublication(currentAnchor, suites);
+    suites.verify(
+      pinned: PinnedSigningKey(
+        signatureSuiteId: current.signatureSuiteId,
+        keyKind: current.keyKind,
+        keyVersion: current.keyVersion,
+        fingerprint: currentAnchor['fingerprint']! as String,
+      ),
+      publication: current,
+      envelope: SignatureEnvelope(
+        signatureSuiteId: SignatureSuiteIds.ed25519,
+        signature:
+            anchorBatch['vaultManifestSigningKeyContinuitySignature'] as String,
+      ),
+      context: VaultSignatureContexts.continuity,
+      message: vaultSigningKeyContinuityTranscript(
+        suites: suites,
+        organizationId: '11111111-1111-4111-8111-111111111111',
+        vaultId: rotation.vaultId,
+        previous: current,
+        next: next,
       ),
     );
   });
