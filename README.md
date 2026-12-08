@@ -77,7 +77,7 @@ lib/
 ```
 
 Core technologies include Flutter, `flutter_bloc`, `get_it`, `go_router`, Dio,
-libsodium, Firebase Cloud Messaging, and ARB-based localization. See
+the Palladin Rust crypto core, Firebase Cloud Messaging, and ARB-based localization. See
 [`docs/architecture/`](docs/architecture/) for the component catalog and
 per-feature notes.
 
@@ -105,9 +105,12 @@ Environment values are defined in
 - Android Studio/SDK for Android development
 - Xcode and CocoaPods for iOS development
 - a Palladin-compatible API listening on port 5000 for the `local` flavor
-- a C toolchain (Xcode command-line tools, `build-essential`, or the Android
-  NDK): the `sodium` package compiles its pinned libsodium 1.0.22 source in a
-  native-asset build hook for every target, including `flutter test`
+- Rust via rustup (the `palladin_crypto` plugin pins the toolchain in its
+  `rust/rust-toolchain.toml`) and a C toolchain (Xcode command-line tools,
+  `build-essential`, or the Android NDK). App builds compile the core with
+  cargokit; before `flutter test`, build the host library once:
+  `cargo build --release -p palladin-crypto-frb` in the plugin checkout's
+  `rust/` directory (CI does the same)
 
 This repository is self-contained for dependency resolution, static analysis,
 and tests. It does not require a parent monorepo or private package checkout.

@@ -11,7 +11,7 @@ light backgrounds and the existing per-step layout remain unchanged.
   password status. The new-master-password step matches login/registration
   lockup height, glow, and 320px content width. `Mnemonic` comes from
   onboarding's domain.
-- **Layering:** full data / domain / presentation split. `RecoveryCryptoService` re-derives keys from the mnemonic (libsodium, `try/finally` zero-out).
+- **Layering:** full data / domain / presentation split. `RecoveryCryptoService` re-derives keys from the mnemonic (Rust core, `try/finally` zero-out).
 - **Key-possession proof:** each completion attempt fetches a fresh one-time
   `POST /api/account/recovery/challenge` package: the X-Wing recovery
   challenge v2 (1168 B, `RecoveryChallengeV2Crypto`), opened with the recovered

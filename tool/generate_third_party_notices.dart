@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
 const _outputPath = 'THIRD_PARTY_NOTICES.md';
@@ -9,8 +8,6 @@ const _packageConfigPath = '.dart_tool/package_config.json';
 const _lockfilePath = 'pubspec.lock';
 const _expectedFlutterVersion = '3.47.9';
 const _robotoLicensePath = 'assets/fonts/Roboto_LICENSE.txt';
-const _mldsaNativeDirectory = 'third_party/mldsa-native';
-const _mldsaNativeVersion = 'v2.1.0';
 
 void main(List<String> arguments) {
   final checkOnly = arguments.contains('--check');
@@ -165,32 +162,17 @@ String _generate() {
   }
 
   buffer
-    ..writeln('## Bundled native libsodium')
+    ..writeln('## Bundled native Palladin crypto core')
     ..writeln()
     ..writeln(
-      'The `sodium` package compiles libsodium from the source archive it '
-      'pins and the app ships that library. Its licence:',
+      'The `palladin_crypto` plugin links the Rust core (including '
+      'mldsa-native). Its notices, from the plugin checkout:',
     )
     ..writeln();
   for (final line in const LineSplitter().convert(
-    _libsodiumLicense(configuredPackages['sodium'], configUri),
+    _cryptoCoreNotices(configuredPackages['palladin_crypto'], configUri),
   )) {
-    buffer.writeln('    $line');
-  }
-  buffer
-    ..writeln()
-    ..writeln('## Bundled native mldsa-native')
-    ..writeln()
-    ..writeln(
-      'ML-DSA-65 is compiled from mldsa-native $_mldsaNativeVersion '
-      '(`$_mldsaNativeDirectory`, see its `PROVENANCE.md`), licensed under '
-      'Apache-2.0 OR ISC OR MIT. Its licence file:',
-    )
-    ..writeln();
-  for (final line in const LineSplitter().convert(
-    _normalize(File('$_mldsaNativeDirectory/LICENSE').readAsStringSync()),
-  )) {
-    buffer.writeln('    $line');
+    buffer.writeln(line.isEmpty ? '' : '    $line');
   }
   buffer
     ..writeln()
@@ -221,23 +203,13 @@ String _generate() {
   return buffer.toString();
 }
 
-String _libsodiumLicense(Map<String, Object?>? sodium, Uri configUri) {
-  if (sodium == null) throw StateError('sodium is missing.');
-  final root = Directory.fromUri(configUri.resolve(sodium['rootUri']! as String));
-  final archives = Directory('${root.path}/3rdparty')
-      .listSync()
-      .whereType<File>()
-      .where((file) => file.path.endsWith('-stable.tar.gz'))
-      .toList();
-  if (archives.length != 1) {
-    throw StateError('Expected one pinned libsodium source archive.');
-  }
-  final tar = TarDecoder().decodeBytes(
-    GZipDecoder().decodeBytes(archives.single.readAsBytesSync()),
+String _cryptoCoreNotices(Map<String, Object?>? package, Uri configUri) {
+  if (package == null) throw StateError('palladin_crypto is missing.');
+  final rootUri = package['rootUri']! as String;
+  final root = configUri.resolve(rootUri.endsWith('/') ? rootUri : '$rootUri/');
+  return _normalize(
+    File.fromUri(root.resolve('THIRD_PARTY_NOTICES.md')).readAsStringSync(),
   );
-  final license = tar.findFile('libsodium-stable/LICENSE');
-  if (license == null) throw StateError('libsodium LICENSE not found.');
-  return _normalize(utf8.decode(license.content));
 }
 
 void _verifyFlutterVersion(

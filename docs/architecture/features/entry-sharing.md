@@ -1048,9 +1048,9 @@ strings/keys, put them in route state, or send them to logs or analytics.
 
 ## Verification
 
-`test/features/vault/entry_share_crypto_test.dart` loads native libsodium and
-**fails**, rather than skips, if the library is unavailable. The `sodium`
-package builds libsodium 1.0.22 for the test host in its native-asset hook.
+`test/features/vault/entry_share_crypto_test.dart` runs on the host build of
+the Rust core loaded by `test/flutter_test_config.dart` and **fails**, rather
+than skips, if the library is unavailable.
 Tests consume the same independently generated public fixture as web, check exact
 AAD/decryption, and decrypt mobile-produced ciphertext with the fixture AAD.
 Negative cases cover scope/key/nonce/ciphertext substitution, invalid authenticated

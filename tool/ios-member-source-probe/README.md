@@ -2,7 +2,7 @@
 
 This disposable simulator host uses synthetic fixtures only. It compiles the
 production CredentialProvider Swift source list and uses the same checkout's
-Flutter App.framework, sqflite and libsodium. It never accesses a real account,
+Flutter App.framework, sqflite and the Palladin crypto core. It never accesses a real account,
 network, Runner storage, or a Palladin App Group. Generated artifacts stay in
 `build/` and must not be committed.
 

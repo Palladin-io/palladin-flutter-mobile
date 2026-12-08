@@ -66,6 +66,23 @@ jobs:
       - name: flutter pub get
         id: flutter_pub_get
         run: flutter pub get
+      - name: Build the Rust crypto core for flutter test
+        id: build_rust_crypto_core
+        run: |
+          set -euo pipefail
+          plugin="$(python3 - <<'PY'
+          import json, os
+          config = json.load(open('.dart_tool/package_config.json'))
+          entry = next(p for p in config['packages'] if p['name'] == 'palladin_crypto')
+          root = entry['rootUri']
+          if root.startswith('file://'):
+              root = root[len('file://'):]
+          print(os.path.normpath(os.path.join('.dart_tool', root)))
+          PY
+          )"
+          # rust/rust-toolchain.toml pins the compiler; rustup reads it from the cwd.
+          cd "$plugin/../../rust"
+          cargo build --release --locked -p palladin-crypto-frb
       - name: Verify third-party notices
         id: verify_third_party_notices
         run: dart run tool/generate_third_party_notices.dart --check
@@ -88,6 +105,7 @@ jobs:
           SETUP_FLUTTER: ${{ steps.setup_flutter.outcome }}
           VERIFY_CLOUD_CONFIGURATION_INSTALLERS: ${{ steps.verify_cloud_configuration_installers.outcome }}
           FLUTTER_PUB_GET: ${{ steps.flutter_pub_get.outcome }}
+          BUILD_RUST_CRYPTO_CORE: ${{ steps.build_rust_crypto_core.outcome }}
           VERIFY_THIRD_PARTY_NOTICES: ${{ steps.verify_third_party_notices.outcome }}
           FLUTTER_ANALYZE: ${{ steps.flutter_analyze.outcome }}
           ENFORCE_VAULT_V2_STRUCTURAL_PERFORMANCE_BUDGETS: ${{ steps.enforce_vault_v2_structural_performance_budgets.outcome }}
@@ -101,6 +119,7 @@ jobs:
             printf '| %s | %s |\n' 'Set up Flutter' "${SETUP_FLUTTER:-not run}"
             printf '| %s | %s |\n' 'Verify cloud configuration installers' "${VERIFY_CLOUD_CONFIGURATION_INSTALLERS:-not run}"
             printf '| %s | %s |\n' 'flutter pub get' "${FLUTTER_PUB_GET:-not run}"
+            printf '| %s | %s |\n' 'Build the Rust crypto core' "${BUILD_RUST_CRYPTO_CORE:-not run}"
             printf '| %s | %s |\n' 'Verify third-party notices' "${VERIFY_THIRD_PARTY_NOTICES:-not run}"
             printf '| %s | %s |\n' 'flutter analyze' "${FLUTTER_ANALYZE:-not run}"
             printf '| %s | %s |\n' 'Enforce Vault v2 structural performance budgets' "${ENFORCE_VAULT_V2_STRUCTURAL_PERFORMANCE_BUDGETS:-not run}"

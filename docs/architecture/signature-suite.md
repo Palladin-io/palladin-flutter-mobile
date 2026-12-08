@@ -73,19 +73,18 @@ are a 32-byte seed or libsodium's `seed || publicKey`; hybrid keys are
   algorithm from the publication matched against an independently pinned
   anchor, never from the envelope, and fails with the contract error codes
   (`SignatureSuiteException`).
-- `MlDsa65` is the only FFI binding. Production signing is hedged with 32
-  libsodium CSPRNG bytes; explicit randomness exists only to reproduce vectors.
-  The native shim expands the 32-byte seed per call and wipes the expanded key.
-- Ed25519 uses libsodium from the `sodium` package.
+- `MlDsa65` and Ed25519 call the Rust core (`palladin_crypto`). Production
+  ML-DSA signing is hedged with core CSPRNG bytes; explicit randomness exists
+  only to reproduce vectors. The core expands the 32-byte seed per call and
+  wipes the expanded key.
 
 ## Native build
 
-`hook/build.dart` (Dart native-asset build hook, the mechanism `sodium` uses)
-compiles `native/mldsa65/palladin_mldsa65.c` with the vendored
-`third_party/mldsa-native` (see its `PROVENANCE.md`) for every target. Flutter
-bundles the result like `sodium.framework`, so the iOS Credential Provider
-needs no Podfile entry. AArch64 targets use the HOL-Light-verified assembly;
-other ABIs use the CBMC-verified C code.
+The `palladin_crypto` plugin (palladin-crypto repository,
+`dart/palladin_crypto`) compiles the Rust core, including the vendored
+mldsa-native, with cargokit for every target. AArch64 targets use the
+HOL-Light-verified assembly; other ABIs use the CBMC-verified C code. The iOS
+Credential Provider links the plugin's pod (see `ios/Podfile`).
 
 Tests: `test/core/crypto/signature_suite_vectors_test.dart` replays every
 vector from `test/fixtures/signature-suite-v1/` byte for byte, including the

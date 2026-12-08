@@ -678,7 +678,7 @@ verification of this command and the actual rejection remains required.
 
 - iOS provider: `ios/CredentialProvider/`. The extension embeds no
   frameworks (App Store rejects nested bundles): it links Flutter, sqflite and
-  sodium from `Runner.app/Frameworks` through its
+  palladin_crypto from `Runner.app/Frameworks` through its
   `@executable_path/../../Frameworks` runpath and starts the readonly Member
   runtime from the host's `App.framework`. Do not add an embed phase to the
   extension target; `tool/verify_ios_ipa.py` rejects such an IPA.

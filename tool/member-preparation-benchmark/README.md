@@ -10,7 +10,7 @@ Entries each before timing. Each pass starts with an empty isolated SQLite
 cache (OS filesystem caches are not dropped). Fixture/schema creation and
 initial FFI loading are outside the timer. It exercises production `MemberEntryListService`, `MemberSyncService`,
 `MemberSyncRemoteDatasource`, Dio socket transport, `SqliteMemberSyncCache`,
-X-Wing Vault-key unwrap and MemberIndex decryption through libsodium. The native
+X-Wing Vault-key unwrap and MemberIndex decryption through the Rust core. The native
 SQLite database lives in a unique temporary directory and is closed/deleted;
 the application database and secure storage are never read or changed.
 
