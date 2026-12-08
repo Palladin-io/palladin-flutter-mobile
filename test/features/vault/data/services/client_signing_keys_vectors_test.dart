@@ -1,7 +1,11 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:sodium/sodium_sumo.dart';
 
 import '../../../../support/native_sodium.dart';
@@ -278,7 +282,9 @@ void main() {
         final unsigned = Map<String, Object?>.of(manifest)..remove('signature');
         if (vector['transcriptHex'] case final String expected) {
           expect(
-            toHex(vaultSignatureInput(VaultSignatureContexts.manifest, unsigned)),
+            toHex(
+              vaultSignatureInput(VaultSignatureContexts.manifest, unsigned),
+            ),
             expected,
           );
         }
@@ -360,8 +366,27 @@ void main() {
             final unsigned = Map<String, Object?>.of(object)
               ..remove('producerSignature');
             expect(
-              toHex(vaultSignatureInput(contexts[kind]!, unsigned)),
+              toHex(vaultProducerTranscript(contexts[kind]!, unsigned)),
               expected,
+              reason: vector['name'] as String,
+            );
+          }
+          if (vector['transportAadHex'] case final String expectedAad) {
+            // Same transport map the package builder canonicalizes into the
+            // AAD and the parent descriptor hash.
+            final transport = Map<String, Object?>.of(object)
+              ..remove('encodedPackageCiphertext')
+              ..remove('producerSignature');
+            final aad = canonicalVaultJson(transport);
+            expect(toHex(aad), expectedAad);
+            expect(
+              toHex(
+                sha256.convert([
+                  ...ascii.encode('PLDNSCRIPTAAD1'),
+                  ...aad,
+                ]).bytes,
+              ),
+              vector['parentDescriptorHashHex'],
             );
           }
           verifyProducer(vector);

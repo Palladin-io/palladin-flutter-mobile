@@ -143,7 +143,9 @@ final class VaultSigner {
       case SignatureSuiteIds.ed25519 when plaintext.length == 32:
         privateKey = Uint8List.fromList(plaintext);
       case SignatureSuiteIds.ed25519 when plaintext.length == 64:
-        privateKey = Uint8List.fromList(Uint8List.sublistView(plaintext, 0, 32));
+        privateKey = Uint8List.fromList(
+          Uint8List.sublistView(plaintext, 0, 32),
+        );
         embeddedPublicKey = Uint8List.fromList(
           Uint8List.sublistView(plaintext, 32),
         );
@@ -262,7 +264,12 @@ final class VaultSigner {
         ClientSigningKeyErrorCode.signerMismatch,
       );
     }
-    return _signObject(context, unsigned);
+    final transcript = vaultProducerTranscript(context, unsigned);
+    try {
+      return sign(context, transcript);
+    } finally {
+      transcript.fillRange(0, transcript.length, 0);
+    }
   }
 
   /// The `signatureSuiteId` a producer object signed by this key carries:
@@ -308,6 +315,53 @@ final class VaultSigner {
 }
 
 const vaultSigningProtocolVersion = 2;
+
+/// Producer transcript `context || u16be(2) || JCS(unsigned)`. The frozen
+/// Ed25519 AgentWrappedVaultKey keeps the transcript signed before
+/// client-signing-keys v1: absent optional wrapper fields are written as JSON
+/// null (`frozenCanonicalization`); the wire object never carries them.
+Uint8List vaultProducerTranscript(
+  String context,
+  Map<String, Object?> unsigned,
+) {
+  if (context != VaultSignatureContexts.agentWrappedVaultKey ||
+      unsigned.containsKey('signatureSuiteId')) {
+    return vaultSignatureInput(context, unsigned);
+  }
+  final wrapped = unsigned['wrappedVaultKey'];
+  final descriptor = wrapped is Map ? wrapped['descriptor'] : null;
+  final scope = descriptor is Map ? descriptor['scope'] : null;
+  if (descriptor is! Map || scope is! Map) {
+    throw const ClientSigningKeyException(
+      ClientSigningKeyErrorCode.malformedObject,
+    );
+  }
+  Map<String, Object?> withNulls(
+    Map<Object?, Object?> source,
+    List<String> fields,
+  ) => {
+    for (final field in fields) field: null,
+    for (final entry in source.entries) entry.key as String: entry.value,
+  };
+  return vaultSignatureInput(context, {
+    ...unsigned,
+    'wrappedVaultKey': {
+      ...wrapped as Map<Object?, Object?>,
+      'descriptor': {
+        ...withNulls(descriptor, const [
+          'memberKeyGeneration',
+          'parentDescriptorHash',
+        ]),
+        'scope': withNulls(scope, const [
+          'agentId',
+          'entryId',
+          'grantOrRequestId',
+          'memberId',
+        ]),
+      },
+    },
+  });
+}
 
 /// Verifies an AgentWrappedVaultKey or ScriptExecutionPackage producer
 /// signature with the pinned Vault signing key [pinned], in the order of the
@@ -355,7 +409,7 @@ void verifyVaultProducerSignature({
     );
   }
   final unsigned = Map<String, Object?>.of(object)..remove('producerSignature');
-  final transcript = vaultSignatureInput(context, unsigned);
+  final transcript = vaultProducerTranscript(context, unsigned);
   try {
     _suiteCall(
       () => suites.verify(
