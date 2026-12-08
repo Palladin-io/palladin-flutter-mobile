@@ -11,13 +11,15 @@ Org-wide grant history feed + per-context grants tab (vault / entry / agent).
 - **Authoritative grant discriminator:** management DTOs require the backend's explicit `type` (`full`, `granular`, or `scriptExecution`). The data boundary requires the discriminator and displays future values as unknown without selecting a known mutation producer. It never reconstructs access scope from `entryId`, payload shape, endpoint, `mode`, `scope`, or `grantMode`.
 - **Encrypted history reasons:** list/detail DTOs retain the backend's canonical
   `EncryptedReason` envelope only in the data layer. `GrantReasonResolver`
-  authenticates the Agent signing identity and Vault message-key fingerprint,
+  authenticates the reason with the grant's `agentSigningKey` publication
+  (read-only frozen exception in `docs/architecture/signature-suite.md`) and
+  the Vault message-key fingerprint,
   then decrypts the justification with the process-memory Member key before
   mapping it into the in-memory `Grant` presentation entity. Temporary key and
   plaintext byte buffers are wiped; failures hide only the reason, never the
   structural grant row. No plaintext reason is persisted or logged.
 - **Inbox presentation read scope:** `withPresentationReads` coalesces encrypted
-  Vault and public discovery reads, and authenticated Entry-list loads, only
+  Vault reads, and authenticated Entry-list loads, only
   within one hydration. Concurrent and later hydrations own separate maps.
   Every Grant still has its own authenticated reason projection and temporary
   key buffers; cryptographic contexts and keys are not shared across rows.

@@ -2726,6 +2726,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This agent must update its encryption key before it can receive access.';
 
   @override
+  String get approvalErrorAgentSignature =>
+      'The agent\'s signature on this request could not be verified. It cannot be approved.';
+
+  @override
   String get approvalErrorUnknown => 'Something went wrong. Please try again.';
 
   @override

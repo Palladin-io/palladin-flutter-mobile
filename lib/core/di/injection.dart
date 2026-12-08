@@ -1041,7 +1041,6 @@ void configureDependencies(EnvConfig config) {
     () => LocalGrantReasonResolver(
       vaults: getIt<VaultRemoteDatasource>(),
       keys: getIt<VaultRotationCryptoService>(),
-      discovery: getIt<AgentDiscoveryRemoteDatasource>(),
     ),
   );
   getIt.registerLazySingleton<GrantEntryLabelResolver>(

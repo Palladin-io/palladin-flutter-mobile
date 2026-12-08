@@ -1,3 +1,4 @@
+import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../agents/domain/entities/agent_key_protection.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../domain/entities/pending_grant.dart';
@@ -25,6 +26,7 @@ class PendingGrantModel {
     this.recipientAgentKeyVersion,
     this.methods,
     this.isAgentRegistered = true,
+    this.agentSigningKey,
   });
 
   final String grantId;
@@ -39,6 +41,7 @@ class PendingGrantModel {
   final String? entryLabel;
   final EncryptedReason? encryptedReason;
   final int? recipientAgentKeyVersion;
+  final SigningKeyPublication? agentSigningKey;
 
   /// Combined-flags string the agent requested, e.g. "get, exec".
   final String? methods;
@@ -66,6 +69,9 @@ class PendingGrantModel {
       recipientAgentKeyVersion: json['recipientAgentKeyVersion'] as int?,
       methods: _methods(json['methods']),
       isAgentRegistered: json['agentRegistered'] as bool? ?? true,
+      agentSigningKey: SigningKeyPublication.tryFromJson(
+        json['agentSigningKey'],
+      ),
     );
   }
 
@@ -86,6 +92,7 @@ class PendingGrantModel {
       requestedMethods: parseGrantMethods(methods),
       isAgentRegistered: isAgentRegistered,
       agentKeyProtection: agentKeyProtection,
+      agentSigningKey: agentSigningKey,
       createdAt: DateTime.parse(createdAt).toLocal(),
     );
   }

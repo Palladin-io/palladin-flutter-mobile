@@ -2750,6 +2750,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ten agent musi najpierw zaktualizować swój klucz szyfrujący, zanim otrzyma dostęp.';
 
   @override
+  String get approvalErrorAgentSignature =>
+      'Nie udało się zweryfikować podpisu agenta pod tą prośbą. Nie można jej zatwierdzić.';
+
+  @override
   String get approvalErrorUnknown => 'Coś poszło nie tak. Spróbuj ponownie.';
 
   @override

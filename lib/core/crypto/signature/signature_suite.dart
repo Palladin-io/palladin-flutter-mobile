@@ -13,6 +13,8 @@ import 'ml_dsa65.dart';
 abstract final class SignatureSuiteIds {
   static const ed25519 = 'palladin-ed25519-v1';
   static const ed25519MlDsa65 = 'palladin-ed25519-mldsa65-v1';
+
+  static const registered = {ed25519, ed25519MlDsa65};
 }
 
 /// Signing key kinds from the registry `signingKeyKinds`.
@@ -79,6 +81,18 @@ final class SigningKeyPublication {
       keyVersion: keyVersion,
       publicKey: publicKey,
     );
+  }
+
+  /// Reads an optional publication from a trusted API response. Absent or
+  /// unreadable is null, which every verifier treats as a refusal, never
+  /// as a default Ed25519 key.
+  static SigningKeyPublication? tryFromJson(Object? value) {
+    if (value is! Map) return null;
+    try {
+      return SigningKeyPublication.fromJson(Map<String, Object?>.from(value));
+    } on SignatureSuiteException {
+      return null;
+    }
   }
 
   final String signatureSuiteId;

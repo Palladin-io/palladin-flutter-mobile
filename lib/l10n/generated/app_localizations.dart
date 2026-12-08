@@ -4874,6 +4874,12 @@ abstract class AppLocalizations {
   /// **'This agent must update its encryption key before it can receive access.'**
   String get approvalErrorKeyMigrationPending;
 
+  /// Approval review refused: the Agent signing key publication is missing or its signature does not verify
+  ///
+  /// In en, this message translates to:
+  /// **'The agent\'s signature on this request could not be verified. It cannot be approved.'**
+  String get approvalErrorAgentSignature;
+
   /// Error — unexpected failure on approval
   ///
   /// In en, this message translates to:

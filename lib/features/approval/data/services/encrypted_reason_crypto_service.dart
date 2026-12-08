@@ -4,19 +4,23 @@ import 'package:sodium/sodium_sumo.dart';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
+import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import '../../domain/entities/encrypted_reason.dart';
+import 'agent_structure_signature_verifier.dart';
 
 abstract interface class EncryptedReasonCrypto {
   /// [messageKeySuite] is the suite of the Vault Agent message key named by
   /// the authenticated Vault, never the suite the reason claims.
+  /// [agentSigningKey] is the Agent's signing key publication from the
+  /// authenticated grant response; it alone selects suite and key.
   Future<Uint8List> verifyAndOpenKey({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
-    required Uint8List signingPublicKey,
+    required SigningKeyPublication agentSigningKey,
     required Uint8List recipientPrivateKey,
   });
 
@@ -37,74 +41,73 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
   Future<Uint8List> verifyAndOpenKey({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
-    required Uint8List signingPublicKey,
+    required SigningKeyPublication agentSigningKey,
     required Uint8List recipientPrivateKey,
   }) async {
     final descriptor = _descriptor(reason, messageKeySuite);
-    final wrappedJson = reason.wrappedReasonDek;
-    final wrapped = VaultProtocolBytes.base64UrlDecode(
-      wrappedJson['encodedSealedKeyPackage'] as String,
-      maximumBytes: messageKeySuite.packageBytes,
-    );
     final wrapper = _wrapper(reason, descriptor, messageKeySuite);
-    final signature = VaultProtocolBytes.base64UrlDecode(
-      reason.agentSignature,
-      maximumBytes: 64,
-    );
-    final transcript = signatureTranscript(reason, messageKeySuite);
+    final parts = _signedParts(reason, messageKeySuite);
     try {
-      if (signingPublicKey.length != 32 || signature.length != 64) {
-        throw const FormatException('Invalid encrypted reason signature');
-      }
       final sodium = await _sodiumLoader();
-      if (!sodium.crypto.sign.verifyDetached(
-        message: transcript,
-        signature: signature,
-        publicKey: signingPublicKey,
-      )) {
-        throw const FormatException('Encrypted reason signature mismatch');
-      }
+      AgentStructureSignatureVerifier(
+        SignatureSuiteService(sodium),
+      ).verifyReason(
+        currentKey: agentSigningKey,
+        signatureSuiteId: reason.signatureSuiteId,
+        agentSigningKeyVersion: reason.agentSigningKeyVersion,
+        agentSignature: reason.agentSignature,
+        parts: parts,
+      );
       return await RecipientKeyWrapper(sodiumLoader: _sodiumLoader).open(
-        wrapped: wrapped,
+        wrapped: parts.encodedSealedKeyPackage,
         context: wrapper,
         recipientSecretKey: recipientPrivateKey,
       );
     } finally {
-      wrapped.fillRange(0, wrapped.length, 0);
-      signature.fillRange(0, signature.length, 0);
-      transcript.fillRange(0, transcript.length, 0);
+      _wipe(parts);
     }
   }
 
-  /// Canonical transcript shared with the backend and Rust CLI.
+  /// Canonical transcript shared with the backend and Rust CLI, including the
+  /// hybrid header when the reason carries one.
   Uint8List signatureTranscript(
     EncryptedReason reason,
     WrapperSuite messageKeySuite,
   ) {
-    final descriptorBytes = _descriptor(reason, messageKeySuite).encodeAad();
-    final payloadBytes = EncodedSuitePayload.fromBase64Url(
+    final parts = _signedParts(reason, messageKeySuite);
+    try {
+      return AgentStructureSignatureVerifier.reasonTranscript(
+        signatureSuiteId: reason.signatureSuiteId,
+        agentSigningKeyVersion: reason.agentSigningKeyVersion,
+        parts: parts,
+      );
+    } finally {
+      _wipe(parts);
+    }
+  }
+
+  ReasonSignedParts _signedParts(
+    EncryptedReason reason,
+    WrapperSuite messageKeySuite,
+  ) => ReasonSignedParts(
+    descriptorAad: _descriptor(reason, messageKeySuite).encodeAad(),
+    encodedSuitePayload: EncodedSuitePayload.fromBase64Url(
       reason.encodedSuitePayload,
-    ).bytes;
-    final wrapped = VaultProtocolBytes.base64UrlDecode(
+    ).bytes,
+    wrapperSuiteId: messageKeySuite.wireValue,
+    encodedSealedKeyPackage: VaultProtocolBytes.base64UrlDecode(
       reason.wrappedReasonDek['encodedSealedKeyPackage'] as String,
       maximumBytes: messageKeySuite.packageBytes,
-    );
-    final suite = VaultProtocolBytes.utf8Encode(messageKeySuite.wireValue);
-    try {
-      return VaultProtocolBytes.concat([
-        VaultProtocolBytes.utf8Encode('PLDNV2SIG:ENCRYPTED-REASON:'),
-        VaultProtocolBytes.u16(2),
-        descriptorBytes,
-        payloadBytes,
-        VaultProtocolBytes.u16(suite.length),
-        suite,
-        wrapped,
-      ]);
-    } finally {
-      descriptorBytes.fillRange(0, descriptorBytes.length, 0);
-      payloadBytes.fillRange(0, payloadBytes.length, 0);
-      wrapped.fillRange(0, wrapped.length, 0);
-      suite.fillRange(0, suite.length, 0);
+    ),
+  );
+
+  static void _wipe(ReasonSignedParts parts) {
+    for (final bytes in [
+      parts.descriptorAad,
+      parts.encodedSuitePayload,
+      parts.encodedSealedKeyPackage,
+    ]) {
+      bytes.fillRange(0, bytes.length, 0);
     }
   }
 

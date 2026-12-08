@@ -1,3 +1,4 @@
+import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../domain/entities/grant.dart';
 
 /// DTO for a grant returned by the .NET backend.
@@ -18,6 +19,9 @@ class GrantModel {
     this.agentIconColor,
     this.agentPublicKey,
     this.agentKeySuiteId,
+    this.agentSigningKey,
+    this.agentSigningPublicKey,
+    this.agentSigningKeyVersion,
     this.recipientAgentKeyVersion,
     this.agentAccessEpoch,
     this.entryScopes = const [],
@@ -56,6 +60,14 @@ class GrantModel {
   final String? agentIconColor;
   final String? agentPublicKey;
   final String? agentKeySuiteId;
+
+  /// The Agent's current signing key publication; verifies its reasons.
+  final SigningKeyPublication? agentSigningKey;
+
+  /// The Agent's Ed25519 key (standard base64) and version, only for
+  /// displaying a frozen reason accepted before its hybrid rotation.
+  final String? agentSigningPublicKey;
+  final int? agentSigningKeyVersion;
   final int? recipientAgentKeyVersion;
   final int? agentAccessEpoch;
   final List<GrantEntryScope> entryScopes;
@@ -101,6 +113,11 @@ class GrantModel {
       agentIconColor: json['agentIconColor'] as String?,
       agentPublicKey: json['agentPublicKey'] as String?,
       agentKeySuiteId: json['agentKeySuiteId'] as String?,
+      agentSigningKey: SigningKeyPublication.tryFromJson(
+        json['agentSigningKey'],
+      ),
+      agentSigningPublicKey: json['agentSigningPublicKey'] as String?,
+      agentSigningKeyVersion: json['agentSigningKeyVersion'] as int?,
       recipientAgentKeyVersion: json['recipientAgentKeyVersion'] as int?,
       agentAccessEpoch: json['agentAccessEpoch'] as int?,
       entryScopes: (json['entryScopes'] as List<dynamic>? ?? const [])

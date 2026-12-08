@@ -167,6 +167,77 @@ void main() {
     },
   );
 
+  testWidgets('an unverified Agent signature blocks approval with a message', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final reviewer = _Reviewer();
+    final grant = _grant();
+    registerFallbackValue(Uint8List(0));
+    when(
+      () => reviewer.open(
+        grant: grant,
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenThrow(
+      const ApprovalException(ApprovalErrorKind.agentSignatureUnverified),
+    );
+    final cubit = GrantApprovalCubit(
+      repository: _Repository(),
+      reviewService: reviewer,
+      grant: grant,
+    );
+    final auth = _AuthBloc();
+    whenListen(
+      auth,
+      const Stream<AuthState>.empty(),
+      initialState: AuthAuthenticated(
+        userId: 'user',
+        isOnboarded: true,
+        isVaultLocked: false,
+        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+      ),
+    );
+    addTearDown(cubit.close);
+    addTearDown(auth.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthBloc>.value(value: auth),
+            BlocProvider<GrantApprovalCubit>.value(value: cubit),
+          ],
+          child: Scaffold(body: ApproveGrantSheet(grant: grant)),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text(
+        "The agent's signature on this request could not be verified. "
+        'It cannot be approved.',
+      ),
+      findsOneWidget,
+    );
+    expect(cubit.state.review, isNull);
+    final approve = tester.widget<TextButton>(
+      find.descendant(
+        of: find.byType(ApproveActionButton),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(approve.onPressed, isNull);
+  });
+
   testWidgets('resume re-opens the wiped review and enables approval', (
     tester,
   ) async {

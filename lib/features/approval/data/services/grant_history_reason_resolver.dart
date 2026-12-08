@@ -2,14 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../../core/crypto/recipient_key_wrapper.dart';
+import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../grants/data/models/grant_model.dart';
 import '../../../grants/data/services/grant_reason_resolver.dart';
 import '../../../grants/domain/entities/grant_method.dart';
-import '../../../vault/data/datasources/agent_discovery_remote_datasource.dart';
 import '../../../vault/data/datasources/vault_remote_datasource.dart';
-import '../../../vault/data/models/agent_discovery_provisioning.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../../../vault/data/services/vault_rotation_crypto_service.dart';
 import '../../domain/entities/encrypted_reason.dart';
@@ -21,20 +20,16 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
   LocalGrantReasonResolver({
     required VaultRemoteDatasource vaults,
     required this._keys,
-    required AgentDiscoveryRemote discovery,
     EncryptedReasonCrypto? reasonCrypto,
     Future<String> Function(Uint8List privateKey, WrapperSuite suite)?
     messageKeyFingerprint,
   }) : _readVault = vaults.getEncryptedVault,
-       _readDiscovery = discovery.list,
        _reasonCrypto = reasonCrypto ?? EncryptedReasonCryptoService(),
        _messageKeyFingerprint =
            messageKeyFingerprint ?? _deriveMessageKeyFingerprint;
 
   final Future<Map<String, dynamic>> Function(String) _readVault;
   final VaultRotationCryptoService _keys;
-  final Future<List<AgentDiscoveryProvisioning>> Function(String)
-  _readDiscovery;
   final EncryptedReasonCrypto _reasonCrypto;
   final Future<String> Function(Uint8List privateKey, WrapperSuite suite)
   _messageKeyFingerprint;
@@ -44,7 +39,6 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     this._reasonCrypto,
     this._messageKeyFingerprint,
     this._readVault,
-    this._readDiscovery,
   );
 
   @override
@@ -52,7 +46,6 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     Future<T> Function(GrantReasonResolver) operation,
   ) async {
     final vaults = <String, Future<Map<String, dynamic>>>{};
-    final discovery = <String, Future<List<AgentDiscoveryProvisioning>>>{};
     var active = true;
     try {
       return await operation(
@@ -66,18 +59,11 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
             }
             return vaults[id] ??= _readVault(id);
           },
-          (id) {
-            if (!active) {
-              throw StateError('Grant presentation read scope closed');
-            }
-            return discovery[id] ??= _readDiscovery(id);
-          },
         ),
       );
     } finally {
       active = false;
       vaults.clear();
-      discovery.clear();
     }
   }
 
@@ -109,7 +95,11 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
               'Encrypted reason organization mismatch',
             );
           }
-          output[grant.id] = await _openReason(encryptedReason, context);
+          output[grant.id] = await _openReason(
+            encryptedReason,
+            _reasonSigningKey(grant, encryptedReason),
+            context,
+          );
         } catch (error) {
           // Exception messages and request identifiers are intentionally not
           // logged: parser/crypto failures can retain attacker-controlled data.
@@ -142,12 +132,10 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
         Map<String, dynamic>.from(memberVaultKey),
         memberPrivateKey,
       );
-      final discovery = await _readDiscovery(vaultId);
       final context = _VaultReasonContext(
         organizationId: vault['organizationId'] as String,
         vault: vault,
         vaultKey: vaultKey,
-        discovery: discovery,
       );
       vaultKey = null;
       return context;
@@ -156,29 +144,49 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     }
   }
 
+  /// The grant's current publication verifies every hybrid reason and, while
+  /// it is still Ed25519, every frozen one. Absent publication refuses.
+  SigningKeyPublication _reasonSigningKey(
+    GrantModel grant,
+    EncryptedReason reason,
+  ) {
+    final current = grant.agentSigningKey;
+    if (current == null) {
+      throw const FormatException('Agent signing key unavailable');
+    }
+    if (reason.signatureSuiteId != null ||
+        current.signatureSuiteId == SignatureSuiteIds.ed25519) {
+      return current;
+    }
+    // Read-only display: a frozen reason accepted before the Agent's hybrid
+    // rotation stays readable with its Ed25519 key. Approval never does this.
+    final legacyKey = grant.agentSigningPublicKey;
+    if (legacyKey == null || grant.agentSigningKeyVersion != 1) {
+      throw const FormatException('Agent Ed25519 signing key unavailable');
+    }
+    return SigningKeyPublication(
+      signatureSuiteId: SignatureSuiteIds.ed25519,
+      keyKind: SigningKeyKinds.agentSigning,
+      keyVersion: 1,
+      publicKey: VaultProtocolBytes.base64UrlEncode(
+        VaultProtocolBytes.base64Decode(legacyKey, maximumBytes: 32),
+      ),
+    );
+  }
+
   Future<String> _openReason(
     EncryptedReason reason,
+    SigningKeyPublication agentSigningKey,
     _VaultReasonContext context,
   ) async {
-    Uint8List? signingKey;
     Uint8List? reasonKey;
     Uint8List? plaintext;
     try {
-      final candidates = context.discovery
-          .where((item) => item.agentId == reason.agentId && item.isCurrent)
-          .toList(growable: false);
-      if (candidates.length != 1) {
-        throw const FormatException('Agent identity is not current');
-      }
-      signingKey = VaultProtocolBytes.base64Decode(
-        candidates.single.ed25519PublicKey,
-        maximumBytes: 32,
-      );
       final messageKey = await _messageKey(reason, context);
       reasonKey = await _reasonCrypto.verifyAndOpenKey(
         reason: reason,
         messageKeySuite: messageKey.suite,
-        signingPublicKey: signingKey,
+        agentSigningKey: agentSigningKey,
         recipientPrivateKey: messageKey.privateKey,
       );
       if (reasonKey.length != 32) {
@@ -201,7 +209,6 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
       }
       return text;
     } finally {
-      signingKey?.fillRange(0, signingKey.length, 0);
       reasonKey?.fillRange(0, reasonKey.length, 0);
       plaintext?.fillRange(0, plaintext.length, 0);
     }
@@ -302,13 +309,11 @@ final class _VaultReasonContext {
     required this.organizationId,
     required this.vault,
     required this.vaultKey,
-    required this.discovery,
   });
 
   final String organizationId;
   final Map<String, dynamic> vault;
   final Uint8List vaultKey;
-  final List<AgentDiscoveryProvisioning> discovery;
   final Map<int, _MessageKey> messageKeys = {};
 
   void dispose() {

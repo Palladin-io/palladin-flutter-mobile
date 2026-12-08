@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
+import 'package:mobile_palladin/features/approval/data/services/agent_structure_signature_verifier.dart';
 import 'package:mobile_palladin/features/approval/data/services/encrypted_reason_crypto_service.dart';
 import 'package:mobile_palladin/features/approval/domain/entities/encrypted_reason.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
@@ -13,6 +15,17 @@ import 'package:sodium/sodium_sumo.dart';
 
 String _base64Url(List<int> bytes) =>
     base64UrlEncode(bytes).replaceAll('=', '');
+
+SigningKeyPublication _agentKey(
+  List<int> publicKey, {
+  String suite = SignatureSuiteIds.ed25519,
+  int keyVersion = 1,
+}) => SigningKeyPublication(
+  signatureSuiteId: suite,
+  keyKind: SigningKeyKinds.agentSigning,
+  keyVersion: keyVersion,
+  publicKey: _base64Url(publicKey),
+);
 
 String _hex(List<int> bytes) =>
     bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
@@ -150,7 +163,7 @@ void main() {
         () => EncryptedReasonCryptoService().verifyAndOpenKey(
           reason: reason,
           messageKeySuite: WrapperSuite.x25519SealedBoxV1,
-          signingPublicKey: Uint8List(32),
+          agentSigningKey: _agentKey(Uint8List(32)),
           recipientPrivateKey: Uint8List(32),
         ),
         throwsA(isA<FormatException>()),
@@ -299,7 +312,7 @@ void main() {
         () => service.verifyAndOpenKey(
           reason: signed,
           messageKeySuite: WrapperSuite.x25519SealedBoxV1,
-          signingPublicKey: signer.publicKey,
+          agentSigningKey: _agentKey(signer.publicKey),
           recipientPrivateKey: recipientPrivateKey,
         ),
         throwsA(isA<FormatException>()),
@@ -308,11 +321,84 @@ void main() {
       opened = await service.verifyAndOpenKey(
         reason: signed,
         messageKeySuite: WrapperSuite.xwingV1,
-        signingPublicKey: signer.publicKey,
+        agentSigningKey: _agentKey(signer.publicKey),
         recipientPrivateKey: recipientPrivateKey,
       );
-
       expect(opened, orderedEquals(reasonKey));
+      opened.fillRange(0, opened.length, 0);
+
+      final suites = SignatureSuiteService(sodium);
+      final hybrid = suites.generateKeyPair(SignatureSuiteIds.ed25519MlDsa65);
+      final hybridKey = _agentKey(
+        hybrid.publicKey,
+        suite: SignatureSuiteIds.ed25519MlDsa65,
+        keyVersion: 2,
+      );
+      try {
+        await expectLater(
+          () => service.verifyAndOpenKey(
+            reason: signed,
+            messageKeySuite: WrapperSuite.xwingV1,
+            agentSigningKey: hybridKey,
+            recipientPrivateKey: recipientPrivateKey,
+          ),
+          throwsA(
+            isA<AgentStructureSignatureException>().having(
+              (error) => error.code,
+              'code',
+              AgentStructureSignatureErrorCode.legacyFormatRejected,
+            ),
+          ),
+          reason: 'no frozen Ed25519 reason once the Agent key is hybrid',
+        );
+
+        final hybridUnsigned = EncryptedReason(
+          descriptor: unsigned.descriptor,
+          encodedSuitePayload: unsigned.encodedSuitePayload,
+          wrappedReasonDek: unsigned.wrappedReasonDek,
+          agentSignature: '',
+          signatureSuiteId: SignatureSuiteIds.ed25519MlDsa65,
+          agentSigningKeyVersion: 2,
+        );
+        final hybridTranscript = service.signatureTranscript(
+          hybridUnsigned,
+          WrapperSuite.xwingV1,
+        );
+        final hybridSigned = EncryptedReason(
+          descriptor: unsigned.descriptor,
+          encodedSuitePayload: unsigned.encodedSuitePayload,
+          wrappedReasonDek: unsigned.wrappedReasonDek,
+          agentSignature: suites.sign(
+            SignatureSuiteIds.ed25519MlDsa65,
+            hybrid.privateKey,
+            AgentStructureSignatureVerifier.reasonContext,
+            hybridTranscript,
+          ),
+          signatureSuiteId: SignatureSuiteIds.ed25519MlDsa65,
+          agentSigningKeyVersion: 2,
+        );
+        hybridTranscript.fillRange(0, hybridTranscript.length, 0);
+
+        opened = await service.verifyAndOpenKey(
+          reason: hybridSigned,
+          messageKeySuite: WrapperSuite.xwingV1,
+          agentSigningKey: hybridKey,
+          recipientPrivateKey: recipientPrivateKey,
+        );
+        expect(opened, orderedEquals(reasonKey));
+        await expectLater(
+          () => service.verifyAndOpenKey(
+            reason: hybridSigned,
+            messageKeySuite: WrapperSuite.xwingV1,
+            agentSigningKey: _agentKey(signer.publicKey),
+            recipientPrivateKey: recipientPrivateKey,
+          ),
+          throwsA(isA<AgentStructureSignatureException>()),
+          reason: 'a hybrid reason never verifies against an Ed25519 key',
+        );
+      } finally {
+        hybrid.privateKey.fillRange(0, hybrid.privateKey.length, 0);
+      }
       sealed.fillRange(0, sealed.length, 0);
       signature.fillRange(0, signature.length, 0);
       fingerprint.fillRange(0, fingerprint.length, 0);

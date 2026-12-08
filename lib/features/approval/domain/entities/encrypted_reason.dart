@@ -5,12 +5,19 @@ final class EncryptedReason {
     required this.encodedSuitePayload,
     required this.wrappedReasonDek,
     required this.agentSignature,
+    this.signatureSuiteId,
+    this.agentSigningKeyVersion,
   });
 
   final Map<String, dynamic> descriptor;
   final String encodedSuitePayload;
   final Map<String, dynamic> wrappedReasonDek;
   final String agentSignature;
+
+  /// Hybrid header: both present, or both absent for the frozen Ed25519
+  /// format. Selects nothing; the Agent's current key publication decides.
+  final String? signatureSuiteId;
+  final int? agentSigningKeyVersion;
 
   Map<String, dynamic> get scope =>
       Map<String, dynamic>.from(descriptor['scope'] as Map);

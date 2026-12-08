@@ -33,6 +33,10 @@ enum ApprovalErrorKind {
   /// rotate onto the active suite before it can receive new access.
   keyMigrationPending,
 
+  /// The Agent's signing key publication is missing or its signature over
+  /// the request does not verify; nothing was decrypted.
+  agentSignatureUnverified,
+
   /// Any other unexpected failure.
   unknown,
 }

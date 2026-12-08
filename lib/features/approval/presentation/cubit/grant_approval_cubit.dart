@@ -81,13 +81,15 @@ class GrantApprovalCubit extends Cubit<GrantApprovalState> {
         return;
       }
       emit(state.copyWith(status: GrantApprovalStatus.ready, review: review));
-    } catch (_) {
+    } catch (error) {
       if (generation != _reviewGeneration || isClosed) return;
       clearReview();
       emit(
         state.copyWith(
           status: GrantApprovalStatus.error,
-          error: ApprovalErrorKind.cryptoFailure,
+          error: error is ApprovalException
+              ? error.kind
+              : ApprovalErrorKind.cryptoFailure,
         ),
       );
     } finally {

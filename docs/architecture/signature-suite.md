@@ -3,8 +3,29 @@
 `lib/core/crypto/signature/` implements palladin-protocol
 `contracts/signature-suite/v1`: `palladin-ed25519-v1` and the hybrid
 `palladin-ed25519-mldsa65-v1` (RFC 10073 id-MLDSA65-Ed25519-SHA512).
-No structure uses it yet; each structure adopts the hybrid suite in its own
-schema migration.
+Each structure adopts the hybrid suite in its own schema migration.
+
+## Agent-signed structures
+
+`AgentStructureSignatureVerifier` (approval feature) implements
+`contracts/agent-structure-signatures/v1`: AgentEntrySubmission v3 and the
+EncryptedReason hybrid header, plus the frozen Ed25519 formats. The only
+authority is the grant/submission response field `agentSigningKey`
+(`{signatureSuiteId, keyKind 2, keyVersion, publicKey}`); the verifier pins
+suite, key kind, version and suite fingerprint from it, and the structure's
+suite must merely equal it. A frozen Ed25519 structure verifies only while
+that publication is still Ed25519 (`legacy-format-rejected` after rotation).
+A missing or unreadable publication is a refusal, never a default Ed25519 key.
+
+- Approval review refuses before opening any key when the grant has no
+  publication; a failed verification is `ApprovalErrorKind.agentSignatureUnverified`
+  and nothing is decrypted.
+- History reasons verify with the same publication. Only for read-only display,
+  a frozen reason accepted before the Agent's hybrid rotation verifies with the
+  grant's `agentSigningPublicKey` (Ed25519, version 1). Approval never does this.
+- Discovery's `ed25519PublicKey` is not a reason authority.
+- Mobile has no submission screen; the submission verifier is a tested service.
+  The signing-key fingerprint is not displayed: web has no pattern for it yet.
 
 - `SignatureSuiteService` signs, verifies, derives public keys, generates
   64-byte seed keys and computes suite fingerprints. Verification selects the
@@ -27,4 +48,6 @@ other ABIs use the CBMC-verified C code.
 
 Tests: `test/core/crypto/signature_suite_vectors_test.dart` replays every
 vector from `test/fixtures/signature-suite-v1/` byte for byte, including the
-RFC 10073 known answer.
+RFC 10073 known answer. `test/features/approval/agent_structure_signature_verifier_test.dart`
+replays the submission and EncryptedReason vectors of
+`test/fixtures/agent-structure-signatures-v1/`.

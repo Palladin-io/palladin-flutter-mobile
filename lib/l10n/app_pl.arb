@@ -819,6 +819,7 @@
   "approvalErrorCrypto": "Nie udało się bezpiecznie przygotować poświadczenia. Spróbuj ponownie.",
   "approvalErrorVaultLocked": "Najpierw odblokuj sejf, aby zatwierdzić tę prośbę.",
   "approvalErrorKeyMigrationPending": "Ten agent musi najpierw zaktualizować swój klucz szyfrujący, zanim otrzyma dostęp.",
+  "approvalErrorAgentSignature": "Nie udało się zweryfikować podpisu agenta pod tą prośbą. Nie można jej zatwierdzić.",
   "approvalErrorUnknown": "Coś poszło nie tak. Spróbuj ponownie.",
   "grantAccessTitleAgent": "Dodaj agenta",
   "grantAccessTitleVault": "Przyznaj dostęp",

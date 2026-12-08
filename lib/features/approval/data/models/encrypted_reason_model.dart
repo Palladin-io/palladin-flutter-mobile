@@ -16,6 +16,8 @@ final class EncryptedReasonModel {
         json['wrappedReasonDek'] as Map,
       ),
       agentSignature: json['agentSignature'] as String,
+      signatureSuiteId: json['signatureSuiteId'] as String?,
+      agentSigningKeyVersion: json['agentSigningKeyVersion'] as int?,
     );
   }
 }

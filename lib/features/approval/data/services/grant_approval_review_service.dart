@@ -17,6 +17,8 @@ import '../../../vault/domain/entities/agent_visibility_policy.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../datasources/approval_remote_datasource.dart';
 import '../../domain/entities/pending_grant.dart';
+import '../../domain/exceptions/approval_exceptions.dart';
+import 'agent_structure_signature_verifier.dart';
 import 'encrypted_reason_crypto_service.dart';
 import 'pending_grant_reason_binding.dart';
 
@@ -73,7 +75,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     required VaultProtocolSignatureService signatures,
     required this._discovery,
     required this._approval,
-    EncryptedReasonCryptoService? reasonCrypto,
+    EncryptedReasonCrypto? reasonCrypto,
   }) : _reasonCrypto = reasonCrypto ?? EncryptedReasonCryptoService();
 
   final VaultRemoteDatasource _vaults;
@@ -81,7 +83,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
   final VaultRotationCryptoService _keys;
   final AgentDiscoveryRemote _discovery;
   final ApprovalRemoteDatasource _approval;
-  final EncryptedReasonCryptoService _reasonCrypto;
+  final EncryptedReasonCrypto _reasonCrypto;
 
   @override
   Future<GrantApprovalReview> open({
@@ -91,7 +93,6 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     var stage = 'grant-fetch';
     Uint8List? vaultKey;
     Uint8List? messagePrivateKey;
-    Uint8List? signingKey;
     Uint8List? reasonKey;
     Uint8List? plaintext;
     CanonicalEntrySnapshot? entry;
@@ -101,6 +102,12 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
       final fresh = freshModel.toEntity();
       stage = 'scope-validation';
       final reason = requireBoundGrantReason(fresh);
+      stage = 'signing-key';
+      final agentSigningKey =
+          fresh.agentSigningKey ??
+          (throw const ApprovalException(
+            ApprovalErrorKind.agentSignatureUnverified,
+          ));
       stage = 'vault-fetch';
       final vault = await _vaults.getEncryptedVault(grant.vaultId);
       stage = 'vault-validation';
@@ -113,11 +120,6 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
         throw const FormatException('Agent identity is not current');
       }
       final candidate = candidates.single;
-      stage = 'signing-key';
-      signingKey = VaultProtocolBytes.base64Decode(
-        candidate.ed25519PublicKey,
-        maximumBytes: 32,
-      );
       stage = 'vault-key';
       vaultKey = await _keys.openMemberVaultKey(
         Map<String, dynamic>.from(vault['memberVaultKey'] as Map),
@@ -158,12 +160,18 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
         messagePublicKey.fillRange(0, messagePublicKey.length, 0);
       }
       stage = 'reason-key';
-      reasonKey = await _reasonCrypto.verifyAndOpenKey(
-        reason: reason,
-        messageKeySuite: messageKeySuite,
-        signingPublicKey: signingKey,
-        recipientPrivateKey: openedMessagePrivateKey,
-      );
+      try {
+        reasonKey = await _reasonCrypto.verifyAndOpenKey(
+          reason: reason,
+          messageKeySuite: messageKeySuite,
+          agentSigningKey: agentSigningKey,
+          recipientPrivateKey: openedMessagePrivateKey,
+        );
+      } on AgentStructureSignatureException {
+        throw const ApprovalException(
+          ApprovalErrorKind.agentSignatureUnverified,
+        );
+      }
       final openedReasonKey = reasonKey;
       if (openedReasonKey.length != 32) {
         throw const FormatException('Invalid ReasonDEK');
@@ -239,13 +247,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
       rethrow;
     } finally {
       entry?.clear();
-      for (final value in [
-        vaultKey,
-        messagePrivateKey,
-        signingKey,
-        reasonKey,
-        plaintext,
-      ]) {
+      for (final value in [vaultKey, messagePrivateKey, reasonKey, plaintext]) {
         value?.fillRange(0, value.length, 0);
       }
     }
