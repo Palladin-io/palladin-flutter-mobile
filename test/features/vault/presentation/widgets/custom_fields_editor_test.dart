@@ -9,20 +9,27 @@ void main() {
     tester,
   ) async {
     List<CustomField>? emitted;
+    bool? emittedValid;
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: CustomFieldsEditor(
-            initial: [
-              CustomField.text(
-                id: '11111111-2222-4333-8444-555555555555',
-                label: 'Old',
-                value: 'synthetic',
-              ),
-            ],
-            onChanged: (fields, _) => emitted = fields,
+          // The Entry form rebuilds the editor on every change.
+          body: StatefulBuilder(
+            builder: (context, setState) => CustomFieldsEditor(
+              initial: [
+                CustomField.text(
+                  id: '11111111-2222-4333-8444-555555555555',
+                  label: 'Old',
+                  value: 'synthetic',
+                ),
+              ],
+              onChanged: (fields, valid) => setState(() {
+                emitted = fields;
+                emittedValid = valid;
+              }),
+            ),
           ),
         ),
       ),
@@ -36,5 +43,11 @@ void main() {
     await tester.enterText(labelField.first, 'Café');
     await tester.pump();
     expect(emitted?.single.label, 'Café');
+
+    // 65 emoji are 65 graphemes but 130 UTF-16 code units.
+    await tester.enterText(labelField.first, '\u{1F511}' * 65);
+    await tester.pump();
+    expect(emittedValid, isFalse);
+    expect(find.text('Use at most 128 characters.'), findsOneWidget);
   });
 }

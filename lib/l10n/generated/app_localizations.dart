@@ -2864,6 +2864,12 @@ abstract class AppLocalizations {
   /// **'Add a name for this field'**
   String get entryFieldNameRequired;
 
+  /// Inline validation shown when a custom field name exceeds the grant label limit
+  ///
+  /// In en, this message translates to:
+  /// **'Use at most {max} characters.'**
+  String entryFieldNameTooLong(int max);
+
   /// Title of the TOTP setup bottom sheet
   ///
   /// In en, this message translates to:

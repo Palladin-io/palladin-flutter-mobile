@@ -40,7 +40,7 @@ regexTarget = "secret"
 paths = [
   '''^test/fixtures/grant-payload/v2/vectors\.json$''',
   '''^test/fixtures/grant-payload/v3/vectors\.json$''',
-  '''^test/features/vault/data/services/grant_payload_v2_test\.dart$''',
+  '''^test/features/vault/data/services/grant_payload_v3_test\.dart$''',
   '''^test/features/vault/data/services/canonical_entry_v2_interop_test\.dart$''',
   '''^test/features/approval/grant_protocol_security_test\.dart$''',
   '''^test/features/approval/approval_repository_method_policy_test\.dart$''',
