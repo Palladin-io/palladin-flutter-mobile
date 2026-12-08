@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/widgets/primary_button.dart';
+import 'package:mobile_palladin/core/widgets/privacy_cover.dart';
 import 'package:mobile_palladin/core/storage/biometric_key_store.dart';
 import 'package:mobile_palladin/features/unlock/presentation/cubit/unlock_cubit.dart';
 import 'package:mobile_palladin/features/unlock/presentation/pages/unlock_page.dart';
@@ -253,4 +254,37 @@ void main() {
       );
     }
   }
+
+  testWidgets('privacy cover keeps the logo where the unlock page shows it', (
+    tester,
+  ) async {
+    await getIt.reset();
+    addTearDown(getIt.reset);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+    addTearDown(tester.view.reset);
+    final cubit = _Unlock();
+    whenListen(
+      cubit,
+      const Stream<UnlockState>.empty(),
+      initialState: const UnlockInitial(),
+    );
+    when(() => cubit.isBiometricAvailable()).thenAnswer((_) async => false);
+    getIt.registerFactory<UnlockCubit>(() => cubit);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) =>
+            Stack(children: [?child, const PrivacyCover()]),
+        home: const UnlockPage(),
+      ),
+    );
+    await tester.pump();
+
+    final logos = find.image(const AssetImage('assets/images/logo.png'));
+    expect(logos, findsNWidgets(2));
+    expect(tester.getRect(logos.first), tester.getRect(logos.last));
+  });
 }

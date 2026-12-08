@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/storage/biometric_key_store.dart';
+import '../../../../core/utils/app_auth_prompt.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/storage/account_secret_store.dart';
 import '../../../onboarding/data/services/default_vault_provisioner.dart';
@@ -208,7 +209,7 @@ class UnlockCubit extends Cubit<UnlockState> {
     try {
       late final Future<AccountResponse> accountRead;
       try {
-        final keyRead = keyStore.unlockKey(copy);
+        final keyRead = AppAuthPrompt.guard(() => keyStore.unlockKey(copy));
         // Overlap fresh account I/O with OS authentication without delaying the
         // local prompt. Cancellation must not leave an unobserved HTTP error.
         accountRead = Future.sync(datasource.getUnlockAccount)..ignore();

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/app_auth_prompt.dart';
+
 import '../theme/app_colors.dart';
 import 'brand_hero.dart';
 import 'auth_brand_layout.dart';
@@ -9,6 +11,10 @@ import 'auth_brand_layout.dart';
 class PrivacyCover extends StatelessWidget {
   const PrivacyCover({super.key});
 
+  static bool covers(AppLifecycleState state) =>
+      state != AppLifecycleState.resumed &&
+      !(state == AppLifecycleState.inactive && AppAuthPrompt.active.value > 0);
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
@@ -16,8 +22,15 @@ class PrivacyCover extends StatelessWidget {
       child: Material(
         color: AppColors.backgroundGradient(brightness).colors.first,
         child: AuthBrandBackground(
-          child: Center(
-            child: BrandHero(textColor: BrandHero.textColorFor(brightness)),
+          // Same anchor as the unlock lockup, so uncovering does not move it.
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(top: BrandHero.authTopSpacing),
+                child: BrandHero(textColor: BrandHero.textColorFor(brightness)),
+              ),
+            ),
           ),
         ),
       ),

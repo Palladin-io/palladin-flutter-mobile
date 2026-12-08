@@ -62,6 +62,9 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
   `type` is sent with either approve request only when it is non-empty and
   differs from the declared type (null keeps the declared type). Expiry, 404 and terminal results replace the form. After
   approval the Agents list refreshes and Agent details open.
+- **Agent type display:** the card and details show a built-in type's localized
+  label (`agentTypeLabel`) and any custom, runtime-declared type verbatim, like
+  the web panel; "Unknown" appears only when the type is unset.
 - **Discovery provisioning:** right after approval (the Approve action stays
   busy) and after every unlock / foreground repair, `AgentDiscoveryReconciler`
   (vault feature) provisions every pending Agent in every Vault, so a
