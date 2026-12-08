@@ -18,6 +18,7 @@ void main() {
       final outputs = service.deriveOutputsFromRoot(
         accountRoot: _decode('5NWVu_9TkyrsWRtZhENZzDYTeSUcLnMYIFGBzv_8_eg'),
         accountId: '00112233-4455-4677-8899-aabbccddeeff',
+        kdfSalt: salt,
       );
       expect(
         _encode(outputs.authCredential),

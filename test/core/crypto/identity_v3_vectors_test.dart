@@ -18,7 +18,7 @@ void main() {
     final expected = v2['expected'] as Map<String, dynamic>;
     final service = IdentityKdfService();
 
-    test('prehash, output salt and outputs match the frozen vector', () {
+    test('prehash and outputs match the frozen vector', () {
       final secret = b64urlBytes(input['accountSecretBase64url'] as String);
       final salt = b64urlBytes(input['kdfSaltBase64url'] as String);
       expect(
@@ -29,15 +29,6 @@ void main() {
           ),
         ),
         expected['passwordPrehashBase64url'],
-      );
-      expect(
-        b64url(
-          service.outputSaltV2(
-            accountId: input['accountId'] as String,
-            kdfSalt: salt,
-          ),
-        ),
-        expected['outputSaltBase64url'],
       );
       final outputs = service.deriveV2OutputsFromRoot(
         accountRoot: b64urlBytes(

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/storage/account_secret_store.dart';
@@ -15,9 +14,6 @@ abstract final class IdentityKdfProfile {
   static const parallelism = 1;
   static const outputBytes = 32;
   static const saltBytes = 16;
-  static const authCredentialInfo =
-      'palladin/identity/password-v1/auth-credential';
-  static const masterKeyInfo = 'palladin/identity/password-v1/master-key';
 }
 
 /// Identity security version 2 profile: password plus Secret Key
@@ -32,8 +28,6 @@ abstract final class IdentityKdfProfileV2 {
   static const saltBytes = 16;
   static const accountSecretBytes = 32;
   static const maximumPasswordUtf8Bytes = 1024;
-  static const authCredentialInfo = 'palladin:identity:v2:auth-credential';
-  static const masterKeyInfo = 'palladin:identity:v2:master-key';
 }
 
 /// Public metadata authenticated by the backend Identity state machine.
@@ -167,25 +161,21 @@ class IdentityKdfService {
   Future<Uint8List> generateKdfSalt() async =>
       core.randomBytes(length: IdentityKdfProfile.saltBytes);
 
-  /// Derives password-only v1 outputs (frozen contract vectors).
+  /// Derives password-only v1 outputs (frozen contract vectors). The core
+  /// runs Argon2id on a worker thread, never on the UI isolate.
   Future<IdentityKdfOutputs> derive({
     required String password,
     required String accountId,
     required Uint8List kdfSalt,
-  }) async {
-    if (kdfSalt.length != IdentityKdfProfile.saltBytes) {
-      throw const FormatException('Invalid Identity KDF input length');
-    }
-    final passwordBytes = Uint8List.fromList(utf8.encode(password));
-    Uint8List? root;
-    try {
-      root = await _argon2id(passwordBytes, kdfSalt);
-      return deriveOutputsFromRoot(accountRoot: root, accountId: accountId);
-    } finally {
-      passwordBytes.fillRange(0, passwordBytes.length, 0);
-      root?.fillRange(0, root.length, 0);
-    }
-  }
+  }) async => _outputs(
+    await _guardAsync(
+      () => core.identityV1Derive(
+        password: password,
+        accountId: accountId,
+        kdfSalt: kdfSalt,
+      ),
+    ),
+  );
 
   /// Derives security-version-2 outputs from the password and Secret Key.
   Future<IdentityKdfOutputs> deriveV2({
@@ -193,40 +183,16 @@ class IdentityKdfService {
     required String accountId,
     required Uint8List kdfSalt,
     required Uint8List accountSecret,
-  }) async {
-    if (kdfSalt.length != IdentityKdfProfileV2.saltBytes ||
-        accountSecret.length != IdentityKdfProfileV2.accountSecretBytes) {
-      throw const FormatException('Invalid Identity KDF input length');
-    }
-    final prehash = passwordPrehashV2(
-      password: password,
-      accountSecret: accountSecret,
-    );
-    Uint8List? root;
-    try {
-      root = await _argon2id(prehash, kdfSalt);
-      return deriveV2OutputsFromRoot(
-        accountRoot: root,
+  }) async => _outputs(
+    await _guardAsync(
+      () => core.identityV2Derive(
+        password: password,
+        accountSecret: accountSecret,
         accountId: accountId,
         kdfSalt: kdfSalt,
-      );
-    } finally {
-      prehash.fillRange(0, prehash.length, 0);
-      root?.fillRange(0, root.length, 0);
-    }
-  }
-
-  /// Both profiles share Argon2id(m=32 MiB, t=2, p=1, 32 bytes); the core
-  /// runs it on a worker thread, never on the UI isolate.
-  Future<Uint8List> _argon2id(Uint8List password, Uint8List salt) =>
-      core.argon2Id(
-        password: password,
-        salt: salt,
-        memoryKib: IdentityKdfProfileV2.memoryKiB,
-        iterations: IdentityKdfProfileV2.iterations,
-        parallelism: IdentityKdfProfileV2.parallelism,
-        outputBytes: IdentityKdfProfileV2.outputBytes,
-      );
+      ),
+    ),
+  );
 
   /// `HMAC-SHA-256(AccountSecret, PLDNID2PW || u16(2) || u32(len) || pw)`.
   Uint8List passwordPrehashV2({
@@ -234,24 +200,19 @@ class IdentityKdfService {
     required Uint8List accountSecret,
   }) {
     final passwordBytes = Uint8List.fromList(utf8.encode(password));
-    if (passwordBytes.length > IdentityKdfProfileV2.maximumPasswordUtf8Bytes) {
-      passwordBytes.fillRange(0, passwordBytes.length, 0);
-      throw const FormatException('Password exceeds the Identity KDF limit');
-    }
-    final length = ByteData(4)..setUint32(0, passwordBytes.length);
-    final input = _concat([
-      Uint8List.fromList(ascii.encode('PLDNID2PW')),
-      Uint8List.fromList([0, IdentityKdfProfileV2.securityVersion]),
-      length.buffer.asUint8List(),
-      passwordBytes,
-    ]);
     try {
-      return Uint8List.fromList(
-        Hmac(sha256, accountSecret).convert(input).bytes,
+      if (passwordBytes.length >
+          IdentityKdfProfileV2.maximumPasswordUtf8Bytes) {
+        throw const FormatException('Password exceeds the Identity KDF limit');
+      }
+      return _guard(
+        () => core.identityV2Prehash(
+          password: passwordBytes,
+          accountSecret: accountSecret,
+        ),
       );
     } finally {
       passwordBytes.fillRange(0, passwordBytes.length, 0);
-      input.fillRange(0, input.length, 0);
     }
   }
 
@@ -260,86 +221,51 @@ class IdentityKdfService {
     required Uint8List accountRoot,
     required String accountId,
     required Uint8List kdfSalt,
-  }) {
-    if (accountRoot.length != IdentityKdfProfileV2.outputBytes) {
-      throw const FormatException('Invalid Identity KDF input length');
-    }
-    final outputSalt = outputSaltV2(accountId: accountId, kdfSalt: kdfSalt);
-    try {
-      return IdentityKdfOutputs(
-        authCredential: _hkdf(
-          accountRoot,
-          outputSalt,
-          IdentityKdfProfileV2.authCredentialInfo,
-        ),
-        masterKey: _hkdf(
-          accountRoot,
-          outputSalt,
-          IdentityKdfProfileV2.masterKeyInfo,
-        ),
-      );
-    } finally {
-      outputSalt.fillRange(0, outputSalt.length, 0);
-    }
-  }
-
-  /// `SHA-256(PLDNID2HK || u16(2) || accountId || kdfSalt)`.
-  Uint8List outputSaltV2({
-    required String accountId,
-    required Uint8List kdfSalt,
-  }) => Uint8List.fromList(
-    sha256
-        .convert(
-          _concat([
-            Uint8List.fromList(ascii.encode('PLDNID2HK')),
-            Uint8List.fromList([0, IdentityKdfProfileV2.securityVersion]),
-            _uuidBytes(accountId),
-            kdfSalt,
-          ]),
-        )
-        .bytes,
+  }) => _outputs(
+    _guard(
+      () => core.identityV2OutputsFromRoot(
+        root: accountRoot,
+        accountId: accountId,
+        salt: kdfSalt,
+      ),
+    ),
   );
 
-  /// Exposes the non-Argon portion for language-neutral contract vectors.
+  /// Non-Argon portion of the v1 derivation for language-neutral vectors.
   IdentityKdfOutputs deriveOutputsFromRoot({
     required Uint8List accountRoot,
     required String accountId,
-  }) {
-    if (accountRoot.length != IdentityKdfProfile.outputBytes) {
-      throw const FormatException('Invalid Identity KDF input length');
-    }
-    final outputSalt = _uuidBytes(accountId);
-    try {
-      return IdentityKdfOutputs(
-        authCredential: _hkdf(
-          accountRoot,
-          outputSalt,
-          IdentityKdfProfile.authCredentialInfo,
-        ),
-        masterKey: _hkdf(
-          accountRoot,
-          outputSalt,
-          IdentityKdfProfile.masterKeyInfo,
-        ),
+    required Uint8List kdfSalt,
+  }) => _outputs(
+    _guard(
+      () => core.identityV1OutputsFromRoot(
+        root: accountRoot,
+        accountId: accountId,
+        salt: kdfSalt,
+      ),
+    ),
+  );
+
+  static IdentityKdfOutputs _outputs(core.IdentityKeyMaterial material) =>
+      IdentityKdfOutputs(
+        authCredential: material.authCredential,
+        masterKey: material.masterKey,
       );
-    } finally {
-      outputSalt.fillRange(0, outputSalt.length, 0);
+
+  /// Length and account-id violations keep their historic FormatException.
+  static T _guard<T>(T Function() call) {
+    try {
+      return call();
+    } on core.PalladinCryptoException {
+      throw const FormatException('Invalid Identity KDF input');
     }
   }
 
-  Uint8List _hkdf(Uint8List root, Uint8List salt, String infoValue) {
-    final prk = Uint8List.fromList(Hmac(sha256, salt).convert(root).bytes);
-    final info = Uint8List.fromList(ascii.encode(infoValue));
-    final input = _concat([
-      info,
-      Uint8List.fromList([1]),
-    ]);
+  static Future<T> _guardAsync<T>(Future<T> Function() call) async {
     try {
-      return Uint8List.fromList(Hmac(sha256, prk).convert(input).bytes);
-    } finally {
-      prk.fillRange(0, prk.length, 0);
-      info.fillRange(0, info.length, 0);
-      input.fillRange(0, input.length, 0);
+      return await call();
+    } on core.PalladinCryptoException {
+      throw const FormatException('Invalid Identity KDF input');
     }
   }
 
@@ -351,26 +277,5 @@ class IdentityKdfService {
       throw const FormatException('Invalid base64url field length');
     }
     return decoded;
-  }
-
-  Uint8List _uuidBytes(String value) {
-    final hex = value.replaceAll('-', '');
-    if (!RegExp(r'^[0-9a-fA-F]{32}$').hasMatch(hex)) {
-      throw const FormatException(
-        'Identity account ID must be an RFC 4122 UUID',
-      );
-    }
-    return Uint8List.fromList([
-      for (var i = 0; i < hex.length; i += 2)
-        int.parse(hex.substring(i, i + 2), radix: 16),
-    ]);
-  }
-
-  Uint8List _concat(List<Uint8List> parts) {
-    final builder = BytesBuilder(copy: false);
-    for (final part in parts) {
-      builder.add(part);
-    }
-    return builder.takeBytes();
   }
 }
