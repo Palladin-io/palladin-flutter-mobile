@@ -2,12 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile_palladin/core/crypto/signature/ml_dsa65.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
-import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../support/vector_helpers.dart';
 
 const _hybrid = SignatureSuiteIds.ed25519MlDsa65;
+const _mlDsaSignatureBytes = 3309;
 const _vaultContext = 'PLDNSIGFX1:VAULT-SIGNING:';
 
 void main() {
@@ -243,21 +242,21 @@ void main() {
       );
 
       final swapped = Uint8List.fromList([
-        ...signature.sublist(MlDsa65.signatureBytes),
-        ...signature.sublist(0, MlDsa65.signatureBytes),
+        ...signature.sublist(_mlDsaSignatureBytes),
+        ...signature.sublist(0, _mlDsaSignatureBytes),
       ]);
       expect(
         () => verify(b64url(swapped)),
         failsWith(SignatureSuiteErrorCode.verificationFailed),
       );
 
-      final ed25519Only = signature.sublist(MlDsa65.signatureBytes);
+      final ed25519Only = signature.sublist(_mlDsaSignatureBytes);
       expect(
         () => verify(b64url(ed25519Only)),
         failsWith(SignatureSuiteErrorCode.malformedSignature),
       );
       final ed25519Padded = Uint8List(signature.length)
-        ..setAll(MlDsa65.signatureBytes, ed25519Only);
+        ..setAll(_mlDsaSignatureBytes, ed25519Only);
       expect(
         () => verify(b64url(ed25519Padded)),
         failsWith(SignatureSuiteErrorCode.verificationFailed),
@@ -275,26 +274,5 @@ void main() {
         failsWith(SignatureSuiteErrorCode.invalidContext),
       );
     });
-  });
-
-  test('ML-DSA-65 binds its context and rejects malformed inputs', () {
-    final mlDsa = const MlDsa65();
-    final seed = core.randomBytes(length: MlDsa65.seedBytes);
-    final publicKey = mlDsa.publicKeyFromSeed(seed);
-    final message = utf8.encode('message');
-    final context = utf8.encode('context');
-    final signature = mlDsa.sign(seed, message, context);
-
-    expect(mlDsa.verify(publicKey, message, context, signature), isTrue);
-    expect(mlDsa.verify(publicKey, message, Uint8List(0), signature), isFalse);
-    expect(
-      mlDsa.verify(publicKey, message, context, signature.sublist(1)),
-      isFalse,
-    );
-    expect(
-      () => mlDsa.sign(seed, message, Uint8List(256)),
-      throwsArgumentError,
-    );
-    expect(() => mlDsa.publicKeyFromSeed(Uint8List(31)), throwsArgumentError);
   });
 }

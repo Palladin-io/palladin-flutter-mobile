@@ -1,11 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
-
-import 'ml_dsa65.dart';
 
 /// Build-time copy of palladin-protocol `contracts/signature-suite/v1`.
 /// There is no runtime registration or negotiation: a suite is usable only
@@ -160,39 +156,41 @@ final class SigningKeyPair {
 /// suite always comes from the publication matched against the
 /// independently pinned anchor, never from the envelope.
 final class SignatureSuiteService {
-  SignatureSuiteService()
-    : _suites = {
-        SignatureSuiteIds.ed25519: const _Ed25519V1(),
-        SignatureSuiteIds.ed25519MlDsa65: const Ed25519MlDsa65V1(),
-      };
+  const SignatureSuiteService();
 
-  final Map<String, _SignatureSuite> _suites;
+  static const _privateKeyBytes = {
+    SignatureSuiteIds.ed25519: 32,
+    SignatureSuiteIds.ed25519MlDsa65: 64,
+  };
 
   /// Fresh, independent component keys; never derived from or reused with
   /// another key.
   SigningKeyPair generateKeyPair(String signatureSuiteId) {
-    final suite = _suiteFor(signatureSuiteId);
-    final privateKey = core.randomBytes(length: suite.privateKeyBytes);
+    final length =
+        _privateKeyBytes[signatureSuiteId] ??
+        (throw _fail(SignatureSuiteErrorCode.unsupportedSuite));
+    final privateKey = core.randomBytes(length: length);
     return SigningKeyPair(
       signatureSuiteId: signatureSuiteId,
-      publicKey: suite.publicKeyFromPrivateKey(privateKey),
+      publicKey: derivePublicKey(signatureSuiteId, privateKey),
       privateKey: privateKey,
     );
   }
 
-  Uint8List derivePublicKey(String signatureSuiteId, Uint8List privateKey) {
-    final suite = _suiteFor(signatureSuiteId);
-    if (privateKey.length != suite.privateKeyBytes) {
-      throw _fail(SignatureSuiteErrorCode.malformedPublication);
-    }
-    return suite.publicKeyFromPrivateKey(privateKey);
-  }
+  Uint8List derivePublicKey(String signatureSuiteId, Uint8List privateKey) =>
+      _guard(
+        () => core.deriveSigningPublicKey(
+          suiteId: signatureSuiteId,
+          privateKey: privateKey,
+        ),
+      );
 
   /// Suite fingerprint of a publication: the value a trust anchor pins.
-  Uint8List fingerprint(SigningKeyPublication publication) {
-    final (suite, publicKey) = _parsePublication(publication);
-    return suite.fingerprint(publicKey, publication.keyKind);
-  }
+  Uint8List fingerprint(SigningKeyPublication publication) => _guard(
+    () => core.signingKeyFingerprint(
+      publicationJson: jsonEncode(publication.toJson()),
+    ),
+  );
 
   /// Signs a transcript that begins with ASCII([context]), the owning
   /// structure's signature domain, and already contains `signatureSuiteId`.
@@ -202,14 +200,14 @@ final class SignatureSuiteService {
     Uint8List privateKey,
     String context,
     Uint8List message,
-  ) {
-    final suite = _suiteFor(signatureSuiteId);
-    if (privateKey.length != suite.privateKeyBytes) {
-      throw _fail(SignatureSuiteErrorCode.malformedPublication);
-    }
-    final contextValue = _contextBytes(context, message);
-    return _encode(suite.sign(privateKey, contextValue, message));
-  }
+  ) => _guard(
+    () => core.signWithSuite(
+      suiteId: signatureSuiteId,
+      privateKey: privateKey,
+      contextJson: jsonEncode(context),
+      message: message,
+    ),
+  );
 
   /// Verifies in the order fixed by signature-suite v1; throws
   /// [SignatureSuiteException] and returns only on success.
@@ -219,313 +217,94 @@ final class SignatureSuiteService {
     required SignatureEnvelope envelope,
     required String context,
     required Uint8List message,
-  }) {
-    _suiteFor(envelope.signatureSuiteId);
-    _suiteFor(pinned.signatureSuiteId);
-    final (suite, publicKey) = _parsePublication(publication);
-    final pinnedFingerprint = _tryDecode(pinned.fingerprint);
-    if (pinned.signatureSuiteId != publication.signatureSuiteId ||
-        pinned.keyKind != publication.keyKind ||
-        pinned.keyVersion != publication.keyVersion ||
-        pinnedFingerprint == null ||
-        !_equal(
-          pinnedFingerprint,
-          suite.fingerprint(publicKey, publication.keyKind),
-        )) {
-      throw _fail(SignatureSuiteErrorCode.signerMismatch);
-    }
-    if (envelope.signatureSuiteId != publication.signatureSuiteId) {
-      throw _fail(SignatureSuiteErrorCode.suiteMismatch);
-    }
-    final contextValue = _contextBytes(context, message);
-    final signature = _tryDecode(envelope.signature);
-    if (signature == null || signature.length != suite.signatureBytes) {
-      throw _fail(SignatureSuiteErrorCode.malformedSignature);
-    }
-    if (!suite.verify(publicKey, contextValue, message, signature)) {
-      throw _fail(SignatureSuiteErrorCode.verificationFailed);
-    }
-  }
+  }) => _guard(
+    () => core.verifyWithSuite(
+      pinnedJson: jsonEncode({
+        'signatureSuiteId': pinned.signatureSuiteId,
+        'keyKind': pinned.keyKind,
+        'keyVersion': pinned.keyVersion,
+        'fingerprint': pinned.fingerprint,
+      }),
+      publicationJson: jsonEncode(publication.toJson()),
+      envelopeJson: jsonEncode({
+        'signatureSuiteId': envelope.signatureSuiteId,
+        'signature': envelope.signature,
+      }),
+      contextJson: jsonEncode(context),
+      message: message,
+    ),
+  );
+}
 
-  // Both registered suites are `active` (sign and verify); `suite-not-writable`
-  // applies once a suite becomes read-only.
-  _SignatureSuite _suiteFor(String id) =>
-      _suites[id] ?? (throw _fail(SignatureSuiteErrorCode.unsupportedSuite));
-
-  (_SignatureSuite, Uint8List) _parsePublication(
-    SigningKeyPublication publication,
-  ) {
-    final suite = _suiteFor(publication.signatureSuiteId);
-    final publicKey = _tryDecode(publication.publicKey);
-    if (!SigningKeyKinds.all.contains(publication.keyKind) ||
-        publication.keyVersion < 1 ||
-        publication.keyVersion > 0xffffffff ||
-        publicKey == null ||
-        publicKey.length != suite.publicKeyBytes) {
-      throw _fail(SignatureSuiteErrorCode.malformedPublication);
+/// Maps the core's contract codes onto [SignatureSuiteErrorCode].
+T _guard<T>(T Function() call) {
+  try {
+    return call();
+  } on core.PalladinCryptoException catch (error) {
+    if (error.kind != 'SignatureSuiteError') rethrow;
+    for (final code in SignatureSuiteErrorCode.values) {
+      if (code.wireValue == error.message) throw SignatureSuiteException(code);
     }
-    return (suite, publicKey);
-  }
-
-  static final _contextPattern = RegExp(r'^[\x21-\x7e]{1,255}$');
-
-  static Uint8List _contextBytes(String context, Uint8List message) {
-    if (!_contextPattern.hasMatch(context)) {
-      throw _fail(SignatureSuiteErrorCode.invalidContext);
-    }
-    final bytes = ascii.encode(context);
-    if (message.length < bytes.length) {
-      throw _fail(SignatureSuiteErrorCode.invalidContext);
-    }
-    for (var index = 0; index < bytes.length; index++) {
-      if (message[index] != bytes[index]) {
-        throw _fail(SignatureSuiteErrorCode.invalidContext);
-      }
-    }
-    return bytes;
-  }
-
-  static final _base64UrlPattern = RegExp(r'^[A-Za-z0-9_-]*$');
-
-  /// Strict canonical unpadded base64url, or null.
-  static Uint8List? _tryDecode(String value) {
-    if (!_base64UrlPattern.hasMatch(value)) return null;
-    try {
-      final bytes = base64Url.decode(base64Url.normalize(value));
-      return _encode(bytes) == value ? bytes : null;
-    } on FormatException {
-      return null;
-    }
-  }
-
-  static String _encode(Uint8List value) =>
-      base64Url.encode(value).replaceAll('=', '');
-
-  static bool _equal(Uint8List left, Uint8List right) {
-    if (left.length != right.length) return false;
-    var difference = 0;
-    for (var index = 0; index < left.length; index++) {
-      difference |= left[index] ^ right[index];
-    }
-    return difference == 0;
+    rethrow;
   }
 }
 
 SignatureSuiteException _fail(SignatureSuiteErrorCode code) =>
     SignatureSuiteException(code);
 
-sealed class _SignatureSuite {
-  const _SignatureSuite();
-
-  int get publicKeyBytes;
-  int get privateKeyBytes;
-  int get signatureBytes;
-  Uint8List fingerprint(Uint8List publicKey, int keyKind);
-  Uint8List publicKeyFromPrivateKey(Uint8List privateKey);
-  Uint8List sign(Uint8List privateKey, Uint8List context, Uint8List message);
-  bool verify(
-    Uint8List publicKey,
-    Uint8List context,
-    Uint8List message,
-    Uint8List signature,
-  );
-}
-
-Uint8List _sha256(List<List<int>> parts) {
-  final builder = BytesBuilder(copy: false);
-  for (final part in parts) {
-    builder.add(part);
-  }
-  return Uint8List.fromList(sha256.convert(builder.takeBytes()).bytes);
-}
-
-Uint8List _u16(int value) =>
-    Uint8List(2)..buffer.asByteData().setUint16(0, value);
-
-/// RFC 8032 Ed25519 from the Rust core; the private key is the 32-byte seed.
-final class _Ed25519 {
-  const _Ed25519();
-
-  static const seedBytes = 32;
-  static const publicKeyBytes = 32;
-  static const signatureBytes = 64;
-
-  Uint8List publicKey(Uint8List seed) =>
-      core.ed25519SeedKeypair(seed: seed).publicKey;
-
-  Uint8List sign(Uint8List seed, Uint8List message) =>
-      core.ed25519Sign(seed: seed, message: message);
-
-  bool verify(Uint8List publicKey, Uint8List message, Uint8List signature) {
-    if (publicKey.length != publicKeyBytes ||
-        signature.length != signatureBytes) {
-      return false;
-    }
-    return core.ed25519Verify(
-      publicKey: publicKey,
-      message: message,
-      signature: signature,
-    );
-  }
-}
-
-/// `palladin-ed25519-v1`: classic Ed25519 over the transcript with the
-/// frozen vault-v2 fingerprint (no suite id).
-final class _Ed25519V1 extends _SignatureSuite {
-  const _Ed25519V1() : _ed25519 = const _Ed25519();
-
-  final _Ed25519 _ed25519;
-
-  @override
-  int get publicKeyBytes => _Ed25519.publicKeyBytes;
-  @override
-  int get privateKeyBytes => _Ed25519.seedBytes;
-  @override
-  int get signatureBytes => _Ed25519.signatureBytes;
-
-  @override
-  Uint8List fingerprint(Uint8List publicKey, int keyKind) => _sha256([
-    ascii.encode('PLDNV2FP'),
-    _u16(signatureSuiteProtocolVersion),
-    _u16(keyKind),
-    publicKey,
-  ]);
-
-  @override
-  Uint8List publicKeyFromPrivateKey(Uint8List privateKey) =>
-      _ed25519.publicKey(privateKey);
-
-  @override
-  Uint8List sign(Uint8List privateKey, Uint8List context, Uint8List message) =>
-      _ed25519.sign(privateKey, message);
-
-  @override
-  bool verify(
-    Uint8List publicKey,
-    Uint8List context,
-    Uint8List message,
-    Uint8List signature,
-  ) => _ed25519.verify(publicKey, message, signature);
-}
-
 /// `palladin-ed25519-mldsa65-v1`: RFC 10073 Composite ML-DSA
 /// id-MLDSA65-Ed25519-SHA512 with the Palladin signature domain as the
-/// composite application context.
-final class Ed25519MlDsa65V1 extends _SignatureSuite {
-  const Ed25519MlDsa65V1()
-    : _mlDsa = const MlDsa65(),
-      _ed25519 = const _Ed25519();
-
-  static final _suiteId = ascii.encode(SignatureSuiteIds.ed25519MlDsa65);
-  static final _prefix = ascii.encode('CompositeAlgorithmSignatures2025');
-  static final _label = ascii.encode('COMPSIG-MLDSA65-Ed25519-SHA512');
-
-  final MlDsa65 _mlDsa;
-  final _Ed25519 _ed25519;
-
-  @override
-  int get publicKeyBytes => MlDsa65.publicKeyBytes + _Ed25519.publicKeyBytes;
-  @override
-  int get privateKeyBytes => MlDsa65.seedBytes + _Ed25519.seedBytes;
-  @override
-  int get signatureBytes => MlDsa65.signatureBytes + _Ed25519.signatureBytes;
-
-  @override
-  Uint8List fingerprint(Uint8List publicKey, int keyKind) => _sha256([
-    ascii.encode('PLDNV2FP'),
-    _u16(signatureSuiteProtocolVersion),
-    _u16(keyKind),
-    _u16(_suiteId.length),
-    _suiteId,
-    publicKey,
-  ]);
+/// composite application context, from the Rust core. Exposed for vectors.
+@visibleForTesting
+final class Ed25519MlDsa65V1 {
+  const Ed25519MlDsa65V1();
 
   /// M' = prefix || label || u8(len(context)) || context || SHA-512(message).
-  @visibleForTesting
   static Uint8List messageRepresentative(Uint8List message, Uint8List context) {
     if (context.length > 255) throw ArgumentError('Composite context length');
-    return (BytesBuilder(copy: false)
-          ..add(_prefix)
-          ..add(_label)
-          ..addByte(context.length)
-          ..add(context)
-          ..add(sha512.convert(message).bytes))
-        .takeBytes();
-  }
-
-  @override
-  Uint8List publicKeyFromPrivateKey(Uint8List privateKey) =>
-      (BytesBuilder(copy: false)
-            ..add(_mlDsa.publicKeyFromSeed(_mlDsaSeed(privateKey)))
-            ..add(_ed25519.publicKey(_ed25519Seed(privateKey))))
-          .takeBytes();
-
-  @override
-  Uint8List sign(Uint8List privateKey, Uint8List context, Uint8List message) {
-    final representative = messageRepresentative(message, context);
-    return _join(
-      _mlDsa.sign(_mlDsaSeed(privateKey), representative, _label),
-      _ed25519.sign(_ed25519Seed(privateKey), representative),
+    return core.compositeMessageRepresentative(
+      message: message,
+      context: context,
     );
   }
 
+  Uint8List publicKeyFromPrivateKey(Uint8List privateKey) =>
+      _guard(() => core.compositePublicKey(privateKey: privateKey));
+
+  Uint8List sign(Uint8List privateKey, Uint8List context, Uint8List message) =>
+      _guard(
+        () => core.compositeSign(
+          privateKey: privateKey,
+          message: message,
+          context: context,
+        ),
+      );
+
   /// Deterministic ML-DSA with explicit `rnd`; only for published vectors.
-  @visibleForTesting
   Uint8List signWithRandomness(
     Uint8List privateKey,
     Uint8List context,
     Uint8List message,
     Uint8List mlDsaRandomness,
-  ) {
-    final representative = messageRepresentative(message, context);
-    return _join(
-      _mlDsa.signWithRandomness(
-        _mlDsaSeed(privateKey),
-        representative,
-        _label,
-        mlDsaRandomness,
-      ),
-      _ed25519.sign(_ed25519Seed(privateKey), representative),
-    );
-  }
+  ) => _guard(
+    () => core.compositeSign(
+      privateKey: privateKey,
+      message: message,
+      context: context,
+      mldsaRandomness: mlDsaRandomness,
+    ),
+  );
 
   /// Accepts only when both the ML-DSA-65 and the Ed25519 component verify.
-  @override
   bool verify(
     Uint8List publicKey,
     Uint8List context,
     Uint8List message,
     Uint8List signature,
-  ) {
-    if (publicKey.length != publicKeyBytes ||
-        signature.length != signatureBytes ||
-        context.length > 255) {
-      return false;
-    }
-    final representative = messageRepresentative(message, context);
-    final mlDsaValid = _mlDsa.verify(
-      Uint8List.sublistView(publicKey, 0, MlDsa65.publicKeyBytes),
-      representative,
-      _label,
-      Uint8List.sublistView(signature, 0, MlDsa65.signatureBytes),
-    );
-    final ed25519Valid = _ed25519.verify(
-      Uint8List.sublistView(publicKey, MlDsa65.publicKeyBytes),
-      representative,
-      Uint8List.sublistView(signature, MlDsa65.signatureBytes),
-    );
-    return mlDsaValid && ed25519Valid;
-  }
-
-  static Uint8List _mlDsaSeed(Uint8List privateKey) =>
-      Uint8List.sublistView(privateKey, 0, MlDsa65.seedBytes);
-
-  static Uint8List _ed25519Seed(Uint8List privateKey) =>
-      Uint8List.sublistView(privateKey, MlDsa65.seedBytes);
-
-  static Uint8List _join(Uint8List mlDsa, Uint8List ed25519) =>
-      (BytesBuilder(copy: false)
-            ..add(mlDsa)
-            ..add(ed25519))
-          .takeBytes();
+  ) => core.compositeVerify(
+    publicKey: publicKey,
+    message: message,
+    context: context,
+    signature: signature,
+  );
 }

@@ -1,3 +1,4 @@
+// Frozen copy for the signature-suite differential reference.
 import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
