@@ -1,5 +1,34 @@
 import 'agent_discovery_provisioning.dart';
 
+/// One Agent with a current Discovery envelope: the stored envelope and its
+/// signed manifest, re-signed (not re-sealed) by the migration.
+final class VaultSigningKeyMigrationDiscovery {
+  const VaultSigningKeyMigrationDiscovery({
+    required this.agent,
+    required this.envelope,
+    required this.manifest,
+  });
+
+  factory VaultSigningKeyMigrationDiscovery.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    final envelope = json['envelope'];
+    final manifest = json['manifest'];
+    if (envelope is! Map || manifest is! Map) {
+      throw const FormatException('Discovery item lacks its stored envelope');
+    }
+    return VaultSigningKeyMigrationDiscovery(
+      agent: AgentDiscoveryProvisioning.fromJson(json),
+      envelope: Map<String, dynamic>.from(envelope),
+      manifest: Map<String, dynamic>.from(manifest),
+    );
+  }
+
+  final AgentDiscoveryProvisioning agent;
+  final Map<String, dynamic> envelope;
+  final Map<String, dynamic> manifest;
+}
+
 /// One active FULL grant whose AgentWrappedVaultKey a Vault signing key
 /// migration re-signs.
 final class VaultSigningKeyMigrationFullGrant {
@@ -56,7 +85,7 @@ final class VaultSigningKeyMigrationSource {
       signatureSuiteId: suite,
       discoveryAgents: _maps(
         json['discoveryAgents'],
-      ).map(AgentDiscoveryProvisioning.fromJson).toList(growable: false),
+      ).map(VaultSigningKeyMigrationDiscovery.fromJson).toList(growable: false),
       fullGrants: _maps(json['fullGrants'])
           .map(
             (item) => VaultSigningKeyMigrationFullGrant(
@@ -87,7 +116,7 @@ final class VaultSigningKeyMigrationSource {
 
   final int manifestSigningKeyVersion;
   final String signatureSuiteId;
-  final List<AgentDiscoveryProvisioning> discoveryAgents;
+  final List<VaultSigningKeyMigrationDiscovery> discoveryAgents;
   final List<VaultSigningKeyMigrationFullGrant> fullGrants;
   final List<VaultSigningKeyMigrationScriptGrant> scriptGrants;
 }

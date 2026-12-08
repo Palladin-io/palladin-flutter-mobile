@@ -64,6 +64,14 @@ void main() {
     registerFallbackValue(VaultAadProfile.vaultDiscoveryKey);
     registerFallbackValue(WrapperSuite.xwingV1);
     registerFallbackValue(VaultSigner.generate(suites: suites, keyVersion: 1));
+    registerFallbackValue(
+      const VaultKeyEpochModel(
+        vaultKeyVersion: 1,
+        vdkVersion: 1,
+        agentMessageKeyVersion: 1,
+        manifestSigningKeyVersion: 1,
+      ),
+    );
   });
 
   setUp(() {
@@ -311,6 +319,117 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  group('rotation without Manifest signing on a hybrid Vault', () {
+    late VaultSigner hybrid;
+
+    setUp(() {
+      hybrid = VaultSigner.generate(suites: suites, keyVersion: 1);
+      when(() => crypto.openPrivateKey(any(), any())).thenAnswer((
+        invocation,
+      ) async {
+        final envelope = invocation.positionalArguments.first as Map;
+        return envelope['privateKeyKind'] == 1
+            ? Uint8List.fromList(List.filled(32, 4))
+            : hybrid.privateKeyCopy();
+      });
+      when(
+        () => remote.currentManifestSigningPublicKey(
+          rotation.vaultId,
+          rotation.id,
+          any(),
+          any(),
+        ),
+      ).thenAnswer(
+        (_) async => Map<String, dynamic>.of(hybrid.publicKeyContract()),
+      );
+    });
+    tearDown(() => hybrid.dispose());
+
+    test(
+      'signs Discovery with the hybrid key in the successor format',
+      () async {
+        const agent = RotationAgentRecipient(
+          agentId: '66666666-6666-4666-8666-666666666666',
+          publicKey: 'public-key',
+          keySuite: WrapperSuite.xwingV1,
+          ed25519PublicKey: 'ed25519',
+          recipientKeyVersion: 1,
+        );
+        when(
+          () => remote.agents(rotation.vaultId, any(), any()),
+        ).thenAnswer((_) async => const RotationPage(items: [agent]));
+        when(
+          () => crypto.createAgentMaterial(
+            agent: agent,
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
+            epoch: any(named: 'epoch'),
+            vdk: any(named: 'vdk'),
+            messagePrivateKey: any(named: 'messagePrivateKey'),
+            signer: any(named: 'signer'),
+          ),
+        ).thenAnswer((_) async => {'agentId': agent.agentId});
+
+        await service.resumeAfterUnlock(
+          memberId: '44444444-4444-4444-8444-444444444444',
+          memberPrivateKey: Uint8List(32),
+        );
+
+        final signer =
+            verify(
+                  () => crypto.createAgentMaterial(
+                    agent: agent,
+                    organizationId: any(named: 'organizationId'),
+                    vaultId: any(named: 'vaultId'),
+                    epoch: any(named: 'epoch'),
+                    vdk: any(named: 'vdk'),
+                    messagePrivateKey: any(named: 'messagePrivateKey'),
+                    signer: captureAny(named: 'signer'),
+                  ),
+                ).captured.single
+                as VaultSigner;
+        expect(signer.isHybrid, isTrue);
+        expect(signer.publication.publicKey, hybrid.publication.publicKey);
+        expect(
+          signer.producerSignatureSuiteId,
+          SignatureSuiteIds.ed25519MlDsa65,
+        );
+      },
+    );
+
+    test('an Ed25519 plan after the Vault migrated never signs', () async {
+      // The plan was created against Ed25519 keyVersion 1; the Vault now
+      // publishes the migrated hybrid keyVersion 2.
+      final migrated = VaultSigner.generate(suites: suites, keyVersion: 2);
+      addTearDown(migrated.dispose);
+      when(
+        () => remote.currentManifestSigningPublicKey(
+          rotation.vaultId,
+          rotation.id,
+          any(),
+          any(),
+        ),
+      ).thenAnswer(
+        (_) async => Map<String, dynamic>.of(migrated.publicKeyContract()),
+      );
+
+      await expectLater(
+        service.resumeAfterUnlock(
+          memberId: '44444444-4444-4444-8444-444444444444',
+          memberPrivateKey: Uint8List(32),
+        ),
+        throwsA(
+          isA<VaultRotationException>().having(
+            (error) => error.code,
+            'code',
+            'signing-key-anchor-changed',
+          ),
+        ),
+      );
+      verifyNever(() => remote.prepare(any(), any(), any(), any(), any()));
+    });
   });
 
   test('a stale current signing anchor stops the rotation', () async {

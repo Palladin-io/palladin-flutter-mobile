@@ -2737,6 +2737,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This vault has too many agents and grants to upgrade its signing key in one step.';
 
   @override
+  String get approvalErrorVaultSigningKeyMigrationAgentKeyPending =>
+      'An agent with a script grant in this vault must update Palladin and reconnect before this vault can be upgraded.';
+
+  @override
   String get grantAccessTitleAgent => 'Add agent';
 
   @override

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
@@ -78,6 +79,8 @@ void main() {
   late VaultSigner ed25519Signer;
   late Uint8List agentSeed;
   late Map<String, Object?> agentWrappedVaultKey;
+  late Map<String, Object?> agentJson;
+  late Map<String, dynamic> storedDiscovery;
   late _Vaults vaults;
   late _Remote remote;
   late _Rebuilder rebuilder;
@@ -165,6 +168,55 @@ void main() {
       signer: ed25519Signer,
     );
 
+    // The Agent's current Discovery material, provisioned under the Ed25519
+    // key in the frozen manifest format.
+    final agentSigning = sodium.crypto.sign.keyPair();
+    addTearDown(agentSigning.dispose);
+    agentJson = {
+      'agentId': _agentId,
+      'agentName': 'Fictional Agent',
+      'recipientKeyVersion': 1,
+      'status': 'current',
+      'publicKey': base64.encode(xwing.publicKeyFromSeed(agentSeed)),
+      'keySuiteId': 'palladin-xwing-v1',
+      'ed25519PublicKey': base64.encode(agentSigning.publicKey),
+      'manifestRevision': '4',
+      'agentSigningKey': {
+        'signatureSuiteId': SignatureSuiteIds.ed25519,
+        'keyKind': SigningKeyKinds.agentSigning,
+        'keyVersion': 1,
+        'publicKey': VaultProtocolBytes.base64UrlEncode(agentSigning.publicKey),
+      },
+    };
+    final messageKey = await keys.openCanonicalAgentMessagePrivateKey(
+      VaultRotationCryptoService.canonicalPrivateKeyEnvelope(
+        hybridVault,
+        EnvelopePurpose.agentMessagePrivateByVk,
+      ),
+      bundle.vaultKey,
+      expectedKeyVersion: 1,
+    );
+    storedDiscovery =
+        jsonDecode(
+              jsonEncode(
+                await keys.createAgentDiscoveryMaterial(
+                  agent: AgentDiscoveryProvisioning.fromJson({
+                    ...agentJson,
+                    'manifestRevision': '3',
+                  }),
+                  organizationId: _organizationId,
+                  vaultId: _vaultId,
+                  vdkVersion: 1,
+                  agentMessageKeyVersion: 1,
+                  vdk: bundle.vaultDiscoveryKey,
+                  agentMessageKeySuite: WrapperSuite.xwingV1,
+                  agentMessagePrivateKey: messageKey,
+                  signer: ed25519Signer,
+                ),
+              ),
+            )
+            as Map<String, dynamic>;
+
     vaults = _Vaults();
     remote = _Remote();
     rebuilder = _Rebuilder();
@@ -181,32 +233,18 @@ void main() {
 
   VaultSigningKeyMigrationSource source({
     Map<String, Object?>? wrapper,
+    Map<String, dynamic>? envelope,
+    Map<String, dynamic>? manifest,
     List<VaultSigningKeyMigrationScriptGrant> scripts = const [],
   }) {
-    final agentSigning = sodium.crypto.sign.keyPair();
-    addTearDown(agentSigning.dispose);
-    final xwing = XWing(sodium);
     return VaultSigningKeyMigrationSource(
       manifestSigningKeyVersion: 1,
       signatureSuiteId: SignatureSuiteIds.ed25519,
       discoveryAgents: [
-        AgentDiscoveryProvisioning.fromJson({
-          'agentId': _agentId,
-          'agentName': 'Fictional Agent',
-          'recipientKeyVersion': 1,
-          'status': 'current',
-          'publicKey': base64.encode(xwing.publicKeyFromSeed(agentSeed)),
-          'keySuiteId': 'palladin-xwing-v1',
-          'ed25519PublicKey': base64.encode(agentSigning.publicKey),
-          'manifestRevision': '4',
-          'agentSigningKey': {
-            'signatureSuiteId': SignatureSuiteIds.ed25519,
-            'keyKind': SigningKeyKinds.agentSigning,
-            'keyVersion': 1,
-            'publicKey': VaultProtocolBytes.base64UrlEncode(
-              agentSigning.publicKey,
-            ),
-          },
+        VaultSigningKeyMigrationDiscovery.fromJson({
+          ...agentJson,
+          'envelope': envelope ?? storedDiscovery['envelope'],
+          'manifest': manifest ?? storedDiscovery['manifest'],
         }),
       ],
       fullGrants: [
@@ -364,12 +402,24 @@ void main() {
         (request['agentDiscoveryEnvelopes']! as List).single
             as Map<String, Object?>;
     expect(discovery['agentId'], _agentId);
+    final stored = storedDiscovery['envelope'] as Map<String, dynamic>;
+    final resignedEnvelope = discovery['envelope']! as Map<String, Object?>;
+    expect(
+      jsonEncode(resignedEnvelope['wrappedVdk']),
+      jsonEncode(stored['wrappedVdk']),
+    );
+    expect(resignedEnvelope['manifestRevision'], '5');
     final manifest = discovery['manifest']! as Map<String, Object?>;
     expect(manifest['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
     expect(manifest['manifestSigningKeyVersion'], 2);
     expect(manifest['manifestRevision'], '5');
     expect(manifest.containsKey('agentEd25519Fingerprint'), isFalse);
     expect(manifest['agentSigningKeyVersion'], 1);
+    expect(
+      manifest['agentWrappedVdkDigest'],
+      (storedDiscovery['manifest'] as Map)['agentWrappedVdkDigest'],
+    );
+    expect(resignedEnvelope['manifestSignature'], manifest['signature']);
     verifySigned(next, VaultSignatureContexts.manifest, manifest, 'signature');
 
     // FULL grant: the sealed Vault key is reused verbatim, re-signed hybrid.
@@ -489,6 +539,93 @@ void main() {
       verifyNever(() => remote.migrate(any(), any()));
     },
   );
+
+  Future<void> expectRefused(VaultSigningKeyMigrationSource refused) async {
+    when(
+      () => remote.migrationSource(_vaultId),
+    ).thenAnswer((_) async => refused);
+    await expectLater(
+      service.requireHybridSigningKey(
+        organizationId: _organizationId,
+        vaultId: _vaultId,
+        memberPrivateKey: memberPrivateKey,
+        vault: ed25519Vault,
+      ),
+      throwsA(anyOf(isA<ClientSigningKeyException>(), isFormatException)),
+    );
+    verifyNever(() => remote.migrate(any(), any()));
+  }
+
+  test('a stored manifest not signed by the current key is refused', () async {
+    await expectRefused(
+      source(
+        manifest: Map<String, dynamic>.of(
+          storedDiscovery['manifest'] as Map<String, dynamic>,
+        )..['issuedAt'] = '2026-01-01T00:00:00Z',
+      ),
+    );
+  });
+
+  test('a substituted wrapped VDK is never re-signed', () async {
+    final envelope =
+        jsonDecode(jsonEncode(storedDiscovery['envelope']))
+            as Map<String, dynamic>;
+    final wrapped = envelope['wrappedVdk'] as Map<String, dynamic>;
+    final package = VaultProtocolBytes.base64UrlDecode(
+      wrapped['encodedSealedKeyPackage'] as String,
+    );
+    package[package.length - 1] ^= 1;
+    wrapped['encodedSealedKeyPackage'] = VaultProtocolBytes.base64UrlEncode(
+      package,
+    );
+    await expectRefused(source(envelope: envelope));
+  });
+
+  test('a stored envelope for another Agent key version is refused', () async {
+    final envelope =
+        jsonDecode(jsonEncode(storedDiscovery['envelope']))
+            as Map<String, dynamic>;
+    ((envelope['wrappedVdk'] as Map)['descriptor']
+            as Map)['recipientKeyVersion'] =
+        2;
+    await expectRefused(source(envelope: envelope));
+  });
+
+  test('a Script grant Agent on a read-only key suite stops the migration '
+      'before any request', () async {
+    when(() => remote.migrationSource(_vaultId)).thenAnswer(
+      (_) async => source(
+        scripts: const [
+          VaultSigningKeyMigrationScriptGrant(
+            grantId: '6c7d8e9f-a0b1-4c2d-8e3f-4a5b6c7d8e9f',
+            agentId: _agentId,
+            publicKey: 'opaque',
+            keySuiteId: 'palladin-x25519-sealed-box-v1',
+            recipientKeyVersion: 1,
+            scriptExecutionPackage: {},
+          ),
+        ],
+      ),
+    );
+
+    await expectLater(
+      service.requireHybridSigningKey(
+        organizationId: _organizationId,
+        vaultId: _vaultId,
+        memberPrivateKey: memberPrivateKey,
+        vault: ed25519Vault,
+      ),
+      throwsA(
+        isA<VaultSigningKeyMigrationException>().having(
+          (error) => error.kind,
+          'kind',
+          VaultSigningKeyMigrationErrorKind.agentKeyPending,
+        ),
+      ),
+    );
+    expect(rebuilder.grants, isNull);
+    verifyNever(() => remote.migrate(any(), any()));
+  });
 
   test('a lost compare-and-swap reloads and retries once', () async {
     when(

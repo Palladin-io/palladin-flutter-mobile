@@ -2727,6 +2727,10 @@
   "@approvalErrorVaultSigningKeyMigrationTooLarge": {
     "description": "Error — the vault signing key must move to the post-quantum suite before signing, but the vault exceeds the per-request migration limit"
   },
+  "approvalErrorVaultSigningKeyMigrationAgentKeyPending": "An agent with a script grant in this vault must update Palladin and reconnect before this vault can be upgraded.",
+  "@approvalErrorVaultSigningKeyMigrationAgentKeyPending": {
+    "description": "Error — the vault signing key upgrade needs every script-grant agent on the current encryption key suite"
+  },
   "grantAccessTitleAgent": "Add agent",
   "grantAccessTitleVault": "Grant access",
   "grantAccessPickAgent": "Agent",

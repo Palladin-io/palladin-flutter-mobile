@@ -11,6 +11,11 @@ enum VaultSigningKeyMigrationErrorKind {
   /// More objects than one migration request may carry (409
   /// `migration-too-large`).
   tooLarge,
+
+  /// An Agent with a Script grant still has an encryption key on a read-only
+  /// suite, so its package cannot be rebuilt; the Agent must update and
+  /// reconnect first. Detected before any request.
+  agentKeyPending,
 }
 
 final class VaultSigningKeyMigrationException implements Exception {

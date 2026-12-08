@@ -2761,6 +2761,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Sejf ma zbyt wielu agentów i dostępów, by zaktualizować jego klucz podpisu w jednym kroku.';
 
   @override
+  String get approvalErrorVaultSigningKeyMigrationAgentKeyPending =>
+      'Agent z dostępem do skryptu w tym sejfie musi zaktualizować Palladin i połączyć się ponownie, zanim sejf zostanie zaktualizowany.';
+
+  @override
   String get grantAccessTitleAgent => 'Dodaj agenta';
 
   @override

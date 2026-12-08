@@ -28,8 +28,8 @@ abstract interface class VaultScriptPackageRebuilder {
 /// (client-signing-keys v1, ADR decision D1) before the next Vault-key
 /// signing operation. One atomic request publishes keyVersion + 1 with a
 /// continuity proof by the current key, the new private-key envelope and
-/// every Discovery manifest, FULL grant wrapper and Script package re-signed
-/// with the new key. Agents reject a mixed state, so nothing is sent
+/// every Discovery manifest (stored wrapped VDK reused), FULL grant wrapper
+/// and Script package re-signed with the new key. Agents reject a mixed state, so nothing is sent
 /// partially.
 class VaultSigningKeyMigrationService {
   VaultSigningKeyMigrationService({
@@ -98,6 +98,15 @@ class VaultSigningKeyMigrationService {
     required Uint8List memberPrivateKey,
   }) async {
     final source = await _remote.migrationSource(vaultId);
+    // A Script package is sealed to the Agent's current key; a read-only
+    // suite has no fallback, so nothing is built or sent.
+    if (source.scriptGrants.any(
+      (grant) => WrapperSuite.tryParse(grant.keySuiteId)?.canSeal != true,
+    )) {
+      throw const VaultSigningKeyMigrationException(
+        VaultSigningKeyMigrationErrorKind.agentKeyPending,
+      );
+    }
     final suites = await _keys.signatureSuites();
     OpenedVaultProjection? opened;
     VaultSigner? current;
@@ -145,13 +154,9 @@ class VaultSigningKeyMigrationService {
 
       final discovery = <Map<String, Object?>>[];
       if (source.discoveryAgents.isNotEmpty) {
-        final vdk = opened.vaultDiscoveryKey;
         final messageKeySuite =
             WrapperSuite.tryParse(vault['vaultAgentMessageKeySuiteId']) ??
             (throw const FormatException('Unknown Vault message key suite'));
-        if (vdk == null) {
-          throw const FormatException('Vault Discovery key is unavailable');
-        }
         messageKey = await _keys.openCanonicalAgentMessagePrivateKey(
           VaultRotationCryptoService.canonicalPrivateKeyEnvelope(
             vault,
@@ -160,20 +165,22 @@ class VaultSigningKeyMigrationService {
           opened.vaultKey,
           expectedKeyVersion: epoch.agentMessageKeyVersion,
         );
-        for (final agent in source.discoveryAgents) {
-          final material = await _keys.createAgentDiscoveryMaterial(
-            agent: agent,
+        for (final item in source.discoveryAgents) {
+          final material = await _keys.resignAgentDiscoveryMaterial(
+            agent: item.agent,
+            envelope: item.envelope,
+            manifest: item.manifest,
             organizationId: organizationId,
             vaultId: vaultId,
             vdkVersion: epoch.vdkVersion,
             agentMessageKeyVersion: epoch.agentMessageKeyVersion,
-            vdk: vdk,
             agentMessageKeySuite: messageKeySuite,
             agentMessagePrivateKey: messageKey,
-            signer: next,
+            current: current,
+            next: next,
           );
           discovery.add({
-            'agentId': agent.agentId,
+            'agentId': item.agent.agentId,
             'envelope': material['envelope'],
             'manifest': material['manifest'],
           });

@@ -4892,6 +4892,12 @@ abstract class AppLocalizations {
   /// **'This vault has too many agents and grants to upgrade its signing key in one step.'**
   String get approvalErrorVaultSigningKeyMigrationTooLarge;
 
+  /// Error — the vault signing key upgrade needs every script-grant agent on the current encryption key suite
+  ///
+  /// In en, this message translates to:
+  /// **'An agent with a script grant in this vault must update Palladin and reconnect before this vault can be upgraded.'**
+  String get approvalErrorVaultSigningKeyMigrationAgentKeyPending;
+
   /// No description provided for @grantAccessTitleAgent.
   ///
   /// In en, this message translates to:

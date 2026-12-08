@@ -822,6 +822,7 @@
   "approvalErrorAgentSignature": "Nie udało się zweryfikować podpisu agenta pod tą prośbą. Nie można jej zatwierdzić.",
   "approvalErrorUnknown": "Coś poszło nie tak. Spróbuj ponownie.",
   "approvalErrorVaultSigningKeyMigrationTooLarge": "Sejf ma zbyt wielu agentów i dostępów, by zaktualizować jego klucz podpisu w jednym kroku.",
+  "approvalErrorVaultSigningKeyMigrationAgentKeyPending": "Agent z dostępem do skryptu w tym sejfie musi zaktualizować Palladin i połączyć się ponownie, zanim sejf zostanie zaktualizowany.",
   "grantAccessTitleAgent": "Dodaj agenta",
   "grantAccessTitleVault": "Przyznaj dostęp",
   "grantAccessPickAgent": "Agent",

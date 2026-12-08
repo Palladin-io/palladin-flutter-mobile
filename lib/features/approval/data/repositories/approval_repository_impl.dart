@@ -667,6 +667,8 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     VaultSigningKeyMigrationErrorKind.changed => ApprovalErrorKind.conflict,
     VaultSigningKeyMigrationErrorKind.tooLarge =>
       ApprovalErrorKind.vaultSigningKeyMigrationTooLarge,
+    VaultSigningKeyMigrationErrorKind.agentKeyPending =>
+      ApprovalErrorKind.vaultSigningKeyMigrationAgentKeyPending,
   };
 
   /// Resolves the suite an Agent's encryption key is published under. A key

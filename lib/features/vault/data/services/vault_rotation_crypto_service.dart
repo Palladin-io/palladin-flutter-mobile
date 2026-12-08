@@ -20,6 +20,7 @@ import 'vault_protocol/vault_protocol_bytes.dart';
 import 'vault_protocol/vault_protocol_envelope_service.dart';
 import 'vault_protocol/vault_protocol_fingerprint.dart';
 import 'vault_protocol/vault_protocol_kdf.dart';
+import 'vault_protocol/vault_protocol_signature_service.dart';
 import 'vault_protocol/vault_signing_key.dart';
 
 final class VaultRotationKeys {
@@ -950,6 +951,185 @@ class VaultRotationCryptoService {
     }
   }
 
+  /// Re-signs an Agent's current Discovery material with a new Vault signing
+  /// key (migration D1) without re-sealing the VDK: the stored wrapped VDK is
+  /// reused byte-identically. Before [next] signs anything, the stored
+  /// manifest must verify with the [current] key and name exactly the stored
+  /// envelope (locally recomputed digest), and the wrapper descriptor must
+  /// bind this Vault, Agent, VDK version and the Agent's current recipient
+  /// key, so a substituted wrapped VDK is never endorsed.
+  Future<Map<String, Object?>> resignAgentDiscoveryMaterial({
+    required AgentDiscoveryProvisioning agent,
+    required Map<String, dynamic> envelope,
+    required Map<String, dynamic> manifest,
+    required String organizationId,
+    required String vaultId,
+    required int vdkVersion,
+    required int agentMessageKeyVersion,
+    required WrapperSuite agentMessageKeySuite,
+    required Uint8List agentMessagePrivateKey,
+    required VaultSigner current,
+    required VaultSigner next,
+    DateTime? now,
+  }) async {
+    final recipient = _recipient(agent);
+    final wrapped = envelope['wrappedVdk'];
+    final encodedPackage = wrapped is Map
+        ? wrapped['encodedSealedKeyPackage']
+        : null;
+    if (envelope['protocolVersion'] != 2 ||
+        envelope['organizationId'] != organizationId ||
+        envelope['vaultId'] != vaultId ||
+        envelope['agentId'] != agent.agentId ||
+        envelope['vdkVersion'] != vdkVersion ||
+        envelope['manifestRevision'] != agent.manifestRevision ||
+        encodedPackage is! String) {
+      throw const FormatException('Stored Discovery envelope binding mismatch');
+    }
+    final package = VaultProtocolBytes.base64UrlDecode(
+      encodedPackage,
+      maximumBytes: recipient.keySuite.packageBytes,
+    );
+    final agentPublicKey = _decodeAgentKey(
+      recipient.publicKey,
+      recipient.keySuite.publicKeyBytes,
+    );
+    try {
+      final expected = _agentVdkContext(
+        agent: recipient,
+        agentPublicKey: agentPublicKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        vdkVersion: vdkVersion,
+      ).wrappedKeyJson(package);
+      if (canonicalizeVaultJson(_withoutNulls(wrapped as Map)) !=
+          canonicalizeVaultJson(expected)) {
+        throw const FormatException('Stored wrapped VDK binding mismatch');
+      }
+      _verifyStoredManifest(
+        manifest: Map<String, Object?>.from(_withoutNulls(manifest)),
+        envelope: envelope,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        agentId: agent.agentId,
+        vdkVersion: vdkVersion,
+        digest: _wrappedVdkDigest(package),
+        current: current,
+        suites: await signatureSuites(),
+      );
+      final material = await buildAgentDiscoveryMaterial(
+        agent: recipient,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        vdkVersion: vdkVersion,
+        agentMessageKeyVersion: agentMessageKeyVersion,
+        wrappedVdk: package,
+        agentMessageKeySuite: agentMessageKeySuite,
+        agentMessagePrivateKey: agentMessagePrivateKey,
+        signer: next,
+        now: now,
+      );
+      final rebuilt = material['envelope']! as Map<String, Object?>;
+      return {
+        ...material,
+        // The stored wrapped VDK, not a re-encoding of it.
+        'envelope': {...rebuilt, 'wrappedVdk': wrapped},
+      };
+    } finally {
+      agentPublicKey.fillRange(0, agentPublicKey.length, 0);
+      package.fillRange(0, package.length, 0);
+    }
+  }
+
+  static void _verifyStoredManifest({
+    required Map<String, Object?> manifest,
+    required Map<String, dynamic> envelope,
+    required String organizationId,
+    required String vaultId,
+    required String agentId,
+    required int vdkVersion,
+    required Uint8List digest,
+    required VaultSigner current,
+    required SignatureSuiteService suites,
+  }) {
+    final signature = manifest['signature'];
+    if (manifest['signatureSuiteId'] != current.signatureSuiteId) {
+      throw const ClientSigningKeyException(
+        ClientSigningKeyErrorCode.suiteMismatch,
+      );
+    }
+    if (manifest['manifestSigningKeyVersion'] != current.keyVersion ||
+        manifest['vaultSigningPublicKey'] != current.publication.publicKey ||
+        manifest['vaultSigningKeyFingerprint'] != current.fingerprint) {
+      throw const ClientSigningKeyException(
+        ClientSigningKeyErrorCode.signerMismatch,
+      );
+    }
+    if (signature is! String ||
+        signature != envelope['manifestSignature'] ||
+        manifest['organizationId'] != organizationId ||
+        manifest['vaultId'] != vaultId ||
+        manifest['agentId'] != agentId ||
+        manifest['vdkVersion'] != vdkVersion ||
+        manifest['manifestRevision'] != envelope['manifestRevision'] ||
+        manifest['agentWrappedVdkDigest'] !=
+            VaultProtocolBytes.base64UrlEncode(digest)) {
+      throw const ClientSigningKeyException(
+        ClientSigningKeyErrorCode.malformedObject,
+      );
+    }
+    final unsigned = Map<String, Object?>.of(manifest)..remove('signature');
+    final transcript = vaultSignatureInput(
+      VaultSignatureContexts.manifest,
+      unsigned,
+    );
+    try {
+      suites.verify(
+        pinned: PinnedSigningKey(
+          signatureSuiteId: current.signatureSuiteId,
+          keyKind: SigningKeyKinds.vaultSigning,
+          keyVersion: current.keyVersion,
+          fingerprint: current.fingerprint,
+        ),
+        publication: current.publication,
+        envelope: SignatureEnvelope(
+          signatureSuiteId: current.signatureSuiteId,
+          signature: signature,
+        ),
+        context: VaultSignatureContexts.manifest,
+        message: transcript,
+      );
+    } on SignatureSuiteException {
+      throw const ClientSigningKeyException(
+        ClientSigningKeyErrorCode.verificationFailed,
+      );
+    } finally {
+      transcript.fillRange(0, transcript.length, 0);
+    }
+  }
+
+  static Uint8List _wrappedVdkDigest(Uint8List package) => Uint8List.fromList(
+    sha256
+        .convert(
+          VaultProtocolBytes.concat([
+            VaultProtocolBytes.utf8Encode('PLDNV2DG:AGENT-WRAPPED-VDK:'),
+            VaultProtocolBytes.u16(2),
+            package,
+          ]),
+        )
+        .bytes,
+  );
+
+  /// key-wrapper/v1 and the manifest omit absent fields; transport
+  /// deserialization may supply explicit nulls.
+  static Map<String, Object?> _withoutNulls(Map<Object?, Object?> value) => {
+    for (final entry in value.entries)
+      if (entry.value != null)
+        entry.key as String: entry.value is Map
+            ? _withoutNulls(entry.value as Map)
+            : entry.value,
+  };
+
   /// Deterministic part of Discovery material for an already sealed VDK
   /// package; exposed so cross-client vectors can pin it.
   @visibleForTesting
@@ -993,17 +1173,7 @@ class VaultRotationCryptoService {
         vaultId: vaultId,
         vdkVersion: vdkVersion,
       );
-      final digest = Uint8List.fromList(
-        sha256
-            .convert(
-              VaultProtocolBytes.concat([
-                VaultProtocolBytes.utf8Encode('PLDNV2DG:AGENT-WRAPPED-VDK:'),
-                VaultProtocolBytes.u16(2),
-                wrappedVdk,
-              ]),
-            )
-            .bytes,
-      );
+      final digest = _wrappedVdkDigest(wrappedVdk);
       final scope = {'organizationId': organizationId, 'vaultId': vaultId};
       final manifestRevision = _next(agent.manifestRevision ?? '0');
       final unsigned = <String, Object?>{

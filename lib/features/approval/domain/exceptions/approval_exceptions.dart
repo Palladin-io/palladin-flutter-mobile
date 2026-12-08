@@ -41,6 +41,10 @@ enum ApprovalErrorKind {
   /// Vault has more Agents and grants than one migration request carries.
   vaultSigningKeyMigrationTooLarge,
 
+  /// The Vault's signing key must move to the hybrid suite first, but an
+  /// Agent with a Script grant in it still has a read-only encryption key.
+  vaultSigningKeyMigrationAgentKeyPending,
+
   /// Any other unexpected failure.
   unknown,
 }

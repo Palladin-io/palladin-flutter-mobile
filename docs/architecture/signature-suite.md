@@ -52,10 +52,19 @@ are a 32-byte seed or libsodium's `seed || publicKey`; hybrid keys are
   hybrid keyVersion + 1 before Discovery provisioning, FULL grant creation,
   Script grant creation and Script package refresh. One request carries the
   continuity proof, the new private-key envelope, every current Discovery
-  manifest, every FULL wrapper (sealed Vault key reused verbatim after its
-  Ed25519 producer signature and scope verified with the current key) and every
-  Script package rebuilt as an in-place refresh. A lost compare-and-swap
-  reloads and retries once; `migration-too-large` is reported to the user.
+  envelope re-signed only (stored wrapped VDK reused byte-identically after the
+  stored manifest verified with the current key, the digest was recomputed and
+  the wrapper bound to the Agent's current key; new hybrid manifest at
+  `manifestRevision + 1`), every FULL wrapper (sealed Vault key reused verbatim
+  after its frozen producer signature and scope verified with the current key)
+  and every Script package rebuilt as an in-place refresh. A Script grant Agent
+  on a read-only encryption suite stops the migration before any request
+  (`vaultSigningKeyMigrationAgentKeyPending`). A lost compare-and-swap reloads
+  and retries once; `migration-too-large` is reported to the user.
+- The frozen Ed25519 AgentWrappedVaultKey transcript writes absent wrapper
+  descriptor fields and scope identifiers as JSON null
+  (`frozenCanonicalization`); the wire object and the hybrid transcript omit
+  them.
 - A rotation without Manifest signing keeps signing with the current key in its
   suite, so an Ed25519 Vault keeps the frozen formats until its migration.
 
