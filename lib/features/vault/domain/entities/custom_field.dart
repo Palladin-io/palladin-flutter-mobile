@@ -224,7 +224,8 @@ class CustomField {
 
   /// Backend limits — mirrored client-side for early validation.
   static const int maxAgentFields = 20;
-  static const int maxAgentFieldLabel = 200;
+  // MemberSecret and GrantPayload v3 cap custom field labels at 128.
+  static const int maxAgentFieldLabel = 128;
   static const int maxAgentFieldValue = 2000;
 
   /// Generates a random RFC 4122 v4 UUID using a cryptographically secure

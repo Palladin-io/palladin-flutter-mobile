@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -526,7 +527,8 @@ class _FieldDraft {
 
   CustomField? toField() {
     if (!isComplete) return null;
-    final label = labelController.text.trim();
+    // Grant payloads require NFC labels; normalize once at the source.
+    final label = unorm.nfc(labelController.text.trim());
     final value = valueController.text.trim();
     return switch (type) {
       CustomFieldType.text => CustomField.text(
