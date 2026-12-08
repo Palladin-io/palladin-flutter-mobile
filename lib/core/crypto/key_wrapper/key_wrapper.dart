@@ -1,7 +1,5 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
@@ -73,99 +71,6 @@ enum RecipientKeyKind {
   }
 }
 
-/// Closed wrapper purposes with the registry's scope and field rules.
-enum KeyWrapperPurpose {
-  memberVaultKey(
-    1,
-    35,
-    [RecipientKeyKind.memberEncryption],
-    _Rule.required,
-    _Rule.forbidden,
-  ),
-  agentVaultDiscoveryKey(
-    2,
-    19,
-    [RecipientKeyKind.agentEncryption],
-    _Rule.optional,
-    _Rule.forbidden,
-  ),
-  reasonDek(
-    3,
-    31,
-    [RecipientKeyKind.vaultAgentMessage],
-    _Rule.optional,
-    _Rule.required,
-  ),
-  grantDek(
-    4,
-    31,
-    [RecipientKeyKind.agentEncryption],
-    _Rule.optional,
-    _Rule.required,
-  ),
-  agentVaultKey(
-    5,
-    27,
-    [RecipientKeyKind.agentEncryption],
-    _Rule.forbidden,
-    _Rule.forbidden,
-  ),
-  scriptExecutionDek(
-    6,
-    31,
-    [RecipientKeyKind.agentEncryption],
-    _Rule.forbidden,
-    _Rule.required,
-  ),
-  submissionDek(
-    7,
-    25,
-    [
-      RecipientKeyKind.agentEncryption,
-      RecipientKeyKind.organizationApproverMessage,
-    ],
-    _Rule.forbidden,
-    _Rule.required,
-  ),
-  approverMessagePrivateKey(
-    8,
-    33,
-    [RecipientKeyKind.memberEncryption],
-    _Rule.forbidden,
-    _Rule.forbidden,
-  ),
-  approverSigningPrivateKey(
-    9,
-    33,
-    [RecipientKeyKind.memberEncryption],
-    _Rule.forbidden,
-    _Rule.forbidden,
-  );
-
-  const KeyWrapperPurpose(
-    this.id,
-    this.scopeBitmap,
-    this.recipientKeyKinds,
-    this._memberKeyGeneration,
-    this._parentDescriptorHash,
-  );
-
-  final int id;
-  final int scopeBitmap;
-  final List<RecipientKeyKind> recipientKeyKinds;
-  final _Rule _memberKeyGeneration;
-  final _Rule _parentDescriptorHash;
-
-  static KeyWrapperPurpose? tryParse(Object? value) {
-    for (final purpose in values) {
-      if (purpose.id == value) return purpose;
-    }
-    return null;
-  }
-}
-
-enum _Rule { required, optional, forbidden }
-
 /// Registry error codes; tests assert them against the shared vectors.
 enum KeyWrapperError {
   unsupportedSuite('unsupported-suite'),
@@ -215,32 +120,28 @@ final class RecipientPublicKey {
   Uint8List get publicKey => Uint8List.fromList(_publicKey);
 
   /// Suite fingerprint of this key as bound into wrapper descriptors.
-  Uint8List fingerprint({int protocolVersion = 2}) =>
-      recipientFingerprint(suite, keyKind.id, _publicKey, protocolVersion);
+  Uint8List fingerprint() =>
+      recipientFingerprint(suite, keyKind.id, _publicKey);
+
+  String get _publicationJson => jsonEncode({
+    'keySuiteId': suite.wireValue,
+    'keyKind': keyKind.id,
+    'keyVersion': keyVersion,
+  });
 }
 
 /// Computes the registered suite fingerprint over an authenticated key.
 Uint8List recipientFingerprint(
   WrapperSuite suite,
   int keyKind,
-  List<int> publicKey, [
-  int protocolVersion = 2,
-]) {
-  if (publicKey.length != suite.publicKeyBytes) {
-    throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
-  }
-  final builder = BytesBuilder(copy: false)
-    ..add(ascii.encode('PLDNV2FP'))
-    ..add(_u16(protocolVersion))
-    ..add(_u16(keyKind));
-  if (suite != WrapperSuite.x25519SealedBoxV1) {
-    builder
-      ..add(_u16(suite.wireValue.length))
-      ..add(ascii.encode(suite.wireValue));
-  }
-  builder.add(publicKey);
-  return Uint8List.fromList(sha256.convert(builder.takeBytes()).bytes);
-}
+  List<int> publicKey,
+) => _guard(
+  () => core.keyWrapperFingerprint(
+    suiteId: suite.wireValue,
+    keyKind: keyKind.toDouble(),
+    publicKey: publicKey,
+  ),
+);
 
 /// Exact `key-wrapper/v1` descriptor, validated against its purpose.
 final class KeyWrapperDescriptor {
@@ -258,6 +159,7 @@ final class KeyWrapperDescriptor {
     this.parentDescriptorHash,
     this.hasUnknownFields = false,
     this.hasNullFields = false,
+    this._raw,
   });
 
   final Object? protocolVersion;
@@ -275,6 +177,10 @@ final class KeyWrapperDescriptor {
 
   /// A field present with an explicit null; absent fields are omitted.
   final bool hasNullFields;
+
+  /// The parsed JSON exactly as received, so the core sees unknown and null
+  /// fields itself.
+  final Map<String, dynamic>? _raw;
 
   static const _fields = {
     'protocolVersion',
@@ -305,46 +211,39 @@ final class KeyWrapperDescriptor {
         parentDescriptorHash: json['parentDescriptorHash'],
         hasUnknownFields: json.keys.any((key) => !_fields.contains(key)),
         hasNullFields: json.values.any((value) => value == null),
+        raw: json,
       );
 
-  Map<String, Object?> toJson() => {
-    'protocolVersion': protocolVersion,
-    'wrapperSuiteId': wrapperSuiteId,
-    'purpose': purpose,
-    'scope': scope,
-    'resourceRevision': resourceRevision,
-    'wrappedKeyVersion': wrappedKeyVersion,
-    if (memberKeyGeneration != null) 'memberKeyGeneration': memberKeyGeneration,
-    'recipientKeyKind': recipientKeyKind,
-    'recipientKeyVersion': recipientKeyVersion,
-    'recipientFingerprint': recipientFingerprint,
-    if (parentDescriptorHash != null)
-      'parentDescriptorHash': parentDescriptorHash,
-  };
+  Map<String, Object?> toJson() =>
+      _raw ??
+      {
+        'protocolVersion': protocolVersion,
+        'wrapperSuiteId': wrapperSuiteId,
+        'purpose': purpose,
+        'scope': scope,
+        'resourceRevision': resourceRevision,
+        'wrappedKeyVersion': wrappedKeyVersion,
+        if (memberKeyGeneration != null)
+          'memberKeyGeneration': memberKeyGeneration,
+        'recipientKeyKind': recipientKeyKind,
+        'recipientKeyVersion': recipientKeyVersion,
+        'recipientFingerprint': recipientFingerprint,
+        if (parentDescriptorHash != null)
+          'parentDescriptorHash': parentDescriptorHash,
+      };
 }
 
-/// Algorithm-neutral seal/open of a 32-byte key for a recipient public key.
+/// Algorithm-neutral seal/open of a 32-byte key for a recipient public key,
+/// implemented by the Rust core against the key-wrapper v1 registry.
 class KeyWrapper {
   const KeyWrapper();
-
-  static const _scopeOrder = [
-    ('organizationId', 1),
-    ('vaultId', 2),
-    ('entryId', 4),
-    ('grantOrRequestId', 8),
-    ('agentId', 16),
-    ('memberId', 32),
-  ];
-  static final _uuid = RegExp(
-    r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-  );
 
   /// Seals [key] and returns the unpadded base64url package.
   Future<String> seal({
     required KeyWrapperDescriptor descriptor,
     required Uint8List key,
     required RecipientPublicKey recipient,
-  }) => _seal(descriptor, key, recipient, null);
+  }) async => _seal(descriptor, key, recipient, null);
 
   @visibleForTesting
   Future<String> sealDerandomized({
@@ -352,7 +251,7 @@ class KeyWrapper {
     required Uint8List key,
     required RecipientPublicKey recipient,
     required Uint8List encapsulationRandomness,
-  }) => _seal(descriptor, key, recipient, encapsulationRandomness);
+  }) async => _seal(descriptor, key, recipient, encapsulationRandomness);
 
   /// Opens a package; [descriptor] and [recipient] must come from
   /// authenticated state, never from the package being opened.
@@ -361,348 +260,52 @@ class KeyWrapper {
     required String encodedPackage,
     required RecipientPublicKey recipient,
     required Uint8List recipientPrivateKey,
-  }) async {
-    final (suite, purpose) = _resolve(descriptor, seal: false);
-    final context = _validate(descriptor, purpose);
-    _bindRecipient(suite, context, recipient);
-    final package = _decodePackage(encodedPackage, suite);
-    final hash = _contextHash(context.encode());
-    try {
-      return switch (suite) {
-        WrapperSuite.xwingV1 => _openXWing(
-          package,
-          recipient.publicKey,
-          recipientPrivateKey,
-          hash,
-        ),
-        WrapperSuite.x25519SealedBoxV1 => _openSealedBox(
-          package,
-          recipient.publicKey,
-          recipientPrivateKey,
-          hash,
-        ),
-      };
-    } finally {
-      package.fillRange(0, package.length, 0);
-      hash.fillRange(0, hash.length, 0);
-    }
-  }
+  }) async => _guard(
+    () => core.keyWrapperOpen(
+      descriptorJson: jsonEncode(descriptor.toJson()),
+      encodedPackage: encodedPackage,
+      recipientJson: recipient._publicationJson,
+      publicKey: recipient._publicKey,
+      privateKey: recipientPrivateKey,
+    ),
+  );
 
   /// Canonical `PLDNX2W1` context bytes, exposed for contract vectors.
-  Uint8List encodeContext(KeyWrapperDescriptor descriptor) {
-    final (_, purpose) = _resolve(descriptor, seal: false);
-    return _validate(descriptor, purpose).encode();
-  }
+  Uint8List encodeContext(KeyWrapperDescriptor descriptor) => _guard(
+    () => core.keyWrapperEncodeContext(
+      descriptorJson: jsonEncode(descriptor.toJson()),
+    ),
+  );
 
-  Future<String> _seal(
+  String _seal(
     KeyWrapperDescriptor descriptor,
     Uint8List key,
     RecipientPublicKey recipient,
     Uint8List? randomness,
-  ) async {
-    final (suite, purpose) = _resolve(descriptor, seal: true);
-    final context = _validate(descriptor, purpose);
-    _bindRecipient(suite, context, recipient);
-    if (key.length != 32) {
-      throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
-    }
-    final hash = _contextHash(context.encode());
-    final publicKey = recipient.publicKey;
-    const xwing = XWing();
-    final Uint8List sharedSecret;
-    final Uint8List kemCiphertext;
-    try {
-      (sharedSecret, kemCiphertext) = randomness == null
-          ? xwing.encapsulate(publicKey)
-          : xwing.encapsulateDerandomized(publicKey, randomness);
-    } on ArgumentError {
-      // Wrong length or a key failing the FIPS 203 modulus check.
-      throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
-    }
-    final aeadKey = _xwingAeadKey(sharedSecret, hash, publicKey, kemCiphertext);
-    try {
-      final ciphertext = core.xchachaSeal(
-        plaintext: key,
-        aad: _xwingAad(hash),
-        nonce: Uint8List(24),
-        key: aeadKey,
-      );
-      return _b64(Uint8List.fromList([...kemCiphertext, ...ciphertext]));
-    } finally {
-      sharedSecret.fillRange(0, sharedSecret.length, 0);
-      aeadKey.fillRange(0, aeadKey.length, 0);
-      hash.fillRange(0, hash.length, 0);
-    }
-  }
-
-  (WrapperSuite, KeyWrapperPurpose) _resolve(
-    KeyWrapperDescriptor descriptor, {
-    required bool seal,
-  }) {
-    // A present null is malformed even for the discriminators (absentFields).
-    if (descriptor.hasNullFields) {
-      throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
-    }
-    final suite = WrapperSuite.parse(descriptor.wrapperSuiteId);
-    if (seal && !suite.canSeal) {
-      throw const KeyWrapperException(KeyWrapperError.suiteNotWritable);
-    }
-    final purpose = KeyWrapperPurpose.tryParse(descriptor.purpose);
-    if (purpose == null) {
-      throw const KeyWrapperException(KeyWrapperError.unsupportedPurpose);
-    }
-    // Both registered suites serve every purpose (registry v1).
-    return (suite, purpose);
-  }
-
-  _Context _validate(KeyWrapperDescriptor d, KeyWrapperPurpose purpose) {
-    Never malformed() =>
-        throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
-    if (d.hasUnknownFields || d.protocolVersion != 2) malformed();
-    final scope = d.scope;
-    if (scope is! Map) malformed();
-    final known = {for (final (field, _) in _scopeOrder) field};
-    if (scope.entries.any(
-      (entry) => !known.contains(entry.key) || entry.value == null,
-    )) {
-      malformed();
-    }
-    final ids = <Uint8List>[];
-    for (final (field, bit) in _scopeOrder) {
-      final value = scope[field];
-      final required = purpose.scopeBitmap & bit != 0;
-      if (required != (value != null)) malformed();
-      if (!required) continue;
-      if (value is! String || !_uuid.hasMatch(value)) malformed();
-      ids.add(_uuidBytes(value));
-    }
-    final revision = d.resourceRevision;
-    if (revision is! String ||
-        !RegExp(r'^[1-9][0-9]{0,19}$').hasMatch(revision)) {
-      malformed();
-    }
-    final revisionValue = BigInt.parse(revision);
-    if (revisionValue > BigInt.parse('18446744073709551615')) malformed();
-    if (!_positiveU32(d.wrappedKeyVersion) ||
-        !_positiveU32(d.recipientKeyVersion)) {
-      malformed();
-    }
-    final generation = d.memberKeyGeneration;
-    final hasGeneration = generation != null;
-    if ((purpose._memberKeyGeneration == _Rule.required && !hasGeneration) ||
-        (purpose._memberKeyGeneration == _Rule.forbidden && hasGeneration) ||
-        (hasGeneration && !_positiveU32(generation))) {
-      malformed();
-    }
-    final hasParent = d.parentDescriptorHash != null;
-    if ((purpose._parentDescriptorHash == _Rule.required) != hasParent) {
-      malformed();
-    }
-    final kind = RecipientKeyKind.tryParse(d.recipientKeyKind);
-    if (kind == null || !purpose.recipientKeyKinds.contains(kind)) malformed();
-    return _Context(
-      suiteId: d.wrapperSuiteId! as String,
-      purpose: purpose,
-      scopeIds: ids,
-      resourceRevision: revisionValue,
-      wrappedKeyVersion: d.wrappedKeyVersion! as int,
-      memberKeyGeneration: generation as int?,
-      recipientKeyKind: kind,
-      recipientKeyVersion: d.recipientKeyVersion! as int,
-      recipientFingerprint: _decodeExact(d.recipientFingerprint, 32),
-      parentDescriptorHash: hasParent
-          ? _decodeExact(d.parentDescriptorHash, 32)
-          : null,
-    );
-  }
-
-  void _bindRecipient(
-    WrapperSuite suite,
-    _Context context,
-    RecipientPublicKey recipient,
-  ) {
-    if (recipient.suite != suite ||
-        recipient.keyKind != context.recipientKeyKind ||
-        recipient.keyVersion != context.recipientKeyVersion ||
-        !_constantTimeEqual(
-          recipient.fingerprint(),
-          context.recipientFingerprint,
-        )) {
-      throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
-    }
-  }
-
-  Uint8List _decodePackage(String encoded, WrapperSuite suite) {
-    if (!RegExp(r'^[A-Za-z0-9_-]*$').hasMatch(encoded)) {
-      throw const KeyWrapperException(KeyWrapperError.malformedPackage);
-    }
-    final Uint8List bytes;
-    try {
-      bytes = Uint8List.fromList(
-        base64Url.decode(base64Url.normalize(encoded)),
-      );
-    } on FormatException {
-      throw const KeyWrapperException(KeyWrapperError.malformedPackage);
-    }
-    if (_b64(bytes) != encoded || bytes.length != suite.packageBytes) {
-      throw const KeyWrapperException(KeyWrapperError.malformedPackage);
-    }
-    return bytes;
-  }
-
-  Uint8List _openXWing(
-    Uint8List package,
-    Uint8List publicKey,
-    Uint8List privateKey,
-    Uint8List hash,
-  ) {
-    if (privateKey.length != XWing.seedBytes) {
-      throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
-    }
-    final kemCiphertext = Uint8List.sublistView(
-      package,
-      0,
-      XWing.ciphertextBytes,
-    );
-    final sharedSecret = const XWing().decapsulate(kemCiphertext, privateKey);
-    final aeadKey = _xwingAeadKey(sharedSecret, hash, publicKey, kemCiphertext);
-    try {
-      return core.xchachaOpen(
-        ciphertext: Uint8List.sublistView(package, XWing.ciphertextBytes),
-        aad: _xwingAad(hash),
-        nonce: Uint8List(24),
-        key: aeadKey,
-      );
-    } on core.PalladinCryptoException {
-      throw const KeyWrapperException(KeyWrapperError.openFailed);
-    } finally {
-      sharedSecret.fillRange(0, sharedSecret.length, 0);
-      aeadKey.fillRange(0, aeadKey.length, 0);
-    }
-  }
-
-  Uint8List _openSealedBox(
-    Uint8List package,
-    Uint8List publicKey,
-    Uint8List privateKey,
-    Uint8List hash,
-  ) {
-    if (privateKey.length != 32) {
-      throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
-    }
-    Uint8List? opened;
-    try {
-      try {
-        opened = core.boxSealOpen(
-          sealed: package,
-          publicKey: publicKey,
-          privateKey: privateKey,
-        );
-      } on core.PalladinCryptoException {
-        throw const KeyWrapperException(KeyWrapperError.openFailed);
-      }
-      if (opened.length != 72 ||
-          !_constantTimeEqual(opened.sublist(0, 8), ascii.encode('PLDNX2K1')) ||
-          !_constantTimeEqual(opened.sublist(40), hash)) {
-        throw const KeyWrapperException(KeyWrapperError.openFailed);
-      }
-      return Uint8List.fromList(opened.sublist(8, 40));
-    } finally {
-      opened?.fillRange(0, opened.length, 0);
-    }
-  }
-
-  static Uint8List _xwingAeadKey(
-    Uint8List sharedSecret,
-    Uint8List contextHash,
-    Uint8List publicKey,
-    Uint8List kemCiphertext,
-  ) => hkdfSha256(
-    ikm: sharedSecret,
-    salt: Uint8List(0),
-    info: Uint8List.fromList([
-      ...ascii.encode('PLDNXW1KEY'),
-      ...contextHash,
-      ...sha256.convert(publicKey).bytes,
-      ...sha256.convert(kemCiphertext).bytes,
-    ]),
+  ) => _guard(
+    () => core.keyWrapperSeal(
+      descriptorJson: jsonEncode(descriptor.toJson()),
+      wrappedKey: key,
+      recipientJson: recipient._publicationJson,
+      publicKey: recipient._publicKey,
+      randomness: randomness,
+    ),
   );
-
-  static Uint8List _xwingAad(Uint8List hash) =>
-      Uint8List.fromList([...ascii.encode('PLDNXW1AAD'), ...hash]);
-
-  static Uint8List _contextHash(Uint8List encoded) => Uint8List.fromList(
-    sha256.convert([...ascii.encode('PLDNX2CTX'), ...encoded]).bytes,
-  );
-
-  static bool _positiveU32(Object? value) =>
-      value is int && value > 0 && value <= 0xffffffff;
-
-  static Uint8List _decodeExact(Object? value, int length) {
-    if (value is! String || !RegExp(r'^[A-Za-z0-9_-]*$').hasMatch(value)) {
-      throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
-    }
-    try {
-      final bytes = Uint8List.fromList(
-        base64Url.decode(base64Url.normalize(value)),
-      );
-      if (bytes.length == length && _b64(bytes) == value) return bytes;
-    } on FormatException {
-      // Falls through to the typed contract error.
-    }
-    throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
-  }
 }
 
-final class _Context {
-  _Context({
-    required this.suiteId,
-    required this.purpose,
-    required this.scopeIds,
-    required this.resourceRevision,
-    required this.wrappedKeyVersion,
-    required this.memberKeyGeneration,
-    required this.recipientKeyKind,
-    required this.recipientKeyVersion,
-    required this.recipientFingerprint,
-    required this.parentDescriptorHash,
-  });
-
-  final String suiteId;
-  final KeyWrapperPurpose purpose;
-  final List<Uint8List> scopeIds;
-  final BigInt resourceRevision;
-  final int wrappedKeyVersion;
-  final int? memberKeyGeneration;
-  final RecipientKeyKind recipientKeyKind;
-  final int recipientKeyVersion;
-  final Uint8List recipientFingerprint;
-  final Uint8List? parentDescriptorHash;
-
-  Uint8List encode() {
-    final revision = ByteData(8)
-      ..setUint32(0, (resourceRevision >> 32).toInt())
-      ..setUint32(4, (resourceRevision & BigInt.from(0xffffffff)).toInt());
-    final builder = BytesBuilder(copy: false)
-      ..add(ascii.encode('PLDNX2W1'))
-      ..add(_u16(2))
-      ..add(_u16(suiteId.length))
-      ..add(ascii.encode(suiteId))
-      ..add(_u16(purpose.id))
-      ..add(_u16(purpose.scopeBitmap));
-    scopeIds.forEach(builder.add);
-    builder
-      ..add(revision.buffer.asUint8List())
-      ..add(_u32(wrappedKeyVersion))
-      ..addByte(memberKeyGeneration == null ? 0 : 1);
-    if (memberKeyGeneration != null) builder.add(_u32(memberKeyGeneration!));
-    builder
-      ..add(_u16(recipientKeyKind.id))
-      ..add(_u32(recipientKeyVersion))
-      ..add(recipientFingerprint)
-      ..addByte(parentDescriptorHash == null ? 0 : 1);
-    if (parentDescriptorHash != null) builder.add(parentDescriptorHash!);
-    return builder.takeBytes();
+/// Maps the core's contract codes onto [KeyWrapperError].
+T _guard<T>(T Function() call) {
+  try {
+    return call();
+  } on core.PalladinCryptoException catch (error) {
+    if (error.kind != 'KeyWrapperError') rethrow;
+    if (error.message == 'key-migration-pending') {
+      throw const KeyMigrationPendingException();
+    }
+    for (final code in KeyWrapperError.values) {
+      if (code.code == error.message) throw KeyWrapperException(code);
+    }
+    rethrow;
   }
 }
 
@@ -711,41 +314,7 @@ Uint8List hkdfSha256({
   required Uint8List ikm,
   required Uint8List salt,
   required Uint8List info,
-}) {
-  final prk = Uint8List.fromList(
-    Hmac(sha256, salt.isEmpty ? Uint8List(32) : salt).convert(ikm).bytes,
-  );
-  try {
-    return Uint8List.fromList(Hmac(sha256, prk).convert([...info, 1]).bytes);
-  } finally {
-    prk.fillRange(0, prk.length, 0);
-  }
-}
-
-bool _constantTimeEqual(List<int> left, List<int> right) {
-  if (left.length != right.length) return false;
-  var difference = 0;
-  for (var index = 0; index < left.length; index++) {
-    difference |= left[index] ^ right[index];
-  }
-  return difference == 0;
-}
-
-Uint8List _uuidBytes(String value) {
-  final hex = value.replaceAll('-', '');
-  return Uint8List.fromList([
-    for (var i = 0; i < hex.length; i += 2)
-      int.parse(hex.substring(i, i + 2), radix: 16),
-  ]);
-}
-
-String _b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
-
-Uint8List _u16(int value) =>
-    (ByteData(2)..setUint16(0, value)).buffer.asUint8List();
-
-Uint8List _u32(int value) =>
-    (ByteData(4)..setUint32(0, value)).buffer.asUint8List();
+}) => core.hkdfSha256(ikm: ikm, salt: salt, info: info, length: 32);
 
 /// Public key of the member's own key pair under [suite], derived locally so
 /// no envelope or response can choose it.

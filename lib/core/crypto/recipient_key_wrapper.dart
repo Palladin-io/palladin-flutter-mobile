@@ -411,7 +411,6 @@ void _verifyRecipient(List<int> publicKey, WrapperContext context) {
       context.suiteId,
       context.recipientKeyKind,
       publicKey,
-      context.protocolVersion,
     );
   } on KeyWrapperException {
     throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
