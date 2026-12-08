@@ -6,6 +6,8 @@ PODS:
     - Flutter
   - flutter_secure_storage (6.0.0):
     - Flutter
+  - palladin_crypto (0.18.0-rc.5):
+    - Flutter
   - PalladinAutoFillBridge (1.0.0):
     - Flutter
   - sqflite_darwin (0.0.4):
@@ -17,6 +19,7 @@ DEPENDENCIES:
   - Flutter (from `Flutter`)
   - flutter_local_notifications (from `.symlinks/plugins/flutter_local_notifications/ios`)
   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
+  - palladin_crypto (from `.symlinks/plugins/palladin_crypto/ios`)
   - PalladinAutoFillBridge (from `AutoFillBridge`)
   - sqflite_darwin (from `.symlinks/plugins/sqflite_darwin/darwin`)
 
@@ -29,6 +32,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/flutter_local_notifications/ios"
   flutter_secure_storage:
     :path: ".symlinks/plugins/flutter_secure_storage/ios"
+  palladin_crypto:
+    :path: ".symlinks/plugins/palladin_crypto/ios"
   PalladinAutoFillBridge:
     :path: AutoFillBridge
   sqflite_darwin:
@@ -39,9 +44,10 @@ SPEC CHECKSUMS:
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
   flutter_local_notifications: 395056b3175ba4f08480a7c5de30cd36d69827e4
   flutter_secure_storage: 1ed9476fba7e7a782b22888f956cce43e2c62f13
+  palladin_crypto: 32c287095ae2046331b5d50221b0dcc87b92168f
   PalladinAutoFillBridge: 2545ae0824083c7596589896c30faaf00b10d735
   sqflite_darwin: 20b2a3a3b70e43edae938624ce550a3cbf66a3d0
 
-PODFILE CHECKSUM: c6c996e7adea4a4995d234ec41dd12df7004cc4b
+PODFILE CHECKSUM: a7a1372ceebd467668a97fc341a86fc3452bc7f6
 
 COCOAPODS: 1.16.2

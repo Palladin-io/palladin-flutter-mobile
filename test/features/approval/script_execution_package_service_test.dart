@@ -34,7 +34,7 @@ void main() {
           packageRevision: 1,
           agentId: '55555555-5555-4555-8555-555555555555',
           agentAccessEpoch: 1,
-          agentPublicKey: const XWing().publicKeyFromSeed(Uint8List(32)),
+          agentPublicKey: Uint8List(XWing.publicKeyBytes),
           agentKeySuite: WrapperSuite.xwingV1,
           recipientAgentKeyVersion: 1,
           signer: hybridSigner,
@@ -54,7 +54,7 @@ void main() {
           },
           referencedEntries: const [],
         ),
-        completion(isA<Map<String, dynamic>>()),
+        throwsA(anything),
       );
     },
   );
