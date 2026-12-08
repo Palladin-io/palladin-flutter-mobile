@@ -13,9 +13,24 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart'
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_creation.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_list.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/entry_share_creation_cubit.dart';
-import 'package:sodium/sodium_sumo.dart';
 
 class _Remote extends Mock implements EntrySharingRemoteDatasource {}
+
+/// Runs [beforePrepare] at the start of each encryption, before any key use.
+final class _HookedCrypto extends EntryShareCryptoService {
+  _HookedCrypto(this.beforePrepare);
+
+  final Future<void> Function() Function() beforePrepare;
+
+  @override
+  Future<PreparedEntryShare> prepare({
+    required EntryShareScope scope,
+    required EntryShareSnapshot snapshot,
+  }) async {
+    await beforePrepare()();
+    return super.prepare(scope: scope, snapshot: snapshot);
+  }
+}
 
 const _shareId = '00112233-4455-4677-8899-aabbccddeeff';
 const _organizationId = '11112233-4455-4677-8899-aabbccddeeff';
@@ -68,11 +83,10 @@ final _options = EntryShareCreationOptions.fromInput(
 );
 
 void main() {
-  late SodiumSumo sodium;
   late _Remote remote;
   late EntrySharingSession? current;
   late Future<CanonicalEntrySnapshot> Function() sourceReader;
-  late Future<SodiumSumo> Function() sodiumReader;
+  late Future<void> Function() beforePrepare;
   late EntryShareCreationCubit cubit;
   final requests = <EntryShareCreationRequest>[];
   setUpAll(() async {
@@ -90,12 +104,11 @@ void main() {
         ),
       ),
     );
-    sodium = await SodiumSumoInit.init();
   });
   EntryShareCreationCubit build({DateTime Function()? now}) =>
       EntryShareCreationCubit(
         remote: remote,
-        crypto: EntryShareCryptoService(sodiumLoader: () => sodiumReader()),
+        crypto: _HookedCrypto(() => beforePrepare),
         expected: _expected,
         sessionReader: () async => current,
         sourceReader: () => sourceReader(),
@@ -106,7 +119,7 @@ void main() {
     remote = _Remote();
     requests.clear();
     sourceReader = () async => _source();
-    sodiumReader = () async => sodium;
+    beforePrepare = () async {};
     when(
       () => remote.challenge(
         any(),
@@ -165,22 +178,19 @@ void main() {
       expect(request.sourceRevision, _revision);
       final secrets = EntryShareSecrets.fromFragment(cubit.state.fragment!);
       try {
-        final snapshot =
-            await EntryShareCryptoService(
-              sodiumLoader: () async => sodium,
-            ).open(
-              packet: request.packet,
-              authority: EntryShareScope(
-                shareId: _shareId,
-                organizationId: _organizationId,
-                vaultId: _vaultId,
-                entryId: _entryId,
-                sourceRevision: _revision,
-                expiresAt: request.expiresAt,
-              ),
-              requestedShareId: _shareId,
-              key: secrets.key,
-            );
+        final snapshot = await EntryShareCryptoService().open(
+          packet: request.packet,
+          authority: EntryShareScope(
+            shareId: _shareId,
+            organizationId: _organizationId,
+            vaultId: _vaultId,
+            entryId: _entryId,
+            sourceRevision: _revision,
+            expiresAt: request.expiresAt,
+          ),
+          requestedShareId: _shareId,
+          key: secrets.key,
+        );
         expect(snapshot.title, 'verified title');
         expect(
           snapshot.fields.map((field) => field.id),
@@ -209,10 +219,7 @@ void main() {
     'ambiguous failure freezes exact request; retry neither challenges nor encrypts again',
     () async {
       var preparations = 0;
-      sodiumReader = () async {
-        preparations++;
-        return sodium;
-      };
+      beforePrepare = () async => preparations++;
       when(
         () => remote.create(
           any(),
@@ -325,7 +332,7 @@ void main() {
         expiresAt: '2026-09-20T12:05:00Z',
       ),
     );
-    sodiumReader = () => throw StateError('Must not encrypt');
+    beforePrepare = () => throw StateError('Must not encrypt');
     await cubit.load();
     await create();
     expect(cubit.state.phase, EntryShareCreationPhase.unavailable);
@@ -401,11 +408,11 @@ void main() {
   );
 
   test(
-    'clear while sodium starts disposes late material instead of publishing',
+    'clear while encryption starts disposes late material instead of publishing',
     () async {
-      final pending = Completer<SodiumSumo>();
+      final pending = Completer<void>();
       final entered = Completer<void>();
-      sodiumReader = () {
+      beforePrepare = () {
         entered.complete();
         return pending.future;
       };
@@ -413,7 +420,7 @@ void main() {
       final creating = create();
       await entered.future;
       cubit.clear();
-      pending.complete(sodium);
+      pending.complete();
       await creating;
       expect(requests, isEmpty);
       expect(cubit.state.phase, EntryShareCreationPhase.unavailable);

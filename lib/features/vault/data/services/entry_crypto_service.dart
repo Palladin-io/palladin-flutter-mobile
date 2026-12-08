@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/exceptions/entry_exceptions.dart';
 import '../models/entry_model.dart';
@@ -23,10 +22,7 @@ import '../models/entry_model.dart';
 /// zero them out before returning so we never leave secret material
 /// lingering on the heap.
 class EntryCryptoService {
-  EntryCryptoService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  const EntryCryptoService();
 
   /// Unwraps the base64-encoded sealed VK using the X25519 [privateKey]
   /// from the unlocked auth state. Returns the raw 32-byte VK as a
@@ -40,25 +36,21 @@ class EntryCryptoService {
     required String wrappedVK,
     required Uint8List privateKey,
   }) async {
-    final sodium = await _sodiumLoader();
-    final scalar = SecureKey.fromList(sodium, privateKey);
     try {
-      final publicKey = sodium.crypto.scalarmult.base(n: scalar);
+      final publicKey = core.scalarMultBase(privateKey: privateKey);
       final sealed = base64.decode(wrappedVK);
       try {
-        return sodium.crypto.box.sealOpen(
-          cipherText: sealed,
+        return core.boxSealOpen(
+          sealed: sealed,
           publicKey: publicKey,
-          secretKey: scalar,
+          privateKey: privateKey,
         );
-      } on SodiumException catch (e, s) {
+      } on core.PalladinCryptoException catch (e, s) {
         AppLogger.w('Entry', 'unwrapVK failed: ${e.runtimeType}');
         AppLogger.e('Entry', 'sealOpen failed', error: e, stackTrace: s);
         throw const EntryException(EntryErrorKind.cryptoFailure);
       }
-    } finally {
-      scalar.dispose();
-    }
+    } finally {}
   }
 
   /// Encrypts a JSON [payload] with [vaultKey] using `crypto_secretbox_easy`
@@ -67,22 +59,20 @@ class EntryCryptoService {
   /// `type` column on the backend — no discriminator lives inside the
   /// envelope itself.
   ///
-  /// The plaintext bytes and the [SecureKey] wrapping [vaultKey] are
+  /// The plaintext bytes are
   /// zeroed out before this method returns regardless of success or
   /// failure.
   Future<EntryContentModel> encryptEntry({
     required Map<String, dynamic> payload,
     required Uint8List vaultKey,
   }) async {
-    final sodium = await _sodiumLoader();
-    final secretKey = SecureKey.fromList(sodium, vaultKey);
     final plaintext = utf8.encode(jsonEncode(payload));
     try {
-      final nonce = sodium.randombytes.buf(sodium.crypto.secretBox.nonceBytes);
-      final cipher = sodium.crypto.secretBox.easy(
-        message: plaintext,
+      final nonce = core.randomBytes(length: 24);
+      final cipher = core.secretboxSeal(
+        plaintext: plaintext,
         nonce: nonce,
-        key: secretKey,
+        key: vaultKey,
       );
       return EntryContentModel(
         encryptedBlob: base64.encode(cipher),
@@ -93,7 +83,6 @@ class EntryCryptoService {
       // or API key. The serialized JSON copy on the heap could otherwise
       // outlive this call.
       plaintext.fillRange(0, plaintext.length, 0);
-      secretKey.dispose();
     }
   }
 
@@ -107,19 +96,17 @@ class EntryCryptoService {
     required EntryContentModel content,
     required Uint8List vaultKey,
   }) async {
-    final sodium = await _sodiumLoader();
-    final secretKey = SecureKey.fromList(sodium, vaultKey);
     Uint8List? plaintext;
     try {
       final cipher = base64.decode(content.encryptedBlob);
       final nonceBytes = base64.decode(content.nonce);
       try {
-        plaintext = sodium.crypto.secretBox.openEasy(
-          cipherText: cipher,
+        plaintext = core.secretboxOpen(
+          ciphertext: cipher,
           nonce: nonceBytes,
-          key: secretKey,
+          key: vaultKey,
         );
-      } on SodiumException catch (e, s) {
+      } on core.PalladinCryptoException catch (e, s) {
         AppLogger.w('Entry', 'decryptEntry MAC verification failed');
         AppLogger.e('Entry', 'openEasy failed', error: e, stackTrace: s);
         throw const EntryException(EntryErrorKind.cryptoFailure);
@@ -139,7 +126,6 @@ class EntryCryptoService {
       if (plaintext != null) {
         plaintext.fillRange(0, plaintext.length, 0);
       }
-      secretKey.dispose();
     }
   }
 }

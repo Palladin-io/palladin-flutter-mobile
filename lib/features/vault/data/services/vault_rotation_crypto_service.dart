@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
@@ -11,7 +11,6 @@ import '../../../../core/crypto/kem/xwing.dart';
 import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart'
     show memberPublicKeyFromPrivate;
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../models/agent_discovery_provisioning.dart';
 import '../models/vault_rotation_models.dart';
@@ -56,25 +55,15 @@ EnvelopeId? _optionalEnvelopeId(Object? value) =>
 /// All cryptographic transformations used by the staged rotation engine.
 class VaultRotationCryptoService {
   VaultRotationCryptoService({
-    Future<SodiumSumo> Function()? sodiumLoader,
     VaultProtocolEnvelopeService? envelopes,
     CryptoSuiteRegistry? cryptoSuites,
-  }) : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance,
-       _envelopes = envelopes ?? VaultProtocolEnvelopeService(),
+  }) : _envelopes = envelopes ?? VaultProtocolEnvelopeService(),
        _cryptoSuites =
            cryptoSuites ??
-           CryptoSuiteRegistry(
-             suites: [
-               XChaChaVaultEnvelopeSuite(
-                 sodiumLoader: sodiumLoader ?? SodiumProvider.instance,
-               ),
-             ],
-           );
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
+           CryptoSuiteRegistry(suites: [XChaChaVaultEnvelopeSuite()]);
 
   Future<SignatureSuiteService> signatureSuites() async =>
-      SignatureSuiteService(await _sodiumLoader());
+      SignatureSuiteService();
 
   /// Opens the Vault's current signing key from an authenticated
   /// `GET /api/vaults/{id}` response. The suite and public key come from the
@@ -188,10 +177,9 @@ class VaultRotationCryptoService {
     if (agentMessageKeyVersion <= 0) {
       throw const FormatException('Invalid Vault public-key version');
     }
-    final sodium = await _sodiumLoader();
     Uint8List? messagePublic;
     try {
-      messagePublic = agentMessagePublicKey(sodium, agentMessagePrivateKey);
+      messagePublic = agentMessagePublicKey(agentMessagePrivateKey);
       return {
         'agentMessage': {
           'protocolVersion': 2,
@@ -215,14 +203,11 @@ class VaultRotationCryptoService {
   }
 
   /// Public half of a Vault Agent message key (an X-Wing seed).
-  static Uint8List agentMessagePublicKey(
-    SodiumSumo sodium,
-    Uint8List privateKey,
-  ) {
+  static Uint8List agentMessagePublicKey(Uint8List privateKey) {
     if (privateKey.length != 32) {
       throw const FormatException('Vault Agent message key length');
     }
-    return XWing(sodium).publicKeyFromSeed(privateKey);
+    return const XWing().publicKeyFromSeed(privateKey);
   }
 
   final VaultProtocolEnvelopeService _envelopes;
@@ -258,14 +243,13 @@ class VaultRotationCryptoService {
   /// A rotated Vault Agent message key is always created on the active
   /// suite; its private key is the 32-byte X-Wing seed.
   Future<VaultRotationKeys> generateKeys() async {
-    final sodium = await _sodiumLoader();
     return VaultRotationKeys(
-      vaultKey: sodium.randombytes.buf(32),
-      vdk: sodium.randombytes.buf(32),
-      agentMessagePrivateKey: XWing(sodium).generateSeed(),
-      manifestSigningPrivateKey: SignatureSuiteService(
-        sodium,
-      ).generateKeyPair(SignatureSuiteIds.ed25519MlDsa65).privateKey,
+      vaultKey: core.randomBytes(length: 32),
+      vdk: core.randomBytes(length: 32),
+      agentMessagePrivateKey: const XWing().generateSeed(),
+      manifestSigningPrivateKey: SignatureSuiteService()
+          .generateKeyPair(SignatureSuiteIds.ed25519MlDsa65)
+          .privateKey,
     );
   }
 
@@ -307,7 +291,6 @@ class VaultRotationCryptoService {
           VaultSignatureContexts.agentWrappedVaultKey,
           unsigned,
         ),
-        sodiumLoader: _sodiumLoader,
       );
     } finally {
       publicKey.fillRange(0, publicKey.length, 0);
@@ -404,7 +387,7 @@ class VaultRotationCryptoService {
         recipientKeyVersion: recipientKeyVersion,
         recipientFingerprint: fingerprint,
       );
-      return await RecipientKeyWrapper(sodiumLoader: _sodiumLoader).open(
+      return await RecipientKeyWrapper().open(
         wrapped: sealedPackage,
         context: context,
         recipientSecretKey: memberPrivateKey,
@@ -457,7 +440,7 @@ class VaultRotationCryptoService {
     expectedKeyVersion: expectedKeyVersion,
     expectedPurpose: EnvelopePurpose.manifestPrivateByVk,
     label: 'Vault manifest signing key',
-    // Ed25519: a 32-byte seed or libsodium's seed || public key. Hybrid: the
+    // Ed25519: a 32-byte seed or the legacy seed || public key. Hybrid: the
     // 64-byte suite private key. VaultSigner interprets it by the publication.
     allowedLengths: const {32, 64},
   );
@@ -597,17 +580,16 @@ class VaultRotationCryptoService {
         recipientKeyVersion: recipient.recipientKeyVersion,
         recipientFingerprint: fingerprint,
       );
-      final sealed = await RecipientKeyWrapper(sodiumLoader: _sodiumLoader)
-          .seal(
-            key: vaultKey,
-            context: context,
-            recipient: RecipientPublicKey(
-              suite: recipient.keySuite,
-              keyKind: RecipientKeyKind.memberEncryption,
-              keyVersion: recipient.recipientKeyVersion,
-              publicKey: publicKey,
-            ),
-          );
+      final sealed = await RecipientKeyWrapper().seal(
+        key: vaultKey,
+        context: context,
+        recipient: RecipientPublicKey(
+          suite: recipient.keySuite,
+          keyKind: RecipientKeyKind.memberEncryption,
+          keyVersion: recipient.recipientKeyVersion,
+          publicKey: publicKey,
+        ),
+      );
       return {'wrappedVaultKey': context.wrappedKeyJson(sealed)};
     } finally {
       publicKey.fillRange(0, publicKey.length, 0);
@@ -923,17 +905,16 @@ class VaultRotationCryptoService {
         vaultId: vaultId,
         vdkVersion: vdkVersion,
       );
-      final wrapped = await RecipientKeyWrapper(sodiumLoader: _sodiumLoader)
-          .seal(
-            key: vdk,
-            context: context,
-            recipient: RecipientPublicKey(
-              suite: agent.keySuite,
-              keyKind: RecipientKeyKind.agentEncryption,
-              keyVersion: agent.recipientKeyVersion,
-              publicKey: agentPublicKey,
-            ),
-          );
+      final wrapped = await RecipientKeyWrapper().seal(
+        key: vdk,
+        context: context,
+        recipient: RecipientPublicKey(
+          suite: agent.keySuite,
+          keyKind: RecipientKeyKind.agentEncryption,
+          keyVersion: agent.recipientKeyVersion,
+          publicKey: agentPublicKey,
+        ),
+      );
       return await buildAgentDiscoveryMaterial(
         agent: agent,
         organizationId: organizationId,
@@ -1149,7 +1130,6 @@ class VaultRotationCryptoService {
         wrappedVdk.length != agent.keySuite.packageBytes) {
       throw const FormatException('Invalid Discovery key material length');
     }
-    final sodium = await _sodiumLoader();
     Uint8List? agentPublicKey;
     Uint8List? messagePublic;
     // Every copy is allocated inside the try so a rejected input is wiped too.
@@ -1159,10 +1139,9 @@ class VaultRotationCryptoService {
         agent.keySuite.publicKeyBytes,
       );
       final agentKeyBinding = signer.isHybrid
-          ? _hybridAgentKeyBinding(agent, sodium)
+          ? _hybridAgentKeyBinding(agent)
           : _frozenAgentKeyBinding(agent);
       messagePublic = memberPublicKeyFromPrivate(
-        sodium,
         agentMessagePrivateKey,
         suite: agentMessageKeySuite,
       );
@@ -1250,7 +1229,6 @@ class VaultRotationCryptoService {
   /// authenticated `agentSigningKey` publication of the provisioning list.
   static Map<String, Object?> _hybridAgentKeyBinding(
     RotationAgentRecipient agent,
-    SodiumSumo sodium,
   ) {
     final key = agent.agentSigningKey;
     if (key == null || key.keyKind != SigningKeyKinds.agentSigning) {
@@ -1260,7 +1238,7 @@ class VaultRotationCryptoService {
     }
     final Uint8List fingerprint;
     try {
-      fingerprint = SignatureSuiteService(sodium).fingerprint(key);
+      fingerprint = SignatureSuiteService().fingerprint(key);
     } on SignatureSuiteException {
       throw const ClientSigningKeyException(
         ClientSigningKeyErrorCode.agentKeyMismatch,

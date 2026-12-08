@@ -7,7 +7,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/config/env_config.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
@@ -23,19 +22,14 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_share_copy.
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_list.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/entry_share_copy_cubit.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 class _Config extends Mock implements EnvConfig {}
 
 class _Tokens extends Mock implements SecureTokenStorage {}
 
-class _Sodium extends Mock implements SodiumSumo {}
-
-class _Randombytes extends Mock implements Randombytes {}
-
 class _ObservedVaultCrypto extends VaultCryptoService {
-  _ObservedVaultCrypto(SodiumSumo sodium)
-    : super(sodiumLoader: () async => sodium);
+  _ObservedVaultCrypto();
   Uint8List? privateCopy;
   OpenedVaultProjection? opened;
   Completer<void>? barrier;
@@ -125,7 +119,6 @@ Matcher _failure(EntryShareCopyError kind) =>
     throwsA(isA<EntryShareCopyException>().having((e) => e.kind, 'kind', kind));
 
 void main() {
-  late SodiumSumo sodium;
   late HttpServer server;
   late _Tokens tokens;
   late VaultSessionStore keys;
@@ -143,12 +136,6 @@ void main() {
   late Future<void> Function(HttpRequest) handler;
   late bool ownerValid;
 
-  setUpAll(() async {
-    sodium = await SodiumSumoInit.init();
-    SodiumProvider.debugOverride = sodium;
-  });
-  tearDownAll(() => SodiumProvider.debugOverride = null);
-
   setUp(() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final config = _Config();
@@ -157,18 +144,17 @@ void main() {
     tokens = _Tokens();
     when(() => tokens.accessToken).thenAnswer((_) async => _jwt());
     keys = VaultSessionStore();
-    privateKey = sodium.randombytes.buf(32);
+    privateKey = core.randomBytes(length: 32);
     keys.setMemberPrivateKey(privateKey);
-    bundle = await VaultCryptoService(sodiumLoader: () async => sodium)
-        .createVaultBundle(
-          organizationId: _owner.organizationId,
-          memberId: _owner.principalId,
-          memberKeyVersion: 1,
-          vaultId: _vault,
-          memberPrivateKey: privateKey,
-          name: 'Synthetic target vault',
-          grantMode: GrantMode.granular,
-        );
+    bundle = await VaultCryptoService().createVaultBundle(
+      organizationId: _owner.organizationId,
+      memberId: _owner.principalId,
+      memberKeyVersion: 1,
+      vaultId: _vault,
+      memberPrivateKey: privateKey,
+      name: 'Synthetic target vault',
+      grantMode: GrantMode.granular,
+    );
     vaultJson =
         jsonDecode(
               jsonEncode({
@@ -187,8 +173,8 @@ void main() {
             )
             as Map<String, dynamic>;
     remote = EntryShareCopyDatasource(config, tokens, keys);
-    vaultCrypto = _ObservedVaultCrypto(sodium);
-    entryCrypto = EntryV2CryptoService(sodiumLoader: () async => sodium);
+    vaultCrypto = _ObservedVaultCrypto();
+    entryCrypto = EntryV2CryptoService();
     notifier = AutoFillMutationNotifier();
     cacheActions = [];
     notifier.attachHandler((action) async => cacheActions.add(action));
@@ -621,13 +607,14 @@ void main() {
   test(
     'canonical copy sealing wipes a fresh DEK when scope parsing fails',
     () async {
-      final observedSodium = _Sodium();
-      final random = _Randombytes();
       final dek = Uint8List.fromList(List.filled(32, 123));
-      when(() => observedSodium.randombytes).thenReturn(random);
-      when(() => random.buf(32)).thenReturn(dek);
+      var draws = 0;
       final crypto = EntryV2CryptoService(
-        sodiumLoader: () async => observedSodium,
+        randomBytes: (length) {
+          draws++;
+          expect(length, 32);
+          return dek;
+        },
       );
       await expectLater(
         crypto.seal(
@@ -653,7 +640,7 @@ void main() {
           ),
         ),
       );
-      verify(() => random.buf(32)).called(1);
+      expect(draws, 1);
       expect(dek, everyElement(0));
     },
   );

@@ -43,6 +43,13 @@ dependencies:
   # Biometric authentication (Face ID / fingerprint)
   local_auth: ^2.3.0
 
+  # Palladin's Rust crypto core (flutter_rust_bridge plugin, cargokit).
+  palladin_crypto:
+    git:
+      url: https://github.com/Palladin-io/palladin-crypto.git
+      ref: wip/cvt-690-dart-binding
+      path: dart/palladin_crypto
+
   # Crypto — libsodium 1.0.22 built by sodium's native-asset hook
   # (Argon2id, X25519, crypto_secretbox, X-Wing crypto_kem)
   sodium: ^4.1.2+1

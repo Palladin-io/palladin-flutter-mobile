@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/core/network/auth_interceptor.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
@@ -24,7 +24,6 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 const _organizationId = '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const _memberId = '3e9c3b5d-4f60-4b82-9d2e-3f4a5b6c7d8e';
@@ -90,15 +89,10 @@ class _Backend {
 }
 
 void main() {
-  late sodium_ffi.SodiumSumo sodium;
-
   setUpAll(() async {
-    sodium = await sodium_ffi.SodiumSumoInit.init();
-    SodiumProvider.debugOverride = sodium;
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(<String, dynamic>{});
   });
-  tearDownAll(() => SodiumProvider.debugOverride = null);
 
   late Uint8List memberPrivateKey;
   late CreatedVaultBundle bundle;
@@ -108,19 +102,17 @@ void main() {
   late _Migration migration;
 
   setUp(() async {
-    final loaded = sodium;
-    final xwing = XWing(loaded);
+    const xwing = XWing();
     memberPrivateKey = xwing.generateSeed();
-    bundle = await VaultCryptoService(sodiumLoader: () async => loaded)
-        .createVaultBundle(
-          organizationId: _organizationId,
-          memberId: _memberId,
-          memberKeyVersion: 1,
-          vaultId: _vaultId,
-          memberPrivateKey: memberPrivateKey,
-          name: 'Fictional Vault',
-          grantMode: GrantMode.granular,
-        );
+    bundle = await VaultCryptoService().createVaultBundle(
+      organizationId: _organizationId,
+      memberId: _memberId,
+      memberKeyVersion: 1,
+      vaultId: _vaultId,
+      memberPrivateKey: memberPrivateKey,
+      name: 'Fictional Vault',
+      grantMode: GrantMode.granular,
+    );
     final request = jsonDecode(jsonEncode(bundle.request.toJson())) as Map;
     final creatorKey = request['creatorVaultKey'] as Map;
     vault = {
@@ -149,7 +141,9 @@ void main() {
       (invocation) async =>
           invocation.namedArguments[#vault] as Map<String, dynamic>,
     );
-    final agentSign = loaded.crypto.sign.keyPair();
+    final agentSign = core.ed25519SeedKeypair(
+      seed: core.randomBytes(length: 32),
+    );
     agentPrivateKey = xwing.generateSeed();
     Map<String, Object?> agent(String id, String status) => {
       'agentId': id,
@@ -178,12 +172,11 @@ void main() {
     String? organizationId = _organizationId,
     void Function()? afterMaterial,
   }) {
-    final loaded = sodium;
     return AgentDiscoveryReconciler(
       vaults: VaultRemoteDatasource(backend.dio),
       discovery: AgentDiscoveryRemoteDatasource(backend.dio),
-      vaultCrypto: VaultCryptoService(sodiumLoader: () async => loaded),
-      crypto: _Crypto(loaded, afterMaterial: afterMaterial),
+      vaultCrypto: VaultCryptoService(),
+      crypto: _Crypto(afterMaterial: afterMaterial),
       signingKeyMigration: migration,
       organizationId: () async => organizationId,
     );
@@ -205,28 +198,27 @@ void main() {
     final wrapped = envelope['wrappedVdk']! as Map<String, Object?>;
     final descriptor = wrapped['descriptor']! as Map<String, Object?>;
     final epoch = vault['currentKeyEpoch'] as Map;
-    final vdk = await RecipientKeyWrapper(sodiumLoader: () async => sodium)
-        .open(
-          wrapped: VaultProtocolBytes.base64UrlDecode(
-            wrapped['encodedSealedKeyPackage']! as String,
-          ),
-          context: WrapperContext(
-            suiteId: WrapperSuite.xwingV1,
-            purpose: WrapperPurpose.agentVdk,
-            scope: EnvelopeScope(
-              organizationId: EnvelopeId.parse(_organizationId),
-              vaultId: EnvelopeId.parse(_vaultId),
-              agentId: EnvelopeId.parse(_pendingAgentId),
-            ),
-            resourceRevision: epoch['vdkVersion'] as int,
-            wrappedKeyVersion: epoch['vdkVersion'] as int,
-            recipientKeyVersion: 1,
-            recipientFingerprint: VaultProtocolBytes.base64UrlDecode(
-              descriptor['recipientFingerprint']! as String,
-            ),
-          ),
-          recipientSecretKey: agentPrivateKey,
-        );
+    final vdk = await RecipientKeyWrapper().open(
+      wrapped: VaultProtocolBytes.base64UrlDecode(
+        wrapped['encodedSealedKeyPackage']! as String,
+      ),
+      context: WrapperContext(
+        suiteId: WrapperSuite.xwingV1,
+        purpose: WrapperPurpose.agentVdk,
+        scope: EnvelopeScope(
+          organizationId: EnvelopeId.parse(_organizationId),
+          vaultId: EnvelopeId.parse(_vaultId),
+          agentId: EnvelopeId.parse(_pendingAgentId),
+        ),
+        resourceRevision: epoch['vdkVersion'] as int,
+        wrappedKeyVersion: epoch['vdkVersion'] as int,
+        recipientKeyVersion: 1,
+        recipientFingerprint: VaultProtocolBytes.base64UrlDecode(
+          descriptor['recipientFingerprint']! as String,
+        ),
+      ),
+      recipientSecretKey: agentPrivateKey,
+    );
     expect(vdk, bundle.vaultDiscoveryKey);
 
     final manifest = Map<String, Object?>.of(
@@ -234,7 +226,7 @@ void main() {
     );
     final signature = manifest.remove('signature')! as String;
     final request = bundle.request.toJson();
-    final suites = SignatureSuiteService(sodium);
+    final suites = SignatureSuiteService();
     final publication = vaultSigningPublication(
       request['vaultManifestSigningPublicKey'],
       suites,
@@ -430,13 +422,8 @@ void main() {
 
 /// Real crypto with an optional hook right after Discovery material exists.
 final class _Crypto extends VaultRotationCryptoService {
-  _Crypto(sodium_ffi.SodiumSumo sodium, {this.afterMaterial})
-    : super(
-        sodiumLoader: () async => sodium,
-        envelopes: VaultProtocolEnvelopeService(
-          sodiumLoader: () async => sodium,
-        ),
-      );
+  _Crypto({this.afterMaterial})
+    : super(envelopes: VaultProtocolEnvelopeService());
 
   final void Function()? afterMaterial;
 

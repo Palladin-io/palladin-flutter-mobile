@@ -7,8 +7,6 @@ import 'package:mobile_palladin/features/secret_key/data/datasources/secret_key_
 import 'package:mobile_palladin/features/secret_key/presentation/cubit/device_transfer_sender_cubit.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/native_sodium.dart';
-
 class _MockDatasource extends Mock
     implements SecretKeyTransferRemoteDatasource {}
 
@@ -27,8 +25,7 @@ void main() {
   late Uint8List storedSecret;
 
   setUpAll(() async {
-    final sodium = await loadTestSodium();
-    crypto = DevicePairingCrypto(sodiumLoader: () async => sodium);
+    crypto = DevicePairingCrypto();
     registerFallbackValue(
       const PairingEnvelope(kemCiphertext: '', ciphertext: ''),
     );

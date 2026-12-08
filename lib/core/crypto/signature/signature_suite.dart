@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'ml_dsa65.dart';
 
@@ -160,21 +160,19 @@ final class SigningKeyPair {
 /// suite always comes from the publication matched against the
 /// independently pinned anchor, never from the envelope.
 final class SignatureSuiteService {
-  SignatureSuiteService(SodiumSumo sodium)
-    : _sodium = sodium,
-      _suites = {
-        SignatureSuiteIds.ed25519: _Ed25519V1(sodium),
-        SignatureSuiteIds.ed25519MlDsa65: Ed25519MlDsa65V1(sodium),
+  SignatureSuiteService()
+    : _suites = {
+        SignatureSuiteIds.ed25519: const _Ed25519V1(),
+        SignatureSuiteIds.ed25519MlDsa65: const Ed25519MlDsa65V1(),
       };
 
-  final SodiumSumo _sodium;
   final Map<String, _SignatureSuite> _suites;
 
   /// Fresh, independent component keys; never derived from or reused with
   /// another key.
   SigningKeyPair generateKeyPair(String signatureSuiteId) {
     final suite = _suiteFor(signatureSuiteId);
-    final privateKey = _sodium.randombytes.buf(suite.privateKeyBytes);
+    final privateKey = core.randomBytes(length: suite.privateKeyBytes);
     return SigningKeyPair(
       signatureSuiteId: signatureSuiteId,
       publicKey: suite.publicKeyFromPrivateKey(privateKey),
@@ -317,6 +315,8 @@ SignatureSuiteException _fail(SignatureSuiteErrorCode code) =>
     SignatureSuiteException(code);
 
 sealed class _SignatureSuite {
+  const _SignatureSuite();
+
   int get publicKeyBytes;
   int get privateKeyBytes;
   int get signatureBytes;
@@ -342,60 +342,37 @@ Uint8List _sha256(List<List<int>> parts) {
 Uint8List _u16(int value) =>
     Uint8List(2)..buffer.asByteData().setUint16(0, value);
 
-/// RFC 8032 Ed25519 over libsodium; the private key is the 32-byte seed.
+/// RFC 8032 Ed25519 from the Rust core; the private key is the 32-byte seed.
 final class _Ed25519 {
-  _Ed25519(this._sodium);
+  const _Ed25519();
 
   static const seedBytes = 32;
   static const publicKeyBytes = 32;
   static const signatureBytes = 64;
 
-  final SodiumSumo _sodium;
+  Uint8List publicKey(Uint8List seed) =>
+      core.ed25519SeedKeypair(seed: seed).publicKey;
 
-  Uint8List publicKey(Uint8List seed) {
-    final pair = _keyPair(seed);
-    pair.secretKey.dispose();
-    return pair.publicKey;
-  }
-
-  Uint8List sign(Uint8List seed, Uint8List message) {
-    final pair = _keyPair(seed);
-    try {
-      return _sodium.crypto.sign.detached(
-        message: message,
-        secretKey: pair.secretKey,
-      );
-    } finally {
-      pair.secretKey.dispose();
-    }
-  }
+  Uint8List sign(Uint8List seed, Uint8List message) =>
+      core.ed25519Sign(seed: seed, message: message);
 
   bool verify(Uint8List publicKey, Uint8List message, Uint8List signature) {
     if (publicKey.length != publicKeyBytes ||
         signature.length != signatureBytes) {
       return false;
     }
-    return _sodium.crypto.sign.verifyDetached(
+    return core.ed25519Verify(
+      publicKey: publicKey,
       message: message,
       signature: signature,
-      publicKey: publicKey,
     );
-  }
-
-  KeyPair _keyPair(Uint8List seed) {
-    final secureSeed = SecureKey.fromList(_sodium, seed);
-    try {
-      return _sodium.crypto.sign.seedKeyPair(secureSeed);
-    } finally {
-      secureSeed.dispose();
-    }
   }
 }
 
 /// `palladin-ed25519-v1`: classic Ed25519 over the transcript with the
 /// frozen vault-v2 fingerprint (no suite id).
 final class _Ed25519V1 extends _SignatureSuite {
-  _Ed25519V1(SodiumSumo sodium) : _ed25519 = _Ed25519(sodium);
+  const _Ed25519V1() : _ed25519 = const _Ed25519();
 
   final _Ed25519 _ed25519;
 
@@ -435,9 +412,9 @@ final class _Ed25519V1 extends _SignatureSuite {
 /// id-MLDSA65-Ed25519-SHA512 with the Palladin signature domain as the
 /// composite application context.
 final class Ed25519MlDsa65V1 extends _SignatureSuite {
-  Ed25519MlDsa65V1(SodiumSumo sodium)
-    : _mlDsa = MlDsa65(sodium),
-      _ed25519 = _Ed25519(sodium);
+  const Ed25519MlDsa65V1()
+    : _mlDsa = const MlDsa65(),
+      _ed25519 = const _Ed25519();
 
   static final _suiteId = ascii.encode(SignatureSuiteIds.ed25519MlDsa65);
   static final _prefix = ascii.encode('CompositeAlgorithmSignatures2025');

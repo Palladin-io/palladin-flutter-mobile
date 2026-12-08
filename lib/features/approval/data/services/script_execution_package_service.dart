@@ -2,10 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
@@ -26,11 +25,9 @@ final class ScriptExecutionPackageEntryInput {
 }
 
 class ScriptExecutionPackageService {
-  ScriptExecutionPackageService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  const ScriptExecutionPackageService();
 
   static const int contractVersion = 1;
-  final Future<SodiumSumo> Function() _sodiumLoader;
 
   Future<Map<String, dynamic>> seal({
     required String grantId,
@@ -199,7 +196,6 @@ class ScriptExecutionPackageService {
         RecipientKeyKind.agentEncryption.id,
         agentPublicKey,
       );
-      final sodium = await _sodiumLoader();
       // signatureSuiteId is a direct transport field of the successor format,
       // so the package AAD and the parent descriptor hash bind the suite.
       final transport = <String, Object?>{
@@ -261,20 +257,17 @@ class ScriptExecutionPackageService {
         ...aad,
       ]);
       parentHash = Uint8List.fromList(sha256.convert(parentHashInput).bytes);
-      packageDek = sodium.randombytes.buf(32);
-      nonce = sodium.randombytes.buf(24);
-      final key = SecureKey.fromList(sodium, packageDek);
+      packageDek = core.randomBytes(length: 32);
+      nonce = core.randomBytes(length: 24);
       try {
-        final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-          message: plaintext,
+        final ciphertext = core.xchachaSeal(
+          plaintext: plaintext,
+          aad: aad,
           nonce: nonce,
-          key: key,
-          additionalData: aad,
+          key: packageDek,
         );
         suitePayload = Uint8List.fromList([...nonce, ...ciphertext]);
-      } finally {
-        key.dispose();
-      }
+      } finally {}
       final wrapper = WrapperContext(
         suiteId: agentKeySuite,
         purpose: WrapperPurpose.scriptExecutionDek,
@@ -291,7 +284,7 @@ class ScriptExecutionPackageService {
         recipientFingerprint: fingerprint,
         parentDescriptorHash: parentHash,
       );
-      sealedDek = await RecipientKeyWrapper(sodiumLoader: _sodiumLoader).seal(
+      sealedDek = await RecipientKeyWrapper().seal(
         key: packageDek,
         context: wrapper,
         recipient: RecipientPublicKey(

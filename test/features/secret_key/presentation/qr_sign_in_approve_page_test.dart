@@ -13,9 +13,7 @@ import 'package:mobile_palladin/features/secret_key/presentation/pages/qr_sign_i
 import 'package:mobile_palladin/features/shell/presentation/pages/app_shell.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart';
 
-import '../../../support/native_sodium.dart';
 import '../qr_sign_in_fixture.dart';
 
 class _MockTransferDatasource extends Mock
@@ -30,15 +28,13 @@ Widget _scope(BuildContext context, Widget? child) => AppShellScope(
 );
 
 void main() {
-  late SodiumSumo sodium;
   late QrSignInHarness h;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
     QrSignInHarness.registerFallbacks();
   });
 
-  setUp(() => h = QrSignInHarness(sodium));
+  setUp(() => h = QrSignInHarness());
 
   Future<QrSignInApprovalCubit> pump(
     WidgetTester tester,
@@ -112,8 +108,9 @@ void main() {
         await settle(tester, cubit, (s) => s is QrSignInApprovalApproved);
 
         expect(find.text('Sign-in approved'), findsOneWidget);
-        verify(() => h.verifier.verify('Approve sign-in on another device'))
-            .called(1);
+        verify(
+          () => h.verifier.verify('Approve sign-in on another device'),
+        ).called(1);
         verify(() => h.datasource.approve(qrSignInId, any())).called(1);
       });
 
@@ -133,8 +130,9 @@ void main() {
   testWidgets('a canceled prompt keeps the comparison and sends nothing', (
     tester,
   ) async {
-    when(() => h.verifier.verify(any()))
-        .thenAnswer((_) async => DeviceOwnerVerification.canceled);
+    when(
+      () => h.verifier.verify(any()),
+    ).thenAnswer((_) async => DeviceOwnerVerification.canceled);
     final cubit = await pump(tester, ThemeData(brightness: Brightness.dark));
     await tester.tap(find.text('Approve'));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
@@ -168,7 +166,7 @@ void main() {
     final sender = DeviceTransferSenderCubit(
       accountId: qrAccountId,
       datasource: transfers,
-      crypto: DevicePairingCrypto(sodiumLoader: () async => sodium),
+      crypto: DevicePairingCrypto(),
       secretStore: h.secrets,
     );
     final router = GoRouter(

@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 Uint8List _decode(String value) =>
     Uint8List.fromList(base64Url.decode(base64Url.normalize(value)));
@@ -32,13 +31,11 @@ void main() {
     });
 
     test('matches the pinned production Argon2id vector', () async {
-      final sodium = await sodium_ffi.SodiumSumoInit.init();
-      final outputs = await IdentityKdfService(sodiumLoader: () async => sodium)
-          .derive(
-            password: 'Pąssw🔐rd-密碼-v1',
-            accountId: '00112233-4455-4677-8899-aabbccddeeff',
-            kdfSalt: salt,
-          );
+      final outputs = await IdentityKdfService().derive(
+        password: 'Pąssw🔐rd-密碼-v1',
+        accountId: '00112233-4455-4677-8899-aabbccddeeff',
+        kdfSalt: salt,
+      );
       expect(
         _encode(outputs.authCredential),
         'aRKTmLFcaSbzQy83MTRpf5PfLSjeBLGQP4HVpEudV7I',
@@ -50,14 +47,8 @@ void main() {
       outputs.dispose();
     });
 
-    test('rejects unsupported metadata before loading Argon2', () {
-      var sodiumLoads = 0;
-      final guarded = IdentityKdfService(
-        sodiumLoader: () {
-          sodiumLoads += 1;
-          throw StateError('must not load');
-        },
-      );
+    test('rejects unsupported metadata before deriving', () {
+      final guarded = IdentityKdfService();
       expect(
         () => guarded.assertSupported(
           const IdentityKdfMetadata(
@@ -77,7 +68,6 @@ void main() {
           ),
         ),
       );
-      expect(sodiumLoads, 0);
     });
 
     test('freezes the password-only v1 profile constants', () {

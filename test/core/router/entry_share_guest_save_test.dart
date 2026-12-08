@@ -15,7 +15,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/config/env_config.dart';
 import 'package:mobile_palladin/core/storage/account_secret_store.dart';
 import 'package:mobile_palladin/features/secret_key/data/services/emergency_kit_pdf_service.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/permissions.dart';
@@ -60,7 +59,7 @@ import 'package:mobile_palladin/features/vault/presentation/entry_share_account_
 import 'package:mobile_palladin/features/vault/presentation/entry_share_navigation.dart';
 import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_receiver_page.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 // This file talks only to its own loopback fixture; no backend or identity provider.
 class _LoopbackBinding extends AutomatedTestWidgetsFlutterBinding {
@@ -93,7 +92,6 @@ const _channel = MethodChannel('io.palladin.mobile/entry-sharing');
 
 void main() {
   _LoopbackBinding();
-  late SodiumSumo sodium;
   late HttpServer server;
   late AuthBloc auth;
   late VaultSessionStore keys;
@@ -166,14 +164,15 @@ void main() {
         'MaterialIcons',
       )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     }
-    sodium = await SodiumSumoInit.init();
-    SodiumProvider.debugOverride = sodium;
-    fixture = jsonDecode(
-      File('test/fixtures/crypto/entry-share-v1.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
+    fixture =
+        jsonDecode(
+              File(
+                'test/fixtures/crypto/entry-share-v1.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, dynamic>;
     shareId = fixture['scope']['shareId'] as String;
   });
-  tearDownAll(() => SodiumProvider.debugOverride = null);
 
   String sessionToken() =>
       'e30.${base64UrlEncode(utf8.encode(jsonEncode({'sub': principal, 'org_id': _organization, 'authz_ver': 7, 'email_verified': verified})))}.synthetic';
@@ -355,15 +354,17 @@ void main() {
     when(() => config.certificatePins).thenReturn([]);
     when(() => config.sharingWebOrigin).thenReturn('');
     final repository = _Repository();
-    when(() => repository.isAuthenticated())
-        .thenAnswer((_) async => scenario.startsWith('unlock'));
+    when(
+      () => repository.isAuthenticated(),
+    ).thenAnswer((_) async => scenario.startsWith('unlock'));
     when(() => repository.isOnboarded()).thenAnswer((_) async => true);
     when(() => repository.getUserId()).thenAnswer((_) async => principal);
     when(() => repository.getPermissions()).thenAnswer(
       (_) async => Permissions.vaultManage | Permissions.vaultCreate,
     );
-    when(() => repository.getEmail())
-        .thenAnswer((_) async => 'recipient@example.invalid');
+    when(
+      () => repository.getEmail(),
+    ).thenAnswer((_) async => 'recipient@example.invalid');
     when(() => repository.isEmailVerified()).thenAnswer((_) async => verified);
     when(() => repository.refreshToken()).thenAnswer((_) async {
       verificationChecks++;
@@ -373,17 +374,20 @@ void main() {
       verified = scenario != 'register-pending' || verificationChecks > 1;
       token = sessionToken();
     });
-    when(() => repository.getAuthProvider())
-        .thenAnswer((_) async => 'password');
+    when(
+      () => repository.getAuthProvider(),
+    ).thenAnswer((_) async => 'password');
     final tokens = _Tokens();
     when(() => tokens.accessToken).thenAnswer((_) async => token);
     when(() => tokens.userId).thenAnswer((_) async => principal);
-    when(() => tokens.defaultVaultProvisioned)
-        .thenAnswer((_) async => defaultProvisioned);
-    when(() => tokens.setDefaultVaultProvisioned(any()))
-        .thenAnswer((call) async {
-          defaultProvisioned = call.positionalArguments[0] as bool;
-        });
+    when(
+      () => tokens.defaultVaultProvisioned,
+    ).thenAnswer((_) async => defaultProvisioned);
+    when(() => tokens.setDefaultVaultProvisioned(any())).thenAnswer((
+      call,
+    ) async {
+      defaultProvisioned = call.positionalArguments[0] as bool;
+    });
     when(() => tokens.setAuthProvider(any())).thenAnswer((_) async {});
     when(
       () => tokens.saveTokens(
@@ -399,14 +403,13 @@ void main() {
     final secrets = _Secrets();
     when(() => secrets.write(any(), any())).thenAnswer((_) async {});
     when(() => secrets.read(any())).thenAnswer((_) async => null);
-    privateKey = sodium.randombytes.buf(32);
+    privateKey = core.randomBytes(length: 32);
     if (scenario.startsWith('unlock')) {
       final material = await tester.runAsync(
-        () => PasswordAuthCryptoService(sodiumLoader: () async => sodium)
-            .buildRegistrationMaterial(
-              password: _unlockPassword,
-              recoveryMnemonic: List.filled(24, 'fixture'),
-            ),
+        () => PasswordAuthCryptoService().buildRegistrationMaterial(
+          password: _unlockPassword,
+          recoveryMnemonic: List.filled(24, 'fixture'),
+        ),
       );
       principal = material!.accountId;
       token = sessionToken();
@@ -414,8 +417,9 @@ void main() {
       privateKey = material.privateKey;
       material.masterKey.fillRange(0, material.masterKey.length, 0);
       final accountSecret = material.accountSecret;
-      when(() => secrets.read(principal))
-          .thenAnswer((_) async => Uint8List.fromList(accountSecret));
+      when(
+        () => secrets.read(principal),
+      ).thenAnswer((_) async => Uint8List.fromList(accountSecret));
       unlockAccount = {
         'userId': principal,
         'memberKeyVersion': 1,
@@ -446,13 +450,12 @@ void main() {
         labels: any(named: 'labels'),
       ),
     ).thenAnswer((_) async => Uint8List(4));
-    when(() => kitPdf.share(any(), origin: any(named: 'origin')))
-        .thenAnswer((_) async {});
+    when(
+      () => kitPdf.share(any(), origin: any(named: 'origin')),
+    ).thenAnswer((_) async {});
     getIt.registerSingleton<EmergencyKitPdfService>(kitPdf);
     getIt.registerSingleton<EntryShareRecipientAuthority>(authority);
-    getIt.registerSingleton<EntryShareCryptoService>(
-      EntryShareCryptoService(sodiumLoader: () async => sodium),
-    );
+    getIt.registerSingleton<EntryShareCryptoService>(EntryShareCryptoService());
     final accountHttp = Dio(BaseOptions(baseUrl: config.apiBaseUrl));
     accountHttp.interceptors.add(
       InterceptorsWrapper(
@@ -465,7 +468,7 @@ void main() {
     final passwordRemote = PasswordAuthRemoteDatasource(accountHttp);
     final provisioner = DefaultVaultProvisioner(
       remoteDatasource: OnboardingRemoteDatasource(accountHttp),
-      vaultCryptoService: VaultCryptoService(sodiumLoader: () async => sodium),
+      vaultCryptoService: VaultCryptoService(),
       tokenStorage: tokens,
       accountRemoteDatasource: AccountRemoteDatasource(accountHttp),
     );
@@ -481,11 +484,7 @@ void main() {
       () => unlock = UnlockCubit(
         datasource: AccountRemoteDatasource(accountHttp),
         cryptoService: UnlockCryptoService(
-          sodiumLoader: () async => sodium,
-          identityKdfService: IdentityKdfService(
-            sodiumLoader: () async => sodium,
-            accountSecrets: secrets,
-          ),
+          identityKdfService: IdentityKdfService(accountSecrets: secrets),
         ),
         keyStore: biometrics,
         defaultVaultProvisioner: provisioner,
@@ -494,9 +493,7 @@ void main() {
     getIt.registerFactory<RegisterCubit>(
       () => registration = RegisterCubit(
         datasource: passwordRemote,
-        cryptoService: PasswordAuthCryptoService(
-          sodiumLoader: () async => sodium,
-        ),
+        cryptoService: PasswordAuthCryptoService(),
         tokenStorage: tokens,
         accountSecrets: secrets,
       ),
@@ -511,8 +508,8 @@ void main() {
     getIt.registerFactory<EntryShareCopyService>(
       () => EntryShareCopyService(
         remote: EntryShareCopyDatasource(config, tokens, keys),
-        vaultCrypto: VaultCryptoService(sodiumLoader: () async => sodium),
-        entryCrypto: EntryV2CryptoService(sodiumLoader: () async => sodium),
+        vaultCrypto: VaultCryptoService(),
+        entryCrypto: EntryV2CryptoService(),
         autoFill: AutoFillMutationNotifier(),
       ),
     );
@@ -616,8 +613,9 @@ void main() {
           builder: (context, child) => RepaintBoundary(
             key: screenshot,
             child: MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(polish ? 1.5 : 1)),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(polish ? 1.5 : 1)),
               child: child!,
             ),
           ),
@@ -708,12 +706,16 @@ void main() {
           final expectedNoticeColor = AppColors.modalBackground(
             polish ? Brightness.dark : Brightness.light,
           ).toARGB32();
-          expect(noticePixel, [
-            (expectedNoticeColor >> 16) & 255,
-            (expectedNoticeColor >> 8) & 255,
-            expectedNoticeColor & 255,
-            (expectedNoticeColor >> 24) & 255,
-          ], reason: 'Account decoration must not paint over the notice');
+          expect(
+            noticePixel,
+            [
+              (expectedNoticeColor >> 16) & 255,
+              (expectedNoticeColor >> 8) & 255,
+              expectedNoticeColor & 255,
+              (expectedNoticeColor >> 24) & 255,
+            ],
+            reason: 'Account decoration must not paint over the notice',
+          );
           final directory = Platform.environment['PALLADIN_SHARING_VISUAL_DIR'];
           Future<void> capture(String suffix) async {
             if (directory == null) return;
@@ -1084,18 +1086,17 @@ void main() {
           true,
         );
         await tester.runAsync(() async {
-          final opened = await VaultCryptoService(
-            sodiumLoader: () async => sodium,
-          ).openVaultProjection(json: vaultJson!, memberPrivateKey: privateKey);
+          final opened = await VaultCryptoService().openVaultProjection(
+            json: vaultJson!,
+            memberPrivateKey: privateKey,
+          );
           try {
             final entry = jsonDecode(entryPosts.first) as Map<String, dynamic>;
-            final secret =
-                await EntryV2CryptoService(sodiumLoader: () async => sodium)
-                    .openMemberSecret(
-                      entryKey: entry['entryKey'],
-                      memberSecret: entry['memberSecret'],
-                      vaultKey: opened.vaultKey,
-                    );
+            final secret = await EntryV2CryptoService().openMemberSecret(
+              entryKey: entry['entryKey'],
+              memberSecret: entry['memberSecret'],
+              vaultKey: opened.vaultKey,
+            );
             expect((secret['content'] as Map)['password'], 'fixture-only');
             expect(
               (secret['content'] as Map)['username'],

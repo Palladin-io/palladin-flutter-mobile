@@ -15,7 +15,6 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 /// Legacy-suite vectors produced by the web client's
 /// `createAgentDiscoveryMaterial` before X-Wing; the sealed box is random, so
@@ -44,23 +43,20 @@ Object? _withoutNulls(Object? value) => switch (value) {
 };
 
 void main() {
-  late sodium_ffi.SodiumSumo sodium;
   late VaultRotationCryptoService service;
   late SignatureSuiteService suites;
 
   setUpAll(() async {
-    sodium = await sodium_ffi.SodiumSumoInit.init();
-    suites = SignatureSuiteService(sodium);
+    suites = SignatureSuiteService();
     service = VaultRotationCryptoService(
-      sodiumLoader: () async => sodium,
-      envelopes: VaultProtocolEnvelopeService(sodiumLoader: () async => sodium),
+      envelopes: VaultProtocolEnvelopeService(),
     );
   });
 
   Uint8List decode(Map<String, dynamic> input, String key) =>
       Uint8List.fromList(base64.decode(input[key] as String));
 
-  /// The frozen Ed25519 signer of a legacy vector: a seed or libsodium's
+  /// The frozen Ed25519 signer of a legacy vector: a seed or the legacy
   /// `seed || publicKey`, published under its public key.
   VaultSigner legacySigner(Uint8List secretKey, int keyVersion) =>
       VaultSigner.open(
@@ -145,7 +141,7 @@ void main() {
     };
 
     setUp(() {
-      final xwing = XWing(sodium);
+      final xwing = const XWing();
       agentSeed = xwing.generateSeed();
       agentPublicKey = xwing.publicKeyFromSeed(agentSeed);
       messageSeed = xwing.generateSeed();
@@ -204,26 +200,25 @@ void main() {
           RecipientKeyKind.agentEncryption.id,
           agentPublicKey,
         );
-        final opened =
-            await RecipientKeyWrapper(sodiumLoader: () async => sodium).open(
-              wrapped: VaultProtocolBytes.base64UrlDecode(
-                wrappedVdk['encodedSealedKeyPackage']! as String,
-              ),
-              context: WrapperContext(
-                suiteId: WrapperSuite.xwingV1,
-                purpose: WrapperPurpose.agentVdk,
-                scope: EnvelopeScope(
-                  organizationId: EnvelopeId.parse(_organizationId),
-                  vaultId: EnvelopeId.parse(_vaultId),
-                  agentId: EnvelopeId.parse(_agentId),
-                ),
-                resourceRevision: 7,
-                wrappedKeyVersion: 7,
-                recipientKeyVersion: 3,
-                recipientFingerprint: fingerprint,
-              ),
-              recipientSecretKey: agentSeed,
-            );
+        final opened = await RecipientKeyWrapper().open(
+          wrapped: VaultProtocolBytes.base64UrlDecode(
+            wrappedVdk['encodedSealedKeyPackage']! as String,
+          ),
+          context: WrapperContext(
+            suiteId: WrapperSuite.xwingV1,
+            purpose: WrapperPurpose.agentVdk,
+            scope: EnvelopeScope(
+              organizationId: EnvelopeId.parse(_organizationId),
+              vaultId: EnvelopeId.parse(_vaultId),
+              agentId: EnvelopeId.parse(_agentId),
+            ),
+            resourceRevision: 7,
+            wrappedKeyVersion: 7,
+            recipientKeyVersion: 3,
+            recipientFingerprint: fingerprint,
+          ),
+          recipientSecretKey: agentSeed,
+        );
         expect(opened, decode(input, 'vdk'));
 
         final manifest = Map<String, Object?>.of(
@@ -238,7 +233,7 @@ void main() {
         expect(
           manifest['vaultAgentMessagePublicKey'],
           VaultProtocolBytes.base64UrlEncode(
-            XWing(sodium).publicKeyFromSeed(messageSeed),
+            const XWing().publicKeyFromSeed(messageSeed),
           ),
         );
         expect(manifest['manifestRevision'], '42');
@@ -391,7 +386,6 @@ void main() {
 
     Future<Uint8List> open(_FixedSuite suite) =>
         VaultRotationCryptoService(
-          sodiumLoader: () async => sodium,
           cryptoSuites: CryptoSuiteRegistry(suites: [suite]),
         ).openCanonicalManifestSigningPrivateKey(
           envelope(),

@@ -10,7 +10,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_kdf.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 const _pinnedManifestSha256 =
     'b3cbd9bee6a663789fae4047931e411abb3ad0c15fa2204a747be6c09b54fd9e';
@@ -85,33 +85,11 @@ void main() {
   final signatures = _fixture(root, 'vectors/signatures.json');
   final negatives = _fixture(root, 'negative/corruption.json');
 
-  late SodiumSumo sodium;
   late VaultProtocolEnvelopeService envelopeService;
   late VaultProtocolSignatureService signatureService;
-  var sodiumAvailable = false;
-
-  setUpAll(() async {
-    envelopeService = VaultProtocolEnvelopeService(
-      sodiumLoader: () async {
-        if (!sodiumAvailable) throw StateError('libsodium unavailable');
-        return sodium;
-      },
-    );
-    signatureService = VaultProtocolSignatureService(
-      sodiumLoader: () async {
-        if (!sodiumAvailable) throw StateError('libsodium unavailable');
-        return sodium;
-      },
-    );
-    try {
-      sodium = await SodiumSumoInit.init();
-      sodiumAvailable = true;
-    } catch (error) {
-      sodiumAvailable = false;
-      if (isCi) {
-        throw StateError('CI must execute native libsodium fixtures: $error');
-      }
-    }
+  setUpAll(() {
+    envelopeService = const VaultProtocolEnvelopeService();
+    signatureService = const VaultProtocolSignatureService();
   });
 
   test('pins the vendored fixture manifest', () {
@@ -190,10 +168,6 @@ void main() {
   ].map(_objectMap).toList();
   for (final vector in positiveAead) {
     test('decrypts authenticated ${vector['id']} envelope', () async {
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
-        return;
-      }
       final envelope = _objectMap(vector['envelope']);
       final plaintext = await envelopeService.decrypt(
         profile: _profile(vector['aadProfile']! as String),
@@ -212,10 +186,6 @@ void main() {
   ].map(_objectMap).toList();
   for (final vector in sealedVectors) {
     test('opens authenticated ${vector['id']} package', () async {
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
-        return;
-      }
       final envelope = _objectMap(vector['envelope']);
       final encoded =
           envelope['sealedVaultKeyPackage'] ?? envelope['agentWrappedVdk'];
@@ -247,10 +217,6 @@ void main() {
         ),
         vector['signatureInputHex'],
       );
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
-        return;
-      }
       final signed = _objectMap(vector['signedObject']);
       final encoded = signed['signature'] ?? signed['agentSignature'];
       expect(
@@ -268,10 +234,6 @@ void main() {
   test(
     'rejects every concrete AEAD corruption and substitution vector',
     () async {
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
-        return;
-      }
       final byId = {for (final vector in positiveAead) vector['id']: vector};
       for (final raw in negatives['cases']! as List) {
         final negative = _objectMap(raw);
@@ -304,10 +266,6 @@ void main() {
   );
 
   test('rejects invalid signature and wrong sealed-box recipient', () async {
-    if (!sodiumAvailable) {
-      markTestSkipped('libsodium is unavailable in this test host');
-      return;
-    }
     final cases = (negatives['cases']! as List).map(_objectMap).toList();
     final invalidSignature = cases.firstWhere(
       (item) => item['id'] == 'invalid-vault-manifest-signature',
@@ -332,24 +290,30 @@ void main() {
     final wrongRecipient = cases.firstWhere(
       (item) => item['id'] == 'sealed-box-wrong-recipient',
     );
-    final seed = SecureKey.fromList(
-      sodium,
-      VaultProtocolBytes.hex(wrongRecipient['recipientSeedHex']! as String),
+    // libsodium crypto_box_seed_keypair: sk = SHA-512(seed)[0..32].
+    final recipientPrivateKey = Uint8List.fromList(
+      sha512
+          .convert(
+            VaultProtocolBytes.hex(
+              wrongRecipient['recipientSeedHex']! as String,
+            ),
+          )
+          .bytes
+          .sublist(0, 32),
     );
-    final keyPair = sodium.crypto.box.seedKeyPair(seed);
-    seed.dispose();
     final envelope = _objectMap(wrongRecipient['envelope']);
     await expectLater(
       envelopeService.openPackage(
         ciphertext: VaultProtocolBytes.base64UrlDecode(
           envelope['agentWrappedVdk']! as String,
         ),
-        recipientPublicKey: keyPair.publicKey,
-        recipientPrivateKey: keyPair.secretKey.extractBytes(),
+        recipientPublicKey: core.scalarMultBase(
+          privateKey: recipientPrivateKey,
+        ),
+        recipientPrivateKey: recipientPrivateKey,
       ),
       throwsA(anything),
     );
-    keyPair.secretKey.dispose();
   });
 
   test(

@@ -4,15 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
-  }
-}
 
 void main() {
   const entryId = '33333333-3333-4333-8333-333333333333';
@@ -112,12 +103,7 @@ void main() {
   });
 
   test('539th MemberIndex is sealed for the unwrapped EntryDEK', () async {
-    final sodium = await _loadSodium();
-    if (sodium == null) {
-      markTestSkipped('libsodium is unavailable in this Flutter test host');
-      return;
-    }
-    final service = EntryV2CryptoService(sodiumLoader: () async => sodium);
+    final service = EntryV2CryptoService();
     final vaultKey = Uint8List(32)..fillRange(0, 32, 7);
     final discoveryKey = Uint8List(32)..fillRange(0, 32, 8);
     final bundle = await service.seal(

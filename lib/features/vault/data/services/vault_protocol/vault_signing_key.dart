@@ -124,7 +124,7 @@ final class VaultSigner {
   /// key must equal the published one before anything is signed.
   ///
   /// [plaintext] is the `manifestPrivateByVk` envelope plaintext: the frozen
-  /// Ed25519 key is a 32-byte seed or libsodium's `seed || publicKey`; the
+  /// Ed25519 key is a 32-byte seed or the legacy `seed || publicKey`; the
   /// hybrid key is `ML-DSA-65 seed || Ed25519 seed`.
   factory VaultSigner.open({
     required SignatureSuiteService suites,

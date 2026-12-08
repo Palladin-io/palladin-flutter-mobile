@@ -6,8 +6,8 @@
 library;
 
 /// Thrown when the recovery mnemonic supplied by the user fails to
-/// decrypt `encryptedPrivateKeyByRecovery` (MAC check fails in
-/// libsodium). This is the "wrong recovery key" signal.
+/// decrypt `encryptedPrivateKeyByRecovery` (the Poly1305 MAC check
+/// fails). This is the "wrong recovery key" signal.
 class WrongRecoveryKeyException implements Exception {
   const WrongRecoveryKeyException();
 

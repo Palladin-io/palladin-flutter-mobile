@@ -10,7 +10,6 @@ import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart';
 
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
 import 'package:mobile_palladin/features/approval/data/repositories/approval_repository_impl.dart';
@@ -71,7 +70,7 @@ void main() {
   late SignatureSuiteService suites;
 
   setUpAll(() async {
-    suites = SignatureSuiteService(await SodiumSumoInit.init());
+    suites = SignatureSuiteService();
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(WrapperSuite.xwingV1);
     registerFallbackValue(<String, Object?>{});

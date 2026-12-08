@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../../core/crypto/recipient_key_wrapper.dart';
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/utils/app_logger.dart';
 
 import '../../../vault/data/datasources/agent_discovery_remote_datasource.dart';
@@ -142,7 +141,6 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
       messagePrivateKey = openedMessagePrivateKey;
       const messageKeySuite = WrapperSuite.active;
       final messagePublicKey = VaultRotationCryptoService.agentMessagePublicKey(
-        await SodiumProvider.instance(),
         openedMessagePrivateKey,
       );
       try {

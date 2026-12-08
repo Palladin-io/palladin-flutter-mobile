@@ -8,8 +8,7 @@ import 'package:mobile_palladin/features/secret_key/data/datasources/secret_key_
 import 'package:mobile_palladin/features/secret_key/presentation/cubit/device_transfer_sender_cubit.dart';
 import 'package:mobile_palladin/features/secret_key/presentation/cubit/secret_key_acquisition_cubit.dart';
 import 'package:mocktail/mocktail.dart';
-
-import '../../../support/native_sodium.dart';
+import '../../../support/vector_helpers.dart';
 
 class _MockDatasource extends Mock
     implements SecretKeyTransferRemoteDatasource {}
@@ -24,8 +23,7 @@ void main() {
   late _MockDatasource datasource;
 
   setUpAll(() async {
-    final sodium = await loadTestSodium();
-    crypto = DevicePairingCrypto(sodiumLoader: () async => sodium);
+    crypto = DevicePairingCrypto();
   });
 
   setUp(() {
@@ -64,9 +62,9 @@ void main() {
     accountSecret: _secret,
   );
 
-  void stubClaim(Future<ClaimedTransfer?> Function() answer) =>
-      when(() => datasource.claim(transferId: _transferId, pollToken: 'poll'))
-          .thenAnswer((_) => answer());
+  void stubClaim(Future<ClaimedTransfer?> Function() answer) => when(
+    () => datasource.claim(transferId: _transferId, pollToken: 'poll'),
+  ).thenAnswer((_) => answer());
 
   Uint8List captureCreatedKey() => decodeTransferBytes(
     verify(() => datasource.createAsRecipient(captureAny())).captured.single

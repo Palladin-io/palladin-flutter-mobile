@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../../core/crypto/signature/signature_suite.dart';
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../grants/data/models/grant_model.dart';
 import '../../../grants/data/services/grant_reason_resolver.dart';
@@ -261,7 +260,6 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     WrapperSuite suite,
   ) async {
     final publicKey = VaultRotationCryptoService.agentMessagePublicKey(
-      await SodiumProvider.instance(),
       privateKey,
     );
     try {

@@ -6,7 +6,6 @@ import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart';
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
 import 'package:mobile_palladin/features/approval/data/repositories/approval_repository_impl.dart';
 import 'package:mobile_palladin/features/approval/data/services/script_execution_package_service.dart';
@@ -64,7 +63,7 @@ void main() {
 
   setUpAll(() async {
     signer = VaultSigner.generate(
-      suites: SignatureSuiteService(await SodiumSumoInit.init()),
+      suites: SignatureSuiteService(),
       keyVersion: 5,
     );
     registerFallbackValue(signer);

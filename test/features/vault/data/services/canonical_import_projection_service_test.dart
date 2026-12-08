@@ -12,21 +12,12 @@ import 'package:mobile_palladin/features/vault/data/services/vault_crypto_servic
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/import_draft.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
-import 'package:sodium/sodium_sumo.dart';
 
 class _Vaults extends Mock implements VaultRemoteDatasource {}
 
 class _VaultCrypto extends Mock implements VaultCryptoService {}
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
-  }
-}
 
 void main() {
   const vaultId = '22222233-4455-4677-8899-aabbccddeeff';
@@ -118,11 +109,6 @@ void main() {
   test(
     'uses the canonical create pipeline and emits ciphertext-only contracts',
     () async {
-      final sodium = await _loadSodium();
-      if (sodium == null) {
-        markTestSkipped('libsodium is unavailable in this Flutter test host');
-        return;
-      }
       final retainedVaultKey = Uint8List(32)..fillRange(0, 32, 1);
       final openedVaultKey = Uint8List.fromList(retainedVaultKey);
       final openedDiscoveryKey = Uint8List(32)..fillRange(0, 32, 2);
@@ -137,9 +123,7 @@ void main() {
           discoveryKey: openedDiscoveryKey,
         ),
       );
-      final entryCrypto = EntryV2CryptoService(
-        sodiumLoader: () async => sodium,
-      );
+      final entryCrypto = EntryV2CryptoService();
 
       const decomposedPassword = 'synthetic-e\u0301-secret';
       final result =

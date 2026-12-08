@@ -12,7 +12,7 @@ import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_servi
 import 'package:mobile_palladin/features/unlock/data/services/unlock_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_session_authority_provider.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 class _Account extends Mock implements AccountRemoteDatasource {}
 
@@ -135,28 +135,21 @@ void main() {
     const password = 'synthetic-password';
     final salt = Uint8List.fromList(List.generate(16, (index) => index));
     final accountSecret = Uint8List.fromList(List.filled(32, 9));
-    late SodiumSumo sodium;
 
     setUpAll(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
-      sodium = await SodiumSumoInit.init();
     });
 
     String wrapPrivateKey(Uint8List masterKey) {
-      final key = SecureKey.fromList(sodium, masterKey);
       try {
-        final nonce = sodium.randombytes.buf(
-          sodium.crypto.secretBox.nonceBytes,
-        );
-        final cipher = sodium.crypto.secretBox.easy(
-          message: Uint8List(32),
+        final nonce = core.randomBytes(length: 24);
+        final cipher = core.secretboxSeal(
+          plaintext: Uint8List(32),
           nonce: nonce,
-          key: key,
+          key: masterKey,
         );
         return base64Url.encode([...nonce, ...cipher]);
-      } finally {
-        key.dispose();
-      }
+      } finally {}
     }
 
     IdentityKdfMetadata metadata(int version, String profileId) =>
@@ -186,7 +179,7 @@ void main() {
         account: account,
         // Mirrors the DI registration: the Secret Key comes from this
         // device's AccountSecretStore, as on the regular unlock path.
-        crypto: UnlockCryptoService(sodiumLoader: () async => sodium),
+        crypto: UnlockCryptoService(),
         authority: MemberSyncSessionAuthorityProvider.independent(
           readClaims: () async => const MemberSyncSessionAuthority(
             principalId: accountId,
@@ -204,13 +197,12 @@ void main() {
     }
 
     Future<String> secretKeyAccountCiphertext() async {
-      final outputs = await IdentityKdfService(sodiumLoader: () async => sodium)
-          .deriveV2(
-            password: password,
-            accountId: accountId,
-            kdfSalt: salt,
-            accountSecret: accountSecret,
-          );
+      final outputs = await IdentityKdfService().deriveV2(
+        password: password,
+        accountId: accountId,
+        kdfSalt: salt,
+        accountSecret: accountSecret,
+      );
       try {
         return wrapPrivateKey(outputs.masterKey);
       } finally {

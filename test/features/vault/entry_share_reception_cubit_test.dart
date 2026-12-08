@@ -21,11 +21,34 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_reception.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/entry_share_reception_cubit.dart';
-import 'package:sodium/sodium_sumo.dart';
 
 class _Remote extends Mock implements EntryShareRecipientDatasource {}
 
 class _Auth extends Mock implements AuthBloc {}
+
+/// Runs [afterOpen] once decryption finished, before the result is returned.
+final class _LateCrypto extends EntryShareCryptoService {
+  _LateCrypto(this.afterOpen);
+
+  final Future<void> Function() Function() afterOpen;
+
+  @override
+  Future<EntryShareSnapshot> open({
+    required EntryShareCiphertext packet,
+    required EntryShareScope authority,
+    required String requestedShareId,
+    required Uint8List key,
+  }) async {
+    final snapshot = await super.open(
+      packet: packet,
+      authority: authority,
+      requestedShareId: requestedShareId,
+      key: key,
+    );
+    await afterOpen()();
+    return snapshot;
+  }
+}
 
 const EntryShareRecipientOwner _guest = (
   principalId: null,
@@ -67,7 +90,6 @@ EntryShareDelivery _delivery({String? shareId}) {
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  late SodiumSumo sodium;
   late _Remote remote;
   late EntryShareReceptionCubit cubit;
   late EntryShareSecrets secrets;
@@ -75,7 +97,7 @@ void main() {
   late EntryShareRecipientSession session;
   late DateTime now;
   late Duration elapsed;
-  late Future<SodiumSumo> Function() sodiumLoader;
+  late Future<void> Function() afterOpen;
   late Future<EntryShareRecipientOwner?> Function() ownerReader;
 
   setUpAll(() async {
@@ -89,7 +111,6 @@ void main() {
         protection: '',
       ),
     );
-    sodium = await SodiumSumoInit.init();
   });
 
   EntryShareRecipientSession makeSession({
@@ -115,7 +136,7 @@ void main() {
   EntryShareReceptionCubit makeCubit({EntryShareLifetime? lifetime}) =>
       EntryShareReceptionCubit(
         remote: remote,
-        crypto: EntryShareCryptoService(sodiumLoader: () => sodiumLoader()),
+        crypto: _LateCrypto(() => afterOpen),
         shareId: _shareId,
         secrets: secrets,
         owner: _guest,
@@ -131,7 +152,7 @@ void main() {
     ownerReader = () async => owner;
     now = _initialTime;
     elapsed = Duration.zero;
-    sodiumLoader = () async => sodium;
+    afterOpen = () async {};
     secrets = EntryShareSecrets(
       key: VaultProtocolBytes.hex(_fixture['keyHex']),
       accessToken: Uint8List(32)..fillRange(0, 32, 7),
@@ -1431,9 +1452,9 @@ void main() {
   });
 
   test('late native crypto after clear cannot publish or confirm', () async {
-    final deferred = Completer<SodiumSumo>();
+    final deferred = Completer<void>();
     final reached = Completer<void>();
-    sodiumLoader = () {
+    afterOpen = () {
       reached.complete();
       return deferred.future;
     };
@@ -1441,7 +1462,7 @@ void main() {
     final receiving = cubit.receive();
     await reached.future;
     cubit.clear();
-    deferred.complete(sodium);
+    deferred.complete();
     expect(await receiving, EntryShareReceptionOutcome.cancelled);
     expect(cubit.state.snapshot, isNull);
     expect(secrets.key, everyElement(0));

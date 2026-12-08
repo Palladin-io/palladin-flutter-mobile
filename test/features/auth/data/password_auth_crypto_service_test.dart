@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 void main() {
   test('password authentication accepts only the frozen v1 profile', () {
@@ -18,15 +17,13 @@ void main() {
   test(
     'the version-1 source profile matches the pinned login vector',
     () async {
-      final sodium = await sodium_ffi.SodiumSumoInit.init();
-      final outputs = await IdentityKdfService(sodiumLoader: () async => sodium)
-          .derive(
-            password: 'Pąssw🔐rd-密碼-v1',
-            accountId: '00112233-4455-4677-8899-aabbccddeeff',
-            kdfSalt: Uint8List.fromList(
-              base64Url.decode('AAECAwQFBgcICQoLDA0ODw=='),
-            ),
-          );
+      final outputs = await IdentityKdfService().derive(
+        password: 'Pąssw🔐rd-密碼-v1',
+        accountId: '00112233-4455-4677-8899-aabbccddeeff',
+        kdfSalt: Uint8List.fromList(
+          base64Url.decode('AAECAwQFBgcICQoLDA0ODw=='),
+        ),
+      );
       final credential = outputs.authCredential;
       expect(
         base64Url.encode(credential).replaceAll('=', ''),

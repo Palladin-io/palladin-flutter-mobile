@@ -65,10 +65,7 @@ void main() {
       authEvents.stream,
       initialState: const AuthUnauthenticated(),
     );
-    crypto = EntryShareCryptoService(
-      sodiumLoader: () async =>
-          throw StateError('No crypto operation expected'),
-    );
+    crypto = const EntryShareCryptoService();
     remotes = [];
     now = initial;
     elapsed = Duration.zero;

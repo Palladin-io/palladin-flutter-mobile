@@ -125,10 +125,7 @@ void main() {
     final guest = (await authority.read(null))!;
     reception = EntryShareReceptionCubit(
       remote: remote,
-      crypto: EntryShareCryptoService(
-        sodiumLoader: () async =>
-            throw StateError('No crypto needed before receive'),
-      ),
+      crypto: const EntryShareCryptoService(),
       shareId: '00112233-4455-4677-8899-aabbccddeeff',
       secrets: secrets,
       owner: guest,

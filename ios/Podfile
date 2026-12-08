@@ -52,6 +52,7 @@ target 'CredentialProvider' do
   use_frameworks!
   pod 'Flutter', :path => 'Flutter'
   pod 'sqflite_darwin', :path => '.symlinks/plugins/sqflite_darwin/darwin'
+  pod 'palladin_crypto', :path => '.symlinks/plugins/palladin_crypto/ios'
 end
 
 post_install do |installer|

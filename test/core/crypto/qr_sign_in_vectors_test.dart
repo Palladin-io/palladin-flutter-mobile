@@ -6,9 +6,8 @@ import 'package:mobile_palladin/core/crypto/identity/device_pairing.dart';
 import 'package:mobile_palladin/core/crypto/identity/qr_sign_in.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../support/native_sodium.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import '../../support/vector_helpers.dart';
 
 Matcher _rejects(QrSignInError error) =>
     throwsA(isA<QrSignInException>().having((e) => e.error, 'error', error));
@@ -19,12 +18,10 @@ void main() {
   final material = vector['material'] as Map<String, dynamic>;
   final envelope = vector['envelope'] as Map<String, dynamic>;
   final accountId = vector['accountId'] as String;
-  late SodiumSumo sodium;
   late QrSignInCrypto crypto;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
-    crypto = QrSignInCrypto(sodiumLoader: () async => sodium);
+    crypto = QrSignInCrypto();
   });
 
   QrSignInOffer offer({
@@ -58,8 +55,9 @@ void main() {
 
   group('positive vector', () {
     test('the recipient key matches its seed and digest', () {
-      final publicKey = XWing(sodium)
-          .publicKeyFromSeed(hexBytes(vector['recipientSeedHex'] as String));
+      final publicKey = const XWing().publicKeyFromSeed(
+        hexBytes(vector['recipientSeedHex'] as String),
+      );
       expect(b64url(publicKey), vector['recipientPublicKeyBase64url']);
       expect(qrFor(), vector['qr']);
     });
@@ -110,14 +108,16 @@ void main() {
       );
       expect(sealed.kemCiphertext, isNot(envelope['kemCiphertext']));
       final kemCiphertext = b64urlBytes(sealed.kemCiphertext);
-      final sharedSecret = XWing(sodium).decapsulate(
+      final sharedSecret = const XWing().decapsulate(
         kemCiphertext,
         hexBytes(vector['recipientSeedHex'] as String),
       );
       final transcript = value.transcriptHash(kemCiphertext);
-      final kek = SecureKey.fromList(
-        sodium,
-        hkdfSha256(
+      final plaintext = core.xchachaOpen(
+        ciphertext: b64urlBytes(sealed.ciphertext),
+        aad: Uint8List.fromList([...ascii.encode('PLDNQS1A'), ...transcript]),
+        nonce: Uint8List(24),
+        key: hkdfSha256(
           ikm: sharedSecret,
           salt: transcript,
           info: Uint8List.fromList(
@@ -125,16 +125,6 @@ void main() {
           ),
         ),
       );
-      final plaintext = sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: b64urlBytes(sealed.ciphertext),
-        nonce: Uint8List(24),
-        key: kek,
-        additionalData: Uint8List.fromList([
-          ...ascii.encode('PLDNQS1A'),
-          ...transcript,
-        ]),
-      );
-      kek.dispose();
       expect(toHex(plaintext), vector['plaintextHex']);
     });
   });
@@ -212,7 +202,7 @@ void main() {
     });
 
     test('a served recipient key different from the scanned digest', () {
-      final substitute = XWing(sodium).publicKeyFromSeed(hexBytes('56' * 32));
+      final substitute = const XWing().publicKeyFromSeed(hexBytes('56' * 32));
       expect(
         () => offer(recipientPublicKey: b64url(substitute)),
         _rejects(QrSignInError.recipientKeyDigestMismatch),
@@ -220,8 +210,9 @@ void main() {
       expect(
         () => offer(
           recipientPublicKey: b64url(
-            b64urlBytes(vector['recipientPublicKeyBase64url'] as String)
-                .sublist(0, 1215),
+            b64urlBytes(
+              vector['recipientPublicKeyBase64url'] as String,
+            ).sublist(0, 1215),
           ),
         ),
         _rejects(QrSignInError.recipientKeyDigestMismatch),

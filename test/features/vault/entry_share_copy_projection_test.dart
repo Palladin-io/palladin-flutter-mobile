@@ -12,7 +12,7 @@ import 'package:mobile_palladin/features/vault/data/services/new_entry_field_acc
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_copy.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 EntryShareSnapshot _snapshot(
   String type,
@@ -521,10 +521,9 @@ void main() {
   test(
     'discoverable copy encrypts with fresh Entry keys and independent Discovery projection',
     () async {
-      final sodium = await SodiumSumoInit.init();
-      final crypto = EntryV2CryptoService(sodiumLoader: () async => sodium);
-      final vaultKey = sodium.randombytes.buf(32);
-      final discoveryKey = sodium.randombytes.buf(32);
+      final crypto = EntryV2CryptoService();
+      final vaultKey = core.randomBytes(length: 32);
+      final discoveryKey = core.randomBytes(length: 32);
       final secret = service.project(
         snapshot: _snapshot('key', {
           'key.value': '  synthetic received copy e\u0301  ',

@@ -6,7 +6,6 @@ import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_signing_key_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
@@ -20,9 +19,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../../../support/native_sodium.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 const _organizationId = '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const _memberId = '3e9c3b5d-4f60-4b82-9d2e-3f4a5b6c7d8e';
@@ -56,20 +53,16 @@ final class _Rebuilder implements VaultScriptPackageRebuilder {
 }
 
 void main() {
-  late SodiumSumo sodium;
   late SignatureSuiteService suites;
   late VaultCryptoService vaultCrypto;
   late VaultRotationCryptoService keys;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
-    SodiumProvider.debugOverride = sodium;
-    suites = SignatureSuiteService(sodium);
-    vaultCrypto = VaultCryptoService(sodiumLoader: () async => sodium);
-    keys = VaultRotationCryptoService(sodiumLoader: () async => sodium);
+    suites = SignatureSuiteService();
+    vaultCrypto = VaultCryptoService();
+    keys = VaultRotationCryptoService();
     registerFallbackValue(<String, Object?>{});
   });
-  tearDownAll(() => SodiumProvider.debugOverride = null);
 
   late Uint8List memberPrivateKey;
   late CreatedVaultBundle bundle;
@@ -87,7 +80,7 @@ void main() {
   late VaultSigningKeyMigrationService service;
 
   setUp(() async {
-    final xwing = XWing(sodium);
+    final xwing = const XWing();
     memberPrivateKey = xwing.generateSeed();
     bundle = await vaultCrypto.createVaultBundle(
       organizationId: _organizationId,
@@ -116,8 +109,8 @@ void main() {
     };
 
     // A Vault created before client-signing-keys v1: an Ed25519 signing key
-    // whose envelope stores libsodium's seed || public key.
-    final seed = sodium.randombytes.buf(32);
+    // whose envelope stores the legacy seed || public key.
+    final seed = core.randomBytes(length: 32);
     final publicKey = suites.derivePublicKey(SignatureSuiteIds.ed25519, seed);
     ed25519Publication = SigningKeyPublication(
       signatureSuiteId: SignatureSuiteIds.ed25519,
@@ -170,8 +163,9 @@ void main() {
 
     // The Agent's current Discovery material, provisioned under the Ed25519
     // key in the frozen manifest format.
-    final agentSigning = sodium.crypto.sign.keyPair();
-    addTearDown(agentSigning.dispose);
+    final agentSigning = core.ed25519SeedKeypair(
+      seed: core.randomBytes(length: 32),
+    );
     agentJson = {
       'agentId': _agentId,
       'agentName': 'Fictional Agent',

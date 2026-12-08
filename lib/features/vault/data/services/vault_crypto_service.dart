@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/kem/xwing.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../../core/crypto/signature/signature_suite.dart';
@@ -28,10 +27,7 @@ import 'vault_protocol/vault_signing_key.dart';
 /// `crypto_scalarmult_base`, so the caller only needs to supply the
 /// private key already cached in the unlocked auth state.
 class VaultCryptoService {
-  VaultCryptoService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  const VaultCryptoService();
 
   /// Opens the caller-specific VK wrapper and authenticated Vault metadata.
   Future<OpenedVaultProjection> openVaultProjection({
@@ -75,7 +71,7 @@ class VaultCryptoService {
         wrapperJson['recipientFingerprint'] as String,
       ),
     );
-    final vk = await RecipientKeyWrapper(sodiumLoader: _sodiumLoader).open(
+    final vk = await RecipientKeyWrapper().open(
       wrapped: _decode(wrapped['encodedSealedKeyPackage'] as String),
       context: wrapper,
       recipientSecretKey: memberPrivateKey,
@@ -238,9 +234,11 @@ class VaultCryptoService {
         wrappingVaultKeyVersion: vaultKeyVersion,
       ),
     );
-    final payload = await XChaChaVaultEnvelopeSuite(
-      sodiumLoader: _sodiumLoader,
-    ).seal(descriptor: descriptor, rootKey: vaultKey, plaintext: privateKey);
+    final payload = await XChaChaVaultEnvelopeSuite().seal(
+      descriptor: descriptor,
+      rootKey: vaultKey,
+      plaintext: privateKey,
+    );
     return VaultOpaqueEnvelopeModel(
       descriptor: _descriptorJson(descriptor),
       encodedSuitePayload: payload.toBase64Url(),
@@ -336,9 +334,11 @@ class VaultCryptoService {
     );
     final plaintext = signer.privateKeyCopy();
     try {
-      final payload = await XChaChaVaultEnvelopeSuite(
-        sodiumLoader: _sodiumLoader,
-      ).seal(descriptor: descriptor, rootKey: vaultKey, plaintext: plaintext);
+      final payload = await XChaChaVaultEnvelopeSuite().seal(
+        descriptor: descriptor,
+        rootKey: vaultKey,
+        plaintext: plaintext,
+      );
       return {
         'descriptor': _descriptorJson(descriptor),
         'encodedSuitePayload': payload.toBase64Url(),
@@ -362,21 +362,20 @@ class VaultCryptoService {
     String? color,
     required GrantMode grantMode,
   }) async {
-    final sodium = await _sodiumLoader();
-    final vk = sodium.randombytes.buf(32);
-    final vdk = sodium.randombytes.buf(32);
-    final xwing = XWing(sodium);
+    final vk = core.randomBytes(length: 32);
+    final vdk = core.randomBytes(length: 32);
+    final xwing = const XWing();
     final messagePrivate = xwing.generateSeed();
     final messagePublic = xwing.publicKeyFromSeed(messagePrivate);
     final signer = VaultSigner.generate(
-      suites: SignatureSuiteService(sodium),
+      suites: SignatureSuiteService(),
       keyVersion: 1,
     );
     Uint8List? signingPrivate;
     Uint8List? metadataPlaintext;
     try {
       signingPrivate = signer.privateKeyCopy();
-      final memberPublic = memberPublicKeyFromPrivate(sodium, memberPrivateKey);
+      final memberPublic = memberPublicKeyFromPrivate(memberPrivateKey);
       final scope = EnvelopeScope(
         organizationId: EnvelopeId.parse(organizationId),
         vaultId: EnvelopeId.parse(vaultId),
@@ -386,7 +385,7 @@ class VaultCryptoService {
         organizationId: scope.organizationId,
         vaultId: scope.vaultId,
       );
-      final suite = XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader);
+      final suite = XChaChaVaultEnvelopeSuite();
       final metadataDescriptor = EnvelopeDescriptor(
         purpose: EnvelopePurpose.memberVaultMetadata,
         scope: vaultScope,
@@ -442,17 +441,16 @@ class VaultCryptoService {
         recipientKeyVersion: memberKeyVersion,
         recipientFingerprint: _memberFingerprint(memberPublic),
       );
-      final sealedVk = await RecipientKeyWrapper(sodiumLoader: _sodiumLoader)
-          .seal(
-            key: vk,
-            context: wrapperContext,
-            recipient: RecipientPublicKey(
-              suite: WrapperSuite.memberKeySuite,
-              keyKind: RecipientKeyKind.memberEncryption,
-              keyVersion: memberKeyVersion,
-              publicKey: memberPublic,
-            ),
-          );
+      final sealedVk = await RecipientKeyWrapper().seal(
+        key: vk,
+        context: wrapperContext,
+        recipient: RecipientPublicKey(
+          suite: WrapperSuite.memberKeySuite,
+          keyKind: RecipientKeyKind.memberEncryption,
+          keyVersion: memberKeyVersion,
+          publicKey: memberPublic,
+        ),
+      );
       final messageFingerprint = recipientFingerprint(
         WrapperSuite.active,
         RecipientKeyKind.vaultAgentMessage.id,
@@ -524,26 +522,23 @@ class VaultCryptoService {
   /// public key from [privateKey], seals the VK for that public key,
   /// and returns the sealed bytes base64-encoded.
   ///
-  /// The plaintext VK and any intermediate [SecureKey] handles are
-  /// disposed before returning — only the sealed copy survives this
+  /// The plaintext VK is
+  /// zeroed before returning — only the sealed copy survives this
   /// call.
   Future<String> generateWrappedVK(Uint8List privateKey) async {
-    final sodium = await _sodiumLoader();
-
-    final vk = sodium.randombytes.buf(32);
-    final scalar = SecureKey.fromList(sodium, privateKey);
+    final vk = core.randomBytes(length: 32);
     try {
-      final publicKey = sodium.crypto.scalarmult.base(n: scalar);
+      final publicKey = core.scalarMultBase(privateKey: privateKey);
 
-      final wrapped = sodium.crypto.box.seal(message: vk, publicKey: publicKey);
+      final wrapped = core.boxSeal(
+        plaintext: vk,
+        recipientPublicKey: publicKey,
+      );
 
       return base64.encode(wrapped);
     } finally {
-      // Zeroize the plaintext VK and the SecureKey copy of the
-      // private key — the wrapped copy is the only thing that should
-      // survive this method.
+      // The wrapped copy is the only VK that should survive this method.
       vk.fillRange(0, vk.length, 0);
-      scalar.dispose();
     }
   }
 
@@ -559,10 +554,12 @@ class VaultCryptoService {
   ///
   /// The plaintext VK is zeroized before returning.
   Future<String> generateWrappedVKFromPublicKey(Uint8List publicKey) async {
-    final sodium = await _sodiumLoader();
-    final vk = sodium.randombytes.buf(32);
+    final vk = core.randomBytes(length: 32);
     try {
-      final wrapped = sodium.crypto.box.seal(message: vk, publicKey: publicKey);
+      final wrapped = core.boxSeal(
+        plaintext: vk,
+        recipientPublicKey: publicKey,
+      );
       return base64.encode(wrapped);
     } finally {
       vk.fillRange(0, vk.length, 0);

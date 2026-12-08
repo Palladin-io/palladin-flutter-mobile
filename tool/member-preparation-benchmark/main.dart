@@ -2,12 +2,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
@@ -73,8 +73,7 @@ Future<List<Map<String, Object>>> runBenchmark({
       'warmRepeatRequestDelaysMillis': [0, 25],
     })}',
   );
-  final sodium = await SodiumProvider.instance();
-  final xwing = XWing(sodium);
+  final xwing = const XWing();
   final privateKey = xwing.generateSeed();
   final publicKey = xwing.publicKeyFromSeed(privateKey);
   final fingerprint = recipientFingerprint(
@@ -114,7 +113,7 @@ Future<List<Map<String, Object>>> runBenchmark({
   try {
     for (var v = 0; v < _vaultCount; v++) {
       final vaultId = _id(v + 1);
-      final vaultKey = sodium.randombytes.buf(32);
+      final vaultKey = core.randomBytes(length: 32);
       final wrapperContext = WrapperContext(
         suiteId: WrapperSuite.memberKeySuite,
         purpose: WrapperPurpose.memberVaultKey,

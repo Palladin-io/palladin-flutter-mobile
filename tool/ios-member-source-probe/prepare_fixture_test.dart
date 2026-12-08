@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
@@ -10,6 +8,7 @@ import '../../test/fixtures/autofill/ios_member_runtime_fixture.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 void main() {
   {
@@ -18,8 +17,6 @@ void main() {
       () async {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
-        final sodium = await sodium_ffi.SodiumSumoInit.init();
-        SodiumProvider.debugOverride = sodium;
         final directory = await Directory.systemTemp.createTemp(
           'palladin-extension-real-',
         );
@@ -97,21 +94,17 @@ void main() {
           );
           final master = Uint8List.fromList(derived.masterKey);
           derived.dispose();
-          final secureMaster = sodium_ffi.SecureKey.fromList(sodium, master);
-          final nonce = sodium.randombytes.buf(
-            sodium.crypto.secretBox.nonceBytes,
-          );
+          final nonce = core.randomBytes(length: 24);
           final private = base64Decode(fixture['privateKey'] as String);
           final encryptedPrivateKey = base64Encode([
             ...nonce,
-            ...sodium.crypto.secretBox.easy(
-              message: private,
+            ...core.secretboxSeal(
+              plaintext: private,
               nonce: nonce,
-              key: secureMaster,
+              key: master,
             ),
           ]);
           private.fillRange(0, private.length, 0);
-          secureMaster.dispose();
           master.fillRange(0, master.length, 0);
           Map<String, Object?> arguments() => {
             'databasePath': databasePath,
@@ -159,7 +152,6 @@ void main() {
         } finally {
           await db.close();
           await directory.delete(recursive: true);
-          SodiumProvider.debugOverride = null;
         }
       },
     );

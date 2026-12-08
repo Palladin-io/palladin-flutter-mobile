@@ -12,7 +12,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/theme/app_colors.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/widgets/primary_button.dart';
 import 'package:mobile_palladin/core/widgets/accent_button.dart';
@@ -37,7 +36,7 @@ import 'package:mobile_palladin/features/vault/presentation/entry_share_account_
 import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_receiver_page.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_share_field_card.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 class _Remote extends Mock implements EntryShareRecipientDatasource {}
 
@@ -68,7 +67,6 @@ final _shareId = _fixture['scope']['shareId'] as String;
 final _now = DateTime.utc(2026, 9, 21);
 
 void main() {
-  late SodiumSumo sodium;
   late _Remote remote;
   late _Auth auth;
   late StreamController<AuthState> authEvents;
@@ -99,8 +97,6 @@ void main() {
         protection: '',
       ),
     );
-    sodium = await SodiumSumoInit.init();
-    SodiumProvider.debugOverride = sodium;
     final font = Platform.environment['PALLADIN_SHARING_VISUAL_FONT'];
     if (font != null) {
       await (FontLoader(
@@ -111,7 +107,6 @@ void main() {
       )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     }
   });
-  tearDownAll(() => SodiumProvider.debugOverride = null);
 
   setUp(() {
     remote = _Remote();
@@ -201,7 +196,7 @@ void main() {
     ).thenAnswer((_) async {});
     cubit = EntryShareReceptionCubit(
       remote: remote,
-      crypto: EntryShareCryptoService(sodiumLoader: () async => sodium),
+      crypto: EntryShareCryptoService(),
       shareId: _shareId,
       secrets: secrets,
       owner: _guest,
@@ -341,7 +336,7 @@ void main() {
   }) async {
     await cubit.close();
     owner = _member;
-    accountKey = sodium.randombytes.buf(32);
+    accountKey = core.randomBytes(length: 32);
     final authState = AuthAuthenticated(
       userId: _member.principalId,
       isOnboarded: true,
@@ -357,7 +352,7 @@ void main() {
     );
     cubit = EntryShareReceptionCubit(
       remote: remote,
-      crypto: EntryShareCryptoService(sodiumLoader: () async => sodium),
+      crypto: EntryShareCryptoService(),
       shareId: _shareId,
       secrets: secrets,
       owner: _member,
@@ -365,18 +360,15 @@ void main() {
       now: () => _now,
     );
     await tester.runAsync(() async {
-      destinationBundle =
-          await VaultCryptoService(
-            sodiumLoader: () async => sodium,
-          ).createVaultBundle(
-            organizationId: _member.organizationId,
-            memberId: _member.principalId,
-            memberKeyVersion: 1,
-            vaultId: _destination,
-            memberPrivateKey: accountKey,
-            name: 'Personal vault',
-            grantMode: GrantMode.granular,
-          );
+      destinationBundle = await VaultCryptoService().createVaultBundle(
+        organizationId: _member.organizationId,
+        memberId: _member.principalId,
+        memberKeyVersion: 1,
+        vaultId: _destination,
+        memberPrivateKey: accountKey,
+        name: 'Personal vault',
+        grantMode: GrantMode.granular,
+      );
     });
     addTearDown(() {
       accountKey.fillRange(0, accountKey.length, 0);
@@ -436,8 +428,8 @@ void main() {
     });
     copyFactory = () => EntryShareCopyService(
       remote: copyRemote,
-      vaultCrypto: VaultCryptoService(sodiumLoader: () async => sodium),
-      entryCrypto: EntryV2CryptoService(sodiumLoader: () async => sodium),
+      vaultCrypto: VaultCryptoService(),
+      entryCrypto: EntryV2CryptoService(),
       autoFill: AutoFillMutationNotifier(),
     );
   }
@@ -526,14 +518,11 @@ void main() {
       );
       final request = jsonDecode(createdCopies.single) as Map<String, dynamic>;
       await tester.runAsync(() async {
-        final plaintext =
-            await EntryV2CryptoService(
-              sodiumLoader: () async => sodium,
-            ).openMemberSecret(
-              entryKey: request['entryKey'],
-              memberSecret: request['memberSecret'],
-              vaultKey: destinationBundle.vaultKey,
-            );
+        final plaintext = await EntryV2CryptoService().openMemberSecret(
+          entryKey: request['entryKey'],
+          memberSecret: request['memberSecret'],
+          vaultKey: destinationBundle.vaultKey,
+        );
         expect((plaintext['content'] as Map)['password'], 'fixture-only');
         expect((plaintext['content'] as Map)['username'], '  recipient user  ');
         expect(plaintext['discoverable'], isTrue);
@@ -914,24 +903,18 @@ void main() {
       await saveCopy(tester);
       expect(createdCopies, hasLength(1));
       await tester.runAsync(() async {
-        final opened =
-            await VaultCryptoService(
-              sodiumLoader: () async => sodium,
-            ).openVaultProjection(
-              json: copyVaultJson,
-              memberPrivateKey: accountKey,
-            );
+        final opened = await VaultCryptoService().openVaultProjection(
+          json: copyVaultJson,
+          memberPrivateKey: accountKey,
+        );
         try {
           final entry =
               jsonDecode(createdCopies.single) as Map<String, dynamic>;
-          final secret =
-              await EntryV2CryptoService(
-                sodiumLoader: () async => sodium,
-              ).openMemberSecret(
-                entryKey: entry['entryKey'],
-                memberSecret: entry['memberSecret'],
-                vaultKey: opened.vaultKey,
-              );
+          final secret = await EntryV2CryptoService().openMemberSecret(
+            entryKey: entry['entryKey'],
+            memberSecret: entry['memberSecret'],
+            vaultKey: opened.vaultKey,
+          );
           expect((secret['content'] as Map)['password'], 'fixture-only');
           expect(secret['discoverable'], true);
         } finally {

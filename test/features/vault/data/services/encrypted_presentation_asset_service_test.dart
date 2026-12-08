@@ -14,7 +14,6 @@ import 'package:mobile_palladin/features/vault/data/services/encrypted_presentat
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 class _Remote extends Mock implements VaultRemoteDatasource {}
 
@@ -46,12 +45,10 @@ void main() {
   late _Entries entries;
   late _Keys keys;
   late _Envelopes envelopes;
-  late sodium_ffi.SodiumSumo sodium;
 
-  group('EncryptedPresentationAssetService sodium contract', () {
+  group('EncryptedPresentationAssetService core contract', () {
     setUpAll(() async {
       registerFallbackValue(Uint8List(0));
-      sodium = await sodium_ffi.SodiumSumoInit.init();
     });
 
     setUp(() {
@@ -83,7 +80,6 @@ void main() {
           entries: entries,
           keys: keys,
           entryCrypto: envelopes,
-          sodiumLoader: () async => sodium,
         );
 
     test(
@@ -307,7 +303,7 @@ void main() {
       },
     );
 
-    test('wipes the opened Vault key when the crypto loader fails', () async {
+    test('wipes the opened Vault key when the upload fails', () async {
       final key = Uint8List(32)..fillRange(0, 32, 7);
       when(
         () => keys.openMemberVaultKey(
@@ -319,12 +315,14 @@ void main() {
           expectedMemberKeyGeneration: 3,
         ),
       ).thenAnswer((_) async => key);
+      when(
+        () => remote.uploadEncryptedAsset(any(), any()),
+      ).thenThrow(StateError('upload failed'));
       final assets = EncryptedPresentationAssetService(
         remote: remote,
         entries: entries,
         keys: keys,
         entryCrypto: envelopes,
-        sodiumLoader: () async => throw StateError('unavailable'),
       );
       await expectLater(
         assets.encryptAndUpload(
@@ -336,7 +334,6 @@ void main() {
         throwsA(isA<PresentationAssetException>()),
       );
       expect(key, Uint8List(32));
-      verifyNever(() => remote.uploadEncryptedAsset(any(), any()));
     });
 
     test('rejects malformed and polyglot image bytes before network', () async {

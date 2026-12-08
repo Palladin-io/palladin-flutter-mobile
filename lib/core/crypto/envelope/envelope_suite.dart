@@ -2,9 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../sodium_provider.dart';
 import 'envelope_contract.dart';
 
 /// Opaque, bounded suite-owned payload.
@@ -63,15 +62,12 @@ abstract interface class ClientEnvelopeSuite {
 
 /// XChaCha20-Poly1305-IETF with HKDF-SHA-256 purpose separation.
 final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
-  XChaChaVaultEnvelopeSuite({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  const XChaChaVaultEnvelopeSuite();
 
   static const int keyBytes = 32;
   static const int nonceBytes = 24;
   static const int tagBytes = 16;
   static const int minimumPayloadBytes = nonceBytes + tagBytes;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
 
   @override
   CryptoSuiteId get id => CryptoSuiteId.palladinVaultXChaChaV1;
@@ -88,26 +84,23 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
     if (plaintext.length + minimumPayloadBytes > EncodedSuitePayload.maxBytes) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
-    final sodium = await _sodiumLoader();
     final actualNonce = nonce == null
-        ? sodium.randombytes.buf(nonceBytes)
+        ? core.randomBytes(length: nonceBytes)
         : Uint8List.fromList(nonce);
     if (actualNonce.length != nonceBytes) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
     final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
-    final key = SecureKey.fromList(sodium, derived);
     try {
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: plaintext,
+      final ciphertext = core.xchachaSeal(
+        plaintext: plaintext,
+        aad: descriptor.encodeAad(),
         nonce: actualNonce,
-        key: key,
-        additionalData: descriptor.encodeAad(),
+        key: derived,
       );
       return EncodedSuitePayload.fromBytes([...actualNonce, ...ciphertext]);
     } finally {
       derived.fillRange(0, derived.length, 0);
-      key.dispose();
     }
   }
 
@@ -119,21 +112,18 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
   }) async {
     _validateDescriptor(descriptor);
     _validateRootKey(rootKey);
-    final sodium = await _sodiumLoader();
     final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
-    final key = SecureKey.fromList(sodium, derived);
     try {
-      return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: Uint8List.sublistView(payload.bytes, nonceBytes),
+      return core.xchachaOpen(
+        ciphertext: Uint8List.sublistView(payload.bytes, nonceBytes),
+        aad: descriptor.encodeAad(),
         nonce: Uint8List.sublistView(payload.bytes, 0, nonceBytes),
-        key: key,
-        additionalData: descriptor.encodeAad(),
+        key: derived,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
     } finally {
       derived.fillRange(0, derived.length, 0);
-      key.dispose();
     }
   }
 

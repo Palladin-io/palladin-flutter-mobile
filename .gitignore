@@ -72,3 +72,4 @@ android/upload-keystore.jks
 
 # Flutter golden failure diagnostics
 test/**/failures/
+pubspec_overrides.yaml

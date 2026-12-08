@@ -1,6 +1,7 @@
 export 'autofill_extension.dart' show autoFillExtensionMain;
 
 import 'package:flutter/material.dart';
+import 'package:palladin_crypto/palladin_crypto.dart';
 import 'core/storage/device_secure_storage.dart';
 
 import 'app.dart';
@@ -19,6 +20,7 @@ import 'core/storage/user_preferences.dart';
 /// ```
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PalladinCrypto.init();
 
   final config = EnvConfig.local();
 
@@ -31,10 +33,12 @@ void main() async {
   final themeMode = await prefs.themeMode;
   final locale = await prefs.locale;
 
-  runApp(PalladinApp(
-    config: config,
-    userPreferences: prefs,
-    initialThemeMode: themeMode,
-    initialLocale: locale,
-  ));
+  runApp(
+    PalladinApp(
+      config: config,
+      userPreferences: prefs,
+      initialThemeMode: themeMode,
+      initialLocale: locale,
+    ),
+  );
 }

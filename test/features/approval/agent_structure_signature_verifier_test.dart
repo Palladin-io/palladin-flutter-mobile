@@ -3,9 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/services/agent_structure_signature_verifier.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../support/native_sodium.dart';
+import '../../support/vector_helpers.dart';
 
 void main() {
   final contract = readJsonFixture(
@@ -15,12 +13,10 @@ void main() {
     'test/fixtures/agent-structure-signatures-v1/fixture.json',
   );
   final keys = fixture['keys'] as Map<String, dynamic>;
-  late SodiumSumo sodium;
   late AgentStructureSignatureVerifier verifier;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
-    verifier = AgentStructureSignatureVerifier(SignatureSuiteService(sodium));
+    verifier = AgentStructureSignatureVerifier(SignatureSuiteService());
   });
 
   SigningKeyPublication keyFor(String name) =>
@@ -147,9 +143,9 @@ void main() {
     });
 
     test('another Agent hybrid key with the same version', () {
-      final other = SignatureSuiteService(
-        sodium,
-      ).generateKeyPair(SignatureSuiteIds.ed25519MlDsa65);
+      final other = SignatureSuiteService().generateKeyPair(
+        SignatureSuiteIds.ed25519MlDsa65,
+      );
       addTearDown(
         () => other.privateKey.fillRange(0, other.privateKey.length, 0),
       );

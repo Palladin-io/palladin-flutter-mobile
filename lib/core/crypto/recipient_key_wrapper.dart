@@ -2,12 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'envelope/envelope_contract.dart';
 import 'kem/xwing.dart';
 import 'key_wrapper/key_wrapper.dart';
-import 'sodium_provider.dart';
 
 export 'key_wrapper/key_wrapper.dart'
     show
@@ -218,14 +217,12 @@ String _b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 /// Sealing goes through the registry-checked [KeyWrapper]. The legacy sealed
 /// box is open-only, for envelopes written before the recipient migrated.
 final class RecipientKeyWrapper {
-  RecipientKeyWrapper({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  const RecipientKeyWrapper();
 
   static const int legacyEncodedBytes = 120;
   static const int maximumEncodedBytes = 1168;
   static const int _keyBytes = 32;
   static const int _plaintextBytes = 72;
-  final Future<SodiumSumo> Function() _sodiumLoader;
 
   /// Seals only with an active suite: a recipient whose published key is
   /// still on a read-only suite fails with [KeyMigrationPendingException].
@@ -242,7 +239,7 @@ final class RecipientKeyWrapper {
     }
     if (!recipient.suite.canSeal) throw const KeyMigrationPendingException();
     final encoded = await _keyWrapper(
-      () => KeyWrapper(sodiumLoader: _sodiumLoader).seal(
+      () => KeyWrapper().seal(
         descriptor: context.toDescriptor(),
         key: key,
         recipient: recipient,
@@ -262,7 +259,6 @@ final class RecipientKeyWrapper {
         recipientSecretKey.length != 32) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
-    final sodium = await _sodiumLoader();
     if (context.suiteId == WrapperSuite.xwingV1) {
       final recipient = RecipientPublicKey(
         suite: WrapperSuite.xwingV1,
@@ -272,10 +268,10 @@ final class RecipientKeyWrapper {
               EnvelopeErrorKind.invalidDescriptor,
             )),
         keyVersion: context.recipientKeyVersion,
-        publicKey: XWing(sodium).publicKeyFromSeed(recipientSecretKey),
+        publicKey: const XWing().publicKeyFromSeed(recipientSecretKey),
       );
       return _keyWrapper(
-        () => KeyWrapper(sodiumLoader: () async => sodium).open(
+        () => KeyWrapper().open(
           descriptor: context.toDescriptor(),
           encodedPackage: _b64(wrapped),
           recipient: recipient,
@@ -283,18 +279,17 @@ final class RecipientKeyWrapper {
         ),
       );
     }
-    final secret = SecureKey.fromList(sodium, recipientSecretKey);
     Uint8List? plaintext;
     try {
-      final publicKey = sodium.crypto.scalarmult.base(n: secret);
+      final publicKey = core.scalarMultBase(privateKey: recipientSecretKey);
       _verifyRecipient(publicKey, context);
       try {
-        plaintext = sodium.crypto.box.sealOpen(
-          cipherText: wrapped,
+        plaintext = core.boxSealOpen(
+          sealed: wrapped,
           publicKey: publicKey,
-          secretKey: secret,
+          privateKey: recipientSecretKey,
         );
-      } on SodiumException {
+      } on core.PalladinCryptoException {
         throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
       }
       final expectedHash = _contextHash(context);
@@ -309,7 +304,6 @@ final class RecipientKeyWrapper {
       return Uint8List.fromList(plaintext.sublist(8, 40));
     } finally {
       plaintext?.fillRange(0, plaintext.length, 0);
-      secret.dispose();
     }
   }
 
@@ -349,9 +343,7 @@ Future<Map<String, Object?>> buildAgentWrappedVaultKeyContract({
   required int vaultSigningKeyVersion,
   required String vaultSigningKeyFingerprint,
   required String? signatureSuiteId,
-  required String Function(Map<String, Object?> unsignedContract)
-  signProducer,
-  Future<SodiumSumo> Function()? sodiumLoader,
+  required String Function(Map<String, Object?> unsignedContract) signProducer,
 }) async {
   if (vaultSigningKeyVersion <= 0) {
     throw const FormatException('Vault signing producer binding is invalid');
@@ -383,7 +375,7 @@ Future<Map<String, Object?>> buildAgentWrappedVaultKeyContract({
   );
   Uint8List? sealed;
   try {
-    sealed = await RecipientKeyWrapper(sodiumLoader: sodiumLoader).seal(
+    sealed = await RecipientKeyWrapper().seal(
       key: vaultKey,
       context: context,
       recipient: RecipientPublicKey(

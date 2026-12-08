@@ -1,11 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:sodium/sodium_sumo.dart';
 
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
 
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/utils/jwt_claims.dart';
 import '../../../unlock/data/datasources/account_remote_datasource.dart';
@@ -53,14 +51,12 @@ class VaultCreationService implements VaultCreator {
     required this._accountRemote,
     required this._tokenStorage,
     required this._crypto,
-    Future<SodiumSumo> Function()? sodiumLoader,
-  }) : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  });
 
   final VaultRemoteDatasource _remote;
   final AccountRemoteDatasource _accountRemote;
   final SecureTokenStorage _tokenStorage;
   final VaultCryptoService _crypto;
-  final Future<SodiumSumo> Function() _sodiumLoader;
   _PendingVaultCreation? _pending;
 
   /// Retries reuse the exact challenge-bound ciphertext payload.
@@ -189,8 +185,7 @@ class VaultCreationService implements VaultCreator {
     if (memberPrivateKey.length != 32) return false;
     Uint8List? publicKey;
     try {
-      final sodium = await _sodiumLoader();
-      publicKey = memberPublicKeyFromPrivate(sodium, memberPrivateKey);
+      publicKey = memberPublicKeyFromPrivate(memberPrivateKey);
       final fingerprint = VaultProtocolBytes.base64UrlEncode(
         recipientFingerprint(
           WrapperSuite.memberKeySuite,

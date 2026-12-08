@@ -5,9 +5,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as image;
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/sodium_provider.dart';
 import '../datasources/entry_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
 import 'entry_v2_crypto_service.dart';
@@ -61,8 +60,7 @@ class EncryptedPresentationAssetService {
     required this._entries,
     required this._keys,
     required this._entryCrypto,
-    Future<SodiumSumo> Function()? sodiumLoader,
-  }) : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  });
 
   static const maximumPlaintextBytes = 2 * 1024 * 1024;
   static const maximumCiphertextBytes = 5 * 1024 * 1024;
@@ -73,7 +71,6 @@ class EncryptedPresentationAssetService {
   final EntryRemoteDatasource _entries;
   final VaultRotationCryptoService _keys;
   final EntryV2CryptoService _entryCrypto;
-  final Future<SodiumSumo> Function() _sodiumLoader;
   final Set<PresentationAssetValue> _liveValues = {};
 
   /// Releases an owned decoded byte buffer as soon as its widget is disposed.
@@ -127,7 +124,6 @@ class EncryptedPresentationAssetService {
     final mediaType = _inspect(plaintext);
     final context = await _context(target, vaultId, entryId, memberPrivateKey);
     Uint8List? assetKey, nonce, aad, container, digest;
-    SecureKey? secureKey;
     try {
       final assetId = _uuidV4();
       assetKey = deriveVaultProjectionKey(
@@ -142,10 +138,7 @@ class EncryptedPresentationAssetService {
           memberKeyGeneration: context.generation,
         ),
       );
-      final sodium = await _sodiumLoader();
-      nonce = sodium.randombytes.buf(
-        sodium.crypto.aeadXChaCha20Poly1305IETF.nonceBytes,
-      );
+      nonce = core.randomBytes(length: 24);
       aad = _aad(
         context.organizationId,
         vaultId,
@@ -156,12 +149,11 @@ class EncryptedPresentationAssetService {
         context.keyVersion,
         context.generation,
       );
-      secureKey = SecureKey.fromList(sodium, assetKey);
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: plaintext,
+      final ciphertext = core.xchachaSeal(
+        plaintext: plaintext,
+        aad: aad,
         nonce: nonce,
-        key: secureKey,
-        additionalData: aad,
+        key: assetKey,
       );
       container = VaultProtocolBytes.concat([
         VaultProtocolBytes.utf8Encode(_magic),
@@ -205,7 +197,6 @@ class EncryptedPresentationAssetService {
         PresentationAssetErrorKind.network,
       );
     } finally {
-      secureKey?.dispose();
       context.clear();
       assetKey?.fillRange(0, assetKey.length, 0);
       nonce?.fillRange(0, nonce.length, 0);
@@ -289,11 +280,8 @@ class EncryptedPresentationAssetService {
           memberKeyGeneration: parsed.generation,
         ),
       );
-      SecureKey? secureKey;
       Uint8List? aad;
       try {
-        final sodium = await _sodiumLoader();
-        secureKey = SecureKey.fromList(sodium, key);
         aad = _aad(
           context.organizationId,
           vaultId,
@@ -304,18 +292,17 @@ class EncryptedPresentationAssetService {
           parsed.keyVersion,
           parsed.generation,
         );
-        plaintext = sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-          cipherText: parsed.ciphertext,
+        plaintext = core.xchachaOpen(
+          ciphertext: parsed.ciphertext,
+          aad: aad,
           nonce: parsed.nonce,
-          key: secureKey,
-          additionalData: aad,
+          key: key,
         );
       } catch (_) {
         throw const PresentationAssetException(
           PresentationAssetErrorKind.corrupt,
         );
       } finally {
-        secureKey?.dispose();
         key.fillRange(0, key.length, 0);
         aad?.fillRange(0, aad.length, 0);
       }

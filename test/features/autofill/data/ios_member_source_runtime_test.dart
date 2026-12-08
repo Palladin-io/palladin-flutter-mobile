@@ -1,9 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_codec.dart';
@@ -17,6 +15,7 @@ import '../../../fixtures/autofill/ios_member_runtime_fixture.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/autofill/data/ios_member_source_runtime.dart';
 
 class _CountingCrypto extends EntryV2CryptoService {
@@ -67,8 +66,6 @@ void main() {
       () async {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
-        final sodium = await sodium_ffi.SodiumSumoInit.init();
-        SodiumProvider.debugOverride = sodium;
         final directory = await Directory.systemTemp.createTemp(
           'palladin-extension-real-',
         );
@@ -199,21 +196,17 @@ void main() {
           );
           final master = Uint8List.fromList(derived.masterKey);
           derived.dispose();
-          final secureMaster = sodium_ffi.SecureKey.fromList(sodium, master);
-          final nonce = sodium.randombytes.buf(
-            sodium.crypto.secretBox.nonceBytes,
-          );
+          final nonce = core.randomBytes(length: 24);
           final private = base64Decode(fixture['privateKey'] as String);
           final encryptedPrivateKey = base64Encode([
             ...nonce,
-            ...sodium.crypto.secretBox.easy(
-              message: private,
+            ...core.secretboxSeal(
+              plaintext: private,
               nonce: nonce,
-              key: secureMaster,
+              key: master,
             ),
           ]);
           private.fillRange(0, private.length, 0);
-          secureMaster.dispose();
           final crypto = _CountingCrypto();
           var completions = 0;
           final issuedSecrets = <Uint8List>[];
@@ -326,44 +319,67 @@ void main() {
           await runtime?.close();
           await db.close();
           await directory.delete(recursive: true);
-          SodiumProvider.debugOverride = null;
         }
       },
     );
   }
-  test('missing canonical DB is rejected without creating a file or opening a network', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'palladin-extension-runtime-',
-    );
-    final path = '${directory.path}/vault_member_sync.db';
-    final key = Uint8List(32);
-    try {
+  test(
+    'missing canonical DB is rejected without creating a file or opening a network',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'palladin-extension-runtime-',
+      );
+      final path = '${directory.path}/vault_member_sync.db';
+      final key = Uint8List(32);
+      try {
+        await expectLater(
+          IosMemberSourceRuntime.open(
+            arguments: {
+              'databasePath': path,
+              'request': {
+                'id': 'synthetic',
+                'remainingMs': 60000,
+                'mode': 'WEB',
+                'verifiedHosts': ['example.invalid'],
+                'usernameOnly': false,
+              },
+              'claims': {
+                'principalId': 'synthetic',
+                'organizationId': 'org',
+                'organizationMembershipGeneration': '1',
+                'offlinePolicy': '24h',
+                'offlinePolicyVersion': 1,
+              },
+              'accountUnlock': {
+                'accountId': 'synthetic',
+                'encryptedPrivateKey': 'invalid',
+                'kdf': {},
+              },
+              'masterKey': key,
+            },
+            validateNative: () async => true,
+            readAccountSecret: () async => fail('must not read'),
+            completeNative: (_) async {
+              fail('must not complete');
+            },
+          ),
+          throwsA(isA<IosMemberSourceException>()),
+        );
+        expect(await File(path).exists(), isFalse);
+        expect(key, everyElement(0));
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+  test(
+    'native denial prevents even source database discovery and wipes incoming key',
+    () async {
+      final key = Uint8List.fromList(List.filled(32, 7));
       await expectLater(
         IosMemberSourceRuntime.open(
-          arguments: {
-            'databasePath': path,
-            'request': {
-              'id': 'synthetic',
-              'remainingMs': 60000,
-              'mode': 'WEB',
-              'verifiedHosts': ['example.invalid'],
-              'usernameOnly': false,
-            },
-            'claims': {
-              'principalId': 'synthetic',
-              'organizationId': 'org',
-              'organizationMembershipGeneration': '1',
-              'offlinePolicy': '24h',
-              'offlinePolicyVersion': 1,
-            },
-            'accountUnlock': {
-              'accountId': 'synthetic',
-              'encryptedPrivateKey': 'invalid',
-              'kdf': {},
-            },
-            'masterKey': key,
-          },
-          validateNative: () async => true,
+          arguments: {'masterKey': key},
+          validateNative: () async => false,
           readAccountSecret: () async => fail('must not read'),
           completeNative: (_) async {
             fail('must not complete');
@@ -371,25 +387,7 @@ void main() {
         ),
         throwsA(isA<IosMemberSourceException>()),
       );
-      expect(await File(path).exists(), isFalse);
       expect(key, everyElement(0));
-    } finally {
-      await directory.delete(recursive: true);
-    }
-  });
-  test('native denial prevents even source database discovery and wipes incoming key', () async {
-    final key = Uint8List.fromList(List.filled(32, 7));
-    await expectLater(
-      IosMemberSourceRuntime.open(
-        arguments: {'masterKey': key},
-        validateNative: () async => false,
-        readAccountSecret: () async => fail('must not read'),
-        completeNative: (_) async {
-          fail('must not complete');
-        },
-      ),
-      throwsA(isA<IosMemberSourceException>()),
-    );
-    expect(key, everyElement(0));
-  });
+    },
+  );
 }

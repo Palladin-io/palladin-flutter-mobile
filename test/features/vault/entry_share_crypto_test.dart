@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,7 +8,7 @@ import 'package:mobile_palladin/features/vault/data/services/entry_sharing/entry
 import 'package:mobile_palladin/features/vault/data/services/entry_sharing/entry_share_secrets.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 final _fixture =
     jsonDecode(
@@ -47,18 +46,13 @@ final _invalidLink = throwsA(
   ),
 );
 
-Future<SodiumSumo> _loadSodium() async => SodiumSumoInit.init();
-
 void main() {
-  late SodiumSumo sodium;
   late EntryShareCryptoService service;
   late Uint8List key;
   late EntryShareCiphertext packet;
 
   setUpAll(() async {
-    // A missing native library fails this suite; security tests never skip.
-    sodium = await _loadSodium();
-    service = EntryShareCryptoService(sodiumLoader: () async => sodium);
+    service = EntryShareCryptoService();
   });
   setUp(() {
     key = VaultProtocolBytes.hex(_fixture['keyHex'] as String);
@@ -102,18 +96,17 @@ void main() {
       final snapshot = EntryShareSnapshot.fromJson(_snapshotJson());
       final first = await service.prepare(scope: _scope(), snapshot: snapshot);
       final second = await service.prepare(scope: _scope(), snapshot: snapshot);
-      final secure = SecureKey.fromList(sodium, first.secrets.key);
       Uint8List? plaintext;
       try {
         expect(first.secrets.key, isNot(second.secrets.key));
         expect(first.secrets.accessToken, isNot(second.secrets.accessToken));
         expect(first.packet.nonce, isNot(second.packet.nonce));
         expect(first.secrets.key, isNot(first.secrets.accessToken));
-        plaintext = sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-          cipherText: base64Decode(first.packet.ciphertext),
+        plaintext = core.xchachaOpen(
+          ciphertext: base64Decode(first.packet.ciphertext),
+          aad: VaultProtocolBytes.hex(_fixture['aadHex'] as String),
           nonce: base64Decode(first.packet.nonce),
-          key: secure,
-          additionalData: VaultProtocolBytes.hex(_fixture['aadHex'] as String),
+          key: first.secrets.key,
         );
         expect(jsonDecode(utf8.decode(plaintext)), _fixture['snapshot']);
         await expectLater(
@@ -121,7 +114,6 @@ void main() {
           _invalidSnapshot,
         );
       } finally {
-        secure.dispose();
         plaintext?.fillRange(0, plaintext.length, 0);
         first.dispose();
         second.dispose();
@@ -184,25 +176,17 @@ void main() {
     },
   );
 
-  test(
-    'copies borrowed key before async initialization without wiping caller',
-    () async {
-      final pending = Completer<SodiumSumo>();
-      final delayed = EntryShareCryptoService(
-        sodiumLoader: () => pending.future,
-      );
-      final result = delayed.open(
-        packet: packet,
-        authority: _scope(),
-        requestedShareId: _scope().shareId,
-        key: key,
-      );
-      key.fillRange(0, key.length, 0);
-      pending.complete(sodium);
-      expect((await result).toJson(), _fixture['snapshot']);
-      expect(key, everyElement(0));
-    },
-  );
+  test('copies the borrowed key on entry without wiping the caller', () async {
+    final result = service.open(
+      packet: packet,
+      authority: _scope(),
+      requestedShareId: _scope().shareId,
+      key: key,
+    );
+    key.fillRange(0, key.length, 0);
+    expect((await result).toJson(), _fixture['snapshot']);
+    expect(key, everyElement(0));
+  });
 
   test('rejects tampered keys, nonces and ciphertext', () async {
     key[0] ^= 1;
@@ -270,14 +254,8 @@ void main() {
     },
   );
 
-  test('checks encoded producer budget before sodium initialization', () async {
-    var calls = 0;
-    final bounded = EntryShareCryptoService(
-      sodiumLoader: () async {
-        calls++;
-        return sodium;
-      },
-    );
+  test('checks the encoded producer budget before encryption', () async {
+    const bounded = EntryShareCryptoService();
     final json = _snapshotJson();
     (json['fields'] as List).first['value'] = '🔐' * 100000;
     await expectLater(
@@ -287,20 +265,16 @@ void main() {
       ),
       _invalidSnapshot,
     );
-    expect(calls, 0);
   });
 
   test('crypto failures never expose diagnostics or sensitive input', () async {
-    final failing = EntryShareCryptoService(
-      sodiumLoader: () =>
-          Future.error(StateError('sensitive-fixture-diagnostic')),
-    );
+    // A malformed key makes the core itself fail, not only the MAC check.
     await expectLater(
-      failing.open(
+      service.open(
         packet: packet,
         authority: _scope(),
         requestedShareId: _scope().shareId,
-        key: key,
+        key: Uint8List.sublistView(key, 0, 16),
       ),
       throwsA(
         isA<EntryShareException>().having(
@@ -386,7 +360,6 @@ void main() {
   test(
     'authenticated but invalid plaintext never reaches a snapshot',
     () async {
-      final secure = SecureKey.fromList(sodium, key);
       final invalid = [
         Uint8List.fromList([0xc3, 0x28]),
         utf8.encode('not JSON: synthetic-secret'),
@@ -407,14 +380,12 @@ void main() {
       ];
       try {
         for (final plaintext in invalid) {
-          final nonce = sodium.randombytes.buf(24);
-          final encrypted = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-            message: plaintext,
+          final nonce = core.randomBytes(length: 24);
+          final encrypted = core.xchachaSeal(
+            plaintext: plaintext,
+            aad: VaultProtocolBytes.hex(_fixture['aadHex'] as String),
             nonce: nonce,
-            key: secure,
-            additionalData: VaultProtocolBytes.hex(
-              _fixture['aadHex'] as String,
-            ),
+            key: key,
           );
           await expectLater(
             open(
@@ -427,7 +398,6 @@ void main() {
           );
         }
       } finally {
-        secure.dispose();
         for (final plaintext in invalid) {
           plaintext.fillRange(0, plaintext.length, 0);
         }

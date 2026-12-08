@@ -7,7 +7,7 @@ import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
@@ -2452,14 +2452,7 @@ void main() {
     test(
       'seals the GrantDEK to an X-Wing Agent in the canonical key-wrapper shape',
       () async {
-        final SodiumSumo sodium;
-        try {
-          sodium = await SodiumSumoInit.init();
-        } catch (_) {
-          markTestSkipped('libsodium unavailable');
-          return;
-        }
-        final xwing = XWing(sodium);
+        final xwing = const XWing();
         final agentSeed = xwing.generateSeed();
         final agentPublicKey = xwing.publicKeyFromSeed(agentSeed);
         addTearDown(() => agentSeed.fillRange(0, agentSeed.length, 0));
@@ -2469,9 +2462,7 @@ void main() {
             agentKeySuiteId: 'palladin-xwing-v1',
           ),
         );
-        forwardSealGrant(
-          EntryV2CryptoService(sodiumLoader: () async => sodium),
-        );
+        forwardSealGrant(EntryV2CryptoService());
         Map<String, dynamic>? request;
         when(
           () => entries.updateCanonicalEntry(vaultId, entryId, any()),
@@ -2565,36 +2556,30 @@ void main() {
         Uint8List? grantDek;
         Uint8List? plaintext;
         try {
-          grantDek = await RecipientKeyWrapper(sodiumLoader: () async => sodium)
-              .open(
-                wrapped: base64Url.decode(
-                  base64Url.normalize(
-                    wrapped['encodedSealedKeyPackage'] as String,
-                  ),
-                ),
-                context: WrapperContext(
-                  suiteId: WrapperSuite.xwingV1,
-                  purpose: WrapperPurpose.grantDek,
-                  scope: scope,
-                  resourceRevision: 2,
-                  wrappedKeyVersion: 2,
-                  memberKeyGeneration: 3,
-                  recipientKeyVersion: 2,
-                  recipientFingerprint: fingerprint,
-                  parentDescriptorHash: WrapperContext.hashParent(descriptor),
-                ),
-                recipientSecretKey: agentSeed,
-              );
-          plaintext =
-              await XChaChaVaultEnvelopeSuite(
-                sodiumLoader: () async => sodium,
-              ).open(
-                descriptor: descriptor,
-                rootKey: grantDek,
-                payload: EncodedSuitePayload.fromBase64Url(
-                  envelope['encodedSuitePayload'] as String,
-                ),
-              );
+          grantDek = await RecipientKeyWrapper().open(
+            wrapped: base64Url.decode(
+              base64Url.normalize(wrapped['encodedSealedKeyPackage'] as String),
+            ),
+            context: WrapperContext(
+              suiteId: WrapperSuite.xwingV1,
+              purpose: WrapperPurpose.grantDek,
+              scope: scope,
+              resourceRevision: 2,
+              wrappedKeyVersion: 2,
+              memberKeyGeneration: 3,
+              recipientKeyVersion: 2,
+              recipientFingerprint: fingerprint,
+              parentDescriptorHash: WrapperContext.hashParent(descriptor),
+            ),
+            recipientSecretKey: agentSeed,
+          );
+          plaintext = await XChaChaVaultEnvelopeSuite().open(
+            descriptor: descriptor,
+            rootKey: grantDek,
+            payload: EncodedSuitePayload.fromBase64Url(
+              envelope['encodedSuitePayload'] as String,
+            ),
+          );
           final payload = jsonDecode(utf8.decode(plaintext)) as Map;
           expect(payload['schema'], 'palladin.grant-payload.v2');
           expect(
@@ -2612,24 +2597,13 @@ void main() {
       test(
         'fails closed for an Agent publishing only a legacy key ($suiteId)',
         () async {
-          final SodiumSumo sodium;
-          try {
-            sodium = await SodiumSumoInit.init();
-          } catch (_) {
-            markTestSkipped('libsodium unavailable');
-            return;
-          }
           stubGrants(
             activeGrant(
-              agentPublicKey: base64.encode(
-                sodium.crypto.box.keyPair().publicKey,
-              ),
+              agentPublicKey: base64.encode(core.boxKeypair().publicKey),
               agentKeySuiteId: suiteId,
             ),
           );
-          forwardSealGrant(
-            EntryV2CryptoService(sodiumLoader: () async => sodium),
-          );
+          forwardSealGrant(EntryV2CryptoService());
 
           await expectLater(
             editKey(),

@@ -165,10 +165,9 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
 
     setState(() => _expanded.add(entry.id));
     // Defensive copy of the unlocked private key so the cubit can mutate
-    // it without touching the auth bloc's state. Zero out in finally —
-    // `EntryCryptoService.unwrapVK` already disposes its own SecureKey
-    // wrapper, but the raw `Uint8List` we hand it would otherwise linger
-    // on the heap with the secret key material.
+    // it without touching the auth bloc's state. Zero out in finally so
+    // the raw `Uint8List` we hand to `EntryCryptoService.unwrapVK` does
+    // not linger on the heap with the secret key material.
     final keyCopy = Uint8List.fromList(auth.privateKey!);
     cubit
         .revealEntry(entryId: entry.id, privateKey: keyCopy)

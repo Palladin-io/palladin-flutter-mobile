@@ -18,8 +18,6 @@ import 'package:mobile_palladin/features/shell/presentation/pages/app_shell.dart
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/native_sodium.dart';
-
 class _MockDatasource extends Mock
     implements SecretKeyTransferRemoteDatasource {}
 
@@ -58,8 +56,7 @@ void main() {
   late _MockDatasource datasource;
 
   setUpAll(() async {
-    final sodium = await loadTestSodium();
-    crypto = DevicePairingCrypto(sodiumLoader: () async => sodium);
+    crypto = DevicePairingCrypto();
     registerFallbackValue(
       const PairingEnvelope(kemCiphertext: '', ciphertext: ''),
     );

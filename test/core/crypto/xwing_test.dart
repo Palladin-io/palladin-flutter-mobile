@@ -3,8 +3,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
-
-import '../../support/native_sodium.dart';
+import '../../support/vector_helpers.dart';
 
 void main() {
   final kat =
@@ -14,7 +13,7 @@ void main() {
           as Map<String, dynamic>;
   late XWing xwing;
 
-  setUpAll(() async => xwing = XWing(await loadTestSodium()));
+  setUpAll(() async => xwing = const XWing());
 
   test('matches the draft-10 known-answer vector', () {
     final seed = hexBytes(kat['seedHex'] as String);

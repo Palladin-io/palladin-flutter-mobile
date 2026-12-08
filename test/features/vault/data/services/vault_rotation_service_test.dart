@@ -13,9 +13,6 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_service.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../../../support/native_sodium.dart';
 
 class _Remote extends Mock implements VaultRotationRemoteDatasource {}
 
@@ -27,7 +24,6 @@ void main() {
   late VaultRotationService service;
   late VaultRotationModel rotation;
   late VaultRotationClaimModel claim;
-  late SodiumSumo sodium;
   late SignatureSuiteService suites;
   late VaultRotationCryptoService realCrypto;
   // The current Vault signing key: the Ed25519 seed the claim's current
@@ -36,9 +32,8 @@ void main() {
   late Map<String, Object> currentAnchor;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
-    suites = SignatureSuiteService(sodium);
-    realCrypto = VaultRotationCryptoService(sodiumLoader: () async => sodium);
+    suites = SignatureSuiteService();
+    realCrypto = VaultRotationCryptoService();
     final publicKey = suites.derivePublicKey(
       SignatureSuiteIds.ed25519,
       currentSeed,

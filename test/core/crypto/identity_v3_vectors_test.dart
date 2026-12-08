@@ -5,18 +5,13 @@ import 'package:mobile_palladin/core/crypto/identity/device_pairing.dart';
 import 'package:mobile_palladin/core/crypto/identity/secret_key_codec.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../support/native_sodium.dart';
+import '../../support/vector_helpers.dart';
 
 void main() {
   final v2 = readJsonFixture(
     'test/fixtures/identity-kdf-v3/v2-derivation-vectors.json',
   );
   final v3 = readJsonFixture('test/fixtures/identity-kdf-v3/vectors.json');
-  late SodiumSumo sodium;
-
-  setUpAll(() async => sodium = await loadTestSodium());
 
   group('identity-kdf v2 Account Secret derivation', () {
     final input = v2['input'] as Map<String, dynamic>;
@@ -175,8 +170,8 @@ void main() {
     late Uint8List publicKey;
 
     setUp(() {
-      crypto = DevicePairingCrypto(sodiumLoader: () async => sodium);
-      publicKey = XWing(sodium).publicKeyFromSeed(seed);
+      crypto = DevicePairingCrypto();
+      publicKey = const XWing().publicKeyFromSeed(seed);
     });
 
     PairingOffer offer({String? account, Uint8List? servedChallenge}) =>
@@ -283,7 +278,7 @@ void main() {
     }
 
     test('a backend-substituted recipient key creates no offer', () {
-      final substituted = XWing(sodium).publicKeyFromSeed(Uint8List(32));
+      final substituted = const XWing().publicKeyFromSeed(Uint8List(32));
       expect(
         () => PairingOffer.verify(
           accountId: accountId,
@@ -339,9 +334,7 @@ void main() {
     final vector = v3['recoveryChallenge'] as Map<String, dynamic>;
 
     test('opens for the session user and fails for another user', () async {
-      final crypto = RecoveryChallengeV2Crypto(
-        sodiumLoader: () async => sodium,
-      );
+      final crypto = RecoveryChallengeV2Crypto();
       final seed = hexBytes(vector['memberSeedHex'] as String);
       final secret = await crypto.open(
         encodedPackage: vector['package'] as String,
@@ -365,9 +358,7 @@ void main() {
       test(
         'rejects package ${negative['name']} as ${negative['error']}',
         () async {
-          final crypto = RecoveryChallengeV2Crypto(
-            sodiumLoader: () async => sodium,
-          );
+          final crypto = RecoveryChallengeV2Crypto();
           await expectLater(
             () => crypto.open(
               encodedPackage: negative['package'] as String,

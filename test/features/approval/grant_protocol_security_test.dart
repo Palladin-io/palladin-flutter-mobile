@@ -14,35 +14,14 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
-  }
-}
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 Map<String, Object?> _object(Map value) => value.cast<String, Object?>();
 
 void main() {
-  late SodiumSumo? sodium;
-  setUpAll(() async {
-    sodium = await _loadSodium();
-    if (sodium == null && Platform.environment['CI'] == 'true') {
-      fail('CI requires a loadable libsodium for approval protocol tests');
-    }
-  });
-
   test(
     'encrypted reason authenticates frozen scope and rejects substitutions',
     () async {
-      final crypto = sodium;
-      if (crypto == null) {
-        markTestSkipped('libsodium unavailable');
-        return;
-      }
       final fixture =
           jsonDecode(
                 File(
@@ -64,12 +43,8 @@ void main() {
       final signatureVector = (signatures['vectors'] as List)
           .cast<Map>()
           .singleWhere((item) => item['id'] == 'encrypted-reason');
-      final envelopeService = VaultProtocolEnvelopeService(
-        sodiumLoader: () async => crypto,
-      );
-      final signatureService = VaultProtocolSignatureService(
-        sodiumLoader: () async => crypto,
-      );
+      final envelopeService = VaultProtocolEnvelopeService();
+      final signatureService = VaultProtocolSignatureService();
       final unsigned = Map<String, Object?>.from(envelope)
         ..remove('agentSignature');
       expect(
@@ -142,11 +117,6 @@ void main() {
   test(
     'canonical grant preserves expiry precision and opens for the Agent',
     () async {
-      final crypto = sodium;
-      if (crypto == null) {
-        markTestSkipped('libsodium unavailable');
-        return;
-      }
       const organizationId = '11111111-1111-4111-8111-111111111111';
       const vaultId = '22222222-2222-4222-8222-222222222222';
       const entryId = '33333333-3333-4333-8333-333333333333';
@@ -172,7 +142,7 @@ void main() {
         ],
       };
       final expiry = DateTime.utc(2026, 8, 8, 12, 34, 56, 123, 456);
-      final xwing = XWing(crypto);
+      final xwing = const XWing();
       final agentPrivateKey = xwing.generateSeed();
       final agentPublicKey = xwing.publicKeyFromSeed(agentPrivateKey);
       final fingerprint = recipientFingerprint(
@@ -184,7 +154,7 @@ void main() {
       Uint8List? grantKey;
       Uint8List? opened;
       try {
-        final service = EntryV2CryptoService(sodiumLoader: () async => crypto);
+        final service = EntryV2CryptoService();
         final envelope = await service.sealGrant(
           organizationId: organizationId,
           vaultId: vaultId,
@@ -265,24 +235,20 @@ void main() {
         final wrappedJson = Map<String, dynamic>.from(
           envelope['wrappedGrantDek']! as Map,
         );
-        grantKey = await RecipientKeyWrapper(sodiumLoader: () async => crypto)
-            .open(
-              wrapped: VaultProtocolBytes.base64UrlDecode(
-                wrappedJson['encodedSealedKeyPackage'] as String,
-              ),
-              context: wrapper,
-              recipientSecretKey: agentPrivateKey,
-            );
-        opened =
-            await XChaChaVaultEnvelopeSuite(
-              sodiumLoader: () async => crypto,
-            ).open(
-              descriptor: descriptor,
-              rootKey: grantKey,
-              payload: EncodedSuitePayload.fromBase64Url(
-                envelope['encodedSuitePayload']! as String,
-              ),
-            );
+        grantKey = await RecipientKeyWrapper().open(
+          wrapped: VaultProtocolBytes.base64UrlDecode(
+            wrappedJson['encodedSealedKeyPackage'] as String,
+          ),
+          context: wrapper,
+          recipientSecretKey: agentPrivateKey,
+        );
+        opened = await XChaChaVaultEnvelopeSuite().open(
+          descriptor: descriptor,
+          rootKey: grantKey,
+          payload: EncodedSuitePayload.fromBase64Url(
+            envelope['encodedSuitePayload']! as String,
+          ),
+        );
 
         expect(jsonDecode(utf8.decode(opened)), payload);
       } finally {
@@ -298,15 +264,9 @@ void main() {
   test(
     'a legacy Agent key receives no new grant (key-migration-pending)',
     () async {
-      final crypto = sodium;
-      if (crypto == null) {
-        markTestSkipped('libsodium unavailable');
-        return;
-      }
-      final agent = crypto.crypto.box.keyPair();
-      addTearDown(agent.dispose);
+      final agent = core.boxKeypair();
       await expectLater(
-        () => EntryV2CryptoService(sodiumLoader: () async => crypto).sealGrant(
+        () => EntryV2CryptoService().sealGrant(
           organizationId: '11111111-1111-4111-8111-111111111111',
           vaultId: '22222222-2222-4222-8222-222222222222',
           entryId: '33333333-3333-4333-8333-333333333333',

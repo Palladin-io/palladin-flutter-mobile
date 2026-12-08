@@ -37,7 +37,6 @@ import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_cr
 import 'package:mobile_palladin/features/vault/presentation/pages/entry_sharing_tab.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_share_creation_form.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
-import 'package:sodium/sodium_sumo.dart';
 
 class _Remote extends Mock implements EntrySharingRemoteDatasource {}
 
@@ -78,7 +77,6 @@ CanonicalEntrySnapshot _source() => CanonicalEntrySnapshot(
 );
 
 void main() {
-  late SodiumSumo sodium;
   late _Remote remote;
   late _Local local;
   late _Auth auth;
@@ -120,7 +118,6 @@ void main() {
         ),
       ),
     );
-    sodium = await SodiumSumoInit.init();
   });
   setUp(() {
     remote = _Remote();
@@ -195,9 +192,7 @@ void main() {
     );
     getIt.registerSingleton<EntrySharingRemoteDatasource>(remote);
     getIt.registerSingleton<LocalCurrentEntryService>(local);
-    getIt.registerSingleton<EntryShareCryptoService>(
-      EntryShareCryptoService(sodiumLoader: () async => sodium),
-    );
+    getIt.registerSingleton<EntryShareCryptoService>(EntryShareCryptoService());
     getIt.registerSingleton<MemberSyncSessionAuthorityProvider>(authority);
     getIt.registerSingleton<VaultSessionStore>(VaultSessionStore());
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -296,9 +291,7 @@ void main() {
     await tester.tap(find.text('Open sharing'));
     await tester.pumpAndSettle();
     if (fromList) {
-      await tester.tap(
-        find.byTooltip('Share'),
-      );
+      await tester.tap(find.byTooltip('Share'));
       await tester.pumpAndSettle();
     }
   }

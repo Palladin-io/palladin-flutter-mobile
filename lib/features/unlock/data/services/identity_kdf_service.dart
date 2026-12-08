@@ -2,9 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/storage/account_secret_store.dart';
 
 /// Frozen password-only Identity KDF v1 profile.
@@ -104,12 +103,8 @@ final class IdentityKdfOutputs {
 
 /// Implements the byte-exact, versioned Identity KDF contract.
 class IdentityKdfService {
-  IdentityKdfService({
-    Future<SodiumSumo> Function()? sodiumLoader,
-    this._accountSecrets,
-  }) : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  IdentityKdfService({this._accountSecrets});
 
-  final Future<SodiumSumo> Function() _sodiumLoader;
   final AccountSecretStore? _accountSecrets;
 
   /// Runs [action] with this device's Secret Key for [accountId] and wipes
@@ -169,10 +164,8 @@ class IdentityKdfService {
   }
 
   /// Generates a fresh per-account v1 Argon2id salt.
-  Future<Uint8List> generateKdfSalt() async {
-    final sodium = await _sodiumLoader();
-    return sodium.randombytes.buf(IdentityKdfProfile.saltBytes);
-  }
+  Future<Uint8List> generateKdfSalt() async =>
+      core.randomBytes(length: IdentityKdfProfile.saltBytes);
 
   /// Derives password-only v1 outputs (frozen contract vectors).
   Future<IdentityKdfOutputs> derive({
@@ -184,29 +177,13 @@ class IdentityKdfService {
       throw const FormatException('Invalid Identity KDF input length');
     }
     final passwordBytes = Uint8List.fromList(utf8.encode(password));
-    SecureKey? root;
+    Uint8List? root;
     try {
-      final sodium = await _sodiumLoader();
-      root = sodium.crypto.pwhash.callRaw(
-        outLen: IdentityKdfProfile.outputBytes,
-        password: Int8List.sublistView(passwordBytes),
-        salt: kdfSalt,
-        opsLimit: IdentityKdfProfile.iterations,
-        memLimit: IdentityKdfProfile.memoryKiB * 1024,
-        alg: CryptoPwhashAlgorithm.argon2id13,
-      );
-      final rootBytes = root.extractBytes();
-      try {
-        return deriveOutputsFromRoot(
-          accountRoot: rootBytes,
-          accountId: accountId,
-        );
-      } finally {
-        rootBytes.fillRange(0, rootBytes.length, 0);
-      }
+      root = await _argon2id(passwordBytes, kdfSalt);
+      return deriveOutputsFromRoot(accountRoot: root, accountId: accountId);
     } finally {
       passwordBytes.fillRange(0, passwordBytes.length, 0);
-      root?.dispose();
+      root?.fillRange(0, root.length, 0);
     }
   }
 
@@ -225,32 +202,31 @@ class IdentityKdfService {
       password: password,
       accountSecret: accountSecret,
     );
-    SecureKey? root;
+    Uint8List? root;
     try {
-      final sodium = await _sodiumLoader();
-      root = sodium.crypto.pwhash.callRaw(
-        outLen: IdentityKdfProfileV2.outputBytes,
-        password: Int8List.sublistView(prehash),
-        salt: kdfSalt,
-        opsLimit: IdentityKdfProfileV2.iterations,
-        memLimit: IdentityKdfProfileV2.memoryKiB * 1024,
-        alg: CryptoPwhashAlgorithm.argon2id13,
+      root = await _argon2id(prehash, kdfSalt);
+      return deriveV2OutputsFromRoot(
+        accountRoot: root,
+        accountId: accountId,
+        kdfSalt: kdfSalt,
       );
-      final rootBytes = root.extractBytes();
-      try {
-        return deriveV2OutputsFromRoot(
-          accountRoot: rootBytes,
-          accountId: accountId,
-          kdfSalt: kdfSalt,
-        );
-      } finally {
-        rootBytes.fillRange(0, rootBytes.length, 0);
-      }
     } finally {
       prehash.fillRange(0, prehash.length, 0);
-      root?.dispose();
+      root?.fillRange(0, root.length, 0);
     }
   }
+
+  /// Both profiles share Argon2id(m=32 MiB, t=2, p=1, 32 bytes); the core
+  /// runs it on a worker thread, never on the UI isolate.
+  Future<Uint8List> _argon2id(Uint8List password, Uint8List salt) =>
+      core.argon2Id(
+        password: password,
+        salt: salt,
+        memoryKib: IdentityKdfProfileV2.memoryKiB,
+        iterations: IdentityKdfProfileV2.iterations,
+        parallelism: IdentityKdfProfileV2.parallelism,
+        outputBytes: IdentityKdfProfileV2.outputBytes,
+      );
 
   /// `HMAC-SHA-256(AccountSecret, PLDNID2PW || u16(2) || u32(len) || pw)`.
   Uint8List passwordPrehashV2({

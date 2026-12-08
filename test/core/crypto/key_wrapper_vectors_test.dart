@@ -2,8 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart';
-
-import '../../support/native_sodium.dart';
+import '../../support/vector_helpers.dart';
 
 void main() {
   final vectors = readJsonFixture('test/fixtures/key-wrapper-v1/vectors.json');
@@ -13,8 +12,7 @@ void main() {
   late KeyWrapper wrapper;
 
   setUpAll(() async {
-    final sodium = await loadTestSodium();
-    wrapper = KeyWrapper(sodiumLoader: () async => sodium);
+    wrapper = KeyWrapper();
   });
 
   KeyWrapperDescriptor descriptorOf(Map<String, dynamic> vector) =>

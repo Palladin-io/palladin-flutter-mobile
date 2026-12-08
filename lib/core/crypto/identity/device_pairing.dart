@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../kem/xwing.dart';
 import '../key_wrapper/key_wrapper.dart';
-import '../sodium_provider.dart';
 
 /// Rejections from `identity-kdf/v3` `devicePairing.reject`.
 enum DevicePairingError {
@@ -204,15 +203,13 @@ final class PairingEnvelope {
 
 /// Seals and opens the Account Secret for device-to-device transfer.
 class DevicePairingCrypto {
-  DevicePairingCrypto({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  const DevicePairingCrypto();
 
-  final Future<SodiumSumo> Function() _sodiumLoader;
   static const _kekInfo = 'palladin:identity:v3:device-pairing-account-secret';
 
   /// Fresh single-use recipient key pair kept in memory only.
   Future<(Uint8List seed, Uint8List publicKey)> generateRecipientKey() async {
-    final xwing = XWing(await _sodiumLoader());
+    final xwing = const XWing();
     final seed = xwing.generateSeed();
     return (seed, xwing.publicKeyFromSeed(seed));
   }
@@ -230,8 +227,7 @@ class DevicePairingCrypto {
         DevicePairingError.recipientKeyDigestMismatch,
       );
     }
-    final sodium = await _sodiumLoader();
-    final xwing = XWing(sodium);
+    final xwing = const XWing();
     final (sharedSecret, kemCiphertext) = encapsulationRandomness == null
         ? xwing.encapsulate(recipientPublicKey)
         : xwing.encapsulateDerandomized(
@@ -244,20 +240,18 @@ class DevicePairingCrypto {
       salt: transcript,
       info: Uint8List.fromList(ascii.encode(_kekInfo)),
     );
-    final key = SecureKey.fromList(sodium, kek);
     try {
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: accountSecret,
+      final ciphertext = core.xchachaSeal(
+        plaintext: accountSecret,
+        aad: _aad(transcript),
         nonce: Uint8List(24),
-        key: key,
-        additionalData: _aad(transcript),
+        key: kek,
       );
       return PairingEnvelope(
         kemCiphertext: _b64(kemCiphertext),
         ciphertext: _b64(ciphertext),
       );
     } finally {
-      key.dispose();
       sharedSecret.fillRange(0, sharedSecret.length, 0);
       kek.fillRange(0, kek.length, 0);
     }
@@ -278,27 +272,26 @@ class DevicePairingCrypto {
       48,
       DevicePairingError.malformedEnvelope,
     );
-    final sodium = await _sodiumLoader();
-    final sharedSecret = XWing(sodium)
-        .decapsulate(kemCiphertext, recipientSeed);
+    final sharedSecret = const XWing().decapsulate(
+      kemCiphertext,
+      recipientSeed,
+    );
     final transcript = offer._transcriptHash(kemCiphertext);
     final kek = hkdfSha256(
       ikm: sharedSecret,
       salt: transcript,
       info: Uint8List.fromList(ascii.encode(_kekInfo)),
     );
-    final key = SecureKey.fromList(sodium, kek);
     try {
-      return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: ciphertext,
+      return core.xchachaOpen(
+        ciphertext: ciphertext,
+        aad: _aad(transcript),
         nonce: Uint8List(24),
-        key: key,
-        additionalData: _aad(transcript),
+        key: kek,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       throw const DevicePairingException(DevicePairingError.aeadFailure);
     } finally {
-      key.dispose();
       sharedSecret.fillRange(0, sharedSecret.length, 0);
       kek.fillRange(0, kek.length, 0);
     }
@@ -310,10 +303,8 @@ class DevicePairingCrypto {
 
 /// Opens the X-Wing account recovery challenge v2 (`identity-kdf/v3`).
 class RecoveryChallengeV2Crypto {
-  RecoveryChallengeV2Crypto({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  const RecoveryChallengeV2Crypto();
 
-  final Future<SodiumSumo> Function() _sodiumLoader;
   static const packageBytes = 1168;
 
   /// Returns the 32-byte challenge secret; [userId] is the authenticated
@@ -328,8 +319,7 @@ class RecoveryChallengeV2Crypto {
       packageBytes,
       DevicePairingError.malformedEnvelope,
     );
-    final sodium = await _sodiumLoader();
-    final xwing = XWing(sodium);
+    final xwing = const XWing();
     final publicKey = xwing.publicKeyFromSeed(memberSeed);
     final kemCiphertext = Uint8List.sublistView(
       package,
@@ -348,21 +338,16 @@ class RecoveryChallengeV2Crypto {
         ...sha256.convert(kemCiphertext).bytes,
       ]),
     );
-    final key = SecureKey.fromList(sodium, aeadKey);
     try {
-      return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: Uint8List.sublistView(package, XWing.ciphertextBytes),
+      return core.xchachaOpen(
+        ciphertext: Uint8List.sublistView(package, XWing.ciphertextBytes),
+        aad: Uint8List.fromList([...ascii.encode('PLDNRCV2'), ...user]),
         nonce: Uint8List(24),
-        key: key,
-        additionalData: Uint8List.fromList([
-          ...ascii.encode('PLDNRCV2'),
-          ...user,
-        ]),
+        key: aeadKey,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       throw const DevicePairingException(DevicePairingError.aeadFailure);
     } finally {
-      key.dispose();
       sharedSecret.fillRange(0, sharedSecret.length, 0);
       aeadKey.fillRange(0, aeadKey.length, 0);
       package.fillRange(0, package.length, 0);

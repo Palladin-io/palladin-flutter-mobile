@@ -12,22 +12,14 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
-  }
-}
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 void main() {
   late VaultSigner hybridSigner;
 
   setUpAll(() async {
     hybridSigner = VaultSigner.generate(
-      suites: SignatureSuiteService(await SodiumSumoInit.init()),
+      suites: SignatureSuiteService(),
       keyVersion: 5,
     );
   });
@@ -37,14 +29,12 @@ void main() {
     'missing references represents the canonical empty Script ref list',
     () async {
       await expectLater(
-        ScriptExecutionPackageService(
-          sodiumLoader: () async => throw StateError('crypto reached'),
-        ).seal(
+        const ScriptExecutionPackageService().seal(
           grantId: '44444444-4444-4444-8444-444444444444',
           packageRevision: 1,
           agentId: '55555555-5555-4555-8555-555555555555',
           agentAccessEpoch: 1,
-          agentPublicKey: Uint8List(XWing.publicKeyBytes),
+          agentPublicKey: const XWing().publicKeyFromSeed(Uint8List(32)),
           agentKeySuite: WrapperSuite.xwingV1,
           recipientAgentKeyVersion: 1,
           signer: hybridSigner,
@@ -64,16 +54,14 @@ void main() {
           },
           referencedEntries: const [],
         ),
-        throwsA(isA<StateError>()),
+        completion(isA<Map<String, dynamic>>()),
       );
     },
   );
 
   test('malformed raw references fail before cryptography', () async {
     await expectLater(
-      ScriptExecutionPackageService(
-        sodiumLoader: () async => throw StateError('crypto reached'),
-      ).seal(
+      const ScriptExecutionPackageService().seal(
         grantId: '44444444-4444-4444-8444-444444444444',
         packageRevision: 1,
         agentId: '55555555-5555-4555-8555-555555555555',
@@ -107,9 +95,7 @@ void main() {
     'an explicitly null reference collection fails before cryptography',
     () async {
       await expectLater(
-        ScriptExecutionPackageService(
-          sodiumLoader: () async => throw StateError('crypto reached'),
-        ).seal(
+        const ScriptExecutionPackageService().seal(
           grantId: '44444444-4444-4444-8444-444444444444',
           packageRevision: 1,
           agentId: '55555555-5555-4555-8555-555555555555',
@@ -141,11 +127,6 @@ void main() {
   );
 
   test('four references produce one complete Agent-openable package', () async {
-    final sodium = await _loadSodium();
-    if (sodium == null) {
-      markTestSkipped('libsodium unavailable');
-      return;
-    }
     const organizationId = '11111111-1111-4111-8111-111111111111';
     const vaultId = '22222222-2222-4222-8222-222222222222';
     const scriptId = '33333333-3333-4333-8333-333333333333';
@@ -164,7 +145,7 @@ void main() {
       'credential.password',
       'key.value',
     ];
-    final xwing = XWing(sodium);
+    final xwing = const XWing();
     final agentPrivateKey = xwing.generateSeed();
     final agentPublicKey = xwing.publicKeyFromSeed(agentPrivateKey);
     final entries = <ScriptExecutionPackageEntryInput>[];
@@ -219,51 +200,48 @@ void main() {
     Uint8List? suitePayload;
     Uint8List? opened;
     try {
-      final package =
-          await ScriptExecutionPackageService(
-            sodiumLoader: () async => sodium,
-          ).seal(
-            grantId: grantId,
-            packageRevision: 1,
-            agentId: agentId,
-            agentAccessEpoch: 3,
-            agentPublicKey: agentPublicKey,
-            agentKeySuite: WrapperSuite.xwingV1,
-            recipientAgentKeyVersion: 4,
-            signer: hybridSigner,
-            scriptEntry: const {
-              'organizationId': organizationId,
-              'vaultId': vaultId,
-              'id': scriptId,
-              'currentRevision': '7',
-            },
-            scriptPayload: {
-              'script': 'printf "%s" "\$DB_USER"',
-              'interpreter': 'bash',
-              'refs': [
-                for (var index = 0; index < referenceIds.length; index++)
-                  ScriptRef(
-                    env: environmentNames[index],
-                    vaultId: vaultId,
-                    entryId: referenceIds[index],
-                    field: fieldIds[index],
-                  ).toJson(),
-              ],
-              'execution': const ScriptExecutionMetadata(
-                description: 'Fetch database users',
-                parameters: [
-                  ScriptParameterDefinition(
-                    name: 'team_id',
-                    description: 'Team identifier',
-                    type: ScriptParameterType.string,
-                    required: true,
-                  ),
-                ],
-                returnResultToAgent: true,
+      final package = await ScriptExecutionPackageService().seal(
+        grantId: grantId,
+        packageRevision: 1,
+        agentId: agentId,
+        agentAccessEpoch: 3,
+        agentPublicKey: agentPublicKey,
+        agentKeySuite: WrapperSuite.xwingV1,
+        recipientAgentKeyVersion: 4,
+        signer: hybridSigner,
+        scriptEntry: const {
+          'organizationId': organizationId,
+          'vaultId': vaultId,
+          'id': scriptId,
+          'currentRevision': '7',
+        },
+        scriptPayload: {
+          'script': 'printf "%s" "\$DB_USER"',
+          'interpreter': 'bash',
+          'refs': [
+            for (var index = 0; index < referenceIds.length; index++)
+              ScriptRef(
+                env: environmentNames[index],
+                vaultId: vaultId,
+                entryId: referenceIds[index],
+                field: fieldIds[index],
               ).toJson(),
-            },
-            referencedEntries: entries,
-          );
+          ],
+          'execution': const ScriptExecutionMetadata(
+            description: 'Fetch database users',
+            parameters: [
+              ScriptParameterDefinition(
+                name: 'team_id',
+                description: 'Team identifier',
+                type: ScriptParameterType.string,
+                required: true,
+              ),
+            ],
+            returnResultToAgent: true,
+          ).toJson(),
+        },
+        referencedEntries: entries,
+      );
 
       expect(package['grantId'], grantId);
       expect(package['packageRevision'], '1');
@@ -272,7 +250,7 @@ void main() {
       expect(package['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
       expect(package['scopes'], hasLength(5));
       verifyVaultProducerSignature(
-        suites: SignatureSuiteService(sodium),
+        suites: SignatureSuiteService(),
         pinned: hybridSigner.publication,
         context: VaultSignatureContexts.scriptExecutionPackage,
         object: package,
@@ -323,28 +301,24 @@ void main() {
         recipientFingerprint: fingerprint,
         parentDescriptorHash: parentHash,
       );
-      packageKey = await RecipientKeyWrapper(sodiumLoader: () async => sodium)
-          .open(
-            wrapped: VaultProtocolBytes.base64UrlDecode(
-              container['encodedSealedPackageDek'] as String,
-            ),
-            context: context,
-            recipientSecretKey: agentPrivateKey,
-          );
+      packageKey = await RecipientKeyWrapper().open(
+        wrapped: VaultProtocolBytes.base64UrlDecode(
+          container['encodedSealedPackageDek'] as String,
+        ),
+        context: context,
+        recipientSecretKey: agentPrivateKey,
+      );
       suitePayload = VaultProtocolBytes.base64UrlDecode(
         container['encodedSuitePayload'] as String,
       );
-      final key = SecureKey.fromList(sodium, packageKey);
       try {
-        opened = sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-          cipherText: Uint8List.sublistView(suitePayload, 24),
+        opened = core.xchachaOpen(
+          ciphertext: Uint8List.sublistView(suitePayload, 24),
+          aad: aad,
           nonce: Uint8List.sublistView(suitePayload, 0, 24),
-          key: key,
-          additionalData: aad,
+          key: packageKey,
         );
-      } finally {
-        key.dispose();
-      }
+      } finally {}
       final payload = jsonDecode(utf8.decode(opened)) as Map<String, dynamic>;
       final manifest = payload['manifest'] as Map<String, dynamic>;
       expect(manifest['references'], hasLength(4));

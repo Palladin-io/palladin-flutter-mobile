@@ -17,7 +17,6 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_session
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:path/path.dart' as p;
-import 'package:sodium/sodium_sumo.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final class _MockVaultKeys extends Mock implements VaultRotationCryptoService {}
@@ -62,14 +61,6 @@ final class _FixtureRemote implements MemberSyncRemote {
         items: const [],
       ),
     );
-  }
-}
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
   }
 }
 
@@ -123,15 +114,6 @@ void main() {
   test(
     'offline restart lists without secrets and decrypts only selected persisted credential with zero HTTP',
     () async {
-      final sodium = await _loadSodium();
-      if (sodium == null) {
-        if (Platform.environment['CI'] == 'true') {
-          fail('CI requires libsodium for the offline AutoFill integration');
-        }
-        markTestSkipped('libsodium is unavailable in this Flutter test host');
-        return;
-      }
-
       final fixture =
           jsonDecode(
                 File(
@@ -158,9 +140,7 @@ void main() {
       final vaultKey = _hex(evidence['expectedVaultKeyHex'] as String);
       final entryDek = _hex(evidence['expectedEntryDekHex'] as String);
       final discoveryKey = Uint8List(32)..fillRange(0, 32, 0x5a);
-      final entryCrypto = EntryV2CryptoService(
-        sodiumLoader: () async => sodium,
-      );
+      final entryCrypto = EntryV2CryptoService();
       final secret = MemberSecret(
         entryType: VaultEntryType.credential,
         memberLabel: expectedIndex['memberLabel'] as String,

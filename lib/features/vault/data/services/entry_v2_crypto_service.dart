@@ -1,11 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../models/entry_v2_contracts.dart';
@@ -13,10 +12,13 @@ import 'vault_protocol/vault_signing_key.dart';
 
 /// Canonical protocol-v2 crypto pipeline for Entry projections and secrets.
 class EntryV2CryptoService {
-  EntryV2CryptoService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  /// [randomBytes] is a test seam for observing that fresh DEKs are wiped.
+  const EntryV2CryptoService({this.randomBytes = _coreRandomBytes});
 
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  final Uint8List Function(int length) randomBytes;
+
+  static Uint8List _coreRandomBytes(int length) =>
+      core.randomBytes(length: length);
 
   /// Seals the current 32-byte Vault key to one authoritative Agent identity.
   /// The returned package is grant/Agent/access-epoch/VK-version bound and is
@@ -52,7 +54,6 @@ class EntryV2CryptoService {
       VaultSignatureContexts.agentWrappedVaultKey,
       unsigned,
     ),
-    sodiumLoader: _sodiumLoader,
   );
 
   /// Seals one canonical Grant payload and its DEK to an Agent recipient.
@@ -87,8 +88,7 @@ class EntryV2CryptoService {
     } on KeyWrapperException {
       throw const FormatException('Invalid Agent recipient key');
     }
-    final sodium = await _sodiumLoader();
-    final dek = sodium.randombytes.buf(32);
+    final dek = randomBytes(32);
     final commitment = computeFieldSetCommitment(fieldIds);
     final scope = EnvelopeScope(
       organizationId: EnvelopeId.parse(organizationId),
@@ -125,7 +125,7 @@ class EntryV2CryptoService {
     final plaintext = canonicalVaultJson(grantPayload);
     try {
       final envelope = await _sealEnvelope(
-        XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader),
+        XChaChaVaultEnvelopeSuite(),
         descriptor,
         dek,
         plaintext,
@@ -142,17 +142,16 @@ class EntryV2CryptoService {
         recipientFingerprint: fingerprint,
         parentDescriptorHash: parentHash,
       );
-      final sealed = await RecipientKeyWrapper(sodiumLoader: _sodiumLoader)
-          .seal(
-            key: dek,
-            context: wrapper,
-            recipient: RecipientPublicKey(
-              suite: wrapper.suiteId,
-              keyKind: RecipientKeyKind.agentEncryption,
-              keyVersion: recipientKeyVersion,
-              publicKey: agentPublicKey,
-            ),
-          );
+      final sealed = await RecipientKeyWrapper().seal(
+        key: dek,
+        context: wrapper,
+        recipient: RecipientPublicKey(
+          suite: wrapper.suiteId,
+          keyKind: RecipientKeyKind.agentEncryption,
+          keyVersion: recipientKeyVersion,
+          publicKey: agentPublicKey,
+        ),
+      );
       return {
         ...envelope,
         'wrappedGrantDek': wrapper.wrappedKeyJson(sealed),
@@ -184,13 +183,12 @@ class EntryV2CryptoService {
     required Uint8List vaultDiscoveryKey,
     Uint8List? existingEntryDek,
   }) async {
-    final sodium = await _sodiumLoader();
     final entryDek = existingEntryDek == null
-        ? sodium.randombytes.buf(32)
+        ? randomBytes(32)
         : Uint8List.fromList(existingEntryDek);
     Uint8List? secretBytes, indexBytes, discoveryBytes;
     try {
-      final suite = XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader);
+      final suite = XChaChaVaultEnvelopeSuite();
       final scope = EnvelopeScope(
         organizationId: EnvelopeId.parse(organizationId),
         vaultId: EnvelopeId.parse(vaultId),
@@ -355,7 +353,7 @@ class EntryV2CryptoService {
     if (suiteId != CryptoSuiteId.palladinVaultXChaChaV1.wireValue) {
       throw const EnvelopeException(EnvelopeErrorKind.unsupportedSuite);
     }
-    return XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader).open(
+    return XChaChaVaultEnvelopeSuite().open(
       descriptor: descriptor,
       rootKey: key,
       payload: EncodedSuitePayload.fromBase64Url(

@@ -19,9 +19,6 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../support/native_sodium.dart';
 
 class _Approval extends Mock implements ApprovalRemoteDatasource {}
 
@@ -83,18 +80,15 @@ const _hybridKey = {
 };
 
 void main() {
-  late SodiumSumo sodium;
   final messagePrivateKey = Uint8List.fromList(
     List<int>.generate(32, (index) => index + 1),
   );
   late String messageKeyFingerprint;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
     registerFallbackValue(<String, dynamic>{});
     registerFallbackValue(Uint8List(0));
     final publicKey = VaultRotationCryptoService.agentMessagePublicKey(
-      sodium,
       messagePrivateKey,
     );
     messageKeyFingerprint = base64UrlEncode(

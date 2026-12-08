@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../../core/crypto/sodium_provider.dart';
 import '../../../domain/entities/entry_share.dart';
 import '../vault_protocol/vault_protocol_bytes.dart';
 import 'entry_share_aad.dart';
@@ -18,10 +17,8 @@ final class PreparedEntryShare {
 
 /// Only this service seals/opens sharing snapshots. Neither MK/VK nor EntryDEK
 /// is an input. The caller owns the returned in-memory capability until disposal.
-final class EntryShareCryptoService {
-  EntryShareCryptoService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-  final Future<SodiumSumo> Function() _sodiumLoader;
+base class EntryShareCryptoService {
+  const EntryShareCryptoService();
   static const maximumCiphertextBytes = 262144;
 
   Future<PreparedEntryShare> prepare({
@@ -31,23 +28,20 @@ final class EntryShareCryptoService {
     Uint8List? plaintext;
     Uint8List? key;
     Uint8List? bearer;
-    SecureKey? secureKey;
     try {
       final aad = entryShareAad(scope);
       plaintext = utf8.encode(jsonEncode(snapshot.toJson()));
       if (plaintext.length + 16 > maximumCiphertextBytes) {
         throw const EntryShareException(EntryShareErrorKind.invalidSnapshot);
       }
-      final sodium = await _sodiumLoader();
-      key = sodium.randombytes.buf(32);
-      bearer = sodium.randombytes.buf(32);
-      secureKey = SecureKey.fromList(sodium, key);
-      final nonce = sodium.randombytes.buf(24);
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: plaintext,
+      key = core.randomBytes(length: 32);
+      bearer = core.randomBytes(length: 32);
+      final nonce = core.randomBytes(length: 24);
+      final ciphertext = core.xchachaSeal(
+        plaintext: plaintext,
+        aad: aad,
         nonce: nonce,
-        key: secureKey,
-        additionalData: aad,
+        key: key,
       );
       return PreparedEntryShare(
         packet: EntryShareCiphertext(
@@ -61,7 +55,6 @@ final class EntryShareCryptoService {
       bearer?.fillRange(0, bearer.length, 0);
       throw const EntryShareException(EntryShareErrorKind.invalidSnapshot);
     } finally {
-      secureKey?.dispose();
       plaintext?.fillRange(0, plaintext.length, 0);
     }
   }
@@ -72,11 +65,10 @@ final class EntryShareCryptoService {
     required String requestedShareId,
     required Uint8List key,
   }) async {
-    // Borrowed caller keys can be wiped while sodium initialization is awaiting.
+    // Borrowed caller keys can be wiped while this call is awaiting.
     // Copy now, then the caller's generation guard decides whether to publish.
     final keyCopy = Uint8List.fromList(key);
     Uint8List? plaintext;
-    SecureKey? secureKey;
     try {
       if (authority.shareId != requestedShareId || keyCopy.length != 32) {
         throw const EntryShareException(EntryShareErrorKind.invalidSnapshot);
@@ -93,19 +85,16 @@ final class EntryShareCryptoService {
       if (nonce.length != 24 || ciphertext.length < 16) {
         throw const EntryShareException(EntryShareErrorKind.invalidSnapshot);
       }
-      final sodium = await _sodiumLoader();
-      secureKey = SecureKey.fromList(sodium, keyCopy);
-      plaintext = sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: ciphertext,
+      plaintext = core.xchachaOpen(
+        ciphertext: ciphertext,
+        aad: aad,
         nonce: nonce,
-        key: secureKey,
-        additionalData: aad,
+        key: keyCopy,
       );
       return EntryShareSnapshot.fromJson(jsonDecode(utf8.decode(plaintext)));
     } catch (_) {
       throw const EntryShareException(EntryShareErrorKind.invalidSnapshot);
     } finally {
-      secureKey?.dispose();
       keyCopy.fillRange(0, keyCopy.length, 0);
       plaintext?.fillRange(0, plaintext.length, 0);
     }

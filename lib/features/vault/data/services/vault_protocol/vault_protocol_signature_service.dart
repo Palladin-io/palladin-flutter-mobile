@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../../core/crypto/sodium_provider.dart';
 import 'vault_protocol_aad.dart';
 import 'vault_protocol_bytes.dart';
 
@@ -55,10 +54,7 @@ Uint8List vaultSignatureInput(String domainPrefix, Object unsignedObject) {
 /// Verifies frozen Ed25519 protocol-v2 objects. Vault-key signing goes
 /// through `VaultSigner`, which takes its suite from the Vault publication.
 final class VaultProtocolSignatureService {
-  VaultProtocolSignatureService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  const VaultProtocolSignatureService();
 
   Future<bool> verify({
     required String domainPrefix,
@@ -74,12 +70,11 @@ final class VaultProtocolSignatureService {
       throw const FormatException('Ed25519 signature must be 64 bytes');
     }
     final input = vaultSignatureInput(domainPrefix, unsignedObject);
-    final sodium = await _sodiumLoader();
     try {
-      return sodium.crypto.sign.verifyDetached(
+      return core.ed25519Verify(
+        publicKey: publicKey,
         message: input,
         signature: signatureBytes,
-        publicKey: publicKey,
       );
     } finally {
       input.fillRange(0, input.length, 0);

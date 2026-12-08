@@ -3,10 +3,9 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../kem/xwing.dart';
-import '../sodium_provider.dart';
 
 /// Build-time copy of palladin-protocol `contracts/key-wrapper/v1`.
 ///
@@ -326,10 +325,7 @@ final class KeyWrapperDescriptor {
 
 /// Algorithm-neutral seal/open of a 32-byte key for a recipient public key.
 class KeyWrapper {
-  KeyWrapper({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  const KeyWrapper();
 
   static const _scopeOrder = [
     ('organizationId', 1),
@@ -371,18 +367,15 @@ class KeyWrapper {
     _bindRecipient(suite, context, recipient);
     final package = _decodePackage(encodedPackage, suite);
     final hash = _contextHash(context.encode());
-    final sodium = await _sodiumLoader();
     try {
       return switch (suite) {
         WrapperSuite.xwingV1 => _openXWing(
-          sodium,
           package,
           recipient.publicKey,
           recipientPrivateKey,
           hash,
         ),
         WrapperSuite.x25519SealedBoxV1 => _openSealedBox(
-          sodium,
           package,
           recipient.publicKey,
           recipientPrivateKey,
@@ -413,10 +406,9 @@ class KeyWrapper {
     if (key.length != 32) {
       throw const KeyWrapperException(KeyWrapperError.malformedDescriptor);
     }
-    final sodium = await _sodiumLoader();
     final hash = _contextHash(context.encode());
     final publicKey = recipient.publicKey;
-    final xwing = XWing(sodium);
+    const xwing = XWing();
     final Uint8List sharedSecret;
     final Uint8List kemCiphertext;
     try {
@@ -428,17 +420,15 @@ class KeyWrapper {
       throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
     }
     final aeadKey = _xwingAeadKey(sharedSecret, hash, publicKey, kemCiphertext);
-    final secureKey = SecureKey.fromList(sodium, aeadKey);
     try {
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: key,
+      final ciphertext = core.xchachaSeal(
+        plaintext: key,
+        aad: _xwingAad(hash),
         nonce: Uint8List(24),
-        key: secureKey,
-        additionalData: _xwingAad(hash),
+        key: aeadKey,
       );
       return _b64(Uint8List.fromList([...kemCiphertext, ...ciphertext]));
     } finally {
-      secureKey.dispose();
       sharedSecret.fillRange(0, sharedSecret.length, 0);
       aeadKey.fillRange(0, aeadKey.length, 0);
       hash.fillRange(0, hash.length, 0);
@@ -561,7 +551,6 @@ class KeyWrapper {
   }
 
   Uint8List _openXWing(
-    SodiumSumo sodium,
     Uint8List package,
     Uint8List publicKey,
     Uint8List privateKey,
@@ -575,27 +564,24 @@ class KeyWrapper {
       0,
       XWing.ciphertextBytes,
     );
-    final sharedSecret = XWing(sodium).decapsulate(kemCiphertext, privateKey);
+    final sharedSecret = const XWing().decapsulate(kemCiphertext, privateKey);
     final aeadKey = _xwingAeadKey(sharedSecret, hash, publicKey, kemCiphertext);
-    final secureKey = SecureKey.fromList(sodium, aeadKey);
     try {
-      return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: Uint8List.sublistView(package, XWing.ciphertextBytes),
+      return core.xchachaOpen(
+        ciphertext: Uint8List.sublistView(package, XWing.ciphertextBytes),
+        aad: _xwingAad(hash),
         nonce: Uint8List(24),
-        key: secureKey,
-        additionalData: _xwingAad(hash),
+        key: aeadKey,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       throw const KeyWrapperException(KeyWrapperError.openFailed);
     } finally {
-      secureKey.dispose();
       sharedSecret.fillRange(0, sharedSecret.length, 0);
       aeadKey.fillRange(0, aeadKey.length, 0);
     }
   }
 
   Uint8List _openSealedBox(
-    SodiumSumo sodium,
     Uint8List package,
     Uint8List publicKey,
     Uint8List privateKey,
@@ -604,16 +590,15 @@ class KeyWrapper {
     if (privateKey.length != 32) {
       throw const KeyWrapperException(KeyWrapperError.recipientMismatch);
     }
-    final secret = SecureKey.fromList(sodium, privateKey);
     Uint8List? opened;
     try {
       try {
-        opened = sodium.crypto.box.sealOpen(
-          cipherText: package,
+        opened = core.boxSealOpen(
+          sealed: package,
           publicKey: publicKey,
-          secretKey: secret,
+          privateKey: privateKey,
         );
-      } on SodiumException {
+      } on core.PalladinCryptoException {
         throw const KeyWrapperException(KeyWrapperError.openFailed);
       }
       if (opened.length != 72 ||
@@ -624,7 +609,6 @@ class KeyWrapper {
       return Uint8List.fromList(opened.sublist(8, 40));
     } finally {
       opened?.fillRange(0, opened.length, 0);
-      secret.dispose();
     }
   }
 
@@ -766,19 +750,13 @@ Uint8List _u32(int value) =>
 /// Public key of the member's own key pair under [suite], derived locally so
 /// no envelope or response can choose it.
 Uint8List memberPublicKeyFromPrivate(
-  SodiumSumo sodium,
   Uint8List privateKey, {
   WrapperSuite suite = WrapperSuite.memberKeySuite,
 }) {
   switch (suite) {
     case WrapperSuite.xwingV1:
-      return XWing(sodium).publicKeyFromSeed(privateKey);
+      return const XWing().publicKeyFromSeed(privateKey);
     case WrapperSuite.x25519SealedBoxV1:
-      final secret = SecureKey.fromList(sodium, privateKey);
-      try {
-        return sodium.crypto.scalarmult.base(n: secret);
-      } finally {
-        secret.dispose();
-      }
+      return core.scalarMultBase(privateKey: privateKey);
   }
 }

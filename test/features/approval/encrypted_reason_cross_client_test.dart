@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +10,7 @@ import 'package:mobile_palladin/features/approval/data/services/agent_structure_
 import 'package:mobile_palladin/features/approval/data/services/encrypted_reason_crypto_service.dart';
 import 'package:mobile_palladin/features/approval/domain/entities/encrypted_reason.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 String _base64Url(List<int> bytes) =>
     base64UrlEncode(bytes).replaceAll('=', '');
@@ -29,14 +28,6 @@ SigningKeyPublication _agentKey(
 
 String _hex(List<int> bytes) =>
     bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
-  }
-}
 
 void main() {
   test('encrypted reason transcript matches backend and Rust protocol vector', () {
@@ -172,15 +163,6 @@ void main() {
   );
 
   test('opens an X-Wing ReasonDEK only under the Vault-named suite', () async {
-    final sodium = await _loadSodium();
-    if (sodium == null) {
-      if (Platform.environment['CI'] == 'true') {
-        fail('CI requires a loadable libsodium for approval protocol tests');
-      }
-      markTestSkipped('libsodium unavailable');
-      return;
-    }
-
     const organizationId = '11111111-1111-4111-8111-111111111111';
     const vaultId = '22222222-2222-4222-8222-222222222222';
     const entryId = '33333333-3333-4333-8333-333333333333';
@@ -188,11 +170,12 @@ void main() {
     const grantId = '77777777-7777-4777-8777-777777777777';
     const generation = 4;
     const keyVersion = 3;
-    final xwing = XWing(sodium);
+    final xwing = const XWing();
     final recipientPrivateKey = xwing.generateSeed();
     final recipientPublicKey = xwing.publicKeyFromSeed(recipientPrivateKey);
-    final signer = sodium.crypto.sign.keyPair();
-    final reasonKey = sodium.randombytes.buf(32);
+    final signerSeed = core.randomBytes(length: 32);
+    final signerPublicKey = core.ed25519SeedKeypair(seed: signerSeed).publicKey;
+    final reasonKey = core.randomBytes(length: 32);
     Uint8List? opened;
     Uint8List? transcript;
     try {
@@ -233,17 +216,16 @@ void main() {
         recipientFingerprint: fingerprint,
         parentDescriptorHash: WrapperContext.hashParent(descriptor),
       );
-      final sealed = await RecipientKeyWrapper(sodiumLoader: () async => sodium)
-          .seal(
-            key: reasonKey,
-            context: wrapper,
-            recipient: RecipientPublicKey(
-              suite: wrapper.suiteId,
-              keyKind: RecipientKeyKind.vaultAgentMessage,
-              keyVersion: keyVersion,
-              publicKey: recipientPublicKey,
-            ),
-          );
+      final sealed = await RecipientKeyWrapper().seal(
+        key: reasonKey,
+        context: wrapper,
+        recipient: RecipientPublicKey(
+          suite: wrapper.suiteId,
+          keyKind: RecipientKeyKind.vaultAgentMessage,
+          keyVersion: keyVersion,
+          publicKey: recipientPublicKey,
+        ),
+      );
       final unsigned = EncryptedReason(
         descriptor: {
           'protocolVersion': 2,
@@ -293,14 +275,9 @@ void main() {
         },
         agentSignature: '',
       );
-      final service = EncryptedReasonCryptoService(
-        sodiumLoader: () async => sodium,
-      );
+      final service = EncryptedReasonCryptoService();
       transcript = service.signatureTranscript(unsigned, WrapperSuite.xwingV1);
-      final signature = sodium.crypto.sign.detached(
-        message: transcript,
-        secretKey: signer.secretKey,
-      );
+      final signature = core.ed25519Sign(seed: signerSeed, message: transcript);
       final signed = EncryptedReason(
         descriptor: unsigned.descriptor,
         encodedSuitePayload: unsigned.encodedSuitePayload,
@@ -312,7 +289,7 @@ void main() {
         () => service.verifyAndOpenKey(
           reason: signed,
           messageKeySuite: WrapperSuite.x25519SealedBoxV1,
-          agentSigningKey: _agentKey(signer.publicKey),
+          agentSigningKey: _agentKey(signerPublicKey),
           recipientPrivateKey: recipientPrivateKey,
         ),
         throwsA(isA<FormatException>()),
@@ -321,13 +298,13 @@ void main() {
       opened = await service.verifyAndOpenKey(
         reason: signed,
         messageKeySuite: WrapperSuite.xwingV1,
-        agentSigningKey: _agentKey(signer.publicKey),
+        agentSigningKey: _agentKey(signerPublicKey),
         recipientPrivateKey: recipientPrivateKey,
       );
       expect(opened, orderedEquals(reasonKey));
       opened.fillRange(0, opened.length, 0);
 
-      final suites = SignatureSuiteService(sodium);
+      final suites = SignatureSuiteService();
       final hybrid = suites.generateKeyPair(SignatureSuiteIds.ed25519MlDsa65);
       final hybridKey = _agentKey(
         hybrid.publicKey,
@@ -390,7 +367,7 @@ void main() {
           () => service.verifyAndOpenKey(
             reason: hybridSigned,
             messageKeySuite: WrapperSuite.xwingV1,
-            agentSigningKey: _agentKey(signer.publicKey),
+            agentSigningKey: _agentKey(signerPublicKey),
             recipientPrivateKey: recipientPrivateKey,
           ),
           throwsA(isA<AgentStructureSignatureException>()),
@@ -407,7 +384,7 @@ void main() {
       transcript?.fillRange(0, transcript.length, 0);
       reasonKey.fillRange(0, reasonKey.length, 0);
       recipientPrivateKey.fillRange(0, recipientPrivateKey.length, 0);
-      signer.dispose();
+      signerSeed.fillRange(0, signerSeed.length, 0);
     }
   });
 }

@@ -111,9 +111,8 @@ class _CreateVaultSheetViewState extends State<_CreateVaultSheetView> {
     }
     // Defensive copy of the unlocked private key so the cubit can mutate
     // it without touching the auth bloc's state. We zero `keyCopy` in
-    // `finally` — `VaultCryptoService` already zeros its own `SecureKey`
-    // wrapper, but the raw `Uint8List` we hand it would otherwise linger
-    // on the heap with the secret key material.
+    // `finally` so the raw `Uint8List` we hand to `VaultCryptoService`
+    // does not linger on the heap with the secret key material.
     final keyCopy = Uint8List.fromList(auth.privateKey!);
     VaultEntity? vault;
     try {

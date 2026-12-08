@@ -5,7 +5,6 @@ import 'package:mobile_palladin/features/vault/data/models/member_sync_models.da
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
-import 'package:sodium/sodium_sumo.dart' as ffi;
 
 MemberSyncCacheState state({
   String sequence = '1',
@@ -52,8 +51,7 @@ void main() {
   late MemberSearchIndexCodec codec;
   late Uint8List key;
   setUpAll(() async {
-    final sodium = await ffi.SodiumSumoInit.init();
-    codec = MemberSearchIndexCodec(sodiumLoader: () async => sodium);
+    codec = MemberSearchIndexCodec();
   });
   setUp(() {
     key = Uint8List.fromList(List.generate(32, (i) => i));

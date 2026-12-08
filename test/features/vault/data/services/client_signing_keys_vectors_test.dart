@@ -6,9 +6,7 @@ import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../../../support/native_sodium.dart';
+import '../../../../support/vector_helpers.dart';
 
 void main() {
   final contract = readJsonFixture(
@@ -20,12 +18,10 @@ void main() {
   final scope = fixture['scope'] as Map<String, dynamic>;
   final organizationId = scope['organizationId'] as String;
   final vaultId = scope['vaultId'] as String;
-  late SodiumSumo sodium;
   late SignatureSuiteService suites;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
-    suites = SignatureSuiteService(sodium);
+    suites = SignatureSuiteService();
   });
 
   SigningKeyPublication vaultKey(int version) => SigningKeyPublication.fromJson(

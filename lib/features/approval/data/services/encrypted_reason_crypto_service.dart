@@ -1,11 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
-
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/signature/signature_suite.dart';
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
@@ -32,10 +29,7 @@ abstract interface class EncryptedReasonCrypto {
 }
 
 final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
-  EncryptedReasonCryptoService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  const EncryptedReasonCryptoService();
 
   @override
   Future<Uint8List> verifyAndOpenKey({
@@ -48,17 +42,14 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
     final wrapper = _wrapper(reason, descriptor, messageKeySuite);
     final parts = _signedParts(reason, messageKeySuite);
     try {
-      final sodium = await _sodiumLoader();
-      AgentStructureSignatureVerifier(
-        SignatureSuiteService(sodium),
-      ).verifyReason(
+      AgentStructureSignatureVerifier(SignatureSuiteService()).verifyReason(
         currentKey: agentSigningKey,
         signatureSuiteId: reason.signatureSuiteId,
         agentSigningKeyVersion: reason.agentSigningKeyVersion,
         agentSignature: reason.agentSignature,
         parts: parts,
       );
-      return await RecipientKeyWrapper(sodiumLoader: _sodiumLoader).open(
+      return await RecipientKeyWrapper().open(
         wrapped: parts.encodedSealedKeyPackage,
         context: wrapper,
         recipientSecretKey: recipientPrivateKey,
@@ -116,7 +107,7 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
     required Uint8List reasonKey,
-  }) => XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader).open(
+  }) => XChaChaVaultEnvelopeSuite().open(
     descriptor: _descriptor(reason, messageKeySuite),
     rootKey: reasonKey,
     payload: EncodedSuitePayload.fromBase64Url(reason.encodedSuitePayload),

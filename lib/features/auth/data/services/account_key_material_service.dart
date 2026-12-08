@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
+import '../../../../core/crypto/recovery_kdf.dart';
 
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../../onboarding/domain/crypto_params.dart';
 import '../../../unlock/data/services/identity_kdf_service.dart';
 
@@ -52,13 +53,9 @@ final class AccountKeyMaterialV2 {
 
 /// Builds version-2 credentials, wraps and recovery material client-side.
 class AccountKeyMaterialService {
-  AccountKeyMaterialService({
-    required this._identityKdfService,
-    Future<SodiumSumo> Function()? sodiumLoader,
-  }) : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  AccountKeyMaterialService({required this._identityKdfService});
 
   final IdentityKdfService _identityKdfService;
-  final Future<SodiumSumo> Function() _sodiumLoader;
 
   /// Generates a fresh Secret Key, KDF salt and recovery salt. Without
   /// [existingMemberPrivateKey] a new member key is generated; recovery passes
@@ -69,17 +66,19 @@ class AccountKeyMaterialService {
     required List<String> recoveryMnemonic,
     Uint8List? existingMemberPrivateKey,
   }) async {
-    final sodium = await _sodiumLoader();
-    final accountSecret = sodium.randombytes.buf(
-      IdentityKdfProfileV2.accountSecretBytes,
+    final accountSecret = core.randomBytes(
+      length: IdentityKdfProfileV2.accountSecretBytes,
     );
-    final kdfSalt = sodium.randombytes.buf(IdentityKdfProfileV2.saltBytes);
-    final recoverySalt = sodium.randombytes.buf(CryptoParams.saltLength);
+    final kdfSalt = core.randomBytes(length: IdentityKdfProfileV2.saltBytes);
+    final recoverySalt = core.randomBytes(length: CryptoParams.saltLength);
     final memberPrivateKey = existingMemberPrivateKey == null
-        ? sodium.randombytes.buf(32)
+        ? core.randomBytes(length: 32)
         : Uint8List.fromList(existingMemberPrivateKey);
     IdentityKdfOutputs? outputs;
-    SecureKey? recoveryKey;
+    Uint8List? recoveryKey;
+    final mnemonic = Uint8List.fromList(
+      utf8.encode(recoveryMnemonic.join(' ')),
+    );
     try {
       outputs = await _identityKdfService.deriveV2(
         password: password,
@@ -87,41 +86,30 @@ class AccountKeyMaterialService {
         kdfSalt: kdfSalt,
         accountSecret: accountSecret,
       );
-      recoveryKey = sodium.crypto.pwhash.callRaw(
-        outLen: CryptoParams.derivedKeyLength,
-        password: Int8List.fromList(utf8.encode(recoveryMnemonic.join(' '))),
-        salt: recoverySalt,
-        opsLimit: CryptoParams.argon2OpsLimit,
-        memLimit: CryptoParams.argon2MemLimit,
-        alg: CryptoPwhashAlgorithm.argon2id13,
+      recoveryKey = await deriveRecoveryKey(mnemonic, recoverySalt);
+      final masterKey = outputs.masterKey;
+      return AccountKeyMaterialV2._(
+        accountSecret: accountSecret,
+        kdfSalt: kdfSalt,
+        authCredential: Uint8List.fromList(outputs.authCredential),
+        masterKey: Uint8List.fromList(outputs.masterKey),
+        memberPrivateKey: memberPrivateKey,
+        memberPublicKey: memberPublicKeyFromPrivate(memberPrivateKey),
+        encryptedPrivateKey: _secretBox(memberPrivateKey, masterKey),
+        recoverySalt: recoverySalt,
+        encryptedPrivateKeyByRecovery: _secretBox(
+          memberPrivateKey,
+          recoveryKey,
+        ),
       );
-      final masterKey = SecureKey.fromList(sodium, outputs.masterKey);
-      try {
-        return AccountKeyMaterialV2._(
-          accountSecret: accountSecret,
-          kdfSalt: kdfSalt,
-          authCredential: Uint8List.fromList(outputs.authCredential),
-          masterKey: Uint8List.fromList(outputs.masterKey),
-          memberPrivateKey: memberPrivateKey,
-          memberPublicKey: memberPublicKeyFromPrivate(sodium, memberPrivateKey),
-          encryptedPrivateKey: _secretBox(sodium, memberPrivateKey, masterKey),
-          recoverySalt: recoverySalt,
-          encryptedPrivateKeyByRecovery: _secretBox(
-            sodium,
-            memberPrivateKey,
-            recoveryKey,
-          ),
-        );
-      } finally {
-        masterKey.dispose();
-      }
     } catch (_) {
       accountSecret.fillRange(0, accountSecret.length, 0);
       memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
       rethrow;
     } finally {
       outputs?.dispose();
-      recoveryKey?.dispose();
+      mnemonic.fillRange(0, mnemonic.length, 0);
+      recoveryKey?.fillRange(0, recoveryKey.length, 0);
     }
   }
 
@@ -129,46 +117,30 @@ class AccountKeyMaterialService {
   Future<Uint8List> wrapUnderMasterKey(
     Uint8List masterKey,
     Uint8List plaintext,
-  ) async {
-    final sodium = await _sodiumLoader();
-    final key = SecureKey.fromList(sodium, masterKey);
-    try {
-      return _secretBox(sodium, plaintext, key);
-    } finally {
-      key.dispose();
-    }
-  }
+  ) async => _secretBox(plaintext, masterKey);
 
   /// Opens a `nonce || box` value wrapped under [masterKey]; null on failure.
   Future<Uint8List?> openUnderMasterKey(
     Uint8List masterKey,
     Uint8List wrapped,
   ) async {
-    final sodium = await _sodiumLoader();
-    final nonceBytes = sodium.crypto.secretBox.nonceBytes;
+    final nonceBytes = 24;
     if (wrapped.length <= nonceBytes) return null;
-    final key = SecureKey.fromList(sodium, masterKey);
     try {
-      return sodium.crypto.secretBox.openEasy(
-        cipherText: Uint8List.sublistView(wrapped, nonceBytes),
+      return core.secretboxOpen(
+        ciphertext: Uint8List.sublistView(wrapped, nonceBytes),
         nonce: Uint8List.sublistView(wrapped, 0, nonceBytes),
-        key: key,
+        key: masterKey,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       return null;
-    } finally {
-      key.dispose();
     }
   }
 
-  static Uint8List _secretBox(
-    SodiumSumo sodium,
-    Uint8List plaintext,
-    SecureKey key,
-  ) {
-    final nonce = sodium.randombytes.buf(sodium.crypto.secretBox.nonceBytes);
-    final cipher = sodium.crypto.secretBox.easy(
-      message: plaintext,
+  static Uint8List _secretBox(Uint8List plaintext, Uint8List key) {
+    final nonce = core.randomBytes(length: 24);
+    final cipher = core.secretboxSeal(
+      plaintext: plaintext,
       nonce: nonce,
       key: key,
     );

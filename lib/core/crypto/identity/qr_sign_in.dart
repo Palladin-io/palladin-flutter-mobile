@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../kem/xwing.dart';
 import '../key_wrapper/key_wrapper.dart';
-import '../sodium_provider.dart';
 import 'device_pairing.dart';
 
 /// Phone-side rejections from palladin-protocol `qr-sign-in/v1`.
@@ -164,10 +163,8 @@ final class QrSignInEnvelope {
 /// Seals the member key and the Secret Key to the browser's one-time X-Wing
 /// key (`qr-sign-in/v1`).
 class QrSignInCrypto {
-  QrSignInCrypto({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  const QrSignInCrypto();
 
-  final Future<SodiumSumo> Function() _sodiumLoader;
   static const allowedMemberKeySuites = {'palladin-xwing-v1'};
   static const _kekInfo = 'palladin:qr-sign-in:v1:sign-in-material';
 
@@ -180,10 +177,8 @@ class QrSignInCrypto {
     final plaintext = encodeMaterial(material);
     Uint8List? sharedSecret;
     Uint8List? kek;
-    SecureKey? key;
     try {
-      final sodium = await _sodiumLoader();
-      final xwing = XWing(sodium);
+      final xwing = const XWing();
       final (secret, kemCiphertext) = encapsulationRandomness == null
           ? xwing.encapsulate(offer.recipientPublicKey)
           : xwing.encapsulateDerandomized(
@@ -197,22 +192,17 @@ class QrSignInCrypto {
         salt: transcript,
         info: Uint8List.fromList(ascii.encode(_kekInfo)),
       );
-      key = SecureKey.fromList(sodium, kek);
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: plaintext,
+      final ciphertext = core.xchachaSeal(
+        plaintext: plaintext,
+        aad: Uint8List.fromList([...ascii.encode('PLDNQS1A'), ...transcript]),
         nonce: Uint8List(24),
-        key: key,
-        additionalData: Uint8List.fromList([
-          ...ascii.encode('PLDNQS1A'),
-          ...transcript,
-        ]),
+        key: kek,
       );
       return QrSignInEnvelope(
         kemCiphertext: _b64(kemCiphertext),
         ciphertext: _b64(ciphertext),
       );
     } finally {
-      key?.dispose();
       plaintext.fillRange(0, plaintext.length, 0);
       sharedSecret?.fillRange(0, sharedSecret.length, 0);
       kek?.fillRange(0, kek.length, 0);
@@ -244,8 +234,9 @@ class QrSignInCrypto {
       ..[XWing.seedBytes + 4] = suiteBytes.length
       ..setRange(suiteOffset, secretOffset, suiteBytes)
       ..setRange(secretOffset, secretOffset + 32, material.accountSecret);
-    ByteData.sublistView(plaintext)
-        .setUint32(XWing.seedBytes, material.memberKeyVersion);
+    ByteData.sublistView(
+      plaintext,
+    ).setUint32(XWing.seedBytes, material.memberKeyVersion);
     return plaintext;
   }
 }

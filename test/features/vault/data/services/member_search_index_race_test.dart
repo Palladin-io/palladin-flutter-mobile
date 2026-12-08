@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/member_sync_remote_datasource.dart';
@@ -14,6 +13,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_codec.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
@@ -97,21 +97,17 @@ void main() {
             ),
           ),
         ).thenAnswer((_) async => Uint8List(32));
-        final sodium = await sodium_ffi.SodiumSumoInit.init();
         final service = MemberSyncService(
           remote: _Remote(),
           cache: cache,
           entryCrypto: crypto,
           vaultKeys: keys,
-          searchIndexCodec: MemberSearchIndexCodec(
-            sodiumLoader: () async {
-              if (phase == 'seal') {
-                entered.complete();
-                await resume.future;
-              }
-              return sodium;
-            },
-          ),
+          searchIndexCodec: _PausingCodec(() async {
+            if (phase == 'seal') {
+              entered.complete();
+              await resume.future;
+            }
+          }),
           now: () => snapshot.accessContext.issuedAt,
         );
         addTearDown(service.lock);
@@ -166,6 +162,29 @@ void main() {
         );
         expect(service.search(''), isEmpty);
       },
+    );
+  }
+}
+
+/// Pauses at the start of each seal so a canonical advancement can interleave.
+final class _PausingCodec extends MemberSearchIndexCodec {
+  _PausingCodec(this.beforeSeal);
+
+  final Future<void> Function() beforeSeal;
+
+  @override
+  Future<MemberSearchIndexBundle> seal({
+    required List<MemberIndexEntry> entries,
+    required MemberSyncCacheState state,
+    required Uint8List vaultKey,
+    MemberSearchIndexBundle? previous,
+  }) async {
+    await beforeSeal();
+    return super.seal(
+      entries: entries,
+      state: state,
+      vaultKey: vaultKey,
+      previous: previous,
     );
   }
 }

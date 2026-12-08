@@ -1,6 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../tool/member-preparation-benchmark/main.dart' as benchmark;
@@ -13,7 +11,6 @@ void main() {
       () async {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
-        SodiumProvider.debugOverride = await sodium_ffi.SodiumSumoInit.init();
         try {
           final results = await benchmark.runBenchmark(
             repetitions: 1,
@@ -70,9 +67,7 @@ void main() {
           expect(selected['onlySelectedEntryRead'], isTrue);
           expect(selected['httpRequests'], 0);
           expect(selected['credentialVerified'], isTrue);
-        } finally {
-          SodiumProvider.debugOverride = null;
-        }
+        } finally {}
       },
     );
   }

@@ -5,21 +5,18 @@ import 'package:mobile_palladin/core/storage/device_owner_verifier.dart';
 import 'package:mobile_palladin/features/secret_key/data/datasources/secret_key_transfer_remote_datasource.dart';
 import 'package:mobile_palladin/features/secret_key/presentation/cubit/qr_sign_in_approval_cubit.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart';
 
-import '../../../support/native_sodium.dart';
 import '../qr_sign_in_fixture.dart';
+import '../../../support/vector_helpers.dart';
 
 void main() {
-  late SodiumSumo sodium;
   late QrSignInHarness h;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
     QrSignInHarness.registerFallbacks();
   });
 
-  setUp(() => h = QrSignInHarness(sodium));
+  setUp(() => h = QrSignInHarness());
 
   Future<QrSignInApprovalCubit> scanned([String? raw]) async {
     final cubit = h.build();
@@ -49,9 +46,9 @@ void main() {
       expect(cubit.state, isA<QrSignInApprovalApproved>());
       verify(() => h.verifier.verify('Approve sign-in')).called(1);
       final envelope =
-          verify(() => h.datasource.approve(qrSignInId, captureAny()))
-                  .captured
-                  .single
+          verify(
+                () => h.datasource.approve(qrSignInId, captureAny()),
+              ).captured.single
               as QrSignInEnvelope;
       expect(h.open(envelope), qrPlaintextHex);
       expect(h.storedSecret.every((byte) => byte == 0), isTrue);
@@ -64,8 +61,9 @@ void main() {
   test(
     'biometric cancel returns to the comparison and sends nothing',
     () async {
-      when(() => h.verifier.verify(any()))
-          .thenAnswer((_) async => DeviceOwnerVerification.canceled);
+      when(
+        () => h.verifier.verify(any()),
+      ).thenAnswer((_) async => DeviceOwnerVerification.canceled);
       final cubit = await scanned();
       await cubit.approve('reason');
 
@@ -81,8 +79,9 @@ void main() {
   test(
     'unavailable verification rejects the session and sends nothing',
     () async {
-      when(() => h.verifier.verify(any()))
-          .thenAnswer((_) async => DeviceOwnerVerification.unavailable);
+      when(
+        () => h.verifier.verify(any()),
+      ).thenAnswer((_) async => DeviceOwnerVerification.unavailable);
       final cubit = await scanned();
       await cubit.approve('reason');
 
@@ -94,12 +93,14 @@ void main() {
   );
 
   test('every approval asks for verification again', () async {
-    when(() => h.verifier.verify(any()))
-        .thenAnswer((_) async => DeviceOwnerVerification.canceled);
+    when(
+      () => h.verifier.verify(any()),
+    ).thenAnswer((_) async => DeviceOwnerVerification.canceled);
     final cubit = await scanned();
     await cubit.approve('reason');
-    when(() => h.verifier.verify(any()))
-        .thenAnswer((_) async => DeviceOwnerVerification.verified);
+    when(
+      () => h.verifier.verify(any()),
+    ).thenAnswer((_) async => DeviceOwnerVerification.verified);
     await cubit.approve('reason');
 
     verify(() => h.verifier.verify(any())).called(2);
@@ -126,9 +127,7 @@ void main() {
   test(
     'a served key that does not match the scanned digest never sends',
     () async {
-      final substitute = await DevicePairingCrypto(
-        sodiumLoader: () async => sodium,
-      ).generateRecipientKey();
+      final substitute = await DevicePairingCrypto().generateRecipientKey();
       when(() => h.datasource.read(qrSignInId)).thenAnswer(
         (_) async => qrSession(recipientPublicKey: b64url(substitute.$2)),
       );
@@ -168,8 +167,9 @@ void main() {
       (SecretKeyTransferErrorKind.expired, DeviceTransferFailure.expired),
       (SecretKeyTransferErrorKind.notFound, DeviceTransferFailure.expired),
     ]) {
-      when(() => h.datasource.read(qrSignInId))
-          .thenThrow(SecretKeyTransferException(kind));
+      when(
+        () => h.datasource.read(qrSignInId),
+      ).thenThrow(SecretKeyTransferException(kind));
       final cubit = await scanned();
       expect(failureOf(cubit), failure);
     }
@@ -185,9 +185,10 @@ void main() {
         DeviceTransferFailure.stepUpRequired,
       ),
     ]) {
-      h = QrSignInHarness(sodium);
-      when(() => h.datasource.approve(any(), any()))
-          .thenThrow(SecretKeyTransferException(kind));
+      h = QrSignInHarness();
+      when(
+        () => h.datasource.approve(any(), any()),
+      ).thenThrow(SecretKeyTransferException(kind));
       final cubit = await scanned();
       await cubit.approve('reason');
       expect(failureOf(cubit), failure);
@@ -218,8 +219,9 @@ void main() {
   test(
     'an account without the Secret Key security version shows no SAS',
     () async {
-      when(h.accounts.getAccount)
-          .thenAnswer((_) async => qrAccount(securityVersion: 1));
+      when(
+        h.accounts.getAccount,
+      ).thenAnswer((_) async => qrAccount(securityVersion: 1));
       final cubit = await scanned();
 
       expect(cubit.state, isA<QrSignInApprovalFailed>());

@@ -1,8 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../../core/crypto/sodium_provider.dart';
 import 'vault_protocol_aad.dart';
 import 'vault_protocol_bytes.dart';
 
@@ -36,12 +35,9 @@ abstract interface class VaultEnvelopeCryptography {
   });
 }
 
-/// Sodium implementation of [VaultEnvelopeCryptography].
+/// Rust-core implementation of [VaultEnvelopeCryptography].
 final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
-  VaultProtocolEnvelopeService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  const VaultProtocolEnvelopeService();
 
   static const int _maximumSealedPlaintextBytes = 4096;
   static const Map<VaultAadProfile, int> _maximumCiphertextBytes = {
@@ -62,10 +58,7 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
 
   @override
   Future<Uint8List> randomKey() async {
-    final sodium = await _sodiumLoader();
-    return sodium.randombytes.buf(
-      sodium.crypto.aeadXChaCha20Poly1305IETF.keyBytes,
-    );
+    return core.randomBytes(length: 32);
   }
 
   @override
@@ -108,19 +101,16 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
       encodedCiphertext,
       maximumBytes: _maximumCiphertextBytes[profile],
     );
-    final sodium = await _sodiumLoader();
-    final secureKey = SecureKey.fromList(sodium, key);
     try {
-      return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: ciphertext,
+      return core.xchachaOpen(
+        ciphertext: ciphertext,
+        aad: aad,
         nonce: nonce,
-        key: secureKey,
-        additionalData: aad,
+        key: key,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       throw const FormatException('Vault envelope authentication failed');
     } finally {
-      secureKey.dispose();
       nonce.fillRange(0, nonce.length, 0);
       ciphertext.fillRange(0, ciphertext.length, 0);
       aad.fillRange(0, aad.length, 0);
@@ -143,25 +133,20 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
     }
     assertVaultEnvelopeBindings(profile, context);
     final aad = encodeVaultAad(profile, context);
-    final sodium = await _sodiumLoader();
-    final secureKey = SecureKey.fromList(sodium, key);
     final message = Uint8List.fromList(plaintext);
-    final nonce = sodium.randombytes.buf(
-      sodium.crypto.aeadXChaCha20Poly1305IETF.nonceBytes,
-    );
+    final nonce = core.randomBytes(length: 24);
     try {
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: message,
+      final ciphertext = core.xchachaSeal(
+        plaintext: message,
+        aad: aad,
         nonce: nonce,
-        key: secureKey,
-        additionalData: aad,
+        key: key,
       );
       return {
         'nonce': VaultProtocolBytes.base64UrlEncode(nonce),
         'ciphertext': VaultProtocolBytes.base64UrlEncode(ciphertext),
       };
     } finally {
-      secureKey.dispose();
       message.fillRange(0, message.length, 0);
       nonce.fillRange(0, nonce.length, 0);
       aad.fillRange(0, aad.length, 0);
@@ -176,23 +161,19 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
     if (recipientPublicKey.length != 32 || recipientPrivateKey.length != 32) {
       throw const FormatException('invalid recipient key length');
     }
-    final sodium = await _sodiumLoader();
-    final overhead = sodium.crypto.box.sealBytes;
+    final overhead = 48;
     if (ciphertext.length <= overhead ||
         ciphertext.length > _maximumSealedPlaintextBytes + overhead) {
       throw const FormatException('sealed Vault package exceeds limits');
     }
-    final privateKey = SecureKey.fromList(sodium, recipientPrivateKey);
     try {
-      return sodium.crypto.box.sealOpen(
-        cipherText: ciphertext,
+      return core.boxSealOpen(
+        sealed: ciphertext,
         publicKey: recipientPublicKey,
-        secretKey: privateKey,
+        privateKey: recipientPrivateKey,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       throw const FormatException('sealed Vault package authentication failed');
-    } finally {
-      privateKey.dispose();
-    }
+    } finally {}
   }
 }

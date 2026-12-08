@@ -2,9 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:sodium/sodium_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/sodium_provider.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../../domain/entities/vault_performance_budget.dart';
 import 'member_sync_cache.dart';
@@ -73,10 +72,8 @@ final class MemberSearchIndexBundle {
 
 /// Local ciphertext format, independent of the server's Entry envelopes.
 /// The caller supplies authenticated stream state, never state from this file.
-final class MemberSearchIndexCodec {
-  MemberSearchIndexCodec({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
-  final Future<SodiumSumo> Function() _sodiumLoader;
+base class MemberSearchIndexCodec {
+  const MemberSearchIndexCodec();
   static const _bucketCount = 16;
   static const _maximumChunkBytes = 4 * 1024 * 1024;
   static const _maximumEncodedBytes = 90 * 1024 * 1024;
@@ -96,10 +93,9 @@ final class MemberSearchIndexCodec {
     }
     final aad = _manifestAad(state);
     if (previous._manifestAad == aad) return previous;
-    final sodium = await _sodiumLoader();
     final manifest = Uint8List.fromList(utf8.encode(previous._manifestJson));
     try {
-      final encrypted = _encrypt(sodium, vaultKey, manifest, aad, 'manifest');
+      final encrypted = _encrypt(vaultKey, manifest, aad, 'manifest');
       final encoded =
           '{"version":1,"manifest":${jsonEncode(encrypted)},"chunks":${previous._chunksJson}}';
       return MemberSearchIndexBundle._rebound(encoded, previous, aad);
@@ -118,7 +114,6 @@ final class MemberSearchIndexCodec {
     if (entries.length > VaultPerformanceBudget.maximumIndexedEntries) {
       throw const MemberSearchIndexException();
     }
-    final sodium = await _sodiumLoader();
     final scope = _scope(state);
     final identity = _keyIdentity(vaultKey);
     final buckets = List.generate(_bucketCount, (_) => <MemberIndexEntry>[]);
@@ -146,7 +141,7 @@ final class MemberSearchIndexCodec {
                   previous._keyIdentity == identity &&
                   previous._hashes[i] == hash
               ? previous._chunks[i]
-              : _encrypt(sodium, vaultKey, bytes, _chunkAad(scope, i), 'chunk'),
+              : _encrypt(vaultKey, bytes, _chunkAad(scope, i), 'chunk'),
         );
       } finally {
         bytes.fillRange(0, bytes.length, 0);
@@ -161,7 +156,6 @@ final class MemberSearchIndexCodec {
       final encoded = jsonEncode({
         'version': 1,
         'manifest': _encrypt(
-          sodium,
           vaultKey,
           manifest,
           _manifestAad(state),
@@ -196,7 +190,6 @@ final class MemberSearchIndexCodec {
     if (encoded.length > _maximumEncodedBytes) {
       throw const MemberSearchIndexException();
     }
-    final sodium = await _sodiumLoader();
     try {
       final value = jsonDecode(encoded) as Map<String, dynamic>;
       if (value['version'] != 1) throw const MemberSearchIndexException();
@@ -205,7 +198,6 @@ final class MemberSearchIndexCodec {
         throw const MemberSearchIndexException();
       }
       final manifest = _decrypt(
-        sodium,
         vaultKey,
         value['manifest'] as String,
         _manifestAad(state),
@@ -232,7 +224,6 @@ final class MemberSearchIndexCodec {
           throw const MemberSearchIndexException();
         }
         final bytes = _decrypt(
-          sodium,
           vaultKey,
           chunks[i],
           _chunkAad(scope, i),
@@ -323,32 +314,27 @@ final class MemberSearchIndexCodec {
   }
 
   String _encrypt(
-    SodiumSumo sodium,
     Uint8List vk,
     Uint8List plaintext,
     String aad,
     String purpose,
   ) {
     final derived = _derive(vk, purpose);
-    SecureKey? key;
     try {
-      key = SecureKey.fromList(sodium, derived);
-      final nonce = sodium.randombytes.buf(24);
-      final cipher = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: plaintext,
+      final nonce = core.randomBytes(length: 24);
+      final cipher = core.xchachaSeal(
+        plaintext: plaintext,
+        aad: Uint8List.fromList(utf8.encode(aad)),
         nonce: nonce,
-        key: key,
-        additionalData: Uint8List.fromList(utf8.encode(aad)),
+        key: derived,
       );
       return base64Encode([...nonce, ...cipher]);
     } finally {
-      key?.dispose();
       derived.fillRange(0, derived.length, 0);
     }
   }
 
   Uint8List _decrypt(
-    SodiumSumo sodium,
     Uint8List vk,
     String encoded,
     String aad,
@@ -363,17 +349,14 @@ final class MemberSearchIndexCodec {
       throw const MemberSearchIndexException();
     }
     final derived = _derive(vk, purpose);
-    SecureKey? key;
     try {
-      key = SecureKey.fromList(sodium, derived);
-      return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: Uint8List.sublistView(bytes, 24),
+      return core.xchachaOpen(
+        ciphertext: Uint8List.sublistView(bytes, 24),
+        aad: Uint8List.fromList(utf8.encode(aad)),
         nonce: Uint8List.sublistView(bytes, 0, 24),
-        key: key,
-        additionalData: Uint8List.fromList(utf8.encode(aad)),
+        key: derived,
       );
     } finally {
-      key?.dispose();
       derived.fillRange(0, derived.length, 0);
     }
   }

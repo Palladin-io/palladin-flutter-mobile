@@ -2,11 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:sodium/sodium_sumo.dart';
-
-/// libsodium 1.0.22 built for the test host by sodium's native-asset hook.
-Future<SodiumSumo> loadTestSodium() async => SodiumSumoInit.init();
-
 Map<String, dynamic> readJsonFixture(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_rotation_models.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
@@ -17,7 +16,7 @@ const syntheticFixture =
 Future<Map<String, dynamic>> xwingSyntheticFixture() async {
   final fixture = jsonDecode(syntheticFixture) as Map<String, dynamic>;
   final legacyPrivateKey = base64Decode(fixture['privateKey'] as String);
-  final xwing = XWing(await SodiumProvider.instance());
+  const xwing = XWing();
   final seed = xwing.generateSeed();
   final publicKey = xwing.publicKeyFromSeed(seed);
   Uint8List? vaultKey;

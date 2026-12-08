@@ -4,9 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/signature/ml_dsa65.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../support/native_sodium.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import '../../support/vector_helpers.dart';
 
 const _hybrid = SignatureSuiteIds.ed25519MlDsa65;
 const _vaultContext = 'PLDNSIGFX1:VAULT-SIGNING:';
@@ -18,14 +17,12 @@ void main() {
   final vectors = readJsonFixture(
     'test/fixtures/signature-suite-v1/vectors.json',
   );
-  late SodiumSumo sodium;
   late SignatureSuiteService service;
   late Ed25519MlDsa65V1 hybrid;
 
   setUpAll(() async {
-    sodium = await loadTestSodium();
-    service = SignatureSuiteService(sodium);
-    hybrid = Ed25519MlDsa65V1(sodium);
+    service = SignatureSuiteService();
+    hybrid = const Ed25519MlDsa65V1();
   });
 
   Matcher failsWith(SignatureSuiteErrorCode code) => throwsA(
@@ -281,8 +278,8 @@ void main() {
   });
 
   test('ML-DSA-65 binds its context and rejects malformed inputs', () {
-    final mlDsa = MlDsa65(sodium);
-    final seed = sodium.randombytes.buf(MlDsa65.seedBytes);
+    final mlDsa = const MlDsa65();
+    final seed = core.randomBytes(length: MlDsa65.seedBytes);
     final publicKey = mlDsa.publicKeyFromSeed(seed);
     final message = utf8.encode('message');
     final context = utf8.encode('context');

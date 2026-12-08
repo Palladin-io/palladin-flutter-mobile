@@ -13,9 +13,8 @@ import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_
 import 'package:mobile_palladin/features/unlock/data/models/account_response.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart';
-
-import '../../support/native_sodium.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import '../../support/vector_helpers.dart';
 
 class MockQrSignInDatasource extends Mock implements QrSignInRemoteDatasource {}
 
@@ -78,23 +77,24 @@ AccountResponse qrAccount({int securityVersion = 2, int? memberKeyVersion}) =>
 
 /// Mocks wired to the vector session; tests override individual answers.
 final class QrSignInHarness {
-  QrSignInHarness(this.sodium) {
+  QrSignInHarness() {
     sessionStore.setMemberPrivateKey(qrMemberPrivateKey());
-    when(() => datasource.read(qrSignInId))
-        .thenAnswer((_) async => qrSession());
+    when(
+      () => datasource.read(qrSignInId),
+    ).thenAnswer((_) async => qrSession());
     when(() => datasource.approve(any(), any())).thenAnswer((_) async {});
     when(() => datasource.reject(any())).thenAnswer((_) async {});
     when(accounts.getAccount).thenAnswer((_) async => qrAccount());
     when(() => secrets.read(qrAccountId)).thenAnswer((_) async => storedSecret);
-    when(() => verifier.verify(any()))
-        .thenAnswer((_) async => DeviceOwnerVerification.verified);
+    when(
+      () => verifier.verify(any()),
+    ).thenAnswer((_) async => DeviceOwnerVerification.verified);
   }
 
   static void registerFallbacks() => registerFallbackValue(
     const QrSignInEnvelope(kemCiphertext: '', ciphertext: ''),
   );
 
-  final SodiumSumo sodium;
   final datasource = MockQrSignInDatasource();
   final accounts = MockAccountDatasource();
   final secrets = MockSecretStore();
@@ -106,7 +106,7 @@ final class QrSignInHarness {
     accountId: qrAccountId,
     datasource: datasource,
     accountDatasource: accounts,
-    crypto: QrSignInCrypto(sodiumLoader: () async => sodium),
+    crypto: QrSignInCrypto(),
     secretStore: secrets,
     sessionStore: sessionStore,
     verifier: verifier,
@@ -123,34 +123,25 @@ final class QrSignInHarness {
     );
     final kemCiphertext = b64urlBytes(envelope.kemCiphertext);
     final transcript = offer.transcriptHash(kemCiphertext);
-    final key = SecureKey.fromList(
-      sodium,
-      hkdfSha256(
-        ikm: XWing(sodium).decapsulate(
-          kemCiphertext,
-          hexBytes(_vector['recipientSeedHex'] as String),
-        ),
-        salt: transcript,
-        info: Uint8List.fromList(
-          ascii.encode('palladin:qr-sign-in:v1:sign-in-material'),
-        ),
-      ),
-    );
     try {
       return toHex(
-        sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-          cipherText: b64urlBytes(envelope.ciphertext),
+        core.xchachaOpen(
+          ciphertext: b64urlBytes(envelope.ciphertext),
+          aad: Uint8List.fromList([...ascii.encode('PLDNQS1A'), ...transcript]),
           nonce: Uint8List(24),
-          key: key,
-          additionalData: Uint8List.fromList([
-            ...ascii.encode('PLDNQS1A'),
-            ...transcript,
-          ]),
+          key: hkdfSha256(
+            ikm: const XWing().decapsulate(
+              kemCiphertext,
+              hexBytes(_vector['recipientSeedHex'] as String),
+            ),
+            salt: transcript,
+            info: Uint8List.fromList(
+              ascii.encode('palladin:qr-sign-in:v1:sign-in-material'),
+            ),
+          ),
         ),
       );
-    } finally {
-      key.dispose();
-    }
+    } finally {}
   }
 }
 

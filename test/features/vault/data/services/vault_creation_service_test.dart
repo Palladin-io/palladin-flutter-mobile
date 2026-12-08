@@ -9,13 +9,11 @@ import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 void main() {
   test(
     'creates only encrypted material and retries the identical atomic payload',
     () async {
-      final sodium = await sodium_ffi.SodiumSumoInit.init();
       const organizationId = '11111111-1111-4111-8111-111111111111';
       const userId = '22222222-2222-4222-8222-222222222222';
       const vaultId = '33333333-3333-4333-8333-333333333333';
@@ -91,8 +89,7 @@ void main() {
         remote: VaultRemoteDatasource(dio),
         accountRemote: AccountRemoteDatasource(dio),
         tokenStorage: SecureTokenStorage(const FlutterSecureStorage()),
-        crypto: VaultCryptoService(sodiumLoader: () async => sodium),
-        sodiumLoader: () async => sodium,
+        crypto: VaultCryptoService(),
       );
       final memberPrivateKey = Uint8List.fromList(
         List<int>.generate(32, (index) => index + 1),
