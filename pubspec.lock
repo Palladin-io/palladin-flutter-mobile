@@ -1066,7 +1066,7 @@ packages:
     description:
       path: "dart/palladin_crypto"
       ref: "wip/cvt-690-dart-binding"
-      resolved-ref: cb61021d88243b65521b4f7c9e5e4a9b201628b8
+      resolved-ref: e2f4b86ef6fa4a065a250b8b9daf3936edbb2bc0
       url: "https://github.com/Palladin-io/palladin-crypto.git"
     source: git
     version: "0.18.0-rc.5"

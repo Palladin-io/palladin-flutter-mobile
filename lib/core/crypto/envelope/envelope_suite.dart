@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'envelope_contract.dart';
@@ -81,24 +80,20 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
   }) async {
     _validateDescriptor(descriptor);
     _validateRootKey(rootKey);
-    if (plaintext.length + minimumPayloadBytes > EncodedSuitePayload.maxBytes) {
-      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
-    }
-    final actualNonce = nonce == null
-        ? core.randomBytes(length: nonceBytes)
-        : Uint8List.fromList(nonce);
-    if (actualNonce.length != nonceBytes) {
+    if (plaintext.length + minimumPayloadBytes > EncodedSuitePayload.maxBytes ||
+        (nonce != null && nonce.length != nonceBytes)) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
     final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
     try {
-      final ciphertext = core.xchachaSeal(
-        plaintext: plaintext,
-        aad: descriptor.encodeAad(),
-        nonce: actualNonce,
-        key: derived,
+      return EncodedSuitePayload.fromBytes(
+        core.vaultXchachaSeal(
+          plaintext: plaintext,
+          key: derived,
+          aad: descriptor.encodeAad(),
+          nonce: nonce,
+        ),
       );
-      return EncodedSuitePayload.fromBytes([...actualNonce, ...ciphertext]);
     } finally {
       derived.fillRange(0, derived.length, 0);
     }
@@ -114,11 +109,10 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
     _validateRootKey(rootKey);
     final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
     try {
-      return core.xchachaOpen(
-        ciphertext: Uint8List.sublistView(payload.bytes, nonceBytes),
-        aad: descriptor.encodeAad(),
-        nonce: Uint8List.sublistView(payload.bytes, 0, nonceBytes),
+      return core.vaultXchachaOpen(
+        payload: payload.bytes,
         key: derived,
+        aad: descriptor.encodeAad(),
       );
     } on core.PalladinCryptoException {
       throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
@@ -147,21 +141,12 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
   }) {
     _validateDescriptor(descriptor);
     _validateRootKey(rootKey);
-    return _hkdfSha256(rootKey, descriptor.encodeKdfInfo());
-  }
-
-  Uint8List _hkdfSha256(Uint8List ikm, Uint8List info) {
-    final zeroSalt = Uint8List(32);
-    final prk = Uint8List.fromList(Hmac(sha256, zeroSalt).convert(ikm).bytes);
-    Uint8List? block;
-    try {
-      block = Uint8List.fromList(Hmac(sha256, prk).convert([...info, 1]).bytes);
-      return Uint8List.fromList(block.sublist(0, keyBytes));
-    } finally {
-      zeroSalt.fillRange(0, zeroSalt.length, 0);
-      prk.fillRange(0, prk.length, 0);
-      block?.fillRange(0, block.length, 0);
-    }
+    return core.hkdfSha256(
+      ikm: rootKey,
+      salt: Uint8List(32),
+      info: descriptor.encodeKdfInfo(),
+      length: keyBytes,
+    );
   }
 }
 
