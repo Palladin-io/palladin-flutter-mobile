@@ -175,8 +175,6 @@ void main() {
         ),
         malformed,
       );
-      // CVT-690: the Rust core (like the TypeScript reference) reports
-      // unsupported-suite / unsupported-purpose here; awaiting a decision.
-    }, skip: 'CVT-690: explicit-null discriminator code pending decision');
+    });
   }
 }

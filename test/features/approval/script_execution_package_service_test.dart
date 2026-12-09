@@ -57,9 +57,6 @@ void main() {
         throwsA(anything),
       );
     },
-    // CVT-690 DECISIONS 15/20: the Rust core does not yet reject a low-order
-    // X25519 component in X-Wing; re-enable once it does, data unchanged.
-    skip: 'CVT-690: awaiting X-Wing low-order rejection in the Rust core',
   );
 
   test('malformed raw references fail before cryptography', () async {
