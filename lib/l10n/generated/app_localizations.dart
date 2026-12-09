@@ -4868,6 +4868,12 @@ abstract class AppLocalizations {
   /// **'Select at least one field.'**
   String get approvalErrorNoFields;
 
+  /// No description provided for @approvalErrorLegacyEntryFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'This item uses the old vault format. Move the vault to share it with an agent.'**
+  String get approvalErrorLegacyEntryFormat;
+
   /// Error — vault locked, no in-memory key to produce the envelope
   ///
   /// In en, this message translates to:
@@ -7099,6 +7105,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unreadable item'**
   String get entryUnreadable;
+
+  /// No description provided for @entryErrorLegacyFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'This item uses the old vault format. Move the vault to change it.'**
+  String get entryErrorLegacyFormat;
 
   /// No description provided for @entryCorruptProjection.
   ///

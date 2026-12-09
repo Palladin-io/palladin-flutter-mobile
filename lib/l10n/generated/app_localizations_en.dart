@@ -2721,6 +2721,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get approvalErrorNoFields => 'Select at least one field.';
 
   @override
+  String get approvalErrorLegacyEntryFormat =>
+      'This item uses the old vault format. Move the vault to share it with an agent.';
+
+  @override
   String get approvalErrorVaultLocked =>
       'Unlock your vault first to approve this request.';
 
@@ -3974,6 +3978,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get entryUnreadable => 'Unreadable item';
+
+  @override
+  String get entryErrorLegacyFormat =>
+      'This item uses the old vault format. Move the vault to change it.';
 
   @override
   String get entryCorruptProjection =>

@@ -20,7 +20,6 @@ import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../services/script_execution_package_service.dart';
 import '../services/pending_grant_reason_binding.dart';
 import '../../../vault/data/datasources/agent_discovery_remote_datasource.dart';
-import '../../../vault/domain/entities/agent_visibility_policy.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../domain/entities/pending_grant.dart';
@@ -142,23 +141,9 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       final type = EntryTypeExtension.fromWire(
         snapshot.secret['entryType'] as int,
       );
-      final policy = AgentVisibilityPolicy.fromJson(
-        type,
-        Map<String, dynamic>.from(
-          snapshot.secret['agentVisibilityPolicy'] as Map,
-        ),
-        content: snapshot.payload,
-      );
-      final agentLabel =
-          snapshot.secret['agentLabel'] as String? ??
-          snapshot.secret['memberLabel'] as String;
-      final description = snapshot.secret['description'] as String? ?? '';
+      final canonical = _grantableSecret(snapshot);
       final grantableFieldIds = AgentVisibilityProjector.grantableFieldIds(
-        type: type,
-        agentLabel: agentLabel,
-        description: description,
-        content: snapshot.payload,
-        policy: policy,
+        canonical,
       ).toSet();
       final reviewedFieldIds = fieldIds.toSet();
       if (reviewedFieldIds.isEmpty ||
@@ -179,13 +164,8 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       }
       final wire = limit.toWire();
       final grantPayload = AgentVisibilityProjector.grantPayloadV2(
-        type: type,
-        vaultId: grant.vaultId,
-        agentLabel: agentLabel,
-        description: description,
-        content: snapshot.payload,
-        policy: policy,
-        approvedFieldIds: approvedFieldIds,
+        canonical,
+        approvedFieldIds,
       );
       final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
         grantPayload,
@@ -253,6 +233,12 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       snapshot?.clear();
     }
   }
+
+  /// Grants project only an authenticated protocol 2 MemberSecret; a
+  /// read-only protocol 1 Entry must be moved to a new Vault first.
+  Map<String, dynamic> _grantableSecret(CanonicalEntrySnapshot snapshot) =>
+      snapshot.canonicalSecret ??
+      (throw const ApprovalException(ApprovalErrorKind.legacyEntryFormat));
 
   int _methodBits(Iterable<GrantMethod> methods) => methods.fold(
     0,
@@ -402,32 +388,11 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         if (type == EntryType.script) {
           throw const ApprovalException(ApprovalErrorKind.validation);
         }
-        final policy = AgentVisibilityPolicy.fromJson(
-          type,
-          Map<String, dynamic>.from(
-            snapshot.secret['agentVisibilityPolicy'] as Map,
-          ),
-          content: snapshot.payload,
-        );
-        final approved = AgentVisibilityProjector.grantableFieldIds(
-          type: type,
-          agentLabel:
-              snapshot.secret['agentLabel'] as String? ??
-              snapshot.secret['memberLabel'] as String,
-          description: snapshot.secret['description'] as String? ?? '',
-          content: snapshot.payload,
-          policy: policy,
-        );
+        final canonical = _grantableSecret(snapshot);
+        final approved = AgentVisibilityProjector.grantableFieldIds(canonical);
         final payload = AgentVisibilityProjector.grantPayloadV2(
-          type: type,
-          vaultId: vaultId,
-          agentLabel:
-              snapshot.secret['agentLabel'] as String? ??
-              snapshot.secret['memberLabel'] as String,
-          description: snapshot.secret['description'] as String? ?? '',
-          content: snapshot.payload,
-          policy: policy,
-          approvedFieldIds: selectedFieldIds == null
+          canonical,
+          selectedFieldIds == null
               ? approved
               : AgentVisibilityProjector.retainGrantableFields(
                   type: type,

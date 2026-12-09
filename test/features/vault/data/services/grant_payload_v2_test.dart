@@ -6,9 +6,54 @@ import 'package:mobile_palladin/features/vault/data/services/agent_visibility_pr
 import 'package:mobile_palladin/features/vault/data/services/grant_totp_source.dart';
 import 'package:mobile_palladin/features/vault/data/services/totp_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
-import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
-import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/totp_config.dart';
+
+Map<String, dynamic> _credential({
+  required Map<String, Object?> totp,
+  required String customId,
+  required Map<String, Object?> customValue,
+  required String access,
+}) => {
+  'schema': 'palladin.member-secret.v1',
+  'entryType': 'credential',
+  'memberLabel': 'Synthetic',
+  'agentLabel': 'Synthetic',
+  'description': null,
+  'icon': null,
+  'color': null,
+  'discoverable': true,
+  'content': {
+    'username': 'synthetic-user',
+    'password': 'synthetic-secret',
+    'url': null,
+    'urlDomain': null,
+    'totp': {...totp, 'issuer': null, 'account': null},
+    'notes': null,
+    'customFields': [
+      {
+        'id': 'custom:$customId',
+        'label': 'TOTP',
+        'type': 'totp',
+        'value': customValue,
+      },
+    ],
+  },
+  'agentFieldAccess': {
+    'memberLabel': 'never',
+    'agentLabel': 'discovery',
+    'description': 'never',
+    'icon': 'never',
+    'color': 'never',
+    'entryType': 'discovery',
+    'credential.username': 'never',
+    'credential.password': 'never',
+    'credential.url': 'never',
+    'credential.urlDomain': 'never',
+    'credential.totp': access,
+    'notes': 'never',
+    'custom:$customId': access,
+  },
+};
 
 void main() {
   test(
@@ -43,30 +88,21 @@ void main() {
   );
   test('V2 cannot widen a private native or custom TOTP', () {
     const customId = '11111111-2222-4333-8444-555555555555';
-    final content = <String, dynamic>{
-      'totp': {'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'},
-      'fields': [
-        {
-          'id': customId,
-          'type': 'totp',
-          'value': {'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'},
-        },
-      ],
+    const seed = {
+      'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      'algorithm': 'SHA1',
+      'digits': 6,
+      'period': 30,
     };
+    final secret = _credential(
+      totp: seed,
+      customId: customId,
+      customValue: seed,
+      access: 'never',
+    );
     for (final id in ['totp', customId]) {
       expect(
-        () => AgentVisibilityProjector.grantPayloadV2(
-          type: EntryType.credential,
-          vaultId: '11112222-3333-4444-8555-666677778888',
-          agentLabel: '',
-          description: '',
-          content: content,
-          policy: AgentVisibilityPolicy(
-            discoverable: false,
-            fields: {id: AgentFieldAccess.never},
-          ),
-          approvedFieldIds: [id],
-        ),
+        () => AgentVisibilityProjector.grantPayloadV2(secret, [id]),
         throwsFormatException,
       );
     }
@@ -88,27 +124,14 @@ void main() {
           expectedFields.first['value'] as Map,
         )..remove('source');
         final customId = (expectedFields.last['id'] as String).substring(7);
-        final content = <String, dynamic>{
-          'totp': source,
-          'fields': [
-            {'id': customId, 'type': 'totp', 'value': source},
-          ],
-        };
-        final policy = AgentVisibilityPolicy(
-          discoverable: true,
-          fields: {
-            'totp': AgentFieldAccess.onGrantDerived,
-            customId: AgentFieldAccess.onGrantDerived,
-          },
-        );
         final payload = AgentVisibilityProjector.grantPayloadV2(
-          type: EntryType.credential,
-          vaultId: '11112222-3333-4444-8555-666677778888',
-          agentLabel: 'Synthetic',
-          description: '',
-          content: content,
-          policy: policy,
-          approvedFieldIds: [customId, 'totp'],
+          _credential(
+            totp: source,
+            customId: customId,
+            customValue: source,
+            access: 'onGrantDerived',
+          ),
+          [customId, 'totp'],
         );
         expect(canonicalizeVaultJson(payload), vector['plaintextCanonical']);
         expect(

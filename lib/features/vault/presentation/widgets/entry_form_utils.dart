@@ -217,6 +217,7 @@ class EntryFormUtils {
         EntryErrorKind.validation => l10n.entryErrorValidation,
         EntryErrorKind.cryptoFailure => l10n.entryErrorCrypto,
         EntryErrorKind.networkError => l10n.errorCannotConnectToServer,
+        EntryErrorKind.legacyFormat => l10n.entryErrorLegacyFormat,
         EntryErrorKind.unknown => l10n.entryErrorUnknown,
       };
 }

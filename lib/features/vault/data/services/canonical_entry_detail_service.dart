@@ -46,6 +46,9 @@ enum CanonicalEntryDetailError {
   forbidden,
   notFound,
   network,
+
+  /// A read-only Entry in the pre-canonical envelope format.
+  legacyFormat,
 }
 
 /// Sequential canonical decrypt session used only by local export.
@@ -158,17 +161,17 @@ class CanonicalEntryExportSession {
           entry['id'] as String,
           expectedRevision: revision,
         );
-        final adapted = _owner.adaptCanonicalSecret(
-          await _owner._entryV2.openMemberSecret(
-            entryKey: wrapper,
-            memberSecret: secret,
-            vaultKey: vaultKey,
-          ),
+        final canonical = await _owner._entryV2.openMemberSecret(
+          entryKey: wrapper,
+          memberSecret: secret,
+          vaultKey: vaultKey,
         );
+        final adapted = _owner.adaptCanonicalSecret(canonical);
         return CanonicalEntrySnapshot(
           entry: entry,
           secret: adapted,
           payload: Map<String, dynamic>.from(adapted['content'] as Map),
+          canonicalSecret: canonical,
         );
       }
       final wrapperGeneration = _owner._int(wrapper, 'memberKeyGeneration');
@@ -247,15 +250,21 @@ final class CanonicalEntrySnapshot {
     required this.entry,
     required this.payload,
     required this.secret,
+    this.canonicalSecret,
   });
   final Map<String, dynamic> entry;
   final Map<String, dynamic> payload;
   final Map<String, dynamic> secret;
 
+  /// The authenticated Vault protocol 2 MemberSecret; `null` for a read-only
+  /// protocol 1 Entry, which cannot be granted to an Agent.
+  final Map<String, dynamic>? canonicalSecret;
+
   void clear() {
     entry.clear();
     payload.clear();
     secret.clear();
+    canonicalSecret?.clear();
   }
 }
 
@@ -621,6 +630,7 @@ class CanonicalEntryDetailService
           entry: entry,
           secret: adapted,
           payload: Map<String, dynamic>.from(payload),
+          canonicalSecret: value,
         );
       }
       final wrapperGeneration = _int(wrapper, 'memberKeyGeneration');
@@ -1010,7 +1020,6 @@ class CanonicalEntryDetailService
       final organizationId = authority.organizationId;
       final generation = authority.memberKeyGeneration;
       final epoch = _map(vault, 'currentKeyEpoch');
-      final vdkVersion = _int(epoch, 'vdkVersion');
       final wrapper = _map(snapshot.entry, 'entryKey');
       final wrapperGeneration = wrapper['descriptor'] is Map
           ? _int(_map(wrapper, 'descriptor'), 'memberKeyGeneration')
@@ -1069,297 +1078,11 @@ class CanonicalEntryDetailService
           memberPrivateKey: memberPrivateKey,
         );
       }
-      vaultKey = await _keys.openMemberVaultKey(
-        _map(vault, 'memberVaultKey'),
-        memberPrivateKey,
-        expectedOrganizationId: organizationId,
-        expectedVaultId: expected.vaultId,
-        expectedVaultKeyVersion: authority.vaultKeyVersion,
-        expectedMemberKeyGeneration: generation,
-      );
-      discoveryKey = await _keys.openDiscoveryKey(
-        _map(vault, 'discoveryKey'),
-        vaultKey,
-      );
-      entryDek = await _envelopes.decrypt(
-        profile: VaultAadProfile.entryKeyWrapper,
-        envelope: wrapper,
-        key: vaultKey,
-        expected: VaultEnvelopeExpectations(
-          aadContext: wrapper,
-          minimumMemberKeyGeneration: wrapperGeneration,
-        ),
-      );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
-
-      final nextRevision = _increment(snapshot.entry, 'currentRevision');
-      final nextIndexRevision = _increment(
-        snapshot.entry,
-        'memberIndexRevision',
-      );
-      var keyVersion = _int(snapshot.entry, 'currentKeyVersion');
-      Map<String, dynamic>? newEntryKey;
-      if (wrapperGeneration != generation) {
-        if (keyVersion >= 0xffffffff) {
-          throw const FormatException('Entry key version overflow');
-        }
-        keyVersion += 1;
-        final wrappingKeyVersion = _int(epoch, 'vaultKeyVersion');
-        final wrapperContext = <String, Object?>{
-          'organizationId': organizationId,
-          'vaultId': expected.vaultId,
-          'entryId': expected.id,
-          'wrapperRevision': '1',
-          'keyVersion': keyVersion,
-          'memberKeyGeneration': generation,
-          'wrappingKeyVersion': wrappingKeyVersion,
-          'header': {
-            'protocolVersion': 2,
-            'algorithmSuite': 1,
-            'resourceKind': 2,
-            'projectionKind': 8,
-            'resourceRevision': '1',
-            'keyVersion': keyVersion,
-            'memberKeyGeneration': generation,
-            'nonce': '',
-          },
-        };
-        final encryptedWrapper = await _envelopes.encrypt(
-          profile: VaultAadProfile.entryKeyWrapper,
-          context: wrapperContext,
-          plaintext: entryDek,
-          key: vaultKey,
-        );
-        newEntryKey = {
-          ...wrapperContext,
-          'header': {
-            ...wrapperContext['header']! as Map,
-            'nonce': encryptedWrapper['nonce'],
-          },
-          'wrappedEntryDekByVk': encryptedWrapper['ciphertext'],
-        };
-      }
-      final wireType = type.toWire();
-      final canonicalContent = <String, dynamic>{...content, 'type': wireType};
-      final previousPolicy = snapshot.secret['agentVisibilityPolicy'];
-      if (previousPolicy is! Map || previousPolicy['fields'] is! Map) {
-        throw const FormatException('Missing Agent visibility policy');
-      }
-      final parsedPreviousPolicy = AgentVisibilityPolicy.fromJson(
-        type,
-        Map<String, dynamic>.from(previousPolicy),
-        content: snapshot.payload,
-      );
-      final policy = _policyForUpdatedContent(
-        type,
-        content,
-        agentVisibilityPolicy ?? parsedPreviousPolicy,
-        previousContent: snapshot.payload,
-      );
-      final policyJson = policy.toJson();
-      final nextColor = color ?? snapshot.secret['color'] as String?;
-      final memberSecret = <String, dynamic>{
-        'schemaVersion': 1,
-        'memberLabel': label,
-        'agentLabel':
-            agentLabel ??
-            (snapshot.secret['agentLabel'] is String
-                ? snapshot.secret['agentLabel']
-                : label),
-        if (description.isNotEmpty) 'description': description,
-        if (icon.isNotEmpty) 'iconReference': icon,
-        'color': ?nextColor,
-        'entryType': wireType,
-        'content': canonicalContent,
-        'agentVisibilityPolicy': policyJson,
-      };
-      final memberIndex = <String, dynamic>{
-        'memberLabel': label,
-        'entryType': wireType,
-        'searchFields': [
-          label,
-          if (description.isNotEmpty) description,
-          if (type == EntryType.credential && content['username'] is String)
-            content['username'],
-          if (type == EntryType.credential && content['url'] is String)
-            content['url'],
-        ],
-        if (type == EntryType.credential && content['url'] is String)
-          'autofillDomains': [content['url']],
-        if (icon.isNotEmpty) 'iconReference': icon,
-        'color': ?nextColor,
-      };
-      final discovery = AgentVisibilityProjector.discovery(
-        type: type,
-        agentLabel: memberSecret['agentLabel'] as String,
-        description: description,
-        content: canonicalContent,
-        policy: policy,
-      );
-      final previousDiscovery = AgentVisibilityProjector.discovery(
-        type: type,
-        agentLabel: snapshot.secret['agentLabel'] as String? ?? label,
-        description: snapshot.secret['description'] as String? ?? '',
-        content: snapshot.payload,
-        policy: parsedPreviousPolicy,
-      );
-      final discoveryChanged =
-          canonicalizeVaultJson(discovery) !=
-          canonicalizeVaultJson(previousDiscovery);
-      final common = <String, Object?>{
-        'organizationId': organizationId,
-        'vaultId': expected.vaultId,
-        'entryId': expected.id,
-      };
-      Map<String, dynamic> header(
-        int projection,
-        int projectionKeyVersion,
-        String resourceRevision,
-      ) => {
-        'protocolVersion': 2,
-        'algorithmSuite': 1,
-        'resourceKind': 2,
-        'projectionKind': projection,
-        'resourceRevision': resourceRevision,
-        'keyVersion': projectionKeyVersion,
-        'memberKeyGeneration': generation,
-        'nonce': '',
-      };
-      Future<Map<String, dynamic>> projection({
-        required VaultAadProfile profile,
-        required VaultKdfPurpose purpose,
-        required Map<String, dynamic> value,
-        required Uint8List baseKey,
-        required int projectionKind,
-        required int projectionKeyVersion,
-        required String revisionName,
-        required String revision,
-      }) async {
-        final key = deriveVaultProjectionKey(
-          baseKey,
-          VaultKdfContext(
-            purpose: purpose,
-            resourceKind: 2,
-            organizationId: organizationId,
-            vaultId: expected.vaultId,
-            entryId: expected.id,
-            keyVersion: projectionKeyVersion,
-            memberKeyGeneration: generation,
-          ),
-        );
-        derived.add(key);
-        final bytes = VaultProtocolBytes.utf8Encode(
-          canonicalizeVaultJson(value),
-        );
-        plaintexts.add(bytes);
-        final context = <String, Object?>{
-          ...common,
-          revisionName: revision,
-          if (profile == VaultAadProfile.memberSecret) 'operation': 2,
-          if (profile == VaultAadProfile.agentDiscovery)
-            'vdkVersion': vdkVersion,
-          'header': header(projectionKind, projectionKeyVersion, revision),
-        };
-        final encrypted = await _envelopes.encrypt(
-          profile: profile,
-          context: context,
-          plaintext: bytes,
-          key: key,
-        );
-        return {
-          ...context,
-          'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
-          'ciphertext': encrypted['ciphertext'],
-        };
-      }
-
-      final secretEnvelope = await projection(
-        profile: VaultAadProfile.memberSecret,
-        purpose: VaultKdfPurpose.memberSecret,
-        value: memberSecret,
-        baseKey: entryDek,
-        projectionKind: 3,
-        projectionKeyVersion: keyVersion,
-        revisionName: 'revision',
-        revision: nextRevision,
-      );
-      final indexEnvelope = await projection(
-        profile: VaultAadProfile.memberIndex,
-        purpose: VaultKdfPurpose.memberIndex,
-        value: memberIndex,
-        baseKey: entryDek,
-        projectionKind: 2,
-        projectionKeyVersion: keyVersion,
-        revisionName: 'memberIndexRevision',
-        revision: nextIndexRevision,
-      );
-      final discoveryEnvelope = discoveryChanged
-          ? await projection(
-              profile: VaultAadProfile.agentDiscovery,
-              purpose: VaultKdfPurpose.agentDiscovery,
-              value: discovery,
-              baseKey: discoveryKey,
-              projectionKind: 4,
-              projectionKeyVersion: vdkVersion,
-              revisionName: 'agentDiscoveryRevision',
-              revision: _increment(
-                snapshot.entry,
-                'agentDiscoveryRevisionHighWatermark',
-              ),
-            )
-          : null;
-      final grantEnvelopes = await _refreshActiveGrants(
-        organizationId: organizationId,
-        vaultId: expected.vaultId,
-        entryId: expected.id,
-        entryRevision: int.parse(nextRevision),
-        memberKeyGeneration: generation,
-        projection: () => (
-          type: type,
-          agentLabel: memberSecret['agentLabel'] as String,
-          description: description,
-          content: canonicalContent,
-          policy: policy,
-        ),
-      );
-      final response = await _commitAutoFillAwareMutation(
-        () => _entries.updateCanonicalEntry(expected.vaultId, expected.id, {
-          'baseRevision': snapshot.entry['currentRevision'],
-          'newEntryKey': ?newEntryKey,
-          'memberSecret': secretEnvelope,
-          'memberIndex': indexEnvelope,
-          'agentDiscoveryChanged': discoveryChanged,
-          'agentDiscovery': ?discoveryEnvelope,
-          'deliveryPolicy': type.deliveryPolicyWire(),
-          'grantEnvelopes': grantEnvelopes,
-        }),
-        coordinate: AutoFillEntryCoordinate(
-          vaultId: expected.vaultId,
-          entryId: expected.id,
-        ),
-      );
-      if (response.statusCode == 409) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.conflict,
-        );
-      }
-      if (response.statusCode != 200) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.corrupt,
-        );
-      }
-      final now = DateTime.now().toUtc();
-      return EntryEntity(
-        id: expected.id,
-        vaultId: expected.vaultId,
-        label: label,
-        description: description.isEmpty ? null : description,
-        icon: icon.isEmpty ? null : icon,
-        type: type,
-        createdAt: expected.createdAt,
-        updatedAt: now,
-        currentRevision: nextRevision,
-        currentKeyVersion: keyVersion,
+      // Entries in the pre-canonical envelope format are read-only: they can
+      // be read and exported, and move to the canonical format by export and
+      // import into a new Vault.
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.legacyFormat,
       );
     } on CanonicalEntryDetailException {
       rethrow;
@@ -1449,19 +1172,12 @@ class CanonicalEntryDetailService
         content: content,
         policy: policy,
       );
-      final previousDiscovery = AgentVisibilityProjector.discovery(
-        type: previousType,
-        agentLabel: snapshot.secret['agentLabel'] as String? ?? label,
-        description: snapshot.secret['description'] as String? ?? '',
-        content: snapshot.payload,
-        policy: previousPolicy,
-      );
+      final previous = snapshot.canonicalSecret;
       final nextDiscovery = VaultPlaintextCodec.agentDiscovery(canonicalSecret);
       final discoveryChanged =
-          canonicalizeVaultJson(
-            nextDiscovery as Object? ?? const <String, Object?>{},
-          ) !=
-          canonicalizeVaultJson(previousDiscovery);
+          previous == null ||
+          jsonEncode(nextDiscovery) !=
+              jsonEncode(VaultPlaintextCodec.agentDiscoveryOfJson(previous));
       final nextRevision = int.parse(
         _increment(snapshot.entry, 'currentRevision'),
       );
@@ -1500,7 +1216,7 @@ class CanonicalEntryDetailService
         entryId: expected.id,
         entryRevision: nextRevision,
         memberKeyGeneration: generation,
-        projection: () => _grantProjection(canonicalSecret),
+        secret: canonicalSecret,
       );
       final scriptGrantRefresh = await _refreshActiveScriptGrants(
         organizationId: organizationId,
@@ -1761,7 +1477,6 @@ class CanonicalEntryDetailService
       }
       final generation = _int(vault, 'memberKeyGeneration');
       final epoch = _map(vault, 'currentKeyEpoch');
-      final vdkVersion = _int(epoch, 'vdkVersion');
       final wrapper = _map(snapshot.entry, 'entryKey');
       final wrapperGeneration = wrapper['descriptor'] is Map
           ? _int(_map(wrapper, 'descriptor'), 'memberKeyGeneration')
@@ -1791,212 +1506,12 @@ class CanonicalEntryDetailService
         );
         return;
       }
-      entryDek = await _envelopes.decrypt(
-        profile: VaultAadProfile.entryKeyWrapper,
-        envelope: wrapper,
-        key: vaultKey,
-        expected: VaultEnvelopeExpectations(
-          aadContext: wrapper,
-          minimumMemberKeyGeneration: wrapperGeneration,
-        ),
+      // Entries in the pre-canonical envelope format are read-only: they can
+      // be read and exported, and move to the canonical format by export and
+      // import into a new Vault.
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.legacyFormat,
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
-
-      var keyVersion = _int(snapshot.entry, 'currentKeyVersion');
-      Map<String, dynamic>? newEntryKey;
-      if (wrapperGeneration != generation) {
-        if (keyVersion >= 0xffffffff) {
-          throw const FormatException('Entry key version overflow');
-        }
-        keyVersion += 1;
-        final wrapperContext = <String, Object?>{
-          'organizationId': organizationId,
-          'vaultId': vaultId,
-          'entryId': archived.entryId,
-          'wrapperRevision': '1',
-          'keyVersion': keyVersion,
-          'memberKeyGeneration': generation,
-          'wrappingKeyVersion': _int(epoch, 'vaultKeyVersion'),
-          'header': {
-            'protocolVersion': 2,
-            'algorithmSuite': 1,
-            'resourceKind': 2,
-            'projectionKind': 8,
-            'resourceRevision': '1',
-            'keyVersion': keyVersion,
-            'memberKeyGeneration': generation,
-            'nonce': '',
-          },
-        };
-        final encrypted = await _envelopes.encrypt(
-          profile: VaultAadProfile.entryKeyWrapper,
-          context: wrapperContext,
-          plaintext: entryDek,
-          key: vaultKey,
-        );
-        newEntryKey = {
-          ...wrapperContext,
-          'header': {
-            ...wrapperContext['header']! as Map,
-            'nonce': encrypted['nonce'],
-          },
-          'wrappedEntryDekByVk': encrypted['ciphertext'],
-        };
-      }
-
-      final nextRevision = _increment(snapshot.entry, 'currentRevision');
-      final nextIndexRevision = _increment(
-        snapshot.entry,
-        'memberIndexRevision',
-      );
-      final nextDiscoveryRevision = _increment(
-        snapshot.entry,
-        'agentDiscoveryRevisionHighWatermark',
-      );
-      final secret = Map<String, dynamic>.from(snapshot.secret);
-      final policyValue = secret['agentVisibilityPolicy'];
-      if (policyValue is! Map) {
-        throw const FormatException('Missing Agent visibility policy');
-      }
-      final type = EntryTypeExtension.fromWire(archived.entryType);
-      final policy = AgentVisibilityPolicy.fromJson(
-        type,
-        Map<String, dynamic>.from(policyValue),
-        content: snapshot.payload,
-      );
-      final description = secret['description'] as String? ?? '';
-      final agentLabel =
-          secret['agentLabel'] as String? ?? archived.memberLabel;
-      final discovery = AgentVisibilityProjector.discovery(
-        type: type,
-        agentLabel: agentLabel,
-        description: description,
-        content: snapshot.payload,
-        policy: policy,
-      );
-      final memberIndex = <String, dynamic>{
-        'memberLabel': archived.memberLabel,
-        'entryType': archived.entryType,
-        'searchFields': List<String>.from(archived.searchFields),
-        if (archived.autofillDomains.isNotEmpty)
-          'autofillDomains': List<String>.from(archived.autofillDomains),
-        'iconReference': ?archived.iconReference,
-      };
-      final common = <String, Object?>{
-        'organizationId': organizationId,
-        'vaultId': vaultId,
-        'entryId': archived.entryId,
-      };
-      Future<Map<String, dynamic>> projection({
-        required VaultAadProfile profile,
-        required VaultKdfPurpose purpose,
-        required Map<String, dynamic> value,
-        required Uint8List baseKey,
-        required int projectionKind,
-        required int projectionKeyVersion,
-        required String revisionName,
-        required String revision,
-      }) async {
-        final key = deriveVaultProjectionKey(
-          baseKey,
-          VaultKdfContext(
-            purpose: purpose,
-            resourceKind: 2,
-            organizationId: organizationId,
-            vaultId: vaultId,
-            entryId: archived.entryId,
-            keyVersion: projectionKeyVersion,
-            memberKeyGeneration: generation,
-          ),
-        );
-        derived.add(key);
-        final bytes = VaultProtocolBytes.utf8Encode(
-          canonicalizeVaultJson(value),
-        );
-        plaintexts.add(bytes);
-        final context = <String, Object?>{
-          ...common,
-          revisionName: revision,
-          if (profile == VaultAadProfile.memberSecret) 'operation': 4,
-          if (profile == VaultAadProfile.agentDiscovery)
-            'vdkVersion': vdkVersion,
-          'header': {
-            'protocolVersion': 2,
-            'algorithmSuite': 1,
-            'resourceKind': 2,
-            'projectionKind': projectionKind,
-            'resourceRevision': revision,
-            'keyVersion': projectionKeyVersion,
-            'memberKeyGeneration': generation,
-            'nonce': '',
-          },
-        };
-        final encrypted = await _envelopes.encrypt(
-          profile: profile,
-          context: context,
-          plaintext: bytes,
-          key: key,
-        );
-        return {
-          ...context,
-          'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
-          'ciphertext': encrypted['ciphertext'],
-        };
-      }
-
-      final request = <String, dynamic>{
-        'baseRevision': snapshot.entry['currentRevision'],
-        'newEntryKey': ?newEntryKey,
-        'memberSecret': await projection(
-          profile: VaultAadProfile.memberSecret,
-          purpose: VaultKdfPurpose.memberSecret,
-          value: secret,
-          baseKey: entryDek,
-          projectionKind: 3,
-          projectionKeyVersion: keyVersion,
-          revisionName: 'revision',
-          revision: nextRevision,
-        ),
-        'memberIndex': await projection(
-          profile: VaultAadProfile.memberIndex,
-          purpose: VaultKdfPurpose.memberIndex,
-          value: memberIndex,
-          baseKey: entryDek,
-          projectionKind: 2,
-          projectionKeyVersion: keyVersion,
-          revisionName: 'memberIndexRevision',
-          revision: nextIndexRevision,
-        ),
-        'agentDiscovery': await projection(
-          profile: VaultAadProfile.agentDiscovery,
-          purpose: VaultKdfPurpose.agentDiscovery,
-          value: discovery,
-          baseKey: discoveryKey,
-          projectionKind: 4,
-          projectionKeyVersion: vdkVersion,
-          revisionName: 'agentDiscoveryRevision',
-          revision: nextDiscoveryRevision,
-        ),
-      };
-      final response = await _commitAutoFillAwareMutation(
-        () =>
-            _entries.restoreCanonicalEntry(vaultId, archived.entryId, request),
-        attempts: 2,
-        coordinate: AutoFillEntryCoordinate(
-          vaultId: vaultId,
-          entryId: archived.entryId,
-        ),
-      );
-      if (response.statusCode == 409) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.conflict,
-        );
-      }
-      if (response.statusCode != 200) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.corrupt,
-        );
-      }
     } on CanonicalEntryDetailException {
       rethrow;
     } on DioException catch (error) {
@@ -2096,7 +1611,7 @@ class CanonicalEntryDetailService
         entryId: archived.entryId,
         entryRevision: nextRevision,
         memberKeyGeneration: generation,
-        projection: () => _grantProjection(secret),
+        secret: secret,
       );
       final request = <String, dynamic>{
         'baseRevision': snapshot.entry['currentRevision'],
@@ -2347,7 +1862,7 @@ class CanonicalEntryDetailService
     required String entryId,
     required int entryRevision,
     required int memberKeyGeneration,
-    required _GrantProjection Function() projection,
+    required MemberSecret secret,
   }) async {
     final active = <GrantModel>[];
     String? cursor;
@@ -2369,7 +1884,7 @@ class CanonicalEntryDetailService
       }
     } while (cursor != null);
     final result = <Map<String, dynamic>>[];
-    _GrantProjection? projected;
+    final canonical = secret.toJson();
     for (final model in active) {
       final grant = model.toEntity();
       if (grant.scope != GrantScope.granular) continue;
@@ -2391,14 +1906,9 @@ class CanonicalEntryDetailService
           _entryV2 ??
           (throw const FormatException('Missing canonical grant cryptography'));
       final scope = scopes.single;
-      final source = projected ??= projection();
-      final entryType = VaultEntryType.values.byName(source.type.name);
+      final entryType = secret.entryType;
       final allowed = AgentVisibilityProjector.grantableFieldIds(
-        type: source.type,
-        agentLabel: source.agentLabel,
-        description: source.description,
-        content: source.content,
-        policy: source.policy,
+        canonical,
       ).map((id) => _canonicalGrantFieldId(entryType, id)).toSet();
       final fields =
           (scope.fieldSelectionMode == 'all'
@@ -2420,13 +1930,8 @@ class CanonicalEntryDetailService
         throw const FormatException('Active grant has no remaining uses');
       }
       final payload = AgentVisibilityProjector.grantPayloadV2(
-        type: source.type,
-        vaultId: vaultId,
-        agentLabel: source.agentLabel,
-        description: source.description,
-        content: source.content,
-        policy: source.policy,
-        approvedFieldIds: fields,
+        canonical,
+        fields,
       );
       final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
         payload,
@@ -2453,7 +1958,9 @@ class CanonicalEntryDetailService
           agentKeySuite: agentKeySuite,
           recipientKeyVersion: recipientKeyVersion,
           approvedMethods: _methodBits(grant.methods),
-          deliveryPolicy: source.type.deliveryPolicyCode(),
+          deliveryPolicy: EntryType.values
+              .byName(entryType.name)
+              .deliveryPolicyCode(),
           fieldIds: envelopeFieldIds,
           grantPayload: payload,
           grantEnvelopeRevision: int.parse(
@@ -2872,29 +2379,6 @@ class CanonicalEntryDetailService
     return result;
   }
 
-  _GrantProjection _grantProjection(MemberSecret secret) {
-    final adapted = adaptCanonicalSecret(
-      Map<String, dynamic>.from(secret.toJson()),
-    );
-    final type = EntryTypeExtension.fromWire(adapted['entryType'] as int);
-    final content = Map<String, dynamic>.from(adapted['content'] as Map);
-    if (type == EntryType.script) {
-      content['script'] = content.remove('source');
-    }
-    final policy = AgentVisibilityPolicy.fromJson(
-      type,
-      Map<String, dynamic>.from(adapted['agentVisibilityPolicy'] as Map),
-      content: content,
-    );
-    return (
-      type: type,
-      agentLabel: adapted['agentLabel'] as String? ?? '',
-      description: adapted['description'] as String? ?? '',
-      content: content,
-      policy: policy,
-    );
-  }
-
   String _canonicalGrantFieldId(VaultEntryType type, String id) => switch ((
     type,
     id,
@@ -3171,11 +2655,3 @@ WrapperSuite _agentKeySuite(String? keySuiteId) => keySuiteId == null
     ? WrapperSuite.x25519SealedBoxV1
     : WrapperSuite.tryParse(keySuiteId) ??
           (throw const FormatException('Unknown Agent key suite'));
-
-typedef _GrantProjection = ({
-  EntryType type,
-  String agentLabel,
-  String description,
-  Map<String, dynamic> content,
-  AgentVisibilityPolicy policy,
-});

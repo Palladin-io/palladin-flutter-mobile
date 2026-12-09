@@ -27,6 +27,9 @@ enum EntryErrorKind {
   /// Connection / timeout / send-failure on the wire.
   networkError,
 
+  /// The Entry is in the read-only pre-canonical envelope format.
+  legacyFormat,
+
   /// Any other unexpected failure (5xx, invalid response shape, etc.).
   unknown,
 }

@@ -2745,6 +2745,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get approvalErrorNoFields => 'Wybierz co najmniej jedno pole.';
 
   @override
+  String get approvalErrorLegacyEntryFormat =>
+      'Ten wpis jest w starym formacie. Przenieś Vault, aby udostępnić go agentowi.';
+
+  @override
   String get approvalErrorVaultLocked =>
       'Najpierw odblokuj sejf, aby zatwierdzić tę prośbę.';
 
@@ -4011,6 +4015,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get entryUnreadable => 'Nieczytelny wpis';
+
+  @override
+  String get entryErrorLegacyFormat =>
+      'Ten wpis jest w starym formacie. Przenieś Vault, aby go zmienić.';
 
   @override
   String get entryCorruptProjection =>

@@ -168,6 +168,7 @@ class LocalCurrentEntryService {
             'memberSecret': item.memberSecret,
           },
           secret: adaptedSecret,
+          canonicalSecret: canonical,
           payload: adaptedPayload,
         ),
         accessContext: material.accessContext,
@@ -190,8 +191,8 @@ class LocalCurrentEntryService {
       if (!returningSnapshot) {
         adaptedPayload?.clear();
         adaptedSecret?.clear();
+        canonical?.clear();
       }
-      canonical?.clear();
       vaultKey?.fillRange(0, vaultKey.length, 0);
     }
   }

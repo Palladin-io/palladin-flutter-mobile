@@ -62,25 +62,20 @@ void main() {
 
   tearDown(() => cubit.close());
 
-  test(
-    'load exposes Discovery preview only and wipes caller key copy',
-    () async {
-      final key = Uint8List.fromList(List<int>.filled(32, 7));
-      when(
-        () => service.reveal(
-          expected: entry,
-          memberPrivateKey: any(named: 'memberPrivateKey'),
-        ),
-      ).thenAnswer((_) async => snapshot());
+  test('load wipes caller key copy', () async {
+    final key = Uint8List.fromList(List<int>.filled(32, 7));
+    when(
+      () => service.reveal(
+        expected: entry,
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((_) async => snapshot());
 
-      await cubit.load(entry: entry, memberPrivateKey: key);
+    await cubit.load(entry: entry, memberPrivateKey: key);
 
-      final state = cubit.state as EntryAgentsLoaded;
-      expect(state.discoveryPreview.toString(), contains('visible-user'));
-      expect(state.discoveryPreview.toString(), isNot(contains('secret')));
-      expect(key, everyElement(0));
-    },
-  );
+    expect(cubit.state, isA<EntryAgentsLoaded>());
+    expect(key, everyElement(0));
+  });
 
   test(
     'save submits one policy mutation and invalidates plaintext snapshot',

@@ -106,6 +106,8 @@ class _EntryArchivePageState extends State<EntryArchivePage> {
               CanonicalEntryDetailError.notFound => l10n.entryErrorNotFound,
               CanonicalEntryDetailError.network => l10n.entryErrorUnknown,
               CanonicalEntryDetailError.corrupt => l10n.entryCorruptProjection,
+              CanonicalEntryDetailError.legacyFormat =>
+                l10n.entryErrorLegacyFormat,
             };
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()

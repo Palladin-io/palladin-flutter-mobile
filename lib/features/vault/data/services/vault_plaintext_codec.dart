@@ -51,14 +51,24 @@ abstract final class VaultPlaintextCodec {
   static Map<String, Object?>? agentDiscovery(MemberSecret secret) =>
       _project(VaultPlaintextKind.agentDiscovery, secret);
 
+  /// [agentDiscovery] of an authenticated canonical MemberSecret object.
+  static Map<String, Object?>? agentDiscoveryOfJson(
+    Map<String, dynamic> secret,
+  ) => _projectJson(VaultPlaintextKind.agentDiscovery, secret);
+
   static Map<String, Object?>? _project(
     VaultPlaintextKind kind,
     MemberSecret secret,
+  ) => _projectJson(kind, secret.toJson());
+
+  static Map<String, Object?>? _projectJson(
+    VaultPlaintextKind kind,
+    Map<String, Object?> secret,
   ) {
     final projected = _guard(
       () => core.plaintextProject(
         kind: kind.name,
-        secretJson: jsonEncode(secret.toJson()),
+        secretJson: jsonEncode(secret),
         fieldIds: const [],
         nowMs: 0,
       ),

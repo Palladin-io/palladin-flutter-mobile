@@ -127,6 +127,7 @@ class EditEntryCubit extends Cubit<EditEntryState> {
           CanonicalEntryDetailError.forbidden => EntryErrorKind.forbidden,
           CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
           CanonicalEntryDetailError.network => EntryErrorKind.networkError,
+          CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
         }),
       );
     } catch (e, s) {
@@ -343,6 +344,7 @@ class EditEntryCubit extends Cubit<EditEntryState> {
         CanonicalEntryDetailError.forbidden => EntryErrorKind.forbidden,
         CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
         CanonicalEntryDetailError.network => EntryErrorKind.networkError,
+        CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
       }),
     );
   }

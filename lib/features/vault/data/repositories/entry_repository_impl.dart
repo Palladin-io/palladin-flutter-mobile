@@ -153,6 +153,7 @@ class EntryRepositoryImpl implements EntryRepository {
         CanonicalEntryDetailError.forbidden => EntryErrorKind.forbidden,
         CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
         CanonicalEntryDetailError.network => EntryErrorKind.networkError,
+        CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
       });
     } on StateError {
       throw const EntryException(EntryErrorKind.forbidden);
@@ -220,6 +221,7 @@ class EntryRepositoryImpl implements EntryRepository {
           CanonicalEntryDetailError.forbidden => EntryErrorKind.forbidden,
           CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
           CanonicalEntryDetailError.network => EntryErrorKind.networkError,
+          CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
         });
       }
     }

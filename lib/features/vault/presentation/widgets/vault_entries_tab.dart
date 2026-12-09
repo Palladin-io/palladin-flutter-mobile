@@ -261,6 +261,7 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
       EntryErrorKind.validation => l10n.entryErrorValidation,
       EntryErrorKind.cryptoFailure => l10n.entryErrorCrypto,
       EntryErrorKind.networkError => l10n.errorCannotConnectToServer,
+      EntryErrorKind.legacyFormat => l10n.entryErrorLegacyFormat,
       EntryErrorKind.unknown => l10n.entryErrorUnknown,
     };
   }
@@ -437,6 +438,7 @@ class _ErrorSliver extends StatelessWidget {
       EntryErrorKind.validation => l10n.entryErrorValidation,
       EntryErrorKind.cryptoFailure => l10n.entryErrorCrypto,
       EntryErrorKind.networkError => l10n.errorCannotConnectToServer,
+      EntryErrorKind.legacyFormat => l10n.entryErrorLegacyFormat,
       EntryErrorKind.unknown => l10n.entryErrorUnknown,
     };
     final brightness = Theme.of(context).brightness;

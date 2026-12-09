@@ -21,6 +21,7 @@ String approvalErrorMessage(AppLocalizations l10n, ApprovalErrorKind kind) {
     ApprovalErrorKind.vaultSigningKeyMigrationAgentKeyPending =>
       l10n.approvalErrorVaultSigningKeyMigrationAgentKeyPending,
     ApprovalErrorKind.noFields => l10n.approvalErrorNoFields,
+    ApprovalErrorKind.legacyEntryFormat => l10n.approvalErrorLegacyEntryFormat,
     ApprovalErrorKind.unknown => l10n.approvalErrorUnknown,
   };
 }

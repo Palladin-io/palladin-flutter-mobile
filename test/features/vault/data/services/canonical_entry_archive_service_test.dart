@@ -94,16 +94,6 @@ void main() {
     currentKeyVersion: 2,
     state: MemberEntryState.archived,
   );
-  const deleted = MemberIndexEntry(
-    entryId: entryId,
-    entryType: 1,
-    memberLabel: 'Deleted login',
-    searchFields: ['member@example.test'],
-    revision: '7',
-    currentKeyVersion: 2,
-    state: MemberEntryState.deleted,
-  );
-
   late _Entries entries;
   late _Vaults vaults;
   late _Keys keys;
@@ -205,98 +195,7 @@ void main() {
     ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 2)));
   });
 
-  test('builds scoped Restored projections at the next revisions', () async {
-    Map<String, dynamic>? request;
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenAnswer((invocation) async {
-      request = invocation.positionalArguments[2] as Map<String, dynamic>;
-      return Response<Map<String, dynamic>>(
-        requestOptions: RequestOptions(path: '/restore'),
-        statusCode: 200,
-      );
-    });
-
-    await service.restoreArchived(
-      vaultId: vaultId,
-      archived: archived,
-      memberPrivateKey: Uint8List(32),
-    );
-
-    expect(request?['baseRevision'], '7');
-    final secret = request?['memberSecret'] as Map;
-    final index = request?['memberIndex'] as Map;
-    final discovery = request?['agentDiscovery'] as Map;
-    expect((secret['revision'], secret['operation']), ('8', 4));
-    expect(index['memberIndexRevision'], '4');
-    expect(discovery['agentDiscoveryRevision'], '6');
-    for (final envelope in [secret, index, discovery]) {
-      expect(
-        (envelope['organizationId'], envelope['vaultId'], envelope['entryId']),
-        (organizationId, vaultId, entryId),
-      );
-    }
-    expect(
-      cryptography.encrypted.map((item) => item.profile),
-      containsAllInOrder([
-        VaultAadProfile.memberSecret,
-        VaultAadProfile.memberIndex,
-        VaultAadProfile.agentDiscovery,
-      ]),
-    );
-    expect(cryptography.issuedPlaintexts, everyElement(everyElement(0)));
-    expect(autoFillActions, [
-      AutoFillMutationAction.invalidate,
-      AutoFillMutationAction.rebuild,
-    ]);
-  });
-
-  test('ambiguous transport retry reuses the exact prepared payload', () async {
-    final requests = <Map<String, dynamic>>[];
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenAnswer((invocation) async {
-      requests.add(invocation.positionalArguments[2] as Map<String, dynamic>);
-      if (requests.length == 1) {
-        throw DioException(
-          requestOptions: RequestOptions(path: '/restore'),
-          type: DioExceptionType.connectionError,
-        );
-      }
-      return Response<Map<String, dynamic>>(
-        requestOptions: RequestOptions(path: '/restore'),
-        statusCode: 200,
-      );
-    });
-
-    await service.restoreArchived(
-      vaultId: vaultId,
-      archived: archived,
-      memberPrivateKey: Uint8List(32),
-    );
-
-    expect(requests, hasLength(2));
-    expect(identical(requests.first, requests.last), isTrue);
-    expect(
-      canonicalizeVaultJson(requests.first),
-      canonicalizeVaultJson(requests.last),
-    );
-    expect(autoFillActions, [
-      AutoFillMutationAction.invalidate,
-      AutoFillMutationAction.rebuild,
-    ]);
-  });
-
-  test('409 is an explicit conflict and is not retried', () async {
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenAnswer(
-      (_) async => Response<Map<String, dynamic>>(
-        requestOptions: RequestOptions(path: '/restore'),
-        statusCode: 409,
-      ),
-    );
-
+  test('a pre-canonical Entry is read-only and is never restored', () async {
     await expectLater(
       service.restoreArchived(
         vaultId: vaultId,
@@ -307,89 +206,12 @@ void main() {
         isA<CanonicalEntryDetailException>().having(
           (error) => error.kind,
           'kind',
-          CanonicalEntryDetailError.conflict,
+          CanonicalEntryDetailError.legacyFormat,
         ),
       ),
     );
-    verify(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).called(1);
-    expect(autoFillActions, [
-      AutoFillMutationAction.invalidate,
-      AutoFillMutationAction.rebuild,
-    ]);
+    verifyNever(() => entries.restoreCanonicalEntry(vaultId, entryId, any()));
   });
-
-  test('ambiguous restore failure leaves AutoFill invalidated', () async {
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenThrow(
-      DioException(
-        requestOptions: RequestOptions(path: '/restore'),
-        type: DioExceptionType.connectionError,
-      ),
-    );
-
-    await expectLater(
-      service.restoreArchived(
-        vaultId: vaultId,
-        archived: archived,
-        memberPrivateKey: Uint8List(32),
-      ),
-      throwsA(
-        isA<CanonicalEntryDetailException>().having(
-          (error) => error.kind,
-          'kind',
-          CanonicalEntryDetailError.network,
-        ),
-      ),
-    );
-
-    verify(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).called(2);
-    expect(autoFillActions, [AutoFillMutationAction.invalidate]);
-  });
-
-  test(
-    'Deleted restore uses the same Restored pipeline and validates state',
-    () async {
-      when(
-        () => entries.getCanonicalEntry(vaultId, entryId),
-      ).thenAnswer((_) async => {...canonicalEntry(), 'state': 3});
-      when(
-        () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-      ).thenAnswer(
-        (_) async => Response<Map<String, dynamic>>(
-          requestOptions: RequestOptions(path: '/restore'),
-          statusCode: 200,
-        ),
-      );
-      await service.restoreRecoverable(
-        vaultId: vaultId,
-        entry: deleted,
-        memberPrivateKey: Uint8List(32),
-      );
-
-      when(
-        () => entries.getCanonicalEntry(vaultId, entryId),
-      ).thenAnswer((_) async => canonicalEntry());
-      await expectLater(
-        service.restoreRecoverable(
-          vaultId: vaultId,
-          entry: deleted,
-          memberPrivateKey: Uint8List(32),
-        ),
-        throwsA(
-          isA<CanonicalEntryDetailException>().having(
-            (error) => error.kind,
-            'kind',
-            CanonicalEntryDetailError.corrupt,
-          ),
-        ),
-      );
-    },
-  );
 
   test(
     'purge sends no secret, treats 404 as idempotent, and maps 409',

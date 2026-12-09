@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../data/services/agent_visibility_projector.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../domain/entities/agent_visibility_policy.dart';
 import '../../domain/entities/entry_entity.dart';
@@ -23,27 +22,23 @@ final class EntryAgentsLoaded extends EntryAgentsState {
   const EntryAgentsLoaded({
     required this.policy,
     required this.agentLabel,
-    required this.discoveryPreview,
     required this.allowedAccess,
     this.saving = false,
   });
 
   final AgentVisibilityPolicy policy;
   final String agentLabel;
-  final Map<String, dynamic> discoveryPreview;
   final Map<String, Set<AgentFieldAccess>> allowedAccess;
   final bool saving;
 
   EntryAgentsLoaded copyWith({
     AgentVisibilityPolicy? policy,
     String? agentLabel,
-    Map<String, dynamic>? discoveryPreview,
     Map<String, Set<AgentFieldAccess>>? allowedAccess,
     bool? saving,
   }) => EntryAgentsLoaded(
     policy: policy ?? this.policy,
     agentLabel: agentLabel ?? this.agentLabel,
-    discoveryPreview: discoveryPreview ?? this.discoveryPreview,
     allowedAccess: allowedAccess ?? this.allowedAccess,
     saving: saving ?? this.saving,
   );
@@ -199,17 +194,9 @@ class EntryAgentsCubit extends Cubit<EntryAgentsState> {
     String? agentLabel,
   }) {
     final label = agentLabel ?? snapshot.secret['agentLabel'] as String? ?? '';
-    final description = snapshot.secret['description'] as String? ?? '';
     return EntryAgentsLoaded(
       policy: policy,
       agentLabel: label,
-      discoveryPreview: AgentVisibilityProjector.discovery(
-        type: _entry!.type,
-        agentLabel: label,
-        description: description,
-        content: snapshot.payload,
-        policy: policy,
-      ),
       allowedAccess: {
         for (final id in policy.fields.keys)
           id: AgentVisibilityPolicy.allowedFor(

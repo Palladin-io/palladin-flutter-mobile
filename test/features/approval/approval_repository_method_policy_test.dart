@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
+import 'package:mobile_palladin/features/vault/data/services/agent_visibility_projector.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
@@ -77,6 +78,65 @@ void main() {
     registerFallbackValue(_Entry());
     registerFallbackValue(<String, dynamic>{});
     registerFallbackValue(VaultSigner.generate(suites: suites, keyVersion: 1));
+  });
+
+  test('a pre-canonical Entry cannot be granted to an Agent', () async {
+    final canonical = _CanonicalEntries();
+    final crypto = _Crypto();
+    when(
+      () => canonical.reveal(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer(
+      (_) async => CanonicalEntrySnapshot(
+        entry: {
+          'organizationId': '11111111-1111-4111-8111-111111111111',
+          'currentRevision': '7',
+          'memberKeyGeneration': 3,
+        },
+        secret: {
+          'entryType': EntryType.key.toWire(),
+          'memberLabel': 'Entry',
+          'agentVisibilityPolicy': {
+            'discoverable': true,
+            'fields': {'agentLabel': 'discovery', 'value': 'onGrantValue'},
+          },
+        },
+        payload: {'value': 'secret'},
+      ),
+    );
+    final repository = ApprovalRepositoryImpl(
+      approvalDatasource: _Approval(),
+      entryDatasource: _Entries(),
+      vaultDatasource: _Vaults(),
+      cryptoService: crypto,
+      vaultKeys: _VaultKeys(),
+      canonicalEntries: canonical,
+      discovery: _Discovery(),
+      signingKeyMigration: _hybridVaults(),
+    );
+    await expectLater(
+      repository.createGranularGrant(
+        vaultId: vaultId,
+        entryId: entryId,
+        agentId: agentId,
+        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+        agentKeySuiteId: 'palladin-xwing-v1',
+        recipientKeyVersion: 3,
+        agentAccessEpoch: 1,
+        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        limit: const GrantLifetime(),
+        methods: const [GrantMethod.get],
+      ),
+      throwsA(
+        isA<ApprovalException>().having(
+          (error) => error.kind,
+          'kind',
+          ApprovalErrorKind.legacyEntryFormat,
+        ),
+      ),
+    );
   });
 
   for (final fixture
@@ -153,6 +213,11 @@ void main() {
               },
             },
             payload: Map<String, dynamic>.from(fixture.content),
+            canonicalSecret: _canonicalSecret(
+              fixture.type,
+              fixture.content,
+              fixture.fields,
+            ),
           ),
         );
         when(
@@ -417,6 +482,11 @@ void main() {
               },
             },
             payload: Map<String, dynamic>.from(fixture.content),
+            canonicalSecret: _canonicalSecret(
+              fixture.type,
+              fixture.content,
+              fixture.fields,
+            ),
           ),
         );
         when(
@@ -758,4 +828,87 @@ void main() {
       );
     },
   );
+}
+
+/// The canonical MemberSecret behind a legacy-shaped test snapshot.
+Map<String, dynamic> _canonicalSecret(
+  EntryType type,
+  Map<String, dynamic> content,
+  Map<String, dynamic> fields,
+) {
+  final body = switch (type) {
+    EntryType.key => {
+      'value': content['value'] ?? 'secret',
+      'url': null,
+      'notes': content['notes'],
+    },
+    EntryType.credential => {
+      'username': 'user',
+      'password': content['password'] ?? 'secret',
+      'url': null,
+      'urlDomain': null,
+      'totp': content['totp'] == null
+          ? null
+          : {
+              'algorithm': 'SHA1',
+              'digits': 6,
+              'period': 30,
+              ...(content['totp'] as Map),
+              'issuer': null,
+              'account': null,
+            },
+      'notes': content['notes'],
+    },
+    _ => {
+      'cardholderName': 'Holder',
+      'cardNumber': content['cardNumber'] ?? '4242424242424242',
+      'expiryMonth': '09',
+      'expiryYear': '2030',
+      'billingAddress': null,
+      'notes': null,
+    },
+  };
+  final ids = switch (type) {
+    EntryType.key => ['key.value', 'notes'],
+    EntryType.credential => [
+      'credential.username',
+      'credential.password',
+      'credential.url',
+      'credential.urlDomain',
+      'credential.totp',
+      'notes',
+    ],
+    _ => [
+      'creditCard.cardholderName',
+      'creditCard.cardNumber',
+      'creditCard.expiryMonth',
+      'creditCard.expiryYear',
+      'creditCard.billingAddress',
+      'notes',
+    ],
+  };
+  return {
+    'schema': 'palladin.member-secret.v1',
+    'entryType': type.name,
+    'memberLabel': 'Entry',
+    'agentLabel': 'Entry',
+    'description': null,
+    'icon': null,
+    'color': null,
+    'discoverable': true,
+    'content': {...body, 'customFields': const []},
+    'agentFieldAccess': {
+      'memberLabel': 'never',
+      'agentLabel': 'discovery',
+      'description': 'never',
+      'icon': 'never',
+      'color': 'never',
+      'entryType': 'discovery',
+      for (final id in ids) id: 'never',
+      for (final field in fields.entries)
+        if (field.key != 'agentLabel')
+          AgentVisibilityProjector.memberSecretFieldId(type, field.key):
+              field.value,
+    },
+  };
 }

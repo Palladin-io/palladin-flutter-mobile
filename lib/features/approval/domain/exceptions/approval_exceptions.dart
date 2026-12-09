@@ -49,6 +49,9 @@ enum ApprovalErrorKind {
   /// least one field, so nothing is sent.
   noFields,
 
+  /// The Entry is in the read-only Vault protocol 1 format.
+  legacyEntryFormat,
+
   /// Any other unexpected failure.
   unknown,
 }

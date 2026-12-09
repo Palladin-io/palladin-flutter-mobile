@@ -290,7 +290,7 @@ void main() {
         memberSecret: any(named: 'memberSecret'),
         vaultKey: any(named: 'vaultKey'),
       ),
-    ).thenAnswer((_) async => canonicalSecret);
+    ).thenAnswer((_) async => jsonDecode(jsonEncode(canonicalSecret)));
     when(
       () => crypto.seal(
         organizationId: any(named: 'organizationId'),

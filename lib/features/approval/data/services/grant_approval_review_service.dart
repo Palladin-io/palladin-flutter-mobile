@@ -210,16 +210,11 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
         Map<String, dynamic>.from(entry.secret['agentVisibilityPolicy'] as Map),
         content: entry.payload,
       );
-      final agentLabel =
-          entry.secret['agentLabel'] as String? ??
-          entry.secret['memberLabel'] as String;
-      final description = entry.secret['description'] as String? ?? '';
       final grantableFieldIds = AgentVisibilityProjector.grantableFieldIds(
-        type: type,
-        agentLabel: agentLabel,
-        description: description,
-        content: entry.payload,
-        policy: policy,
+        entry.canonicalSecret ??
+            (throw const ApprovalException(
+              ApprovalErrorKind.legacyEntryFormat,
+            )),
       );
       final fields = grantableFieldIds
           .map(
