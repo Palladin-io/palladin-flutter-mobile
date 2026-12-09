@@ -73,6 +73,37 @@ void main() {
     );
   });
 
+  test('names and labels written elsewhere up to 256 characters open', () {
+    final metadata = {
+      'schema': MemberVaultMetadata.schema,
+      'name': 'n' * 256,
+      'description': null,
+      'icon': null,
+      'color': null,
+      'grantMode': 'full',
+    };
+    expect(MemberVaultMetadata.fromJson(metadata).name.length, 256);
+    expect(
+      () => MemberVaultMetadata.fromJson({...metadata, 'name': 'n' * 257}),
+      throwsA(isA<VaultPlaintextFormatException>()),
+    );
+    final label = 'l' * 256;
+    expect(
+      MemberSecret(
+        entryType: credential.entryType,
+        memberLabel: label,
+        agentLabel: credential.agentLabel,
+        description: credential.description,
+        icon: credential.icon,
+        color: credential.color,
+        discoverable: credential.discoverable,
+        content: credential.content,
+        agentFieldAccess: credential.agentFieldAccess,
+      ).memberLabel,
+      label,
+    );
+  });
+
   test('unknown closed enum values fail closed', () {
     expect(
       () => VaultEntryType.parse('future'),

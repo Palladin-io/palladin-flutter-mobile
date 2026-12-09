@@ -206,7 +206,7 @@ final class MemberVaultMetadata {
       throw const VaultPlaintextFormatException('Unknown grantMode.');
     }
     return MemberVaultMetadata(
-      name: _string(json['name'], 'name', min: 1, max: 200),
+      name: _string(json['name'], 'name', min: 1, max: 256),
       description: _nullableString(json, 'description', max: 2000),
       icon: VaultPlaintextIcon.parse(_required(json, 'icon')),
       color: _color(_required(json, 'color')),
@@ -572,7 +572,7 @@ final class MemberSecret {
   };
 
   void _validate() {
-    if (memberLabel.isEmpty || memberLabel.length > 200) {
+    if (memberLabel.isEmpty || memberLabel.length > 256) {
       throw const VaultPlaintextFormatException('Invalid memberLabel.');
     }
     if (discoverable && (agentLabel == null || agentLabel!.isEmpty)) {
