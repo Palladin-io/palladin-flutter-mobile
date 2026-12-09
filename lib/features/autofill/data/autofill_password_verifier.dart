@@ -41,7 +41,7 @@ final class AutoFillPasswordVerifier {
       authority.validateCurrent();
       await authorize();
     } finally {
-      result?.masterKey.fillRange(0, result.masterKey.length, 0);
+      result?.masterKey.dispose();
       result?.privateKey.fillRange(0, result.privateKey.length, 0);
     }
   }

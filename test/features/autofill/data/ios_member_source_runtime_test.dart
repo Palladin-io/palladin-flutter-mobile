@@ -194,7 +194,7 @@ void main() {
             kdfSalt: kdfSalt,
             accountSecret: accountSecret,
           );
-          final master = Uint8List.fromList(derived.masterKey);
+          final master = derived.masterKey.exportForDeviceEnvelope();
           derived.dispose();
           final nonce = core.randomBytes(length: 24);
           final private = base64Decode(fixture['privateKey'] as String);

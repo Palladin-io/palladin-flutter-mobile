@@ -10,6 +10,8 @@ import 'package:mobile_palladin/features/auth/data/services/password_auth_crypto
 import 'package:mobile_palladin/features/auth/presentation/cubit/register_cubit.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/vector_helpers.dart';
+
 class _Datasource extends Mock implements PasswordAuthRemoteDatasource {}
 
 class _Crypto extends Mock implements PasswordAuthCryptoService {}
@@ -61,7 +63,7 @@ void main() {
           publicKey: Uint8List(1216),
           encryptedPrivateKey: Uint8List(72),
           encryptedPrivateKeyByRecovery: Uint8List(72),
-          masterKey: Uint8List.fromList(List.filled(32, 1)),
+          masterKey: testMasterKey(1),
           privateKey: Uint8List.fromList(List.filled(32, 2)),
           accountSecret: secret,
         ),

@@ -17,6 +17,8 @@ import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mobile_palladin/features/unlock/data/services/unlock_crypto_service.dart';
 
+import '../../../../support/vector_helpers.dart';
+
 class _MockPasswordAuthDatasource extends Mock
     implements PasswordAuthRemoteDatasource {}
 
@@ -63,6 +65,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(testMasterKey(0));
     registerFallbackValue(
       const BiometricPromptCopy(
         promptTitle: "dummy",
@@ -81,8 +84,9 @@ void main() {
     tokenStorage = _MockTokenStorage();
     keys = _Keys();
     secrets = _Secrets();
-    when(() => secrets.read(any()))
-        .thenAnswer((_) async => Uint8List.fromList(List.filled(32, 5)));
+    when(
+      () => secrets.read(any()),
+    ).thenAnswer((_) async => Uint8List.fromList(List.filled(32, 5)));
     when(() => secrets.write(any(), any())).thenAnswer((_) async {});
     when(() => keys.generation).thenReturn(0);
     when(() => keys.purgeLegacyRawKey()).thenAnswer((_) async {});
@@ -109,7 +113,7 @@ void main() {
     ).thenAnswer(
       (_) async => IdentityKdfOutputs(
         authCredential: Uint8List(32),
-        masterKey: Uint8List.fromList(List.filled(32, 7)),
+        masterKey: testMasterKey(),
       ),
     );
     when(
@@ -172,7 +176,7 @@ void main() {
           encryptedPrivateKey: 'dummy',
         ),
       );
-      final mk = Uint8List.fromList(List.filled(32, 9));
+      final mk = testMasterKey(9);
       when(
         () => unlockCryptoService.decryptWithMasterKey(
           masterKey: any(named: 'masterKey'),
@@ -325,7 +329,7 @@ void main() {
       ),
     ).thenAnswer(
       (_) async =>
-          UnlockResult(masterKey: Uint8List(32), privateKey: Uint8List(32)),
+          UnlockResult(masterKey: testMasterKey(), privateKey: Uint8List(32)),
     );
   }
 

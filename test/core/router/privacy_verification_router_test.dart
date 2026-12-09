@@ -32,6 +32,7 @@ import 'package:mobile_palladin/features/unlock/presentation/cubit/unlock_cubit.
 import 'package:mobile_palladin/features/unlock/presentation/pages/unlock_page.dart';
 
 import '../../features/privacy/privacy_fixture.dart';
+import '../../support/vector_helpers.dart';
 
 class _Hibp extends Mock implements HibpService {}
 
@@ -310,7 +311,7 @@ class _VerificationFixture {
     await f.auth.stream.firstWhere((state) => state is AuthAuthenticated);
     if (!locked) {
       f.auth.add(
-        VaultUnlocked(masterKey: Uint8List(32), privateKey: f.privateKey),
+        VaultUnlocked(masterKey: testMasterKey(), privateKey: f.privateKey),
       );
       await f.auth.stream.firstWhere(
         (state) => state is AuthAuthenticated && !state.isVaultLocked,

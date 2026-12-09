@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import '../../domain/auth_provider_id.dart';
 
 /// Base class for all authentication states.
@@ -74,7 +76,7 @@ final class AuthAuthenticated extends AuthState {
 
   /// 32-byte master key derived from the user's master password via
   /// Argon2id. Held in memory only while the vault is unlocked.
-  final Uint8List? masterKey;
+  final core.SecretKeyHandle? masterKey;
 
   /// 32-byte X25519 private key decrypted with [masterKey]. Held in
   /// memory only while the vault is unlocked.
@@ -89,7 +91,7 @@ final class AuthAuthenticated extends AuthState {
     String? userId,
     bool? isOnboarded,
     bool? isVaultLocked,
-    Uint8List? masterKey,
+    core.SecretKeyHandle? masterKey,
     Uint8List? privateKey,
     int? permissions,
     String? email,

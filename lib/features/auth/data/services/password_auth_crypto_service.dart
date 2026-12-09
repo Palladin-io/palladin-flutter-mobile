@@ -80,7 +80,7 @@ class PasswordAuthCryptoService {
         publicKey: material.memberPublicKey,
         encryptedPrivateKey: material.encryptedPrivateKey,
         encryptedPrivateKeyByRecovery: material.encryptedPrivateKeyByRecovery,
-        masterKey: Uint8List.fromList(material.masterKey),
+        masterKey: material.takeMasterKey(),
         privateKey: Uint8List.fromList(material.memberPrivateKey),
         accountSecret: Uint8List.fromList(material.accountSecret),
       );
@@ -165,7 +165,7 @@ class PasswordAuthCryptoService {
             privateKeyBytes,
             newMasterKey,
           ),
-          masterKey: Uint8List.fromList(newOutputs.masterKey),
+          masterKey: newOutputs.takeMasterKey(),
           privateKey: Uint8List.fromList(privateKeyBytes),
         );
       } finally {
@@ -184,7 +184,7 @@ class PasswordAuthCryptoService {
   /// [key]. Throws [ChangePasswordWrongCurrentException] on any MAC
   /// failure (constant-time — callers cannot distinguish wrong password
   /// from tampered ciphertext).
-  Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) =>
+  Uint8List _openPrivateKey(core.SecretKeyHandle key, String encryptedBase64) =>
       openAccountPrivateKey(base64.decode(encryptedBase64), key) ??
       (throw const ChangePasswordWrongCurrentException());
 
@@ -243,8 +243,8 @@ class RegistrationCryptoMaterial {
   /// Private key wrapped under the recovery key (`nonce || ciphertext`).
   final Uint8List encryptedPrivateKeyByRecovery;
 
-  /// Retained raw 32-byte master key — in memory only.
-  final Uint8List masterKey;
+  /// Retained Master Key, held in Rust.
+  final core.SecretKeyHandle masterKey;
 
   /// Retained raw 32-byte member private key (X-Wing seed) — memory only.
   final Uint8List privateKey;
@@ -279,7 +279,7 @@ class ChangePasswordMaterial {
   final Uint8List encryptedPrivateKey;
 
   /// Retained raw new master key — in memory only.
-  final Uint8List masterKey;
+  final core.SecretKeyHandle masterKey;
 
   /// Retained raw private key — in memory only.
   final Uint8List privateKey;

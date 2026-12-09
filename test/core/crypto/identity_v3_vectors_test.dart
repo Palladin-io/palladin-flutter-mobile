@@ -41,7 +41,10 @@ void main() {
         b64url(outputs.authCredential),
         expected['authCredentialBase64url'],
       );
-      expect(b64url(outputs.masterKey), expected['masterKeyBase64url']);
+      expect(
+        b64url(outputs.masterKey.exportBytes()),
+        expected['masterKeyBase64url'],
+      );
     });
 
     test('accepts only the version-2 profile from the release registry', () {

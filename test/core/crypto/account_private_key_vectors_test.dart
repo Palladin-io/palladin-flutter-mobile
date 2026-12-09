@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/account_private_key.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../support/vector_helpers.dart';
@@ -14,7 +17,7 @@ void main() {
       final key = b64urlBytes(vector['wrappingKey'] as String);
       final sealed = b64urlBytes(vector['sealed'] as String);
       final privateKey = b64urlBytes(vector['privateKey'] as String);
-      expect(openAccountPrivateKey(sealed, key), privateKey);
+      expect(openAccountPrivateKey(sealed, _wrappingKey(key)), privateKey);
       expect(
         vectors.sealAccountPrivateKeyForVectors(
           privateKey: privateKey,
@@ -31,10 +34,13 @@ void main() {
       expect(
         openAccountPrivateKey(
           b64urlBytes(vector['sealed'] as String),
-          b64urlBytes(vector['wrappingKey'] as String),
+          _wrappingKey(b64urlBytes(vector['wrappingKey'] as String)),
         ),
         isNull,
       );
     });
   }
 }
+
+core.SecretKeyHandle _wrappingKey(Uint8List bytes) =>
+    core.SecretKeyHandle.importBytes(kindName: 'master-key', bytes: bytes);

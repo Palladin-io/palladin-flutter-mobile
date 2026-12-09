@@ -24,3 +24,10 @@ String b64url(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 Uint8List canonicalVaultJson(Map<String, Object?> value) => Uint8List.fromList(
   utf8.encode(core.canonicalVaultJson(valueJson: jsonEncode(value))),
 );
+
+/// Fake Master Key handle for tests that need a session MK.
+core.SecretKeyHandle testMasterKey([int fill = 7]) =>
+    core.SecretKeyHandle.importBytes(
+      kindName: 'master-key',
+      bytes: Uint8List(32)..fillRange(0, 32, fill),
+    );

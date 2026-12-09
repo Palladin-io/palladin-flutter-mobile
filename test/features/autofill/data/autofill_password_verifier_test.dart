@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:mobile_palladin/core/crypto/account_private_key.dart';
 import 'package:mobile_palladin/core/storage/account_secret_store.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_password_verifier.dart';
 import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_datasource.dart';
@@ -13,6 +14,8 @@ import 'package:mobile_palladin/features/unlock/data/services/unlock_crypto_serv
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_session_authority_provider.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
+import '../../../support/vector_helpers.dart';
 
 class _Account extends Mock implements AccountRemoteDatasource {}
 
@@ -41,7 +44,7 @@ void main() {
         final account = _Account();
         final crypto = _Crypto();
         final keys = UnlockResult(
-          masterKey: Uint8List.fromList(List.filled(32, 7)),
+          masterKey: testMasterKey(),
           privateKey: Uint8List.fromList(List.filled(32, 8)),
         );
         var verified = false;
@@ -78,7 +81,7 @@ void main() {
           await service.verify('synthetic');
         }
         expect(verified, isTrue);
-        expect(keys.masterKey, everyElement(0));
+        expect(keys.masterKey.isDisposed, isTrue);
         expect(keys.privateKey, everyElement(0));
       },
     );
@@ -91,7 +94,7 @@ void main() {
       var revision = 0;
       var authorized = false;
       final keys = UnlockResult(
-        masterKey: Uint8List.fromList(List.filled(32, 7)),
+        masterKey: testMasterKey(),
         privateKey: Uint8List.fromList(List.filled(32, 8)),
       );
       when(account.getUnlockAccount).thenAnswer(
@@ -125,7 +128,7 @@ void main() {
       );
       await expectLater(verifier.verify('synthetic'), throwsStateError);
       expect(authorized, isFalse);
-      expect(keys.masterKey, everyElement(0));
+      expect(keys.masterKey.isDisposed, isTrue);
       expect(keys.privateKey, everyElement(0));
     },
   );
@@ -140,17 +143,8 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
     });
 
-    String wrapPrivateKey(Uint8List masterKey) {
-      try {
-        final nonce = core.randomBytes(length: 24);
-        final cipher = core.secretboxSeal(
-          plaintext: Uint8List(32),
-          nonce: nonce,
-          key: masterKey,
-        );
-        return base64Url.encode([...nonce, ...cipher]);
-      } finally {}
-    }
+    String wrapPrivateKey(core.SecretKeyHandle masterKey) =>
+        base64Url.encode(sealAccountPrivateKey(Uint8List(32), masterKey));
 
     IdentityKdfMetadata metadata(int version, String profileId) =>
         IdentityKdfMetadata.fromJson({

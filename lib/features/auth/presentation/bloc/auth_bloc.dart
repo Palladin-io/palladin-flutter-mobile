@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/storage/biometric_key_store.dart';
 import '../../../../core/crypto/vault_session_store.dart';
@@ -31,7 +32,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   void _emitUnauthenticated(Emitter<AuthState> emit) {
     _vaultSessionStore?.clear();
+    final previous = state;
     emit(const AuthUnauthenticated());
+    _releaseMasterKey(previous);
+  }
+
+  /// Drops the Rust-held Master Key of [previous]; dropping zeroes it.
+  void _releaseMasterKey(AuthState previous, {core.SecretKeyHandle? keep}) {
+    if (previous is! AuthAuthenticated) return;
+    final masterKey = previous.masterKey;
+    if (masterKey != null && !identical(masterKey, keep)) masterKey.dispose();
   }
 
   Future<void> _onRefreshRequested(
@@ -83,9 +93,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       // because the platform could not confirm deletion of protected material.
       _vaultSessionStore?.clear();
       if (stateBeforeLogout is AuthAuthenticated) {
-        final masterKey = stateBeforeLogout.masterKey;
         final privateKey = stateBeforeLogout.privateKey;
-        masterKey?.fillRange(0, masterKey.length, 0);
+        _releaseMasterKey(stateBeforeLogout);
         privateKey?.fillRange(0, privateKey.length, 0);
       }
       emit(AuthError(e));
@@ -101,6 +110,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     AppLogger.i('AuthBloc', 'Logout complete');
     _emitUnauthenticated(emit);
+    _releaseMasterKey(stateBeforeLogout);
   }
 
   Future<void> _onCheck(
@@ -167,6 +177,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         privateKey: event.privateKey,
       ),
     );
+    _releaseMasterKey(current, keep: event.masterKey);
   }
 
   /// Locks the vault by clearing the in-memory key material. Keeps the
@@ -181,6 +192,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AppLogger.i('AuthBloc', 'Vault lock requested');
     _vaultSessionStore?.clear();
     emit(current.copyWith(isVaultLocked: true, clearKeys: true));
+    _releaseMasterKey(current);
   }
 
   /// Handles a completed email + master-password authentication. The
@@ -209,6 +221,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           '(emailVerified=$emailVerified)',
     );
     _vaultSessionStore?.setMemberPrivateKey(event.privateKey);
+    final previous = state;
     emit(
       AuthAuthenticated(
         userId: userId,
@@ -222,6 +235,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         authProvider: authProvider,
       ),
     );
+    _releaseMasterKey(previous, keep: event.masterKey);
   }
 
   /// Flips the current session to verified after the user confirms their

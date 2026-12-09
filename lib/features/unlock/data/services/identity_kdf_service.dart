@@ -79,19 +79,31 @@ final class AccountSecretRequiredException implements Exception {
   const AccountSecretRequiredException();
 }
 
-/// Domain-separated outputs of the v1 Identity derivation.
+/// Domain-separated outputs of the Identity derivation. The Master Key is a
+/// Rust-held handle; its bytes never enter Dart.
 final class IdentityKdfOutputs {
-  const IdentityKdfOutputs({
+  IdentityKdfOutputs({
     required this.authCredential,
-    required this.masterKey,
+    required core.SecretKeyHandle this._masterKey,
   });
 
   final Uint8List authCredential;
-  final Uint8List masterKey;
+  core.SecretKeyHandle? _masterKey;
+
+  core.SecretKeyHandle get masterKey =>
+      _masterKey ?? (throw StateError('Master Key already taken'));
+
+  /// Moves the Master Key out; [dispose] no longer releases it.
+  core.SecretKeyHandle takeMasterKey() {
+    final key = masterKey;
+    _masterKey = null;
+    return key;
+  }
 
   void dispose() {
     authCredential.fillRange(0, authCredential.length, 0);
-    masterKey.fillRange(0, masterKey.length, 0);
+    _masterKey?.dispose();
+    _masterKey = null;
   }
 }
 
@@ -249,8 +261,7 @@ class IdentityKdfService {
   static IdentityKdfOutputs _outputs(core.IdentityKeyMaterial material) =>
       IdentityKdfOutputs(
         authCredential: material.authCredential,
-        // Transitional (decision 34): the session still holds MK bytes.
-        masterKey: material.takeMasterKey().exportBytes(),
+        masterKey: material.takeMasterKey(),
       );
 
   /// Length and account-id violations keep their historic FormatException.

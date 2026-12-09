@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/identity/secret_key_codec.dart';
 import '../../../../core/storage/account_secret_store.dart';
@@ -110,7 +111,7 @@ class EmergencyKitSettingsCubit extends Cubit<EmergencyKitSettingsState> {
   /// The key is zeroed when [export] completes.
   Future<void> exportKit({
     required String password,
-    required Uint8List sessionMasterKey,
+    required core.SecretKeyHandle sessionMasterKey,
     required Future<void> Function(String email, Uint8List secret) export,
   }) async {
     final current = state;
@@ -139,7 +140,7 @@ class EmergencyKitSettingsCubit extends Cubit<EmergencyKitSettingsState> {
         kdfSalt: salt,
         accountSecret: secret,
       );
-      if (!_constantTimeEqual(outputs.masterKey, sessionMasterKey)) {
+      if (!_sameKey(outputs.masterKey, sessionMasterKey)) {
         if (!isClosed) emit(current.copyWith(wrongPassword: true));
         return;
       }
@@ -159,6 +160,19 @@ class EmergencyKitSettingsCubit extends Cubit<EmergencyKitSettingsState> {
 /// `PSK2-••••••-••••••-…-••W9TZ`: prefix plus the last four symbols.
 String maskSecretKey(String display) =>
     'PSK2-••••••-••••••-…-••${display.substring(display.length - 4)}';
+
+/// Transitional (decision 34) until the core compares two handles itself:
+/// both copies are wiped before returning.
+bool _sameKey(core.SecretKeyHandle left, core.SecretKeyHandle right) {
+  final leftBytes = left.exportBytes();
+  final rightBytes = right.exportBytes();
+  try {
+    return _constantTimeEqual(leftBytes, rightBytes);
+  } finally {
+    leftBytes.fillRange(0, leftBytes.length, 0);
+    rightBytes.fillRange(0, rightBytes.length, 0);
+  }
+}
 
 bool _constantTimeEqual(List<int> left, List<int> right) {
   if (left.length != right.length) return false;

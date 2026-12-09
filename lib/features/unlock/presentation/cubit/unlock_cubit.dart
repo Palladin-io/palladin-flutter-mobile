@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/storage/biometric_key_store.dart';
 import '../../../../core/utils/app_auth_prompt.dart';
@@ -178,7 +179,7 @@ class UnlockCubit extends Cubit<UnlockState> {
       if (!isClosed) emit(UnlockFailed(e));
     } finally {
       if (!keysHandedOff && result != null) {
-        result.masterKey.fillRange(0, result.masterKey.length, 0);
+        result.masterKey.dispose();
         result.privateKey.fillRange(0, result.privateKey.length, 0);
       }
     }
@@ -205,6 +206,7 @@ class UnlockCubit extends Cubit<UnlockState> {
 
     UnlockResult? result;
     Uint8List? recoveredKey;
+    core.SecretKeyHandle? masterKey;
     var keysHandedOff = false;
     try {
       late final Future<AccountResponse> accountRead;
@@ -240,16 +242,26 @@ class UnlockCubit extends Cubit<UnlockState> {
         throw UnsupportedIdentityKdfException('missing-account-key-material');
       }
       cryptoService.assertSupported(kdf);
+      // The device-envelope bytes become a Rust-held Master Key at once.
+      masterKey = core.SecretKeyHandle.importFromDeviceEnvelope(
+        bytes: recoveredKey,
+      );
+      recoveredKey.fillRange(0, recoveredKey.length, 0);
       result = await cryptoService.decryptWithMasterKey(
-        masterKey: recoveredKey,
+        masterKey: masterKey,
         encryptedPrivateKeyBase64: encryptedPrivateKey,
       );
       if (canceled()) return;
       if (keyStore case final VerifiedBiometricKeyMigration migration) {
-        await migration.commitVerifiedKey(
-          result.masterKey,
-          expectedGeneration: generation,
-        );
+        final envelopeKey = result.masterKey.exportForDeviceEnvelope();
+        try {
+          await migration.commitVerifiedKey(
+            envelopeKey,
+            expectedGeneration: generation,
+          );
+        } finally {
+          envelopeKey.fillRange(0, envelopeKey.length, 0);
+        }
         if (canceled()) return;
       }
       await _provisionDefaultVault(
@@ -279,13 +291,10 @@ class UnlockCubit extends Cubit<UnlockState> {
       AppLogger.e('Unlock', 'Biometric unlock failed', error: e, stackTrace: s);
       if (!canceled()) emit(UnlockFailed(e));
     } finally {
-      if (recoveredKey != null &&
-          (!keysHandedOff || !identical(recoveredKey, result?.masterKey))) {
-        recoveredKey.fillRange(0, recoveredKey.length, 0);
-      }
-      if (!keysHandedOff && result != null) {
-        result.masterKey.fillRange(0, result.masterKey.length, 0);
-        result.privateKey.fillRange(0, result.privateKey.length, 0);
+      recoveredKey?.fillRange(0, recoveredKey.length, 0);
+      if (!keysHandedOff) {
+        masterKey?.dispose();
+        result?.privateKey.fillRange(0, result.privateKey.length, 0);
       }
       if (keyStore case final VerifiedBiometricKeyMigration migration) {
         try {

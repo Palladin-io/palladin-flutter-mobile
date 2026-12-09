@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import '../../domain/unlock_exceptions.dart';
 import 'identity_kdf_service.dart';
 import '../../../../core/crypto/account_private_key.dart';
@@ -12,8 +14,8 @@ import '../../../../core/crypto/account_private_key.dart';
 class UnlockResult {
   const UnlockResult({required this.masterKey, required this.privateKey});
 
-  /// 32-byte Argon2id-derived master key.
-  final Uint8List masterKey;
+  /// The Argon2id-derived Master Key, held in Rust.
+  final core.SecretKeyHandle masterKey;
 
   /// 32-byte member private key decrypted with [masterKey].
   final Uint8List privateKey;
@@ -73,9 +75,8 @@ class UnlockCryptoService {
         encryptedPrivateKeyBase64,
       );
 
-      // Detached MK copy: the KDF outputs are wiped below.
       return UnlockResult(
-        masterKey: Uint8List.fromList(outputs.masterKey),
+        masterKey: outputs.takeMasterKey(),
         privateKey: privateKeyBytes,
       );
     } finally {
@@ -92,22 +93,22 @@ class UnlockCryptoService {
   /// Throws [WrongMasterPasswordException] if decryption fails (e.g.
   /// the backend ciphertext has rotated and the stashed MK is stale).
   Future<UnlockResult> decryptWithMasterKey({
-    required Uint8List masterKey,
+    required core.SecretKeyHandle masterKey,
     required String encryptedPrivateKeyBase64,
   }) async {
     final privateKeyBytes = _openPrivateKey(
       masterKey,
       encryptedPrivateKeyBase64,
     );
-    return UnlockResult(
-      masterKey: Uint8List.fromList(masterKey),
-      privateKey: privateKeyBytes,
-    );
+    return UnlockResult(masterKey: masterKey, privateKey: privateKeyBytes);
   }
 
   /// Splits the base64-decoded blob into `nonce || ciphertext` and
   /// runs `crypto_secretbox_open_easy` against [key].
-  Uint8List _openPrivateKey(Uint8List key, String encryptedPrivateKeyBase64) =>
+  Uint8List _openPrivateKey(
+    core.SecretKeyHandle key,
+    String encryptedPrivateKeyBase64,
+  ) =>
       openAccountPrivateKey(_decodeWireBytes(encryptedPrivateKeyBase64), key) ??
       (throw const WrongMasterPasswordException());
 

@@ -20,7 +20,7 @@ final class AccountKeyMaterialV2 {
     required this.accountSecret,
     required this.kdfSalt,
     required this.authCredential,
-    required this.masterKey,
+    required core.SecretKeyHandle this._masterKey,
     required this.memberPrivateKey,
     required this.memberPublicKey,
     required this.encryptedPrivateKey,
@@ -31,7 +31,18 @@ final class AccountKeyMaterialV2 {
   final Uint8List accountSecret;
   final Uint8List kdfSalt;
   final Uint8List authCredential;
-  final Uint8List masterKey;
+  core.SecretKeyHandle? _masterKey;
+
+  core.SecretKeyHandle get masterKey =>
+      _masterKey ?? (throw StateError('Master Key already handed off'));
+
+  /// Moves the Master Key to its new owner; [dispose] no longer releases it.
+  core.SecretKeyHandle takeMasterKey() {
+    final key = masterKey;
+    _masterKey = null;
+    return key;
+  }
+
   final Uint8List memberPrivateKey;
   final Uint8List memberPublicKey;
   final Uint8List encryptedPrivateKey;
@@ -41,14 +52,11 @@ final class AccountKeyMaterialV2 {
   WrapperSuite get memberKeySuite => WrapperSuite.memberKeySuite;
 
   void dispose() {
-    for (final secret in [
-      accountSecret,
-      authCredential,
-      masterKey,
-      memberPrivateKey,
-    ]) {
+    for (final secret in [accountSecret, authCredential, memberPrivateKey]) {
       secret.fillRange(0, secret.length, 0);
     }
+    _masterKey?.dispose();
+    _masterKey = null;
   }
 }
 
@@ -88,21 +96,24 @@ class AccountKeyMaterialService {
         accountSecret: accountSecret,
       );
       recoveryKey = await deriveRecoveryKey(mnemonic, recoverySalt);
-      final masterKey = outputs.masterKey;
+      final encryptedPrivateKey = sealAccountPrivateKey(
+        memberPrivateKey,
+        outputs.masterKey,
+      );
+      final encryptedPrivateKeyByRecovery = sealAccountPrivateKey(
+        memberPrivateKey,
+        recoveryKeyHandle(recoveryKey),
+      );
       return AccountKeyMaterialV2._(
         accountSecret: accountSecret,
         kdfSalt: kdfSalt,
         authCredential: Uint8List.fromList(outputs.authCredential),
-        masterKey: Uint8List.fromList(outputs.masterKey),
+        masterKey: outputs.takeMasterKey(),
         memberPrivateKey: memberPrivateKey,
         memberPublicKey: memberPublicKeyFromPrivate(memberPrivateKey),
-        encryptedPrivateKey: sealAccountPrivateKey(memberPrivateKey, masterKey),
+        encryptedPrivateKey: encryptedPrivateKey,
         recoverySalt: recoverySalt,
-        encryptedPrivateKeyByRecovery: sealAccountPrivateKey(
-          memberPrivateKey,
-          recoveryKey,
-          recoveryKey: true,
-        ),
+        encryptedPrivateKeyByRecovery: encryptedPrivateKeyByRecovery,
       );
     } catch (_) {
       accountSecret.fillRange(0, accountSecret.length, 0);

@@ -33,6 +33,8 @@ import 'package:mobile_palladin/features/vault/presentation/widgets/entry_share_
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_share_receiver_frame.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
+import '../../support/vector_helpers.dart';
+
 class _Login extends MockCubit<LoginState> implements LoginCubit {}
 
 class _Repository extends Mock implements AuthRepository {}
@@ -191,7 +193,7 @@ void main() {
     token =
         'e30.${base64Url.encode(utf8.encode(jsonEncode({'sub': 'recipient', 'organization_id': 'recipient-org', 'authz_ver': '7'}))).replaceAll('=', '')}.synthetic';
     loginEvents.add(
-      LoginSuccess(masterKey: Uint8List(32), privateKey: Uint8List(32)),
+      LoginSuccess(masterKey: testMasterKey(), privateKey: Uint8List(32)),
     );
   }
 

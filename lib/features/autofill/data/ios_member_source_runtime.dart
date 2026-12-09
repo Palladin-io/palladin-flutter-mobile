@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../grants/data/datasources/grants_remote_datasource.dart';
 import '../../unlock/data/services/identity_kdf_service.dart';
@@ -112,10 +113,21 @@ final class IosMemberSourceRuntime {
             IosMemberSourceFailure.unavailable,
           );
         }
-        unlocked = await unlock.decryptWithMasterKey(
-          masterKey: incomingKey,
-          encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
+        // The natively opened device envelope becomes a Rust-held key.
+        final masterKey = core.SecretKeyHandle.importFromDeviceEnvelope(
+          bytes: incomingKey,
         );
+        incomingKey.fillRange(0, incomingKey.length, 0);
+        try {
+          unlocked = await unlock.decryptWithMasterKey(
+            masterKey: masterKey,
+            encryptedPrivateKeyBase64:
+                account['encryptedPrivateKey'] as String,
+          );
+        } catch (_) {
+          masterKey.dispose();
+          rethrow;
+        }
       } else {
         final kdf = IdentityKdfMetadata.fromJson(
           Map<String, dynamic>.from(account['kdf'] as Map),
@@ -216,7 +228,7 @@ final class IosMemberSourceRuntime {
         incomingKey.fillRange(0, incomingKey.length, 0);
       }
       accountSecret?.fillRange(0, accountSecret.length, 0);
-      unlocked?.masterKey.fillRange(0, unlocked.masterKey.length, 0);
+      unlocked?.masterKey.dispose();
       unlocked?.privateKey.fillRange(0, unlocked.privateKey.length, 0);
     }
   }

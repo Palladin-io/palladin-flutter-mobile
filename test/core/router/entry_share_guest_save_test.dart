@@ -61,6 +61,8 @@ import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_re
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../support/vector_helpers.dart';
+
 // This file talks only to its own loopback fixture; no backend or identity provider.
 class _LoopbackBinding extends AutomatedTestWidgetsFlutterBinding {
   @override
@@ -415,7 +417,7 @@ void main() {
       token = sessionToken();
       privateKey.fillRange(0, privateKey.length, 0);
       privateKey = material.privateKey;
-      material.masterKey.fillRange(0, material.masterKey.length, 0);
+      material.masterKey.dispose();
       final accountSecret = material.accountSecret;
       when(
         () => secrets.read(principal),
@@ -532,7 +534,7 @@ void main() {
         token = sessionToken();
         events.add(
           LoginSuccess(
-            masterKey: Uint8List(32),
+            masterKey: testMasterKey(),
             privateKey: Uint8List.fromList(privateKey),
           ),
         );
@@ -1073,7 +1075,9 @@ void main() {
               request.body,
               isNot(
                 contains(
-                  base64Encode((auth.state as AuthAuthenticated).masterKey!),
+                  base64Encode(
+                    (auth.state as AuthAuthenticated).masterKey!.exportBytes(),
+                  ),
                 ),
               ),
             );

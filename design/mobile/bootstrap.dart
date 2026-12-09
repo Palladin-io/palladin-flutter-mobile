@@ -7,6 +7,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 
 import 'package:dio/dio.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -92,6 +93,11 @@ class PreviewPreferences implements UserPreferences {
   }
 }
 
+core.SecretKeyHandle previewMasterKey() => core.SecretKeyHandle.importBytes(
+  kindName: 'master-key',
+  bytes: Uint8List(32),
+);
+
 AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   userId: 'demo-user',
   email: 'alex@example.com',
@@ -99,7 +105,7 @@ AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   isVaultLocked: locked,
   permissions: 0x7fffffff,
   authProvider: 'password',
-  masterKey: locked ? null : Uint8List(32),
+  masterKey: locked ? null : previewMasterKey(),
   privateKey: locked ? null : Uint8List(32),
 );
 
@@ -136,7 +142,9 @@ class PreviewLogin extends Cubit<LoginState> implements LoginCubit {
   @override
   Future<void> login({required String email, required String password}) async {
     if (email.trim().isEmpty || password.isEmpty) return;
-    emit(LoginSuccess(masterKey: Uint8List(32), privateKey: Uint8List(32)));
+    emit(
+      LoginSuccess(masterKey: previewMasterKey(), privateKey: Uint8List(32)),
+    );
   }
 
   @override
@@ -154,7 +162,9 @@ class PreviewUnlock extends Cubit<UnlockState> implements UnlockCubit {
     Uint8List? accountSecret,
   }) async {
     if (password.isEmpty) return;
-    emit(UnlockSuccess(masterKey: Uint8List(32), privateKey: Uint8List(32)));
+    emit(
+      UnlockSuccess(masterKey: previewMasterKey(), privateKey: Uint8List(32)),
+    );
   }
 
   @override

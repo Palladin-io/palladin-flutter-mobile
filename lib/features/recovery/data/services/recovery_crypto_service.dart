@@ -168,8 +168,7 @@ class RecoveryCryptoService {
       try {
         newEncryptedPrivateKeyByRecovery = sealAccountPrivateKey(
           privateKey,
-          newRecoveryKey,
-          recoveryKey: true,
+          recoveryKeyHandle(newRecoveryKey),
         );
       } finally {
         newRecoveryKey.fillRange(0, newRecoveryKey.length, 0);
@@ -218,8 +217,7 @@ class RecoveryCryptoService {
   Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) =>
       openAccountPrivateKey(
         base64.decode(encryptedBase64),
-        key,
-        recoveryKey: true,
+        recoveryKeyHandle(key),
       ) ??
       (throw const WrongRecoveryKeyException());
 

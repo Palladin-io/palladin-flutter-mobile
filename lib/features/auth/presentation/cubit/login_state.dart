@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// State for the email + master-password login flow.
 sealed class LoginState {
@@ -36,7 +37,7 @@ final class LoginTotpVerifying extends LoginState {
 final class LoginSuccess extends LoginState {
   const LoginSuccess({required this.masterKey, required this.privateKey});
 
-  final Uint8List masterKey;
+  final core.SecretKeyHandle masterKey;
   final Uint8List privateKey;
 }
 

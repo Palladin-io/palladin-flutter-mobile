@@ -18,6 +18,7 @@ import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile_palladin/features/autofill/domain/autofill_cache_invalidator.dart';
 
 import '../../helpers/android_contract_storage.dart';
+import '../../support/vector_helpers.dart';
 
 class _AutoFillInvalidator extends Mock implements AutoFillCacheInvalidator {}
 
@@ -88,10 +89,9 @@ void main() {
       expect(await nextState, isA<AuthAuthenticated>());
       expect(await destination(), '/unlock');
 
-      final masterKey = Uint8List(32)..fillRange(0, 32, 1);
+      final masterKey = testMasterKey(1);
       final privateKey = Uint8List(32)..fillRange(0, 32, 2);
       addTearDown(() {
-        masterKey.fillRange(0, masterKey.length, 0);
         privateKey.fillRange(0, privateKey.length, 0);
       });
       nextState = auth.stream.first;

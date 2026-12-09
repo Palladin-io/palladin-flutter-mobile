@@ -25,7 +25,7 @@ void main() {
         'aRKTmLFcaSbzQy83MTRpf5PfLSjeBLGQP4HVpEudV7I',
       );
       expect(
-        _encode(outputs.masterKey),
+        _encode(outputs.masterKey.exportBytes()),
         'HtGyf-Z7BvE39e66VcP2bztQ0BBKmfzvBGCp_nLiXbk',
       );
       outputs.dispose();
@@ -42,7 +42,7 @@ void main() {
         'aRKTmLFcaSbzQy83MTRpf5PfLSjeBLGQP4HVpEudV7I',
       );
       expect(
-        _encode(outputs.masterKey),
+        _encode(outputs.masterKey.exportBytes()),
         'HtGyf-Z7BvE39e66VcP2bztQ0BBKmfzvBGCp_nLiXbk',
       );
       outputs.dispose();

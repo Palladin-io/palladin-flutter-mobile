@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/storage/account_secret_store.dart';
 import '../../../../core/storage/secure_token_storage.dart';
@@ -65,7 +66,7 @@ class LoginCubit extends Cubit<LoginState> {
   Uint8List? _newAccountSecret;
 
   String? _challengeToken;
-  Uint8List? _masterKey;
+  core.SecretKeyHandle? _masterKey;
   String? _accountId;
 
   /// Runs the salt → authHash → login pipeline.
@@ -181,8 +182,8 @@ class LoginCubit extends Cubit<LoginState> {
       outputs.dispose();
       return;
     }
-    _masterKey?.fillRange(0, _masterKey!.length, 0);
-    _masterKey = Uint8List.fromList(outputs.masterKey);
+    _masterKey?.dispose();
+    _masterKey = outputs.takeMasterKey();
     _accountId = bootstrap.accountId;
     final authCredential = base64Url
         .encode(outputs.authCredential)
@@ -270,10 +271,18 @@ class LoginCubit extends Cubit<LoginState> {
         'missing-private-key-material',
       );
     }
-    final result = await unlockCryptoService.decryptWithMasterKey(
-      masterKey: masterKey,
-      encryptedPrivateKeyBase64: encryptedPrivateKey,
-    );
+    // The Master Key moves to the result; _clearSecrets must not drop it.
+    _masterKey = null;
+    final UnlockResult result;
+    try {
+      result = await unlockCryptoService.decryptWithMasterKey(
+        masterKey: masterKey,
+        encryptedPrivateKeyBase64: encryptedPrivateKey,
+      );
+    } catch (_) {
+      masterKey.dispose();
+      rethrow;
+    }
     var handedOff = false;
     try {
       if (_isCanceled) return;
@@ -289,7 +298,7 @@ class LoginCubit extends Cubit<LoginState> {
     } finally {
       _clearSecrets();
       if (!handedOff) {
-        result.masterKey.fillRange(0, result.masterKey.length, 0);
+        result.masterKey.dispose();
         result.privateKey.fillRange(0, result.privateKey.length, 0);
       }
     }
@@ -309,7 +318,7 @@ class LoginCubit extends Cubit<LoginState> {
     _biometricGeneration = null;
     _challengeToken = null;
     _accountId = null;
-    _masterKey?.fillRange(0, _masterKey!.length, 0);
+    _masterKey?.dispose();
     _masterKey = null;
   }
 

@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 /// Base class for all authentication events.
 sealed class AuthEvent {
   const AuthEvent();
@@ -27,7 +29,7 @@ final class AuthCheckRequested extends AuthEvent {
 final class VaultUnlocked extends AuthEvent {
   const VaultUnlocked({required this.masterKey, required this.privateKey});
 
-  final Uint8List masterKey;
+  final core.SecretKeyHandle masterKey;
   final Uint8List privateKey;
 }
 
@@ -52,7 +54,7 @@ final class PasswordSessionEstablished extends AuthEvent {
     required this.privateKey,
   });
 
-  final Uint8List masterKey;
+  final core.SecretKeyHandle masterKey;
   final Uint8List privateKey;
 }
 

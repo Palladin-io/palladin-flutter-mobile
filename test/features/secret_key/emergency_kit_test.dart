@@ -22,6 +22,8 @@ import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../support/vector_helpers.dart';
+
 class _Store extends Mock implements AccountSecretStore {}
 
 class _Kdf extends Mock implements IdentityKdfService {}
@@ -188,7 +190,7 @@ void main() {
   group('EmergencyKitSettingsCubit', () {
     late _Store store;
     late _Kdf kdf;
-    final masterKey = Uint8List.fromList(List.filled(32, 7));
+    final masterKey = testMasterKey();
     const metadata = IdentityKdfMetadata(
       securityVersion: 2,
       minimumSecurityVersion: 2,
@@ -216,7 +218,7 @@ void main() {
 
     setUpAll(() => registerFallbackValue(metadata));
 
-    void deriveReturns(Uint8List key) =>
+    void deriveReturns(int key) =>
         when(
           () => kdf.deriveV2(
             password: any(named: 'password'),
@@ -227,7 +229,7 @@ void main() {
         ).thenAnswer(
           (_) async => IdentityKdfOutputs(
             authCredential: Uint8List(32),
-            masterKey: Uint8List.fromList(key),
+            masterKey: testMasterKey(key),
           ),
         );
 
@@ -246,15 +248,16 @@ void main() {
     test(
       'masks the Secret Key and exports only after the password matches',
       () async {
-        when(() => store.read(_accountId))
-            .thenAnswer((_) async => Uint8List.fromList(_secret));
+        when(
+          () => store.read(_accountId),
+        ).thenAnswer((_) async => Uint8List.fromList(_secret));
         final cubit = build();
         await cubit.load();
         final ready = cubit.state as EmergencyKitSettingsReady;
         expect(ready.maskedSecretKey, 'PSK2-••••••-••••••-…-••G06J');
 
         final exported = <List<int>>[];
-        deriveReturns(Uint8List(32));
+        deriveReturns(0);
         await cubit.exportKit(
           password: 'wrong',
           sessionMasterKey: masterKey,
@@ -266,7 +269,7 @@ void main() {
         );
         expect(exported, isEmpty);
 
-        deriveReturns(masterKey);
+        deriveReturns(7);
         await cubit.exportKit(
           password: 'right',
           sessionMasterKey: masterKey,
@@ -321,13 +324,14 @@ void main() {
           userId: _accountId,
           isOnboarded: true,
           isVaultLocked: false,
-          masterKey: Uint8List(32),
+          masterKey: testMasterKey(),
           privateKey: Uint8List(32),
         ),
       );
       final store = _Store();
-      when(() => store.read(_accountId))
-          .thenAnswer((_) async => Uint8List.fromList(_secret));
+      when(
+        () => store.read(_accountId),
+      ).thenAnswer((_) async => Uint8List.fromList(_secret));
       await tester.pumpWidget(
         _app(
           BlocProvider<AuthBloc>.value(

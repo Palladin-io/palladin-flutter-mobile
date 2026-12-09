@@ -92,7 +92,7 @@ void main() {
             accountId: member,
             kdfSalt: kdfSalt,
           );
-          final master = Uint8List.fromList(derived.masterKey);
+          final master = derived.masterKey.exportBytes();
           derived.dispose();
           final nonce = core.randomBytes(length: 24);
           final private = base64Decode(fixture['privateKey'] as String);

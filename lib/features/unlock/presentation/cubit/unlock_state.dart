@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// Base class for all states of the unlock screen.
 sealed class UnlockState {
@@ -31,7 +32,7 @@ final class UnlockSuccess extends UnlockState {
     this.viaBiometrics = false,
   });
 
-  final Uint8List masterKey;
+  final core.SecretKeyHandle masterKey;
   final Uint8List privateKey;
   final bool viaBiometrics;
 }

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// Step of the registration wizard.
 enum RegisterStep {
@@ -29,7 +30,7 @@ enum RegisterStep {
 class RegisterUnlockKeys {
   const RegisterUnlockKeys({required this.masterKey, required this.privateKey});
 
-  final Uint8List masterKey;
+  final core.SecretKeyHandle masterKey;
   final Uint8List privateKey;
 }
 
