@@ -3,7 +3,6 @@ import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/totp_config.dart';
 import 'totp_service.dart';
 import 'grant_totp_source.dart';
-import '../../../../core/url/credential_host.dart';
 
 /// Pure, schema-aware projection boundary for Agent Discovery and grants.
 abstract final class AgentVisibilityProjector {
@@ -457,8 +456,8 @@ abstract final class AgentVisibilityProjector {
     };
     final url = content['url'];
     if (url is String) {
-      final host = credentialHost(url);
-      if (host != null) values['urlDomain'] = host;
+      final uri = Uri.tryParse(url.contains('://') ? url : 'https://$url');
+      if (uri != null && uri.host.isNotEmpty) values['urlDomain'] = uri.host;
     }
     final custom = content['fields'];
     if (custom is List) {

@@ -42,7 +42,6 @@ import '../widgets/script_parameters_editor.dart';
 import '../widgets/script_refs_editor.dart';
 import '../widgets/totp_section.dart';
 import '../widgets/vault_visuals.dart';
-import '../../../../core/url/credential_host.dart';
 
 /// Full-screen Add Entry form.
 ///
@@ -344,10 +343,9 @@ class _AddEntryViewState extends State<_AddEntryView> {
   Future<void> _generateCredentialPassword() async {
     final l10n = AppLocalizations.of(context)!;
     final uri = Uri.tryParse(_urlController.text.trim());
-    final domain = credentialHost(_urlController.text);
     if (uri == null ||
-        domain == null ||
         uri.scheme != 'https' ||
+        uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasPort) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -382,6 +380,7 @@ class _AddEntryViewState extends State<_AddEntryView> {
       return;
     }
     final principalId = auth.userId;
+    final domain = uri.host.toLowerCase();
     final urlSnapshot = _urlController.text.trim();
     try {
       final password = await _generatedHistory.generateForEntry(
