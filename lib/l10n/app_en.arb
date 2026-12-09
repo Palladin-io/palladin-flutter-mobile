@@ -1313,6 +1313,15 @@
   "@entryFieldNameRequired": {
     "description": "Inline validation shown when a custom field has a value but no name"
   },
+  "entryFieldNameTooLong": "Use at most {max} characters.",
+  "@entryFieldNameTooLong": {
+    "description": "Inline validation shown when a custom field name exceeds the grant label limit",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "totpSetupTitle": "One-time code",
   "@totpSetupTitle": {
     "description": "Title of the TOTP setup bottom sheet"

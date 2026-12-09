@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -277,8 +278,13 @@ class _FieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showLabelError =
-        draft.hasContent && draft.labelController.text.trim().isEmpty;
+    final labelError = !draft.hasContent
+        ? null
+        : draft.label.isEmpty
+        ? l10n.entryFieldNameRequired
+        : draft.label.length > CustomField.maxAgentFieldLabel
+        ? l10n.entryFieldNameTooLong(CustomField.maxAgentFieldLabel)
+        : null;
     final isMultiline = draft.type == CustomFieldType.multiline;
     final isHidden = draft.type == CustomFieldType.concealed;
 
@@ -312,11 +318,11 @@ class _FieldRow extends StatelessWidget {
                     ),
                   ).copyWith(counterText: ''),
                 ),
-                if (showLabelError)
+                if (labelError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.xxs),
                     child: Text(
-                      l10n.entryFieldNameRequired,
+                      labelError,
                       style: const TextStyle(
                         color: AppColors.brandRed,
                         fontSize: 11,
@@ -522,11 +528,16 @@ class _FieldDraft {
       labelController.text.trim().isNotEmpty ||
       valueController.text.trim().isNotEmpty;
 
-  bool get isComplete => labelController.text.trim().isNotEmpty;
+  // Grant payloads require an NFC label of 1-128 UTF-16 code units; the
+  // TextField counts grapheme clusters, so the limit is checked here.
+  String get label => unorm.nfc(labelController.text.trim());
+
+  bool get isComplete =>
+      label.isNotEmpty && label.length <= CustomField.maxAgentFieldLabel;
 
   CustomField? toField() {
     if (!isComplete) return null;
-    final label = labelController.text.trim();
+    final label = this.label;
     final value = valueController.text.trim();
     return switch (type) {
       CustomFieldType.text => CustomField.text(

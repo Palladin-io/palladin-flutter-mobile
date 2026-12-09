@@ -221,7 +221,7 @@ void main() {
 
         await create;
 
-        expect(deliveredPayload!['schema'], 'palladin.grant-payload.v2');
+        expect(deliveredPayload!['schema'], 'palladin.grant-payload.v3');
         if (fixture.type == EntryType.credential) {
           final totp =
               (deliveredPayload!['fields'] as List).singleWhere(
@@ -304,7 +304,7 @@ void main() {
             fieldIds: const ['password', 'totp'],
             reviewedEntryRevision: '7',
           );
-          expect(deliveredPayload!['schema'], 'palladin.grant-payload.v2');
+          expect(deliveredPayload!['schema'], 'palladin.grant-payload.v3');
           final source =
               (deliveredPayload!['fields'] as List).last['value'] as Map;
           expect(source['source'], 'totp');

@@ -1,3 +1,5 @@
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
+
 import '../../domain/entities/agent_visibility_policy.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/totp_config.dart';
@@ -115,9 +117,11 @@ abstract final class AgentVisibilityProjector {
     renewableTotp: false,
   );
 
-  /// Standard Entry grants carry a renewable source encrypted to the runtime.
-  /// Get/Exec/Inject output only freshly derived codes, never this source.
-  static Map<String, dynamic> grantPayloadV2({
+  /// Standard Entry grants (GrantPayload v3 = v2 + custom field labels) carry
+  /// a renewable TOTP source encrypted to the runtime and the Member's label for
+  /// each granted custom field, so an Agent can select it by name. Get/Exec/
+  /// Inject output only freshly derived codes, never this source.
+  static Map<String, dynamic> grantPayloadV3({
     required EntryType type,
     required String vaultId,
     required String agentLabel,
@@ -196,6 +200,8 @@ abstract final class AgentVisibilityProjector {
           AgentFieldAccess.onGrantRuntime => 'runtime',
           _ => throw const FormatException('Grant field mode is invalid'),
         },
+        if (renewableTotp && descriptor.id.startsWith('custom:'))
+          'label': _grantLabel(_customField(content, policyId)?['label']),
         'value': _grantValue(descriptor, value, vaultId, now, renewableTotp),
       });
     }
@@ -206,7 +212,7 @@ abstract final class AgentVisibilityProjector {
     );
     return {
       'schema': renewableTotp
-          ? 'palladin.grant-payload.v2'
+          ? 'palladin.grant-payload.v3'
           : 'palladin.grant-payload.v1',
       'entryType': type.name,
       'fields': fields,
@@ -224,6 +230,7 @@ abstract final class AgentVisibilityProjector {
     if (!const {
           'palladin.grant-payload.v1',
           'palladin.grant-payload.v2',
+          'palladin.grant-payload.v3',
         }.contains(payload['schema']) ||
         fields is! List) {
       throw const FormatException('Malformed production Grant payload');
@@ -359,6 +366,18 @@ abstract final class AgentVisibilityProjector {
           .toList(growable: false);
     }
     return value;
+  }
+
+  // The Agent runtime rejects a v3 label outside this contract, so a malformed
+  // label fails here instead of producing a grant the Agent cannot open.
+  static String _grantLabel(Object? label) {
+    if (label is! String ||
+        label.isEmpty ||
+        label.length > 128 ||
+        unorm.nfc(label) != label) {
+      throw const FormatException('Grant field label is invalid');
+    }
+    return label;
   }
 
   static String _referenceFieldId(String value) => switch (value) {

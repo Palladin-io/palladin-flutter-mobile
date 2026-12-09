@@ -289,8 +289,9 @@ unchanged** on save so an older client never drops a newer client's fields.
   the CLI and never enter backend requests.
 - **Granular Grant projection** — `AgentVisibilityProjector` converts the
   authenticated MemberSecret policy into the production
-  `palladin.grant-payload.v2` plaintext consumed by the native runtime. It maps
-  built-ins to canonical IDs, prefixes custom UUIDs with `custom:`, sorts the
+  `palladin.grant-payload.v3` plaintext consumed by the native runtime. It maps
+  built-ins to canonical IDs, prefixes custom UUIDs with `custom:` and adds the
+  Member's custom field label, sorts the
   completed field array, and only then derives the structural Grant field list.
   Legacy Script references without `vaultId` are normalized to the Script
   Entry's current Vault before encryption. Existing envelope profiles and their
