@@ -259,8 +259,6 @@ final class CanonicalEntrySnapshot {
   }
 }
 
-/// Minimal wipeable projection used while sealing Script reference packages.
-/// It never owns the complete referenced MemberSecret.
 /// One Script reference target: its authenticated MemberSecret bytes, from
 /// which the shared core projects only the referenced fields.
 final class CanonicalScriptReference {
