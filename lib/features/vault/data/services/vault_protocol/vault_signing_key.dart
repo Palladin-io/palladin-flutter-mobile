@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../../core/crypto/signature/signature_suite.dart';
 import 'vault_protocol_bytes.dart';
@@ -83,7 +86,7 @@ SigningKeyPublication vaultSigningPublication(
 }
 
 /// `PLDNV2SIG:VAULT-SIGNING-KEY-CONTINUITY:` transcript binding one Vault
-/// signing key generation to its successor.
+/// signing key generation to its successor, from the Rust core.
 Uint8List vaultSigningKeyContinuityTranscript({
   required SignatureSuiteService suites,
   required String organizationId,
@@ -91,26 +94,21 @@ Uint8List vaultSigningKeyContinuityTranscript({
   required SigningKeyPublication previous,
   required SigningKeyPublication next,
 }) {
-  Uint8List sized(String value) {
-    final bytes = VaultProtocolBytes.utf8Encode(value);
-    return VaultProtocolBytes.concat([
-      VaultProtocolBytes.u16(bytes.length),
-      bytes,
-    ]);
+  // The fingerprints keep their typed signature-suite failures.
+  _suiteCall(() => suites.fingerprint(previous));
+  _suiteCall(() => suites.fingerprint(next));
+  try {
+    return core.vaultSigningKeyContinuityTranscript(
+      scopeJson: jsonEncode({
+        'organizationId': organizationId,
+        'vaultId': vaultId,
+      }),
+      previousJson: jsonEncode(previous.toJson()),
+      nextJson: jsonEncode(next.toJson()),
+    );
+  } on core.PalladinCryptoException {
+    throw const FormatException('Invalid Vault signing key continuity scope');
   }
-
-  return VaultProtocolBytes.concat([
-    VaultProtocolBytes.utf8Encode(VaultSignatureContexts.continuity),
-    VaultProtocolBytes.u16(signatureSuiteProtocolVersion),
-    VaultProtocolBytes.uuid(organizationId),
-    VaultProtocolBytes.uuid(vaultId),
-    sized(previous.signatureSuiteId),
-    VaultProtocolBytes.u32(previous.keyVersion),
-    _suiteCall(() => suites.fingerprint(previous)),
-    sized(next.signatureSuiteId),
-    VaultProtocolBytes.u32(next.keyVersion),
-    _suiteCall(() => suites.fingerprint(next)),
-  ]);
 }
 
 /// One opened Vault signing key generation. The private key lives only in

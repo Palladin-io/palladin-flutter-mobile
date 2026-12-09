@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
@@ -149,25 +151,14 @@ final class AgentStructureSignatureVerifier {
     required String? signatureSuiteId,
     required int? agentSigningKeyVersion,
     required ReasonSignedParts parts,
-  }) {
-    final wrapperSuite = ascii.encode(parts.wrapperSuiteId);
-    return VaultProtocolBytes.concat([
-      ascii.encode(reasonContext),
-      VaultProtocolBytes.u16(signatureSuiteProtocolVersion),
-      if (signatureSuiteId != null && agentSigningKeyVersion != null) ...[
-        VaultProtocolBytes.u16(signatureSuiteId.length),
-        ascii.encode(signatureSuiteId),
-        (ByteData(
-          4,
-        )..setUint32(0, agentSigningKeyVersion)).buffer.asUint8List(),
-      ],
-      parts.descriptorAad,
-      parts.encodedSuitePayload,
-      VaultProtocolBytes.u16(wrapperSuite.length),
-      wrapperSuite,
-      parts.encodedSealedKeyPackage,
-    ]);
-  }
+  }) => core.encryptedReasonTranscript(
+    descriptorAad: parts.descriptorAad,
+    encodedSuitePayload: parts.encodedSuitePayload,
+    wrapperSuiteId: parts.wrapperSuiteId,
+    encodedSealedKeyPackage: parts.encodedSealedKeyPackage,
+    signingSuiteId: signatureSuiteId,
+    signingKeyVersion: agentSigningKeyVersion,
+  );
 
   void _verifyFrozen(
     SigningKeyPublication currentKey,
