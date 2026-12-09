@@ -1206,6 +1206,7 @@
   "entryStateDeleted": "Ostatnio usunięte",
   "entryArchivedRecoverability": "Zarchiwizowany · można przywrócić",
   "entryDeletedRecoverability": "Ostatnio usunięty · możliwy do odzyskania w okresie retencji",
+  "entryUnreadable": "Nieczytelny wpis",
   "entryCorruptProjection": "Nie udało się zweryfikować zaszyfrowanych metadanych",
   "entryArchiveTitle": "Archiwum",
   "entryArchiveSubtitle": "Wpisy poza aktywnym sejfem",

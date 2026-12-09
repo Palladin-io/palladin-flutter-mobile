@@ -16,6 +16,7 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.d
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 
 class _MockEntryCrypto extends Mock implements EntryV2CryptoService {}
 
@@ -341,9 +342,15 @@ void main() {
       ),
     ).thenAnswer(
       (_) async => {
+        'schema': 'palladin.member-index.v1',
+        'entryType': 'credential',
         'memberLabel': 'Offline credential',
-        'entryType': 1,
-        'searchFields': ['offline'],
+        'description': 'offline',
+        'icon': null,
+        'color': null,
+        'username': null,
+        'urlDomain': null,
+        'customIndex': <Object>[],
       },
     );
     service = MemberSyncService(
@@ -965,6 +972,69 @@ void main() {
       );
     });
   }
+
+  test(
+    'an Entry its plaintext reader rejects is unreadable, not a failed list',
+    () async {
+      const unreadableId = '44444444-4444-4444-8444-444444444444';
+      final fixture =
+          jsonDecode(
+                File(
+                  'test/fixtures/current_member_entry_sync_v2/valid-snapshot.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final response = Map<String, dynamic>.from(fixture['response'] as Map);
+      final item = (response['items'] as List).single as Map;
+      final unreadable = jsonDecode(
+        jsonEncode(item).replaceAll(item['entryId'] as String, unreadableId),
+      );
+      response['items'] = [item, unreadable];
+      remote.snapshotPage = MemberSnapshotPage.fromJson(response);
+      when(
+        () => entryCrypto.openMemberIndex(
+          envelope: any(named: 'envelope'),
+          vaultKey: any(named: 'vaultKey'),
+        ),
+      ).thenAnswer((invocation) async {
+        final envelope =
+            invocation.namedArguments[#envelope] as Map<String, dynamic>;
+        final scope = (envelope['descriptor'] as Map)['scope'] as Map;
+        if (scope['entryId'] == unreadableId) {
+          throw const VaultPlaintextFormatException('schema');
+        }
+        return {
+          'schema': 'palladin.member-index.v1',
+          'entryType': 'credential',
+          'memberLabel': 'Readable',
+          'description': null,
+          'icon': null,
+          'color': null,
+          'username': null,
+          'urlDomain': null,
+          'customIndex': <Object>[],
+        };
+      });
+
+      final vaultId = snapshot.accessContext.vaultId;
+      await service.synchronize(
+        vaultId: vaultId,
+        vaultKey: Uint8List(32),
+        minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
+        authority: authority,
+        authoritativeMemberVaultKey: snapshot.memberVaultKey,
+      );
+
+      final entries = {
+        for (final entry in service.entries(vaultId)) entry.entryId: entry,
+      };
+      expect(entries, hasLength(2));
+      expect(entries[unreadableId]!.corrupt, isTrue);
+      expect(entries[unreadableId]!.memberLabel, isEmpty);
+      expect(entries[item['entryId']]!.corrupt, isFalse);
+      expect(entries[item['entryId']]!.memberLabel, 'Readable');
+    },
+  );
 
   test('initial synchronization is snapshot plus one closing delta', () async {
     final durable = expectLater(

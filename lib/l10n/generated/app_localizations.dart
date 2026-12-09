@@ -7094,6 +7094,12 @@ abstract class AppLocalizations {
   /// **'Recently deleted · recoverable during retention'**
   String get entryDeletedRecoverability;
 
+  /// No description provided for @entryUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreadable item'**
+  String get entryUnreadable;
+
   /// No description provided for @entryCorruptProjection.
   ///
   /// In en, this message translates to:

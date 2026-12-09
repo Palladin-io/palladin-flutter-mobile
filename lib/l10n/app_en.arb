@@ -3803,6 +3803,7 @@
   "entryStateDeleted": "Recently deleted",
   "entryArchivedRecoverability": "Archived · can be restored",
   "entryDeletedRecoverability": "Recently deleted · recoverable during retention",
+  "entryUnreadable": "Unreadable item",
   "entryCorruptProjection": "Encrypted metadata could not be verified",
   "entryArchiveTitle": "Archive",
   "entryArchiveSubtitle": "Items kept outside your active vault",

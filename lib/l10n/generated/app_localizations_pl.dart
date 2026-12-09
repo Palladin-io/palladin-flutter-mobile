@@ -4010,6 +4010,9 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ostatnio usunięty · możliwy do odzyskania w okresie retencji';
 
   @override
+  String get entryUnreadable => 'Nieczytelny wpis';
+
+  @override
   String get entryCorruptProjection =>
       'Nie udało się zweryfikować zaszyfrowanych metadanych';
 

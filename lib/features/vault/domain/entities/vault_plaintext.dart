@@ -4,10 +4,8 @@ import 'dart:typed_data';
 import 'sign_in_method.dart';
 
 /// A malformed or unsupported Vault v2 plaintext document.
-final class VaultPlaintextFormatException implements Exception {
-  const VaultPlaintextFormatException(this.message);
-
-  final String message;
+final class VaultPlaintextFormatException extends FormatException {
+  const VaultPlaintextFormatException(super.message);
 
   @override
   String toString() => 'VaultPlaintextFormatException: $message';
@@ -206,7 +204,7 @@ final class MemberVaultMetadata {
     }
     return MemberVaultMetadata(
       name: _string(json['name'], 'name', min: 1, max: 256),
-      description: _nullableString(json, 'description', max: 2000),
+      description: _nullableString(json, 'description', max: _unbounded),
       icon: VaultPlaintextIcon.parse(_required(json, 'icon')),
       color: _color(_required(json, 'color')),
       grantMode: grantMode,
@@ -298,14 +296,14 @@ final class MemberIndex {
             label: _string(
               item['label'],
               'customIndex.label',
-              min: 1,
-              max: 256,
+              min: 0,
+              max: _unbounded,
             ),
             value: _string(
               item['value'],
               'customIndex.value',
-              min: 1,
-              max: 8192,
+              min: 0,
+              max: _unbounded,
             ),
           );
         })
@@ -315,18 +313,14 @@ final class MemberIndex {
       memberLabel: _string(
         json['memberLabel'],
         'memberLabel',
-        min: 1,
-        max: 256,
+        min: 0,
+        max: _unbounded,
       ),
-      description: _nullableString(json, 'description', max: 2048),
+      description: _nullableString(json, 'description', max: _unbounded),
       icon: VaultPlaintextIcon.parse(_required(json, 'icon')),
       color: _color(_required(json, 'color')),
-      username: _nullableString(json, 'username', max: 8192),
-      // Web keeps the imported URL-domain projection as a normalized string.
-      // It can contain legacy Android/app URLs and is therefore not limited to
-      // the DNS hostname ceiling. Hostname normalization happens only when an
-      // an optional public icon is reserved before encryption.
-      urlDomain: _nullableString(json, 'urlDomain', max: 8192),
+      username: _nullableString(json, 'username', max: _unbounded),
+      urlDomain: _nullableString(json, 'urlDomain', max: _unbounded),
       customIndex: custom,
     );
   }
@@ -930,6 +924,10 @@ String _canonicalDouble(double value) {
   );
   return encoded;
 }
+
+/// Readers map plaintext the shared core already validated; lengths are the
+/// core's contract, not repeated here.
+const _unbounded = 1 << 31;
 
 Object? _required(Map<String, Object?> map, String key) {
   if (!map.containsKey(key)) {

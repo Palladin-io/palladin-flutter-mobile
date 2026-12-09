@@ -281,7 +281,12 @@ class EntryV2CryptoService {
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,
     required Uint8List vaultKey,
-  }) => _openJson(envelope, vaultKey, EnvelopePurpose.memberIndex);
+  }) => _openJson(
+    envelope,
+    vaultKey,
+    EnvelopePurpose.memberIndex,
+    VaultPlaintextKind.memberIndex,
+  );
 
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
@@ -290,7 +295,12 @@ class EntryV2CryptoService {
   }) async {
     final dek = await _open(entryKey, vaultKey, EnvelopePurpose.entryDekByVk);
     try {
-      return await _openJson(memberSecret, dek, EnvelopePurpose.memberSecret);
+      return await _openJson(
+        memberSecret,
+        dek,
+        EnvelopePurpose.memberSecret,
+        VaultPlaintextKind.memberSecret,
+      );
     } finally {
       dek.fillRange(0, dek.length, 0);
     }
@@ -337,16 +347,11 @@ class EntryV2CryptoService {
     Map<String, dynamic> envelope,
     Uint8List key,
     EnvelopePurpose purpose,
+    VaultPlaintextKind kind,
   ) async {
     final plaintext = await _open(envelope, key, purpose);
     try {
-      final value = jsonDecode(utf8.decode(plaintext));
-      if (value is! Map<String, dynamic>) {
-        throw const VaultPlaintextFormatException(
-          'Plaintext is not an object.',
-        );
-      }
-      return value;
+      return VaultPlaintextCodec.parse(kind, plaintext);
     } finally {
       plaintext.fillRange(0, plaintext.length, 0);
     }

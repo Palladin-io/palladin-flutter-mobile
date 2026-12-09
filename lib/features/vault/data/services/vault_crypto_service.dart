@@ -114,10 +114,10 @@ class VaultCryptoService {
               metadataJson['encodedSuitePayload'] as String,
             ),
           );
-      final decoded = jsonDecode(utf8.decode(plaintext));
-      if (decoded is! Map<String, dynamic>) {
-        throw const VaultPlaintextFormatException('Metadata is not an object.');
-      }
+      final decoded = VaultPlaintextCodec.parse(
+        VaultPlaintextKind.memberVaultMetadata,
+        plaintext,
+      );
       final discoveryJson = json['discoveryKey'];
       if (discoveryJson is Map<String, dynamic>) {
         discoveryKey = await _openVkWrappedEnvelope(

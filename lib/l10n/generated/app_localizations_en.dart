@@ -3973,6 +3973,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Recently deleted · recoverable during retention';
 
   @override
+  String get entryUnreadable => 'Unreadable item';
+
+  @override
   String get entryCorruptProjection =>
       'Encrypted metadata could not be verified';
 

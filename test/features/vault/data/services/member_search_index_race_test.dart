@@ -80,9 +80,15 @@ void main() {
             await resume.future;
           }
           return {
+            'schema': 'palladin.member-index.v1',
+            'entryType': 'credential',
             'memberLabel': 'Synthetic',
-            'entryType': 1,
-            'searchFields': <String>[],
+            'description': null,
+            'icon': null,
+            'color': null,
+            'username': null,
+            'urlDomain': null,
+            'customIndex': <Object>[],
           };
         });
         when(

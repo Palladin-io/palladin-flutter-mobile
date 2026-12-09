@@ -187,11 +187,11 @@ void main() {
 
   test('a copy cannot create an index that its own reader rejects', () {
     for (final values in [
-      {'credential.username': 'x' * 8193, 'credential.password': 'pass'},
+      {'credential.username': 'user\ud800', 'credential.password': 'pass'},
       {
         'credential.username': 'user',
         'credential.password': 'pass',
-        'description': 'x' * 2049,
+        'description': '\udc00',
       },
     ]) {
       final source = _snapshot('credential', values);

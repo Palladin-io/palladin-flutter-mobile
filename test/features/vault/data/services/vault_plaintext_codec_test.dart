@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
@@ -25,6 +26,23 @@ void main() {
           expect(encode, throwsA(isA<VaultPlaintextFormatException>()));
         } else {
           expect(utf8.decode(encode()! as List<int>), expected['canonical']);
+        }
+      });
+    }
+
+    for (final vector in cases.where((item) => item['operation'] == 'parse')) {
+      test(vector['id'], () {
+        final expected = vector['expected'] as Map<String, dynamic>;
+        Map<String, dynamic> parse() => VaultPlaintextCodec.parse(
+          VaultPlaintextKind.memberSecret,
+          Uint8List.fromList(utf8.encode(vector['inputJson'] as String)),
+        );
+        if (expected['error'] != null) {
+          expect(parse, throwsA(isA<VaultPlaintextFormatException>()));
+        } else if (expected.containsKey('canonical')) {
+          expect(parse(), jsonDecode(expected['canonical'] as String));
+        } else {
+          expect(parse()['icon'], expected['icon']);
         }
       });
     }

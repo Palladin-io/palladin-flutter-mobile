@@ -1757,11 +1757,17 @@ final class MemberSyncService
       if (entryDek.length != 32) {
         throw const FormatException('Unwrapped Entry DEK must be 32 bytes');
       }
-      final decoded = await _entryCrypto.openMemberIndex(
-        envelope: memberIndex,
-        vaultKey: entryDek,
-      );
-      return _parseIndex(item, decoded);
+      try {
+        final decoded = await _entryCrypto.openMemberIndex(
+          envelope: memberIndex,
+          vaultKey: entryDek,
+        );
+        return _parseIndex(item, decoded);
+      } on VaultPlaintextFormatException {
+        // Authenticated plaintext that fails the shared contract is listed as
+        // unreadable; it must not hide the rest of the Vault.
+        return _unreadable(item);
+      }
     } finally {
       entryDek?.fillRange(0, entryDek.length, 0);
     }
@@ -1847,9 +1853,6 @@ final class MemberSyncService
     MemberSyncItemModel item,
     Map<String, dynamic> json,
   ) {
-    if (!json.containsKey('schema')) {
-      return _parseCompactIndex(item, json);
-    }
     final index = MemberIndex.fromJson(Map<String, Object?>.from(json));
     final fields = <String>[
       index.memberLabel,
@@ -1877,100 +1880,16 @@ final class MemberSyncService
     );
   }
 
-  /// Parses the compact MemberIndex contract emitted by the active web Vault
-  /// v2 writer. This is a closed protocol variant, not a permissive legacy
-  /// fallback: unknown keys and values fail closed as corrupt projections.
-  MemberIndexEntry _parseCompactIndex(
-    MemberSyncItemModel item,
-    Map<String, dynamic> json,
-  ) {
-    const requiredKeys = {'memberLabel', 'entryType', 'searchFields'};
-    const allowedKeys = {...requiredKeys, 'iconReference', 'autofillDomains'};
-    if (!json.keys.toSet().containsAll(requiredKeys) ||
-        json.keys.any((key) => !allowedKeys.contains(key))) {
-      throw const VaultPlaintextFormatException(
-        'Invalid compact MemberIndex fields.',
-      );
-    }
-
-    final memberLabel = _boundedUtf8String(
-      json['memberLabel'],
-      maximumBytes: 256,
-      field: 'memberLabel',
-    );
-    final entryType = json['entryType'];
-    if (entryType is! int || entryType < 0 || entryType > 3) {
-      throw const VaultPlaintextFormatException('Invalid entryType.');
-    }
-    final rawSearchFields = json['searchFields'];
-    if (rawSearchFields is! List || rawSearchFields.length > 16) {
-      throw const VaultPlaintextFormatException('Invalid searchFields.');
-    }
-    final searchFields = rawSearchFields
-        .map(
-          (value) => _boundedUtf8String(
-            value,
-            maximumBytes: 8192,
-            field: 'searchFields',
-          ),
-        )
-        .toList(growable: false);
-    if (searchFields.fold<int>(
-          0,
-          (total, value) => total + utf8.encode(value).length,
-        ) >
-        8192) {
-      throw const VaultPlaintextFormatException(
-        'MemberIndex searchFields exceed protocol limit.',
-      );
-    }
-    final iconReference = json['iconReference'] == null
-        ? null
-        : _boundedUtf8String(
-            json['iconReference'],
-            maximumBytes: 1024,
-            field: 'iconReference',
-          );
-    final rawAutofillDomains = json['autofillDomains'];
-    if (rawAutofillDomains != null &&
-        (rawAutofillDomains is! List || rawAutofillDomains.length > 16)) {
-      throw const VaultPlaintextFormatException('Invalid autofillDomains.');
-    }
-    final List<String> autofillDomains = rawAutofillDomains == null
-        ? const <String>[]
-        : (rawAutofillDomains as List)
-              .map<String>(
-                (value) => _boundedUtf8String(
-                  value,
-                  maximumBytes: 2048,
-                  field: 'autofillDomains',
-                ),
-              )
-              .toList(growable: false);
-
-    return MemberIndexEntry(
-      entryId: item.entryId,
-      entryType: entryType,
-      memberLabel: memberLabel,
-      searchFields: searchFields,
-      revision: item.memberIndexRevision!,
-      currentKeyVersion: item.currentKeyVersion!,
-      state: _state(item.state),
-      autofillDomains: autofillDomains,
-      iconReference: iconReference,
-    );
-  }
-
-  String _boundedUtf8String(
-    Object? value, {
-    required int maximumBytes,
-    required String field,
-  }) {
-    if (value is! String || utf8.encode(value).length > maximumBytes) {
-      throw VaultPlaintextFormatException('Invalid $field.');
-    }
-    return value;
-  }
+  MemberIndexEntry _unreadable(MemberSyncItemModel item) => MemberIndexEntry(
+    entryId: item.entryId,
+    entryType: 0,
+    memberLabel: '',
+    searchFields: const [],
+    revision: item.memberIndexRevision!,
+    currentKeyVersion: item.currentKeyVersion!,
+    state: _state(item.state),
+    corrupt: true,
+  );
 
   MemberEntryState _state(Object? value) => switch (value) {
     'active' || 'Active' || 0 || 1 => MemberEntryState.active,

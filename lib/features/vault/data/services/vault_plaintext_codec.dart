@@ -25,6 +25,17 @@ abstract final class VaultPlaintextCodec {
     () => core.plaintextEncode(kind: kind.name, valueJson: jsonEncode(value)),
   );
 
+  /// The validated, normalized value of opened plaintext bytes.
+  static Map<String, dynamic> parse(VaultPlaintextKind kind, Uint8List bytes) {
+    final value = jsonDecode(
+      _guard(() => core.plaintextParse(kind: kind.name, bytes: bytes)),
+    );
+    if (value is! Map<String, dynamic>) {
+      throw const VaultPlaintextFormatException('Plaintext is not an object.');
+    }
+    return value;
+  }
+
   static Uint8List encodeGrantPayload(Map<String, Object?> payload) =>
       encode(switch (payload['schema']) {
         'palladin.grant-payload.v2' => VaultPlaintextKind.grantPayloadV2,
