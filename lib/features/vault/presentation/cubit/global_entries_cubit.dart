@@ -10,6 +10,7 @@ import '../../domain/entities/entry_entity.dart';
 import '../../data/services/member_sync_service.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../../domain/entities/vault_entity.dart';
+import '../../../../core/url/credential_host.dart';
 
 /// A presentation-only join. Secrets and unwrapped keys never enter this row.
 final class GlobalEntryRow {
@@ -32,10 +33,7 @@ final class GlobalEntryRow {
       icon: entry.iconReference,
       createdAt: epoch,
       updatedAt: epoch,
-      urlDomain: domain == null
-          ? null
-          : Uri.tryParse(domain.contains('://') ? domain : 'https://$domain')
-                ?.host,
+      urlDomain: domain == null ? null : credentialHost(domain),
       currentRevision: entry.revision,
       currentKeyVersion: entry.currentKeyVersion,
       lifecycleState: entry.state,

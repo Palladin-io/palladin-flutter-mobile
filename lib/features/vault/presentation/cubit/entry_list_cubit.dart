@@ -8,6 +8,7 @@ import '../../domain/exceptions/entry_exceptions.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../../data/services/member_entry_list_service.dart';
 import 'entry_list_state.dart';
+import '../../../../core/url/credential_host.dart';
 
 export 'entry_list_state.dart';
 
@@ -91,7 +92,7 @@ class EntryListCubit extends Cubit<EntryListState> {
 
   static String? _hostname(String? url) {
     if (url == null || url.isEmpty) return null;
-    return Uri.tryParse(url.contains('://') ? url : 'https://$url')?.host;
+    return credentialHost(url);
   }
 
   void lock() {

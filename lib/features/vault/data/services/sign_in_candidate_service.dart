@@ -5,6 +5,7 @@ import '../../domain/entities/member_index_entry.dart';
 import '../../domain/entities/sign_in_method.dart';
 import 'local_current_entry_service.dart';
 import 'member_sync_service.dart';
+import '../../../../core/url/credential_host.dart';
 
 /// An existing Palladin Credential the user may explicitly link as the
 /// provider account of a sign-in method.
@@ -113,10 +114,7 @@ class SignInCandidateService {
   }
 
   static bool _owns(SignInProvider provider, String domain) {
-    final uri = Uri.tryParse(
-      domain.contains('://') ? domain : 'https://$domain',
-    );
-    final host = uri?.host ?? '';
-    return host.isNotEmpty && provider.ownsHost(host);
+    final host = credentialHost(domain);
+    return host != null && provider.ownsHost(host);
   }
 }
