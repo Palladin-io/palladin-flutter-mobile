@@ -2213,12 +2213,13 @@ class CanonicalEntryDetailService
         urlDomain: _domain(content['url'] as String? ?? ''),
         totp: switch (content['totp']) {
           null => null,
-          final Map config => Map<String, Object?>.from(config),
-          final String uri =>
+          final Map config => CredentialSecretContent.canonicalTotp(config),
+          final String uri => CredentialSecretContent.canonicalTotp(
             TotpConfig.parseUri(uri)?.toJson() ??
                 (throw const FormatException(
                   'Invalid native TOTP configuration',
                 )),
+          ),
           _ => throw const FormatException('Invalid native TOTP configuration'),
         },
         notes: content['notes'] as String?,

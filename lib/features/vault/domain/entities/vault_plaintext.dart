@@ -420,6 +420,15 @@ final class CredentialSecretContent extends MemberSecretContent {
     required this.notes,
     required super.customFields,
   });
+
+  /// The contract TOTP object always carries `issuer` and `account`, as
+  /// explicit `null` when absent.
+  static Map<String, Object?> canonicalTotp(Map<Object?, Object?> value) => {
+    for (final entry in value.entries) entry.key as String: entry.value,
+    'issuer': value['issuer'],
+    'account': value['account'],
+  };
+
   final String username;
   final String password;
   final String? url;

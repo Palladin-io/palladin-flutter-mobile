@@ -409,6 +409,7 @@ void main() {
         'algorithm': 'SHA256',
         'digits': 8,
         'period': 45,
+        'issuer': null,
         'account': 'Account',
       });
       expect(content.customFields.single.value, content.totp);
@@ -472,6 +473,8 @@ void main() {
         'algorithm': 'SHA1',
         'digits': 6,
         'period': 30,
+        'issuer': null,
+        'account': null,
       });
       expect(
         codec.decode('otpauth://totp/Issuer:Account?secret=JBSWY3DPEHPK3PXP'),

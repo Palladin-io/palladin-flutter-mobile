@@ -1066,7 +1066,11 @@ void main() {
                     ),
                   ).captured.single
                   as MemberSecret;
-          expect((captured.content as CredentialSecretContent).totp, config);
+          expect((captured.content as CredentialSecretContent).totp, {
+            ...config,
+            'issuer': null,
+            'account': null,
+          });
           expect(captured.content.customFields, isEmpty);
           expect(
             captured.agentFieldAccess['credential.totp']?.name,
