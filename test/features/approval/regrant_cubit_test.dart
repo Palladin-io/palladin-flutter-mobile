@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:mobile_palladin/features/approval/domain/exceptions/approval_exceptions.dart';
 import 'package:mobile_palladin/features/approval/domain/repositories/approval_repository.dart';
 import 'package:mobile_palladin/features/approval/presentation/cubit/regrant_cubit.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
@@ -250,6 +251,32 @@ void main() {
         ),
       ).called(1);
       verify(() => agentsRepository.getAgent('agent-1')).called(1);
+    },
+  );
+
+  test(
+    'an empty previous field selection is refused before any request',
+    () async {
+      final empty = GranularRegrantCubit(
+        repository: repository,
+        agentsRepository: agentsRepository,
+        vaultId: args.vaultId,
+        agentId: args.agentId,
+        entryId: args.entryId,
+        selectedFieldIds: const [],
+      );
+
+      await empty.submit(
+        privateKey: Uint8List.fromList([1, 2, 3]),
+        limit: const GrantLifetime(),
+        methods: const [GrantMethod.get],
+      );
+
+      expect(empty.state.status, RegrantStatus.error);
+      expect(empty.state.error, ApprovalErrorKind.noFields);
+      verifyZeroInteractions(repository);
+      verifyNever(() => agentsRepository.getAgent(any()));
+      await empty.close();
     },
   );
 }

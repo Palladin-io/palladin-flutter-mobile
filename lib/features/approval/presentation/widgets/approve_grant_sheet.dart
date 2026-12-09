@@ -134,7 +134,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
       _approvalCubit.reportVaultLocked();
       return;
     }
-    if (_methods.isEmpty || review == null || review.fields.isEmpty) {
+    if (_methods.isEmpty || review == null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(

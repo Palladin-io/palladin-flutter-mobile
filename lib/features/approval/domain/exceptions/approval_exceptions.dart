@@ -45,6 +45,10 @@ enum ApprovalErrorKind {
   /// Agent with a Script grant in it still has a read-only encryption key.
   vaultSigningKeyMigrationAgentKeyPending,
 
+  /// A GRANULAR grant with no fields: its field-set commitment needs at
+  /// least one field, so nothing is sent.
+  noFields,
+
   /// Any other unexpected failure.
   unknown,
 }

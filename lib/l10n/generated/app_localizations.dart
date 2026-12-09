@@ -4862,6 +4862,12 @@ abstract class AppLocalizations {
   /// **'Could not securely prepare the credential. Please try again.'**
   String get approvalErrorCrypto;
 
+  /// Error — a granular grant without any field cannot be created
+  ///
+  /// In en, this message translates to:
+  /// **'This access includes no fields. Choose at least one field.'**
+  String get approvalErrorNoFields;
+
   /// Error — vault locked, no in-memory key to produce the envelope
   ///
   /// In en, this message translates to:

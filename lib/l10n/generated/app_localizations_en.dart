@@ -2718,6 +2718,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not securely prepare the credential. Please try again.';
 
   @override
+  String get approvalErrorNoFields =>
+      'This access includes no fields. Choose at least one field.';
+
+  @override
   String get approvalErrorVaultLocked =>
       'Unlock your vault first to approve this request.';
 

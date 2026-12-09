@@ -817,6 +817,7 @@
   "approvalErrorValidation": "Żądanie zostało odrzucone. Sprawdź dane i spróbuj ponownie.",
   "approvalErrorNetwork": "Nie można połączyć się z serwerem. Sprawdź połączenie.",
   "approvalErrorCrypto": "Nie udało się bezpiecznie przygotować poświadczenia. Spróbuj ponownie.",
+  "approvalErrorNoFields": "Wybierz co najmniej jedno pole.",
   "approvalErrorVaultLocked": "Najpierw odblokuj sejf, aby zatwierdzić tę prośbę.",
   "approvalErrorKeyMigrationPending": "Ten agent musi najpierw zaktualizować swój klucz szyfrujący, zanim otrzyma dostęp.",
   "approvalErrorAgentSignature": "Nie udało się zweryfikować podpisu agenta pod tą prośbą. Nie można jej zatwierdzić.",

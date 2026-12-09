@@ -2707,6 +2707,10 @@
   "@approvalErrorCrypto": {
     "description": "Error — on-device crypto failure producing the envelope"
   },
+  "approvalErrorNoFields": "Select at least one field.",
+  "@approvalErrorNoFields": {
+    "description": "Error — a granular grant without any field cannot be created"
+  },
   "approvalErrorVaultLocked": "Unlock your vault first to approve this request.",
   "@approvalErrorVaultLocked": {
     "description": "Error — vault locked, no in-memory key to produce the envelope"

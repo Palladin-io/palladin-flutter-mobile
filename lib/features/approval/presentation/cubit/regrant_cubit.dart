@@ -195,6 +195,25 @@ final class GranularRegrantCubit extends RegrantCubit {
   final String entryId;
   final List<String>? selectedFieldIds;
 
+  /// A previous selection with no fields cannot form a field-set commitment.
+  @override
+  Future<void> submit({
+    required Uint8List privateKey,
+    required GrantLimit limit,
+    required List<GrantMethod> methods,
+  }) async {
+    if (selectedFieldIds?.isEmpty ?? false) {
+      emit(
+        state.copyWith(
+          status: RegrantStatus.error,
+          error: ApprovalErrorKind.noFields,
+        ),
+      );
+      return;
+    }
+    return super.submit(privateKey: privateKey, limit: limit, methods: methods);
+  }
+
   @override
   Future<void> _createGrant({
     required String agentPublicKey,

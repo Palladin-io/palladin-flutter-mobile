@@ -121,6 +121,15 @@ class GrantApprovalCubit extends Cubit<GrantApprovalState> {
     required List<String> fieldIds,
     required String reviewedEntryRevision,
   }) async {
+    if (fieldIds.isEmpty) {
+      emit(
+        state.copyWith(
+          status: GrantApprovalStatus.error,
+          error: ApprovalErrorKind.noFields,
+        ),
+      );
+      return;
+    }
     emit(
       state.copyWith(status: GrantApprovalStatus.submitting, clearError: true),
     );

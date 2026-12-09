@@ -69,6 +69,24 @@ void main() {
     },
   );
 
+  test('a grant without fields is refused before any request', () async {
+    final repository = _Repository();
+    final cubit = GrantApprovalCubit(repository: repository, grant: _grant());
+
+    await cubit.approve(
+      privateKey: Uint8List.fromList([1, 2, 3, 4]),
+      limit: const GrantLifetime(),
+      methods: const [GrantMethod.get],
+      fieldIds: const [],
+      reviewedEntryRevision: '1',
+    );
+
+    expect(cubit.state.status, GrantApprovalStatus.error);
+    expect(cubit.state.error, ApprovalErrorKind.noFields);
+    verifyZeroInteractions(repository);
+    await cubit.close();
+  });
+
   test('409 wipes decrypted review and requires a fresh review', () async {
     final repository = _Repository();
     final reviewer = _Reviewer();
