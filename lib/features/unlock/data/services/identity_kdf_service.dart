@@ -249,7 +249,8 @@ class IdentityKdfService {
   static IdentityKdfOutputs _outputs(core.IdentityKeyMaterial material) =>
       IdentityKdfOutputs(
         authCredential: material.authCredential,
-        masterKey: material.masterKey,
+        // Transitional (decision 34): the session still holds MK bytes.
+        masterKey: material.takeMasterKey().exportBytes(),
       );
 
   /// Length and account-id violations keep their historic FormatException.

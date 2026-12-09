@@ -169,6 +169,7 @@ class RecoveryCryptoService {
         newEncryptedPrivateKeyByRecovery = sealAccountPrivateKey(
           privateKey,
           newRecoveryKey,
+          recoveryKey: true,
         );
       } finally {
         newRecoveryKey.fillRange(0, newRecoveryKey.length, 0);
@@ -215,7 +216,11 @@ class RecoveryCryptoService {
   /// MAC check is constant-time, so callers cannot (and should not)
   /// distinguish between "wrong mnemonic" and "tampered ciphertext".
   Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) =>
-      openAccountPrivateKey(base64.decode(encryptedBase64), key) ??
+      openAccountPrivateKey(
+        base64.decode(encryptedBase64),
+        key,
+        recoveryKey: true,
+      ) ??
       (throw const WrongRecoveryKeyException());
 
   /// Recovery Key from the mnemonic text; the UTF-8 copy is wiped.

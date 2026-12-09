@@ -101,6 +101,7 @@ class AccountKeyMaterialService {
         encryptedPrivateKeyByRecovery: sealAccountPrivateKey(
           memberPrivateKey,
           recoveryKey,
+          recoveryKey: true,
         ),
       );
     } catch (_) {
