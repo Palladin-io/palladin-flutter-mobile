@@ -5,7 +5,6 @@ import '../../../domain/entities/vault_plaintext.dart';
 import '../new_entry_field_access.dart';
 import '../vault_plaintext_codec.dart';
 import 'entry_share_totp_codec.dart';
-import '../../../../../core/url/credential_host.dart';
 
 final class EntryShareCopyProjectionService {
   const EntryShareCopyProjectionService();
@@ -157,9 +156,14 @@ final class EntryShareCopyProjectionService {
         !{'https', 'http'}.contains(original.scheme)) {
       return null;
     }
-    return credentialHost(
-      original.hasScheme && !hostPort ? raw : 'https://$raw',
-    );
+    final normalized = original.hasScheme && !hostPort ? raw : 'https://$raw';
+    final url = Uri.tryParse(normalized);
+    if (url == null ||
+        !{'https', 'http'}.contains(url.scheme) ||
+        url.host.isEmpty) {
+      return null;
+    }
+    return url.host.toLowerCase();
   }
 
   List<String> _required(String type) => switch (type) {

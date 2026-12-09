@@ -1,5 +1,4 @@
 import 'import_models.dart';
-import '../../../../core/url/credential_host.dart';
 
 /// Pure, dependency-free normalisation shared by every import parser.
 ///
@@ -121,9 +120,10 @@ class ImportNormalizer {
     if (androidMatch != null) {
       return _domainFromAndroidPackage(androidMatch.group(1)!);
     }
-    final host = credentialHost(text);
+    final toParse = text.contains('://') ? text : 'https://$text';
+    final uri = Uri.tryParse(toParse);
     // A dotless "host" (stray scheme, app id) is useless as a urlDomain.
-    if (host != null && host.contains('.')) return host;
+    if (uri != null && uri.host.contains('.')) return uri.host;
     final withoutScheme = text.replaceFirst(
       RegExp(r'^[a-zA-Z][a-zA-Z0-9+\-.]*://'),
       '',

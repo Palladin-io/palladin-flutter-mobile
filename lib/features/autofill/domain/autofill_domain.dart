@@ -1,11 +1,8 @@
-import '../../../core/url/credential_host.dart';
-
 String? normalizeAutoFillDomain(String? raw) {
   if (raw == null) return null;
   final value = raw.trim();
   if (value.isEmpty) return null;
   try {
-    // IDN hosts are never autofilled, so look-alike hosts cannot match.
     if (value.codeUnits.any((unit) => unit > 0x7f)) return null;
     if (RegExp(
       r'^[a-z][a-z0-9+.-]*://[^/?#]+:[0-9]+(?:[/?#]|$)',
@@ -18,9 +15,7 @@ String? normalizeAutoFillDomain(String? raw) {
     if (uri.userInfo.isNotEmpty || uri.hasPort || uri.authority.contains(':')) {
       return null;
     }
-    // The WHATWG host shared by every client; the policy around it still
-    // admits only plain DNS names.
-    var host = credentialHost(value) ?? '';
+    var host = uri.host.toLowerCase();
     while (host.endsWith('.')) {
       host = host.substring(0, host.length - 1);
     }
