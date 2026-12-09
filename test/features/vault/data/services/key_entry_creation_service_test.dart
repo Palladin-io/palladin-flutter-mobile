@@ -39,8 +39,8 @@ void main() {
   late _EntryCrypto entryCrypto;
   late AutoFillMutationNotifier autoFillMutationNotifier;
   late List<AutoFillMutationAction> autoFillActions;
-  late Uint8List vaultKey;
-  late Uint8List discoveryKey;
+  late core.SecretKeyHandle vaultKey;
+  late core.SecretKeyHandle discoveryKey;
 
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
@@ -86,8 +86,8 @@ void main() {
       autoFillActions.add,
     );
     addTearDown(subscription.cancel);
-    vaultKey = Uint8List(32)..fillRange(0, 32, 4);
-    discoveryKey = Uint8List(32)..fillRange(0, 32, 5);
+    vaultKey = testVaultKey(4);
+    discoveryKey = testVaultDiscoveryKey(5);
     when(
       () => vaults.getEncryptedVault(vaultId),
     ).thenAnswer((_) async => {'opaque': true});
@@ -225,8 +225,8 @@ void main() {
         ),
       );
       if (stage == 'open' || stage == 'seal' || stage == 'invalidation') {
-        expect(vaultKey, everyElement(0));
-        expect(discoveryKey, everyElement(0));
+        expect(vaultKey.isDisposed, isTrue);
+        expect(discoveryKey.isDisposed, isTrue);
       }
     });
   }
@@ -320,8 +320,8 @@ void main() {
       ),
     ).called(1);
     expect(privateKey.isDisposed, isFalse);
-    expect(vaultKey, everyElement(0));
-    expect(discoveryKey, everyElement(0));
+    expect(vaultKey.isDisposed, isTrue);
+    expect(discoveryKey.isDisposed, isTrue);
     expect(autoFillActions, [
       AutoFillMutationAction.invalidate,
       AutoFillMutationAction.rebuild,

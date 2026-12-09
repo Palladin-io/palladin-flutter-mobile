@@ -373,16 +373,7 @@ void main() {
     });
     addTearDown(() {
       accountKey.fillRange(0, accountKey.length, 0);
-      destinationBundle.vaultKey.fillRange(
-        0,
-        destinationBundle.vaultKey.length,
-        0,
-      );
-      destinationBundle.vaultDiscoveryKey.fillRange(
-        0,
-        destinationBundle.vaultDiscoveryKey.length,
-        0,
-      );
+      destinationBundle.dispose();
     });
     copyVaultJson =
         jsonDecode(
@@ -919,12 +910,7 @@ void main() {
           expect((secret['content'] as Map)['password'], 'fixture-only');
           expect(secret['discoverable'], true);
         } finally {
-          opened.vaultKey.fillRange(0, opened.vaultKey.length, 0);
-          opened.vaultDiscoveryKey?.fillRange(
-            0,
-            opened.vaultDiscoveryKey!.length,
-            0,
-          );
+          opened.dispose();
         }
       });
       verify(

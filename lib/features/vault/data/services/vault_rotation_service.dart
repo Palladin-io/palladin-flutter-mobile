@@ -37,10 +37,13 @@ final class _RotationSecrets {
   });
 
   final String organizationId;
-  final Uint8List currentVaultKey;
-  final Uint8List targetVaultKey;
-  final Uint8List currentVdk;
-  final Uint8List targetVdk;
+
+  /// [targetVaultKey] and [targetVdk] may be the same handles as the current
+  /// ones when that key does not rotate.
+  final core.SecretKeyHandle currentVaultKey;
+  final core.SecretKeyHandle targetVaultKey;
+  final core.SecretKeyHandle currentVdk;
+  final core.SecretKeyHandle targetVdk;
   final Uint8List targetMessagePrivateKey;
   final Uint8List targetSigningPrivateKey;
 
@@ -55,16 +58,16 @@ final class _RotationSecrets {
 
   void dispose() {
     targetSigner.dispose();
-    for (final key in [
-      currentVaultKey,
-      targetVaultKey,
-      currentVdk,
-      targetVdk,
-      targetMessagePrivateKey,
-      targetSigningPrivateKey,
-    ]) {
+    _disposeKeys([currentVaultKey, targetVaultKey, currentVdk, targetVdk]);
+    for (final key in [targetMessagePrivateKey, targetSigningPrivateKey]) {
       key.fillRange(0, key.length, 0);
     }
+  }
+}
+
+void _disposeKeys(Iterable<core.SecretKeyHandle?> keys) {
+  for (final key in keys) {
+    key?.dispose();
   }
 }
 
@@ -253,15 +256,15 @@ final class VaultRotationService {
       expectedMemberKeyGeneration: rotation.baseMemberKeyGeneration,
     );
     final generated = await _crypto.generateKeys();
-    Uint8List? targetVaultKey;
-    Uint8List? currentVdk;
-    Uint8List? targetVdk;
+    core.SecretKeyHandle? targetVaultKey;
+    core.SecretKeyHandle? currentVdk;
+    core.SecretKeyHandle? targetVdk;
     Uint8List? targetMessage;
     Uint8List? targetSigning;
     VaultSigner? currentSigner;
     VaultSigner? targetSigner;
     try {
-      targetVaultKey = claim.pendingMemberVaultKey != null
+      final targetVk = targetVaultKey = claim.pendingMemberVaultKey != null
           ? await _crypto.openMemberVaultKey(
               claim.pendingMemberVaultKey!,
               memberPrivateKey,
@@ -270,23 +273,18 @@ final class VaultRotationService {
               expectedVaultKeyVersion: rotation.targetKeyEpoch.vaultKeyVersion,
               expectedMemberKeyGeneration: rotation.targetMemberKeyGeneration,
             )
-          : Uint8List.fromList(
-              rotation.rotates('VaultKey')
-                  ? generated.vaultKey
-                  : currentVaultKey,
-            );
+          : rotation.rotates('VaultKey')
+          ? generated.vaultKey
+          : currentVaultKey;
       currentVdk = await _crypto.openDiscoveryKey(
         claim.currentDiscoveryKey,
         currentVaultKey,
       );
-      targetVdk = claim.pendingDiscoveryKey != null
-          ? await _crypto.openDiscoveryKey(
-              claim.pendingDiscoveryKey!,
-              targetVaultKey,
-            )
-          : Uint8List.fromList(
-              rotation.rotates('Vdk') ? generated.vdk : currentVdk,
-            );
+      final targetDiscoveryKey = targetVdk = claim.pendingDiscoveryKey != null
+          ? await _crypto.openDiscoveryKey(claim.pendingDiscoveryKey!, targetVk)
+          : rotation.rotates('Vdk')
+          ? generated.vdk
+          : currentVdk;
       final currentPrivate = {
         for (final item in claim.currentVaultPrivateKeys)
           item['privateKeyKind']! as int: item,
@@ -301,7 +299,7 @@ final class VaultRotationService {
         Uint8List generatedKey,
       ) async {
         if (pendingPrivate[kind] case final pending?) {
-          return _crypto.openPrivateKey(pending, targetVaultKey!);
+          return _crypto.openPrivateKey(pending, targetVk);
         }
         if (rotates) return Uint8List.fromList(generatedKey);
         final current = currentPrivate[kind];
@@ -379,8 +377,8 @@ final class VaultRotationService {
               ? await _crypto.encryptKeyMaterial(
                   source: claim.currentDiscoveryKey,
                   profile: VaultAadProfile.vaultDiscoveryKey,
-                  plaintext: targetVdk,
-                  targetVaultKey: targetVaultKey,
+                  wrappedKey: targetDiscoveryKey,
+                  targetVaultKey: targetVk,
                   targetVersion: rotation.targetKeyEpoch.vdkVersion,
                   targetGeneration: rotation.targetMemberKeyGeneration,
                   targetVaultKeyVersion:
@@ -402,7 +400,7 @@ final class VaultRotationService {
             source: currentPrivate[kind]!,
             profile: VaultAadProfile.vaultPrivateKey,
             plaintext: kind == 1 ? targetMessage : targetSigning,
-            targetVaultKey: targetVaultKey,
+            targetVaultKey: targetVk,
             targetVersion: kind == 1
                 ? rotation.targetKeyEpoch.agentMessageKeyVersion
                 : rotation.targetKeyEpoch.manifestSigningKeyVersion,
@@ -414,9 +412,9 @@ final class VaultRotationService {
       return _RotationSecrets(
         organizationId: organizationId,
         currentVaultKey: currentVaultKey,
-        targetVaultKey: targetVaultKey,
+        targetVaultKey: targetVk,
         currentVdk: currentVdk,
-        targetVdk: targetVdk,
+        targetVdk: targetDiscoveryKey,
         targetMessagePrivateKey: targetMessage,
         targetSigningPrivateKey: targetSigning,
         targetSigner: targetSigner,
@@ -426,20 +424,14 @@ final class VaultRotationService {
       );
     } catch (_) {
       targetSigner?.dispose();
-      currentVaultKey.fillRange(0, currentVaultKey.length, 0);
-      for (final key in [
-        targetVaultKey,
-        currentVdk,
-        targetVdk,
-        targetMessage,
-        targetSigning,
-      ]) {
+      _disposeKeys([currentVaultKey, targetVaultKey, currentVdk, targetVdk]);
+      for (final key in [targetMessage, targetSigning]) {
         key?.fillRange(0, key.length, 0);
       }
       rethrow;
     } finally {
       currentSigner?.dispose();
-      generated.dispose();
+      generated.dispose(adopted: [targetVaultKey, targetVdk]);
     }
   }
 
@@ -710,12 +702,13 @@ final class VaultRotationService {
     _RotationSecrets secrets,
   ) async {
     final opened = <Uint8List>[];
+    final openedKeys = <core.SecretKeyHandle>[];
     try {
       if (claim.rotation.rotates('VaultKey')) {
         if (claim.pendingMemberVaultKey == null) {
           throw const VaultRotationException('pending-vault-key-missing');
         }
-        opened.add(
+        openedKeys.add(
           await _crypto.openMemberVaultKey(
             claim.pendingMemberVaultKey!,
             memberPrivateKey,
@@ -727,19 +720,19 @@ final class VaultRotationService {
                 claim.rotation.targetMemberKeyGeneration,
           ),
         );
-        _assertSame(opened.last, secrets.targetVaultKey);
+        _assertSameKey(openedKeys.last, secrets.targetVaultKey);
       }
       if (claim.rotation.rotates('VaultKey') || claim.rotation.rotates('Vdk')) {
         if (claim.pendingDiscoveryKey == null) {
           throw const VaultRotationException('pending-vdk-missing');
         }
-        opened.add(
+        openedKeys.add(
           await _crypto.openDiscoveryKey(
             claim.pendingDiscoveryKey!,
             secrets.targetVaultKey,
           ),
         );
-        _assertSame(opened.last, secrets.targetVdk);
+        _assertSameKey(openedKeys.last, secrets.targetVdk);
       }
       final pending = {
         for (final item in claim.pendingVaultPrivateKeys)
@@ -768,6 +761,13 @@ final class VaultRotationService {
       for (final key in opened) {
         key.fillRange(0, key.length, 0);
       }
+      _disposeKeys(openedKeys);
+    }
+  }
+
+  void _assertSameKey(core.SecretKeyHandle left, core.SecretKeyHandle right) {
+    if (!left.matches(other: right)) {
+      throw const VaultRotationException('rotation-seed-changed');
     }
   }
 

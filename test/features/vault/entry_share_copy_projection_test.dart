@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/data/models/entry_v2_contracts.dart';
@@ -528,14 +527,16 @@ void main() {
     'discoverable copy encrypts with fresh Entry keys and independent Discovery projection',
     () async {
       final crypto = EntryV2CryptoService();
-      final vaultKey = core.randomBytes(length: 32);
-      final discoveryKey = core.randomBytes(length: 32);
+      final vaultKey = core.SecretKeyHandle.generate(kindName: 'vault-key');
+      final discoveryKey = core.SecretKeyHandle.generate(
+        kindName: 'vault-discovery-key',
+      );
       final secret = service.project(
         snapshot: _snapshot('key', {
           'key.value': '  synthetic received copy e\u0301  ',
         }),
       );
-      Uint8List? firstKey, secondKey;
+      core.SecretKeyHandle? firstKey, secondKey;
       try {
         Future<EntryEnvelopeBundleModel> seal(String id) => crypto.seal(
           organizationId: '11111111-1111-4111-8111-111111111111',
@@ -562,8 +563,9 @@ void main() {
           entryKey: Map<String, dynamic>.from(second.entryKey),
           vaultKey: vaultKey,
         );
-        expect(firstKey, isNot(secondKey));
-        expect(firstKey, isNot(vaultKey));
+        expect(firstKey.kind, 'entry-key');
+        expect(firstKey.matches(other: secondKey), isFalse);
+        expect(firstKey.exportBytes(), isNot(vaultKey.exportBytes()));
         final opened = await crypto.openMemberSecret(
           entryKey: Map<String, dynamic>.from(first.entryKey),
           memberSecret: Map<String, dynamic>.from(first.memberSecret),
@@ -576,10 +578,10 @@ void main() {
           'agentLabel': '  Received \u00e9 🔐  ',
         });
       } finally {
-        firstKey?.fillRange(0, firstKey.length, 0);
-        secondKey?.fillRange(0, secondKey.length, 0);
-        vaultKey.fillRange(0, vaultKey.length, 0);
-        discoveryKey.fillRange(0, discoveryKey.length, 0);
+        firstKey?.dispose();
+        secondKey?.dispose();
+        vaultKey.dispose();
+        discoveryKey.dispose();
       }
     },
   );

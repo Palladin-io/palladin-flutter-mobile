@@ -130,7 +130,7 @@ void main() {
             named: 'expectedMemberKeyGeneration',
           ),
         ),
-      ).thenAnswer((_) async => Uint8List(32));
+      ).thenAnswer((_) async => testVaultKey());
       when(
         () => vaultKeys.openVaultSigner(
           vault: any(named: 'vault'),

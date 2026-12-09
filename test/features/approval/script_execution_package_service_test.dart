@@ -314,7 +314,7 @@ void main() {
         recipientFingerprint: fingerprint,
         parentDescriptorHash: parentHash,
       );
-      packageKey = await RecipientKeyWrapper().open(
+      final packageKeyHandle = await RecipientKeyWrapper().open(
         kind: 'entry-key',
         wrapped: VaultProtocolBytes.base64UrlDecode(
           container['encodedSealedPackageDek'] as String,
@@ -322,6 +322,8 @@ void main() {
         context: context,
         recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
       );
+      packageKey = packageKeyHandle.exportBytes();
+      packageKeyHandle.dispose();
       suitePayload = VaultProtocolBytes.base64UrlDecode(
         container['encodedSuitePayload'] as String,
       );

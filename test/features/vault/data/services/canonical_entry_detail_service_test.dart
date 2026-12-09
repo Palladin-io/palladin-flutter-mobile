@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
@@ -40,13 +41,14 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
       >[];
 
   @override
-  Future<Uint8List> randomKey() async => Uint8List.fromList(List.filled(32, 7));
+  Future<core.SecretKeyHandle> randomKey(String kind) async =>
+      testKeyFrom(kind, List.filled(32, 7));
 
   @override
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async => Uint8List.fromList(List<int>.filled(32, 9));
 
@@ -55,7 +57,7 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
   }) async {
     encrypted.add((
       profile: profile,
@@ -64,6 +66,28 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
     ));
     return {'nonce': _b64(24), 'ciphertext': _b64(32)};
   }
+
+  @override
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async => testKeyFrom(kind, List<int>.filled(32, 9));
+
+  @override
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
+  }) => encrypt(
+    profile: profile,
+    context: context,
+    plaintext: wrapped.exportBytes(),
+    key: key,
+  );
 }
 
 class _HistoryEnvelopes extends _RecordingEnvelopes {
@@ -71,7 +95,7 @@ class _HistoryEnvelopes extends _RecordingEnvelopes {
 
   final bool corruptSecret;
   Map<String, Object?>? wrapperUsed;
-  late final Uint8List dek = Uint8List.fromList(List<int>.filled(32, 9));
+  core.SecretKeyHandle? dek;
   late final Uint8List plaintext = VaultProtocolBytes.utf8Encode(
     canonicalizeVaultJson({
       'agentVisibilityPolicy': {
@@ -89,15 +113,23 @@ class _HistoryEnvelopes extends _RecordingEnvelopes {
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async {
-    if (profile == VaultAadProfile.entryKeyWrapper) {
-      wrapperUsed = envelope;
-      return dek;
-    }
     if (corruptSecret) throw const FormatException('corrupt ciphertext');
     return plaintext;
+  }
+
+  @override
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async {
+    wrapperUsed = envelope;
+    return dek = testKeyFrom(kind, List<int>.filled(32, 9));
   }
 }
 
@@ -248,7 +280,7 @@ void main() {
     ).thenAnswer((_) async => vault());
     when(
       () => keys.openMemberVaultKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 1)));
+    ).thenAnswer((_) async => testVaultKey(1));
     when(
       () => keys.openMemberVaultKey(
         any(),
@@ -258,10 +290,10 @@ void main() {
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
       ),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 1)));
+    ).thenAnswer((_) async => testVaultKey(1));
     when(
       () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 2)));
+    ).thenAnswer((_) async => testVaultDiscoveryKey(2));
   });
 
   group('historical MemberSecret reveal', () {
@@ -322,7 +354,7 @@ void main() {
       expect(crypto.wrapperUsed?['keyVersion'], 1);
       expect((canonicalEntry()['entryKey'] as Map)['keyVersion'], 2);
       expect(result.payload['value'], 'historical-secret');
-      expect(crypto.dek, everyElement(0));
+      expect(crypto.dek?.isDisposed, isTrue);
       expect(crypto.plaintext, everyElement(0));
       result.clear();
     });
@@ -361,7 +393,7 @@ void main() {
         ),
         _isCorruptHistory,
       );
-      expect(crypto.dek, everyElement(0));
+      expect(crypto.dek?.isDisposed, isTrue);
     });
   });
 

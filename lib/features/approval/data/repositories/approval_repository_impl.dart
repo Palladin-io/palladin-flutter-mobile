@@ -276,7 +276,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       throw const ApprovalException(ApprovalErrorKind.validation);
     }
 
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     VaultSigner? signer;
     try {
       final vault = await _requireHybridSigningKey(vaultId, privateKey);
@@ -338,7 +338,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       AppLogger.e('Approval', 'FULL re-grant failed', error: e, stackTrace: s);
       throw const ApprovalException(ApprovalErrorKind.cryptoFailure);
     } finally {
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
       signer?.dispose();
     }
   }
@@ -479,7 +479,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     final grantId = _uuidV4();
     final wire = limit.toWire();
     CanonicalEntrySnapshot? script;
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     VaultSigner? signer;
     Uint8List? agentRecipientKey;
     final references = <CanonicalScriptReference>[];
@@ -596,7 +596,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       );
       throw const ApprovalException(ApprovalErrorKind.cryptoFailure);
     } finally {
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
       signer?.dispose();
       agentRecipientKey?.fillRange(0, agentRecipientKey.length, 0);
       script?.clear();

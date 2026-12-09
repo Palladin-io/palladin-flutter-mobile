@@ -1,6 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
+import '../../../../support/vector_helpers.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_codec.dart';
@@ -49,12 +51,12 @@ List<dynamic> chunks(String encoded) =>
     (jsonDecode(encoded) as Map)['chunks'] as List;
 void main() {
   late MemberSearchIndexCodec codec;
-  late Uint8List key;
+  late core.SecretKeyHandle key;
   setUpAll(() async {
     codec = MemberSearchIndexCodec();
   });
   setUp(() {
-    key = Uint8List.fromList(List.generate(32, (i) => i));
+    key = testKeyFrom('vault-key', List.generate(32, (i) => i));
   });
   test('roundtrips all metadata without plaintext in storage', () async {
     final sealed = await codec.seal(
@@ -135,7 +137,7 @@ void main() {
         codec.open(
           encoded: sealed.encoded,
           state: state(),
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(0),
         ),
         throwsA(isA<MemberSearchIndexException>()),
       );
@@ -260,7 +262,7 @@ void main() {
       final rotated = await codec.seal(
         entries: result.entries,
         state: nextState,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(0),
         previous: updated,
       );
       expect(
@@ -271,7 +273,7 @@ void main() {
         (await codec.open(
           encoded: rotated.encoded,
           state: nextState,
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(0),
         )).entries.length,
         29,
       );
@@ -342,7 +344,7 @@ void main() {
       await codec.rebind(
         previous: sealed,
         state: state(),
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(0),
       ),
       isNull,
     );

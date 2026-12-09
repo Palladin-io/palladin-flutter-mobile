@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
@@ -46,8 +47,8 @@ void main() {
 
   test('preserves the imported password code points verbatim', () async {
     const decomposedPassword = 'synthetic-e\u0301-secret';
-    final vaultKey = Uint8List(32)..fillRange(0, 32, 1);
-    final discoveryKey = Uint8List(32)..fillRange(0, 32, 2);
+    final vaultKey = testVaultKey(1);
+    final discoveryKey = testVaultDiscoveryKey(2);
     when(
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
@@ -103,16 +104,16 @@ void main() {
     final content = capturedSecret.content as CredentialSecretContent;
     expect(content.password, decomposedPassword);
     expect(content.password, isNot('synthetic-é-secret'));
-    expect(vaultKey, everyElement(0));
-    expect(discoveryKey, everyElement(0));
+    expect(vaultKey.isDisposed, isTrue);
+    expect(discoveryKey.isDisposed, isTrue);
   });
 
   test(
     'uses the canonical create pipeline and emits ciphertext-only contracts',
     () async {
-      final retainedVaultKey = Uint8List(32)..fillRange(0, 32, 1);
-      final openedVaultKey = Uint8List.fromList(retainedVaultKey);
-      final openedDiscoveryKey = Uint8List(32)..fillRange(0, 32, 2);
+      final retainedVaultKey = testVaultKey(1);
+      final openedVaultKey = testVaultKey(1);
+      final openedDiscoveryKey = testVaultDiscoveryKey(2);
       when(
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
@@ -192,15 +193,15 @@ void main() {
       expect(policy['credential.username'], 'discovery');
       expect(policy['credential.urlDomain'], 'discovery');
       expect(policy['credential.totp'], 'onGrantDerived');
-      expect(openedVaultKey, everyElement(0));
-      expect(openedDiscoveryKey, everyElement(0));
-      retainedVaultKey.fillRange(0, retainedVaultKey.length, 0);
+      expect(openedVaultKey.isDisposed, isTrue);
+      expect(openedDiscoveryKey.isDisposed, isTrue);
+      retainedVaultKey.dispose();
     },
   );
 
   test('rejects a decrypted Vault wrapper bound to another Vault', () async {
-    final vaultKey = Uint8List(32)..fillRange(0, 32, 1);
-    final discoveryKey = Uint8List(32)..fillRange(0, 32, 2);
+    final vaultKey = testVaultKey(1);
+    final discoveryKey = testVaultDiscoveryKey(2);
     when(
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
@@ -239,20 +240,20 @@ void main() {
         ),
       ),
     );
-    expect(vaultKey, everyElement(0));
-    expect(discoveryKey, everyElement(0));
+    expect(vaultKey.isDisposed, isTrue);
+    expect(discoveryKey.isDisposed, isTrue);
   });
 }
 
 OpenedVaultProjection _openedVault({
   String vaultId = '22222233-4455-4677-8899-aabbccddeeff',
-  Uint8List? vaultKey,
-  Uint8List? discoveryKey,
+  core.SecretKeyHandle? vaultKey,
+  core.SecretKeyHandle? discoveryKey,
 }) => OpenedVaultProjection(
   organizationId: '00112233-4455-4677-8899-aabbccddeeff',
   vaultId: vaultId,
-  vaultKey: vaultKey ?? Uint8List(32),
-  vaultDiscoveryKey: discoveryKey ?? Uint8List(32),
+  vaultKey: vaultKey ?? testVaultKey(0),
+  vaultDiscoveryKey: discoveryKey ?? testVaultDiscoveryKey(0),
   metadata: const MemberVaultMetadata(
     name: 'Personal',
     description: null,

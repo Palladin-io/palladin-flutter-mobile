@@ -110,11 +110,11 @@ void main() {
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
     when(() => crypto.generateKeys()).thenAnswer(
       (_) async => VaultRotationKeys(
-        vaultKey: Uint8List(32),
-        vdk: Uint8List.fromList(List.filled(32, 7)),
+        vaultKey: testVaultKey(),
+        vdk: testVaultDiscoveryKey(7),
         agentMessagePrivateKey: Uint8List.fromList(List.filled(32, 8)),
         manifestSigningPrivateKey: suites
             .generateKeyPair(SignatureSuiteIds.ed25519MlDsa65)
@@ -123,7 +123,7 @@ void main() {
     );
     when(
       () => crypto.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List.filled(32, 3)));
+    ).thenAnswer((_) async => testVaultDiscoveryKey(3));
     when(() => crypto.openPrivateKey(any(), any())).thenAnswer((
       invocation,
     ) async {
@@ -137,6 +137,7 @@ void main() {
         source: any(named: 'source'),
         profile: any(named: 'profile'),
         plaintext: any(named: 'plaintext'),
+        wrappedKey: any(named: 'wrappedKey'),
         targetVaultKey: any(named: 'targetVaultKey'),
         targetVersion: any(named: 'targetVersion'),
         targetGeneration: any(named: 'targetGeneration'),

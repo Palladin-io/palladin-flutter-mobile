@@ -25,9 +25,9 @@ class _CountingCrypto extends EntryV2CryptoService {
   var indexOpens = 0;
 
   @override
-  Future<Uint8List> openEntryDek({
+  Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     dekOpens++;
     return super.openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
@@ -36,7 +36,7 @@ class _CountingCrypto extends EntryV2CryptoService {
   @override
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     indexOpens++;
     return super.openMemberIndex(envelope: envelope, vaultKey: vaultKey);
@@ -46,7 +46,7 @@ class _CountingCrypto extends EntryV2CryptoService {
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     bodyOpens++;
     return super.openMemberSecret(
@@ -181,7 +181,7 @@ void main() {
               );
             } finally {
               privateKey.fillRange(0, privateKey.length, 0);
-              vaultKey.fillRange(0, vaultKey.length, 0);
+              vaultKey.dispose();
             }
           }
           // This connection observes writes committed by the extension's

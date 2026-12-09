@@ -1,6 +1,5 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:io';
-import 'dart:typed_data';
 
 import '../../domain/entities/vault_entity.dart';
 import '../../domain/entities/vault_plaintext.dart';
@@ -51,8 +50,8 @@ class VaultSettingsService {
     final envelope = _map(fresh, 'memberVaultMetadata');
     final organizationId = fresh['organizationId'] as String;
     final generation = fresh['memberKeyGeneration'] as int;
-    Uint8List? vaultKey;
-    Uint8List? discoveryKey;
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? discoveryKey;
     String? uploadedAssetId;
     var committed = false;
     var ambiguous = false;
@@ -154,8 +153,8 @@ class VaultSettingsService {
           // Compensating cleanup is best effort and contains no plaintext.
         }
       }
-      vaultKey?.fillRange(0, vaultKey.length, 0);
-      discoveryKey?.fillRange(0, discoveryKey.length, 0);
+      vaultKey?.dispose();
+      discoveryKey?.dispose();
     }
   }
 

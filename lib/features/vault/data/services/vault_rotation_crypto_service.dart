@@ -30,20 +30,20 @@ final class VaultRotationKeys {
     required this.manifestSigningPrivateKey,
   });
 
-  final Uint8List vaultKey;
-  final Uint8List vdk;
+  final core.SecretKeyHandle vaultKey;
+  final core.SecretKeyHandle vdk;
   final Uint8List agentMessagePrivateKey;
 
   /// A fresh hybrid Vault signing key: ML-DSA-65 seed || Ed25519 seed.
   final Uint8List manifestSigningPrivateKey;
 
-  void dispose() {
-    for (final key in [
-      vaultKey,
-      vdk,
-      agentMessagePrivateKey,
-      manifestSigningPrivateKey,
-    ]) {
+  /// Disposes every key except the handles in [adopted], whose ownership
+  /// moved to the caller.
+  void dispose({Iterable<core.SecretKeyHandle?> adopted = const []}) {
+    for (final key in [vaultKey, vdk]) {
+      if (!adopted.any((value) => identical(value, key))) key.dispose();
+    }
+    for (final key in [agentMessagePrivateKey, manifestSigningPrivateKey]) {
       key.fillRange(0, key.length, 0);
     }
   }
@@ -71,7 +71,7 @@ class VaultRotationCryptoService {
   /// keyVersion; the opened key must derive exactly that public key.
   Future<VaultSigner> openVaultSigner({
     required Map<String, dynamic> vault,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) async {
     final epoch = vault['currentKeyEpoch'];
     final keyVersion = epoch is Map ? epoch['manifestSigningKeyVersion'] : null;
@@ -244,8 +244,8 @@ class VaultRotationCryptoService {
   /// suite; its private key is the 32-byte X-Wing seed.
   Future<VaultRotationKeys> generateKeys() async {
     return VaultRotationKeys(
-      vaultKey: core.randomBytes(length: 32),
-      vdk: core.randomBytes(length: 32),
+      vaultKey: core.SecretKeyHandle.generate(kindName: 'vault-key'),
+      vdk: core.SecretKeyHandle.generate(kindName: 'vault-discovery-key'),
       agentMessagePrivateKey: const XWing().generateSeed(),
       manifestSigningPrivateKey: SignatureSuiteService()
           .generateKeyPair(SignatureSuiteIds.ed25519MlDsa65)
@@ -258,7 +258,7 @@ class VaultRotationCryptoService {
     required String organizationId,
     required String vaultId,
     required int vaultKeyVersion,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required VaultSigner signer,
   }) async {
     if (!recipient.keySuite.canSeal) throw const KeyMigrationPendingException();
@@ -297,7 +297,8 @@ class VaultRotationCryptoService {
     }
   }
 
-  Future<Uint8List> openMemberVaultKey(
+  /// The caller owns the returned Vault key handle.
+  Future<core.SecretKeyHandle> openMemberVaultKey(
     Map<String, dynamic> envelope,
     core.SecretKeyHandle memberPrivateKey, {
     String? expectedOrganizationId,
@@ -399,16 +400,23 @@ class VaultRotationCryptoService {
     }
   }
 
-  Future<Uint8List> openDiscoveryKey(
+  /// The caller owns the returned VDK handle.
+  Future<core.SecretKeyHandle> openDiscoveryKey(
     Map<String, dynamic> envelope,
-    Uint8List vaultKey,
-  ) => _openAead(VaultAadProfile.vaultDiscoveryKey, envelope, vaultKey);
+    core.SecretKeyHandle vaultKey,
+  ) => _envelopes.decryptKey(
+    profile: VaultAadProfile.vaultDiscoveryKey,
+    envelope: envelope,
+    key: vaultKey,
+    expected: _selfExpectations(envelope),
+    kind: 'vault-discovery-key',
+  );
 
   /// Opens a rotation private-key projection: the 32-byte Agent message key
   /// seed or the Vault signing key (32-byte Ed25519 seed or 64-byte hybrid).
   Future<Uint8List> openPrivateKey(
     Map<String, dynamic> envelope,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
   ) => _openAead(
     VaultAadProfile.vaultPrivateKey,
     envelope,
@@ -421,7 +429,7 @@ class VaultRotationCryptoService {
   /// frozen binary-AAD projection handled by [openPrivateKey].
   Future<Uint8List> openCanonicalAgentMessagePrivateKey(
     Map<String, dynamic> envelope,
-    Uint8List vaultKey, {
+    core.SecretKeyHandle vaultKey, {
     required int expectedKeyVersion,
   }) => _openCanonicalVaultPrivateKey(
     envelope,
@@ -433,7 +441,7 @@ class VaultRotationCryptoService {
 
   Future<Uint8List> openCanonicalManifestSigningPrivateKey(
     Map<String, dynamic> envelope,
-    Uint8List vaultKey, {
+    core.SecretKeyHandle vaultKey, {
     required int expectedKeyVersion,
   }) => _openCanonicalVaultPrivateKey(
     envelope,
@@ -448,7 +456,7 @@ class VaultRotationCryptoService {
 
   Future<Uint8List> _openCanonicalVaultPrivateKey(
     Map<String, dynamic> envelope,
-    Uint8List vaultKey, {
+    core.SecretKeyHandle vaultKey, {
     required int expectedKeyVersion,
     required EnvelopePurpose expectedPurpose,
     required String label,
@@ -519,22 +527,26 @@ class VaultRotationCryptoService {
     return opened;
   }
 
+  static VaultEnvelopeExpectations _selfExpectations(
+    Map<String, dynamic> envelope,
+  ) => VaultEnvelopeExpectations(
+    aadContext: envelope,
+    minimumMemberKeyGeneration:
+        envelope['memberKeyGeneration'] as int? ??
+        (envelope['header']! as Map)['memberKeyGeneration']! as int,
+  );
+
   Future<Uint8List> _openAead(
     VaultAadProfile profile,
     Map<String, dynamic> envelope,
-    Uint8List key, {
+    core.SecretKeyHandle key, {
     Set<int>? allowedLengths,
   }) async {
     final opened = await _envelopes.decrypt(
       profile: profile,
       envelope: envelope,
       key: key,
-      expected: VaultEnvelopeExpectations(
-        aadContext: envelope,
-        minimumMemberKeyGeneration:
-            envelope['memberKeyGeneration'] as int? ??
-            (envelope['header']! as Map)['memberKeyGeneration']! as int,
-      ),
+      expected: _selfExpectations(envelope),
     );
     if (!(allowedLengths ?? const {32}).contains(opened.length)) {
       opened.fillRange(0, opened.length, 0);
@@ -552,7 +564,7 @@ class VaultRotationCryptoService {
     required String vaultId,
     required int vkVersion,
     required int memberKeyGeneration,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) async {
     if (!recipient.keySuite.canSeal) throw const KeyMigrationPendingException();
     final publicKey = VaultProtocolBytes.base64UrlDecode(
@@ -620,8 +632,8 @@ class VaultRotationCryptoService {
 
   Future<Map<String, dynamic>> rewrapEntryKey(
     Map<String, dynamic> source,
-    Uint8List currentVaultKey,
-    Uint8List targetVaultKey,
+    core.SecretKeyHandle currentVaultKey,
+    core.SecretKeyHandle targetVaultKey,
     int generation,
     int vaultKeyVersion,
   ) async {
@@ -672,8 +684,8 @@ class VaultRotationCryptoService {
   Future<Map<String, dynamic>> rotateProjection({
     required VaultAadProfile profile,
     required Map<String, dynamic> source,
-    required Uint8List currentBaseKey,
-    required Uint8List targetBaseKey,
+    required core.SecretKeyHandle currentBaseKey,
+    required core.SecretKeyHandle targetBaseKey,
     required int targetKeyVersion,
     required int targetGeneration,
   }) async {
@@ -699,7 +711,7 @@ class VaultRotationCryptoService {
       ),
     );
     Uint8List? plaintext;
-    Uint8List? targetKey;
+    core.SecretKeyHandle? targetKey;
     try {
       plaintext = await _envelopes.decrypt(
         profile: profile,
@@ -752,21 +764,25 @@ class VaultRotationCryptoService {
         'ciphertext': encrypted['ciphertext'],
       };
     } finally {
-      currentKey.fillRange(0, currentKey.length, 0);
+      currentKey.dispose();
       plaintext?.fillRange(0, plaintext.length, 0);
-      targetKey?.fillRange(0, targetKey.length, 0);
+      targetKey?.dispose();
     }
   }
 
   Future<Map<String, dynamic>> encryptKeyMaterial({
     required Map<String, dynamic> source,
     required VaultAadProfile profile,
-    required Uint8List plaintext,
-    required Uint8List targetVaultKey,
+    Uint8List? plaintext,
+    core.SecretKeyHandle? wrappedKey,
+    required core.SecretKeyHandle targetVaultKey,
     required int targetVersion,
     required int targetGeneration,
     required int targetVaultKeyVersion,
   }) async {
+    if (plaintext != null && wrappedKey != null) {
+      throw ArgumentError('Pass either plaintext or wrappedKey');
+    }
     final isDiscovery = profile == VaultAadProfile.vaultDiscoveryKey;
     final revisionField = isDiscovery
         ? 'discoveryKeyRevision'
@@ -791,12 +807,21 @@ class VaultRotationCryptoService {
         targetGeneration,
       ),
     };
-    final encrypted = await _envelopes.encrypt(
-      profile: profile,
-      context: context,
-      plaintext: plaintext,
-      key: targetVaultKey,
-    );
+    final encrypted = switch ((wrappedKey, plaintext)) {
+      (final wrapped?, _) => await _envelopes.encryptKey(
+        profile: profile,
+        context: context,
+        wrapped: wrapped,
+        key: targetVaultKey,
+      ),
+      (_, final bytes?) => await _envelopes.encrypt(
+        profile: profile,
+        context: context,
+        plaintext: bytes,
+        key: targetVaultKey,
+      ),
+      _ => throw ArgumentError('Key material is required'),
+    };
     return {
       ...context,
       'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
@@ -811,7 +836,7 @@ class VaultRotationCryptoService {
     required String organizationId,
     required String vaultId,
     required VaultKeyEpochModel epoch,
-    required Uint8List vdk,
+    required core.SecretKeyHandle vdk,
     required Uint8List messagePrivateKey,
     required VaultSigner signer,
     DateTime? now,
@@ -845,7 +870,7 @@ class VaultRotationCryptoService {
     required String vaultId,
     required int vdkVersion,
     required int agentMessageKeyVersion,
-    required Uint8List vdk,
+    required core.SecretKeyHandle vdk,
     required WrapperSuite agentMessageKeySuite,
     required Uint8List agentMessagePrivateKey,
     required VaultSigner signer,
@@ -882,7 +907,7 @@ class VaultRotationCryptoService {
     required String vaultId,
     required int vdkVersion,
     required int agentMessageKeyVersion,
-    required Uint8List vdk,
+    required core.SecretKeyHandle vdk,
     required WrapperSuite agentMessageKeySuite,
     required Uint8List agentMessagePrivateKey,
     required VaultSigner signer,
@@ -890,9 +915,6 @@ class VaultRotationCryptoService {
   }) async {
     if (!agent.keySuite.canSeal || !agentMessageKeySuite.canSeal) {
       throw const KeyMigrationPendingException();
-    }
-    if (vdk.length != 32) {
-      throw const FormatException('VDK must be 32 bytes');
     }
     final agentPublicKey = _decodeAgentKey(
       agent.publicKey,

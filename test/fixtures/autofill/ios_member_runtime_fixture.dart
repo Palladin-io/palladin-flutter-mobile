@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
@@ -20,7 +21,7 @@ Future<Map<String, dynamic>> xwingSyntheticFixture() async {
   const xwing = XWing();
   final seed = xwing.generateSeed();
   final publicKey = xwing.publicKeyFromSeed(seed);
-  Uint8List? vaultKey;
+  core.SecretKeyHandle? vaultKey;
   try {
     vaultKey = await _openLegacyFixtureVaultKey(
       fixture['wrapper'] as Map<String, dynamic>,
@@ -51,13 +52,13 @@ Future<Map<String, dynamic>> xwingSyntheticFixture() async {
   } finally {
     legacyPrivateKey.fillRange(0, legacyPrivateKey.length, 0);
     seed.fillRange(0, seed.length, 0);
-    vaultKey?.fillRange(0, vaultKey.length, 0);
+    vaultKey?.dispose();
   }
 }
 
 /// The frozen fixture predates X-Wing; only the crypto library still opens
 /// its read-only X25519 wrapper, to re-wrap the Vault key for the test.
-Future<Uint8List> _openLegacyFixtureVaultKey(
+Future<core.SecretKeyHandle> _openLegacyFixtureVaultKey(
   Map<String, dynamic> wrapper,
   Uint8List privateKey,
 ) {

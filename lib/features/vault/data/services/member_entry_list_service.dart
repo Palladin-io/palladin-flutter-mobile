@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
@@ -98,7 +96,7 @@ final class MemberEntryListService
           _keyContexts.get(vaultId) ??
           await _refreshKeyContext(vaultId, generation);
       for (var attempt = 0; attempt < 2; attempt += 1) {
-        Uint8List? vaultKey;
+        core.SecretKeyHandle? vaultKey;
         try {
           vaultKey = await _keys.openMemberVaultKey(
             currentContext.memberVaultKey,
@@ -124,7 +122,7 @@ final class MemberEntryListService
             rethrow;
           }
         } finally {
-          vaultKey?.fillRange(0, vaultKey.length, 0);
+          vaultKey?.dispose();
         }
       }
       throw StateError('Member key context retry exhausted');

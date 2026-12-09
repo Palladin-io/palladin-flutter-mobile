@@ -224,13 +224,8 @@ final class AgentDiscoveryReconciler {
       return complete;
     } finally {
       signer?.dispose();
-      for (final key in [
-        opened?.vaultKey,
-        opened?.vaultDiscoveryKey,
-        messageKey,
-      ]) {
-        key?.fillRange(0, key.length, 0);
-      }
+      opened?.dispose();
+      messageKey?.fillRange(0, messageKey.length, 0);
     }
   }
 

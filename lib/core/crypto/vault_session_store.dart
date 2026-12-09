@@ -1,6 +1,5 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:collection';
-import 'dart:typed_data';
 
 /// Structural Vault key epoch associated with an unlocked Vault key.
 final class VaultKeyEpoch {
@@ -43,31 +42,33 @@ final class MemberVaultKeyWrapperMetadata {
       recipientFingerprint.isNotEmpty;
 }
 
-/// Raw key material retained only for the lifetime of an unlocked session.
+/// Vault key handles owned for the lifetime of an unlocked session.
 final class UnlockedVaultSession {
+  /// Takes ownership of [vaultKey] and [vaultDiscoveryKey], also when the
+  /// material is rejected.
   UnlockedVaultSession({
     required this.organizationId,
     required this.vaultId,
-    required Uint8List vaultKey,
-    Uint8List? vaultDiscoveryKey,
+    required core.SecretKeyHandle vaultKey,
+    core.SecretKeyHandle? vaultDiscoveryKey,
     required this.epoch,
     required this.memberKeyGeneration,
     required this.wrapper,
-  }) : _vaultKey = Uint8List.fromList(vaultKey),
-       _vaultDiscoveryKey = vaultDiscoveryKey == null
-           ? null
-           : Uint8List.fromList(vaultDiscoveryKey) {
+  }) : _vaultKey = vaultKey,
+       _vaultDiscoveryKey = vaultDiscoveryKey {
     if (organizationId.isEmpty ||
         vaultId.isEmpty ||
-        _vaultKey.length != 32 ||
-        (_vaultDiscoveryKey != null && _vaultDiscoveryKey.length != 32) ||
+        vaultKey.isDisposed ||
+        vaultKey.kind != 'vault-key' ||
+        (vaultDiscoveryKey != null &&
+            (vaultDiscoveryKey.isDisposed ||
+                vaultDiscoveryKey.kind != 'vault-discovery-key')) ||
         !epoch.isValid ||
         memberKeyGeneration <= 0 ||
         !wrapper.isValid ||
         wrapper.wrappedKeyVersion != epoch.vaultKeyVersion ||
         wrapper.memberKeyGeneration != memberKeyGeneration) {
-      _vaultKey.fillRange(0, _vaultKey.length, 0);
-      _vaultDiscoveryKey?.fillRange(0, _vaultDiscoveryKey.length, 0);
+      dispose();
       throw ArgumentError('Invalid unlocked Vault session material.');
     }
   }
@@ -76,28 +77,32 @@ final class UnlockedVaultSession {
   final VaultKeyEpoch epoch;
   final int memberKeyGeneration;
   final MemberVaultKeyWrapperMetadata wrapper;
-  final Uint8List _vaultKey;
-  final Uint8List? _vaultDiscoveryKey;
+  final core.SecretKeyHandle _vaultKey;
+  final core.SecretKeyHandle? _vaultDiscoveryKey;
   bool _disposed = false;
-  Uint8List copyVaultKey() {
+
+  /// Borrowed: valid until the session is replaced or disposed; never
+  /// dispose it.
+  core.SecretKeyHandle vaultKey() {
     if (_disposed) throw StateError('Vault session has been disposed.');
-    return Uint8List.fromList(_vaultKey);
+    return _vaultKey;
   }
 
-  Uint8List copyVaultDiscoveryKey() {
+  /// Borrowed like [vaultKey].
+  core.SecretKeyHandle vaultDiscoveryKey() {
     if (_disposed) throw StateError('Vault session has been disposed.');
     final value = _vaultDiscoveryKey;
     if (value == null) {
       throw StateError('Vault discovery key is not unlocked.');
     }
-    return Uint8List.fromList(value);
+    return value;
   }
 
   void dispose() {
     if (_disposed) return;
-    _vaultKey.fillRange(0, _vaultKey.length, 0);
-    _vaultDiscoveryKey?.fillRange(0, _vaultDiscoveryKey.length, 0);
     _disposed = true;
+    _vaultKey.dispose();
+    _vaultDiscoveryKey?.dispose();
   }
 }
 
@@ -129,26 +134,25 @@ final class VaultSessionStore {
   UnmodifiableListView<String> get unlockedVaultIds =>
       UnmodifiableListView(_sessions.keys);
   bool contains(String vaultId) => _sessions.containsKey(vaultId);
-  Uint8List copyVaultKey({
-    required String organizationId,
-    required String vaultId,
-  }) {
-    final session = _sessions[vaultId];
-    if (session == null || session.organizationId != organizationId) {
-      throw StateError('Vault is not unlocked for this organization.');
-    }
-    return session.copyVaultKey();
-  }
 
-  Uint8List copyVaultDiscoveryKey({
+  /// The borrowed Vault key of an unlocked Vault; never dispose it.
+  core.SecretKeyHandle vaultKey({
     required String organizationId,
     required String vaultId,
-  }) {
+  }) => _scoped(organizationId, vaultId).vaultKey();
+
+  /// The borrowed Vault Discovery key of an unlocked Vault; never dispose it.
+  core.SecretKeyHandle vaultDiscoveryKey({
+    required String organizationId,
+    required String vaultId,
+  }) => _scoped(organizationId, vaultId).vaultDiscoveryKey();
+
+  UnlockedVaultSession _scoped(String organizationId, String vaultId) {
     final session = _sessions[vaultId];
     if (session == null || session.organizationId != organizationId) {
       throw StateError('Vault is not unlocked for this organization.');
     }
-    return session.copyVaultDiscoveryKey();
+    return session;
   }
 
   UnlockedVaultSession session(String vaultId) {
@@ -157,11 +161,12 @@ final class VaultSessionStore {
     return value;
   }
 
+  /// Takes ownership of the key handles and disposes the session it replaces.
   void install({
     required String organizationId,
     required String vaultId,
-    required Uint8List vaultKey,
-    Uint8List? vaultDiscoveryKey,
+    required core.SecretKeyHandle vaultKey,
+    core.SecretKeyHandle? vaultDiscoveryKey,
     required VaultKeyEpoch epoch,
     required int memberKeyGeneration,
     required MemberVaultKeyWrapperMetadata wrapper,

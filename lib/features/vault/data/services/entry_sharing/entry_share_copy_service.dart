@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
@@ -62,12 +61,7 @@ class EntryShareCopyService {
   }) async {
     CreatedVaultBundle? bundle;
     void wipe() {
-      bundle?.vaultKey.fillRange(0, bundle.vaultKey.length, 0);
-      bundle?.vaultDiscoveryKey.fillRange(
-        0,
-        bundle.vaultDiscoveryKey.length,
-        0,
-      );
+      bundle?.dispose();
     }
 
     unawaited(cancelToken.whenCancel.then((_) => wipe()));
@@ -146,10 +140,10 @@ class EntryShareCopyService {
     required CancelToken cancelToken,
   }) async {
     final result = <EntryShareCopyDestination>[];
-    final ownedKeys = <Uint8List>[];
+    final ownedKeys = <core.SecretKeyHandle>[];
     void wipe() {
       for (final owned in ownedKeys) {
-        owned.fillRange(0, owned.length, 0);
+        owned.dispose();
       }
       ownedKeys.clear();
     }
@@ -201,12 +195,7 @@ class EntryShareCopyService {
           } catch (_) {
             unavailable++;
           } finally {
-            opened?.vaultKey.fillRange(0, opened.vaultKey.length, 0);
-            opened?.vaultDiscoveryKey?.fillRange(
-              0,
-              opened.vaultDiscoveryKey!.length,
-              0,
-            );
+            opened?.dispose();
             ownedKeys.remove(opened?.vaultKey);
             ownedKeys.remove(opened?.vaultDiscoveryKey);
           }
@@ -235,10 +224,10 @@ class EntryShareCopyService {
     String? title,
     Map<String, String> completedFields = const {},
   }) async {
-    final ownedKeys = <Uint8List>[];
+    final ownedKeys = <core.SecretKeyHandle>[];
     void wipe() {
       for (final key in ownedKeys) {
-        key.fillRange(0, key.length, 0);
+        key.dispose();
       }
       ownedKeys.clear();
     }

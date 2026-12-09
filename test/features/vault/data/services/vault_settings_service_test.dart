@@ -110,7 +110,7 @@ void main() {
       (_) async => OpenedVaultProjection(
         organizationId: organizationId,
         vaultId: vaultId,
-        vaultKey: Uint8List(32)..fillRange(0, 32, 9),
+        vaultKey: testVaultKey(9),
         vaultDiscoveryKey: null,
         metadata: const MemberVaultMetadata(
           name: 'Production',

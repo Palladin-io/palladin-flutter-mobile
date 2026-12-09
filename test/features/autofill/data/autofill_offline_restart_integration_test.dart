@@ -138,9 +138,13 @@ void main() {
       final expectedContent = Map<String, dynamic>.from(
         expectedSecret['content'] as Map,
       );
-      final vaultKey = _hex(evidence['expectedVaultKeyHex'] as String);
-      final entryDek = _hex(evidence['expectedEntryDekHex'] as String);
-      final discoveryKey = Uint8List(32)..fillRange(0, 32, 0x5a);
+      final vaultKeyBytes = _hex(evidence['expectedVaultKeyHex'] as String);
+      final vaultKey = testKeyFrom('vault-key', vaultKeyBytes);
+      final entryDek = testKeyFrom(
+        'entry-key',
+        _hex(evidence['expectedEntryDekHex'] as String),
+      );
+      final discoveryKey = testVaultDiscoveryKey(0x5a);
       final entryCrypto = EntryV2CryptoService();
       final secret = MemberSecret(
         entryType: VaultEntryType.credential,
@@ -236,7 +240,7 @@ void main() {
       );
       await writer.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List.fromList(vaultKey),
+        vaultKey: testKeyFrom('vault-key', vaultKeyBytes),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -277,7 +281,7 @@ void main() {
             named: 'expectedMemberKeyGeneration',
           ),
         ),
-      ).thenAnswer((_) async => Uint8List.fromList(vaultKey));
+      ).thenAnswer((_) async => testKeyFrom('vault-key', vaultKeyBytes));
       final restarted = MemberSyncService(
         remote: MemberSyncRemoteDatasource(offlineDio),
         cache: SqliteMemberSyncCache(databaseLoader: () async => database),
@@ -347,9 +351,10 @@ void main() {
         throwsA(isA<AutoFillCredentialException>()),
       );
 
-      entryDek.fillRange(0, entryDek.length, 0);
-      vaultKey.fillRange(0, vaultKey.length, 0);
-      discoveryKey.fillRange(0, discoveryKey.length, 0);
+      entryDek.dispose();
+      vaultKey.dispose();
+      discoveryKey.dispose();
+      vaultKeyBytes.fillRange(0, vaultKeyBytes.length, 0);
     },
   );
 }

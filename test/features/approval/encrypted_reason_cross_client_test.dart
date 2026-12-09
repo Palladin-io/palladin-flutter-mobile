@@ -175,8 +175,10 @@ void main() {
     final recipientPublicKey = xwing.publicKeyFromSeed(recipientPrivateKey);
     final signerSeed = core.randomBytes(length: 32);
     final signerPublicKey = core.ed25519SeedKeypair(seed: signerSeed).publicKey;
-    final reasonKey = core.randomBytes(length: 32);
-    Uint8List? opened;
+    // An Agent seals the ReasonDEK; the core seals only wrapped key kinds, so
+    // this stand-in is an entry-key carrying the same bytes.
+    final reasonKey = core.SecretKeyHandle.generate(kindName: 'entry-key');
+    core.SecretKeyHandle? opened;
     Uint8List? transcript;
     try {
       final fingerprint = recipientFingerprint(
@@ -301,8 +303,9 @@ void main() {
         agentSigningKey: _agentKey(signerPublicKey),
         recipientPrivateKey: recipientPrivateKey,
       );
-      expect(opened, orderedEquals(reasonKey));
-      opened.fillRange(0, opened.length, 0);
+      expect(opened.kind, 'reason-key');
+      expect(opened.exportBytes(), reasonKey.exportBytes());
+      opened.dispose();
 
       final suites = SignatureSuiteService();
       final hybrid = suites.generateKeyPair(SignatureSuiteIds.ed25519MlDsa65);
@@ -362,7 +365,8 @@ void main() {
           agentSigningKey: hybridKey,
           recipientPrivateKey: recipientPrivateKey,
         );
-        expect(opened, orderedEquals(reasonKey));
+        expect(opened.kind, 'reason-key');
+        expect(opened.exportBytes(), reasonKey.exportBytes());
         await expectLater(
           () => service.verifyAndOpenKey(
             reason: hybridSigned,
@@ -380,9 +384,9 @@ void main() {
       signature.fillRange(0, signature.length, 0);
       fingerprint.fillRange(0, fingerprint.length, 0);
     } finally {
-      opened?.fillRange(0, opened.length, 0);
+      opened?.dispose();
       transcript?.fillRange(0, transcript.length, 0);
-      reasonKey.fillRange(0, reasonKey.length, 0);
+      reasonKey.dispose();
       recipientPrivateKey.fillRange(0, recipientPrivateKey.length, 0);
       signerSeed.fillRange(0, signerSeed.length, 0);
     }

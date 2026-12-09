@@ -121,7 +121,7 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     String vaultId,
     core.SecretKeyHandle memberPrivateKey,
   ) async {
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     try {
       final vault = await _readVault(vaultId);
       final memberVaultKey = vault['memberVaultKey'];
@@ -140,7 +140,7 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
       vaultKey = null;
       return context;
     } finally {
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
     }
   }
 
@@ -179,7 +179,7 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     SigningKeyPublication agentSigningKey,
     _VaultReasonContext context,
   ) async {
-    Uint8List? reasonKey;
+    core.SecretKeyHandle? reasonKey;
     Uint8List? plaintext;
     try {
       final messageKey = await _messageKey(reason, context);
@@ -189,9 +189,6 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
         agentSigningKey: agentSigningKey,
         recipientPrivateKey: messageKey.privateKey,
       );
-      if (reasonKey.length != 32) {
-        throw const FormatException('Invalid ReasonDEK');
-      }
       plaintext = await _reasonCrypto.decrypt(
         reason: reason,
         messageKeySuite: messageKey.suite,
@@ -209,7 +206,7 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
       }
       return text;
     } finally {
-      reasonKey?.fillRange(0, reasonKey.length, 0);
+      reasonKey?.dispose();
       plaintext?.fillRange(0, plaintext.length, 0);
     }
   }
@@ -312,11 +309,11 @@ final class _VaultReasonContext {
 
   final String organizationId;
   final Map<String, dynamic> vault;
-  final Uint8List vaultKey;
+  final core.SecretKeyHandle vaultKey;
   final Map<int, _MessageKey> messageKeys = {};
 
   void dispose() {
-    vaultKey.fillRange(0, vaultKey.length, 0);
+    vaultKey.dispose();
     for (final key in messageKeys.values) {
       key.dispose();
     }

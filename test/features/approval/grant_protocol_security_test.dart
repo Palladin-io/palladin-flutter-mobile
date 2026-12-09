@@ -62,7 +62,10 @@ void main() {
       final plaintext = await envelopeService.decrypt(
         profile: VaultAadProfile.encryptedReason,
         envelope: envelope,
-        key: VaultProtocolBytes.hex(vector['decryptionKeyHex']! as String),
+        key: testKeyFrom(
+          'reason-key',
+          VaultProtocolBytes.hex(vector['decryptionKeyHex']! as String),
+        ),
         expected: VaultEnvelopeExpectations(
           aadContext: envelope,
           minimumMemberKeyGeneration: 4,
@@ -152,7 +155,7 @@ void main() {
         agentPublicKey,
       );
       final commitment = computeFieldSetCommitment(fieldIds);
-      Uint8List? grantKey;
+      core.SecretKeyHandle? grantKey;
       Uint8List? opened;
       try {
         final service = EntryV2CryptoService();
@@ -254,7 +257,7 @@ void main() {
 
         expect(jsonDecode(utf8.decode(opened)), payload);
       } finally {
-        grantKey?.fillRange(0, grantKey.length, 0);
+        grantKey?.dispose();
         opened?.fillRange(0, opened.length, 0);
         agentPrivateKey.fillRange(0, agentPrivateKey.length, 0);
         fingerprint.fillRange(0, fingerprint.length, 0);

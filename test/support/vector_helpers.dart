@@ -42,3 +42,19 @@ core.SecretKeyHandle testMemberPrivateKeyFrom(List<int> bytes) =>
       kindName: 'account-private-key',
       bytes: bytes,
     );
+
+/// Vault key handle over [fill] bytes.
+core.SecretKeyHandle testVaultKey([int fill = 3]) =>
+    testKeyFrom('vault-key', Uint8List(32)..fillRange(0, 32, fill));
+
+/// Vault Discovery key handle over [fill] bytes.
+core.SecretKeyHandle testVaultDiscoveryKey([int fill = 4]) =>
+    testKeyFrom('vault-discovery-key', Uint8List(32)..fillRange(0, 32, fill));
+
+/// Entry DEK handle over [fill] bytes.
+core.SecretKeyHandle testEntryKey([int fill = 5]) =>
+    testKeyFrom('entry-key', Uint8List(32)..fillRange(0, 32, fill));
+
+/// Symmetric key handle of [kind] over fixed test bytes, such as a vector key.
+core.SecretKeyHandle testKeyFrom(String kind, List<int> bytes) =>
+    core.SecretKeyHandle.importBytes(kindName: kind, bytes: bytes);

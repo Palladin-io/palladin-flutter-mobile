@@ -231,8 +231,7 @@ void main() {
     service.close();
     keys.clear();
     privateKey.fillRange(0, privateKey.length, 0);
-    bundle.vaultKey.fillRange(0, bundle.vaultKey.length, 0);
-    bundle.vaultDiscoveryKey.fillRange(0, bundle.vaultDiscoveryKey.length, 0);
+    bundle.dispose();
     await server.close(force: true);
   });
   Future<PreparedEntryShareCopy> prepare({CancelToken? token}) =>
@@ -272,8 +271,8 @@ void main() {
         'Bearer ${_jwt()}',
       );
       expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
-      expect(vaultCrypto.opened!.vaultKey, everyElement(0));
-      expect(vaultCrypto.opened!.vaultDiscoveryKey, everyElement(0));
+      expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
+      expect(vaultCrypto.opened!.vaultDiscoveryKey?.isDisposed, isTrue);
     },
   );
 
@@ -356,8 +355,8 @@ void main() {
       expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       barrier.complete();
       await checked;
-      expect(vaultCrypto.opened!.vaultKey, everyElement(0));
-      expect(vaultCrypto.opened!.vaultDiscoveryKey, everyElement(0));
+      expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
+      expect(vaultCrypto.opened!.vaultDiscoveryKey?.isDisposed, isTrue);
     },
   );
 
@@ -374,7 +373,7 @@ void main() {
       ownerValid = false;
       barrier.complete();
       await checked;
-      expect(vaultCrypto.opened!.vaultKey, everyElement(0));
+      expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
     },
   );
 
@@ -387,8 +386,8 @@ void main() {
       expect(copy.owner, _owner);
       expect(copy.toString(), isNot(contains(_value)));
       expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
-      expect(vaultCrypto.opened!.vaultKey, everyElement(0));
-      expect(vaultCrypto.opened!.vaultDiscoveryKey, everyElement(0));
+      expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
+      expect(vaultCrypto.opened!.vaultDiscoveryKey?.isDisposed, isTrue);
       expect(privateKey.any((byte) => byte != 0), isTrue);
       await commit(copy);
       expect(copy.isDisposed, isTrue);
@@ -536,8 +535,8 @@ void main() {
       expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       barrier.complete();
       await checked;
-      expect(vaultCrypto.opened!.vaultKey, everyElement(0));
-      expect(vaultCrypto.opened!.vaultDiscoveryKey, everyElement(0));
+      expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
+      expect(vaultCrypto.opened!.vaultDiscoveryKey?.isDisposed, isTrue);
       expect(requests.length, 1);
     },
   );
@@ -553,7 +552,7 @@ void main() {
     ownerValid = false;
     barrier.complete();
     await checked;
-    expect(vaultCrypto.opened!.vaultKey, everyElement(0));
+    expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
     expect(requests.length, 1);
   });
 
@@ -608,14 +607,14 @@ void main() {
   }
 
   test(
-    'canonical copy sealing wipes a fresh DEK when scope parsing fails',
+    'canonical copy sealing disposes a fresh DEK when scope parsing fails',
     () async {
-      final dek = Uint8List.fromList(List.filled(32, 123));
+      final dek = testEntryKey(123);
       var draws = 0;
       final crypto = EntryV2CryptoService(
-        randomBytes: (length) {
+        generateKey: (kind) {
           draws++;
-          expect(length, 32);
+          expect(kind, 'entry-key');
           return dek;
         },
       );
@@ -644,7 +643,7 @@ void main() {
         ),
       );
       expect(draws, 1);
-      expect(dek, everyElement(0));
+      expect(dek.isDisposed, isTrue);
     },
   );
   test(
@@ -789,11 +788,11 @@ void main() {
       expect(post.method, 'POST');
       expect(post.body, isNot(contains('Personal')));
       expect(post.body, isNot(contains(_value)));
-      expect(vaultCrypto.opened!.vaultKey, everyElement(0));
+      expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
       expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       expect(vaultCrypto.creationPrivateCopy!.isDisposed, isFalse);
-      expect(vaultCrypto.created!.vaultKey, everyElement(0));
-      expect(vaultCrypto.created!.vaultDiscoveryKey, everyElement(0));
+      expect(vaultCrypto.created!.vaultKey.isDisposed, isTrue);
+      expect(vaultCrypto.created!.vaultDiscoveryKey.isDisposed, isTrue);
       expect(requests.where((r) => r.path.endsWith('/entries')), isEmpty);
       expect(await cubit.createPersonalVault('Personal'), false);
     },
@@ -955,7 +954,7 @@ void main() {
         await cubit.loadDestinations();
         final pending = cubit.createPersonalVault('Personal');
         await vaultCrypto.creationEntered.future;
-        expect(vaultCrypto.created!.vaultKey, isNot(everyElement(0)));
+        expect(vaultCrypto.created!.vaultKey.isDisposed, isFalse);
         if (reason == 'clear') {
           cubit.clear();
           await Future<void>.delayed(Duration.zero);
@@ -969,8 +968,8 @@ void main() {
         expect(await pending, false);
         expect(cubit.state.phase, EntryShareCopyPhase.unavailable);
         expect(vaultCrypto.creationPrivateCopy!.isDisposed, isFalse);
-        expect(vaultCrypto.created!.vaultKey, everyElement(0));
-        expect(vaultCrypto.created!.vaultDiscoveryKey, everyElement(0));
+        expect(vaultCrypto.created!.vaultKey.isDisposed, isTrue);
+        expect(vaultCrypto.created!.vaultDiscoveryKey.isDisposed, isTrue);
         expect(
           requests.where((r) => r.path == '/api/account/default-vault'),
           isEmpty,
@@ -1081,8 +1080,8 @@ void main() {
       barrier.complete();
       await save;
       expect(cubit.state.phase, EntryShareCopyPhase.unavailable);
-      expect(vaultCrypto.opened!.vaultKey, everyElement(0));
-      expect(vaultCrypto.opened!.vaultDiscoveryKey, everyElement(0));
+      expect(vaultCrypto.opened!.vaultKey.isDisposed, isTrue);
+      expect(vaultCrypto.opened!.vaultDiscoveryKey?.isDisposed, isTrue);
       expect(requests.length, 1);
       await cubit.save(vaultId: _vault);
       await cubit.retry();

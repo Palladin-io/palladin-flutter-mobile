@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 enum VaultKdfPurpose {
@@ -34,9 +32,12 @@ final class VaultKdfContext {
   final int memberKeyGeneration;
 }
 
-/// Derives a 32-byte projection key with the frozen HKDF-SHA-256 profile,
-/// from the Rust core.
-Uint8List deriveVaultProjectionKey(Uint8List baseKey, VaultKdfContext context) {
+/// Derives a projection key with the frozen HKDF-SHA-256 profile from the
+/// borrowed [baseKey]; the caller owns the returned handle.
+core.SecretKeyHandle deriveVaultProjectionKey(
+  core.SecretKeyHandle baseKey,
+  VaultKdfContext context,
+) {
   try {
     return core.deriveVaultProjectionKey(
       baseKey: baseKey,

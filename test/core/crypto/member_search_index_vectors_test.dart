@@ -19,8 +19,9 @@ void main() {
           sequence: sequence ?? binding['sequence'] as String,
           accessContext: binding['accessContext'] as String,
         );
-    final vaultKey = base64Url.decode(
-      base64Url.normalize(vector['vaultKey'] as String),
+    final vaultKey = testKeyFrom(
+      'vault-key',
+      base64Url.decode(base64Url.normalize(vector['vaultKey'] as String)),
     );
     final opened = core.openMemberSearchIndex(
       encoded: vector['encoded'] as String,

@@ -620,7 +620,8 @@ void main() {
       final vaultKeys = _VaultKeys();
       final canonical = _CanonicalEntries();
       final discovery = _Discovery();
-      final openedVaultKey = Uint8List.fromList(
+      final openedVaultKey = testKeyFrom(
+        'vault-key',
         List<int>.generate(32, (i) => i + 1),
       );
       final signer = VaultSigner.generate(suites: suites, keyVersion: 9);
@@ -765,7 +766,7 @@ void main() {
           methods: any(named: 'methods'),
         ),
       );
-      expect(openedVaultKey, everyElement(0));
+      expect(openedVaultKey.isDisposed, isTrue);
       expect(signer.privateKeyCopy(), everyElement(0));
     },
   );

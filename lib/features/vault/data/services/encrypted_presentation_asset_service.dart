@@ -319,7 +319,7 @@ class EncryptedPresentationAssetService {
       );
       return _AssetContext(organizationId, keyVersion, generation, entryDek);
     } finally {
-      vaultKey.fillRange(0, vaultKey.length, 0);
+      vaultKey.dispose();
     }
   }
 
@@ -422,6 +422,6 @@ final class _AssetContext {
   );
   final String organizationId;
   final int keyVersion, generation;
-  final Uint8List baseKey;
-  void clear() => baseKey.fillRange(0, baseKey.length, 0);
+  final core.SecretKeyHandle baseKey;
+  void clear() => baseKey.dispose();
 }

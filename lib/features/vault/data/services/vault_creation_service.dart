@@ -170,12 +170,7 @@ class VaultCreationService implements VaultCreator {
         memberPublicKeyFingerprint: bundle.memberFingerprint,
       );
     } finally {
-      bundle?.vaultKey.fillRange(0, bundle.vaultKey.length, 0);
-      bundle?.vaultDiscoveryKey.fillRange(
-        0,
-        bundle.vaultDiscoveryKey.length,
-        0,
-      );
+      bundle?.dispose();
     }
   }
 

@@ -91,9 +91,9 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
     var stage = 'grant-fetch';
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     Uint8List? messagePrivateKey;
-    Uint8List? reasonKey;
+    core.SecretKeyHandle? reasonKey;
     Uint8List? plaintext;
     CanonicalEntrySnapshot? entry;
     try {
@@ -172,9 +172,6 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
         );
       }
       final openedReasonKey = reasonKey;
-      if (openedReasonKey.length != 32) {
-        throw const FormatException('Invalid ReasonDEK');
-      }
       stage = 'reason-decrypt';
       plaintext = await _reasonCrypto.decrypt(
         reason: reason,
@@ -241,7 +238,9 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
       rethrow;
     } finally {
       entry?.clear();
-      for (final value in [vaultKey, messagePrivateKey, reasonKey, plaintext]) {
+      vaultKey?.dispose();
+      reasonKey?.dispose();
+      for (final value in [messagePrivateKey, plaintext]) {
         value?.fillRange(0, value.length, 0);
       }
     }

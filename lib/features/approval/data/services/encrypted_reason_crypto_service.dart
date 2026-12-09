@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/signature/signature_suite.dart';
@@ -13,8 +15,9 @@ abstract interface class EncryptedReasonCrypto {
   /// [messageKeySuite] is the suite of the Vault Agent message key named by
   /// the authenticated Vault, never the suite the reason claims.
   /// [agentSigningKey] is the Agent's signing key publication from the
-  /// authenticated grant response; it alone selects suite and key.
-  Future<Uint8List> verifyAndOpenKey({
+  /// authenticated grant response; it alone selects suite and key. The
+  /// caller owns the returned `reason-key` handle.
+  Future<core.SecretKeyHandle> verifyAndOpenKey({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
     required SigningKeyPublication agentSigningKey,
@@ -24,7 +27,7 @@ abstract interface class EncryptedReasonCrypto {
   Future<Uint8List> decrypt({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
-    required Uint8List reasonKey,
+    required core.SecretKeyHandle reasonKey,
   });
 }
 
@@ -32,7 +35,7 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
   const EncryptedReasonCryptoService();
 
   @override
-  Future<Uint8List> verifyAndOpenKey({
+  Future<core.SecretKeyHandle> verifyAndOpenKey({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
     required SigningKeyPublication agentSigningKey,
@@ -106,7 +109,7 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
   Future<Uint8List> decrypt({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
-    required Uint8List reasonKey,
+    required core.SecretKeyHandle reasonKey,
   }) => XChaChaVaultEnvelopeSuite().open(
     descriptor: _descriptor(reason, messageKeySuite),
     rootKey: reasonKey,

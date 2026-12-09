@@ -61,7 +61,7 @@ void main() {
       (_) async => OpenedVaultProjection(
         organizationId: '00112233-4455-4677-8899-aabbccddeeff',
         vaultId: summary.id,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         vaultDiscoveryKey: null,
         metadata: const MemberVaultMetadata(
           name: 'Engineering',

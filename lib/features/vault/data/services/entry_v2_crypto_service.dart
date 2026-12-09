@@ -13,20 +13,20 @@ import 'vault_protocol/vault_signing_key.dart';
 
 /// Canonical protocol-v2 crypto pipeline for Entry projections and secrets.
 class EntryV2CryptoService {
-  /// [randomBytes] is a test seam for observing that fresh DEKs are wiped.
-  const EntryV2CryptoService({this.randomBytes = _coreRandomBytes});
+  /// [generateKey] is a test seam for observing that fresh DEKs are disposed.
+  const EntryV2CryptoService({this.generateKey = _generateKey});
 
-  final Uint8List Function(int length) randomBytes;
+  final core.SecretKeyHandle Function(String kind) generateKey;
 
-  static Uint8List _coreRandomBytes(int length) =>
-      core.randomBytes(length: length);
+  static core.SecretKeyHandle _generateKey(String kind) =>
+      core.SecretKeyHandle.generate(kindName: kind);
 
-  /// Seals the current 32-byte Vault key to one authoritative Agent identity.
+  /// Seals the borrowed Vault key to one authoritative Agent identity.
   /// The returned package is grant/Agent/access-epoch/VK-version bound and is
   /// the only extra ciphertext stored for a FULL grant; [signer] is the
   /// Vault's current signing key and selects the producer format.
   Future<Map<String, Object?>> sealAgentVaultKey({
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required String organizationId,
     required String vaultId,
     required String grantId,
@@ -89,7 +89,7 @@ class EntryV2CryptoService {
     } on KeyWrapperException {
       throw const FormatException('Invalid Agent recipient key');
     }
-    final dek = randomBytes(32);
+    final dek = generateKey('entry-key');
     final commitment = computeFieldSetCommitment(fieldIds);
     final scope = EnvelopeScope(
       organizationId: EnvelopeId.parse(organizationId),
@@ -159,7 +159,7 @@ class EntryV2CryptoService {
         'fieldIds': [...fieldIds]..sort(),
       };
     } finally {
-      dek.fillRange(0, dek.length, 0);
+      dek.dispose();
       fingerprint.fillRange(0, fingerprint.length, 0);
       commitment.fillRange(0, commitment.length, 0);
       plaintext.fillRange(0, plaintext.length, 0);
@@ -180,13 +180,11 @@ class EntryV2CryptoService {
     required int memberKeyGeneration,
     required int operation,
     required MemberSecret secret,
-    required Uint8List vaultKey,
-    required Uint8List vaultDiscoveryKey,
-    Uint8List? existingEntryDek,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle vaultDiscoveryKey,
+    core.SecretKeyHandle? existingEntryDek,
   }) async {
-    final entryDek = existingEntryDek == null
-        ? randomBytes(32)
-        : Uint8List.fromList(existingEntryDek);
+    final entryDek = existingEntryDek ?? generateKey('entry-key');
     Uint8List? secretBytes, indexBytes, discoveryBytes;
     try {
       final suite = XChaChaVaultEnvelopeSuite();
@@ -243,7 +241,7 @@ class EntryV2CryptoService {
               discovery,
             );
       return EntryEnvelopeBundleModel(
-        entryKey: await _sealEnvelope(
+        entryKey: await _sealKeyEnvelope(
           suite,
           entryKeyDescriptor,
           vaultKey,
@@ -271,7 +269,7 @@ class EntryV2CryptoService {
               ),
       );
     } finally {
-      entryDek.fillRange(0, entryDek.length, 0);
+      if (existingEntryDek == null) entryDek.dispose();
       secretBytes?.fillRange(0, secretBytes.length, 0);
       indexBytes?.fillRange(0, indexBytes.length, 0);
       discoveryBytes?.fillRange(0, discoveryBytes.length, 0);
@@ -280,7 +278,7 @@ class EntryV2CryptoService {
 
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) => _openJson(
     envelope,
     vaultKey,
@@ -291,9 +289,9 @@ class EntryV2CryptoService {
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) async {
-    final dek = await _open(entryKey, vaultKey, EnvelopePurpose.entryDekByVk);
+    final dek = await openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
     try {
       return await _openJson(
         memberSecret,
@@ -302,7 +300,7 @@ class EntryV2CryptoService {
         VaultPlaintextKind.memberSecret,
       );
     } finally {
-      dek.fillRange(0, dek.length, 0);
+      dek.dispose();
     }
   }
 
@@ -311,25 +309,37 @@ class EntryV2CryptoService {
   Future<Uint8List> openMemberSecretBytes({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) async {
-    final dek = await _open(entryKey, vaultKey, EnvelopePurpose.entryDekByVk);
+    final dek = await openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
     try {
       return await _open(memberSecret, dek, EnvelopePurpose.memberSecret);
     } finally {
-      dek.fillRange(0, dek.length, 0);
+      dek.dispose();
     }
   }
 
-  Future<Uint8List> openEntryDek({
+  /// The caller owns the returned Entry DEK handle.
+  Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
-    required Uint8List vaultKey,
-  }) => _open(entryKey, vaultKey, EnvelopePurpose.entryDekByVk);
+    required core.SecretKeyHandle vaultKey,
+  }) {
+    final (descriptor, payload) = _parse(
+      entryKey,
+      EnvelopePurpose.entryDekByVk,
+    );
+    return XChaChaVaultEnvelopeSuite().openKey(
+      descriptor: descriptor,
+      rootKey: vaultKey,
+      payload: payload,
+      kind: 'entry-key',
+    );
+  }
 
   Future<Map<String, Object?>> _sealEnvelope(
     ClientEnvelopeSuite suite,
     EnvelopeDescriptor descriptor,
-    Uint8List rootKey,
+    core.SecretKeyHandle rootKey,
     Uint8List plaintext,
   ) async {
     final payload = await suite.seal(
@@ -343,9 +353,26 @@ class EntryV2CryptoService {
     };
   }
 
+  Future<Map<String, Object?>> _sealKeyEnvelope(
+    ClientEnvelopeSuite suite,
+    EnvelopeDescriptor descriptor,
+    core.SecretKeyHandle rootKey,
+    core.SecretKeyHandle key,
+  ) async {
+    final payload = await suite.sealKey(
+      descriptor: descriptor,
+      rootKey: rootKey,
+      key: key,
+    );
+    return {
+      'descriptor': _descriptorJson(descriptor),
+      'encodedSuitePayload': payload.toBase64Url(),
+    };
+  }
+
   Future<Map<String, dynamic>> _openJson(
     Map<String, dynamic> envelope,
-    Uint8List key,
+    core.SecretKeyHandle key,
     EnvelopePurpose purpose,
     VaultPlaintextKind kind,
   ) async {
@@ -359,19 +386,30 @@ class EntryV2CryptoService {
 
   Future<Uint8List> _open(
     Map<String, dynamic> envelope,
-    Uint8List key,
+    core.SecretKeyHandle key,
     EnvelopePurpose purpose,
   ) async {
-    final descriptorJson = envelope['descriptor'] as Map<String, dynamic>;
-    final descriptor = entryEnvelopeDescriptorFromJson(descriptorJson, purpose);
-    final suiteId = descriptorJson['cryptoSuiteId'];
-    if (suiteId != CryptoSuiteId.palladinVaultXChaChaV1.wireValue) {
-      throw const EnvelopeException(EnvelopeErrorKind.unsupportedSuite);
-    }
+    final (descriptor, payload) = _parse(envelope, purpose);
     return XChaChaVaultEnvelopeSuite().open(
       descriptor: descriptor,
       rootKey: key,
-      payload: EncodedSuitePayload.fromBase64Url(
+      payload: payload,
+    );
+  }
+
+  (EnvelopeDescriptor, EncodedSuitePayload) _parse(
+    Map<String, dynamic> envelope,
+    EnvelopePurpose purpose,
+  ) {
+    final descriptorJson = envelope['descriptor'] as Map<String, dynamic>;
+    final descriptor = entryEnvelopeDescriptorFromJson(descriptorJson, purpose);
+    if (descriptorJson['cryptoSuiteId'] !=
+        CryptoSuiteId.palladinVaultXChaChaV1.wireValue) {
+      throw const EnvelopeException(EnvelopeErrorKind.unsupportedSuite);
+    }
+    return (
+      descriptor,
+      EncodedSuitePayload.fromBase64Url(
         envelope['encodedSuitePayload'] as String,
       ),
     );

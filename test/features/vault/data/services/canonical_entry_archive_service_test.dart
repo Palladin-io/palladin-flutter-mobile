@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
@@ -53,7 +54,7 @@ class _RestoreCryptography implements VaultEnvelopeCryptography {
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async {
     final value = profile == VaultAadProfile.entryKeyWrapper
@@ -68,14 +69,37 @@ class _RestoreCryptography implements VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
   }) async {
     encrypted.add((profile: profile, context: Map.from(context)));
     return {'nonce': _b64(24), 'ciphertext': _b64(32)};
   }
 
   @override
-  Future<Uint8List> randomKey() async => Uint8List(32);
+  Future<core.SecretKeyHandle> randomKey(String kind) async =>
+      testKeyFrom(kind, Uint8List(32));
+
+  @override
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async => testKeyFrom(kind, List<int>.filled(32, 9));
+
+  @override
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
+  }) => encrypt(
+    profile: profile,
+    context: context,
+    plaintext: Uint8List(0),
+    key: key,
+  );
 }
 
 String _b64(int length) => base64Url
@@ -190,10 +214,10 @@ void main() {
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
       ),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 1)));
+    ).thenAnswer((_) async => testVaultKey(1));
     when(
       () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 2)));
+    ).thenAnswer((_) async => testVaultDiscoveryKey(2));
   });
 
   test('a pre-canonical Entry is read-only and is never restored', () async {

@@ -39,6 +39,7 @@ const _hybridKey = SigningKeyPublication(
 void main() {
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(testVaultKey());
     registerFallbackValue(_ed25519Key);
   });
 
@@ -108,8 +109,8 @@ void main() {
     final vaults = _Vaults();
     final keys = _Keys();
     final reasonCrypto = _ReasonCrypto();
-    final vaultKey = Uint8List.fromList(List<int>.filled(32, 7));
-    final reasonKey = Uint8List.fromList(List<int>.filled(32, 8));
+    final vaultKey = testVaultKey(7);
+    final reasonKey = testKeyFrom('reason-key', List<int>.filled(32, 8));
     final plaintext = Uint8List.fromList(
       utf8.encode('{"reason":"Deploy release"}'),
     );
@@ -180,9 +181,9 @@ void main() {
       return null;
     }
     expect(result, {'g-1': 'Deploy release'});
-    expect(vaultKey, everyElement(0));
+    expect(vaultKey.isDisposed, isTrue);
     expect(messagePrivateKey, everyElement(0));
-    expect(reasonKey, everyElement(0));
+    expect(reasonKey.isDisposed, isTrue);
     expect(plaintext, everyElement(0));
     return usedKey;
   }

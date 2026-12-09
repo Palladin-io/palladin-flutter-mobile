@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
@@ -40,7 +41,7 @@ final class _ReasonCrypto implements EncryptedReasonCrypto {
   SigningKeyPublication? usedKey;
 
   @override
-  Future<Uint8List> verifyAndOpenKey({
+  Future<core.SecretKeyHandle> verifyAndOpenKey({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
     required SigningKeyPublication agentSigningKey,
@@ -56,7 +57,7 @@ final class _ReasonCrypto implements EncryptedReasonCrypto {
   Future<Uint8List> decrypt({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
-    required Uint8List reasonKey,
+    required core.SecretKeyHandle reasonKey,
   }) => throw UnimplementedError();
 }
 
@@ -195,7 +196,7 @@ void main() {
     );
     when(
       () => keys.openMemberVaultKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
     when(
       () => keys.openCanonicalAgentMessagePrivateKey(
         any(),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
@@ -167,14 +168,14 @@ void main() {
       AgentDiscoveryProvisioning? recipient,
       WrapperSuite messageSuite = WrapperSuite.xwingV1,
       Uint8List? messageKey,
-      Uint8List? vdk,
+      core.SecretKeyHandle? vdk,
     }) => service.createAgentDiscoveryMaterial(
       agent: recipient ?? agent(),
       organizationId: _organizationId,
       vaultId: _vaultId,
       vdkVersion: 7,
       agentMessageKeyVersion: 5,
-      vdk: vdk ?? decode(input, 'vdk'),
+      vdk: vdk ?? testKeyFrom('vault-discovery-key', decode(input, 'vdk')),
       agentMessageKeySuite: messageSuite,
       agentMessagePrivateKey: messageKey ?? messageSeed,
       signer: signer,
@@ -221,7 +222,8 @@ void main() {
           ),
           recipientSecretKey: testMemberPrivateKeyFrom(agentSeed),
         );
-        expect(opened, decode(input, 'vdk'));
+        expect(opened.exportBytes(), decode(input, 'vdk'));
+        opened.dispose();
 
         final manifest = Map<String, Object?>.of(
           material['manifest']! as Map<String, Object?>,
@@ -356,7 +358,6 @@ void main() {
     });
 
     test('rejects key material of the wrong length', () async {
-      await expectLater(create(vdk: Uint8List(31)), throwsFormatException);
       await expectLater(
         create(messageKey: Uint8List(31)),
         throwsFormatException,
@@ -391,7 +392,7 @@ void main() {
           cryptoSuites: CryptoSuiteRegistry(suites: [suite]),
         ).openCanonicalManifestSigningPrivateKey(
           envelope(),
-          Uint8List(32),
+          testVaultKey(),
           expectedKeyVersion: 4,
         );
 
@@ -426,15 +427,37 @@ final class _FixedSuite implements ClientEnvelopeSuite {
   @override
   Future<Uint8List> open({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required EncodedSuitePayload payload,
   }) async => lastResult = Uint8List.fromList(result);
 
   @override
   Future<EncodedSuitePayload> seal({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required Uint8List plaintext,
     Uint8List? nonce,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<core.SecretKeyHandle> openKey({
+    required EnvelopeDescriptor descriptor,
+    required core.SecretKeyHandle rootKey,
+    required EncodedSuitePayload payload,
+    required String kind,
+  }) async => core.SecretKeyHandle.importBytes(
+    kindName: kind,
+    bytes: await open(
+      descriptor: descriptor,
+      rootKey: rootKey,
+      payload: payload,
+    ),
+  );
+
+  @override
+  Future<EncodedSuitePayload> sealKey({
+    required EnvelopeDescriptor descriptor,
+    required core.SecretKeyHandle rootKey,
+    required core.SecretKeyHandle key,
   }) => throw UnimplementedError();
 }

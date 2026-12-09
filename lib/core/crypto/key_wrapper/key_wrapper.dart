@@ -239,20 +239,42 @@ final class KeyWrapperDescriptor {
 class KeyWrapper {
   const KeyWrapper();
 
-  /// Seals [key] and returns the unpadded base64url package.
+  /// Seals the borrowed [key] and returns the unpadded base64url package.
   Future<String> seal({
     required KeyWrapperDescriptor descriptor,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required RecipientPublicKey recipient,
-  }) async => _seal(descriptor, key, recipient, null);
+  }) async => _guard(
+    () => core.keyWrapperSeal(
+      descriptorJson: jsonEncode(descriptor.toJson()),
+      wrappedKey: key,
+      recipientJson: recipient._publicationJson,
+      publicKey: recipient._publicKey,
+    ),
+  );
 
   @visibleForTesting
   Future<String> sealDerandomized({
     required KeyWrapperDescriptor descriptor,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required RecipientPublicKey recipient,
     required Uint8List encapsulationRandomness,
-  }) async => _seal(descriptor, key, recipient, encapsulationRandomness);
+  }) async {
+    final bytes = key.exportBytes();
+    try {
+      return _guard<String>(
+        () => vectors.keyWrapperSealForVectors(
+          descriptorJson: jsonEncode(descriptor.toJson()),
+          wrappedKey: bytes,
+          recipientJson: recipient._publicationJson,
+          publicKey: recipient._publicKey,
+          randomness: encapsulationRandomness,
+        ),
+      );
+    } finally {
+      bytes.fillRange(0, bytes.length, 0);
+    }
+  }
 
   /// Opens a package; [descriptor] and [recipient] must come from
   /// authenticated state, never from the package being opened.
@@ -280,28 +302,6 @@ class KeyWrapper {
     () => core.keyWrapperEncodeContext(
       descriptorJson: jsonEncode(descriptor.toJson()),
     ),
-  );
-
-  String _seal(
-    KeyWrapperDescriptor descriptor,
-    Uint8List key,
-    RecipientPublicKey recipient,
-    Uint8List? randomness,
-  ) => _guard(
-    () => randomness == null
-        ? core.keyWrapperSeal(
-            descriptorJson: jsonEncode(descriptor.toJson()),
-            wrappedKey: key,
-            recipientJson: recipient._publicationJson,
-            publicKey: recipient._publicKey,
-          )
-        : vectors.keyWrapperSealForVectors(
-            descriptorJson: jsonEncode(descriptor.toJson()),
-            wrappedKey: key,
-            recipientJson: recipient._publicationJson,
-            publicKey: recipient._publicKey,
-            randomness: randomness,
-          ),
   );
 }
 

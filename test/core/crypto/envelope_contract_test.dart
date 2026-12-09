@@ -174,13 +174,16 @@ void main() {
     expect(_hex(descriptor.encodeKdfInfo()), expected['kdfContextHex']);
     final suite = XChaChaVaultEnvelopeSuite();
     final key = suite.deriveSubkey(
-      rootKey: _fromHex(fixture['inputKeyMaterialHex'] as String),
+      rootKey: testKeyFrom(
+        'vault-key',
+        _fromHex(fixture['inputKeyMaterialHex'] as String),
+      ),
       descriptor: descriptor,
     );
     try {
-      expect(_hex(key), expected['derivedKeyHex']);
+      expect(_hex(key.exportBytes()), expected['derivedKeyHex']);
     } finally {
-      key.fillRange(0, key.length, 0);
+      key.dispose();
     }
   });
 
@@ -228,7 +231,7 @@ void main() {
       );
       await expectLater(
         RecipientKeyWrapper().seal(
-          key: Uint8List(32),
+          key: testVaultKey(),
           context: invalid,
           recipient: RecipientPublicKey(
             suite: invalid.suiteId,
@@ -255,7 +258,10 @@ void main() {
     final suite = XChaChaVaultEnvelopeSuite();
     final payload = await suite.seal(
       descriptor: _fixtureGrantDescriptor(),
-      rootKey: _fromHex(envelopeFixture['inputKeyMaterialHex'] as String),
+      rootKey: testKeyFrom(
+        'vault-key',
+        _fromHex(envelopeFixture['inputKeyMaterialHex'] as String),
+      ),
       plaintext: _fromHex(envelopeFixture['plaintextHex'] as String),
       nonce: _fromHex(envelopeFixture['nonceHex'] as String),
     );
@@ -278,7 +284,9 @@ void main() {
       recipientSecretKey: memberKey,
       kind: 'vault-key',
     );
-    expect(_hex(opened), wrapperFixture['wrappedKeyHex']);
+    expect(opened.kind, 'vault-key');
+    expect(_hex(opened.exportBytes()), wrapperFixture['wrappedKeyHex']);
+    opened.dispose();
     await expectLater(
       wrapper.open(
         wrapped: _fromHex(wrapperFixture['sealedPackageHex'] as String),
@@ -373,7 +381,10 @@ void main() {
 
   test('XChaCha authenticates every descriptor field', () async {
     final suite = XChaChaVaultEnvelopeSuite();
-    final key = Uint8List.fromList(List<int>.generate(32, (index) => index));
+    final key = testKeyFrom(
+      'entry-key',
+      List<int>.generate(32, (index) => index),
+    );
     final nonce = Uint8List.fromList(
       List<int>.generate(24, (index) => index + 32),
     );

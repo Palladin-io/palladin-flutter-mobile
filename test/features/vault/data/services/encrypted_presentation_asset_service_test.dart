@@ -69,7 +69,7 @@ void main() {
           expectedVaultKeyVersion: 4,
           expectedMemberKeyGeneration: 3,
         ),
-      ).thenAnswer((_) async => Uint8List(32)..fillRange(0, 32, 7));
+      ).thenAnswer((_) async => testVaultKey(7));
       when(
         () => remote.uploadEncryptedAsset(any(), any()),
       ).thenAnswer((_) async {});
@@ -117,7 +117,7 @@ void main() {
             entryKey: any(named: 'entryKey'),
             vaultKey: any(named: 'vaultKey'),
           ),
-        ).thenAnswer((_) async => Uint8List(32)..fillRange(0, 32, 9));
+        ).thenAnswer((_) async => testEntryKey(9));
         final entryReference = await assets.encryptAndUpload(
           target: PresentationAssetTarget.entry,
           vaultId: _vaultId,
@@ -258,7 +258,7 @@ void main() {
               expectedMemberKeyGeneration:
                   changed['memberKeyGeneration'] as int,
             ),
-          ).thenAnswer((_) async => Uint8List(32)..fillRange(0, 32, 7));
+          ).thenAnswer((_) async => testVaultKey(7));
           await expectLater(load(), throwsA(isA<PresentationAssetException>()));
         }
       },
@@ -304,8 +304,8 @@ void main() {
       },
     );
 
-    test('wipes the opened Vault key when the upload fails', () async {
-      final key = Uint8List(32)..fillRange(0, 32, 7);
+    test('disposes the opened Vault key when the upload fails', () async {
+      final key = testVaultKey(7);
       when(
         () => keys.openMemberVaultKey(
           any(),
@@ -334,7 +334,7 @@ void main() {
         ),
         throwsA(isA<PresentationAssetException>()),
       );
-      expect(key, Uint8List(32));
+      expect(key.isDisposed, isTrue);
     });
 
     test('rejects malformed and polyglot image bytes before network', () async {

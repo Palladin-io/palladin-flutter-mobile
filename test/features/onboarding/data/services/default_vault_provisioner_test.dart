@@ -161,8 +161,8 @@ void main() {
       name: 'Personal',
     );
 
-    expect(bundle.vaultKey, everyElement(0));
-    expect(bundle.vaultDiscoveryKey, everyElement(0));
+    expect(bundle.vaultKey.isDisposed, isTrue);
+    expect(bundle.vaultDiscoveryKey.isDisposed, isTrue);
   });
 
   test('skips context, crypto and network when already provisioned', () async {
@@ -231,8 +231,8 @@ void main() {
       ),
       throwsA(isA<DioException>()),
     );
-    expect(bundle.vaultKey, everyElement(0));
-    expect(bundle.vaultDiscoveryKey, everyElement(0));
+    expect(bundle.vaultKey.isDisposed, isTrue);
+    expect(bundle.vaultDiscoveryKey.isDisposed, isTrue);
     verifyNever(() => tokenStorage.setDefaultVaultProvisioned(true));
   });
 }
@@ -300,8 +300,8 @@ CreatedVaultBundle _bundle(String vaultId) {
         fingerprint: 'fingerprint',
       ),
     ),
-    vaultKey: Uint8List.fromList(List.filled(32, 4)),
-    vaultDiscoveryKey: Uint8List.fromList(List.filled(32, 5)),
+    vaultKey: testVaultKey(4),
+    vaultDiscoveryKey: testVaultDiscoveryKey(5),
     metadata: const MemberVaultMetadata(
       name: 'Personal',
       description: null,

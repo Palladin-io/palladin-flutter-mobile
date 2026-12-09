@@ -59,14 +59,14 @@ class CanonicalEntryExportSession {
     required this.vaultId,
     required this.organizationId,
     required this.memberKeyGeneration,
-    required Uint8List this._vaultKey,
+    required core.SecretKeyHandle this._vaultKey,
   });
 
   final CanonicalEntryDetailService _owner;
   final String vaultId;
   final String organizationId;
   final int memberKeyGeneration;
-  Uint8List? _vaultKey;
+  core.SecretKeyHandle? _vaultKey;
 
   Future<CanonicalEntrySnapshot> revealCurrent(
     MemberIndexEntry expected,
@@ -146,8 +146,8 @@ class CanonicalEntryExportSession {
     required String revision,
   }) async {
     final vaultKey = _vaultKey!;
-    Uint8List? entryDek;
-    Uint8List? secretKey;
+    core.SecretKeyHandle? entryDek;
+    core.SecretKeyHandle? secretKey;
     Uint8List? plaintext;
     try {
       if (_owner._entryV2 != null && wrapper['descriptor'] is Map) {
@@ -179,7 +179,7 @@ class CanonicalEntryExportSession {
       if (wrapperGeneration > memberKeyGeneration) {
         throw const FormatException('Entry key generation is from the future');
       }
-      entryDek = await _owner._envelopes.decrypt(
+      entryDek = await _owner._envelopes.decryptKey(
         profile: VaultAadProfile.entryKeyWrapper,
         envelope: wrapper,
         key: vaultKey,
@@ -187,8 +187,8 @@ class CanonicalEntryExportSession {
           aadContext: wrapper,
           minimumMemberKeyGeneration: wrapperGeneration,
         ),
+        kind: 'entry-key',
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
       final header = _owner._map(secret, 'header');
       if (secret['revision'] != revision ||
           header['memberKeyGeneration'] != wrapperGeneration ||
@@ -231,12 +231,13 @@ class CanonicalEntryExportSession {
         payload: Map<String, dynamic>.from(payload),
       );
     } finally {
-      _owner._wipe([entryDek, secretKey, plaintext]);
+      _owner._dispose([entryDek, secretKey]);
+      _owner._wipe([plaintext]);
     }
   }
 
   void close() {
-    _vaultKey?.fillRange(0, _vaultKey!.length, 0);
+    _vaultKey?.dispose();
     _vaultKey = null;
   }
 }
@@ -390,7 +391,7 @@ class CanonicalEntryDetailService
     required String vaultId,
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     try {
       final vault = await _vaults.getEncryptedVault(vaultId);
       final organizationId = vault['organizationId'];
@@ -421,7 +422,7 @@ class CanonicalEntryDetailService
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
     }
   }
 
@@ -431,9 +432,9 @@ class CanonicalEntryDetailService
     required Map<String, dynamic> historyItem,
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
-    Uint8List? entryDek;
-    Uint8List? secretKey;
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? entryDek;
+    core.SecretKeyHandle? secretKey;
     Uint8List? plaintext;
     try {
       final vault = await _vaults.getEncryptedVault(expected.vaultId);
@@ -511,7 +512,7 @@ class CanonicalEntryDetailService
         expectedVaultKeyVersion: authority.vaultKeyVersion,
         expectedMemberKeyGeneration: authority.memberKeyGeneration,
       );
-      entryDek = await _envelopes.decrypt(
+      entryDek = await _envelopes.decryptKey(
         profile: VaultAadProfile.entryKeyWrapper,
         envelope: wrapper,
         key: vaultKey,
@@ -519,8 +520,8 @@ class CanonicalEntryDetailService
           aadContext: wrapper,
           minimumMemberKeyGeneration: wrapperGeneration,
         ),
+        kind: 'entry-key',
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
       secretKey = deriveVaultProjectionKey(
         entryDek,
         VaultKdfContext(
@@ -566,7 +567,8 @@ class CanonicalEntryDetailService
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, entryDek, secretKey, plaintext]);
+      _dispose([vaultKey, entryDek, secretKey]);
+      _wipe([plaintext]);
     }
   }
 
@@ -574,9 +576,9 @@ class CanonicalEntryDetailService
     required EntryEntity expected,
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
-    Uint8List? entryDek;
-    Uint8List? secretKey;
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? entryDek;
+    core.SecretKeyHandle? secretKey;
     Uint8List? plaintext;
     try {
       final vault = await _vaults.getEncryptedVault(expected.vaultId);
@@ -638,7 +640,7 @@ class CanonicalEntryDetailService
       if (wrapperGeneration > authority.memberKeyGeneration) {
         throw const FormatException('Entry key generation is from the future');
       }
-      entryDek = await _envelopes.decrypt(
+      entryDek = await _envelopes.decryptKey(
         profile: VaultAadProfile.entryKeyWrapper,
         envelope: wrapper,
         key: vaultKey,
@@ -646,8 +648,8 @@ class CanonicalEntryDetailService
           aadContext: wrapper,
           minimumMemberKeyGeneration: wrapperGeneration,
         ),
+        kind: 'entry-key',
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
       final secret = _map(entry, 'memberSecret');
       final header = _map(secret, 'header');
       if (header['keyVersion'] != entry['currentKeyVersion'] ||
@@ -701,7 +703,8 @@ class CanonicalEntryDetailService
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, entryDek, secretKey, plaintext]);
+      _dispose([vaultKey, entryDek, secretKey]);
+      _wipe([plaintext]);
     }
   }
 
@@ -711,7 +714,7 @@ class CanonicalEntryDetailService
     required EntryEntity expected,
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     Uint8List? plaintext;
     try {
       final vault = await _vaults.getEncryptedVault(expected.vaultId);
@@ -758,7 +761,8 @@ class CanonicalEntryDetailService
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, plaintext]);
+      vaultKey?.dispose();
+      _wipe([plaintext]);
     }
   }
 
@@ -984,11 +988,9 @@ class CanonicalEntryDetailService
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
   }) async {
-    Uint8List? vaultKey;
-    Uint8List? discoveryKey;
-    Uint8List? entryDek;
-    final derived = <Uint8List>[];
-    final plaintexts = <Uint8List>[];
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? discoveryKey;
+    core.SecretKeyHandle? entryDek;
     try {
       if (type == EntryType.creditCard) {
         CreditCardPayload.rejectRetiredDedicatedFields(content);
@@ -1094,7 +1096,7 @@ class CanonicalEntryDetailService
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, discoveryKey, entryDek, ...derived, ...plaintexts]);
+      _dispose([vaultKey, discoveryKey, entryDek]);
     }
   }
 
@@ -1112,12 +1114,12 @@ class CanonicalEntryDetailService
     required String organizationId,
     required int generation,
     required Map<String, dynamic> epoch,
-    required Uint8List vaultKey,
-    required Uint8List discoveryKey,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle discoveryKey,
     required Map<String, dynamic> wrapper,
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? entryDek;
+    core.SecretKeyHandle? entryDek;
     try {
       final descriptor = _map(wrapper, 'descriptor');
       final wrapperGeneration = _int(descriptor, 'memberKeyGeneration');
@@ -1128,9 +1130,6 @@ class CanonicalEntryDetailService
         entryKey: wrapper,
         vaultKey: vaultKey,
       );
-      if (entryDek.length != 32) {
-        throw const FormatException('Invalid Entry DEK');
-      }
       final previousPolicyValue = snapshot.secret['agentVisibilityPolicy'];
       if (previousPolicyValue is! Map) {
         throw const FormatException('Missing Agent visibility policy');
@@ -1271,7 +1270,7 @@ class CanonicalEntryDetailService
         currentKeyVersion: keyVersion,
       );
     } finally {
-      entryDek?.fillRange(0, entryDek.length, 0);
+      entryDek?.dispose();
     }
   }
 
@@ -1404,7 +1403,7 @@ class CanonicalEntryDetailService
       );
     } finally {
       snapshot?.clear();
-      _wipe([opened?.vaultKey, opened?.vaultDiscoveryKey]);
+      _dispose([opened?.vaultKey, opened?.vaultDiscoveryKey]);
     }
   }
 
@@ -1452,11 +1451,9 @@ class CanonicalEntryDetailService
       currentKeyVersion: archived.currentKeyVersion,
     );
     CanonicalEntrySnapshot? snapshot;
-    Uint8List? vaultKey;
-    Uint8List? discoveryKey;
-    Uint8List? entryDek;
-    final derived = <Uint8List>[];
-    final plaintexts = <Uint8List>[];
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? discoveryKey;
+    core.SecretKeyHandle? entryDek;
     try {
       snapshot = await reveal(
         expected: expected,
@@ -1523,7 +1520,7 @@ class CanonicalEntryDetailService
       );
     } finally {
       snapshot?.clear();
-      _wipe([vaultKey, discoveryKey, entryDek, ...derived, ...plaintexts]);
+      _dispose([vaultKey, discoveryKey, entryDek]);
     }
   }
 
@@ -1534,11 +1531,11 @@ class CanonicalEntryDetailService
     required String organizationId,
     required int generation,
     required Map<String, dynamic> epoch,
-    required Uint8List vaultKey,
-    required Uint8List discoveryKey,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle discoveryKey,
     required Map<String, dynamic> wrapper,
   }) async {
-    Uint8List? entryDek;
+    core.SecretKeyHandle? entryDek;
     try {
       final descriptor = _map(wrapper, 'descriptor');
       final wrapperGeneration = _int(descriptor, 'memberKeyGeneration');
@@ -1549,9 +1546,6 @@ class CanonicalEntryDetailService
         entryKey: wrapper,
         vaultKey: vaultKey,
       );
-      if (entryDek.length != 32) {
-        throw const FormatException('Invalid Entry DEK');
-      }
       final type = EntryTypeExtension.fromWire(archived.entryType);
       final policyValue = snapshot.secret['agentVisibilityPolicy'];
       if (policyValue is! Map) {
@@ -1642,7 +1636,7 @@ class CanonicalEntryDetailService
         );
       }
     } finally {
-      entryDek?.fillRange(0, entryDek.length, 0);
+      entryDek?.dispose();
     }
   }
 
@@ -2080,7 +2074,7 @@ class CanonicalEntryDetailService
     final projections = <CanonicalScriptReference>[];
     final encoded = <Uint8List>[];
     final recipientKeys = <Uint8List>[];
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     VaultSigner? signer;
     try {
       final vaultOrganizationId = vault['organizationId'];
@@ -2228,7 +2222,7 @@ class CanonicalEntryDetailService
       }
       return (packages: result, revokedGrantIds: revokedGrantIds);
     } finally {
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
       signer?.dispose();
       for (final snapshot in opened.values) {
         snapshot.clear();
@@ -2641,6 +2635,12 @@ class CanonicalEntryDetailService
       }
     }
     throw StateError('Canonical mutation attempt budget exhausted');
+  }
+
+  void _dispose(Iterable<core.SecretKeyHandle?> keys) {
+    for (final key in keys) {
+      key?.dispose();
+    }
   }
 
   void _wipe(Iterable<Uint8List?> values) {

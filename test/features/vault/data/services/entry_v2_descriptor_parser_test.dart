@@ -1,9 +1,11 @@
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
+import 'package:mobile_palladin/features/vault/data/models/entry_v2_contracts.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
+
+import '../../../../support/vector_helpers.dart';
 
 void main() {
   const entryId = '33333333-3333-4333-8333-333333333333';
@@ -104,8 +106,8 @@ void main() {
 
   test('539th MemberIndex is sealed for the unwrapped EntryDEK', () async {
     final service = EntryV2CryptoService();
-    final vaultKey = Uint8List(32)..fillRange(0, 32, 7);
-    final discoveryKey = Uint8List(32)..fillRange(0, 32, 8);
+    final vaultKey = testVaultKey(7);
+    final discoveryKey = testVaultDiscoveryKey(8);
     final bundle = await service.seal(
       organizationId: '11111111-1111-4111-8111-111111111111',
       vaultId: '22222222-2222-4222-8222-222222222222',
@@ -153,10 +155,63 @@ void main() {
       );
       expect(index['memberLabel'], 'Record 539');
     } finally {
-      entryDek.fillRange(0, entryDek.length, 0);
-      vaultKey.fillRange(0, vaultKey.length, 0);
-      discoveryKey.fillRange(0, discoveryKey.length, 0);
+      entryDek.dispose();
+      vaultKey.dispose();
+      discoveryKey.dispose();
     }
+  });
+
+  test('Entry creation disposes its fresh DEK after sealing and leaves the '
+      'borrowed Vault keys and a reused DEK alive', () async {
+    final generated = <core.SecretKeyHandle>[];
+    final service = EntryV2CryptoService(
+      generateKey: (kind) {
+        expect(kind, 'entry-key');
+        final key = testEntryKey(0x42);
+        generated.add(key);
+        return key;
+      },
+    );
+    final vaultKey = testVaultKey(7);
+    final discoveryKey = testVaultDiscoveryKey(8);
+    addTearDown(vaultKey.dispose);
+    addTearDown(discoveryKey.dispose);
+    Future<EntryEnvelopeBundleModel> seal({core.SecretKeyHandle? existing}) =>
+        service.seal(
+          organizationId: '11111111-1111-4111-8111-111111111111',
+          vaultId: '22222222-2222-4222-8222-222222222222',
+          entryId: entryId,
+          revision: 1,
+          vaultKeyVersion: 1,
+          vdkVersion: 1,
+          memberKeyGeneration: 1,
+          operation: 1,
+          secret: _keySecret(),
+          vaultKey: vaultKey,
+          vaultDiscoveryKey: discoveryKey,
+          existingEntryDek: existing,
+        );
+
+    final bundle = await seal();
+
+    expect(generated, hasLength(1));
+    expect(generated.single.isDisposed, isTrue);
+    expect(vaultKey.isDisposed, isFalse);
+    expect(discoveryKey.isDisposed, isFalse);
+    final opened = await service.openEntryDek(
+      entryKey: Map<String, dynamic>.from(bundle.entryKey),
+      vaultKey: vaultKey,
+    );
+    addTearDown(opened.dispose);
+    final expected = testEntryKey(0x42);
+    addTearDown(expected.dispose);
+    expect(opened.kind, 'entry-key');
+    expect(opened.matches(other: expected), isTrue);
+
+    await seal(existing: opened);
+
+    expect(generated, hasLength(1));
+    expect(opened.isDisposed, isFalse);
   });
 
   test('parses imported MemberIndex with empty nullable text projections', () {
@@ -177,3 +232,28 @@ void main() {
     expect(index.urlDomain, '');
   });
 }
+
+MemberSecret _keySecret() => MemberSecret(
+  entryType: VaultEntryType.key,
+  memberLabel: 'Fresh DEK',
+  agentLabel: null,
+  description: null,
+  icon: null,
+  color: null,
+  discoverable: false,
+  content: const KeySecretContent(
+    value: 'sensitive-test-value',
+    notes: null,
+    customFields: [],
+  ),
+  agentFieldAccess: const {
+    'memberLabel': AgentFieldAccess.never,
+    'agentLabel': AgentFieldAccess.never,
+    'description': AgentFieldAccess.never,
+    'icon': AgentFieldAccess.never,
+    'color': AgentFieldAccess.never,
+    'entryType': AgentFieldAccess.never,
+    'key.value': AgentFieldAccess.onGrantValue,
+    'notes': AgentFieldAccess.onGrantValue,
+  },
+);

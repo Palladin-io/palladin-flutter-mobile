@@ -18,12 +18,14 @@ final class VaultEnvelopeExpectations {
 
 /// Dedicated Vault protocol 2 AEAD and sealed-package service.
 abstract interface class VaultEnvelopeCryptography {
-  Future<Uint8List> randomKey();
+  /// A fresh key of [kind] (`vault-key`, `vault-discovery-key`, `entry-key`);
+  /// the caller owns it.
+  Future<core.SecretKeyHandle> randomKey(String kind);
 
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   });
 
@@ -31,7 +33,25 @@ abstract interface class VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
+  });
+
+  /// [decrypt] of an envelope carrying a key, into a handle of [kind] owned
+  /// by the caller; the key bytes never reach Dart.
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  });
+
+  /// [encrypt] of [wrapped] (a DEK or VDK) under [key].
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
   });
 }
 
@@ -56,30 +76,26 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
       _maximumCiphertextBytes[profile]!;
 
   @override
-  Future<Uint8List> randomKey() async {
-    return core.randomBytes(length: 32);
-  }
+  Future<core.SecretKeyHandle> randomKey(String kind) async =>
+      core.SecretKeyHandle.generate(kindName: kind);
 
   @override
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async {
-    final handle = _keyHandle(key);
     try {
       return core.decryptVaultEnvelope(
         profile: profile.wireName,
         envelopeJson: jsonEncode(envelope),
-        key: handle,
+        key: key,
         expectedContextJson: jsonEncode(expected.aadContext),
         minimumGenerationJson: jsonEncode(expected.minimumMemberKeyGeneration),
       );
     } on core.PalladinCryptoException catch (error) {
       throw FormatException(error.message);
-    } finally {
-      handle.dispose();
     }
   }
 
@@ -88,32 +104,60 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
   }) async {
-    final handle = _keyHandle(key);
     try {
       final sealed = core.encryptVaultEnvelope(
         profile: profile.wireName,
         contextJson: jsonEncode(context),
         plaintext: plaintext,
-        key: handle,
+        key: key,
       );
       return {'nonce': sealed.nonce, 'ciphertext': sealed.ciphertext};
     } on core.PalladinCryptoException catch (error) {
       throw FormatException(error.message);
-    } finally {
-      handle.dispose();
     }
   }
 
-  // Transitional (decision 34): Vault keys become handles in the next step.
-  static core.SecretKeyHandle _keyHandle(Uint8List key) {
-    if (key.length != 32) {
-      throw const FormatException('Vault envelope key must be 32 bytes');
+  @override
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async {
+    try {
+      return core.decryptVaultEnvelopeKey(
+        profile: profile.wireName,
+        envelopeJson: jsonEncode(envelope),
+        key: key,
+        expectedContextJson: jsonEncode(expected.aadContext),
+        minimumGenerationJson: jsonEncode(expected.minimumMemberKeyGeneration),
+        kind: kind,
+      );
+    } on core.PalladinCryptoException catch (error) {
+      throw FormatException(error.message);
     }
-    return core.SecretKeyHandle.importBytes(
-      kindName: 'vault-key',
-      bytes: Uint8List.fromList(key),
-    );
+  }
+
+  @override
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
+  }) async {
+    try {
+      final sealed = core.encryptVaultEnvelopeKey(
+        profile: profile.wireName,
+        contextJson: jsonEncode(context),
+        wrapped: wrapped,
+        key: key,
+      );
+      return {'nonce': sealed.nonce, 'ciphertext': sealed.ciphertext};
+    } on core.PalladinCryptoException catch (error) {
+      throw FormatException(error.message);
+    }
   }
 }

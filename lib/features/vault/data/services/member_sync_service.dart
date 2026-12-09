@@ -1,7 +1,6 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import '../../domain/entities/member_index_entry.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
@@ -161,7 +160,7 @@ abstract interface class DurableMemberIndexUpdates {
 abstract interface class MemberSyncCoordinator implements MemberIndexReader {
   Future<MemberSyncResult> synchronize({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -252,7 +251,7 @@ final class MemberSyncService
   @override
   Future<MemberSyncResult> synchronize({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -261,15 +260,13 @@ final class MemberSyncService
     if (_profileQuarantined) {
       return Future.error(const MemberSyncProfileQuarantinedException());
     }
-    if (vaultKey.length != 32) {
-      return Future.error(
-        const FormatException('Vault key must be exactly 32 bytes'),
-      );
+    if (vaultKey.isDisposed) {
+      return Future.error(const FormatException('Vault key is disposed'));
     }
     final active = _running[vaultId];
     if (active != null) return active;
     final generation = _lockGeneration;
-    final core = _synchronizeWithBoundedSnapshots(
+    final work = _synchronizeWithBoundedSnapshots(
       vaultId: vaultId,
       vaultKey: vaultKey,
       minimumMemberKeyGeneration: minimumMemberKeyGeneration,
@@ -278,7 +275,7 @@ final class MemberSyncService
       generation: generation,
     );
     late final Future<MemberSyncResult> operation;
-    operation = core
+    operation = work
         .catchError((Object error, StackTrace stackTrace) {
           // An unsuccessful synchronization provides no proof that publication
           // authority remained unchanged, including a partially committed delta.
@@ -296,7 +293,7 @@ final class MemberSyncService
 
   Future<MemberSyncResult> _synchronizeWithBoundedSnapshots({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -343,7 +340,7 @@ final class MemberSyncService
 
   Future<MemberSyncResult> _synchronizeOnce({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -444,7 +441,7 @@ final class MemberSyncService
           generation: generation,
         );
       } finally {
-        vaultKey.fillRange(0, vaultKey.length, 0);
+        vaultKey.dispose();
       }
     } on _MemberSyncInvalidated {
       // lock() already revoked every runtime projection. Preserve this typed
@@ -501,7 +498,7 @@ final class MemberSyncService
   Future<void> _unlockCached({
     required String vaultId,
     required String organizationId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required int expectedVaultKeyVersion,
     required int generation,
@@ -585,7 +582,7 @@ final class MemberSyncService
 
   Future<void> _persistSearchIndex(
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int generation,
     MemberSyncCacheState state,
     Map<String, MemberIndexEntry> index, {
@@ -865,7 +862,7 @@ final class MemberSyncService
 
   Future<MemberSyncResult> _snapshot(
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     MemberSyncSessionAuthority authority,
     Map<String, dynamic> authoritativeMemberVaultKey,
@@ -956,7 +953,7 @@ final class MemberSyncService
   Future<String> _closeSnapshotDelta({
     required String vaultId,
     required String afterSequence,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -1056,7 +1053,7 @@ final class MemberSyncService
   Future<MemberSyncResult> _delta(
     String vaultId,
     String afterSequence,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     MemberSyncSessionAuthority authority,
     Map<String, dynamic> authoritativeMemberVaultKey,
@@ -1696,7 +1693,7 @@ final class MemberSyncService
     List<MemberSyncItemModel> items,
     String organizationId,
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     int expectedVaultKeyVersion,
   ) async {
@@ -1727,13 +1724,13 @@ final class MemberSyncService
     MemberSyncItemModel item,
     String organizationId,
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     int expectedVaultKeyVersion,
   ) async {
     final entryKey = item.entryKey!;
     final memberIndex = item.memberIndex!;
-    Uint8List? entryDek;
+    core.SecretKeyHandle? entryDek;
     try {
       _validateHeadCoordinates(
         item,
@@ -1755,9 +1752,6 @@ final class MemberSyncService
         entryKey: entryKey,
         vaultKey: vaultKey,
       );
-      if (entryDek.length != 32) {
-        throw const FormatException('Unwrapped Entry DEK must be 32 bytes');
-      }
       try {
         final decoded = await _entryCrypto.openMemberIndex(
           envelope: memberIndex,
@@ -1770,7 +1764,7 @@ final class MemberSyncService
         return _unreadable(item);
       }
     } finally {
-      entryDek?.fillRange(0, entryDek.length, 0);
+      entryDek?.dispose();
     }
   }
 

@@ -234,9 +234,7 @@ class VaultSigningKeyMigrationService {
       current?.dispose();
       next?.dispose();
       messageKey?.fillRange(0, messageKey.length, 0);
-      for (final key in [opened?.vaultKey, opened?.vaultDiscoveryKey]) {
-        key?.fillRange(0, key.length, 0);
-      }
+      opened?.dispose();
     }
   }
 

@@ -1,5 +1,4 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
-import 'dart:typed_data';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../models/member_sync_models.dart';
@@ -95,7 +94,7 @@ class LocalCurrentEntryService {
     EntryEntity? expected,
     MemberPreparationAuthority? preparationAuthority,
   }) async {
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     Map<String, dynamic>? canonical;
     Map<String, dynamic>? adaptedSecret;
     Map<String, dynamic>? adaptedPayload;
@@ -194,7 +193,7 @@ class LocalCurrentEntryService {
         adaptedSecret?.clear();
         canonical?.clear();
       }
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
     }
   }
 }

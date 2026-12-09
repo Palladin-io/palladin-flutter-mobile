@@ -4,12 +4,15 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_kdf.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+
+import '../../../../support/vector_helpers.dart';
 
 const _pinnedManifestSha256 =
     'b3cbd9bee6a663789fae4047931e411abb3ad0c15fa2204a747be6c09b54fd9e';
@@ -129,8 +132,9 @@ void main() {
   for (final raw in keyDerivation['hkdfVectors']! as List) {
     final vector = _objectMap(raw);
     test('derives ${vector['purpose']} projection key byte-for-byte', () {
+      final baseKey = _key(vector['baseKeyHex']! as String);
       final derived = deriveVaultProjectionKey(
-        VaultProtocolBytes.hex(vector['baseKeyHex']! as String),
+        baseKey,
         VaultKdfContext(
           purpose: _purpose(vector['purpose']! as String),
           resourceKind: vector['resourceKind'] == 'vault' ? 1 : 2,
@@ -141,8 +145,13 @@ void main() {
           memberKeyGeneration: vector['memberKeyGeneration']! as int,
         ),
       );
-      expect(VaultProtocolBytes.hexEncode(derived), vector['outputHex']);
-      derived.fillRange(0, derived.length, 0);
+      expect(derived.kind, 'vault-key');
+      expect(
+        VaultProtocolBytes.hexEncode(derived.exportBytes()),
+        vector['outputHex'],
+      );
+      derived.dispose();
+      baseKey.dispose();
     });
   }
 
@@ -171,7 +180,10 @@ void main() {
       final plaintext = await envelopeService.decrypt(
         profile: _profile(vector['aadProfile']! as String),
         envelope: envelope,
-        key: VaultProtocolBytes.hex(vector['decryptionKeyHex']! as String),
+        key: _key(
+          vector['decryptionKeyHex']! as String,
+          vector['aadProfile']! as String,
+        ),
         expected: _expectations(envelope),
       );
       expect(VaultProtocolBytes.hexEncode(plaintext), vector['plaintextHex']);
@@ -228,10 +240,10 @@ void main() {
             negative['decryptionKeyHex'] as String? ??
             source['decryptionKeyHex']! as String;
         await expectLater(
-          envelopeService.decrypt(
+          () => envelopeService.decrypt(
             profile: _profile(source['aadProfile']! as String),
             envelope: envelope,
-            key: VaultProtocolBytes.hex(keyHex),
+            key: _key(keyHex, source['aadProfile']! as String),
             expected: _expectations(_objectMap(target['envelope'])),
           ),
           throwsA(anything),
@@ -282,7 +294,7 @@ void main() {
           envelopeService.decrypt(
             profile: _profile(source['aadProfile']! as String),
             envelope: changed,
-            key: Uint8List(32),
+            key: testVaultKey(0),
             expected: _expectations(envelope),
           ),
           throwsA(anything),
@@ -292,7 +304,7 @@ void main() {
         envelopeService.decrypt(
           profile: _profile(source['aadProfile']! as String),
           envelope: envelope,
-          key: Uint8List(32),
+          key: testVaultKey(0),
           expected: VaultEnvelopeExpectations(
             aadContext: envelope,
             minimumMemberKeyGeneration:
@@ -337,3 +349,10 @@ void main() {
     );
   });
 }
+
+/// The encrypted reason is sealed under its ReasonDEK; every other envelope
+/// under a Vault-held key.
+core.SecretKeyHandle _key(String hex, [String profile = '']) => testKeyFrom(
+  profile == 'encrypted-reason' ? 'reason-key' : 'vault-key',
+  VaultProtocolBytes.hex(hex),
+);

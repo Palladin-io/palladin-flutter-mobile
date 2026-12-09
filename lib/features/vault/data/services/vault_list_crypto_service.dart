@@ -116,12 +116,7 @@ class VaultListCryptoService {
         memberCount: summary.memberCount,
       );
     } finally {
-      opened?.vaultKey.fillRange(0, opened.vaultKey.length, 0);
-      opened?.vaultDiscoveryKey?.fillRange(
-        0,
-        opened.vaultDiscoveryKey!.length,
-        0,
-      );
+      opened?.dispose();
     }
   }
 

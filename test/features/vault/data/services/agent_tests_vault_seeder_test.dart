@@ -116,8 +116,8 @@ void main() {
       (_) async => OpenedVaultProjection(
         organizationId: '00112233-4455-4677-8899-aabbccddeeff',
         vaultId: vaultId,
-        vaultKey: Uint8List(32)..fillRange(0, 32, 4),
-        vaultDiscoveryKey: Uint8List(32)..fillRange(0, 32, 5),
+        vaultKey: testVaultKey(4),
+        vaultDiscoveryKey: testVaultDiscoveryKey(5),
         metadata: const MemberVaultMetadata(
           name: 'Agent Tests',
           description: null,

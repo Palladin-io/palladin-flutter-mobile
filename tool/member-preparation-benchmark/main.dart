@@ -119,7 +119,7 @@ Future<List<Map<String, Object>>> runBenchmark({
   try {
     for (var v = 0; v < _vaultCount; v++) {
       final vaultId = _id(v + 1);
-      final vaultKey = core.randomBytes(length: 32);
+      final vaultKey = core.SecretKeyHandle.generate(kindName: 'vault-key');
       final wrapperContext = WrapperContext(
         suiteId: WrapperSuite.memberKeySuite,
         purpose: WrapperPurpose.memberVaultKey,
@@ -252,7 +252,7 @@ Future<List<Map<String, Object>>> runBenchmark({
           heads[vaultId]!.add(head);
         }
       } finally {
-        vaultKey.fillRange(0, vaultKey.length, 0);
+        vaultKey.dispose();
       }
     }
     final requests = <String, int>{};
@@ -654,9 +654,9 @@ class _CountingEntryCrypto extends EntryV2CryptoService {
   int entryDekReads = 0;
 
   @override
-  Future<Uint8List> openEntryDek({
+  Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     entryDekReads++;
     return super.openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
@@ -665,7 +665,7 @@ class _CountingEntryCrypto extends EntryV2CryptoService {
   @override
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     indexReads++;
     return super.openMemberIndex(envelope: envelope, vaultKey: vaultKey);
@@ -675,7 +675,7 @@ class _CountingEntryCrypto extends EntryV2CryptoService {
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     secretReads++;
     return super.openMemberSecret(
@@ -714,7 +714,7 @@ class _CountingVaultKeys extends VaultRotationCryptoService {
   int opens = 0;
 
   @override
-  Future<Uint8List> openMemberVaultKey(
+  Future<core.SecretKeyHandle> openMemberVaultKey(
     Map<String, dynamic> envelope,
     core.SecretKeyHandle memberPrivateKey, {
     String? expectedOrganizationId,

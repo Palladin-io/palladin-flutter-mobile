@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
@@ -47,7 +46,7 @@ base class MemberSearchIndexCodec {
   Future<MemberSearchIndexBundle?> rebind({
     required MemberSearchIndexBundle previous,
     required MemberSyncCacheState state,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) async {
     final rebound = _guard(
       () => core.rebindMemberSearchIndex(
@@ -67,7 +66,7 @@ base class MemberSearchIndexCodec {
   Future<MemberSearchIndexBundle> seal({
     required List<MemberIndexEntry> entries,
     required MemberSyncCacheState state,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     MemberSearchIndexBundle? previous,
   }) async {
     final rowsJson = jsonEncode(entries.map(_encodeEntry).toList());
@@ -92,7 +91,7 @@ base class MemberSearchIndexCodec {
   Future<MemberSearchIndexBundle> open({
     required String encoded,
     required MemberSyncCacheState state,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) async => _guard(
     () => MemberSearchIndexBundle._(
       core.openMemberSearchIndex(

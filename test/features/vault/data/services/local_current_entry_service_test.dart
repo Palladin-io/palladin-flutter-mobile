@@ -163,7 +163,7 @@ void main() {
             named: 'expectedMemberKeyGeneration',
           ),
         ),
-      ).thenAnswer((_) async => Uint8List(32));
+      ).thenAnswer((_) async => testVaultKey());
       when(
         () => entryCrypto.openMemberSecret(
           entryKey: any(named: 'entryKey'),

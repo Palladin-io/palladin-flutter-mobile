@@ -12,6 +12,7 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_service
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
@@ -141,14 +142,18 @@ void main() {
         addTearDown(session.clear);
         final temporaryBuffers = <Uint8List>[];
         final decryptGate = Completer<void>();
+        final temporaryKeys = <core.SecretKeyHandle>[];
         Uint8List fresh(Uint8List value) {
           final copy = Uint8List.fromList(value);
           temporaryBuffers.add(copy);
           return copy;
         }
 
-        final vaultKey = Uint8List.fromList(List<int>.filled(32, 7));
-        final reasonKey = Uint8List.fromList(List<int>.filled(32, 8));
+        core.SecretKeyHandle freshKey(core.SecretKeyHandle key) {
+          temporaryKeys.add(key);
+          return key;
+        }
+
         final plaintext = Uint8List.fromList(
           utf8.encode('{"reason":"Deploy release"}'),
         );
@@ -178,7 +183,7 @@ void main() {
         });
         when(
           () => keys.openMemberVaultKey(any(), any()),
-        ).thenAnswer((_) async => fresh(vaultKey));
+        ).thenAnswer((_) async => freshKey(testVaultKey(7)));
         when(
           () => keys.openCanonicalAgentMessagePrivateKey(
             any(),
@@ -195,7 +200,7 @@ void main() {
           ),
         ).thenAnswer((_) async {
           if (scenario == 'lock-during-decrypt') await decryptGate.future;
-          return fresh(reasonKey);
+          return freshKey(testKeyFrom('reason-key', List.filled(32, 8)));
         });
         when(
           () => reasonCrypto.decrypt(
@@ -380,11 +385,15 @@ void main() {
           );
           passes++;
         }
-        expect(temporaryBuffers, hasLength(opens * 4 * passes));
+        expect(
+          temporaryBuffers.length + temporaryKeys.length,
+          opens * 4 * passes,
+        );
         expect(
           temporaryBuffers.every((buffer) => buffer.every((byte) => byte == 0)),
           true,
         );
+        expect(temporaryKeys.every((key) => key.isDisposed), true);
         verify(
           () => keys.openMemberVaultKey(any(), any()),
         ).called(opens * passes);

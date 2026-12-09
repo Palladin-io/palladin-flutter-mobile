@@ -79,7 +79,10 @@ void main() {
       // same bytes from the published encapsulation randomness.
       final sealed = await wrapper.sealDerandomized(
         descriptor: descriptorOf(vector),
-        key: hexBytes(vector['wrappedKeyHex'] as String),
+        key: testKeyFrom(
+          'vault-key',
+          hexBytes(vector['wrappedKeyHex'] as String),
+        ),
         recipient: recipientOf(vector),
         encapsulationRandomness: hexBytes(
           vector['encapsulationRandomnessHex'] as String,
@@ -90,7 +93,8 @@ void main() {
 
     test('seals and reopens ${vector['name']}', () async {
       final descriptor = descriptorOf(vector);
-      final key = hexBytes(vector['wrappedKeyHex'] as String);
+      final keyBytes = hexBytes(vector['wrappedKeyHex'] as String);
+      final key = testKeyFrom('vault-key', keyBytes);
       final sealed = await wrapper.seal(
         descriptor: descriptor,
         key: key,
@@ -105,7 +109,8 @@ void main() {
         recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
         kind: 'vault-key',
       );
-      expect(opened.exportBytes(), key);
+      expect(opened.matches(other: key), isTrue);
+      expect(opened.exportBytes(), keyBytes);
     });
   }
 
@@ -115,7 +120,7 @@ void main() {
       Future<Object?> run() => vector['operation'] == 'seal'
           ? wrapper.seal(
               descriptor: descriptorOf(vector),
-              key: Uint8List(32),
+              key: testVaultKey(),
               recipient: recipientOf(vector),
             )
           : wrapper.open(
@@ -164,7 +169,7 @@ void main() {
       await expectLater(
         () => wrapper.seal(
           descriptor: descriptor,
-          key: Uint8List(32),
+          key: testVaultKey(),
           recipient: recipientOf(vector),
         ),
         malformed,

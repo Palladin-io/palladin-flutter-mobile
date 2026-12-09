@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
@@ -69,7 +70,7 @@ void main() {
             entryKey: any(named: 'entryKey'),
             vaultKey: any(named: 'vaultKey'),
           ),
-        ).thenAnswer((_) async => Uint8List(32));
+        ).thenAnswer((_) async => testEntryKey());
         when(
           () => crypto.openMemberIndex(
             envelope: any(named: 'envelope'),
@@ -103,7 +104,7 @@ void main() {
               named: 'expectedMemberKeyGeneration',
             ),
           ),
-        ).thenAnswer((_) async => Uint8List(32));
+        ).thenAnswer((_) async => testVaultKey());
         final service = MemberSyncService(
           remote: _Remote(),
           cache: cache,
@@ -183,7 +184,7 @@ final class _PausingCodec extends MemberSearchIndexCodec {
   Future<MemberSearchIndexBundle> seal({
     required List<MemberIndexEntry> entries,
     required MemberSyncCacheState state,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     MemberSearchIndexBundle? previous,
   }) async {
     await beforeSeal();

@@ -196,16 +196,15 @@ final class RecipientKeyWrapper {
 
   static const int legacyEncodedBytes = 120;
   static const int maximumEncodedBytes = 1168;
-  static const int _keyBytes = 32;
 
   /// Seals only with an active suite: a recipient whose published key is
   /// still on a read-only suite fails with [KeyMigrationPendingException].
   Future<Uint8List> seal({
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required WrapperContext context,
     required RecipientPublicKey recipient,
   }) async {
-    if (key.length != _keyBytes) {
+    if (key.isDisposed) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
     }
     if (recipient.suite != context.suiteId) {
@@ -224,8 +223,9 @@ final class RecipientKeyWrapper {
 
   /// Opens with the borrowed recipient private key handle; its public key is
   /// derived locally, so the envelope never chooses the recipient. [kind]
-  /// names the opened key (`vault-key`, `vault-discovery-key`, `entry-key`).
-  Future<Uint8List> open({
+  /// names the opened key (`vault-key`, `vault-discovery-key`, `entry-key`);
+  /// the caller owns the returned handle.
+  Future<core.SecretKeyHandle> open({
     required Uint8List wrapped,
     required WrapperContext context,
     required core.SecretKeyHandle recipientSecretKey,
@@ -243,7 +243,7 @@ final class RecipientKeyWrapper {
     kind: kind,
   );
 
-  Future<Uint8List> _open({
+  Future<core.SecretKeyHandle> _open({
     required Uint8List wrapped,
     required WrapperContext context,
     required core.SecretKeyHandle recipientSecretKey,
@@ -261,7 +261,7 @@ final class RecipientKeyWrapper {
       keyVersion: context.recipientKeyVersion,
       publicKey: recipientPublicKey,
     );
-    final opened = await _keyWrapper(
+    return _keyWrapper(
       () => KeyWrapper().open(
         descriptor: context.toDescriptor(),
         encodedPackage: _b64(wrapped),
@@ -270,23 +270,17 @@ final class RecipientKeyWrapper {
         kind: kind,
       ),
     );
-    // Transitional (decision 34): Vault keys become handles in the next step.
-    try {
-      return opened.exportBytes();
-    } finally {
-      opened.dispose();
-    }
   }
 
-  /// Opens a reason DEK with a Vault Agent message private key.
-  Future<Uint8List> openWithAgentMessageKeyBytes({
+  /// Opens a reason DEK with a Vault Agent message private key; the caller
+  /// owns the returned `reason-key` handle.
+  Future<core.SecretKeyHandle> openWithAgentMessageKeyBytes({
     required Uint8List wrapped,
     required WrapperContext context,
     required Uint8List recipientSecretKey,
   }) async {
-    // Transitional (decision 34): the Agent message key becomes a handle from
-    // the core with the Vault key handles; the core lets it open only a
-    // ReasonDEK.
+    // Transitional (decision 34): the core cannot derive the public key of a
+    // Vault Agent message key handle, which the fingerprint checks need.
     final recipient = core.SecretKeyHandle.importBytes(
       kindName: 'vault-agent-message-private-key',
       bytes: Uint8List.fromList(recipientSecretKey),
@@ -327,10 +321,9 @@ final class RecipientKeyWrapper {
 }
 
 /// Builds the sole ciphertext material added by a FULL grant, sealed with the
-/// suite of the Agent's published encryption key. The plaintext Vault key is
-/// copied only into the native seal call and is never returned.
+/// suite of the Agent's published encryption key under the borrowed Vault key.
 Future<Map<String, Object?>> buildAgentWrappedVaultKeyContract({
-  required Uint8List vaultKey,
+  required core.SecretKeyHandle vaultKey,
   required String organizationId,
   required String vaultId,
   required String grantId,

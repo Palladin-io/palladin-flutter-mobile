@@ -64,7 +64,7 @@ class _UnusedEnvelopes implements VaultEnvelopeCryptography {
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async => _unused();
   @override
@@ -72,10 +72,26 @@ class _UnusedEnvelopes implements VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
   }) async => _unused();
   @override
-  Future<Uint8List> randomKey() async => _unused();
+  Future<core.SecretKeyHandle> randomKey(String kind) async => _unused();
+
+  @override
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async => _unused();
+  @override
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
+  }) async => _unused();
 }
 
 void main() {
@@ -230,8 +246,8 @@ void main() {
       (_) async => OpenedVaultProjection(
         organizationId: orgId,
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
-        vaultDiscoveryKey: Uint8List(32),
+        vaultKey: testVaultKey(),
+        vaultDiscoveryKey: testVaultDiscoveryKey(),
         metadata: const MemberVaultMetadata(
           name: 'Vault',
           description: null,
@@ -257,7 +273,7 @@ void main() {
     );
     when(
       () => keys.openMemberVaultKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
     when(
       () => keys.openMemberVaultKey(
         any(),
@@ -267,10 +283,10 @@ void main() {
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
     when(
       () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultDiscoveryKey());
     when(
       () => grants.listGrants(
         vaultId,
@@ -284,7 +300,7 @@ void main() {
         entryKey: any(named: 'entryKey'),
         vaultKey: any(named: 'vaultKey'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testEntryKey());
     when(
       () => crypto.openMemberSecret(
         entryKey: any(named: 'entryKey'),
@@ -388,8 +404,8 @@ void main() {
         ),
       ).captured;
       expect((call[0] as MemberSecret).memberLabel, 'Key');
-      expect(call[1], everyElement(0));
-      expect(call[2], everyElement(0));
+      expect((call[1] as core.SecretKeyHandle).isDisposed, isTrue);
+      expect((call[2] as core.SecretKeyHandle).isDisposed, isTrue);
       expect(actions, [
         AutoFillMutationAction.invalidate,
         AutoFillMutationAction.rebuild,
@@ -1452,8 +1468,8 @@ void main() {
     });
 
     test('opened Vault key for another Vault is rejected and wiped', () async {
-      final openedKey = Uint8List.fromList(List.filled(32, 7));
-      final openedDiscoveryKey = Uint8List.fromList(List.filled(32, 9));
+      final openedKey = testVaultKey(7);
+      final openedDiscoveryKey = testVaultDiscoveryKey(9);
       when(
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
@@ -1489,8 +1505,8 @@ void main() {
         ),
       );
       await expectRejectedBeforeSeal(head());
-      expect(openedKey, everyElement(0));
-      expect(openedDiscoveryKey, everyElement(0));
+      expect(openedKey.isDisposed, isTrue);
+      expect(openedDiscoveryKey.isDisposed, isTrue);
     });
   });
 
@@ -2564,7 +2580,7 @@ void main() {
             remainingUses: 4,
           ),
         );
-        Uint8List? grantDek;
+        core.SecretKeyHandle? grantDek;
         Uint8List? plaintext;
         try {
           grantDek = await RecipientKeyWrapper().open(
@@ -2599,7 +2615,7 @@ void main() {
             containsPair('value', 'synthetic-new'),
           );
         } finally {
-          grantDek?.fillRange(0, grantDek.length, 0);
+          grantDek?.dispose();
           plaintext?.fillRange(0, plaintext.length, 0);
         }
       },

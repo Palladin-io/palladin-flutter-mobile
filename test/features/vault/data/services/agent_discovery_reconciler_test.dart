@@ -226,7 +226,8 @@ void main() {
       ),
       recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
     );
-    expect(vdk, bundle.vaultDiscoveryKey);
+    expect(vdk.matches(other: bundle.vaultDiscoveryKey), isTrue);
+    vdk.dispose();
 
     final manifest = Map<String, Object?>.of(
       upload['manifest'] as Map<String, Object?>,
@@ -480,7 +481,7 @@ final class _Crypto extends VaultRotationCryptoService {
     required String vaultId,
     required int vdkVersion,
     required int agentMessageKeyVersion,
-    required Uint8List vdk,
+    required core.SecretKeyHandle vdk,
     required WrapperSuite agentMessageKeySuite,
     required Uint8List agentMessagePrivateKey,
     required VaultSigner signer,

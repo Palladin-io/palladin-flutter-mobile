@@ -48,7 +48,7 @@ void main() {
           Uint8List(40),
         ),
       },
-      Uint8List(32),
+      testVaultKey(),
       expectedKeyVersion: 3,
     );
 
@@ -242,7 +242,8 @@ void main() {
     final xwing = const XWing();
     final privateKey = xwing.generateSeed();
     final publicKey = xwing.publicKeyFromSeed(privateKey);
-    final expectedKey = Uint8List.fromList(
+    final expectedKey = testKeyFrom(
+      'vault-key',
       List<int>.generate(32, (index) => index + 1),
     );
     final fingerprint = recipientFingerprint(
@@ -306,9 +307,9 @@ void main() {
       testMemberPrivateKeyFrom(privateKey),
     );
 
-    expect(key, expectedKey);
-    key.fillRange(0, key.length, 0);
-    expectedKey.fillRange(0, expectedKey.length, 0);
+    expect(key.matches(other: expectedKey), isTrue);
+    key.dispose();
+    expectedKey.dispose();
     privateKey.fillRange(0, privateKey.length, 0);
     fingerprint.fillRange(0, fingerprint.length, 0);
     sealed.fillRange(0, sealed.length, 0);
@@ -327,7 +328,8 @@ void main() {
       RecipientKeyKind.agentEncryption.id,
       publicKey,
     );
-    final vaultKey = Uint8List.fromList(
+    final vaultKey = testKeyFrom(
+      'vault-key',
       List<int>.generate(32, (index) => index + 1),
     );
     final signer = VaultSigner.generate(
@@ -392,12 +394,12 @@ void main() {
       ),
       recipientSecretKey: testMemberPrivateKeyFrom(privateKey),
     );
-    expect(opened, vaultKey);
+    expect(opened.matches(other: vaultKey), isTrue);
 
-    opened.fillRange(0, opened.length, 0);
+    opened.dispose();
     privateKey.fillRange(0, privateKey.length, 0);
     fingerprint.fillRange(0, fingerprint.length, 0);
-    vaultKey.fillRange(0, vaultKey.length, 0);
+    vaultKey.dispose();
     signer.dispose();
   });
 
@@ -411,7 +413,8 @@ void main() {
       final xwing = const XWing();
       final seed = xwing.generateSeed();
       final publicKey = xwing.publicKeyFromSeed(seed);
-      final vaultKey = core.randomBytes(length: 32);
+      final vaultKey = core.SecretKeyHandle.generate(kindName: 'vault-key');
+      addTearDown(vaultKey.dispose);
       final service = VaultRotationCryptoService();
       final envelope = await service.sealMemberVaultKey(
         recipient: RotationMemberRecipient(
@@ -438,17 +441,16 @@ void main() {
       expect(descriptor['wrapperSuiteId'], 'palladin-xwing-v1');
       expect(descriptor['resourceRevision'], '6');
       expect(descriptor['wrappedKeyVersion'], 6);
-      expect(
-        await service.openMemberVaultKey(
-          envelope,
-          testMemberPrivateKeyFrom(seed),
-          expectedOrganizationId: organizationId,
-          expectedVaultId: vaultId,
-          expectedVaultKeyVersion: 6,
-          expectedMemberKeyGeneration: 3,
-        ),
-        vaultKey,
+      final opened = await service.openMemberVaultKey(
+        envelope,
+        testMemberPrivateKeyFrom(seed),
+        expectedOrganizationId: organizationId,
+        expectedVaultId: vaultId,
+        expectedVaultKeyVersion: 6,
+        expectedMemberKeyGeneration: 3,
       );
+      expect(opened.matches(other: vaultKey), isTrue);
+      opened.dispose();
     });
 
     test(
@@ -474,7 +476,7 @@ void main() {
             vaultId: vaultId,
             vkVersion: 2,
             memberKeyGeneration: 1,
-            vaultKey: Uint8List(32),
+            vaultKey: testVaultKey(),
           ),
           throwsA(isA<KeyMigrationPendingException>()),
         );
@@ -511,7 +513,7 @@ void main() {
             vaultId: vaultId,
             vkVersion: 2,
             memberKeyGeneration: 1,
-            vaultKey: Uint8List(32),
+            vaultKey: testVaultKey(),
           ),
           throwsFormatException,
         );
@@ -527,7 +529,10 @@ void main() {
         seed: core.randomBytes(length: 32),
       );
       final service = VaultRotationCryptoService();
-      final vdk = core.randomBytes(length: 32);
+      final vdk = core.SecretKeyHandle.generate(
+        kindName: 'vault-discovery-key',
+      );
+      addTearDown(vdk.dispose);
       final messageSeed = xwing.generateSeed();
       final suites = SignatureSuiteService();
       final signer = VaultSigner.generate(suites: suites, keyVersion: 1);
@@ -623,7 +628,8 @@ void main() {
         ),
         recipientSecretKey: testMemberPrivateKeyFrom(agentSeed),
       );
-      expect(opened, vdk);
+      expect(opened.matches(other: vdk), isTrue);
+      opened.dispose();
 
       await expectLater(
         service.createAgentMaterial(
@@ -660,11 +666,18 @@ void main() {
         .cast<Map<String, dynamic>>()
         .singleWhere((item) => item['id'] == 'vault-entry-key');
     final source = Map<String, dynamic>.from(vector['envelope'] as Map);
-    final targetKey = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+    final targetKey = testKeyFrom(
+      'vault-key',
+      List<int>.generate(32, (i) => i + 1),
+    );
+    final currentKey = testKeyFrom(
+      'vault-key',
+      VaultProtocolBytes.hex(vector['decryptionKeyHex']! as String),
+    );
 
     final rewrapped = await service.rewrapEntryKey(
       source,
-      VaultProtocolBytes.hex(vector['decryptionKeyHex']! as String),
+      currentKey,
       targetKey,
       5,
       4,
@@ -681,7 +694,8 @@ void main() {
 
     expect(VaultProtocolBytes.hexEncode(opened), vector['plaintextHex']);
     opened.fillRange(0, opened.length, 0);
-    targetKey.fillRange(0, targetKey.length, 0);
+    targetKey.dispose();
+    currentKey.dispose();
   });
 }
 
@@ -697,7 +711,7 @@ final class _RecordingSuite implements ClientEnvelopeSuite {
   @override
   Future<Uint8List> open({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required EncodedSuitePayload payload,
   }) async {
     this.descriptor = descriptor;
@@ -707,8 +721,30 @@ final class _RecordingSuite implements ClientEnvelopeSuite {
   @override
   Future<EncodedSuitePayload> seal({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required Uint8List plaintext,
     Uint8List? nonce,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<core.SecretKeyHandle> openKey({
+    required EnvelopeDescriptor descriptor,
+    required core.SecretKeyHandle rootKey,
+    required EncodedSuitePayload payload,
+    required String kind,
+  }) async => core.SecretKeyHandle.importBytes(
+    kindName: kind,
+    bytes: await open(
+      descriptor: descriptor,
+      rootKey: rootKey,
+      payload: payload,
+    ),
+  );
+
+  @override
+  Future<EncodedSuitePayload> sealKey({
+    required EnvelopeDescriptor descriptor,
+    required core.SecretKeyHandle rootKey,
+    required core.SecretKeyHandle key,
   }) => throw UnimplementedError();
 }

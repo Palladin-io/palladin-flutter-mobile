@@ -175,12 +175,7 @@ class CanonicalImportProjectionService {
       }
       return output;
     } finally {
-      openedVault?.vaultKey.fillRange(0, openedVault.vaultKey.length, 0);
-      openedVault?.vaultDiscoveryKey?.fillRange(
-        0,
-        openedVault.vaultDiscoveryKey!.length,
-        0,
-      );
+      openedVault?.dispose();
     }
   }
 

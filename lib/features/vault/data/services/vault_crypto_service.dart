@@ -17,16 +17,7 @@ import 'vault_protocol/vault_protocol_fingerprint.dart' as protocol;
 import 'vault_protocol/vault_signing_key.dart';
 import 'vault_plaintext_codec.dart';
 
-/// Zero-knowledge crypto pipeline for vault creation.
-///
-/// Generates a fresh 32-byte vault key (VK) and seals it for the
-/// user's X25519 public key using `crypto_box_seal` (anonymous sealed
-/// box). The wrapped VK is base64-encoded and shipped to the backend
-/// — the plaintext VK never leaves this method's stack frame.
-///
-/// The owner derives their own public key from [privateKey] via
-/// `crypto_scalarmult_base`, so the caller only needs to supply the
-/// private key already cached in the unlocked auth state.
+/// Zero-knowledge crypto pipeline for Vault creation and opening.
 class VaultCryptoService {
   const VaultCryptoService();
 
@@ -79,7 +70,8 @@ class VaultCryptoService {
       kind: 'vault-key',
     );
     Uint8List? plaintext;
-    Uint8List? discoveryKey;
+    core.SecretKeyHandle? discoveryKey;
+    var handedOff = false;
     try {
       final metadataJson = json['memberVaultMetadata'] as Map<String, dynamic>;
       final descriptorJson = metadataJson['descriptor'] as Map<String, dynamic>;
@@ -121,19 +113,13 @@ class VaultCryptoService {
       );
       final discoveryJson = json['discoveryKey'];
       if (discoveryJson is Map<String, dynamic>) {
-        discoveryKey = await _openVkWrappedEnvelope(
-          json: discoveryJson,
-          expectedPurpose: EnvelopePurpose.vaultDiscoveryKeyByVk,
-          vaultKey: vk,
-        );
+        discoveryKey = await _openDiscoveryKey(discoveryJson, vk);
       }
-      return OpenedVaultProjection(
+      final opened = OpenedVaultProjection(
         organizationId: wrapperScope['organizationId'] as String,
         vaultId: wrapperScope['vaultId'] as String,
-        vaultKey: Uint8List.fromList(vk),
-        vaultDiscoveryKey: discoveryKey == null
-            ? null
-            : Uint8List.fromList(discoveryKey),
+        vaultKey: vk,
+        vaultDiscoveryKey: discoveryKey,
         metadata: MemberVaultMetadata.fromJson(decoded),
         epoch: VaultKeyEpochModel(
           vaultKeyVersion:
@@ -161,18 +147,43 @@ class VaultCryptoService {
           recipientFingerprint: wrapperJson['recipientFingerprint'] as String,
         ),
       );
+      handedOff = true;
+      return opened;
     } finally {
       plaintext?.fillRange(0, plaintext.length, 0);
-      discoveryKey?.fillRange(0, discoveryKey.length, 0);
-      vk.fillRange(0, vk.length, 0);
+      if (!handedOff) {
+        discoveryKey?.dispose();
+        vk.dispose();
+      }
     }
   }
 
-  Future<Uint8List> _openVkWrappedEnvelope({
-    required Map<String, dynamic> json,
-    required EnvelopePurpose expectedPurpose,
-    required Uint8List vaultKey,
-  }) async {
+  Future<core.SecretKeyHandle> _openDiscoveryKey(
+    Map<String, dynamic> json,
+    core.SecretKeyHandle vaultKey,
+  ) async {
+    return CryptoSuiteRegistry()
+        .resolveWire(
+          (json['descriptor'] as Map<String, dynamic>)['cryptoSuiteId']
+              as String,
+        )
+        .openKey(
+          descriptor: _vkWrappedDescriptor(
+            json,
+            EnvelopePurpose.vaultDiscoveryKeyByVk,
+          ),
+          rootKey: vaultKey,
+          payload: EncodedSuitePayload.fromBase64Url(
+            json['encodedSuitePayload'] as String,
+          ),
+          kind: 'vault-discovery-key',
+        );
+  }
+
+  EnvelopeDescriptor _vkWrappedDescriptor(
+    Map<String, dynamic> json,
+    EnvelopePurpose expectedPurpose,
+  ) {
     final descriptorJson = json['descriptor'] as Map<String, dynamic>;
     final purpose = EnvelopePurpose.parseWire(descriptorJson['purpose']);
     if (purpose != expectedPurpose) {
@@ -180,7 +191,7 @@ class VaultCryptoService {
     }
     final scopeJson = descriptorJson['scope'] as Map<String, dynamic>;
     final binding = descriptorJson['binding'] as Map<String, dynamic>;
-    final descriptor = EnvelopeDescriptor(
+    return EnvelopeDescriptor(
       protocolVersion: descriptorJson['protocolVersion'] as int,
       cryptoSuiteId: CryptoSuiteId.palladinVaultXChaChaV1,
       purpose: purpose,
@@ -195,15 +206,6 @@ class VaultCryptoService {
         wrappingVaultKeyVersion: binding['wrappingVaultKeyVersion'] as int,
       ),
     );
-    return CryptoSuiteRegistry()
-        .resolveWire(descriptorJson['cryptoSuiteId'] as String)
-        .open(
-          descriptor: descriptor,
-          rootKey: vaultKey,
-          payload: EncodedSuitePayload.fromBase64Url(
-            json['encodedSuitePayload'] as String,
-          ),
-        );
   }
 
   /// Seals a Vault private key (message key or manifest seed) under the VK
@@ -217,7 +219,7 @@ class VaultCryptoService {
     required int memberKeyGeneration,
     required int vaultKeyVersion,
     required Uint8List privateKey,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) async {
     if (purpose != EnvelopePurpose.agentMessagePrivateByVk &&
         purpose != EnvelopePurpose.manifestPrivateByVk) {
@@ -252,14 +254,11 @@ class VaultCryptoService {
   Future<Map<String, dynamic>> sealMemberVaultMetadata({
     required Map<String, dynamic> currentEnvelope,
     required MemberVaultMetadata metadata,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required String organizationId,
     required String vaultId,
     required int memberKeyGeneration,
   }) async {
-    if (vaultKey.length != 32) {
-      throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
-    }
     final currentJson = currentEnvelope['descriptor'];
     if (currentJson is! Map<String, dynamic>) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
@@ -318,7 +317,7 @@ class VaultCryptoService {
   Future<Map<String, Object?>> sealManifestSigningPrivateKey({
     required String organizationId,
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int vaultKeyVersion,
     required int memberKeyGeneration,
     required int resourceRevision,
@@ -367,8 +366,9 @@ class VaultCryptoService {
     String? color,
     required GrantMode grantMode,
   }) async {
-    final vk = core.randomBytes(length: 32);
-    final vdk = core.randomBytes(length: 32);
+    final vk = core.SecretKeyHandle.generate(kindName: 'vault-key');
+    final vdk = core.SecretKeyHandle.generate(kindName: 'vault-discovery-key');
+    var handedOff = false;
     final xwing = const XWing();
     final messagePrivate = xwing.generateSeed();
     final messagePublic = xwing.publicKeyFromSeed(messagePrivate);
@@ -417,7 +417,8 @@ class VaultCryptoService {
 
       Future<VaultOpaqueEnvelopeModel> wrapByVk({
         required EnvelopePurpose purpose,
-        required Uint8List plaintext,
+        Uint8List? plaintext,
+        core.SecretKeyHandle? key,
       }) async {
         final descriptor = EnvelopeDescriptor(
           purpose: purpose,
@@ -427,11 +428,19 @@ class VaultCryptoService {
           memberKeyGeneration: 1,
           purposeData: const WrappingPurposeData(wrappingVaultKeyVersion: 1),
         );
-        final payload = await suite.seal(
-          descriptor: descriptor,
-          rootKey: vk,
-          plaintext: plaintext,
-        );
+        final payload = switch ((key, plaintext)) {
+          (final carried?, _) => await suite.sealKey(
+            descriptor: descriptor,
+            rootKey: vk,
+            key: carried,
+          ),
+          (_, final bytes?) => await suite.seal(
+            descriptor: descriptor,
+            rootKey: vk,
+            plaintext: bytes,
+          ),
+          _ => throw ArgumentError('Envelope plaintext is required'),
+        };
         return VaultOpaqueEnvelopeModel(
           descriptor: _descriptorJson(descriptor),
           encodedSuitePayload: payload.toBase64Url(),
@@ -482,7 +491,7 @@ class VaultCryptoService {
         ),
         discoveryKey: await wrapByVk(
           purpose: EnvelopePurpose.vaultDiscoveryKeyByVk,
-          plaintext: vdk,
+          key: vdk,
         ),
         vaultPrivateKeys: [
           await wrapByVk(
@@ -509,16 +518,20 @@ class VaultCryptoService {
           fingerprint: signer.fingerprint,
         ),
       );
-      return CreatedVaultBundle(
+      final bundle = CreatedVaultBundle(
         request: request,
-        vaultKey: Uint8List.fromList(vk),
-        vaultDiscoveryKey: Uint8List.fromList(vdk),
+        vaultKey: vk,
+        vaultDiscoveryKey: vdk,
         metadata: metadata,
         memberFingerprint: _b64(_memberFingerprint(memberPublic)),
       );
+      handedOff = true;
+      return bundle;
     } finally {
-      vk.fillRange(0, vk.length, 0);
-      vdk.fillRange(0, vdk.length, 0);
+      if (!handedOff) {
+        vk.dispose();
+        vdk.dispose();
+      }
       messagePrivate.fillRange(0, messagePrivate.length, 0);
       signingPrivate?.fillRange(0, signingPrivate.length, 0);
       metadataPlaintext?.fillRange(0, metadataPlaintext.length, 0);
@@ -527,7 +540,7 @@ class VaultCryptoService {
   }
 }
 
-/// Complete create transition plus the only raw key retained by the caller.
+/// Complete create transition plus the Vault key handles the caller owns.
 final class CreatedVaultBundle {
   const CreatedVaultBundle({
     required this.request,
@@ -537,13 +550,18 @@ final class CreatedVaultBundle {
     required this.memberFingerprint,
   });
   final CreateVaultV2Request request;
-  final Uint8List vaultKey;
-  final Uint8List vaultDiscoveryKey;
+  final core.SecretKeyHandle vaultKey;
+  final core.SecretKeyHandle vaultDiscoveryKey;
   final MemberVaultMetadata metadata;
   final String memberFingerprint;
+
+  void dispose() {
+    vaultKey.dispose();
+    vaultDiscoveryKey.dispose();
+  }
 }
 
-/// Decrypted metadata plus raw VK handed directly to the in-memory store.
+/// Decrypted metadata plus the Vault key handles the caller owns.
 final class OpenedVaultProjection {
   const OpenedVaultProjection({
     required this.organizationId,
@@ -557,12 +575,17 @@ final class OpenedVaultProjection {
   });
   final String organizationId;
   final String vaultId;
-  final Uint8List vaultKey;
-  final Uint8List? vaultDiscoveryKey;
+  final core.SecretKeyHandle vaultKey;
+  final core.SecretKeyHandle? vaultDiscoveryKey;
   final MemberVaultMetadata metadata;
   final VaultKeyEpochModel epoch;
   final int memberKeyGeneration;
   final MemberVaultKeyWrapperMetadata wrapper;
+
+  void dispose() {
+    vaultKey.dispose();
+    vaultDiscoveryKey?.dispose();
+  }
 }
 
 Map<String, Object?> _scopeJson(EnvelopeScope scope) => {

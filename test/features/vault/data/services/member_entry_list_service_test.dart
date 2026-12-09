@@ -60,7 +60,7 @@ void main() {
     when(authorityProvider.current).thenAnswer((_) async => authority);
     when(
       () => keys.openMemberVaultKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
     when(
       () => sync.synchronize(
         vaultId: any(named: 'vaultId'),
