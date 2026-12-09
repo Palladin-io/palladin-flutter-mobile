@@ -1,9 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'vault_protocol_aad.dart';
-import 'vault_protocol_bytes.dart';
 
 /// Expected authenticated context for decrypting a Vault envelope.
 final class VaultEnvelopeExpectations {
@@ -67,53 +67,19 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
     required Uint8List key,
     required VaultEnvelopeExpectations expected,
   }) async {
-    if (key.length != 32) {
-      throw const FormatException('Vault envelope key must be 32 bytes');
-    }
-    assertVaultEnvelopeBindings(profile, envelope);
-    assertVaultEnvelopeBindings(profile, expected.aadContext);
-    final aad = encodeVaultAad(profile, envelope);
-    final expectedAad = encodeVaultAad(profile, expected.aadContext);
-    if (!VaultProtocolBytes.constantTimeEquals(aad, expectedAad)) {
-      throw const FormatException(
-        'Vault envelope authenticated context mismatch',
-      );
-    }
-    final header = (envelope['header'] as Map).cast<String, Object?>();
-    final generation = header['memberKeyGeneration'];
-    if (generation is! int ||
-        generation < expected.minimumMemberKeyGeneration) {
-      throw const FormatException('stale key generation');
-    }
-    final nonceValue = header['nonce'];
-    if (nonceValue is! String) throw const FormatException('missing nonce');
-    final nonce = VaultProtocolBytes.base64UrlDecode(nonceValue);
-    if (nonce.length != 24) {
-      throw const FormatException('Vault envelope nonce must be 24 bytes');
-    }
-    final encodedCiphertext =
-        envelope['ciphertext'] ?? envelope['wrappedEntryDekByVk'];
-    if (encodedCiphertext is! String) {
-      throw const FormatException('missing Vault ciphertext');
-    }
-    final ciphertext = VaultProtocolBytes.base64UrlDecode(
-      encodedCiphertext,
-      maximumBytes: _maximumCiphertextBytes[profile],
-    );
+    final handle = _keyHandle(key);
     try {
-      return core.xchachaOpen(
-        ciphertext: ciphertext,
-        aad: aad,
-        nonce: nonce,
-        key: key,
+      return core.decryptVaultEnvelope(
+        profile: profile.wireName,
+        envelopeJson: jsonEncode(envelope),
+        key: handle,
+        expectedContextJson: jsonEncode(expected.aadContext),
+        minimumGenerationJson: jsonEncode(expected.minimumMemberKeyGeneration),
       );
-    } on core.PalladinCryptoException {
-      throw const FormatException('Vault envelope authentication failed');
+    } on core.PalladinCryptoException catch (error) {
+      throw FormatException(error.message);
     } finally {
-      nonce.fillRange(0, nonce.length, 0);
-      ciphertext.fillRange(0, ciphertext.length, 0);
-      aad.fillRange(0, aad.length, 0);
-      expectedAad.fillRange(0, expectedAad.length, 0);
+      handle.dispose();
     }
   }
 
@@ -124,31 +90,30 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
     required Uint8List plaintext,
     required Uint8List key,
   }) async {
+    final handle = _keyHandle(key);
+    try {
+      final sealed = core.encryptVaultEnvelope(
+        profile: profile.wireName,
+        contextJson: jsonEncode(context),
+        plaintext: plaintext,
+        key: handle,
+      );
+      return {'nonce': sealed.nonce, 'ciphertext': sealed.ciphertext};
+    } on core.PalladinCryptoException catch (error) {
+      throw FormatException(error.message);
+    } finally {
+      handle.dispose();
+    }
+  }
+
+  // Transitional (decision 34): Vault keys become handles in the next step.
+  static core.SecretKeyHandle _keyHandle(Uint8List key) {
     if (key.length != 32) {
       throw const FormatException('Vault envelope key must be 32 bytes');
     }
-    if (plaintext.length + 16 > _maximumCiphertextBytes[profile]!) {
-      throw const FormatException('Vault plaintext exceeds envelope limit');
-    }
-    assertVaultEnvelopeBindings(profile, context);
-    final aad = encodeVaultAad(profile, context);
-    final message = Uint8List.fromList(plaintext);
-    final nonce = core.randomBytes(length: 24);
-    try {
-      final ciphertext = core.xchachaSeal(
-        plaintext: message,
-        aad: aad,
-        nonce: nonce,
-        key: key,
-      );
-      return {
-        'nonce': VaultProtocolBytes.base64UrlEncode(nonce),
-        'ciphertext': VaultProtocolBytes.base64UrlEncode(ciphertext),
-      };
-    } finally {
-      message.fillRange(0, message.length, 0);
-      nonce.fillRange(0, nonce.length, 0);
-      aad.fillRange(0, aad.length, 0);
-    }
+    return core.SecretKeyHandle.importBytes(
+      kindName: 'vault-key',
+      bytes: Uint8List.fromList(key),
+    );
   }
 }
