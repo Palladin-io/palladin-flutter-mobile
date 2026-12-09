@@ -1,9 +1,6 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:mobile_palladin/core/crypto/identity/qr_sign_in.dart';
-import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
-import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/core/storage/account_secret_store.dart';
 import 'package:mobile_palladin/core/storage/device_owner_verifier.dart';
@@ -115,33 +112,16 @@ final class QrSignInHarness {
   /// Opens a submitted envelope with the browser's vector seed, as the
   /// browser would, and returns the plaintext as hex.
   String open(QrSignInEnvelope envelope) {
-    final offer = QrSignInOffer.verify(
-      accountId: qrAccountId,
-      scanned: QrSignInQr.parse(qrCode),
-      servedChallenge: qrChallenge,
-      servedRecipientPublicKey: qrRecipientKey,
+    return toHex(
+      core.qrSignInOpen(
+        accountId: qrAccountId,
+        signInId: QrSignInQr.parse(qrCode).signInId,
+        challenge: qrChallenge,
+        seed: hexBytes(_vector['recipientSeedHex'] as String),
+        kemCiphertext: envelope.kemCiphertext,
+        ciphertext: envelope.ciphertext,
+      ),
     );
-    final kemCiphertext = b64urlBytes(envelope.kemCiphertext);
-    final transcript = offer.transcriptHash(kemCiphertext);
-    try {
-      return toHex(
-        core.xchachaOpen(
-          ciphertext: b64urlBytes(envelope.ciphertext),
-          aad: Uint8List.fromList([...ascii.encode('PLDNQS1A'), ...transcript]),
-          nonce: Uint8List(24),
-          key: hkdfSha256(
-            ikm: const XWing().decapsulate(
-              kemCiphertext,
-              hexBytes(_vector['recipientSeedHex'] as String),
-            ),
-            salt: transcript,
-            info: Uint8List.fromList(
-              ascii.encode('palladin:qr-sign-in:v1:sign-in-material'),
-            ),
-          ),
-        ),
-      );
-    } finally {}
   }
 }
 

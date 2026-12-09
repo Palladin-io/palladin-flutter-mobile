@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/identity/device_pairing.dart';
 import 'package:mobile_palladin/core/crypto/identity/qr_sign_in.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
-import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../support/vector_helpers.dart';
 
@@ -47,6 +46,16 @@ void main() {
         ),
       );
 
+  Uint8List openEnvelope(String kemCiphertext, String ciphertext) =>
+      core.qrSignInOpen(
+        accountId: accountId,
+        signInId: vector['signInIdBase64url'] as String,
+        challenge: vector['challengeBase64url'] as String,
+        seed: hexBytes(vector['recipientSeedHex'] as String),
+        kemCiphertext: kemCiphertext,
+        ciphertext: ciphertext,
+      );
+
   String qrFor({String? signInId, String? challenge, String? digest}) =>
       '${QrSignInQr.prefix}'
       '${signInId ?? vector['signInIdBase64url']}.'
@@ -74,19 +83,17 @@ void main() {
       expect(value.sas, vector['sas']);
     });
 
-    test('plaintext encoding matches', () {
-      final plaintext = QrSignInCrypto.encodeMaterial(vectorMaterial());
+    test('the vector envelope opens to the vector plaintext', () {
+      final plaintext = openEnvelope(
+        envelope['kemCiphertext'] as String,
+        envelope['ciphertext'] as String,
+      );
       expect(toHex(plaintext), vector['plaintextHex']);
       expect(plaintext.length, 86);
     });
 
-    test('transcript hash and deterministic envelope match', () async {
+    test('deterministic envelope matches', () async {
       final value = offer();
-      final kemCiphertext = b64urlBytes(envelope['kemCiphertext'] as String);
-      expect(
-        toHex(value.transcriptHash(kemCiphertext)),
-        vector['transcriptHashHex'],
-      );
       final sealed = await crypto.seal(
         confirmed: ConfirmedQrSignInOffer(value),
         material: vectorMaterial(),
@@ -107,25 +114,10 @@ void main() {
         material: vectorMaterial(),
       );
       expect(sealed.kemCiphertext, isNot(envelope['kemCiphertext']));
-      final kemCiphertext = b64urlBytes(sealed.kemCiphertext);
-      final sharedSecret = const XWing().decapsulate(
-        kemCiphertext,
-        hexBytes(vector['recipientSeedHex'] as String),
+      expect(
+        toHex(openEnvelope(sealed.kemCiphertext, sealed.ciphertext)),
+        vector['plaintextHex'],
       );
-      final transcript = value.transcriptHash(kemCiphertext);
-      final plaintext = core.xchachaOpen(
-        ciphertext: b64urlBytes(sealed.ciphertext),
-        aad: Uint8List.fromList([...ascii.encode('PLDNQS1A'), ...transcript]),
-        nonce: Uint8List(24),
-        key: hkdfSha256(
-          ikm: sharedSecret,
-          salt: transcript,
-          info: Uint8List.fromList(
-            ascii.encode('palladin:qr-sign-in:v1:sign-in-material'),
-          ),
-        ),
-      );
-      expect(toHex(plaintext), vector['plaintextHex']);
     });
   });
 
@@ -239,7 +231,7 @@ void main() {
       );
     });
 
-    test('wrong key and secret lengths are never sealed', () {
+    test('wrong key and secret lengths are never sealed', () async {
       for (final value in [
         QrSignInMaterial(
           memberPrivateKey: Uint8List(31),
@@ -254,8 +246,11 @@ void main() {
           accountSecret: Uint8List(33),
         ),
       ]) {
-        expect(
-          () => QrSignInCrypto.encodeMaterial(value),
+        await expectLater(
+          crypto.seal(
+            confirmed: ConfirmedQrSignInOffer(offer()),
+            material: value,
+          ),
           _rejects(QrSignInError.malformedMaterial),
         );
       }
