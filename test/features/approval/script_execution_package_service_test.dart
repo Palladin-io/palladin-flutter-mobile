@@ -12,8 +12,8 @@ import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_cod
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
-import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import '../../support/vector_helpers.dart';
 
 void main() {
   late VaultSigner hybridSigner;

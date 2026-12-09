@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
+import '../../../support/vector_helpers.dart';
 
 void main() {
   const icon = GlyphVaultIcon('key');
@@ -240,35 +241,6 @@ void main() {
       expect(canonicalVaultJson(wire), canonicalVaultJson(typed));
     },
   );
-
-  test('canonical JSON sorts object keys recursively', () {
-    expect(
-      utf8.decode(
-        canonicalVaultJson({
-          'z': {'b': 2, 'a': 1},
-          'a': true,
-        }),
-      ),
-      '{"a":true,"z":{"a":1,"b":2}}',
-    );
-  });
-
-  test('canonical JSON preserves finite fractional numbers', () {
-    expect(
-      utf8.decode(
-        canonicalVaultJson({
-          'fractional': 1.5,
-          'negativeZero': -0.0,
-          'whole': 1.0,
-        }),
-      ),
-      '{"fractional":1.5,"negativeZero":0,"whole":1}',
-    );
-    expect(
-      () => canonicalVaultJson({'invalid': double.infinity}),
-      throwsA(isA<VaultPlaintextFormatException>()),
-    );
-  });
 
   test('policy must exactly cover the typed content union', () {
     expect(

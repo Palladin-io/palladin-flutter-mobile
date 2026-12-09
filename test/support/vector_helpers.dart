@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 Map<String, dynamic> readJsonFixture(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
@@ -17,3 +19,8 @@ Uint8List b64urlBytes(String value) =>
     Uint8List.fromList(base64Url.decode(base64Url.normalize(value)));
 
 String b64url(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+
+/// RFC 8785 bytes of [value] from the shared core, for test fixtures.
+Uint8List canonicalVaultJson(Map<String, Object?> value) => Uint8List.fromList(
+  utf8.encode(core.canonicalVaultJson(valueJson: jsonEncode(value))),
+);

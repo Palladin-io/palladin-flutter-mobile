@@ -34,6 +34,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/sign_in_method.da
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/edit_entry_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_utils.dart';
+import '../../../../support/vector_helpers.dart';
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
 

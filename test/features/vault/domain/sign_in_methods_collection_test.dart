@@ -8,6 +8,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/sign_in_method.da
 import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_utils.dart';
+import '../../../support/vector_helpers.dart';
 
 const upper = 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA';
 const second = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'sign_in_method.dart';
 
 /// A malformed or unsupported Vault v2 plaintext document.
@@ -891,38 +888,6 @@ abstract final class VaultPlaintextProjector {
           .kind,
     _ => throw VaultPlaintextFormatException('Unknown grant field $id.'),
   };
-}
-
-/// Produces deterministic UTF-8 JSON for the supported I-JSON subset.
-Uint8List canonicalVaultJson(Map<String, Object?> value) {
-  String encodeValue(Object? input) => switch (input) {
-    Map<String, Object?> map =>
-      '{${(map.keys.toList()..sort()).map((key) => '${jsonEncode(key)}:${encodeValue(map[key])}').join(',')}}',
-    List<Object?> list => '[${list.map(encodeValue).join(',')}]',
-    int value => value.toString(),
-    double value when value.isFinite => _canonicalDouble(value),
-    String value => jsonEncode(value),
-    bool value => value ? 'true' : 'false',
-    null => 'null',
-    _ => throw const VaultPlaintextFormatException(
-      'Only finite I-JSON values are supported.',
-    ),
-  };
-  return Uint8List.fromList(utf8.encode(encodeValue(value)));
-}
-
-String _canonicalDouble(double value) {
-  if (value == 0) return '0';
-  var encoded = value.toString();
-  encoded = encoded.replaceFirst(
-    RegExp(r'\.0(?=e|$)', caseSensitive: false),
-    '',
-  );
-  encoded = encoded.replaceFirstMapped(
-    RegExp(r'e\+?(-?)0+'),
-    (match) => 'e${match[1]}',
-  );
-  return encoded;
 }
 
 /// Readers map plaintext the shared core already validated; lengths are the
