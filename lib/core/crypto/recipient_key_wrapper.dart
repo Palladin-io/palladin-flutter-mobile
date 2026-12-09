@@ -1,11 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'envelope/envelope_contract.dart';
-import 'kem/xwing.dart';
 import 'key_wrapper/key_wrapper.dart';
 
 export 'key_wrapper/key_wrapper.dart'
@@ -142,31 +140,8 @@ final class WrapperContext {
     }
   }
 
-  /// Canonical `PLDNX2W1` wrapper-context bytes.
-  Uint8List encode() {
-    final suite = ascii.encode(suiteId.wireValue);
-    final builder = BytesBuilder(copy: false)
-      ..add(ascii.encode('PLDNX2W1'))
-      ..add(_u16(protocolVersion))
-      ..add(_u16(suite.length))
-      ..add(suite)
-      ..add(_u16(purpose.id))
-      ..add(encodeEnvelopeScope(scope))
-      ..add(_u64(resourceRevision))
-      ..add(_u32(wrappedKeyVersion))
-      ..addByte(memberKeyGeneration == null ? 0 : 1);
-    if (memberKeyGeneration != null) builder.add(_u32(memberKeyGeneration!));
-    builder
-      ..add(_u16(recipientKeyKind))
-      ..add(_u32(recipientKeyVersion))
-      ..add(recipientFingerprint);
-    builder.addByte(parentDescriptorHash == null ? 0 : 1);
-    if (parentDescriptorHash != null) builder.add(parentDescriptorHash!);
-    return builder.takeBytes();
-  }
-
   static Uint8List hashParent(EnvelopeDescriptor descriptor) =>
-      Uint8List.fromList(sha256.convert(descriptor.encodeAad()).bytes);
+      core.sha256(input: descriptor.encodeAad());
 
   /// Wire `WrappedKeyContract`. key-wrapper/v1 omits absent descriptor fields;
   /// an explicit null is malformed.
@@ -222,7 +197,6 @@ final class RecipientKeyWrapper {
   static const int legacyEncodedBytes = 120;
   static const int maximumEncodedBytes = 1168;
   static const int _keyBytes = 32;
-  static const int _plaintextBytes = 72;
 
   /// Seals only with an active suite: a recipient whose published key is
   /// still on a read-only suite fails with [KeyMigrationPendingException].
@@ -259,52 +233,25 @@ final class RecipientKeyWrapper {
         recipientSecretKey.length != 32) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
-    if (context.suiteId == WrapperSuite.xwingV1) {
-      final recipient = RecipientPublicKey(
-        suite: WrapperSuite.xwingV1,
-        keyKind:
-            RecipientKeyKind.tryParse(context.recipientKeyKind) ??
-            (throw const EnvelopeException(
-              EnvelopeErrorKind.invalidDescriptor,
-            )),
-        keyVersion: context.recipientKeyVersion,
-        publicKey: const XWing().publicKeyFromSeed(recipientSecretKey),
-      );
-      return _keyWrapper(
-        () => KeyWrapper().open(
-          descriptor: context.toDescriptor(),
-          encodedPackage: _b64(wrapped),
-          recipient: recipient,
-          recipientPrivateKey: recipientSecretKey,
-        ),
-      );
-    }
-    Uint8List? plaintext;
-    try {
-      final publicKey = core.scalarMultBase(privateKey: recipientSecretKey);
-      _verifyRecipient(publicKey, context);
-      try {
-        plaintext = core.boxSealOpen(
-          sealed: wrapped,
-          publicKey: publicKey,
-          privateKey: recipientSecretKey,
-        );
-      } on core.PalladinCryptoException {
-        throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
-      }
-      final expectedHash = _contextHash(context);
-      if (plaintext.length != _plaintextBytes ||
-          !_constantTimeEqual(
-            plaintext.sublist(0, 8),
-            ascii.encode('PLDNX2K1'),
-          ) ||
-          !_constantTimeEqual(plaintext.sublist(40), expectedHash)) {
-        throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
-      }
-      return Uint8List.fromList(plaintext.sublist(8, 40));
-    } finally {
-      plaintext?.fillRange(0, plaintext.length, 0);
-    }
+    final recipient = RecipientPublicKey(
+      suite: context.suiteId,
+      keyKind:
+          RecipientKeyKind.tryParse(context.recipientKeyKind) ??
+          (throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor)),
+      keyVersion: context.recipientKeyVersion,
+      publicKey: memberPublicKeyFromPrivate(
+        recipientSecretKey,
+        suite: context.suiteId,
+      ),
+    );
+    return _keyWrapper(
+      () => KeyWrapper().open(
+        descriptor: context.toDescriptor(),
+        encodedPackage: _b64(wrapped),
+        recipient: recipient,
+        recipientPrivateKey: recipientSecretKey,
+      ),
+    );
   }
 
   static Future<T> _keyWrapper<T>(Future<T> Function() call) async {
@@ -398,50 +345,4 @@ Future<Map<String, Object?>> buildAgentWrappedVaultKeyContract({
     fingerprint.fillRange(0, fingerprint.length, 0);
     sealed?.fillRange(0, sealed.length, 0);
   }
-}
-
-Uint8List _contextHash(WrapperContext context) => Uint8List.fromList(
-  sha256.convert([...ascii.encode('PLDNX2CTX'), ...context.encode()]).bytes,
-);
-
-void _verifyRecipient(List<int> publicKey, WrapperContext context) {
-  final List<int> actual;
-  try {
-    actual = recipientFingerprint(
-      context.suiteId,
-      context.recipientKeyKind,
-      publicKey,
-    );
-  } on KeyWrapperException {
-    throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
-  }
-  if (!_constantTimeEqual(actual, context.recipientFingerprint)) {
-    throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
-  }
-}
-
-bool _constantTimeEqual(List<int> left, List<int> right) {
-  if (left.length != right.length) return false;
-  var difference = 0;
-  for (var index = 0; index < left.length; index++) {
-    difference |= left[index] ^ right[index];
-  }
-  return difference == 0;
-}
-
-Uint8List _u16(int value) => _number(value, 2);
-Uint8List _u32(int value) => _number(value, 4);
-Uint8List _u64(int value) => _number(value, 8);
-
-Uint8List _number(int value, int width) {
-  final data = ByteData(width);
-  switch (width) {
-    case 2:
-      data.setUint16(0, value, Endian.big);
-    case 4:
-      data.setUint32(0, value, Endian.big);
-    case 8:
-      data.setUint64(0, value, Endian.big);
-  }
-  return data.buffer.asUint8List();
 }

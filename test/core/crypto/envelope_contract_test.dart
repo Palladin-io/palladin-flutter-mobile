@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
+import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart'
+    show KeyWrapper;
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 
 void main() {
@@ -191,7 +193,11 @@ void main() {
     final fixture =
         jsonDecode(utf8.decode(fixtureBytes)) as Map<String, dynamic>;
     expect(
-      _hex(_fixtureWrapperContext().encode()),
+      _hex(
+        const KeyWrapper().encodeContext(
+          _fixtureWrapperContext().toDescriptor(),
+        ),
+      ),
       fixture['expectedContextHex'],
     );
   });
@@ -419,7 +425,12 @@ void main() {
       recipientFingerprint: Uint8List.fromList(List.filled(32, 1)),
       parentDescriptorHash: WrapperContext.hashParent(memberSecret()),
     );
-    expect(ascii.decode(context.encode().sublist(0, 8)), 'PLDNX2W1');
+    expect(
+      ascii.decode(
+        const KeyWrapper().encodeContext(context.toDescriptor()).sublist(0, 8),
+      ),
+      'PLDNX2W1',
+    );
   });
 }
 
