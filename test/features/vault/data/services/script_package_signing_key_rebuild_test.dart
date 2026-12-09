@@ -68,15 +68,13 @@ final class _Entries extends CanonicalEntryDetailService {
   );
 
   @override
-  Future<CanonicalGrantFieldProjection> projectGrantFields({
+  Future<CanonicalScriptReference> openScriptReference({
     required EntryEntity expected,
     required Uint8List memberPrivateKey,
-    required Set<String> fieldIds,
-  }) async => CanonicalGrantFieldProjection(
+  }) async => CanonicalScriptReference(
     entryId: expected.id,
     entryRevision: referenceRevision,
-    fieldIds: fieldIds.toList(),
-    encodedGrantPayload: Uint8List.fromList(utf8.encode('{}')),
+    encodedMemberSecret: Uint8List.fromList(utf8.encode('{}')),
   );
 }
 

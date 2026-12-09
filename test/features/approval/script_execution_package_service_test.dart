@@ -8,6 +8,7 @@ import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/services/script_execution_package_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -152,42 +153,54 @@ void main() {
     final entryPlaintexts = <Uint8List>[];
     for (var index = 0; index < referenceIds.length; index++) {
       final isKey = index == 3;
-      final plaintext = canonicalVaultJson({
-        'schema': 'palladin.member-secret.v1',
-        'entryType': isKey ? 'key' : 'credential',
-        'memberLabel': 'Reference $index',
-        'agentLabel': 'Reference $index',
-        'description': null,
-        'icon': null,
-        'color': null,
-        'discoverable': true,
-        'content': isKey
-            ? {'value': '5432', 'notes': null, 'customFields': const []}
-            : {
-                'username': 'fixture_user',
-                'password': 'fixture_password',
-                'url': 'postgresql://fixture.invalid',
-                'urlDomain': 'fixture.invalid',
-                'totp': null,
-                'notes': null,
-                'customFields': const [],
-              },
-        'agentFieldAccess': {fieldIds[index]: 'onGrantValue'},
-      });
-      entryPlaintexts.add(plaintext);
-      final projection = canonicalVaultJson(
-        VaultPlaintextProjector.grantPayloadFromJson(
-          Map<String, dynamic>.from(jsonDecode(utf8.decode(plaintext)) as Map),
-          {fieldIds[index]},
-        ),
+      final access = <String, String>{
+        'memberLabel': 'never',
+        'agentLabel': 'discovery',
+        'description': 'never',
+        'icon': 'never',
+        'color': 'never',
+        'entryType': 'discovery',
+        'notes': 'never',
+        if (isKey) 'key.value': 'never',
+        if (!isKey) ...{
+          'credential.username': 'never',
+          'credential.password': 'never',
+          'credential.url': 'never',
+          'credential.urlDomain': 'never',
+          'credential.totp': 'never',
+        },
+      }..[fieldIds[index]] = 'onGrantValue';
+      final plaintext = VaultPlaintextCodec.encode(
+        VaultPlaintextKind.memberSecret,
+        {
+          'schema': 'palladin.member-secret.v1',
+          'entryType': isKey ? 'key' : 'credential',
+          'memberLabel': 'Reference $index',
+          'agentLabel': 'Reference $index',
+          'description': null,
+          'icon': null,
+          'color': null,
+          'discoverable': true,
+          'content': isKey
+              ? {'value': '5432', 'notes': null, 'customFields': const []}
+              : {
+                  'username': 'fixture_user',
+                  'password': 'fixture_password',
+                  'url': 'postgresql://fixture.invalid',
+                  'urlDomain': 'fixture.invalid',
+                  'totp': null,
+                  'notes': null,
+                  'customFields': const [],
+                },
+          'agentFieldAccess': access,
+        },
       );
-      entryPlaintexts.add(projection);
+      entryPlaintexts.add(plaintext);
       entries.add(
         ScriptExecutionPackageEntryInput(
           entryId: referenceIds[index],
           entryRevision: '${index + 2}',
-          fieldIds: [fieldIds[index]],
-          encodedGrantPayload: projection,
+          encodedMemberSecret: plaintext,
         ),
       );
     }

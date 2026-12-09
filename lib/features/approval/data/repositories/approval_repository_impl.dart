@@ -516,7 +516,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     Uint8List? vaultKey;
     VaultSigner? signer;
     Uint8List? agentRecipientKey;
-    final references = <CanonicalGrantFieldProjection>[];
+    final references = <CanonicalScriptReference>[];
     final encodedReferences = <ScriptExecutionPackageEntryInput>[];
     try {
       final vault = await _requireHybridSigningKey(vaultId, privateKey);
@@ -567,7 +567,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       final referencedEntryIds = fieldIdsByEntry.keys.toList()..sort();
       for (final entryId in referencedEntryIds) {
         references.add(
-          await _canonicalEntries.projectGrantFields(
+          await _canonicalEntries.openScriptReference(
             expected: EntryEntity(
               id: entryId,
               vaultId: vaultId,
@@ -577,7 +577,6 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
               updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
             ),
             memberPrivateKey: privateKey,
-            fieldIds: fieldIdsByEntry[entryId]!,
           ),
         );
       }
@@ -586,8 +585,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
           ScriptExecutionPackageEntryInput(
             entryId: projection.entryId,
             entryRevision: projection.entryRevision,
-            fieldIds: projection.fieldIds,
-            encodedGrantPayload: projection.encodedGrantPayload,
+            encodedMemberSecret: projection.encodedMemberSecret,
           ),
         );
       }

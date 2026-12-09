@@ -1,31 +1,33 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
-import '../../../vault/domain/entities/vault_plaintext.dart';
 
+/// One referenced Entry: its exact opened MemberSecret bytes. The caller
+/// owns and wipes [encodedMemberSecret].
 final class ScriptExecutionPackageEntryInput {
   const ScriptExecutionPackageEntryInput({
     required this.entryId,
     required this.entryRevision,
-    required this.fieldIds,
-    required this.encodedGrantPayload,
+    required this.encodedMemberSecret,
   });
 
   final String entryId;
   final String entryRevision;
-  final List<String> fieldIds;
-  final Uint8List encodedGrantPayload;
+  final Uint8List encodedMemberSecret;
 }
 
+/// Seals script-execution v1 packages through the shared core: the core
+/// projects each referenced field, binds, encrypts, wraps and signs.
 class ScriptExecutionPackageService {
-  const ScriptExecutionPackageService();
+  const ScriptExecutionPackageService({DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
 
   static const int contractVersion = 1;
 
@@ -122,217 +124,43 @@ class ScriptExecutionPackageService {
       'references': manifestReferences,
     };
 
-    Uint8List? manifestBytes;
-    Uint8List? digestInput;
-    Uint8List? fingerprint;
-    Uint8List? aad;
-    Uint8List? parentHashInput;
-    Uint8List? parentHash;
-    Uint8List? plaintext;
-    Uint8List? packageDek;
-    Uint8List? nonce;
-    Uint8List? suitePayload;
-    Uint8List? sealedDek;
-    Uint8List? containerBytes;
+    if (!agentKeySuite.canSeal) throw const KeyMigrationPendingException();
+    final publication = signer.publication;
+    final signingKey = signer.privateKeyCopy();
     try {
-      manifestBytes = canonicalVaultJson(manifest);
-      digestInput = Uint8List.fromList([
-        ...ascii.encode('PLDNSCRIPT1'),
-        ...manifestBytes,
-      ]);
-      final manifestDigest = _b64(sha256.convert(digestInput).bytes);
-      final scopes = <Map<String, Object?>>[
-        {
-          'vaultId': vaultId,
-          'entryId': scriptEntryId,
-          'fieldId': 'script.source',
-          'entryRevision': scriptRevision,
-        },
-        ...manifestReferences.map(
-          (ref) => <String, Object?>{
-            'vaultId': ref['vaultId'],
-            'entryId': ref['entryId'],
-            'fieldId': ref['fieldId'],
-            'entryRevision': ref['entryRevision'],
-          },
+      final package = core.scriptSealPackage(
+        manifestJson: jsonEncode(manifest),
+        context: core.ScriptPackageContext(
+          grantId: grantId,
+          packageRevision: '$packageRevision',
+          recipientAgentKeyVersion: recipientAgentKeyVersion,
+          recipientKeySuiteId: agentKeySuite.wireValue,
+          vaultSigningKeyVersion: signer.keyVersion,
+          vaultSigningPublicationJson: jsonEncode({
+            'signatureSuiteId': publication.signatureSuiteId,
+            'keyKind': publication.keyKind,
+            'keyVersion': publication.keyVersion,
+            'publicKey': publication.publicKey,
+          }),
+          nowMs: _now().millisecondsSinceEpoch.toDouble(),
+          canonicalReferences: true,
         ),
-      ]..sort((left, right) => _scopeKey(left).compareTo(_scopeKey(right)));
-      final binding = <String, Object?>{
-        'schema': 'palladin.script-execution-package-binding.v1',
-        'contractVersion': contractVersion,
-        'organizationId': organizationId,
-        'agentId': agentId,
-        'agentAccessEpoch': agentAccessEpoch,
-        'vaultId': vaultId,
-        'scriptEntryId': scriptEntryId,
-        'scriptRevision': scriptRevision,
-        'manifestDigest': manifestDigest,
-        'authorization': {'source': 'scriptExecution', 'grantId': grantId},
-        'scopes': scopes,
-      };
-      final transportScopesById = <String, Map<String, Object?>>{};
-      for (final scope in scopes) {
-        final entryId = scope['entryId'] as String;
-        final candidate = <String, Object?>{
-          'entryId': entryId,
-          'entryRevision': scope['entryRevision'],
-          'isScript': entryId == scriptEntryId,
-        };
-        final current = transportScopesById[entryId];
-        if (current != null &&
-            current['entryRevision'] != candidate['entryRevision']) {
-          throw const FormatException('Conflicting Script scope revisions');
-        }
-        transportScopesById[entryId] = candidate;
-      }
-      final transportScopes = transportScopesById.values.toList()
-        ..sort(
-          (left, right) =>
-              (left['entryId'] as String).compareTo(right['entryId'] as String),
-        );
-      if (!agentKeySuite.canSeal) throw const KeyMigrationPendingException();
-      fingerprint = recipientFingerprint(
-        agentKeySuite,
-        RecipientKeyKind.agentEncryption.id,
-        agentPublicKey,
+        recipientPublicKey: agentPublicKey,
+        vaultSigningPrivateKey: signingKey,
+        referenced: [
+          for (final entry in referencedEntries)
+            core.ScriptReferenceSecret(
+              entryId: entry.entryId,
+              entryRevision: entry.entryRevision,
+              encodedMemberSecret: entry.encodedMemberSecret,
+            ),
+        ],
       );
-      // signatureSuiteId is a direct transport field of the successor format,
-      // so the package AAD and the parent descriptor hash bind the suite.
-      final transport = <String, Object?>{
-        'contractVersion': contractVersion,
-        'organizationId': organizationId,
-        'vaultId': vaultId,
-        'grantId': grantId,
-        'agentId': agentId,
-        'agentAccessEpoch': agentAccessEpoch,
-        'scriptEntryId': scriptEntryId,
-        'scriptRevision': scriptRevision,
-        'packageRevision': packageRevision.toString(),
-        'recipientAgentKeyVersion': recipientAgentKeyVersion,
-        'recipientAgentKeyFingerprint': _b64(fingerprint),
-        'wrapperSuiteId': agentKeySuite.wireValue,
-        'signatureSuiteId': ?signer.producerSignatureSuiteId,
-        'vaultSigningKeyVersion': signer.keyVersion,
-        'vaultSigningKeyFingerprint': signer.fingerprint,
-        'manifestDigest': manifestDigest,
-        'scopes': transportScopes,
-      };
-      final entries = <Map<String, Object?>>[];
-      final sortedEntries = [...referencedEntries]
-        ..sort((left, right) => left.entryId.compareTo(right.entryId));
-      final fieldIdsByEntry = <String, Set<String>>{};
-      for (final ref in refs) {
-        fieldIdsByEntry
-            .putIfAbsent(ref.entryId, () => <String>{})
-            .add(ref.field);
-      }
-      for (final entry in sortedEntries) {
-        final fieldIds = fieldIdsByEntry[entry.entryId];
-        final declaredFieldIds = [...entry.fieldIds]..sort();
-        if (fieldIds == null ||
-            declaredFieldIds.length != fieldIds.length ||
-            !declaredFieldIds.toSet().containsAll(fieldIds) ||
-            entry.encodedGrantPayload.isEmpty ||
-            entry.encodedGrantPayload.length > 1024 * 1024) {
-          throw const FormatException('Referenced field projection is missing');
-        }
-        entries.add({
-          'entryId': entry.entryId,
-          'entryRevision': entry.entryRevision,
-          'encodedGrantPayload': _b64(entry.encodedGrantPayload),
-        });
-      }
-      plaintext = canonicalVaultJson({
-        'schema': 'palladin.script-execution-package-payload.v1',
-        'binding': binding,
-        'manifest': manifest,
-        'entries': entries,
-      });
-      if (plaintext.length > 1024 * 1024 - 40) {
-        throw const FormatException('Script package exceeds plaintext limit');
-      }
-      aad = canonicalVaultJson(transport);
-      parentHashInput = Uint8List.fromList([
-        ...ascii.encode('PLDNSCRIPTAAD1'),
-        ...aad,
-      ]);
-      parentHash = Uint8List.fromList(sha256.convert(parentHashInput).bytes);
-      packageDek = core.randomBytes(length: 32);
-      nonce = core.randomBytes(length: 24);
-      try {
-        final ciphertext = core.xchachaSeal(
-          plaintext: plaintext,
-          aad: aad,
-          nonce: nonce,
-          key: packageDek,
-        );
-        suitePayload = Uint8List.fromList([...nonce, ...ciphertext]);
-      } finally {}
-      final wrapper = WrapperContext(
-        suiteId: agentKeySuite,
-        purpose: WrapperPurpose.scriptExecutionDek,
-        scope: EnvelopeScope(
-          organizationId: EnvelopeId.parse(organizationId),
-          vaultId: EnvelopeId.parse(vaultId),
-          entryId: EnvelopeId.parse(scriptEntryId),
-          grantOrRequestId: EnvelopeId.parse(grantId),
-          agentId: EnvelopeId.parse(agentId),
-        ),
-        resourceRevision: packageRevision,
-        wrappedKeyVersion: 1,
-        recipientKeyVersion: recipientAgentKeyVersion,
-        recipientFingerprint: fingerprint,
-        parentDescriptorHash: parentHash,
-      );
-      sealedDek = await RecipientKeyWrapper().seal(
-        key: packageDek,
-        context: wrapper,
-        recipient: RecipientPublicKey(
-          suite: wrapper.suiteId,
-          keyKind: RecipientKeyKind.agentEncryption,
-          keyVersion: recipientAgentKeyVersion,
-          publicKey: agentPublicKey,
-        ),
-      );
-      containerBytes = canonicalVaultJson({
-        'schema': 'palladin.script-execution-package-ciphertext.v1',
-        'contractVersion': contractVersion,
-        'packageRevision': packageRevision.toString(),
-        'encodedSealedPackageDek': _b64(sealedDek),
-        'encodedSuitePayload': _b64(suitePayload),
-      });
-      if (containerBytes.length > 2 * 1024 * 1024) {
-        throw const FormatException('Script package exceeds transport limit');
-      }
-      final unsignedPackage = <String, Object?>{
-        ...transport,
-        'encodedPackageCiphertext': _b64(containerBytes),
-      };
-      final producerSignature = signer.signProducer(
-        VaultSignatureContexts.scriptExecutionPackage,
-        unsignedPackage,
-      );
-      return <String, dynamic>{
-        ...unsignedPackage,
-        'producerSignature': producerSignature,
-      };
+      return Map<String, dynamic>.from(jsonDecode(package) as Map);
+    } on core.PalladinCryptoException catch (error) {
+      throw FormatException(error.message);
     } finally {
-      for (final bytes in [
-        manifestBytes,
-        digestInput,
-        fingerprint,
-        aad,
-        parentHashInput,
-        parentHash,
-        plaintext,
-        packageDek,
-        nonce,
-        suitePayload,
-        sealedDek,
-        containerBytes,
-      ]) {
-        bytes?.fillRange(0, bytes.length, 0);
-      }
+      signingKey.fillRange(0, signingKey.length, 0);
     }
   }
 
@@ -358,9 +186,4 @@ class ScriptExecutionPackageService {
 
   String _referenceKey(Map<String, Object?> value) =>
       '${value['env']}\u0000${value['entryId']}\u0000${value['fieldId']}';
-
-  String _scopeKey(Map<String, Object?> value) =>
-      '${value['vaultId']}\u0000${value['entryId']}\u0000${value['fieldId']}\u0000${value['entryRevision']}';
-
-  String _b64(List<int> value) => base64UrlEncode(value).replaceAll('=', '');
 }

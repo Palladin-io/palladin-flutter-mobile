@@ -78,200 +78,198 @@ void main() {
     );
   });
 
-  test('four Script references create one ScriptExecution grant POST', () async {
-    const organizationId = '11111111-1111-4111-8111-111111111111';
-    const vaultId = '22222222-2222-4222-8222-222222222222';
-    const scriptId = '33333333-3333-4333-8333-333333333333';
-    const agentId = '55555555-5555-4555-8555-555555555555';
-    const refIds = [
-      '66666666-6666-4666-8666-666666666661',
-      '66666666-6666-4666-8666-666666666662',
-      '66666666-6666-4666-8666-666666666663',
-      '66666666-6666-4666-8666-666666666664',
-    ];
-    final approval = _Approval();
-    final canonical = _Canonical();
-    final packages = _Packages();
-    final vaults = _Vaults();
-    final vaultKeys = _VaultKeys();
-    final package = <String, dynamic>{
-      'contractVersion': 1,
-      'encodedPackageCiphertext': 'opaque',
-    };
-    var packageCalls = 0;
-    when(() => vaults.getEncryptedVault(vaultId)).thenAnswer(
-      (_) async => {
-        'organizationId': organizationId,
-        'memberKeyGeneration': 3,
-        'currentKeyEpoch': {
-          'vaultKeyVersion': 2,
-          'manifestSigningKeyVersion': 5,
-        },
-        'memberVaultKey': <String, dynamic>{},
-        'vaultPrivateKeys': [
-          {
-            'descriptor': {'purpose': 4},
-          },
-        ],
-      },
-    );
-    when(
-      () => vaultKeys.openMemberVaultKey(
-        any(),
-        any(),
-        expectedOrganizationId: any(named: 'expectedOrganizationId'),
-        expectedVaultId: any(named: 'expectedVaultId'),
-        expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
-        expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
-      ),
-    ).thenAnswer((_) async => Uint8List(32));
-    when(
-      () => vaultKeys.openVaultSigner(
-        vault: any(named: 'vault'),
-        vaultKey: any(named: 'vaultKey'),
-      ),
-    ).thenAnswer((_) async => signer);
-    when(
-      () => canonical.reveal(
-        expected: any(named: 'expected'),
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-      ),
-    ).thenAnswer((invocation) async {
-      final expected = invocation.namedArguments[#expected]! as EntryEntity;
-      return CanonicalEntrySnapshot(
-        entry: {
-          'id': expected.id,
+  test(
+    'four Script references create one ScriptExecution grant POST',
+    () async {
+      const organizationId = '11111111-1111-4111-8111-111111111111';
+      const vaultId = '22222222-2222-4222-8222-222222222222';
+      const scriptId = '33333333-3333-4333-8333-333333333333';
+      const agentId = '55555555-5555-4555-8555-555555555555';
+      const refIds = [
+        '66666666-6666-4666-8666-666666666661',
+        '66666666-6666-4666-8666-666666666662',
+        '66666666-6666-4666-8666-666666666663',
+        '66666666-6666-4666-8666-666666666664',
+      ];
+      final approval = _Approval();
+      final canonical = _Canonical();
+      final packages = _Packages();
+      final vaults = _Vaults();
+      final vaultKeys = _VaultKeys();
+      final package = <String, dynamic>{
+        'contractVersion': 1,
+        'encodedPackageCiphertext': 'opaque',
+      };
+      var packageCalls = 0;
+      when(() => vaults.getEncryptedVault(vaultId)).thenAnswer(
+        (_) async => {
           'organizationId': organizationId,
-          'vaultId': vaultId,
-          'currentRevision': '7',
-        },
-        payload: {
-          'script': 'echo ok',
-          'interpreter': 'bash',
-          'refs': [
-            for (var index = 0; index < refIds.length; index++)
-              ScriptRef(
-                env: 'REF_$index',
-                vaultId: vaultId,
-                entryId: refIds[index],
-                field: 'key.value',
-              ).toJson(),
+          'memberKeyGeneration': 3,
+          'currentKeyEpoch': {
+            'vaultKeyVersion': 2,
+            'manifestSigningKeyVersion': 5,
+          },
+          'memberVaultKey': <String, dynamic>{},
+          'vaultPrivateKeys': [
+            {
+              'descriptor': {'purpose': 4},
+            },
           ],
-          'execution': const ScriptExecutionMetadata(
-            description: 'Four-ref test',
-            returnResultToAgent: true,
-          ).toJson(),
-        },
-        secret: {
-          'entryType': EntryType.script.toWire(),
-          'memberLabel': 'Script',
         },
       );
-    });
-    when(
-      () => canonical.projectGrantFields(
-        expected: any(named: 'expected'),
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-        fieldIds: any(named: 'fieldIds'),
-      ),
-    ).thenAnswer((invocation) async {
-      final expected = invocation.namedArguments[#expected]! as EntryEntity;
-      return CanonicalGrantFieldProjection(
-        entryId: expected.id,
-        entryRevision: '3',
-        fieldIds: const ['key.value'],
-        encodedGrantPayload: Uint8List.fromList(
-          utf8.encode(
-            '{"entryType":"key","fields":[{"id":"key.value","kind":"concealed","mode":"value","value":"secret"}],"schema":"palladin.grant-payload.v1"}',
+      when(
+        () => vaultKeys.openMemberVaultKey(
+          any(),
+          any(),
+          expectedOrganizationId: any(named: 'expectedOrganizationId'),
+          expectedVaultId: any(named: 'expectedVaultId'),
+          expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
+          expectedMemberKeyGeneration: any(
+            named: 'expectedMemberKeyGeneration',
           ),
         ),
+      ).thenAnswer((_) async => Uint8List(32));
+      when(
+        () => vaultKeys.openVaultSigner(
+          vault: any(named: 'vault'),
+          vaultKey: any(named: 'vaultKey'),
+        ),
+      ).thenAnswer((_) async => signer);
+      when(
+        () => canonical.reveal(
+          expected: any(named: 'expected'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).thenAnswer((invocation) async {
+        final expected = invocation.namedArguments[#expected]! as EntryEntity;
+        return CanonicalEntrySnapshot(
+          entry: {
+            'id': expected.id,
+            'organizationId': organizationId,
+            'vaultId': vaultId,
+            'currentRevision': '7',
+          },
+          payload: {
+            'script': 'echo ok',
+            'interpreter': 'bash',
+            'refs': [
+              for (var index = 0; index < refIds.length; index++)
+                ScriptRef(
+                  env: 'REF_$index',
+                  vaultId: vaultId,
+                  entryId: refIds[index],
+                  field: 'key.value',
+                ).toJson(),
+            ],
+            'execution': const ScriptExecutionMetadata(
+              description: 'Four-ref test',
+              returnResultToAgent: true,
+            ).toJson(),
+          },
+          secret: {
+            'entryType': EntryType.script.toWire(),
+            'memberLabel': 'Script',
+          },
+        );
+      });
+      when(
+        () => canonical.openScriptReference(
+          expected: any(named: 'expected'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).thenAnswer((invocation) async {
+        final expected = invocation.namedArguments[#expected]! as EntryEntity;
+        return CanonicalScriptReference(
+          entryId: expected.id,
+          entryRevision: '3',
+          encodedMemberSecret: Uint8List.fromList(utf8.encode('{}')),
+        );
+      });
+      when(
+        () => packages.seal(
+          grantId: any(named: 'grantId'),
+          packageRevision: any(named: 'packageRevision'),
+          agentId: any(named: 'agentId'),
+          agentAccessEpoch: any(named: 'agentAccessEpoch'),
+          agentPublicKey: any(named: 'agentPublicKey'),
+          agentKeySuite: any(named: 'agentKeySuite'),
+          recipientAgentKeyVersion: any(named: 'recipientAgentKeyVersion'),
+          signer: any(named: 'signer'),
+          scriptEntry: any(named: 'scriptEntry'),
+          scriptPayload: any(named: 'scriptPayload'),
+          referencedEntries: any(named: 'referencedEntries'),
+        ),
+      ).thenAnswer((invocation) async {
+        packageCalls++;
+        final refs =
+            invocation.namedArguments[#referencedEntries]!
+                as List<ScriptExecutionPackageEntryInput>;
+        expect(refs, hasLength(4));
+        return package;
+      });
+      when(
+        () => approval.createScriptExecutionGrant(
+          vaultId: any(named: 'vaultId'),
+          scriptEntryId: any(named: 'scriptEntryId'),
+          grantId: any(named: 'grantId'),
+          agentId: any(named: 'agentId'),
+          scriptPackage: any(named: 'scriptPackage'),
+          expiresAt: any(named: 'expiresAt'),
+          queryLimit: any(named: 'queryLimit'),
+          methods: any(named: 'methods'),
+        ),
+      ).thenAnswer((_) async => 'grant-id');
+
+      final repository = ApprovalRepositoryImpl(
+        approvalDatasource: approval,
+        entryDatasource: _Entries(),
+        vaultDatasource: vaults,
+        cryptoService: _Crypto(),
+        vaultKeys: vaultKeys,
+        canonicalEntries: canonical,
+        discovery: _Discovery(),
+        signingKeyMigration: _hybridVaults(),
+        scriptPackages: packages,
       );
-    });
-    when(
-      () => packages.seal(
-        grantId: any(named: 'grantId'),
-        packageRevision: any(named: 'packageRevision'),
-        agentId: any(named: 'agentId'),
-        agentAccessEpoch: any(named: 'agentAccessEpoch'),
-        agentPublicKey: any(named: 'agentPublicKey'),
-        agentKeySuite: any(named: 'agentKeySuite'),
-        recipientAgentKeyVersion: any(named: 'recipientAgentKeyVersion'),
-        signer: any(named: 'signer'),
-        scriptEntry: any(named: 'scriptEntry'),
-        scriptPayload: any(named: 'scriptPayload'),
-        referencedEntries: any(named: 'referencedEntries'),
-      ),
-    ).thenAnswer((invocation) async {
-      packageCalls++;
-      final refs =
-          invocation.namedArguments[#referencedEntries]!
-              as List<ScriptExecutionPackageEntryInput>;
-      expect(refs, hasLength(4));
-      return package;
-    });
-    when(
-      () => approval.createScriptExecutionGrant(
-        vaultId: any(named: 'vaultId'),
-        scriptEntryId: any(named: 'scriptEntryId'),
-        grantId: any(named: 'grantId'),
-        agentId: any(named: 'agentId'),
-        scriptPackage: any(named: 'scriptPackage'),
-        expiresAt: any(named: 'expiresAt'),
-        queryLimit: any(named: 'queryLimit'),
-        methods: any(named: 'methods'),
-      ),
-    ).thenAnswer((_) async => 'grant-id');
-
-    final repository = ApprovalRepositoryImpl(
-      approvalDatasource: approval,
-      entryDatasource: _Entries(),
-      vaultDatasource: vaults,
-      cryptoService: _Crypto(),
-      vaultKeys: vaultKeys,
-      canonicalEntries: canonical,
-      discovery: _Discovery(),
-      signingKeyMigration: _hybridVaults(),
-      scriptPackages: packages,
-    );
-    await repository.createScriptExecutionGrant(
-      vaultId: vaultId,
-      scriptEntryId: scriptId,
-      agentId: agentId,
-      agentPublicKey: base64.encode(List<int>.filled(32, 9)),
-      agentKeySuiteId: 'palladin-xwing-v1',
-      recipientKeyVersion: 4,
-      agentAccessEpoch: 3,
-      privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
-      limit: const GrantLifetime(),
-    );
-
-    expect(packageCalls, 1);
-    verify(
-      () => canonical.reveal(
-        expected: any(named: 'expected'),
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-      ),
-    ).called(1);
-    verify(
-      () => canonical.projectGrantFields(
-        expected: any(named: 'expected'),
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-        fieldIds: any(named: 'fieldIds'),
-      ),
-    ).called(4);
-    verify(
-      () => approval.createScriptExecutionGrant(
+      await repository.createScriptExecutionGrant(
         vaultId: vaultId,
         scriptEntryId: scriptId,
-        grantId: any(named: 'grantId'),
         agentId: agentId,
-        scriptPackage: package,
-        expiresAt: null,
-        queryLimit: null,
-        methods: 'Exec',
-      ),
-    ).called(1);
-  });
+        agentPublicKey: base64.encode(List<int>.filled(32, 9)),
+        agentKeySuiteId: 'palladin-xwing-v1',
+        recipientKeyVersion: 4,
+        agentAccessEpoch: 3,
+        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        limit: const GrantLifetime(),
+      );
+
+      expect(packageCalls, 1);
+      verify(
+        () => canonical.reveal(
+          expected: any(named: 'expected'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).called(1);
+      verify(
+        () => canonical.openScriptReference(
+          expected: any(named: 'expected'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).called(4);
+      verify(
+        () => approval.createScriptExecutionGrant(
+          vaultId: vaultId,
+          scriptEntryId: scriptId,
+          grantId: any(named: 'grantId'),
+          agentId: agentId,
+          scriptPackage: package,
+          expiresAt: null,
+          queryLimit: null,
+          methods: 'Exec',
+        ),
+      ).called(1);
+    },
+  );
 
   test('Script cannot fall back to a granular grant', () async {
     const vaultId = '22222222-2222-4222-8222-222222222222';

@@ -37,7 +37,6 @@ import 'vault_rotation_crypto_service.dart';
 import 'agent_visibility_projector.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
-import 'canonical_grant_projection.dart';
 import 'vault_plaintext_codec.dart';
 import '../../../../core/url/credential_host.dart';
 
@@ -262,21 +261,21 @@ final class CanonicalEntrySnapshot {
 
 /// Minimal wipeable projection used while sealing Script reference packages.
 /// It never owns the complete referenced MemberSecret.
-final class CanonicalGrantFieldProjection {
-  CanonicalGrantFieldProjection({
+/// One Script reference target: its authenticated MemberSecret bytes, from
+/// which the shared core projects only the referenced fields.
+final class CanonicalScriptReference {
+  CanonicalScriptReference({
     required this.entryId,
     required this.entryRevision,
-    required this.fieldIds,
-    required this.encodedGrantPayload,
+    required this.encodedMemberSecret,
   });
 
   final String entryId;
   final String entryRevision;
-  final List<String> fieldIds;
-  final Uint8List encodedGrantPayload;
+  final Uint8List encodedMemberSecret;
 
   void clear() {
-    encodedGrantPayload.fillRange(0, encodedGrantPayload.length, 0);
+    encodedMemberSecret.fillRange(0, encodedMemberSecret.length, 0);
   }
 }
 
@@ -697,20 +696,15 @@ class CanonicalEntryDetailService
     }
   }
 
-  /// Decrypts one canonical MemberSecret and projects only explicitly
-  /// referenced fields from its byte buffer. Unreferenced secret values are
-  /// never decoded into immutable Dart Strings.
-  Future<CanonicalGrantFieldProjection> projectGrantFields({
+  /// Decrypts one canonical MemberSecret of a Script reference target as
+  /// bytes; its values are never decoded into immutable Dart Strings.
+  Future<CanonicalScriptReference> openScriptReference({
     required EntryEntity expected,
     required Uint8List memberPrivateKey,
-    required Set<String> fieldIds,
   }) async {
     Uint8List? vaultKey;
     Uint8List? plaintext;
     try {
-      if (fieldIds.isEmpty || fieldIds.length > 64) {
-        throw const FormatException('Invalid grant projection field set');
-      }
       final vault = await _vaults.getEncryptedVault(expected.vaultId);
       final entry = await _entries.getCanonicalEntry(
         expected.vaultId,
@@ -741,13 +735,13 @@ class CanonicalEntryDetailService
         memberSecret: secret,
         vaultKey: vaultKey,
       );
-      final fieldIdsSorted = fieldIds.toList()..sort();
-      return CanonicalGrantFieldProjection(
+      final reference = CanonicalScriptReference(
         entryId: expected.id,
         entryRevision: entry['currentRevision'] as String,
-        fieldIds: fieldIdsSorted,
-        encodedGrantPayload: projectCanonicalGrantPayload(plaintext, fieldIds),
+        encodedMemberSecret: plaintext,
       );
+      plaintext = null;
+      return reference;
     } on DioException catch (error) {
       throw CanonicalEntryDetailException(_classifyDio(error));
     } on FormatException {
@@ -2577,7 +2571,7 @@ class CanonicalEntryDetailService
       );
     }
     final opened = <String, CanonicalEntrySnapshot>{};
-    final projections = <CanonicalGrantFieldProjection>[];
+    final projections = <CanonicalScriptReference>[];
     final encoded = <Uint8List>[];
     final recipientKeys = <Uint8List>[];
     Uint8List? vaultKey;
@@ -2669,40 +2663,21 @@ class CanonicalEntryDetailService
         }
         final referenceIds = fieldIdsByEntry.keys.toList()..sort();
         for (final referenceId in referenceIds) {
-          final fieldIds = fieldIdsByEntry[referenceId]!.toList()..sort();
           if (referenceId == updatedEntryId) {
-            final projection = _grantProjection(updatedSecret);
-            final payload = AgentVisibilityProjector.grantPayload(
-              type: projection.type,
-              vaultId: vaultId,
-              agentLabel: projection.agentLabel,
-              description: projection.description,
-              content: projection.content,
-              policy: projection.policy,
-              approvedFieldIds: fieldIds,
+            final bytes = VaultPlaintextCodec.encode(
+              VaultPlaintextKind.memberSecret,
+              updatedSecret.toJson(),
             );
-            final projectedFieldIds =
-                AgentVisibilityProjector.grantPayloadFieldIds(payload);
-            if (projectedFieldIds.length != fieldIds.length ||
-                projectedFieldIds.indexed.any(
-                  (item) => item.$2 != fieldIds[item.$1],
-                )) {
-              throw const FormatException(
-                'Script grant field projection drift',
-              );
-            }
-            final bytes = canonicalVaultJson(payload);
             encoded.add(bytes);
             referenceInputs.add(
               ScriptExecutionPackageEntryInput(
                 entryId: referenceId,
                 entryRevision: updatedEntryRevision,
-                fieldIds: fieldIds,
-                encodedGrantPayload: bytes,
+                encodedMemberSecret: bytes,
               ),
             );
           } else {
-            final projection = await projectGrantFields(
+            final reference = await openScriptReference(
               expected: EntryEntity(
                 id: referenceId,
                 vaultId: vaultId,
@@ -2712,15 +2687,13 @@ class CanonicalEntryDetailService
                 updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
               ),
               memberPrivateKey: memberPrivateKey,
-              fieldIds: fieldIds.toSet(),
             );
-            projections.add(projection);
+            projections.add(reference);
             referenceInputs.add(
               ScriptExecutionPackageEntryInput(
                 entryId: referenceId,
-                entryRevision: projection.entryRevision,
-                fieldIds: fieldIds,
-                encodedGrantPayload: projection.encodedGrantPayload,
+                entryRevision: reference.entryRevision,
+                encodedMemberSecret: reference.encodedMemberSecret,
               ),
             );
           }
@@ -2817,7 +2790,7 @@ class CanonicalEntryDetailService
           scope['entryId'] as String: scope['entryRevision'],
       };
       CanonicalEntrySnapshot? script;
-      final projections = <CanonicalGrantFieldProjection>[];
+      final projections = <CanonicalScriptReference>[];
       Uint8List? recipientKey;
       try {
         script = await reveal(
@@ -2847,7 +2820,7 @@ class CanonicalEntryDetailService
         }
         final inputs = <ScriptExecutionPackageEntryInput>[];
         for (final entryId in fieldIdsByEntry.keys.toList()..sort()) {
-          final projection = await projectGrantFields(
+          final projection = await openScriptReference(
             expected: EntryEntity(
               id: entryId,
               vaultId: vaultId,
@@ -2857,7 +2830,6 @@ class CanonicalEntryDetailService
               updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
             ),
             memberPrivateKey: memberPrivateKey,
-            fieldIds: fieldIdsByEntry[entryId]!,
           );
           projections.add(projection);
           if (scopeRevisions[entryId] != projection.entryRevision) {
@@ -2867,8 +2839,7 @@ class CanonicalEntryDetailService
             ScriptExecutionPackageEntryInput(
               entryId: projection.entryId,
               entryRevision: projection.entryRevision,
-              fieldIds: projection.fieldIds,
-              encodedGrantPayload: projection.encodedGrantPayload,
+              encodedMemberSecret: projection.encodedMemberSecret,
             ),
           );
         }
