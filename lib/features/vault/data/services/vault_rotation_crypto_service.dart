@@ -637,7 +637,7 @@ class VaultRotationCryptoService {
     int generation,
     int vaultKeyVersion,
   ) async {
-    final dek = await _envelopes.decrypt(
+    final dek = await _envelopes.decryptKey(
       profile: VaultAadProfile.entryKeyWrapper,
       envelope: source,
       key: currentVaultKey,
@@ -645,9 +645,9 @@ class VaultRotationCryptoService {
         aadContext: source,
         minimumMemberKeyGeneration: source['memberKeyGeneration']! as int,
       ),
+      kind: 'entry-key',
     );
     try {
-      if (dek.length != 32) throw const FormatException('Invalid Entry DEK');
       final revision = _next(source['wrapperRevision']! as String);
       final context = <String, Object?>{
         'organizationId': source['organizationId'],
@@ -665,10 +665,10 @@ class VaultRotationCryptoService {
           generation,
         ),
       };
-      final encrypted = await _envelopes.encrypt(
+      final encrypted = await _envelopes.encryptKey(
         profile: VaultAadProfile.entryKeyWrapper,
         context: context,
-        plaintext: dek,
+        wrapped: dek,
         key: targetVaultKey,
       );
       return {
@@ -677,7 +677,7 @@ class VaultRotationCryptoService {
         'wrappedEntryDekByVk': encrypted['ciphertext'],
       };
     } finally {
-      dek.fillRange(0, dek.length, 0);
+      dek.dispose();
     }
   }
 
