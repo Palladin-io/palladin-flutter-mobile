@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../kem/xwing.dart';
 
@@ -200,14 +201,22 @@ class DevicePairingCrypto {
       );
     }
     final envelope = _guard(
-      () => core.pairingSeal(
-        accountId: offer.accountId,
-        transferId: _b64(offer._transferId),
-        challenge: _b64(offer._challenge),
-        recipientPublicKey: recipientPublicKey,
-        accountSecret: accountSecret,
-        encapsulationRandomness: encapsulationRandomness,
-      ),
+      () => encapsulationRandomness == null
+          ? core.pairingSeal(
+              accountId: offer.accountId,
+              transferId: _b64(offer._transferId),
+              challenge: _b64(offer._challenge),
+              recipientPublicKey: recipientPublicKey,
+              accountSecret: accountSecret,
+            )
+          : vectors.pairingSealForVectors(
+              accountId: offer.accountId,
+              transferId: _b64(offer._transferId),
+              challenge: _b64(offer._challenge),
+              recipientPublicKey: recipientPublicKey,
+              accountSecret: accountSecret,
+              encapsulationRandomness: encapsulationRandomness,
+            ),
     );
     return PairingEnvelope(
       kemCiphertext: envelope.kemCiphertext,

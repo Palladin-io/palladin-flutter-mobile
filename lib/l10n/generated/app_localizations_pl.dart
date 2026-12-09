@@ -2742,8 +2742,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się bezpiecznie przygotować poświadczenia. Spróbuj ponownie.';
 
   @override
-  String get approvalErrorNoFields =>
-      'Ten dostęp nie obejmuje żadnego pola. Wybierz co najmniej jedno pole.';
+  String get approvalErrorNoFields => 'Wybierz co najmniej jedno pole.';
 
   @override
   String get approvalErrorVaultLocked =>

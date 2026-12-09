@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 /// X-Wing KEM, draft-connolly-cfrg-xwing-kem-10 (ML-KEM-768 + X25519), from
 /// the Rust core.
@@ -40,7 +41,10 @@ final class XWing {
       throw ArgumentError('X-Wing encapsulation input length');
     }
     final result = _guard(
-      () => core.xwingEncapsulate(publicKey: publicKey, randomness: randomness),
+      () => vectors.xwingEncapsulateForVectors(
+        publicKey: publicKey,
+        randomness: randomness,
+      ),
     );
     return (result.sharedSecret, result.ciphertext);
   }

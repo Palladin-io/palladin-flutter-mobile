@@ -109,7 +109,7 @@ Environment values are defined in
   `rust/rust-toolchain.toml`) and a C toolchain (Xcode command-line tools,
   `build-essential`, or the Android NDK). App builds compile the core with
   cargokit; before `flutter test`, build the host library once:
-  `cargo build --release -p palladin-crypto-frb` in the plugin checkout's
+  `cargo build --release -p palladin-crypto-frb --features test-vectors` in the plugin checkout's
   `rust/` directory (CI does the same)
 
 This repository is self-contained for dependency resolution, static analysis,

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../kem/xwing.dart';
 
@@ -283,13 +284,20 @@ class KeyWrapper {
     RecipientPublicKey recipient,
     Uint8List? randomness,
   ) => _guard(
-    () => core.keyWrapperSeal(
-      descriptorJson: jsonEncode(descriptor.toJson()),
-      wrappedKey: key,
-      recipientJson: recipient._publicationJson,
-      publicKey: recipient._publicKey,
-      randomness: randomness,
-    ),
+    () => randomness == null
+        ? core.keyWrapperSeal(
+            descriptorJson: jsonEncode(descriptor.toJson()),
+            wrappedKey: key,
+            recipientJson: recipient._publicationJson,
+            publicKey: recipient._publicKey,
+          )
+        : vectors.keyWrapperSealForVectors(
+            descriptorJson: jsonEncode(descriptor.toJson()),
+            wrappedKey: key,
+            recipientJson: recipient._publicationJson,
+            publicKey: recipient._publicKey,
+            randomness: randomness,
+          ),
   );
 }
 

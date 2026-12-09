@@ -4865,7 +4865,7 @@ abstract class AppLocalizations {
   /// Error — a granular grant without any field cannot be created
   ///
   /// In en, this message translates to:
-  /// **'This access includes no fields. Choose at least one field.'**
+  /// **'Select at least one field.'**
   String get approvalErrorNoFields;
 
   /// Error — vault locked, no in-memory key to produce the envelope

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import 'envelope_contract.dart';
 
@@ -87,12 +88,18 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
     final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
     try {
       return EncodedSuitePayload.fromBytes(
-        core.vaultXchachaSeal(
-          plaintext: plaintext,
-          key: derived,
-          aad: descriptor.encodeAad(),
-          nonce: nonce,
-        ),
+        nonce == null
+            ? core.vaultXchachaSeal(
+                plaintext: plaintext,
+                key: derived,
+                aad: descriptor.encodeAad(),
+              )
+            : vectors.vaultXchachaSealForVectors(
+                plaintext: plaintext,
+                key: derived,
+                aad: descriptor.encodeAad(),
+                nonce: nonce,
+              ),
       );
     } finally {
       derived.fillRange(0, derived.length, 0);

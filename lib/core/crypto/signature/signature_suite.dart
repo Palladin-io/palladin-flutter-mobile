@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 /// Build-time copy of palladin-protocol `contracts/signature-suite/v1`.
 /// There is no runtime registration or negotiation: a suite is usable only
@@ -287,7 +288,7 @@ final class Ed25519MlDsa65V1 {
     Uint8List message,
     Uint8List mlDsaRandomness,
   ) => _guard(
-    () => core.compositeSign(
+    () => vectors.compositeSignForVectors(
       privateKey: privateKey,
       message: message,
       context: context,

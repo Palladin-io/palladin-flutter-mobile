@@ -82,7 +82,7 @@ jobs:
           )"
           # rust/rust-toolchain.toml pins the compiler; rustup reads it from the cwd.
           cd "$plugin/../../rust"
-          cargo build --release --locked -p palladin-crypto-frb
+          cargo build --release --locked -p palladin-crypto-frb --features test-vectors
       - name: Verify third-party notices
         id: verify_third_party_notices
         run: dart run tool/generate_third_party_notices.dart --check
