@@ -230,6 +230,25 @@ final class RecipientKeyWrapper {
     required WrapperContext context,
     required core.SecretKeyHandle recipientSecretKey,
     required String kind,
+  }) async => _open(
+    wrapped: wrapped,
+    context: context,
+    recipientSecretKey: recipientSecretKey,
+    recipientPublicKey: await _keyWrapper(
+      () async => memberPublicKeyFromPrivate(
+        recipientSecretKey,
+        suite: context.suiteId,
+      ),
+    ),
+    kind: kind,
+  );
+
+  Future<Uint8List> _open({
+    required Uint8List wrapped,
+    required WrapperContext context,
+    required core.SecretKeyHandle recipientSecretKey,
+    required Uint8List recipientPublicKey,
+    required String kind,
   }) async {
     if (wrapped.length != context.suiteId.packageBytes) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
@@ -240,12 +259,7 @@ final class RecipientKeyWrapper {
           RecipientKeyKind.tryParse(context.recipientKeyKind) ??
           (throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor)),
       keyVersion: context.recipientKeyVersion,
-      publicKey: await _keyWrapper(
-        () async => memberPublicKeyFromPrivate(
-          recipientSecretKey,
-          suite: context.suiteId,
-        ),
-      ),
+      publicKey: recipientPublicKey,
     );
     final opened = await _keyWrapper(
       () => KeyWrapper().open(
@@ -270,18 +284,23 @@ final class RecipientKeyWrapper {
     required WrapperContext context,
     required Uint8List recipientSecretKey,
   }) async {
-    // Transitional (decision 34): the core has no recipient kind for Vault
-    // Agent message keys yet; this short-lived handle never leaves this call.
+    // Transitional (decision 34): the Agent message key becomes a handle from
+    // the core with the Vault key handles; the core lets it open only a
+    // ReasonDEK.
     final recipient = core.SecretKeyHandle.importBytes(
-      kindName: 'member-private-key',
+      kindName: 'vault-agent-message-private-key',
       bytes: Uint8List.fromList(recipientSecretKey),
     );
     try {
-      return await open(
+      return await _open(
         wrapped: wrapped,
         context: context,
         recipientSecretKey: recipient,
-        kind: 'entry-key',
+        recipientPublicKey: publicKeyFromSeedBytes(
+          recipientSecretKey,
+          suite: context.suiteId,
+        ),
+        kind: 'reason-key',
       );
     } finally {
       recipient.dispose();
