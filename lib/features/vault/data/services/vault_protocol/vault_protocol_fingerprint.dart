@@ -1,9 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
-
-import 'vault_protocol_aad.dart';
-import 'vault_protocol_bytes.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 enum VaultPublicKeyKind {
   agentEncryption(1),
@@ -41,18 +38,12 @@ Uint8List vaultPublicKeyFingerprint(
   VaultPublicKeyKind kind,
   Uint8List publicKey,
 ) {
-  if (publicKey.length != 32) {
-    throw const FormatException('Vault public key must be 32 raw bytes');
-  }
-  final input = VaultProtocolBytes.concat([
-    VaultProtocolBytes.utf8Encode('PLDNV2FP'),
-    VaultProtocolBytes.u16(vaultProtocolVersion),
-    VaultProtocolBytes.u16(kind.id),
-    publicKey,
-  ]);
   try {
-    return Uint8List.fromList(sha256.convert(input).bytes);
-  } finally {
-    input.fillRange(0, input.length, 0);
+    return core.vaultPublicKeyFingerprint(
+      keyKind: kind.id,
+      publicKey: publicKey,
+    );
+  } on core.PalladinCryptoException {
+    throw const FormatException('Vault public key must be 32 raw bytes');
   }
 }
