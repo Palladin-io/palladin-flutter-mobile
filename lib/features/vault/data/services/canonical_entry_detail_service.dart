@@ -39,6 +39,7 @@ import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
 import 'canonical_grant_projection.dart';
 import 'vault_plaintext_codec.dart';
+import '../../../../core/url/credential_host.dart';
 
 enum CanonicalEntryDetailError {
   conflict,
@@ -2343,10 +2344,7 @@ class CanonicalEntryDetailService
     );
   }
 
-  String? _domain(String raw) {
-    final uri = Uri.tryParse(raw.contains('://') ? raw : 'https://$raw');
-    return uri == null || uri.host.isEmpty ? null : uri.host.toLowerCase();
-  }
+  String? _domain(String raw) => boundaryCredentialHost(raw);
 
   /// Re-seals every active GRANULAR grant on this Entry to the published
   /// suite of its Agent key; a recipient still on a read-only suite fails the

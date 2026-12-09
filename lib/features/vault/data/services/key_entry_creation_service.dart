@@ -15,6 +15,7 @@ import 'entry_v2_crypto_service.dart';
 import 'grant_totp_source.dart';
 import 'new_entry_field_access.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/url/credential_host.dart';
 
 /// Canonical Key/Credential creation used by system seeding; the offline
 /// design preview substitutes an in-memory fixture.
@@ -496,10 +497,5 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     }
   }
 
-  String? _domain(String raw) {
-    final normalized = raw.contains('://') ? raw : 'https://$raw';
-    final uri = Uri.tryParse(normalized);
-    final host = uri?.host.toLowerCase();
-    return host == null || host.isEmpty ? null : host;
-  }
+  String? _domain(String raw) => boundaryCredentialHost(raw);
 }
