@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// Base class for all authentication events.
@@ -30,7 +28,7 @@ final class VaultUnlocked extends AuthEvent {
   const VaultUnlocked({required this.masterKey, required this.privateKey});
 
   final core.SecretKeyHandle masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 /// Locks the vault — clears the in-memory [masterKey] and [privateKey]
@@ -55,7 +53,7 @@ final class PasswordSessionEstablished extends AuthEvent {
   });
 
   final core.SecretKeyHandle masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 /// Fired after the user's email is verified (via the deep-link result

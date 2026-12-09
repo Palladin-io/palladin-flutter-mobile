@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import '../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -64,7 +66,7 @@ class _Loader implements MemberEntryListLoader {
   @override
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => [];
   @override
   void lock() {}
@@ -108,7 +110,7 @@ void main() {
           userId: 'user',
           isOnboarded: true,
           isVaultLocked: false,
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           permissions: 8,
         ),
       );
@@ -130,9 +132,7 @@ void main() {
         const Stream<VaultListState>.empty(),
         initialState: VaultListLoaded(items),
       );
-      when(
-        () => vaults.loadIfNeeded(any<Uint8List?>()),
-      ).thenAnswer((_) async {});
+      when(() => vaults.loadIfNeeded(any())).thenAnswer((_) async {});
       when(vaults.lock).thenReturn(null);
       getIt.registerSingleton<VaultListCubit>(vaults);
       getIt.registerFactory<CreateEntryCubit>(

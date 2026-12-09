@@ -10,6 +10,8 @@ import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart'
     show KeyWrapper;
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 
+import '../../support/vector_helpers.dart';
+
 void main() {
   test(
     'parses the closed backend enum names and numeric protocol purposes',
@@ -267,24 +269,37 @@ void main() {
             )
             as Map<String, dynamic>;
     final wrapper = RecipientKeyWrapper();
+    final memberKey = testMemberPrivateKeyFrom(
+      _fromHex(wrapperFixture['recipientPrivateKeyHex'] as String),
+    );
     final opened = await wrapper.open(
       wrapped: _fromHex(wrapperFixture['sealedPackageHex'] as String),
       context: _fixtureWrapperContext(),
-      recipientSecretKey: _fromHex(
-        wrapperFixture['recipientPrivateKeyHex'] as String,
-      ),
+      recipientSecretKey: memberKey,
+      kind: 'vault-key',
     );
     expect(_hex(opened), wrapperFixture['wrappedKeyHex']);
     await expectLater(
       wrapper.open(
         wrapped: _fromHex(wrapperFixture['sealedPackageHex'] as String),
         context: _fixtureWrapperContext(resourceRevision: 8),
-        recipientSecretKey: _fromHex(
-          wrapperFixture['recipientPrivateKeyHex'] as String,
-        ),
+        recipientSecretKey: memberKey,
+        kind: 'vault-key',
       ),
       throwsA(isA<EnvelopeException>()),
     );
+    final tampered = _fromHex(wrapperFixture['sealedPackageHex'] as String);
+    tampered[tampered.length - 1] ^= 1;
+    await expectLater(
+      wrapper.open(
+        wrapped: tampered,
+        context: _fixtureWrapperContext(),
+        recipientSecretKey: memberKey,
+        kind: 'vault-key',
+      ),
+      throwsA(isA<EnvelopeException>()),
+    );
+    expect(memberKey.isDisposed, isFalse);
   });
 
   test('purpose-specific scope and extension mismatches fail closed', () {

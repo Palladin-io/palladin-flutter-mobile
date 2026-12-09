@@ -315,11 +315,12 @@ void main() {
         parentDescriptorHash: parentHash,
       );
       packageKey = await RecipientKeyWrapper().open(
+        kind: 'entry-key',
         wrapped: VaultProtocolBytes.base64UrlDecode(
           container['encodedSealedPackageDek'] as String,
         ),
         context: context,
-        recipientSecretKey: agentPrivateKey,
+        recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
       );
       suitePayload = VaultProtocolBytes.base64UrlDecode(
         container['encodedSuitePayload'] as String,

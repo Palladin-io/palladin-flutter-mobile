@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../models/grant_model.dart';
 
 /// Opens encrypted Agent justifications for grant-history presentation.
@@ -13,6 +12,6 @@ abstract class GrantReasonResolver {
 
   Future<Map<String, String>> resolve({
     required List<GrantModel> grants,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 }

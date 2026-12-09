@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -30,6 +32,7 @@ void main() {
   const entryId = '33333344-5566-4788-99aa-bbccddeeff00';
   String? lockAt;
   late VaultSessionStore sessions;
+  late core.SecretKeyHandle memberKey;
   late _Entries entries;
   late _Vaults vaults;
   late _VaultCrypto vaultCrypto;
@@ -71,7 +74,8 @@ void main() {
 
   setUp(() {
     lockAt = null;
-    sessions = VaultSessionStore()..setMemberPrivateKey(Uint8List(32));
+    memberKey = testMemberPrivateKey(0);
+    sessions = VaultSessionStore()..setMemberPrivateKey(memberKey);
     entries = _Entries();
     vaults = _Vaults();
     vaultCrypto = _VaultCrypto();
@@ -179,7 +183,7 @@ void main() {
         description: '',
         icon: '',
         content: {'type': 'KEY', 'value': 'synthetic'},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: memberKey,
       ),
       throwsA(isA<StateError>()),
     );
@@ -209,7 +213,7 @@ void main() {
           description: '',
           icon: '',
           content: {'type': 'KEY', 'value': 'synthetic'},
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: memberKey,
         ),
         throwsA(isA<StateError>()),
       );
@@ -244,7 +248,7 @@ void main() {
           'username': 'synthetic',
           'password': 'synthetic',
         },
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: memberKey,
         exposeUsername: false,
         exposeDomain: false,
         validateOperation: () async => verified,
@@ -268,7 +272,9 @@ void main() {
         description: '',
         icon: '',
         content: {'type': 'KEY', 'value': 'synthetic'},
-        memberPrivateKey: Uint8List(32)..fillRange(0, 32, 7),
+        memberPrivateKey: testMemberPrivateKeyFrom(
+          Uint8List(32)..fillRange(0, 32, 7),
+        ),
       ),
       throwsA(isA<StateError>()),
     );
@@ -276,7 +282,7 @@ void main() {
   });
 
   test('uses canonical projection opener and Entry v2 sealer', () async {
-    final privateKey = Uint8List(32)..fillRange(0, 32, 9);
+    final privateKey = testMemberPrivateKey(9);
     sessions.setMemberPrivateKey(privateKey);
     await service().create(
       vaultId: vaultId,
@@ -313,7 +319,7 @@ void main() {
         vaultDiscoveryKey: any(named: 'vaultDiscoveryKey'),
       ),
     ).called(1);
-    expect(privateKey, everyElement(9));
+    expect(privateKey.isDisposed, isFalse);
     expect(vaultKey, everyElement(0));
     expect(discoveryKey, everyElement(0));
     expect(autoFillActions, [
@@ -348,7 +354,7 @@ void main() {
         description: '',
         icon: '',
         content: {'type': 'KEY', 'value': 'secret'},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: memberKey,
       );
       expect(requests, hasLength(2));
       expect(identical(requests[0], requests[1]), isTrue);
@@ -389,7 +395,7 @@ void main() {
         description: '',
         icon: '',
         content: {'type': 'KEY', 'value': 'secret'},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: memberKey,
       ),
       throwsA(
         isA<EntryException>().having(
@@ -431,7 +437,7 @@ void main() {
         description: '',
         icon: '',
         content: {'type': 'KEY', 'value': 'secret'},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: memberKey,
       ),
       throwsA(isA<DioException>()),
     );
@@ -454,7 +460,7 @@ void main() {
         description: '',
         icon: '',
         content: {'type': 'CREDENTIAL', 'username': 'u'},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: memberKey,
         exposeUsername: true,
         exposeDomain: true,
       ),
@@ -491,7 +497,7 @@ void main() {
               'expiryYear': '2030',
               retired.key: retired.value,
             },
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: memberKey,
           ),
           throwsFormatException,
         );
@@ -538,7 +544,7 @@ void main() {
           ],
           'url': 'https://mail.example.com/login',
         },
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: memberKey,
         exposeUsername: true,
         exposeDomain: false,
         discoverDescription: true,
@@ -619,7 +625,7 @@ void main() {
           },
         ],
       },
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: memberKey,
     );
 
     final secret =
@@ -694,7 +700,7 @@ void main() {
       },
       exposeUsername: false,
       exposeDomain: false,
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: memberKey,
     );
 
     final secret =
@@ -763,7 +769,7 @@ void main() {
           },
         ],
       },
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: memberKey,
       exposeUsername: false,
       exposeDomain: false,
     );

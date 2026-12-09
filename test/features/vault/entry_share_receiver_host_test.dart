@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -234,7 +235,7 @@ void main() {
             userId: 'recipient',
             isOnboarded: true,
             isVaultLocked: false,
-            privateKey: Uint8List(32),
+            privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           ),
         );
         await tester.pumpAndSettle();
@@ -489,7 +490,7 @@ void main() {
           userId: 'user-a',
           isOnboarded: true,
           isVaultLocked: false,
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
       );
       await mount(tester);
@@ -500,7 +501,7 @@ void main() {
           userId: 'user-a',
           isOnboarded: true,
           isVaultLocked: false,
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
       );
       await tester.pump();

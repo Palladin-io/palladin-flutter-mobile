@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -75,7 +76,9 @@ void main() {
       'name,url,username,password,note\n'
       'GitHub,https://github.com,octocat,S3cr3t!,\n'
       'GitLab,https://gitlab.com,tux,hunter2,';
-  final privateKey = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+  final privateKey = testMemberPrivateKeyFrom(
+    Uint8List.fromList(List<int>.generate(32, (i) => i + 1)),
+  );
 
   setUpAll(() {
     registerFallbackValue(<ImportEntryDraft>[]);

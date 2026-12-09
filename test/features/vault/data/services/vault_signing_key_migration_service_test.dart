@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
@@ -41,7 +42,7 @@ final class _Rebuilder implements VaultScriptPackageRebuilder {
     required String vaultId,
     required List<VaultSigningKeyMigrationScriptGrant> grants,
     required VaultSigner signer,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     this.grants = grants;
     this.signer = signer;
@@ -87,7 +88,7 @@ void main() {
       memberId: _memberId,
       memberKeyVersion: 1,
       vaultId: _vaultId,
-      memberPrivateKey: memberPrivateKey,
+      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
       name: 'Fictional Vault',
       grantMode: GrantMode.full,
     );
@@ -313,7 +314,7 @@ void main() {
     final result = await service.requireHybridSigningKey(
       organizationId: _organizationId,
       vaultId: _vaultId,
-      memberPrivateKey: memberPrivateKey,
+      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
       vault: hybridVault,
     );
 
@@ -331,7 +332,7 @@ void main() {
     final result = await service.requireHybridSigningKey(
       organizationId: _organizationId,
       vaultId: _vaultId,
-      memberPrivateKey: memberPrivateKey,
+      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
       vault: ed25519Vault,
     );
 
@@ -462,7 +463,7 @@ void main() {
       await service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: memberPrivateKey,
+        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
         vault: ed25519Vault,
       );
 
@@ -525,7 +526,7 @@ void main() {
         service.requireHybridSigningKey(
           organizationId: _organizationId,
           vaultId: _vaultId,
-          memberPrivateKey: memberPrivateKey,
+          memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
           vault: ed25519Vault,
         ),
         throwsA(isA<ClientSigningKeyException>()),
@@ -542,7 +543,7 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: memberPrivateKey,
+        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
         vault: ed25519Vault,
       ),
       throwsA(anyOf(isA<ClientSigningKeyException>(), isFormatException)),
@@ -606,7 +607,7 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: memberPrivateKey,
+        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
         vault: ed25519Vault,
       ),
       throwsA(
@@ -638,7 +639,7 @@ void main() {
     final result = await service.requireHybridSigningKey(
       organizationId: _organizationId,
       vaultId: _vaultId,
-      memberPrivateKey: memberPrivateKey,
+      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
       vault: ed25519Vault,
     );
 
@@ -661,7 +662,7 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: memberPrivateKey,
+        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
         vault: ed25519Vault,
       ),
       throwsA(
@@ -686,7 +687,7 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: memberPrivateKey,
+        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
         vault: ed25519Vault,
       ),
       throwsA(

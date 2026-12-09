@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
@@ -201,6 +202,7 @@ void main() {
           agentPublicKey,
         );
         final opened = await RecipientKeyWrapper().open(
+          kind: 'vault-discovery-key',
           wrapped: VaultProtocolBytes.base64UrlDecode(
             wrappedVdk['encodedSealedKeyPackage']! as String,
           ),
@@ -217,7 +219,7 @@ void main() {
             recipientKeyVersion: 3,
             recipientFingerprint: fingerprint,
           ),
-          recipientSecretKey: agentSeed,
+          recipientSecretKey: testMemberPrivateKeyFrom(agentSeed),
         );
         expect(opened, decode(input, 'vdk'));
 

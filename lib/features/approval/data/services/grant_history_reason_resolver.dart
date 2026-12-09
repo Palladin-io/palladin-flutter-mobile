@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -69,7 +70,7 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
   @override
   Future<Map<String, String>> resolve({
     required List<GrantModel> grants,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final contexts = <String, _VaultReasonContext>{};
     final output = <String, String>{};
@@ -118,7 +119,7 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
 
   Future<_VaultReasonContext> _openVaultContext(
     String vaultId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
     Uint8List? vaultKey;
     try {

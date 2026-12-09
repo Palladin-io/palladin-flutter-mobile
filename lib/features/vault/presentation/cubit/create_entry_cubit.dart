@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -46,7 +45,7 @@ class CreateEntryCubit extends Cubit<CreateEntryState> {
     required EntryType type,
     required Map<String, dynamic> payload,
     String? urlDomain,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     List<AgentField>? agentFields,
     bool exposeUsername = true,
@@ -54,7 +53,7 @@ class CreateEntryCubit extends Cubit<CreateEntryState> {
     bool discoverDescription = false,
     Map<String, bool> signInDiscovery = const {},
   }) async {
-    if (label.trim().isEmpty || privateKey.isEmpty) {
+    if (label.trim().isEmpty || privateKey.isDisposed) {
       AppLogger.w('Entry', 'createEntry called with invalid input');
       emit(const CreateEntryError(EntryErrorKind.unknown));
       return;

@@ -90,7 +90,7 @@ class EncryptedPresentationAssetService {
     required String vaultId,
     String? entryId,
     required File file,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final length = await file.length();
     if (length < 1 || length > maximumPlaintextBytes) {
@@ -117,7 +117,7 @@ class EncryptedPresentationAssetService {
     required String vaultId,
     String? entryId,
     required Uint8List plaintext,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final mediaType = _inspect(plaintext);
     final context = await _context(target, vaultId, entryId, memberPrivateKey);
@@ -166,7 +166,7 @@ class EncryptedPresentationAssetService {
     required PresentationAssetTarget target,
     required String vaultId,
     String? entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final parts = reference.split(':');
     if (parts.length != 2 || parts[0] != 'asset') {
@@ -266,9 +266,9 @@ class EncryptedPresentationAssetService {
     PresentationAssetTarget target,
     String vaultId,
     String? entryId,
-    Uint8List privateKey,
+    core.SecretKeyHandle privateKey,
   ) async {
-    if (privateKey.length != 32 ||
+    if (privateKey.isDisposed ||
         (target == PresentationAssetTarget.entry) != (entryId != null)) {
       throw const PresentationAssetException(PresentationAssetErrorKind.scope);
     }

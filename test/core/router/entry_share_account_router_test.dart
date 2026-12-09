@@ -193,7 +193,10 @@ void main() {
     token =
         'e30.${base64Url.encode(utf8.encode(jsonEncode({'sub': 'recipient', 'organization_id': 'recipient-org', 'authz_ver': '7'}))).replaceAll('=', '')}.synthetic';
     loginEvents.add(
-      LoginSuccess(masterKey: testMasterKey(), privateKey: Uint8List(32)),
+      LoginSuccess(
+        masterKey: testMasterKey(),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      ),
     );
   }
 

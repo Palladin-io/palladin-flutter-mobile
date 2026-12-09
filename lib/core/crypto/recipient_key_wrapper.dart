@@ -222,15 +222,16 @@ final class RecipientKeyWrapper {
     return Uint8List.fromList(base64Url.decode(base64Url.normalize(encoded)));
   }
 
-  /// Opens with the recipient's private key; its public key is derived
-  /// locally, so the envelope never chooses the recipient.
+  /// Opens with the borrowed recipient private key handle; its public key is
+  /// derived locally, so the envelope never chooses the recipient. [kind]
+  /// names the opened key (`vault-key`, `vault-discovery-key`, `entry-key`).
   Future<Uint8List> open({
     required Uint8List wrapped,
     required WrapperContext context,
-    required Uint8List recipientSecretKey,
+    required core.SecretKeyHandle recipientSecretKey,
+    required String kind,
   }) async {
-    if (wrapped.length != context.suiteId.packageBytes ||
-        recipientSecretKey.length != 32) {
+    if (wrapped.length != context.suiteId.packageBytes) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
     final recipient = RecipientPublicKey(
@@ -239,19 +240,52 @@ final class RecipientKeyWrapper {
           RecipientKeyKind.tryParse(context.recipientKeyKind) ??
           (throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor)),
       keyVersion: context.recipientKeyVersion,
-      publicKey: memberPublicKeyFromPrivate(
-        recipientSecretKey,
-        suite: context.suiteId,
+      publicKey: await _keyWrapper(
+        () async => memberPublicKeyFromPrivate(
+          recipientSecretKey,
+          suite: context.suiteId,
+        ),
       ),
     );
-    return _keyWrapper(
+    final opened = await _keyWrapper(
       () => KeyWrapper().open(
         descriptor: context.toDescriptor(),
         encodedPackage: _b64(wrapped),
         recipient: recipient,
         recipientPrivateKey: recipientSecretKey,
+        kind: kind,
       ),
     );
+    // Transitional (decision 34): Vault keys become handles in the next step.
+    try {
+      return opened.exportBytes();
+    } finally {
+      opened.dispose();
+    }
+  }
+
+  /// Opens a reason DEK with a Vault Agent message private key.
+  Future<Uint8List> openWithAgentMessageKeyBytes({
+    required Uint8List wrapped,
+    required WrapperContext context,
+    required Uint8List recipientSecretKey,
+  }) async {
+    // Transitional (decision 34): the core has no recipient kind for Vault
+    // Agent message keys yet; this short-lived handle never leaves this call.
+    final recipient = core.SecretKeyHandle.importBytes(
+      kindName: 'member-private-key',
+      bytes: Uint8List.fromList(recipientSecretKey),
+    );
+    try {
+      return await open(
+        wrapped: wrapped,
+        context: context,
+        recipientSecretKey: recipient,
+        kind: 'entry-key',
+      );
+    } finally {
+      recipient.dispose();
+    }
   }
 
   static Future<T> _keyWrapper<T>(Future<T> Function() call) async {

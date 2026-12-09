@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
@@ -31,7 +32,7 @@ Future<void> _expectRetiredFieldRejected(
 ) async {
   final entryDatasource = _MockEntryRemoteDatasource();
   final cryptoService = _MockEntryCryptoService();
-  final privateKey = Uint8List(32);
+  final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
   final vaultKey = Uint8List.fromList(List<int>.filled(32, 7));
   const content = EntryContentModel(
     encryptedBlob: 'ciphertext',

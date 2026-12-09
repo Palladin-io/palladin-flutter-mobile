@@ -21,7 +21,7 @@ final class AccountKeyMaterialV2 {
     required this.kdfSalt,
     required this.authCredential,
     required core.SecretKeyHandle this._masterKey,
-    required this.memberPrivateKey,
+    required core.SecretKeyHandle this._memberPrivateKey,
     required this.memberPublicKey,
     required this.encryptedPrivateKey,
     required this.recoverySalt,
@@ -43,7 +43,20 @@ final class AccountKeyMaterialV2 {
     return key;
   }
 
-  final Uint8List memberPrivateKey;
+  core.SecretKeyHandle? _memberPrivateKey;
+
+  core.SecretKeyHandle get memberPrivateKey =>
+      _memberPrivateKey ??
+      (throw StateError('Member private key already handed off'));
+
+  /// Moves the Member private key to its new owner; [dispose] no longer
+  /// releases it.
+  core.SecretKeyHandle takeMemberPrivateKey() {
+    final key = memberPrivateKey;
+    _memberPrivateKey = null;
+    return key;
+  }
+
   final Uint8List memberPublicKey;
   final Uint8List encryptedPrivateKey;
   final Uint8List recoverySalt;
@@ -52,11 +65,13 @@ final class AccountKeyMaterialV2 {
   WrapperSuite get memberKeySuite => WrapperSuite.memberKeySuite;
 
   void dispose() {
-    for (final secret in [accountSecret, authCredential, memberPrivateKey]) {
+    for (final secret in [accountSecret, authCredential]) {
       secret.fillRange(0, secret.length, 0);
     }
     _masterKey?.dispose();
     _masterKey = null;
+    _memberPrivateKey?.dispose();
+    _memberPrivateKey = null;
   }
 }
 
@@ -66,23 +81,25 @@ class AccountKeyMaterialService {
 
   final IdentityKdfService _identityKdfService;
 
-  /// Generates a fresh Secret Key, KDF salt and recovery salt. Without
-  /// [existingMemberPrivateKey] a new member key is generated; recovery passes
-  /// the unchanged key.
+  /// Generates a fresh Secret Key, KDF salt, recovery salt and member key.
   Future<AccountKeyMaterialV2> build({
     required String password,
     required String accountId,
     required List<String> recoveryMnemonic,
-    Uint8List? existingMemberPrivateKey,
   }) async {
     final accountSecret = core.randomBytes(
       length: IdentityKdfProfileV2.accountSecretBytes,
     );
     final kdfSalt = core.randomBytes(length: IdentityKdfProfileV2.saltBytes);
     final recoverySalt = core.randomBytes(length: CryptoParams.saltLength);
-    final memberPrivateKey = existingMemberPrivateKey == null
-        ? core.randomBytes(length: 32)
-        : Uint8List.fromList(existingMemberPrivateKey);
+    final memberKeyBytes = core.randomBytes(length: 32);
+    // Transitional (decision 34): imported once until the core generates
+    // Member keys itself (generator requested).
+    final memberPrivateKey = core.SecretKeyHandle.importBytes(
+      kindName: 'account-private-key',
+      bytes: memberKeyBytes,
+    );
+    memberKeyBytes.fillRange(0, memberKeyBytes.length, 0);
     IdentityKdfOutputs? outputs;
     Uint8List? recoveryKey;
     final mnemonic = Uint8List.fromList(
@@ -100,10 +117,16 @@ class AccountKeyMaterialService {
         memberPrivateKey,
         outputs.masterKey,
       );
-      final encryptedPrivateKeyByRecovery = sealAccountPrivateKey(
-        memberPrivateKey,
-        recoveryKeyHandle(recoveryKey),
-      );
+      final recoveryWrappingKey = recoveryKeyHandle(recoveryKey);
+      final Uint8List encryptedPrivateKeyByRecovery;
+      try {
+        encryptedPrivateKeyByRecovery = sealAccountPrivateKey(
+          memberPrivateKey,
+          recoveryWrappingKey,
+        );
+      } finally {
+        recoveryWrappingKey.dispose();
+      }
       return AccountKeyMaterialV2._(
         accountSecret: accountSecret,
         kdfSalt: kdfSalt,
@@ -117,7 +140,7 @@ class AccountKeyMaterialService {
       );
     } catch (_) {
       accountSecret.fillRange(0, accountSecret.length, 0);
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
+      memberPrivateKey.dispose();
       rethrow;
     } finally {
       outputs?.dispose();

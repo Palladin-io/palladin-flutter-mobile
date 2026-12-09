@@ -171,7 +171,6 @@ class QrSignInApprovalCubit extends Cubit<QrSignInApprovalState> {
         break;
     }
     Uint8List? secret;
-    Uint8List? memberPrivateKey;
     try {
       secret = await _secretStore.read(accountId);
       if (secret == null) {
@@ -189,11 +188,10 @@ class QrSignInApprovalCubit extends Cubit<QrSignInApprovalState> {
       if (_sessionStore.memberKeySessionGeneration != _memberKeyGeneration) {
         throw StateError('Member key changed');
       }
-      memberPrivateKey = _sessionStore.copyMemberPrivateKey();
       final envelope = await _crypto.seal(
         confirmed: ConfirmedQrSignInOffer(offer),
         material: QrSignInMaterial(
-          memberPrivateKey: memberPrivateKey,
+          memberPrivateKey: _sessionStore.memberPrivateKey(),
           memberKeyVersion: memberKeyVersion,
           memberKeySuiteId: WrapperSuite.memberKeySuite.wireValue,
           accountSecret: secret,
@@ -206,7 +204,6 @@ class QrSignInApprovalCubit extends Cubit<QrSignInApprovalState> {
       await _fail(error, 'seal');
     } finally {
       secret?.fillRange(0, secret.length, 0);
-      memberPrivateKey?.fillRange(0, memberPrivateKey.length, 0);
     }
   }
 

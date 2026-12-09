@@ -38,7 +38,9 @@ void main() {
 
   QrSignInMaterial vectorMaterial({int? version, String? suite}) =>
       QrSignInMaterial(
-        memberPrivateKey: hexBytes(material['memberPrivateKeyHex'] as String),
+        memberPrivateKey: testMemberPrivateKeyFrom(
+          hexBytes(material['memberPrivateKeyHex'] as String),
+        ),
         memberKeyVersion: version ?? material['memberKeyVersion'] as int,
         memberKeySuiteId: suite ?? material['memberKeySuiteId'] as String,
         accountSecret: b64urlBytes(
@@ -234,13 +236,13 @@ void main() {
     test('wrong key and secret lengths are never sealed', () async {
       for (final value in [
         QrSignInMaterial(
-          memberPrivateKey: Uint8List(31),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(31)),
           memberKeyVersion: 3,
           memberKeySuiteId: 'palladin-xwing-v1',
           accountSecret: Uint8List(32),
         ),
         QrSignInMaterial(
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           memberKeyVersion: 3,
           memberKeySuiteId: 'palladin-xwing-v1',
           accountSecret: Uint8List(33),

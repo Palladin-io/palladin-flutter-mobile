@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/services/canonical_entry_detail_service.dart';
@@ -48,7 +47,7 @@ class EntryArchiveCubit extends Cubit<EntryArchiveState> {
 
   Future<void> restore({
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final current = state;
     if (current is! EntryArchiveLoaded ||

@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -33,10 +34,10 @@ class VaultSettingsService {
     required String description,
     required String icon,
     required String color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     String? localIconPath,
   }) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const VaultSettingsException(VaultSettingsErrorKind.locked);
     }
     Map<String, dynamic> fresh;

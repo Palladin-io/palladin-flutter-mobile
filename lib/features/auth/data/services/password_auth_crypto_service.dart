@@ -81,7 +81,7 @@ class PasswordAuthCryptoService {
         encryptedPrivateKey: material.encryptedPrivateKey,
         encryptedPrivateKeyByRecovery: material.encryptedPrivateKeyByRecovery,
         masterKey: material.takeMasterKey(),
-        privateKey: Uint8List.fromList(material.memberPrivateKey),
+        privateKey: material.takeMemberPrivateKey(),
         accountSecret: Uint8List.fromList(material.accountSecret),
       );
     } finally {
@@ -140,9 +140,10 @@ class PasswordAuthCryptoService {
       kdfSalt: currentSalt,
     );
     final currentMasterKey = currentOutputs.masterKey;
-    Uint8List? privateKeyBytes;
+    core.SecretKeyHandle? privateKey;
+    var handedOff = false;
     try {
-      privateKeyBytes = _openPrivateKey(
+      privateKey = _openPrivateKey(
         currentMasterKey,
         currentEncryptedPrivateKeyBase64,
       );
@@ -155,26 +156,23 @@ class PasswordAuthCryptoService {
       );
       final newMasterKey = newOutputs.masterKey;
       try {
-        return ChangePasswordMaterial(
+        final material = ChangePasswordMaterial(
           currentAuthCredential: Uint8List.fromList(
             currentOutputs.authCredential,
           ),
           newAuthCredential: Uint8List.fromList(newOutputs.authCredential),
           kdfSalt: newSalt,
-          encryptedPrivateKey: sealAccountPrivateKey(
-            privateKeyBytes,
-            newMasterKey,
-          ),
+          encryptedPrivateKey: sealAccountPrivateKey(privateKey, newMasterKey),
           masterKey: newOutputs.takeMasterKey(),
-          privateKey: Uint8List.fromList(privateKeyBytes),
+          privateKey: privateKey,
         );
+        handedOff = true;
+        return material;
       } finally {
         newOutputs.dispose();
       }
     } finally {
-      if (privateKeyBytes != null) {
-        privateKeyBytes.fillRange(0, privateKeyBytes.length, 0);
-      }
+      if (!handedOff) privateKey?.dispose();
       currentOutputs.dispose();
       currentSalt.fillRange(0, currentSalt.length, 0);
     }
@@ -184,7 +182,10 @@ class PasswordAuthCryptoService {
   /// [key]. Throws [ChangePasswordWrongCurrentException] on any MAC
   /// failure (constant-time — callers cannot distinguish wrong password
   /// from tampered ciphertext).
-  Uint8List _openPrivateKey(core.SecretKeyHandle key, String encryptedBase64) =>
+  core.SecretKeyHandle _openPrivateKey(
+    core.SecretKeyHandle key,
+    String encryptedBase64,
+  ) =>
       openAccountPrivateKey(base64.decode(encryptedBase64), key) ??
       (throw const ChangePasswordWrongCurrentException());
 
@@ -247,7 +248,7 @@ class RegistrationCryptoMaterial {
   final core.SecretKeyHandle masterKey;
 
   /// Retained raw 32-byte member private key (X-Wing seed) — memory only.
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 
   /// New Secret Key; stored on this device only after registration succeeds.
   final Uint8List accountSecret;
@@ -282,7 +283,7 @@ class ChangePasswordMaterial {
   final core.SecretKeyHandle masterKey;
 
   /// Retained raw private key — in memory only.
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 /// Thrown when the current master password supplied to the change-password

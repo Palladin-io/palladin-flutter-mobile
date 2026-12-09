@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -62,19 +61,18 @@ class GrantApprovalCubit extends Cubit<GrantApprovalState> {
   final PendingGrant grant;
   int _reviewGeneration = 0;
 
-  Future<void> loadReview(Uint8List privateKey) async {
+  Future<void> loadReview(core.SecretKeyHandle privateKey) async {
     clearReview();
     final generation = _reviewGeneration;
     emit(
       state.copyWith(status: GrantApprovalStatus.reviewing, clearError: true),
     );
-    final keyCopy = Uint8List.fromList(privateKey);
     try {
       final service = reviewService;
       if (service == null) throw StateError('Approval review unavailable');
       final review = await service.open(
         grant: grant,
-        memberPrivateKey: keyCopy,
+        memberPrivateKey: privateKey,
       );
       if (generation != _reviewGeneration || isClosed) {
         review.clear();
@@ -92,8 +90,6 @@ class GrantApprovalCubit extends Cubit<GrantApprovalState> {
               : ApprovalErrorKind.cryptoFailure,
         ),
       );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
   }
 
@@ -115,7 +111,7 @@ class GrantApprovalCubit extends Cubit<GrantApprovalState> {
   /// invoke this (pass a non-null key only). Flips to [GrantApprovalStatus.done]
   /// on success so the page can pop and the inbox can drop the grant.
   Future<void> approve({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
     required List<String> fieldIds,
@@ -133,11 +129,10 @@ class GrantApprovalCubit extends Cubit<GrantApprovalState> {
     emit(
       state.copyWith(status: GrantApprovalStatus.submitting, clearError: true),
     );
-    final keyCopy = Uint8List.fromList(privateKey);
     try {
       await repository.approveGrant(
         grant: grant,
-        privateKey: keyCopy,
+        privateKey: privateKey,
         limit: limit,
         methods: methods,
         fieldIds: fieldIds,
@@ -157,8 +152,6 @@ class GrantApprovalCubit extends Cubit<GrantApprovalState> {
           error: ApprovalErrorKind.unknown,
         ),
       );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
   }
 

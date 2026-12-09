@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/member_index_entry.dart';
@@ -40,13 +39,12 @@ final class CanonicalExportService {
     required String vaultId,
     required String vaultName,
     required ExportOptions options,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const ExportException(ExportErrorKind.locked);
     }
     final epoch = ++_epoch;
-    final keyCopy = Uint8List.fromList(memberPrivateKey);
     final writer = _writerFactory(options.format);
     CanonicalEntryExportSession? session;
     var started = false;
@@ -54,7 +52,7 @@ final class CanonicalExportService {
     try {
       final all = await _index.load(
         vaultId: vaultId,
-        memberPrivateKey: keyCopy,
+        memberPrivateKey: memberPrivateKey,
       );
       _check(epoch);
       if (all.length > maximumEntries) {
@@ -78,7 +76,7 @@ final class CanonicalExportService {
       }
       session = await _canonical.beginExportSession(
         vaultId: vaultId,
-        memberPrivateKey: keyCopy,
+        memberPrivateKey: memberPrivateKey,
       );
       _check(epoch);
       await writer.start(vaultId: vaultId, vaultName: vaultName);
@@ -134,7 +132,6 @@ final class CanonicalExportService {
         }
       }
       session?.close();
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
   }
 

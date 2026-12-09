@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/member_index_entry.dart';
@@ -12,7 +13,7 @@ import 'vault_rotation_crypto_service.dart';
 abstract interface class MemberEntryListLoader {
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 
   void lock();
@@ -23,7 +24,7 @@ abstract interface class MemberEntryListLoader {
 abstract interface class OnlineMemberEntryListLoader {
   Future<List<MemberIndexEntry>> loadOnline({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 }
 
@@ -49,9 +50,9 @@ final class MemberEntryListService
   @override
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       return Future.error(
         const FormatException('Member private key must be 32 bytes'),
       );
@@ -75,9 +76,9 @@ final class MemberEntryListService
   @override
   Future<List<MemberIndexEntry>> loadOnline({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       return Future.error(
         const FormatException('Member private key must be 32 bytes'),
       );
@@ -87,11 +88,10 @@ final class MemberEntryListService
 
   Future<List<MemberIndexEntry>> _load(
     String vaultId,
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     required bool allowCached,
   }) async {
     final generation = _lockGeneration;
-    final privateKeyCopy = Uint8List.fromList(memberPrivateKey);
     try {
       final authority = await _authorityProvider.current();
       var currentContext =
@@ -102,7 +102,7 @@ final class MemberEntryListService
         try {
           vaultKey = await _keys.openMemberVaultKey(
             currentContext.memberVaultKey,
-            privateKeyCopy,
+            memberPrivateKey,
           );
           _requireCurrent(generation);
           await _sync.synchronize(
@@ -137,13 +137,11 @@ final class MemberEntryListService
       final authority = await _authorityProvider.current();
       await _sync.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: privateKeyCopy,
+        memberPrivateKey: memberPrivateKey,
         authority: authority,
       );
       _requireCurrent(generation);
       return _sync.entries(vaultId);
-    } finally {
-      privateKeyCopy.fillRange(0, privateKeyCopy.length, 0);
     }
   }
 

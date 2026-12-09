@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
@@ -370,7 +371,7 @@ void main() {
       isOnboarded: true,
       emailVerified: true,
       isVaultLocked: false,
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     setUp(() {
@@ -637,7 +638,9 @@ void main() {
             'logout' => const AuthLoading(),
             'lock' => ready.copyWith(isVaultLocked: true, clearKeys: true),
             'account' => ready.copyWith(userId: 'another-account'),
-            'key' => ready.copyWith(privateKey: Uint8List(32)),
+            'key' => ready.copyWith(
+              privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            ),
             'permission' => ready.copyWith(permissions: 16),
             _ => ready.copyWith(),
           });

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
@@ -290,13 +291,13 @@ abstract interface class EntryArchiveRestorer {
   Future<void> restoreArchived({
     required String vaultId,
     required MemberIndexEntry archived,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 
   Future<void> restoreRecoverable({
     required String vaultId,
     required MemberIndexEntry entry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 
   Future<void> purgeDeleted({required String vaultId, required String entryId});
@@ -387,7 +388,7 @@ class CanonicalEntryDetailService
   /// that key and must be closed in `finally`.
   Future<CanonicalEntryExportSession> beginExportSession({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     Uint8List? vaultKey;
     try {
@@ -428,7 +429,7 @@ class CanonicalEntryDetailService
   Future<CanonicalEntryHistorySnapshot> revealHistoryVersion({
     required EntryEntity expected,
     required Map<String, dynamic> historyItem,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     Uint8List? vaultKey;
     Uint8List? entryDek;
@@ -571,7 +572,7 @@ class CanonicalEntryDetailService
 
   Future<CanonicalEntrySnapshot> reveal({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     Uint8List? vaultKey;
     Uint8List? entryDek;
@@ -708,7 +709,7 @@ class CanonicalEntryDetailService
   /// bytes; its values are never decoded into immutable Dart Strings.
   Future<CanonicalScriptReference> openScriptReference({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     Uint8List? vaultKey;
     Uint8List? plaintext;
@@ -979,7 +980,7 @@ class CanonicalEntryDetailService
     String? color,
     required EntryType type,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
   }) async {
@@ -1114,7 +1115,7 @@ class CanonicalEntryDetailService
     required Uint8List vaultKey,
     required Uint8List discoveryKey,
     required Map<String, dynamic> wrapper,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     Uint8List? entryDek;
     try {
@@ -1276,7 +1277,7 @@ class CanonicalEntryDetailService
 
   Future<void> deleteEntry({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool Function() isSessionCurrent,
   }) async {
     CanonicalEntrySnapshot? snapshot;
@@ -1417,7 +1418,7 @@ class CanonicalEntryDetailService
   Future<void> restoreArchived({
     required String vaultId,
     required MemberIndexEntry archived,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) => restoreRecoverable(
     vaultId: vaultId,
     entry: archived,
@@ -1428,7 +1429,7 @@ class CanonicalEntryDetailService
   Future<void> restoreRecoverable({
     required String vaultId,
     required MemberIndexEntry entry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     if ((entry.state != MemberEntryState.archived &&
             entry.state != MemberEntryState.deleted) ||
@@ -1994,7 +1995,7 @@ class CanonicalEntryDetailService
     required MemberSecret updatedSecret,
     required Map<String, dynamic> updatedPayload,
     required Map<String, dynamic> updatedEntry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final active = <GrantModel>[];
     final seen = <String>{};
@@ -2269,7 +2270,7 @@ class CanonicalEntryDetailService
     required String vaultId,
     required List<VaultSigningKeyMigrationScriptGrant> grants,
     required VaultSigner signer,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final result = <Map<String, Object?>>[];
     for (final grant in grants) {

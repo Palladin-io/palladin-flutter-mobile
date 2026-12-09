@@ -39,7 +39,7 @@ void main() {
       isOnboarded: true,
       isVaultLocked: false,
       masterKey: sourceKey,
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     when(() => keys.generation).thenReturn(0);
     when(() => keys.canStore()).thenAnswer((_) async => true);

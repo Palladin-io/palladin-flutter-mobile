@@ -34,23 +34,27 @@ class EntryCryptoService {
   /// blob, …).
   Future<Uint8List> unwrapVK({
     required String wrappedVK,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
+    // Transitional (decision 34): the legacy sealed box has no handle API.
+    final privateKeyBytes = privateKey.exportBytes();
     try {
-      final publicKey = core.scalarMultBase(privateKey: privateKey);
+      final publicKey = core.scalarMultBase(privateKey: privateKeyBytes);
       final sealed = base64.decode(wrappedVK);
       try {
         return core.boxSealOpen(
           sealed: sealed,
           publicKey: publicKey,
-          privateKey: privateKey,
+          privateKey: privateKeyBytes,
         );
       } on core.PalladinCryptoException catch (e, s) {
         AppLogger.w('Entry', 'unwrapVK failed: ${e.runtimeType}');
         AppLogger.e('Entry', 'sealOpen failed', error: e, stackTrace: s);
         throw const EntryException(EntryErrorKind.cryptoFailure);
       }
-    } finally {}
+    } finally {
+      privateKeyBytes.fillRange(0, privateKeyBytes.length, 0);
+    }
   }
 
   /// Encrypts a JSON [payload] with [vaultKey] using `crypto_secretbox_easy`

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../domain/entities/vault_entity.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../datasources/vault_remote_datasource.dart';
@@ -30,9 +29,9 @@ class VaultListCryptoService {
   /// Loads and opens one canonical encrypted Vault projection.
   Future<VaultEntity> loadOne(
     String vaultId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     final json = await _remote.getEncryptedVault(vaultId);
@@ -43,8 +42,8 @@ class VaultListCryptoService {
   }
 
   /// Downloads bounded ciphertext pages and isolates corrupt Vaults.
-  Future<DecryptedVaultList> load(Uint8List memberPrivateKey) async {
-    if (memberPrivateKey.length != 32) {
+  Future<DecryptedVaultList> load(core.SecretKeyHandle memberPrivateKey) async {
+    if (memberPrivateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     final vaults = <VaultEntity>[];
@@ -74,9 +73,8 @@ class VaultListCryptoService {
 
   Future<VaultEntity> _decrypt(
     EncryptedVaultSummaryModel summary,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
-    final privateKeyCopy = Uint8List.fromList(memberPrivateKey);
     OpenedVaultProjection? opened;
     try {
       opened = await _crypto.openVaultProjection(
@@ -89,7 +87,7 @@ class VaultListCryptoService {
           'currentKeyEpoch': summary.currentKeyEpoch,
           'discoveryKey': summary.discoveryKey,
         },
-        memberPrivateKey: privateKeyCopy,
+        memberPrivateKey: memberPrivateKey,
       );
       final metadata = opened.metadata;
       _keyContexts.install(
@@ -118,7 +116,6 @@ class VaultListCryptoService {
         memberCount: summary.memberCount,
       );
     } finally {
-      privateKeyCopy.fillRange(0, privateKeyCopy.length, 0);
       opened?.vaultKey.fillRange(0, opened.vaultKey.length, 0);
       opened?.vaultDiscoveryKey?.fillRange(
         0,

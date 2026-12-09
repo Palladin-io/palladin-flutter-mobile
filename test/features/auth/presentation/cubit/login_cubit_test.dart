@@ -183,7 +183,10 @@ void main() {
           encryptedPrivateKeyBase64: any(named: 'encryptedPrivateKeyBase64'),
         ),
       ).thenAnswer(
-        (_) async => UnlockResult(masterKey: mk, privateKey: Uint8List(32)),
+        (_) async => UnlockResult(
+          masterKey: mk,
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        ),
       );
       final cubit = buildCubit();
       addTearDown(() async {
@@ -328,8 +331,10 @@ void main() {
         encryptedPrivateKeyBase64: any(named: 'encryptedPrivateKeyBase64'),
       ),
     ).thenAnswer(
-      (_) async =>
-          UnlockResult(masterKey: testMasterKey(), privateKey: Uint8List(32)),
+      (_) async => UnlockResult(
+        masterKey: testMasterKey(),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      ),
     );
   }
 

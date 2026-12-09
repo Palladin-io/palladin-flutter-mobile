@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -85,7 +84,7 @@ class EditEntryCubit extends Cubit<EditEntryState> {
   /// Decrypts the entry payload so form fields can be pre-populated.
   Future<void> revealForEdit({
     required EntryEntity entry,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     bool forceRemote = false,
   }) async {
@@ -157,14 +156,14 @@ class EditEntryCubit extends Cubit<EditEntryState> {
     required EntryType type,
     required Map<String, dynamic> payload,
     String? urlDomain,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     required DateTime createdAt,
     List<AgentField>? agentFields,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
   }) async {
-    if (label.trim().isEmpty || privateKey.isEmpty) {
+    if (label.trim().isEmpty || privateKey.isDisposed) {
       AppLogger.w('Entry', 'updateEntry called with invalid input');
       emit(const EditEntryError(EntryErrorKind.unknown));
       return;
@@ -231,13 +230,13 @@ class EditEntryCubit extends Cubit<EditEntryState> {
   /// success, so a failed save leaves the details and the Edit base usable.
   Future<void> saveSignInMethod({
     required EntryEntity entry,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required SignInMethodBinding? binding,
     String? fieldId,
     bool? discovery,
     required String fieldLabel,
   }) async {
-    if (privateKey.isEmpty || _updateInFlight) return;
+    if (privateKey.isDisposed || _updateInFlight) return;
     _updateInFlight = true;
     final epoch = _sensitiveEpoch;
     emit(const EditEntryLoading());

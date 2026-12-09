@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -60,7 +61,7 @@ final class GrantApprovalReview {
 abstract interface class GrantApprovalReviewer {
   Future<GrantApprovalReview> open({
     required PendingGrant grant,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 }
 
@@ -87,7 +88,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
   @override
   Future<GrantApprovalReview> open({
     required PendingGrant grant,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     var stage = 'grant-fetch';
     Uint8List? vaultKey;

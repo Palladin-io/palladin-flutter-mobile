@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:typed_data';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
@@ -20,7 +21,7 @@ abstract interface class VaultScriptPackageRebuilder {
     required String vaultId,
     required List<VaultSigningKeyMigrationScriptGrant> grants,
     required VaultSigner signer,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 }
 
@@ -52,7 +53,7 @@ class VaultSigningKeyMigrationService {
   Future<Map<String, dynamic>> requireHybridSigningKey({
     required String organizationId,
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     Map<String, dynamic>? vault,
   }) async {
     final suites = await _keys.signatureSuites();
@@ -95,7 +96,7 @@ class VaultSigningKeyMigrationService {
     required String organizationId,
     required String vaultId,
     required Map<String, dynamic> vault,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final source = await _remote.migrationSource(vaultId);
     // A Script package is sealed to the Agent's current key; a read-only

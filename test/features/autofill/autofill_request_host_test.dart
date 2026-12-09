@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../support/vector_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -145,7 +146,7 @@ void main() {
           userId: 'p',
           isOnboarded: true,
           isVaultLocked: false,
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         );
         states.add(authState);
         refresh.notifyListeners();
@@ -288,7 +289,7 @@ void main() {
         userId: 'p',
         isOnboarded: true,
         isVaultLocked: false,
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       states.add(state);
       await tester.pumpAndSettle();
@@ -320,7 +321,7 @@ void main() {
         userId: 'p',
         isOnboarded: true,
         isVaultLocked: false,
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       states.add(state);
       await tester.pumpAndSettle();

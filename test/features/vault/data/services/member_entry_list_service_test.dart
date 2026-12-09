@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -88,7 +89,10 @@ void main() {
   test(
     'passes independent session and Vault wrapper authority to sync',
     () async {
-      await service.load(vaultId: vaultId, memberPrivateKey: Uint8List(32));
+      await service.load(
+        vaultId: vaultId,
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      );
 
       verify(
         () => sync.synchronize(
@@ -105,11 +109,11 @@ void main() {
   test('concurrent consumers share one combined sync request', () async {
     final first = service.load(
       vaultId: vaultId,
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     final second = service.load(
       vaultId: vaultId,
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     await Future.wait([first, second]);
@@ -160,7 +164,10 @@ void main() {
     });
 
     test('load falls back to the cached index', () async {
-      await service.load(vaultId: vaultId, memberPrivateKey: Uint8List(32));
+      await service.load(
+        vaultId: vaultId,
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      );
 
       verify(
         () => sync.unlockCached(
@@ -173,7 +180,10 @@ void main() {
 
     test('loadOnline fails instead of using the cache', () async {
       await expectLater(
-        service.loadOnline(vaultId: vaultId, memberPrivateKey: Uint8List(32)),
+        service.loadOnline(
+          vaultId: vaultId,
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        ),
         throwsA(isA<DioException>()),
       );
 

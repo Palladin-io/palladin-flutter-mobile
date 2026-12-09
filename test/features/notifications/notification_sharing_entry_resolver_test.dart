@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/notifications/data/services/notification_sharing_entry_resolver.dart';
@@ -40,7 +41,7 @@ void main() {
   late bool current;
   late Future<MemberSyncSessionAuthority> Function() authority;
   late NotificationSharingEntryResolver resolver;
-  final privateKey = Uint8List(32);
+  final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
   Future<List<MemberIndexEntry>> load() =>
       index.load(vaultId: 'vault', memberPrivateKey: privateKey);
   setUp(() {

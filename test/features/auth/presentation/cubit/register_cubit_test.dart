@@ -64,7 +64,9 @@ void main() {
           encryptedPrivateKey: Uint8List(72),
           encryptedPrivateKeyByRecovery: Uint8List(72),
           masterKey: testMasterKey(1),
-          privateKey: Uint8List.fromList(List.filled(32, 2)),
+          privateKey: testMemberPrivateKeyFrom(
+            Uint8List.fromList(List.filled(32, 2)),
+          ),
           accountSecret: secret,
         ),
       );

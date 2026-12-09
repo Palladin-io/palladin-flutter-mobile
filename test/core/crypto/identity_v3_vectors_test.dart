@@ -329,11 +329,13 @@ void main() {
 
     test('opens for the session user and fails for another user', () async {
       final crypto = RecoveryChallengeV2Crypto();
-      final seed = hexBytes(vector['memberSeedHex'] as String);
+      final seed = testMemberPrivateKeyFrom(
+        hexBytes(vector['memberSeedHex'] as String),
+      );
       final secret = await crypto.open(
         encodedPackage: vector['package'] as String,
         userId: vector['userId'] as String,
-        memberSeed: seed,
+        memberPrivateKey: seed,
       );
       expect(b64url(secret), vector['secretBase64url']);
       final other = (vector['negative'] as List).first as Map<String, dynamic>;
@@ -341,7 +343,7 @@ void main() {
         crypto.open(
           encodedPackage: vector['package'] as String,
           userId: other['userId'] as String,
-          memberSeed: seed,
+          memberPrivateKey: seed,
         ),
         throwsA(isA<DevicePairingException>()),
       );
@@ -357,7 +359,9 @@ void main() {
             () => crypto.open(
               encodedPackage: negative['package'] as String,
               userId: vector['userId'] as String,
-              memberSeed: hexBytes(vector['memberSeedHex'] as String),
+              memberPrivateKey: testMemberPrivateKeyFrom(
+                hexBytes(vector['memberSeedHex'] as String),
+              ),
             ),
             throwsA(
               isA<DevicePairingException>().having(

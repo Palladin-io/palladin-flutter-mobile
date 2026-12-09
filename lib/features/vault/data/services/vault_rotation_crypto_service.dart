@@ -10,7 +10,7 @@ import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/kem/xwing.dart';
 import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart'
-    show memberPublicKeyFromPrivate;
+    show publicKeyFromSeedBytes;
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../models/agent_discovery_provisioning.dart';
 import '../models/vault_rotation_models.dart';
@@ -299,13 +299,13 @@ class VaultRotationCryptoService {
 
   Future<Uint8List> openMemberVaultKey(
     Map<String, dynamic> envelope,
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     String? expectedOrganizationId,
     String? expectedVaultId,
     int? expectedVaultKeyVersion,
     int? expectedMemberKeyGeneration,
   }) async {
-    if (memberPrivateKey.length != 32 || envelope['wrappedVaultKey'] is! Map) {
+    if (memberPrivateKey.isDisposed || envelope['wrappedVaultKey'] is! Map) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
     }
     final wrapped = Map<String, dynamic>.from(
@@ -391,6 +391,7 @@ class VaultRotationCryptoService {
         wrapped: sealedPackage,
         context: context,
         recipientSecretKey: memberPrivateKey,
+        kind: 'vault-key',
       );
     } finally {
       fingerprint.fillRange(0, fingerprint.length, 0);
@@ -1141,7 +1142,7 @@ class VaultRotationCryptoService {
       final agentKeyBinding = signer.isHybrid
           ? _hybridAgentKeyBinding(agent)
           : _frozenAgentKeyBinding(agent);
-      messagePublic = memberPublicKeyFromPrivate(
+      messagePublic = publicKeyFromSeedBytes(
         agentMessagePrivateKey,
         suite: agentMessageKeySuite,
       );

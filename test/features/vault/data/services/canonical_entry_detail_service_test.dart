@@ -19,6 +19,8 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 
+import '../../../../support/vector_helpers.dart';
+
 class _Entries extends Mock implements EntryRemoteDatasource {}
 
 class _Vaults extends Mock implements VaultRemoteDatasource {}
@@ -313,7 +315,9 @@ void main() {
       final result = await historyService(crypto).revealHistoryVersion(
         expected: entry,
         historyItem: historyItem(),
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        memberPrivateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
       );
       expect(crypto.wrapperUsed?['keyVersion'], 1);
       expect((canonicalEntry()['entryKey'] as Map)['keyVersion'], 2);
@@ -328,7 +332,7 @@ void main() {
         historyService(_HistoryEnvelopes()).revealHistoryVersion(
           expected: entry,
           historyItem: historyItem(includeKey: false),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         _isCorruptHistory,
       );
@@ -341,7 +345,7 @@ void main() {
           historyItem: historyItem(
             itemEntryId: '44444444-4444-4444-8444-444444444444',
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         _isCorruptHistory,
       );
@@ -353,7 +357,7 @@ void main() {
         historyService(crypto).revealHistoryVersion(
           expected: entry,
           historyItem: historyItem(),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         _isCorruptHistory,
       );
@@ -375,7 +379,9 @@ void main() {
           'username': 'new@example.com',
           'password': 'new-secret',
         },
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        memberPrivateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
       ),
       throwsA(
         isA<CanonicalEntryDetailException>().having(

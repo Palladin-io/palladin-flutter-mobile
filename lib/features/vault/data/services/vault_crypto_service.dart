@@ -33,7 +33,7 @@ class VaultCryptoService {
   /// Opens the caller-specific VK wrapper and authenticated Vault metadata.
   Future<OpenedVaultProjection> openVaultProjection({
     required Map<String, dynamic> json,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final wrappedRoot = json['memberVaultKey'] as Map<String, dynamic>;
     final wrapped = wrappedRoot['wrappedVaultKey'] as Map<String, dynamic>;
@@ -76,6 +76,7 @@ class VaultCryptoService {
       wrapped: _decode(wrapped['encodedSealedKeyPackage'] as String),
       context: wrapper,
       recipientSecretKey: memberPrivateKey,
+      kind: 'vault-key',
     );
     Uint8List? plaintext;
     Uint8List? discoveryKey;
@@ -359,7 +360,7 @@ class VaultCryptoService {
     required String memberId,
     required int memberKeyVersion,
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required String name,
     String? description,
     String? icon,

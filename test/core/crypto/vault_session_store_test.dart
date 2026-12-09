@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 
@@ -45,14 +46,35 @@ void main() {
     final store = VaultSessionStore();
     final initialGeneration = store.memberKeySessionGeneration;
 
-    store.setMemberPrivateKey(Uint8List(32));
+    store.setMemberPrivateKey(testMemberPrivateKey(1));
     expect(store.memberKeySessionGeneration, initialGeneration + 1);
 
-    store.setMemberPrivateKey(Uint8List.fromList(List<int>.filled(32, 7)));
+    store.setMemberPrivateKey(testMemberPrivateKey(7));
     expect(store.memberKeySessionGeneration, initialGeneration + 2);
 
     store.clear();
     expect(store.memberKeySessionGeneration, initialGeneration + 3);
+  });
+
+  test('clear drops the borrowed Member key without disposing it', () {
+    final store = VaultSessionStore();
+    final memberKey = testMemberPrivateKey();
+    store.setMemberPrivateKey(memberKey);
+    expect(store.memberPrivateKey(), same(memberKey));
+
+    store.clear();
+
+    expect(memberKey.isDisposed, isFalse);
+    expect(store.memberPrivateKey, throwsStateError);
+  });
+
+  test('rejects a handle that is not a Member private key', () {
+    final store = VaultSessionStore();
+    expect(
+      () => store.setMemberPrivateKey(testMasterKey()),
+      throwsArgumentError,
+    );
+    expect(store.memberPrivateKey, throwsStateError);
   });
 
   test('failed replacement leaves the previous session intact', () {

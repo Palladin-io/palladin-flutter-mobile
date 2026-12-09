@@ -14,6 +14,8 @@ import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 
+import '../../support/vector_helpers.dart';
+
 class _Vaults extends Mock implements VaultRemoteDatasource {}
 
 class _Keys extends Mock implements VaultRotationCryptoService {}
@@ -167,7 +169,9 @@ void main() {
               suite == WrapperSuite.xwingV1 ? fingerprint : 'other-suite',
         ).resolve(
           grants: [grant],
-          memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 5)),
+          memberPrivateKey: testMemberPrivateKeyFrom(
+            Uint8List.fromList(List<int>.filled(32, 5)),
+          ),
         );
 
     if (usedKey == null) {

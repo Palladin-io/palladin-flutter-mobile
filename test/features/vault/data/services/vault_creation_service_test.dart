@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,8 +92,8 @@ void main() {
         tokenStorage: SecureTokenStorage(const FlutterSecureStorage()),
         crypto: VaultCryptoService(),
       );
-      final memberPrivateKey = Uint8List.fromList(
-        List<int>.generate(32, (index) => index + 1),
+      final memberPrivateKey = testMemberPrivateKeyFrom(
+        Uint8List.fromList(List<int>.generate(32, (index) => index + 1)),
       );
 
       Future<void> create() async {
@@ -174,8 +175,8 @@ void main() {
       );
 
       await expectLater(create(), throwsA(isA<DioException>()));
-      final changedMemberKey = Uint8List.fromList(
-        List<int>.generate(32, (index) => index + 2),
+      final changedMemberKey = testMemberPrivateKeyFrom(
+        Uint8List.fromList(List<int>.generate(32, (index) => index + 2)),
       );
       await service.create(
         name: 'Highly Secret Vault',

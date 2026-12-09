@@ -299,7 +299,7 @@ class LoginCubit extends Cubit<LoginState> {
       _clearSecrets();
       if (!handedOff) {
         result.masterKey.dispose();
-        result.privateKey.fillRange(0, result.privateKey.length, 0);
+        result.privateKey.dispose();
       }
     }
   }

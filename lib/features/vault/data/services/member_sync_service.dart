@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -168,12 +169,12 @@ abstract interface class MemberSyncCoordinator implements MemberIndexReader {
 
   Future<void> unlockCached({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   });
 
   Future<List<String>> unlockAllCached({
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   });
 
@@ -395,7 +396,7 @@ final class MemberSyncService
   @override
   Future<void> unlockCached({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   }) async {
     _knownVaults.add(vaultId);
@@ -462,10 +463,10 @@ final class MemberSyncService
   /// the authenticated [authority] before its local index becomes readable.
   @override
   Future<List<String>> unlockAllCached({
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   }) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     final sessionEpoch = _sessionEpoch;

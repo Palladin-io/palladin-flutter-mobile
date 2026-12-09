@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
 import '../../domain/entities/entry_entity.dart';
@@ -52,7 +51,7 @@ class CanonicalImportProjectionService {
     required String vaultId,
     required List<String> entryIds,
     required List<ImportEntryDraft> drafts,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     if (entryIds.length != drafts.length ||
         drafts.isEmpty ||

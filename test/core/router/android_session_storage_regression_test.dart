@@ -95,7 +95,12 @@ void main() {
         privateKey.fillRange(0, privateKey.length, 0);
       });
       nextState = auth.stream.first;
-      auth.add(VaultUnlocked(masterKey: masterKey, privateKey: privateKey));
+      auth.add(
+        VaultUnlocked(
+          masterKey: masterKey,
+          privateKey: testMemberPrivateKeyFrom(privateKey),
+        ),
+      );
       await nextState;
       expect(await destination(), '/');
 

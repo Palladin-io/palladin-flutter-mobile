@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
+import '../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -239,7 +240,9 @@ void main() {
         isOnboarded: true,
         permissions: permissions,
         email: 'ada@example.com',
-        privateKey: privateKey,
+        privateKey: privateKey == null
+            ? null
+            : testMemberPrivateKeyFrom(privateKey),
       ),
     );
 

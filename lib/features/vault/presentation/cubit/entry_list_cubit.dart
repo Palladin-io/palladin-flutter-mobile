@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -41,9 +40,9 @@ class EntryListCubit extends Cubit<EntryListState> {
 
   /// Synchronizes ciphertext, decrypts bounded MemberIndex projections, and
   /// emits UI rows without using backend plaintext search or list DTOs.
-  Future<void> loadIndexedEntries(Uint8List memberPrivateKey) async {
+  Future<void> loadIndexedEntries(core.SecretKeyHandle memberPrivateKey) async {
     final loader = indexLoader;
-    if (loader == null || memberPrivateKey.length != 32) {
+    if (loader == null || memberPrivateKey.isDisposed) {
       emit(const EntryListError(EntryErrorKind.cryptoFailure));
       return;
     }
@@ -148,7 +147,7 @@ class EntryListCubit extends Cubit<EntryListState> {
   /// duration of the call.
   Future<void> revealEntry({
     required String entryId,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
     final current = state;
     if (current is! EntryListLoaded) {

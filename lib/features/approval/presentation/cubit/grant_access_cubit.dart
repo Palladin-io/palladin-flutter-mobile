@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -50,7 +49,7 @@ class GrantAccessCubit extends Cubit<GrantAccessState> {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) => _submit(
@@ -76,7 +75,7 @@ class GrantAccessCubit extends Cubit<GrantAccessState> {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) => _submit(
@@ -103,7 +102,7 @@ class GrantAccessCubit extends Cubit<GrantAccessState> {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
   }) => _submit(
     operation: () => repository.createScriptExecutionGrant(

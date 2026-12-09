@@ -119,7 +119,8 @@ final class ConfirmedQrSignInOffer {
   final QrSignInOffer offer;
 }
 
-/// Material handed to the browser. The caller owns and wipes the buffers.
+/// Material handed to the browser. The caller owns and wipes [accountSecret];
+/// [memberPrivateKey] is borrowed from the session.
 final class QrSignInMaterial {
   const QrSignInMaterial({
     required this.memberPrivateKey,
@@ -128,18 +129,15 @@ final class QrSignInMaterial {
     required this.accountSecret,
   });
 
-  /// 32-byte X-Wing seed of the account's current member key.
-  final Uint8List memberPrivateKey;
+  /// The account's current member key.
+  final core.SecretKeyHandle memberPrivateKey;
   final int memberKeyVersion;
   final String memberKeySuiteId;
 
   /// 32-byte Account Secret (Secret Key).
   final Uint8List accountSecret;
 
-  void wipe() {
-    memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
-    accountSecret.fillRange(0, accountSecret.length, 0);
-  }
+  void wipe() => accountSecret.fillRange(0, accountSecret.length, 0);
 }
 
 /// Wire envelope `{kemCiphertext, ciphertext}` for the approve endpoint.
@@ -180,24 +178,39 @@ class QrSignInCrypto {
               memberKeySuiteId: material.memberKeySuiteId,
               accountSecret: material.accountSecret,
             )
-          : vectors.qrSignInSealForVectors(
-              accountId: offer._accountId,
-              signInId: scanned.signInId,
-              challenge: _b64(scanned._challenge),
-              recipientPublicKeyDigest: _b64(scanned._digest),
-              servedChallenge: offer._servedChallenge,
-              recipientPublicKey: offer.recipientPublicKey,
-              memberPrivateKey: material.memberPrivateKey,
-              memberKeyVersion: material.memberKeyVersion.toDouble(),
-              memberKeySuiteId: material.memberKeySuiteId,
-              accountSecret: material.accountSecret,
-              encapsulationRandomness: encapsulationRandomness,
-            ),
+          : _sealForVectors(offer, material, encapsulationRandomness),
     );
     return QrSignInEnvelope(
       kemCiphertext: envelope.kemCiphertext,
       ciphertext: envelope.ciphertext,
     );
+  }
+
+  core.TransferEnvelope _sealForVectors(
+    QrSignInOffer offer,
+    QrSignInMaterial material,
+    Uint8List encapsulationRandomness,
+  ) {
+    final scanned = offer._scanned;
+    // Transitional (decision 34): the vector-only core entry point takes bytes.
+    final memberKeyBytes = material.memberPrivateKey.exportBytes();
+    try {
+      return vectors.qrSignInSealForVectors(
+        accountId: offer._accountId,
+        signInId: scanned.signInId,
+        challenge: _b64(scanned._challenge),
+        recipientPublicKeyDigest: _b64(scanned._digest),
+        servedChallenge: offer._servedChallenge,
+        recipientPublicKey: offer.recipientPublicKey,
+        memberPrivateKey: memberKeyBytes,
+        memberKeyVersion: material.memberKeyVersion.toDouble(),
+        memberKeySuiteId: material.memberKeySuiteId,
+        accountSecret: material.accountSecret,
+        encapsulationRandomness: encapsulationRandomness,
+      );
+    } finally {
+      memberKeyBytes.fillRange(0, memberKeyBytes.length, 0);
+    }
   }
 }
 

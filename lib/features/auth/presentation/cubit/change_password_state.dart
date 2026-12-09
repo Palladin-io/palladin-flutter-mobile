@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// State for the change-master-password flow.
@@ -26,7 +25,7 @@ final class ChangePasswordSuccess extends ChangePasswordState {
   });
 
   final core.SecretKeyHandle masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 /// The change failed. Carries the typed [error]

@@ -34,14 +34,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     _vaultSessionStore?.clear();
     final previous = state;
     emit(const AuthUnauthenticated());
-    _releaseMasterKey(previous);
+    _releaseKeys(previous);
   }
 
-  /// Drops the Rust-held Master Key of [previous]; dropping zeroes it.
-  void _releaseMasterKey(AuthState previous, {core.SecretKeyHandle? keep}) {
+  /// Drops the Rust-held Master Key and Member private key of [previous];
+  /// dropping zeroes them. Keys in [keep] stay owned by the new state.
+  void _releaseKeys(
+    AuthState previous, {
+    List<core.SecretKeyHandle> keep = const [],
+  }) {
     if (previous is! AuthAuthenticated) return;
-    final masterKey = previous.masterKey;
-    if (masterKey != null && !identical(masterKey, keep)) masterKey.dispose();
+    for (final key in [previous.masterKey, previous.privateKey]) {
+      if (key != null && !keep.any((kept) => identical(kept, key))) {
+        key.dispose();
+      }
+    }
   }
 
   Future<void> _onRefreshRequested(
@@ -92,11 +99,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       // Tokens are already revoked. Never resurrect the unlocked session just
       // because the platform could not confirm deletion of protected material.
       _vaultSessionStore?.clear();
-      if (stateBeforeLogout is AuthAuthenticated) {
-        final privateKey = stateBeforeLogout.privateKey;
-        _releaseMasterKey(stateBeforeLogout);
-        privateKey?.fillRange(0, privateKey.length, 0);
-      }
+      _releaseKeys(stateBeforeLogout);
       emit(AuthError(e));
       return;
     } catch (e) {
@@ -110,7 +113,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     AppLogger.i('AuthBloc', 'Logout complete');
     _emitUnauthenticated(emit);
-    _releaseMasterKey(stateBeforeLogout);
+    _releaseKeys(stateBeforeLogout);
   }
 
   Future<void> _onCheck(
@@ -166,6 +169,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final current = state;
     if (current is! AuthAuthenticated) {
       AppLogger.w('AuthBloc', 'VaultUnlocked ignored — not authenticated');
+      event.masterKey.dispose();
+      event.privateKey.dispose();
       return;
     }
     AppLogger.i('AuthBloc', 'Vault unlocked for userId=${current.userId}');
@@ -177,7 +182,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         privateKey: event.privateKey,
       ),
     );
-    _releaseMasterKey(current, keep: event.masterKey);
+    _releaseKeys(current, keep: [event.masterKey, event.privateKey]);
   }
 
   /// Locks the vault by clearing the in-memory key material. Keeps the
@@ -192,7 +197,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AppLogger.i('AuthBloc', 'Vault lock requested');
     _vaultSessionStore?.clear();
     emit(current.copyWith(isVaultLocked: true, clearKeys: true));
-    _releaseMasterKey(current);
+    _releaseKeys(current);
   }
 
   /// Handles a completed email + master-password authentication. The
@@ -208,6 +213,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final userId = await authRepository.getUserId();
     if (userId == null) {
       AppLogger.w('AuthBloc', 'PasswordSession — no userId in storage');
+      event.masterKey.dispose();
+      event.privateKey.dispose();
       _emitUnauthenticated(emit);
       return;
     }
@@ -235,7 +242,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         authProvider: authProvider,
       ),
     );
-    _releaseMasterKey(previous, keep: event.masterKey);
+    _releaseKeys(previous, keep: [event.masterKey, event.privateKey]);
   }
 
   /// Flips the current session to verified after the user confirms their

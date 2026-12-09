@@ -180,7 +180,7 @@ class UnlockCubit extends Cubit<UnlockState> {
     } finally {
       if (!keysHandedOff && result != null) {
         result.masterKey.dispose();
-        result.privateKey.fillRange(0, result.privateKey.length, 0);
+        result.privateKey.dispose();
       }
     }
   }
@@ -294,7 +294,7 @@ class UnlockCubit extends Cubit<UnlockState> {
       recoveredKey?.fillRange(0, recoveredKey.length, 0);
       if (!keysHandedOff) {
         masterKey?.dispose();
-        result?.privateKey.fillRange(0, result.privateKey.length, 0);
+        result?.privateKey.dispose();
       }
       if (keyStore case final VerifiedBiometricKeyMigration migration) {
         try {
@@ -310,7 +310,7 @@ class UnlockCubit extends Cubit<UnlockState> {
   }
 
   Future<void> _provisionDefaultVault({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required String? name,
   }) async {
     if (name == null) return;

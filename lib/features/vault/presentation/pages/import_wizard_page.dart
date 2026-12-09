@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -111,16 +109,11 @@ class _ImportWizardViewState extends State<_ImportWizardView> {
       _snack(l10n.importErrorCrypto);
       return;
     }
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
-    try {
-      await context.read<ImportWizardCubit>().import(
-        privateKey: keyCopy,
-        untitledLabel: l10n.importUntitledFallback,
-        wrappedVK: widget.wrappedVK,
-      );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
-    }
+    await context.read<ImportWizardCubit>().import(
+      privateKey: auth.privateKey!,
+      untitledLabel: l10n.importUntitledFallback,
+      wrappedVK: widget.wrappedVK,
+    );
   }
 
   void _snack(String message) {

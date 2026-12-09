@@ -28,6 +28,8 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 
+import '../../support/vector_helpers.dart';
+
 class _Approval extends Mock implements ApprovalRemoteDatasource {}
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
@@ -125,7 +127,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 3,
         agentAccessEpoch: 1,
-        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.get],
       ),
@@ -279,7 +283,9 @@ void main() {
           agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 1,
-          privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+          privateKey: testMemberPrivateKeyFrom(
+            Uint8List.fromList(List<int>.filled(32, 7)),
+          ),
           limit: const GrantLifetime(),
           methods: const [GrantMethod.get, GrantMethod.exec],
         );
@@ -400,7 +406,7 @@ void main() {
           deliveredPayload = null;
           await repository.approveGrant(
             grant: pending.toEntity(),
-            privateKey: Uint8List(32),
+            privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
             limit: const GrantLifetime(),
             methods: const [GrantMethod.inject],
             fieldIds: const ['password', 'totp'],
@@ -550,7 +556,9 @@ void main() {
           agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 1,
-          privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+          privateKey: testMemberPrivateKeyFrom(
+            Uint8List.fromList(List<int>.filled(32, 7)),
+          ),
           limit: const GrantLifetime(),
           methods: const [GrantMethod.get, GrantMethod.exec],
         );
@@ -704,7 +712,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 3,
         agentAccessEpoch: 2,
-        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
         limit: const GrantUseLimit(5),
         methods: const [GrantMethod.get, GrantMethod.inject],
       );
@@ -803,7 +813,9 @@ void main() {
           agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 2,
-          privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+          privateKey: testMemberPrivateKeyFrom(
+            Uint8List.fromList(List<int>.filled(32, 7)),
+          ),
           limit: const GrantUseLimit(5),
           methods: const [GrantMethod.get],
         ),

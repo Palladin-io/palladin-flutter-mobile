@@ -1,6 +1,6 @@
 // Offline, synthetic data boundaries for the production mobile UI preview.
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
-import 'dart:typed_data';
 import 'asset_adapters.dart';
 import 'vault_adapters.dart';
 import 'package:mobile_palladin/features/notifications/data/services/notification_presentation_resolver.dart';
@@ -870,7 +870,7 @@ class ActivityPreviewStore
   @override
   Future<void> approveGrant({
     required PendingGrant grant,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
     required List<String> fieldIds,
@@ -936,7 +936,7 @@ class ActivityPreviewStore
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) async => _create(vaultId, agentId, null, GrantScope.full, limit, methods);
@@ -950,7 +950,7 @@ class ActivityPreviewStore
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) async =>
@@ -964,7 +964,7 @@ class ActivityPreviewStore
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
   }) async => _create(
     vaultId,
@@ -1108,7 +1108,7 @@ class PreviewApprovalReviewer implements GrantApprovalReviewer {
   @override
   Future<GrantApprovalReview> open({
     required PendingGrant grant,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => GrantApprovalReview(
     reason: 'Sign in to complete the requested workspace task.',
     entryLabel: grant.entryLabel ?? 'GitHub',

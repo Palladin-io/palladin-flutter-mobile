@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
@@ -73,7 +74,7 @@ void main() {
         service.revealPreparedWithAuthority(
           vaultId: 'vault',
           entryId: 'entry',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           authority: other,
         ),
         throwsStateError,
@@ -91,7 +92,7 @@ void main() {
       final pending = service.revealPreparedWithAuthority(
         vaultId: 'vault',
         entryId: 'entry',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         authority: scope,
       );
       final rejected = expectLater(pending, throwsStateError);
@@ -197,7 +198,7 @@ void main() {
       final reveal = service.revealCurrent(
         vaultId: snapshot.accessContext.vaultId,
         entryId: snapshot.items.single.entryId,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       await decryptStarted.future;
       invalidated = true;

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../entities/custom_field.dart';
 import '../entities/entry_entity.dart';
 import '../entities/import_draft.dart';
@@ -49,7 +48,7 @@ abstract interface class EntryRepository {
   Future<RevealedEntry> revealEntry({
     required String vaultId,
     required String entryId,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
   });
 
@@ -69,7 +68,7 @@ abstract interface class EntryRepository {
     required EntryType type,
     required Map<String, dynamic> payload,
     String? urlDomain,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     List<AgentField>? agentFields,
   });
@@ -93,7 +92,7 @@ abstract interface class EntryRepository {
     required EntryType type,
     required Map<String, dynamic> payload,
     String? urlDomain,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     required DateTime createdAt,
     List<AgentField>? agentFields,
@@ -115,7 +114,7 @@ abstract interface class EntryRepository {
     required String format,
     required List<ImportEntryDraft> creates,
     required List<ImportEntryOverwrite> overwrites,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     int chunkSize,
     void Function(int done, int total)? onProgress,
@@ -126,7 +125,7 @@ abstract interface class EntryRepository {
   /// SCRIPT payloads are skipped before their encrypted detail is fetched.
   Future<List<RevealedEntry>> revealAutoFillCredentials({
     required String vaultId,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
   });
 }

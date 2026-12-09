@@ -14,6 +14,8 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_service.dart';
 
+import '../../../../support/vector_helpers.dart';
+
 class _Remote extends Mock implements VaultRotationRemoteDatasource {}
 
 class _Crypto extends Mock implements VaultRotationCryptoService {}
@@ -168,7 +170,7 @@ void main() {
   test('claims, seeds, processes bounded pages and commits', () async {
     await service.resumeAfterUnlock(
       memberId: '44444444-4444-4444-8444-444444444444',
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     verify(() => remote.claim(rotation.vaultId, rotation.id, any())).called(1);
@@ -214,7 +216,7 @@ void main() {
 
       await service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
 
       verify(
@@ -254,7 +256,7 @@ void main() {
       await expectLater(
         service.resumeAfterUnlock(
           memberId: '44444444-4444-4444-8444-444444444444',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsFormatException,
       );
@@ -273,7 +275,7 @@ void main() {
     await expectLater(
       service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
       throwsA(
         isA<VaultRotationException>().having(
@@ -290,7 +292,7 @@ void main() {
   test('a rotation without Manifest signing keeps the current key', () async {
     await service.resumeAfterUnlock(
       memberId: '44444444-4444-4444-8444-444444444444',
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     verifyNever(
@@ -369,7 +371,7 @@ void main() {
 
         await service.resumeAfterUnlock(
           memberId: '44444444-4444-4444-8444-444444444444',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         );
 
         final signer =
@@ -413,7 +415,7 @@ void main() {
       await expectLater(
         service.resumeAfterUnlock(
           memberId: '44444444-4444-4444-8444-444444444444',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsA(
           isA<VaultRotationException>().having(
@@ -445,7 +447,7 @@ void main() {
     await expectLater(
       service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
       throwsA(isA<ClientSigningKeyException>()),
     );
@@ -499,7 +501,7 @@ void main() {
 
     await service.resumeAfterUnlock(
       memberId: '44444444-4444-4444-8444-444444444444',
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     final signer =
@@ -587,7 +589,7 @@ void main() {
 
       final run = service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       await Future<void>.delayed(Duration.zero);
       service.pause();

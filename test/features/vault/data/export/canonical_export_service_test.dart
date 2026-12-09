@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/export/canonical_export_service.dart';
@@ -98,7 +99,7 @@ void main() {
       vaultId: 'v',
       vaultName: 'Vault',
       options: const ExportOptions(format: ExportFormat.json),
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     expect(result.entryCount, 2);
@@ -159,7 +160,7 @@ void main() {
           format: ExportFormat.csv,
           includeHistory: true,
         ),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
 
       expect(result.entryCount, 2); // current revision 1 is de-duplicated
@@ -189,7 +190,7 @@ void main() {
         vaultId: 'v',
         vaultName: 'Vault',
         options: const ExportOptions(format: ExportFormat.json),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       service.cancel();
       gate.complete([_entry('a', MemberEntryState.active)]);
@@ -233,7 +234,7 @@ void main() {
       vaultId: 'v',
       vaultName: 'Vault',
       options: const ExportOptions(format: ExportFormat.json),
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     await appendStarted.future;
     service.cancel();
@@ -262,7 +263,7 @@ void main() {
         vaultId: 'v',
         vaultName: 'Vault',
         options: const ExportOptions(format: ExportFormat.json),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
       throwsA(
         isA<ExportException>().having(

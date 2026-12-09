@@ -39,7 +39,7 @@ void main() {
   late _MockDefaultVaultProvisioner defaultVaultProvisioner;
 
   late core.SecretKeyHandle masterKey;
-  final privateKey = Uint8List.fromList(List.filled(32, 0xBB));
+  late core.SecretKeyHandle privateKey;
   final accountResponse = const AccountResponse(
     userId: '00112233-4455-6677-8899-aabbccddeeff',
     salt: 'c2FsdC1pcy1zaXh0ZWVuISE=', // 16 bytes of arbitrary base64
@@ -68,6 +68,7 @@ void main() {
   });
 
   setUp(() {
+    privateKey = testMemberPrivateKey(0xBB);
     masterKey = testMasterKey(0xAA);
     datasource = _MockAccountDatasource();
     when(
@@ -141,7 +142,7 @@ void main() {
           ),
         ).thenAnswer((call) async {
           events.add('decrypt');
-          return _sameMasterKey(call, Uint8List(32));
+          return _sameMasterKey(call, testMemberPrivateKey());
         });
         final cubit = buildCubit();
         unawaited(cubit.unlockWithBiometrics(copy: copy));
@@ -293,7 +294,7 @@ void main() {
         final entered = Completer<void>();
         final release = Completer<void>();
         final mk = testMasterKey(42);
-        final pk = Uint8List.fromList(List.filled(32, 43));
+        final pk = testMemberPrivateKey(43);
         when(
           () => crypto.deriveAndDecrypt(
             masterPassword: any(named: 'masterPassword'),
@@ -325,7 +326,7 @@ void main() {
           ),
         );
         expect(mk.isDisposed, isTrue);
-        expect(pk, everyElement(0));
+        expect(pk.isDisposed, isTrue);
         if (!closeCubit) await cubit.close();
       },
     );
@@ -338,7 +339,7 @@ void main() {
         final release = Completer<void>();
         final recovered = Uint8List.fromList(List.filled(32, 41));
         core.SecretKeyHandle? resultMK;
-        final resultPK = Uint8List.fromList(List.filled(32, 43));
+        final resultPK = testMemberPrivateKey(43);
         Future<void> pause(String stage) async {
           if (stage == phase) {
             entered.complete();
@@ -375,7 +376,7 @@ void main() {
         expect(recovered, everyElement(0));
         if (phase == 'decrypt') {
           expect(resultMK?.isDisposed, isTrue);
-          expect(resultPK, everyElement(0));
+          expect(resultPK.isDisposed, isTrue);
         }
         await cubit.close();
       },
@@ -390,7 +391,7 @@ void main() {
         final events = <String>[];
         final recovered = Uint8List.fromList(List.filled(32, 21));
         core.SecretKeyHandle? resultMK;
-        final resultPK = Uint8List.fromList(List.filled(32, 23));
+        final resultPK = testMemberPrivateKey(23);
         when(() => migrating.generation).thenReturn(0);
         when(
           () => migrating.unlockKey(any()),
@@ -439,7 +440,7 @@ void main() {
         expect(recovered, everyElement(0));
         if (failure == 'migration') {
           expect(resultMK?.isDisposed, isTrue);
-          expect(resultPK, everyElement(0));
+          expect(resultPK.isDisposed, isTrue);
         }
         await cubit.close();
       },
@@ -456,7 +457,7 @@ void main() {
       () async {
         final events = <String>[];
         final mk = testMasterKey(31);
-        final pk = Uint8List.fromList(List.filled(32, 32));
+        final pk = testMemberPrivateKey(32);
         when(() => datasource.getUnlockAccount()).thenAnswer((_) async {
           events.add('account');
           return accountResponse;
@@ -506,7 +507,7 @@ void main() {
         );
         if (outcome == 'stale-request') {
           expect(mk.isDisposed, isTrue);
-          expect(pk, everyElement(0));
+          expect(pk.isDisposed, isTrue);
         }
         await cubit.close();
       },
@@ -610,7 +611,7 @@ void main() {
       'unlock keeps a known pending vault retry and zeroes dropped keys',
       () async {
         final droppedMasterKey = testMasterKey(0xCC);
-        final droppedPrivateKey = Uint8List.fromList(List.filled(32, 0xDD));
+        final droppedPrivateKey = testMemberPrivateKey(0xDD);
         when(
           () => datasource.getUnlockAccount(),
         ).thenAnswer((_) async => accountResponse);
@@ -643,7 +644,7 @@ void main() {
 
         expect(cubit.state, isA<UnlockFailed>());
         expect(droppedMasterKey.isDisposed, isTrue);
-        expect(droppedPrivateKey, everyElement(0));
+        expect(droppedPrivateKey.isDisposed, isTrue);
         await cubit.close();
       },
     );
@@ -856,7 +857,7 @@ void main() {
         events.add('crypto');
         return UnlockResult(
           masterKey: testMasterKey(),
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         );
       });
       final cubit = UnlockCubit(
@@ -890,7 +891,7 @@ void main() {
 
 /// Mirrors `decryptWithMasterKey`, which moves the caller's handle into the
 /// result instead of copying it.
-UnlockResult _sameMasterKey(Invocation call, Uint8List privateKey) =>
+UnlockResult _sameMasterKey(Invocation call, core.SecretKeyHandle privateKey) =>
     UnlockResult(
       masterKey: call.namedArguments[#masterKey] as core.SecretKeyHandle,
       privateKey: privateKey,

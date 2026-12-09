@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// Step of the registration wizard.
@@ -31,7 +30,7 @@ class RegisterUnlockKeys {
   const RegisterUnlockKeys({required this.masterKey, required this.privateKey});
 
   final core.SecretKeyHandle masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 /// Account identity shown in the Emergency Kit; the Secret Key stays in the

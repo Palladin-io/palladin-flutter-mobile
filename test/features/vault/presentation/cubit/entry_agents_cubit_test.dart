@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -62,8 +63,8 @@ void main() {
 
   tearDown(() => cubit.close());
 
-  test('load wipes caller key copy', () async {
-    final key = Uint8List.fromList(List<int>.filled(32, 7));
+  test('load borrows the caller key', () async {
+    final key = testMemberPrivateKey(7);
     when(
       () => service.reveal(
         expected: entry,
@@ -74,7 +75,7 @@ void main() {
     await cubit.load(entry: entry, memberPrivateKey: key);
 
     expect(cubit.state, isA<EntryAgentsLoaded>());
-    expect(key, everyElement(0));
+    expect(key.isDisposed, isFalse);
   });
 
   test(
@@ -102,14 +103,16 @@ void main() {
       ).thenAnswer((_) async => entry);
       await cubit.load(
         entry: entry,
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 1)),
+        memberPrivateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 1)),
+        ),
       );
-      final key = Uint8List.fromList(List<int>.filled(32, 2));
+      final key = testMemberPrivateKey(2);
 
       await cubit.save(key);
 
       expect(cubit.state, isA<EntryAgentsSaved>());
-      expect(key, everyElement(0));
+      expect(key.isDisposed, isFalse);
       verify(
         () => service.update(
           snapshot: any(named: 'snapshot'),
@@ -128,7 +131,7 @@ void main() {
   );
 
   test(
-    'stale revision is an explicit conflict and key copy is wiped',
+    'stale revision is an explicit conflict and the caller keeps its key',
     () async {
       when(
         () => service.reveal(
@@ -154,14 +157,16 @@ void main() {
       );
       await cubit.load(
         entry: entry,
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 1)),
+        memberPrivateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 1)),
+        ),
       );
-      final key = Uint8List.fromList(List<int>.filled(32, 2));
+      final key = testMemberPrivateKey(2);
 
       await cubit.save(key);
 
       expect(cubit.state, isA<EntryAgentsConflict>());
-      expect(key, everyElement(0));
+      expect(key.isDisposed, isFalse);
     },
   );
 }

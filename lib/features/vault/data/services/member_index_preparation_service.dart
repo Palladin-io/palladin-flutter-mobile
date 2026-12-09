@@ -1,12 +1,12 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
-import 'dart:typed_data';
 
 import '../../domain/entities/vault_entity.dart';
 import 'member_entry_list_service.dart';
 
 abstract interface class MemberVaultListLoader {
   Future<List<VaultEntity>> loadForMemberIndex(
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     bool ensureFresh = false,
   });
 }
@@ -15,7 +15,7 @@ abstract interface class MemberVaultListLoader {
 /// as Dashboard search and AutoFill without retaining the Member private key.
 abstract interface class MemberIndexPreparer {
   Future<List<VaultEntity>> prepare(
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     bool ensureFresh = false,
   });
 
@@ -32,15 +32,15 @@ final class MemberIndexPreparationService implements MemberIndexPreparer {
   final MemberEntryListLoader _entries;
   Future<List<VaultEntity>>? _running;
   Completer<List<VaultEntity>>? _freshnessCompleter;
-  Uint8List? _queuedPrivateKey;
+  core.SecretKeyHandle? _queuedPrivateKey;
   int _generation = 0;
 
   @override
   Future<List<VaultEntity>> prepare(
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     bool ensureFresh = false,
   }) {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       return Future.error(
         const FormatException('Member private key must be 32 bytes'),
       );
@@ -48,47 +48,42 @@ final class MemberIndexPreparationService implements MemberIndexPreparer {
     final active = _running;
     if (active != null) {
       if (!ensureFresh) return active;
-      final previousKey = _queuedPrivateKey;
-      if (previousKey != null) {
-        previousKey.fillRange(0, previousKey.length, 0);
-      }
-      _queuedPrivateKey = Uint8List.fromList(memberPrivateKey);
+      _queuedPrivateKey = memberPrivateKey;
       return (_freshnessCompleter ??= Completer<List<VaultEntity>>()).future;
     }
 
-    return _start(
-      Uint8List.fromList(memberPrivateKey),
-      ensureFresh: ensureFresh,
-    );
+    return _start(memberPrivateKey, ensureFresh: ensureFresh);
   }
 
   Future<List<VaultEntity>> _start(
-    Uint8List keyCopy, {
+    core.SecretKeyHandle memberPrivateKey, {
     required bool ensureFresh,
   }) {
     final generation = _generation;
-    final core = (() async {
+    final preparation = (() async {
       final vaults = await _vaults.loadForMemberIndex(
-        keyCopy,
+        memberPrivateKey,
         ensureFresh: ensureFresh,
       );
       _requireCurrent(generation);
       // Independent Vault requests may overlap, but bound open keys and
-      // decrypt work. Drain each batch even on failure before wiping keyCopy.
+      // decrypt work.
       const batchSize = 4;
       for (var offset = 0; offset < vaults.length; offset += batchSize) {
         _requireCurrent(generation);
         await Future.wait([
           for (final vault in vaults.skip(offset).take(batchSize))
-            _entries.load(vaultId: vault.id, memberPrivateKey: keyCopy),
+            _entries.load(
+              vaultId: vault.id,
+              memberPrivateKey: memberPrivateKey,
+            ),
         ]);
         _requireCurrent(generation);
       }
       return List<VaultEntity>.unmodifiable(vaults);
     })();
     late final Future<List<VaultEntity>> operation;
-    operation = core.whenComplete(() {
-      keyCopy.fillRange(0, keyCopy.length, 0);
+    operation = preparation.whenComplete(() {
       if (!identical(_running, operation)) return;
       _running = null;
       final queuedKey = _queuedPrivateKey;
@@ -104,11 +99,11 @@ final class MemberIndexPreparationService implements MemberIndexPreparer {
   }
 
   Future<void> _completeFreshPreparation(
-    Uint8List keyCopy,
+    core.SecretKeyHandle memberPrivateKey,
     Completer<List<VaultEntity>> completer,
   ) async {
     try {
-      completer.complete(await _start(keyCopy, ensureFresh: true));
+      completer.complete(await _start(memberPrivateKey, ensureFresh: true));
     } catch (error, stackTrace) {
       completer.completeError(error, stackTrace);
     }
@@ -118,9 +113,7 @@ final class MemberIndexPreparationService implements MemberIndexPreparer {
   void lock() {
     _generation++;
     _running = null;
-    final queuedKey = _queuedPrivateKey;
     _queuedPrivateKey = null;
-    if (queuedKey != null) queuedKey.fillRange(0, queuedKey.length, 0);
     final freshness = _freshnessCompleter;
     _freshnessCompleter = null;
     if (freshness != null && !freshness.isCompleted) {

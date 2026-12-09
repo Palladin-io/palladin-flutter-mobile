@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dio/dio.dart';
 
@@ -49,7 +49,10 @@ class SearchCubit extends Cubit<SearchState> {
 
   /// Starts rebuilding the runtime-only local index for Home search.
   /// No key reference is retained after the returned operation completes.
-  void prepare(Uint8List memberPrivateKey, {required String principalId}) {
+  void prepare(
+    core.SecretKeyHandle memberPrivateKey, {
+    required String principalId,
+  }) {
     _localPreparation = _sessionController
         .prepare(principalId, () => _localRepository.prepare(memberPrivateKey))
         .then(
@@ -192,7 +195,7 @@ final class _EmptyLocalSearchRepository implements LocalSearchRepository {
   const _EmptyLocalSearchRepository();
 
   @override
-  Future<void> prepare(Uint8List memberPrivateKey) async {}
+  Future<void> prepare(core.SecretKeyHandle memberPrivateKey) async {}
 
   @override
   List<SearchResultEntity> search(String query, {int limit = 10}) => const [];

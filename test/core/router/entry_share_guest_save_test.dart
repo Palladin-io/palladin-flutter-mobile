@@ -416,7 +416,8 @@ void main() {
       principal = material!.accountId;
       token = sessionToken();
       privateKey.fillRange(0, privateKey.length, 0);
-      privateKey = material.privateKey;
+      privateKey = material.privateKey.exportBytes();
+      material.privateKey.dispose();
       material.masterKey.dispose();
       final accountSecret = material.accountSecret;
       when(
@@ -535,7 +536,7 @@ void main() {
         events.add(
           LoginSuccess(
             masterKey: testMasterKey(),
-            privateKey: Uint8List.fromList(privateKey),
+            privateKey: testMemberPrivateKeyFrom(privateKey),
           ),
         );
       });
@@ -809,7 +810,7 @@ void main() {
           await tap(tester, 'Unlock to save');
           expect(find.byType(UnlockPage), findsOneWidget);
           expect((auth.state as AuthAuthenticated).isVaultLocked, true);
-          expect(keys.copyMemberPrivateKey, throwsStateError);
+          expect(keys.memberPrivateKey, throwsStateError);
           await enterField(
             tester,
             'Master Password',
@@ -823,7 +824,7 @@ void main() {
             expect(unlock.state, isA<UnlockFailed>());
             expect(continuation.active, true);
             expect((auth.state as AuthAuthenticated).isVaultLocked, true);
-            expect(keys.copyMemberPrivateKey, throwsStateError);
+            expect(keys.memberPrivateKey, throwsStateError);
             expect(defaultProvisioned, false);
             expect(vaultJson, isNull);
             expect(entryPosts, isEmpty);
@@ -899,9 +900,8 @@ void main() {
             isNot(contains(recoveryWords.join(' '))),
           );
           privateKey.fillRange(0, privateKey.length, 0);
-          privateKey = Uint8List.fromList(
-            (auth.state as AuthAuthenticated).privateKey!,
-          );
+          privateKey = (auth.state as AuthAuthenticated).privateKey!
+              .exportBytes();
           tester.binding.handleAppLifecycleStateChanged(
             AppLifecycleState.inactive,
           );
@@ -1092,7 +1092,7 @@ void main() {
         await tester.runAsync(() async {
           final opened = await VaultCryptoService().openVaultProjection(
             json: vaultJson!,
-            memberPrivateKey: privateKey,
+            memberPrivateKey: testMemberPrivateKeyFrom(privateKey),
           );
           try {
             final entry = jsonDecode(entryPosts.first) as Map<String, dynamic>;

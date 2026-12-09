@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -38,7 +39,9 @@ void main() {
     'type': 'KEY',
     'value': 'sk_live_xxx',
   };
-  final privateKey = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+  final privateKey = testMemberPrivateKeyFrom(
+    Uint8List.fromList(List<int>.generate(32, (i) => i + 1)),
+  );
 
   CanonicalEntrySnapshot snapshot() => CanonicalEntrySnapshot(
     entry: <String, dynamic>{'currentRevision': '7'},

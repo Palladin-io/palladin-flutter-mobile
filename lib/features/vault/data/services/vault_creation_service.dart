@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
@@ -41,7 +42,7 @@ abstract interface class VaultCreator {
     String? description,
     String? icon,
     String? color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 }
 
@@ -66,7 +67,7 @@ class VaultCreationService implements VaultCreator {
     String? description,
     String? icon,
     String? color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final existing = _pending;
     if (existing != null &&
@@ -119,9 +120,9 @@ class VaultCreationService implements VaultCreator {
     String? description,
     String? icon,
     String? color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    if (memberPrivateKey.length != 32 || name.isEmpty) {
+    if (memberPrivateKey.isDisposed || name.isEmpty) {
       throw const FormatException('Invalid Vault creation input');
     }
     final token = await _tokenStorage.accessToken;
@@ -180,9 +181,9 @@ class VaultCreationService implements VaultCreator {
 
   Future<bool> _matchesMemberKey(
     _PendingVaultCreation pending,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
-    if (memberPrivateKey.length != 32) return false;
+    if (memberPrivateKey.isDisposed) return false;
     Uint8List? publicKey;
     try {
       publicKey = memberPublicKeyFromPrivate(memberPrivateKey);

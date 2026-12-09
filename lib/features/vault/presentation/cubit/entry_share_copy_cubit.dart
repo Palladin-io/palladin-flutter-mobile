@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -42,7 +42,7 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
     required EntryShareSnapshot this._snapshot,
     required this._owner,
     required this._ownerReader,
-    required this._copyMemberPrivateKey,
+    required this._memberPrivateKey,
     required EntryShareLifetime lifetime,
     this._canCreateDefaultVault = false,
   }) : _lifetime = lifetime,
@@ -58,7 +58,7 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
   EntryShareSnapshot? _snapshot;
   final EntrySharingSession _owner;
   final Future<EntrySharingSession?> Function() _ownerReader;
-  final Uint8List Function() _copyMemberPrivateKey;
+  final core.SecretKeyHandle Function() _memberPrivateKey;
   final EntryShareLifetime _lifetime;
   PreparedEntryShareCopy? _prepared;
   PreparedEntryShareDefaultVault? _preparedVault;
@@ -70,7 +70,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
       state.phase == EntryShareCopyPhase.editing &&
       !_loadingDestinations;
   CancelToken? _request;
-  Uint8List? _privateKey;
   Timer? _expiry;
   int _epoch = 0;
   bool _loadingDestinations = false;
@@ -89,7 +88,7 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
       if (!await _valid(epoch)) {
         throw const EntryShareCopyException(EntryShareCopyError.cancelled);
       }
-      final key = _privateKey = _copyMemberPrivateKey();
+      final key = _memberPrivateKey();
       final destinations = await _service.destinations(
         owner: _owner,
         memberPrivateKey: key,
@@ -103,7 +102,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
           destinations.items.isEmpty && destinations.unavailable == 0;
       return destinations;
     } finally {
-      _wipeKey();
       _loadingDestinations = false;
     }
   }
@@ -118,7 +116,7 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
       if (!await _valid(epoch)) return false;
       if (!_defaultVaultCreated) {
         if (_preparedVault == null) {
-          final key = _privateKey = _copyMemberPrivateKey();
+          final key = _memberPrivateKey();
           prepared = await _service.prepareDefaultVault(
             owner: _owner,
             memberPrivateKey: key,
@@ -129,7 +127,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
           if (!await _valid(epoch)) return false;
           _preparedVault = prepared;
           prepared = null;
-          _wipeKey();
         }
         _defaultVaultCreated = await _service.commitDefaultVault(
           _preparedVault!,
@@ -157,7 +154,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
       return false;
     } finally {
       prepared?.dispose();
-      _wipeKey();
     }
   }
 
@@ -207,7 +203,7 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
     PreparedEntryShareCopy? prepared;
     try {
       if (!await _valid(epoch)) return;
-      final key = _privateKey = _copyMemberPrivateKey();
+      final key = _memberPrivateKey();
       prepared = await _service.prepare(
         snapshot: _snapshot!,
         vaultId: vaultId,
@@ -222,7 +218,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
       _prepared = prepared;
       prepared = null;
       _snapshot = null;
-      _wipeKey();
       await _commit(epoch, request);
     } on EntryShareCopyInputException catch (error) {
       if (await _valid(epoch)) {
@@ -238,7 +233,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
       if (await _valid(epoch)) emit(const EntryShareCopyState(failed: true));
     } finally {
       prepared?.dispose();
-      _wipeKey();
     }
   }
 
@@ -290,12 +284,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
     }
   }
 
-  void _wipeKey() {
-    final key = _privateKey;
-    _privateKey = null;
-    key?.fillRange(0, key.length, 0);
-  }
-
   void clear() {
     _epoch++;
     _request?.cancel();
@@ -308,7 +296,6 @@ class EntryShareCopyCubit extends Cubit<EntryShareCopyState> {
     _preparedVault?.dispose();
     _preparedVault = null;
     _emptyDestinations = false;
-    _wipeKey();
     _service.close();
     if (!isClosed) {
       emit(const EntryShareCopyState(phase: EntryShareCopyPhase.unavailable));

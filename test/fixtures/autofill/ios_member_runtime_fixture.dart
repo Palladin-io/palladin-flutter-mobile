@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
@@ -64,6 +65,7 @@ Future<Uint8List> _openLegacyFixtureVaultKey(
   final descriptor = wrapped['descriptor'] as Map<String, dynamic>;
   final scope = descriptor['scope'] as Map<String, dynamic>;
   return RecipientKeyWrapper().open(
+    kind: 'vault-key',
     wrapped: VaultProtocolBytes.base64UrlDecode(
       wrapped['encodedSealedKeyPackage'] as String,
     ),
@@ -85,6 +87,6 @@ Future<Uint8List> _openLegacyFixtureVaultKey(
         descriptor['recipientFingerprint'] as String,
       ),
     ),
-    recipientSecretKey: privateKey,
+    recipientSecretKey: testMemberPrivateKeyFrom(privateKey),
   );
 }

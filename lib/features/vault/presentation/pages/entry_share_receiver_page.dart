@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -247,12 +247,12 @@ class _EntryShareReceiverPageState extends State<EntryShareReceiverPage>
     );
   }
 
-  Uint8List _copyPrivateKey() {
+  core.SecretKeyHandle _memberPrivateKey() {
     final auth = _auth.state;
     if (!_active || !_canSaveCopy || auth is! AuthAuthenticated) {
       throw StateError('Sharing session unavailable');
     }
-    return Uint8List.fromList(auth.privateKey!);
+    return auth.privateKey!;
   }
 
   Future<void> _startSave() async {
@@ -275,7 +275,7 @@ class _EntryShareReceiverPageState extends State<EntryShareReceiverPage>
         snapshot: snapshot,
         owner: owner,
         ownerReader: _copyOwner,
-        copyMemberPrivateKey: _copyPrivateKey,
+        memberPrivateKey: _memberPrivateKey,
         lifetime: _cubit.lifetime,
         canCreateDefaultVault:
             (_auth.state as AuthAuthenticated).permissions &

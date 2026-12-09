@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/recipient_key_wrapper.dart'
@@ -97,7 +98,7 @@ final class VaultRotationService {
   /// Starts one process-local worker. Repeated unlock notifications share it.
   Future<void> resumeAfterUnlock({
     required String memberId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final current = _activeRun;
     if (current != null) {
@@ -117,7 +118,10 @@ final class VaultRotationService {
   /// Cancels in-flight HTTP work. Service-owned secrets are wiped by finally.
   void pause() => _activeToken?.cancel('Vault rotation paused');
 
-  Future<void> _run(String memberId, Uint8List memberPrivateKey) async {
+  Future<void> _run(
+    String memberId,
+    core.SecretKeyHandle memberPrivateKey,
+  ) async {
     final token = CancelToken();
     _activeToken = token;
     final rotations = await _remote.listPending(token);
@@ -130,7 +134,7 @@ final class VaultRotationService {
   Future<void> _runRotation(
     VaultRotationModel listed,
     String memberId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     CancelToken token,
   ) async {
     final lease = _RotationLease(
@@ -235,7 +239,7 @@ final class VaultRotationService {
 
   Future<_RotationSecrets> _loadSecrets(
     VaultRotationClaimModel claim,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     Map<String, dynamic> currentSigningAnchor,
   ) async {
     final rotation = claim.rotation;
@@ -442,7 +446,7 @@ final class VaultRotationService {
   Future<void> _prepareAll(
     VaultRotationModel rotation,
     _RotationLease lease,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     _RotationSecrets secrets,
     bool seedEstablished,
     CancelToken token,
@@ -647,7 +651,7 @@ final class VaultRotationService {
     VaultRotationModel rotation,
     _RotationLease lease,
     String memberId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     _RotationSecrets secrets,
     bool seedEstablished,
     CancelToken token,
@@ -672,7 +676,7 @@ final class VaultRotationService {
 
   Future<void> _renew(
     _RotationLease lease,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     _RotationSecrets secrets,
     bool seedEstablished,
     CancelToken token,
@@ -702,7 +706,7 @@ final class VaultRotationService {
 
   Future<void> _verifySeeds(
     VaultRotationClaimModel claim,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     _RotationSecrets secrets,
   ) async {
     final opened = <Uint8List>[];

@@ -160,7 +160,7 @@ class RegisterCubit extends Cubit<RegisterState> {
       // On any failure the caller never receives the keys — zero the
       // retained copies before they are dropped.
       material.masterKey.dispose();
-      material.privateKey.fillRange(0, material.privateKey.length, 0);
+      material.privateKey.dispose();
       material.accountSecret.fillRange(0, material.accountSecret.length, 0);
       if (state.step != RegisterStep.submitting) return;
       AppLogger.e('Register', 'Registration failed', error: e, stackTrace: s);
@@ -190,7 +190,7 @@ class RegisterCubit extends Cubit<RegisterState> {
     _wipeSecret();
     final keys = _pendingKeys;
     keys?.masterKey.dispose();
-    keys?.privateKey.fillRange(0, keys.privateKey.length, 0);
+    keys?.privateKey.dispose();
     _pendingKeys = null;
     return super.close();
   }

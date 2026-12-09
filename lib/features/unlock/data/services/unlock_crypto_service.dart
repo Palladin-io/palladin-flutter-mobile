@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../domain/unlock_exceptions.dart';
@@ -17,8 +16,8 @@ class UnlockResult {
   /// The Argon2id-derived Master Key, held in Rust.
   final core.SecretKeyHandle masterKey;
 
-  /// 32-byte member private key decrypted with [masterKey].
-  final Uint8List privateKey;
+  /// Member private key decrypted with [masterKey], held in Rust.
+  final core.SecretKeyHandle privateKey;
 }
 
 /// Zero-knowledge crypto pipeline for the unlock flow.
@@ -105,7 +104,7 @@ class UnlockCryptoService {
 
   /// Splits the base64-decoded blob into `nonce || ciphertext` and
   /// runs `crypto_secretbox_open_easy` against [key].
-  Uint8List _openPrivateKey(
+  core.SecretKeyHandle _openPrivateKey(
     core.SecretKeyHandle key,
     String encryptedPrivateKeyBase64,
   ) =>

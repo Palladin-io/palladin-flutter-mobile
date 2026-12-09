@@ -43,6 +43,8 @@ final class IosMemberSourceRuntime {
   final MemberSyncService _memberSync;
   final Dio _offlineDio;
   late final AutoFillExtensionSession session;
+  // Owned here; the session and the Member index only borrow it.
+  core.SecretKeyHandle? _memberPrivateKey;
   bool _closed = false;
   int _revision = 0;
 
@@ -121,8 +123,7 @@ final class IosMemberSourceRuntime {
         try {
           unlocked = await unlock.decryptWithMasterKey(
             masterKey: masterKey,
-            encryptedPrivateKeyBase64:
-                account['encryptedPrivateKey'] as String,
+            encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
           );
         } catch (_) {
           masterKey.dispose();
@@ -160,7 +161,8 @@ final class IosMemberSourceRuntime {
         vaultKeys: vaultKeys,
       );
       offlineDio = Dio()..httpClientAdapter = _OfflineHttpAdapter();
-      runtime = IosMemberSourceRuntime._(database, sync, offlineDio);
+      runtime = IosMemberSourceRuntime._(database, sync, offlineDio)
+        .._memberPrivateKey = unlocked.privateKey;
       final owner = runtime;
       Future<bool> validate() async {
         if (owner._closed || !await validateNative() || owner._closed) {
@@ -229,7 +231,9 @@ final class IosMemberSourceRuntime {
       }
       accountSecret?.fillRange(0, accountSecret.length, 0);
       unlocked?.masterKey.dispose();
-      unlocked?.privateKey.fillRange(0, unlocked.privateKey.length, 0);
+      if (!identical(runtime?._memberPrivateKey, unlocked?.privateKey)) {
+        unlocked?.privateKey.dispose();
+      }
     }
   }
 
@@ -238,6 +242,7 @@ final class IosMemberSourceRuntime {
     _closed = true;
     _revision++;
     _memberSync.lock();
+    _memberPrivateKey?.dispose();
   }
 
   Future<void> close() async {

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/datasources/entry_remote_datasource.dart';
@@ -140,8 +139,9 @@ class RecentlyDeletedCubit extends Cubit<RecentlyDeletedState> {
             throw const FormatException('Malformed Deleted item');
           }
           final deletedAt = DateTime.parse(raw['deletedAt'] as String).toUtc();
-          final purgeAt = DateTime.parse(raw['retentionExpiresAt'] as String)
-              .toUtc();
+          final purgeAt = DateTime.parse(
+            raw['retentionExpiresAt'] as String,
+          ).toUtc();
           if (purgeAt.isBefore(deletedAt)) {
             throw const FormatException('Invalid retention deadline');
           }
@@ -181,7 +181,7 @@ class RecentlyDeletedCubit extends Cubit<RecentlyDeletedState> {
     }
   }
 
-  Future<void> restore(String entryId, Uint8List privateKey) async {
+  Future<void> restore(String entryId, core.SecretKeyHandle privateKey) async {
     final current = state;
     if (current is! RecentlyDeletedLoaded ||
         current.pendingIds.contains(entryId)) {

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -96,7 +97,7 @@ void main() {
           payload: {'username': 'alice', 'password': decomposedPassword},
         ),
       ],
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     final content = capturedSecret.content as CredentialSecretContent;
@@ -149,7 +150,7 @@ void main() {
                 urlDomain: 'example.invalid',
               ),
             ],
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           );
 
       final wire = result.single.toString();
@@ -228,7 +229,7 @@ void main() {
             payload: {'username': 'user', 'password': 'password'},
           ),
         ],
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
       throwsA(
         isA<CanonicalImportPreparationException>().having(

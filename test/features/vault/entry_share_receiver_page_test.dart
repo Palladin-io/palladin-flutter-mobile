@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import '../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -343,7 +344,7 @@ void main() {
       isVaultLocked: locked,
       emailVerified: verified,
       permissions: permissions,
-      privateKey: locked ? null : accountKey,
+      privateKey: locked ? null : testMemberPrivateKeyFrom(accountKey),
     );
     when(() => auth.state).thenReturn(authState);
     secrets = EntryShareSecrets(
@@ -365,7 +366,7 @@ void main() {
         memberId: _member.principalId,
         memberKeyVersion: 1,
         vaultId: _destination,
-        memberPrivateKey: accountKey,
+        memberPrivateKey: testMemberPrivateKeyFrom(accountKey),
         name: 'Personal vault',
         grantMode: GrantMode.granular,
       );
@@ -905,7 +906,7 @@ void main() {
       await tester.runAsync(() async {
         final opened = await VaultCryptoService().openVaultProjection(
           json: copyVaultJson,
-          memberPrivateKey: accountKey,
+          memberPrivateKey: testMemberPrivateKeyFrom(accountKey),
         );
         try {
           final entry =

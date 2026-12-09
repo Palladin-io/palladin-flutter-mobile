@@ -26,6 +26,8 @@ import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 
+import '../../support/vector_helpers.dart';
+
 class _Remote extends Mock implements GrantsRemoteDatasource {}
 
 class _Index extends Mock implements MemberIndexReader {}
@@ -134,7 +136,8 @@ void main() {
         final reasonCrypto = _ReasonCrypto();
         final remote = _Remote();
         final index = _Index();
-        final session = VaultSessionStore()..setMemberPrivateKey(Uint8List(32));
+        final session = VaultSessionStore()
+          ..setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)));
         addTearDown(session.clear);
         final temporaryBuffers = <Uint8List>[];
         final decryptGate = Completer<void>();

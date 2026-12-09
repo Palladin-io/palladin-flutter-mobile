@@ -256,11 +256,14 @@ class KeyWrapper {
 
   /// Opens a package; [descriptor] and [recipient] must come from
   /// authenticated state, never from the package being opened.
-  Future<Uint8List> open({
+  /// [kind] names the opened key: `vault-key`, `vault-discovery-key` or
+  /// `entry-key`. The caller owns the returned handle.
+  Future<core.SecretKeyHandle> open({
     required KeyWrapperDescriptor descriptor,
     required String encodedPackage,
     required RecipientPublicKey recipient,
-    required Uint8List recipientPrivateKey,
+    required core.SecretKeyHandle recipientPrivateKey,
+    required String kind,
   }) async => _guard(
     () => core.keyWrapperOpen(
       descriptorJson: jsonEncode(descriptor.toJson()),
@@ -268,6 +271,7 @@ class KeyWrapper {
       recipientJson: recipient._publicationJson,
       publicKey: recipient._publicKey,
       privateKey: recipientPrivateKey,
+      kind: kind,
     ),
   );
 
@@ -327,8 +331,20 @@ Uint8List hkdfSha256({
 /// Public key of the member's own key pair under [suite], derived locally so
 /// no envelope or response can choose it.
 Uint8List memberPublicKeyFromPrivate(
-  Uint8List privateKey, {
+  core.SecretKeyHandle privateKey, {
   WrapperSuite suite = WrapperSuite.memberKeySuite,
+}) => _guard(
+  () => core.keyWrapperPublicKey(
+    suiteId: suite.wireValue,
+    privateKey: privateKey,
+  ),
+);
+
+/// Public key of a non-Member recipient key held as bytes, such as a Vault
+/// Agent message key.
+Uint8List publicKeyFromSeedBytes(
+  Uint8List privateKey, {
+  WrapperSuite suite = WrapperSuite.active,
 }) {
   switch (suite) {
     case WrapperSuite.xwingV1:

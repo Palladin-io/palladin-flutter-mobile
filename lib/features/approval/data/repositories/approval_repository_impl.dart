@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
@@ -93,7 +94,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
   @override
   Future<void> approveGrant({
     required PendingGrant grant,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
     required List<String> fieldIds,
@@ -259,7 +260,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) async {
@@ -352,7 +353,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) async {
@@ -467,7 +468,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
   }) async {
     if (recipientKeyVersion <= 0 || agentAccessEpoch <= 0) {
@@ -609,7 +610,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
   /// key to the hybrid suite first when it is still Ed25519.
   Future<Map<String, dynamic>> _requireHybridSigningKey(
     String vaultId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
     final vault = await _vaults.getEncryptedVault(vaultId);
     final organizationId = vault['organizationId'];

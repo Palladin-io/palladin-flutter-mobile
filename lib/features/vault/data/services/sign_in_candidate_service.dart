@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../../domain/entities/sign_in_method.dart';
@@ -42,7 +41,7 @@ class SignInCandidateService {
     required SignInProvider provider,
     required List<String> vaultIds,
     SignInEntryReference? exclude,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final matches = <(String, MemberIndexEntry)>[];
     for (final vaultId in vaultIds) {
@@ -60,12 +59,11 @@ class SignInCandidateService {
     }
     final result = <SignInProviderCandidate>[];
     for (final (vaultId, entry) in matches.take(maximumOpened)) {
-      final key = Uint8List.fromList(memberPrivateKey);
       try {
         final snapshot = await _entries.revealCurrent(
           vaultId: vaultId,
           entryId: entry.entryId,
-          memberPrivateKey: key,
+          memberPrivateKey: memberPrivateKey,
         );
         try {
           // Member sync may have advanced this Entry since the index scan, so
@@ -102,8 +100,6 @@ class SignInCandidateService {
       } catch (_) {
         // An unreadable, stale or over-long candidate is simply not offered.
         continue;
-      } finally {
-        key.fillRange(0, key.length, 0);
       }
     }
     result.sort(

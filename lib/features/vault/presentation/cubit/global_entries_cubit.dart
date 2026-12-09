@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/services/member_entry_list_service.dart';
@@ -106,7 +106,7 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
   final LocalCurrentEntryService _localEntries;
   final _expanded = <(String, String)>{};
   final _revealed = <(String, String), CanonicalEntrySnapshot>{};
-  final _pendingKeys = <(String, String), Uint8List>{};
+  final _pendingKeys = <(String, String), core.SecretKeyHandle>{};
   final MemberEntryListLoader _loader;
   late final StreamSubscription<String> _updates;
   List<VaultEntity> _vaults = const [];
@@ -114,7 +114,7 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
   bool _loading = false;
   bool _locked = true;
   int _generation = 0;
-  Uint8List? _keyCopy;
+  core.SecretKeyHandle? _loadingKey;
 
   void replaceVaults(List<VaultEntity> vaults) {
     if (_locked || isClosed) return;
@@ -124,17 +124,19 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
     _publish();
   }
 
-  Future<void> load(List<VaultEntity> vaults, Uint8List privateKey) async {
+  Future<void> load(
+    List<VaultEntity> vaults,
+    core.SecretKeyHandle privateKey,
+  ) async {
     if (isClosed) return;
     final generation = ++_generation;
     _clearReveals();
-    _wipeKey();
+    _releaseKey();
     _locked = false;
     _vaults = List.unmodifiable(vaults);
     _failed = {};
     _loading = true;
-    final key = Uint8List.fromList(privateKey);
-    _keyCopy = key;
+    _loadingKey = privateKey;
     _publish();
     try {
       for (final vault in vaults) {
@@ -143,7 +145,7 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
         // again or reintroduced by this older traversal.
         if (!_vaults.any((current) => current.id == vault.id)) continue;
         try {
-          await _loader.load(vaultId: vault.id, memberPrivateKey: key);
+          await _loader.load(vaultId: vault.id, memberPrivateKey: privateKey);
         } catch (_) {
           if (!_current(generation)) return;
           _failed.add(vault.id);
@@ -152,8 +154,7 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
         _publish();
       }
     } finally {
-      key.fillRange(0, key.length, 0);
-      if (identical(_keyCopy, key)) _keyCopy = null;
+      if (identical(_loadingKey, privateKey)) _loadingKey = null;
       if (_current(generation)) {
         _loading = false;
         _publish();
@@ -193,11 +194,14 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
     _loading = false;
     _vaults = const [];
     _failed = {};
-    _wipeKey();
+    _releaseKey();
     if (!isClosed) emit(const GlobalEntriesState());
   }
 
-  Future<String?> readUsername(GlobalEntryRow row, Uint8List privateKey) async {
+  Future<String?> readUsername(
+    GlobalEntryRow row,
+    core.SecretKeyHandle privateKey,
+  ) async {
     final generation = _generation;
     bool current() =>
         _current(generation) &&
@@ -220,19 +224,22 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
     }
   }
 
-  Future<bool> toggleReveal(GlobalEntryRow row, Uint8List privateKey) async {
+  Future<bool> toggleReveal(
+    GlobalEntryRow row,
+    core.SecretKeyHandle privateKey,
+  ) async {
     if (_locked || isClosed) return true;
     if (EntryType.values.elementAtOrNull(row.entry.entryType) == null) {
       return false;
     }
     final id = row.identity;
     if (_expanded.remove(id)) {
-      _pendingKeys.remove(id)?.fillRange(0, 32, 0);
+      _pendingKeys.remove(id);
       _revealed.remove(id)?.clear();
       _publish();
       return true;
     }
-    if (privateKey.length != 32 ||
+    if (privateKey.isDisposed ||
         !state.rows.any(
           (current) =>
               current.identity == id &&
@@ -241,16 +248,16 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
       return false;
     }
     final generation = _generation;
-    final key = Uint8List.fromList(privateKey);
-    _pendingKeys[id] = key;
+    _pendingKeys[id] = privateKey;
     _expanded.add(id);
     _publish();
-    bool current() => _current(generation) && identical(_pendingKeys[id], key);
+    bool current() =>
+        _current(generation) && identical(_pendingKeys[id], privateKey);
     CanonicalEntrySnapshot? snapshot;
     try {
       snapshot = await _localEntries.reveal(
         expected: row.toEntryEntity(),
-        memberPrivateKey: key,
+        memberPrivateKey: privateKey,
       );
       if (!current()) return true;
       _revealed[id] = snapshot;
@@ -264,8 +271,7 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
       return false;
     } finally {
       snapshot?.clear();
-      key.fillRange(0, key.length, 0);
-      if (identical(_pendingKeys[id], key)) _pendingKeys.remove(id);
+      if (identical(_pendingKeys[id], privateKey)) _pendingKeys.remove(id);
     }
   }
 
@@ -275,9 +281,6 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
   }
 
   void _clearReveals() {
-    for (final key in _pendingKeys.values) {
-      key.fillRange(0, key.length, 0);
-    }
     _pendingKeys.clear();
     for (final snapshot in _revealed.values) {
       snapshot.clear();
@@ -286,10 +289,8 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
     _expanded.clear();
   }
 
-  void _wipeKey() {
-    final key = _keyCopy;
-    _keyCopy = null;
-    key?.fillRange(0, key.length, 0);
+  void _releaseKey() {
+    _loadingKey = null;
   }
 
   @override

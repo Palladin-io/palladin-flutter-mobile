@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -63,8 +64,7 @@ class _EntryShareCreationPageState extends State<EntryShareCreationPage>
     with WidgetsBindingObserver {
   late final AuthBloc _auth;
   String? _initialUserId;
-  Uint8List? _initialKey;
-  final _sourceKeys = <Uint8List>{};
+  core.SecretKeyHandle? _initialKey;
   late final EntryShareCreationCubit _cubit;
   late final StreamSubscription<AuthState> _authSubscription;
   late final StreamSubscription<EntryShareCreationState> _flowSubscription;
@@ -162,19 +162,10 @@ class _EntryShareCreationPageState extends State<EntryShareCreationPage>
     if (_invalidated || !_sameAuth(_auth.state)) {
       throw const EntryShareException(EntryShareErrorKind.invalidSnapshot);
     }
-    final copy = Uint8List.fromList(
-      (_auth.state as AuthAuthenticated).privateKey!,
+    return getIt<LocalCurrentEntryService>().reveal(
+      expected: widget.entry,
+      memberPrivateKey: (_auth.state as AuthAuthenticated).privateKey!,
     );
-    _sourceKeys.add(copy);
-    try {
-      return await getIt<LocalCurrentEntryService>().reveal(
-        expected: widget.entry,
-        memberPrivateKey: copy,
-      );
-    } finally {
-      copy.fillRange(0, copy.length, 0);
-      _sourceKeys.remove(copy);
-    }
   }
 
   @override
@@ -203,20 +194,12 @@ class _EntryShareCreationPageState extends State<EntryShareCreationPage>
   void _clearLocal() {
     _invalidated = true;
     _initialKey = null;
-    _wipeSourceKeys();
     _authorityCheck?.cancel();
     _authorityCheck = null;
     _handoffExpiry?.cancel();
     _handoffExpiry = null;
     _handoffUntil = null;
     _copyMessage = null;
-  }
-
-  void _wipeSourceKeys() {
-    for (final key in _sourceKeys) {
-      key.fillRange(0, key.length, 0);
-    }
-    _sourceKeys.clear();
   }
 
   @override
@@ -257,7 +240,6 @@ class _EntryShareCreationPageState extends State<EntryShareCreationPage>
   @override
   void dispose() {
     _initialKey = null;
-    _wipeSourceKeys();
     WidgetsBinding.instance.removeObserver(this);
     _coverAnimation?.removeStatusListener(_covered);
     _authorityCheck?.cancel();

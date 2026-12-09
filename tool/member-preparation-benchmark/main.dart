@@ -76,6 +76,12 @@ Future<List<Map<String, Object>>> runBenchmark({
   final xwing = const XWing();
   final privateKey = xwing.generateSeed();
   final publicKey = xwing.publicKeyFromSeed(privateKey);
+  // Transitional (decision 34): a synthetic benchmark Member key.
+  final memberPrivateKey = core.SecretKeyHandle.importBytes(
+    kindName: 'account-private-key',
+    bytes: privateKey,
+  );
+  privateKey.fillRange(0, privateKey.length, 0);
   final fingerprint = recipientFingerprint(
     WrapperSuite.memberKeySuite,
     RecipientKeyKind.memberEncryption.id,
@@ -342,13 +348,13 @@ Future<List<Map<String, Object>>> runBenchmark({
             await MemberIndexPreparationService(
               vaults: loader,
               entries: entries,
-            ).prepare(privateKey);
+            ).prepare(memberPrivateKey);
           } else {
-            final vaults = await loader.loadForMemberIndex(privateKey);
+            final vaults = await loader.loadForMemberIndex(memberPrivateKey);
             for (final vault in vaults) {
               await entries.load(
                 vaultId: vault.id,
-                memberPrivateKey: privateKey,
+                memberPrivateKey: memberPrivateKey,
               );
             }
           }
@@ -400,7 +406,7 @@ Future<List<Map<String, Object>>> runBenchmark({
               crypto.secretReads = 0;
               vaultKeys.opens = 0;
               final repeatTimer = Stopwatch()..start();
-              await preparer.prepare(privateKey);
+              await preparer.prepare(memberPrivateKey);
               repeatTimer.stop();
               final repeat = <String, Object>{
                 'mode': delayMillis == 0 ? 'warm-repeat' : 'warm-repeat-slow',
@@ -444,7 +450,7 @@ Future<List<Map<String, Object>>> runBenchmark({
               final authority = await _Authority().current();
               final reopenTimer = Stopwatch()..start();
               final reopened = await sync.unlockAllCached(
-                memberPrivateKey: privateKey,
+                memberPrivateKey: memberPrivateKey,
                 authority: authority,
               );
               reopenTimer.stop();
@@ -528,7 +534,7 @@ Future<List<Map<String, Object>>> runBenchmark({
             await source.withCredential(
               candidate: selected,
               selectedHost: 'example.invalid',
-              memberPrivateKey: privateKey,
+              memberPrivateKey: memberPrivateKey,
               validateRequest: () {},
               complete: (credential) async {
                 credentialVerified =
@@ -581,7 +587,7 @@ Future<List<Map<String, Object>>> runBenchmark({
     await server?.close(force: true);
     await database.close();
     await directory.delete(recursive: true);
-    privateKey.fillRange(0, privateKey.length, 0);
+    memberPrivateKey.dispose();
     fingerprint.fillRange(0, fingerprint.length, 0);
   }
 }
@@ -611,7 +617,7 @@ class _VaultList implements MemberVaultListLoader {
   final MemberVaultKeyContextStore contexts;
   @override
   Future<List<VaultEntity>> loadForMemberIndex(
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     bool ensureFresh = false,
   }) async {
     final response = await dio.get<List<dynamic>>('/api/vaults');
@@ -693,7 +699,7 @@ class _CountingCurrentEntries extends LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> revealCurrentWithAuthority({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) {
     reads.add((vaultId, entryId));
     return super.revealCurrentWithAuthority(
@@ -710,7 +716,7 @@ class _CountingVaultKeys extends VaultRotationCryptoService {
   @override
   Future<Uint8List> openMemberVaultKey(
     Map<String, dynamic> envelope,
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     String? expectedOrganizationId,
     String? expectedVaultId,
     int? expectedVaultKeyVersion,

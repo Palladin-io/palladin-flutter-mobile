@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -550,17 +549,12 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       context.read<EditEntryCubit>().markRevealUnavailable();
       return;
     }
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
-    try {
-      await context.read<EditEntryCubit>().revealForEdit(
-        entry: expected ?? widget.entry,
-        privateKey: keyCopy,
-        wrappedVK: widget.wrappedVK,
-        forceRemote: forceRemote || recoveringFromConflict,
-      );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
-    }
+    await context.read<EditEntryCubit>().revealForEdit(
+      entry: expected ?? widget.entry,
+      privateKey: auth.privateKey!,
+      wrappedVK: widget.wrappedVK,
+      forceRemote: forceRemote || recoveringFromConflict,
+    );
     if (!mounted || context.read<EditEntryCubit>().state is! EditEntryReady) {
       return;
     }
@@ -945,28 +939,23 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     }
     if (!mounted) return;
 
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
     final hasCustomFile = _icon.startsWith('file://');
     final iconForApi = hasCustomFile ? null : _icon;
-    try {
-      await cubit.updateEntry(
-        vaultId: widget.entry.vaultId,
-        entryId: widget.entry.id,
-        label: _labelController.text,
-        description: _descriptionController.text,
-        icon: iconForApi,
-        type: _type,
-        payload: payload,
-        privateKey: keyCopy,
-        wrappedVK: widget.wrappedVK,
-        createdAt: _originalCreatedAt(cubit.state),
-        agentFields: CustomField.agentFieldsFrom(_allCustomFields),
-        agentVisibilityPolicy: _agentPolicy,
-        agentLabel: _agentLabel,
-      );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
-    }
+    await cubit.updateEntry(
+      vaultId: widget.entry.vaultId,
+      entryId: widget.entry.id,
+      label: _labelController.text,
+      description: _descriptionController.text,
+      icon: iconForApi,
+      type: _type,
+      payload: payload,
+      privateKey: auth.privateKey!,
+      wrappedVK: widget.wrappedVK,
+      createdAt: _originalCreatedAt(cubit.state),
+      agentFields: CustomField.agentFieldsFrom(_allCustomFields),
+      agentVisibilityPolicy: _agentPolicy,
+      agentLabel: _agentLabel,
+    );
 
     if (!mounted) return;
     final cubitState = context.read<EditEntryCubit>().state;
@@ -975,7 +964,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     var entry = cubitState.entry;
     if (hasCustomFile) {
       setState(() => _uploadingIcon = true);
-      final assetKey = Uint8List.fromList(auth.privateKey!);
       try {
         final reference = await getIt<EncryptedPresentationAssetService>()
             .uploadFile(
@@ -983,12 +971,12 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
               vaultId: widget.entry.vaultId,
               entryId: entry.id,
               file: File(_icon.substring(7)),
-              memberPrivateKey: assetKey,
+              memberPrivateKey: auth.privateKey!,
             );
         final canonical = getIt<CanonicalEntryDetailService>();
         final snapshot = await canonical.reveal(
           expected: entry,
-          memberPrivateKey: assetKey,
+          memberPrivateKey: auth.privateKey!,
         );
         entry = await canonical.update(
           snapshot: snapshot,
@@ -998,7 +986,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
           icon: reference,
           type: _type,
           content: payload,
-          memberPrivateKey: assetKey,
+          memberPrivateKey: auth.privateKey!,
         );
       } catch (_) {
         entry = entry.copyWith(icon: widget.entry.icon);
@@ -1006,7 +994,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
           _showSnackBar(AppLocalizations.of(context)!.vaultIconUploadError);
         }
       } finally {
-        assetKey.fillRange(0, assetKey.length, 0);
         if (mounted) setState(() => _uploadingIcon = false);
       }
     }
@@ -1501,19 +1488,17 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     }
     final cubit = context.read<EditEntryCubit>();
     final epoch = _plaintextEpoch;
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
     setState(() => _savingSignInMethod = true);
     try {
       await cubit.saveSignInMethod(
         entry: entry,
-        privateKey: keyCopy,
+        privateKey: auth.privateKey!,
         binding: choice.binding,
         fieldId: current is SignInMethodRecognized ? current.fieldId : null,
         discovery: choice.discovery,
         fieldLabel: l10n.entrySignInMethodLabel,
       );
     } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
       if (mounted) setState(() => _savingSignInMethod = false);
     }
     if (!mounted || epoch != _plaintextEpoch) return;
@@ -1555,20 +1540,12 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             _ => [entry.vaultId],
           }
         : [entry.vaultId];
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
-    try {
-      return await getIt<SignInCandidateService>().candidates(
-        provider: provider,
-        vaultIds: vaults,
-        exclude: SignInEntryReference(
-          vaultId: entry.vaultId,
-          entryId: entry.id,
-        ),
-        memberPrivateKey: keyCopy,
-      );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
-    }
+    return await getIt<SignInCandidateService>().candidates(
+      provider: provider,
+      vaultIds: vaults,
+      exclude: SignInEntryReference(vaultId: entry.vaultId, entryId: entry.id),
+      memberPrivateKey: auth.privateKey!,
+    );
   }
 
   void _toggleCustomReveal(String id) {

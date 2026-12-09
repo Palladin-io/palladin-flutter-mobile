@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import '../../../core/utils/app_logger.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../data/services/agent_tests_vault_seeder.dart';
@@ -26,16 +24,13 @@ final class AgentTestsAutoSeed {
         !_seeder.takeRequest()) {
       return;
     }
-    final keyCopy = Uint8List.fromList(state.privateKey!);
     try {
-      await _seeder.ensure(memberPrivateKey: keyCopy);
+      await _seeder.ensure(memberPrivateKey: state.privateKey!);
     } catch (error) {
       AppLogger.w(
         'AgentTests',
         'Agent Tests Vault seeding failed: ${error.runtimeType}',
       );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
     // Refresh on every outcome: a Vault created before an Entry failed must
     // be listed, or the manual repair would create a second one.

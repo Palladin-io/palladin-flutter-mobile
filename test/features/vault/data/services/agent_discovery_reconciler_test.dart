@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
@@ -109,7 +110,7 @@ void main() {
       memberId: _memberId,
       memberKeyVersion: 1,
       vaultId: _vaultId,
-      memberPrivateKey: memberPrivateKey,
+      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
       name: 'Fictional Vault',
       grantMode: GrantMode.granular,
     );
@@ -185,7 +186,12 @@ void main() {
   test('provisions only pending Agents with material they can open', () async {
     final backend = _Backend(vault: vault, agents: agents);
 
-    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+    expect(
+      await reconciler(
+        backend,
+      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isTrue,
+    );
 
     expect(backend.uploads, hasLength(1));
     final upload = backend.uploads.single;
@@ -199,6 +205,7 @@ void main() {
     final descriptor = wrapped['descriptor']! as Map<String, Object?>;
     final epoch = vault['currentKeyEpoch'] as Map;
     final vdk = await RecipientKeyWrapper().open(
+      kind: 'vault-discovery-key',
       wrapped: VaultProtocolBytes.base64UrlDecode(
         wrapped['encodedSealedKeyPackage']! as String,
       ),
@@ -217,7 +224,7 @@ void main() {
           descriptor['recipientFingerprint']! as String,
         ),
       ),
-      recipientSecretKey: agentPrivateKey,
+      recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
     );
     expect(vdk, bundle.vaultDiscoveryKey);
 
@@ -253,7 +260,12 @@ void main() {
   test('the signing key is made hybrid before anything is signed', () async {
     final backend = _Backend(vault: vault, agents: agents);
 
-    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+    expect(
+      await reconciler(
+        backend,
+      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isTrue,
+    );
 
     verify(
       () => migration.requireHybridSigningKey(
@@ -280,7 +292,12 @@ void main() {
     );
     final backend = _Backend(vault: vault, agents: agents);
 
-    expect(await reconciler(backend).reconcile(memberPrivateKey), isFalse);
+    expect(
+      await reconciler(
+        backend,
+      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isFalse,
+    );
     expect(backend.uploads, isEmpty);
   });
 
@@ -296,7 +313,12 @@ void main() {
       ],
     );
 
-    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+    expect(
+      await reconciler(
+        backend,
+      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isTrue,
+    );
     expect(backend.uploads, isEmpty);
   });
 
@@ -304,7 +326,10 @@ void main() {
     final backend = _Backend(vault: vault, agents: agents);
     final subject = reconciler(backend);
 
-    expect(await subject.reconcile(memberPrivateKey), isTrue);
+    expect(
+      await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isTrue,
+    );
     final guard = backend.uploadGuards.single;
     expect(guard(), isTrue);
     subject.suspend();
@@ -316,7 +341,10 @@ void main() {
     final backend = _Backend(vault: vault, agents: agents);
     subject = reconciler(backend, afterMaterial: () => subject.suspend());
 
-    expect(await subject.reconcile(memberPrivateKey), isFalse);
+    expect(
+      await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isFalse,
+    );
 
     expect(backend.uploads, isEmpty);
     expect(backend.requests.where((r) => r.startsWith('PUT')), isEmpty);
@@ -336,9 +364,13 @@ void main() {
     );
     final subject = reconciler(backend);
 
-    final running = subject.reconcile(memberPrivateKey);
+    final running = subject.reconcile(
+      testMemberPrivateKeyFrom(memberPrivateKey),
+    );
     await pumpEventQueue();
-    final queued = subject.reconcile(memberPrivateKey);
+    final queued = subject.reconcile(
+      testMemberPrivateKeyFrom(memberPrivateKey),
+    );
     await pumpEventQueue();
     subject.suspend();
     gate.complete();
@@ -356,11 +388,17 @@ void main() {
       final subject = reconciler(backend)..suspend();
 
       // An approval finishing in background must not open keys or upload.
-      expect(await subject.reconcile(memberPrivateKey), isFalse);
+      expect(
+        await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+        isFalse,
+      );
       expect(backend.requests, isEmpty);
 
       subject.resume();
-      expect(await subject.reconcile(memberPrivateKey), isTrue);
+      expect(
+        await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+        isTrue,
+      );
       expect(backend.uploads, hasLength(1));
     },
   );
@@ -371,7 +409,7 @@ void main() {
     final result = await reconciler(
       backend,
       organizationId: '5ab1d7f8-6b82-4da4-9f4a-5b6c7d8e9fa0',
-    ).reconcile(memberPrivateKey);
+    ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey));
 
     expect(result, isFalse);
     expect(backend.uploads, isEmpty);
@@ -385,7 +423,12 @@ void main() {
       ],
     );
 
-    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+    expect(
+      await reconciler(
+        backend,
+      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isTrue,
+    );
 
     expect(backend.requests, isNot(contains('GET /api/vaults/$_vaultId')));
     expect(backend.uploads, isEmpty);
@@ -400,7 +443,10 @@ void main() {
     );
     subject = reconciler(backend);
 
-    expect(await subject.reconcile(memberPrivateKey), isFalse);
+    expect(
+      await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      isFalse,
+    );
 
     expect(backend.requests, isNot(contains('GET /api/vaults/$_vaultId')));
     expect(backend.uploads, isEmpty);
@@ -413,7 +459,7 @@ void main() {
       await reconciler(
         backend,
         organizationId: null,
-      ).reconcile(memberPrivateKey),
+      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
       isFalse,
     );
     expect(backend.requests, isEmpty);

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../vault/data/services/member_sync_service.dart';
 import '../../vault/data/services/member_sync_session_authority_provider.dart';
 import '../domain/autofill_cache_invalidator.dart';
@@ -40,7 +39,7 @@ final class AutoFillSourcePreparationService
 
   @override
   Future<void> synchronizePrepared({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required Iterable<String> vaultIds,
   }) async {
     _validatePrepared = null;

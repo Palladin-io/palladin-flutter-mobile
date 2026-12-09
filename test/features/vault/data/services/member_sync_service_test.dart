@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import '../../../../support/vector_helpers.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_cache.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -440,7 +441,7 @@ void main() {
           ),
         );
         await preparation.synchronizePrepared(
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           vaultIds: [vaultId],
         );
         clearInteractions(entryCrypto);
@@ -1351,7 +1352,7 @@ void main() {
       ).thenAnswer((_) async => Uint8List(32));
       await service.unlockCached(
         vaultId: snapshot.accessContext.vaultId,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         authority: authority,
       );
       expect(service.search('offline'), hasLength(1));
@@ -1465,7 +1466,7 @@ void main() {
         );
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           authority: authority,
         );
         final entries = service.entries(vaultId);
@@ -1528,7 +1529,7 @@ void main() {
         clearInteractions(entryCrypto);
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           authority: authority,
         );
         expect(service.entries(vaultId), hasLength(1));
@@ -1543,7 +1544,7 @@ void main() {
         clearInteractions(entryCrypto);
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           authority: authority,
         );
         verifyNever(
@@ -1573,7 +1574,7 @@ void main() {
       searchCache.failSearchWrite = true;
       await service.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         authority: authority,
       );
       expect(service.entries(vaultId), hasLength(1));
@@ -1597,7 +1598,7 @@ void main() {
     await expectLater(
       service.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         authority: authority,
       ),
       throwsA(anything),
@@ -1635,7 +1636,7 @@ void main() {
     ).thenAnswer((_) async => Uint8List(32));
 
     final vaultIds = await service.unlockAllCached(
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       authority: authority,
     );
 
@@ -1702,7 +1703,7 @@ void main() {
       cache.vaultIdsGate = Completer<void>();
 
       final reopen = service.unlockAllCached(
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         authority: authority,
       );
       await cache.vaultIdsEntered!.future;

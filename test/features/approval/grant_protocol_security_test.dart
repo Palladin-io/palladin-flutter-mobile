@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
@@ -236,11 +237,12 @@ void main() {
           envelope['wrappedGrantDek']! as Map,
         );
         grantKey = await RecipientKeyWrapper().open(
+          kind: 'entry-key',
           wrapped: VaultProtocolBytes.base64UrlDecode(
             wrappedJson['encodedSealedKeyPackage'] as String,
           ),
           context: wrapper,
-          recipientSecretKey: agentPrivateKey,
+          recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
         );
         opened = await XChaChaVaultEnvelopeSuite().open(
           descriptor: descriptor,

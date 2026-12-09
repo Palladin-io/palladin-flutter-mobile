@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:crypto/crypto.dart';
 
 import 'dart:io';
@@ -85,7 +86,7 @@ void main() {
     test(
       'Vault and Entry use the same opaque authenticated pipeline',
       () async {
-        final privateKey = Uint8List(32);
+        final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
         final assets = service();
         final vaultReference = await assets.encryptAndUpload(
           target: PresentationAssetTarget.vault,
@@ -220,7 +221,7 @@ void main() {
           reference: 'asset:$assetId',
           target: PresentationAssetTarget.vault,
           vaultId: _vaultId,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         );
         final vault = _vault();
         (vault['memberVaultMetadata'] as Map)['descriptor'] = {
@@ -289,7 +290,7 @@ void main() {
             vaultId: _vaultId,
             entryId: _entryId,
             plaintext: _png(),
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           ),
           throwsA(isA<PresentationAssetException>()),
         );
@@ -329,7 +330,7 @@ void main() {
           target: PresentationAssetTarget.vault,
           vaultId: _vaultId,
           plaintext: _png(),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsA(isA<PresentationAssetException>()),
       );
@@ -347,7 +348,7 @@ void main() {
             target: PresentationAssetTarget.vault,
             vaultId: _vaultId,
             plaintext: bytes,
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           ),
           throwsA(isA<PresentationAssetException>()),
         );
@@ -365,7 +366,7 @@ void main() {
             plaintext: Uint8List(
               EncryptedPresentationAssetService.maximumPlaintextBytes + 1,
             ),
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           ),
           throwsA(
             isA<PresentationAssetException>().having(

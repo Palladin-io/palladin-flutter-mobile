@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -48,12 +46,10 @@ class _RecentlyDeletedPageState extends State<RecentlyDeletedPage> {
       context.read<RecentlyDeletedCubit>().lock();
       return;
     }
-    final key = Uint8List.fromList(auth.privateKey!);
-    try {
-      await context.read<RecentlyDeletedCubit>().restore(entryId, key);
-    } finally {
-      key.fillRange(0, key.length, 0);
-    }
+    await context.read<RecentlyDeletedCubit>().restore(
+      entryId,
+      auth.privateKey!,
+    );
   }
 
   Future<void> _confirmPurge(String entryId) async {

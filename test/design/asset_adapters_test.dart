@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/public_asset_catalog/domain/services/website_icon_service.dart';
 import 'package:mobile_palladin/features/public_asset_catalog/presentation/widgets/public_asset_image.dart';
@@ -44,7 +45,7 @@ void main() {
       final google = await candidates.candidates(
         provider: SignInProvider.google,
         vaultIds: ['vault-personal'],
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       expect(google.single.label, 'Google');
       final value = SignInMethodBinding(
@@ -60,7 +61,7 @@ void main() {
         await candidates.candidates(
           provider: SignInProvider.google,
           vaultIds: ['vault-work'],
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         isEmpty,
       );

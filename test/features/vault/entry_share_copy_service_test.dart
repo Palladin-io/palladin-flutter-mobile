@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -30,11 +31,11 @@ class _Tokens extends Mock implements SecureTokenStorage {}
 
 class _ObservedVaultCrypto extends VaultCryptoService {
   _ObservedVaultCrypto();
-  Uint8List? privateCopy;
+  core.SecretKeyHandle? privateCopy;
   OpenedVaultProjection? opened;
   Completer<void>? barrier;
   final entered = Completer<void>();
-  Uint8List? creationPrivateCopy;
+  core.SecretKeyHandle? creationPrivateCopy;
   CreatedVaultBundle? created;
   Completer<void>? creationBarrier;
   final creationEntered = Completer<void>();
@@ -45,7 +46,7 @@ class _ObservedVaultCrypto extends VaultCryptoService {
     required String memberId,
     required int memberKeyVersion,
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required String name,
     String? description,
     String? icon,
@@ -74,7 +75,7 @@ class _ObservedVaultCrypto extends VaultCryptoService {
   @override
   Future<OpenedVaultProjection> openVaultProjection({
     required Map<String, dynamic> json,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     privateCopy = memberPrivateKey;
     final result = await super.openVaultProjection(
@@ -123,6 +124,7 @@ void main() {
   late _Tokens tokens;
   late VaultSessionStore keys;
   late Uint8List privateKey;
+  late core.SecretKeyHandle memberKey;
   late CreatedVaultBundle bundle;
   late Map<String, dynamic> vaultJson;
   late EntryShareCopyDatasource remote;
@@ -145,13 +147,14 @@ void main() {
     when(() => tokens.accessToken).thenAnswer((_) async => _jwt());
     keys = VaultSessionStore();
     privateKey = core.randomBytes(length: 32);
-    keys.setMemberPrivateKey(privateKey);
+    memberKey = testMemberPrivateKeyFrom(privateKey);
+    keys.setMemberPrivateKey(memberKey);
     bundle = await VaultCryptoService().createVaultBundle(
       organizationId: _owner.organizationId,
       memberId: _owner.principalId,
       memberKeyVersion: 1,
       vaultId: _vault,
-      memberPrivateKey: privateKey,
+      memberPrivateKey: memberKey,
       name: 'Synthetic target vault',
       grantMode: GrantMode.granular,
     );
@@ -237,7 +240,7 @@ void main() {
         snapshot: _snapshot,
         vaultId: _vault,
         owner: _owner,
-        memberPrivateKey: privateKey,
+        memberPrivateKey: memberKey,
         validateOwner: () async => ownerValid,
         cancelToken: token ?? CancelToken(),
       );
@@ -251,7 +254,7 @@ void main() {
   Future<EntryShareCopyDestinations> destinations({CancelToken? token}) =>
       service.destinations(
         owner: _owner,
-        memberPrivateKey: privateKey,
+        memberPrivateKey: memberKey,
         validateOwner: () async => ownerValid,
         cancelToken: token ?? CancelToken(),
       );
@@ -268,7 +271,7 @@ void main() {
         requests.single.headers.value('authorization'),
         'Bearer ${_jwt()}',
       );
-      expect(vaultCrypto.privateCopy, everyElement(0));
+      expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       expect(vaultCrypto.opened!.vaultKey, everyElement(0));
       expect(vaultCrypto.opened!.vaultDiscoveryKey, everyElement(0));
     },
@@ -350,7 +353,7 @@ void main() {
       await vaultCrypto.entered.future;
       token.cancel();
       await Future<void>.delayed(Duration.zero);
-      expect(vaultCrypto.privateCopy, everyElement(0));
+      expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       barrier.complete();
       await checked;
       expect(vaultCrypto.opened!.vaultKey, everyElement(0));
@@ -383,7 +386,7 @@ void main() {
       expect(copy.vaultId, _vault);
       expect(copy.owner, _owner);
       expect(copy.toString(), isNot(contains(_value)));
-      expect(vaultCrypto.privateCopy, everyElement(0));
+      expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       expect(vaultCrypto.opened!.vaultKey, everyElement(0));
       expect(vaultCrypto.opened!.vaultDiscoveryKey, everyElement(0));
       expect(privateKey.any((byte) => byte != 0), isTrue);
@@ -530,7 +533,7 @@ void main() {
       await vaultCrypto.entered.future;
       token.cancel();
       await Future<void>.delayed(Duration.zero);
-      expect(vaultCrypto.privateCopy, everyElement(0));
+      expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       barrier.complete();
       await checked;
       expect(vaultCrypto.opened!.vaultKey, everyElement(0));
@@ -691,14 +694,14 @@ void main() {
     bool canCreateDefaultVault = false,
     EntryShareLifetime? lifetime,
     Future<EntrySharingSession?> Function()? ownerReader,
-    Uint8List Function()? keyReader,
+    core.SecretKeyHandle Function()? keyReader,
   }) {
     final cubit = EntryShareCopyCubit(
       service: service,
       snapshot: _snapshot,
       owner: _owner,
       ownerReader: ownerReader ?? () async => ownerValid ? _owner : null,
-      copyMemberPrivateKey: keyReader ?? () => Uint8List.fromList(privateKey),
+      memberPrivateKey: keyReader ?? () => memberKey,
       lifetime: lifetime ?? EntryShareLifetime(),
       canCreateDefaultVault: canCreateDefaultVault,
     );
@@ -787,8 +790,8 @@ void main() {
       expect(post.body, isNot(contains('Personal')));
       expect(post.body, isNot(contains(_value)));
       expect(vaultCrypto.opened!.vaultKey, everyElement(0));
-      expect(vaultCrypto.privateCopy, everyElement(0));
-      expect(vaultCrypto.creationPrivateCopy, everyElement(0));
+      expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
+      expect(vaultCrypto.creationPrivateCopy!.isDisposed, isFalse);
       expect(vaultCrypto.created!.vaultKey, everyElement(0));
       expect(vaultCrypto.created!.vaultDiscoveryKey, everyElement(0));
       expect(requests.where((r) => r.path.endsWith('/entries')), isEmpty);
@@ -919,10 +922,10 @@ void main() {
         }
         await fallback(request);
       };
-      Uint8List? copy;
+      core.SecretKeyHandle? copy;
       final cubit = createCubit(
         canCreateDefaultVault: true,
-        keyReader: () => copy = Uint8List.fromList(privateKey),
+        keyReader: () => copy = memberKey,
       );
       await cubit.loadDestinations();
       final pending = cubit.createPersonalVault('Personal');
@@ -930,7 +933,7 @@ void main() {
       final count = requests.length;
       expect(await cubit.createPersonalVault('Second tap'), false);
       cubit.clear();
-      expect(copy, everyElement(0));
+      expect(copy!.isDisposed, isFalse);
       release.complete();
       expect(await pending, false);
       expect(cubit.state.phase, EntryShareCopyPhase.unavailable);
@@ -956,7 +959,7 @@ void main() {
         if (reason == 'clear') {
           cubit.clear();
           await Future<void>.delayed(Duration.zero);
-          expect(vaultCrypto.creationPrivateCopy, everyElement(0));
+          expect(vaultCrypto.creationPrivateCopy!.isDisposed, isFalse);
         } else if (reason == 'owner replacement') {
           ownerValid = false;
         } else {
@@ -965,7 +968,7 @@ void main() {
         barrier.complete();
         expect(await pending, false);
         expect(cubit.state.phase, EntryShareCopyPhase.unavailable);
-        expect(vaultCrypto.creationPrivateCopy, everyElement(0));
+        expect(vaultCrypto.creationPrivateCopy!.isDisposed, isFalse);
         expect(vaultCrypto.created!.vaultKey, everyElement(0));
         expect(vaultCrypto.created!.vaultDiscoveryKey, everyElement(0));
         expect(
@@ -1031,11 +1034,11 @@ void main() {
           await normal(request);
         }
       };
-      final keyCopy = Uint8List.fromList(privateKey);
+      final keyCopy = memberKey;
       final cubit = createCubit(keyReader: () => keyCopy);
       await cubit.save(vaultId: _vault);
       expect(cubit.state.phase, EntryShareCopyPhase.retry);
-      expect(keyCopy, everyElement(0));
+      expect(keyCopy.isDisposed, isFalse);
       await cubit.save(
         vaultId: _entry,
         title: 'Cannot replace an ambiguous create',
@@ -1067,14 +1070,14 @@ void main() {
     'copy Cubit clear wipes keys immediately and rejects late crypto',
     () async {
       final barrier = vaultCrypto.barrier = Completer<void>();
-      final keyCopy = Uint8List.fromList(privateKey);
+      final keyCopy = memberKey;
       final cubit = createCubit(keyReader: () => keyCopy);
       final save = cubit.save(vaultId: _vault);
       await vaultCrypto.entered.future;
       cubit.clear();
-      expect(keyCopy, everyElement(0));
+      expect(keyCopy.isDisposed, isFalse);
       await Future<void>.delayed(Duration.zero);
-      expect(vaultCrypto.privateCopy, everyElement(0));
+      expect(vaultCrypto.privateCopy!.isDisposed, isFalse);
       barrier.complete();
       await save;
       expect(cubit.state.phase, EntryShareCopyPhase.unavailable);
@@ -1124,7 +1127,7 @@ void main() {
         lifetime: EntryShareLifetime(age: EntryShareLifetime.maximum),
         keyReader: () {
           copies++;
-          return Uint8List.fromList(privateKey);
+          return memberKey;
         },
       );
       await cubit.save(vaultId: _vault);
@@ -1155,7 +1158,7 @@ void main() {
         ownerReader: () => read.future,
         keyReader: () {
           copies++;
-          return Uint8List.fromList(privateKey);
+          return memberKey;
         },
       );
       final save = cubit.save(vaultId: _vault);

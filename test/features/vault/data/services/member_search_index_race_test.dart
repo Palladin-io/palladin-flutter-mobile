@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -120,7 +121,7 @@ void main() {
         final context = snapshot.accessContext;
         final opening = service.unlockCached(
           vaultId: id,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           authority: MemberSyncSessionAuthority(
             principalId: context.principalId,
             organizationId: context.organizationId,

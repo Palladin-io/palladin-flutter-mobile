@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -119,10 +120,10 @@ class EntryRepositoryImpl implements EntryRepository {
     if (canonical == null || session == null || index == null) {
       throw const EntryException(EntryErrorKind.cryptoFailure);
     }
-    Uint8List? privateKey;
+    core.SecretKeyHandle? privateKey;
     try {
       final generation = session.memberKeySessionGeneration;
-      privateKey = session.copyMemberPrivateKey();
+      privateKey = session.memberPrivateKey();
       final matches = index
           .entries(vaultId)
           .where((entry) => entry.entryId == entryId);
@@ -157,8 +158,6 @@ class EntryRepositoryImpl implements EntryRepository {
       });
     } on StateError {
       throw const EntryException(EntryErrorKind.forbidden);
-    } finally {
-      privateKey?.fillRange(0, privateKey.length, 0);
     }
   }
 
@@ -166,7 +165,7 @@ class EntryRepositoryImpl implements EntryRepository {
   Future<RevealedEntry> revealEntry({
     required String vaultId,
     required String entryId,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
   }) async {
     AppLogger.d('Entry', 'Revealing entry id=$entryId');
@@ -262,7 +261,7 @@ class EntryRepositoryImpl implements EntryRepository {
     required EntryType type,
     required Map<String, dynamic> payload,
     String? urlDomain,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     List<AgentField>? agentFields,
   }) async {
@@ -308,7 +307,7 @@ class EntryRepositoryImpl implements EntryRepository {
     required EntryType type,
     required Map<String, dynamic> payload,
     String? urlDomain,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     required DateTime createdAt,
     List<AgentField>? agentFields,
@@ -379,7 +378,7 @@ class EntryRepositoryImpl implements EntryRepository {
     required String format,
     required List<ImportEntryDraft> creates,
     required List<ImportEntryOverwrite> overwrites,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
     int chunkSize = 50,
     void Function(int done, int total)? onProgress,
@@ -537,7 +536,7 @@ class EntryRepositoryImpl implements EntryRepository {
     required String format,
     required List<ImportEntryDraft> creates,
     required List<ImportEntryOverwrite> overwrites,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required int chunkSize,
     void Function(int done, int total)? onProgress,
   }) async {
@@ -638,7 +637,7 @@ class EntryRepositoryImpl implements EntryRepository {
   @override
   Future<List<RevealedEntry>> revealAutoFillCredentials({
     required String vaultId,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? wrappedVK,
   }) async {
     final summaries = await listEntries(vaultId);

@@ -249,13 +249,13 @@ class RecoveryChallengeV2Crypto {
   Future<Uint8List> open({
     required String encodedPackage,
     required String userId,
-    required Uint8List memberSeed,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => _guard(
     () => core.openAccountRecoveryChallenge(
       version: 2,
       challenge: encodedPackage,
       userId: userId,
-      privateKey: memberSeed,
+      privateKey: memberPrivateKey,
     ),
   );
 }

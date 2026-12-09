@@ -209,7 +209,9 @@ void main() {
 
   test('a member key replaced after loading is never sealed', () async {
     final cubit = await scanned();
-    h.sessionStore.setMemberPrivateKey(qrMemberPrivateKey());
+    h.sessionStore.setMemberPrivateKey(
+      testMemberPrivateKeyFrom(qrMemberPrivateKey()),
+    );
     await cubit.approve('reason');
 
     expect(failureOf(cubit), DeviceTransferFailure.server);

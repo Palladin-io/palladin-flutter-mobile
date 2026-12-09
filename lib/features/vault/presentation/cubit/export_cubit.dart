@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/export/canonical_export_service.dart';
@@ -27,10 +27,10 @@ class ExportCubit extends Cubit<ExportState> {
     required String vaultId,
     required String vaultName,
     required ExportOptions options,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     Rect? sharePositionOrigin,
   }) async {
-    if (privateKey.length != 32) {
+    if (privateKey.isDisposed) {
       emit(const ExportFailure(ExportErrorKind.locked));
       return;
     }

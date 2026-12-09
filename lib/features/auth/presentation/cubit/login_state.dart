@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// State for the email + master-password login flow.
@@ -38,7 +37,7 @@ final class LoginSuccess extends LoginState {
   const LoginSuccess({required this.masterKey, required this.privateKey});
 
   final core.SecretKeyHandle masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 /// This device has no Secret Key for a version-2 account. The page obtains

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -285,7 +286,7 @@ void main() {
         now: () => now,
       );
       final cachedVaultIds = await restarted.unlockAllCached(
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         authority: authority,
       );
       expect(cachedVaultIds, [snapshot.accessContext.vaultId]);
@@ -327,7 +328,7 @@ void main() {
       await autoFill.withCredential(
         candidate: candidates.single,
         selectedHost: 'fixture.invalid',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         validateRequest: () {},
         complete: (credential) async {
           completed = credential;

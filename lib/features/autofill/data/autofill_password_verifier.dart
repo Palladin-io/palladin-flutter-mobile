@@ -42,7 +42,7 @@ final class AutoFillPasswordVerifier {
       await authorize();
     } finally {
       result?.masterKey.dispose();
-      result?.privateKey.fillRange(0, result.privateKey.length, 0);
+      result?.privateKey.dispose();
     }
   }
 }

@@ -98,6 +98,12 @@ core.SecretKeyHandle previewMasterKey() => core.SecretKeyHandle.importBytes(
   bytes: Uint8List(32),
 );
 
+core.SecretKeyHandle previewMemberPrivateKey() =>
+    core.SecretKeyHandle.importBytes(
+      kindName: 'account-private-key',
+      bytes: Uint8List(32),
+    );
+
 AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   userId: 'demo-user',
   email: 'alex@example.com',
@@ -106,7 +112,7 @@ AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   permissions: 0x7fffffff,
   authProvider: 'password',
   masterKey: locked ? null : previewMasterKey(),
-  privateKey: locked ? null : Uint8List(32),
+  privateKey: locked ? null : previewMemberPrivateKey(),
 );
 
 class PreviewAuth extends Bloc<AuthEvent, AuthState> implements AuthBloc {
@@ -143,7 +149,10 @@ class PreviewLogin extends Cubit<LoginState> implements LoginCubit {
   Future<void> login({required String email, required String password}) async {
     if (email.trim().isEmpty || password.isEmpty) return;
     emit(
-      LoginSuccess(masterKey: previewMasterKey(), privateKey: Uint8List(32)),
+      LoginSuccess(
+        masterKey: previewMasterKey(),
+        privateKey: previewMemberPrivateKey(),
+      ),
     );
   }
 
@@ -163,7 +172,10 @@ class PreviewUnlock extends Cubit<UnlockState> implements UnlockCubit {
   }) async {
     if (password.isEmpty) return;
     emit(
-      UnlockSuccess(masterKey: previewMasterKey(), privateKey: Uint8List(32)),
+      UnlockSuccess(
+        masterKey: previewMasterKey(),
+        privateKey: previewMemberPrivateKey(),
+      ),
     );
   }
 
@@ -216,7 +228,7 @@ class PreviewDashboard extends Cubit<DashboardState> implements DashboardCubit {
 class PreviewSearch extends Cubit<SearchState> implements SearchCubit {
   PreviewSearch() : super(const SearchIdle());
   @override
-  void prepare(Uint8List key, {required String principalId}) {}
+  void prepare(core.SecretKeyHandle key, {required String principalId}) {}
   @override
   void query(String query) {
     if (query.isEmpty) {

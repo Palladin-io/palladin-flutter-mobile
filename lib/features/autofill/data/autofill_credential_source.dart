@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../../vault/data/models/member_sync_models.dart';
@@ -213,7 +213,7 @@ class AutoFillCredentialSource {
   Future<AutoFillUsernamePreview> readUsernamePreview({
     required AutoFillCandidate candidate,
     required String selectedHost,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required void Function() validateRequest,
   }) async {
     late String username;
@@ -255,7 +255,7 @@ class AutoFillCredentialSource {
   Future<void> withCredential({
     required AutoFillCandidate candidate,
     required String selectedHost,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required void Function() validateRequest,
     required Future<void> Function(AutoFillSelectedCredential) complete,
   }) async {

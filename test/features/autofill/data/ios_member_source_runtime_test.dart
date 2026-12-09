@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 
+import '../../../support/vector_helpers.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
@@ -142,7 +143,7 @@ void main() {
             final vaultKey = await VaultRotationCryptoService()
                 .openMemberVaultKey(
                   wrapper,
-                  privateKey,
+                  testMemberPrivateKeyFrom(privateKey),
                   expectedOrganizationId: org,
                   expectedVaultId: vault,
                   expectedVaultKeyVersion: 1,

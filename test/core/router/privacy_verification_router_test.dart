@@ -272,7 +272,7 @@ class _VerificationFixture {
   final provisioner = _Provisioner();
   final verification = Completer<void>();
   final refresh = Completer<void>();
-  final privateKey = Uint8List(32);
+  final privateKey = testMemberPrivateKey(0);
   final destination = Uri(
     path: '/verify-email',
     queryParameters: {'token': token},

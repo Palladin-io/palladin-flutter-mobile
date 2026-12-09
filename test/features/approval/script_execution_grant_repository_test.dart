@@ -22,6 +22,8 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 
+import '../../support/vector_helpers.dart';
+
 class _Approval extends Mock implements ApprovalRemoteDatasource {}
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
@@ -239,7 +241,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 4,
         agentAccessEpoch: 3,
-        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
         limit: const GrantLifetime(),
       );
 
@@ -316,7 +320,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 4,
         agentAccessEpoch: 3,
-        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.exec],
       ),

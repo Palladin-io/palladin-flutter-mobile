@@ -31,3 +31,14 @@ core.SecretKeyHandle testMasterKey([int fill = 7]) =>
       kindName: 'master-key',
       bytes: Uint8List(32)..fillRange(0, 32, fill),
     );
+
+/// Fake Member private key handle for tests that need a session key.
+core.SecretKeyHandle testMemberPrivateKey([int fill = 9]) =>
+    testMemberPrivateKeyFrom(Uint8List(32)..fillRange(0, 32, fill));
+
+/// Member private key handle over fixed test bytes, such as a vector seed.
+core.SecretKeyHandle testMemberPrivateKeyFrom(List<int> bytes) =>
+    core.SecretKeyHandle.importBytes(
+      kindName: 'account-private-key',
+      bytes: bytes,
+    );

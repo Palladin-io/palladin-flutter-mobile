@@ -61,9 +61,10 @@ void main() {
         descriptor: descriptor,
         encodedPackage: vector['encodedSealedKeyPackage'] as String,
         recipient: recipientOf(vector),
-        recipientPrivateKey: privateKeyOf(vector),
+        recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
+        kind: 'vault-key',
       );
-      expect(toHex(opened), vector['wrappedKeyHex']);
+      expect(toHex(opened.exportBytes()), vector['wrappedKeyHex']);
     });
   }
 
@@ -97,15 +98,14 @@ void main() {
       );
       expect(b64urlBytes(sealed), hasLength(1168));
       expect(sealed, isNot(vector['encodedSealedKeyPackage']));
-      expect(
-        await wrapper.open(
-          descriptor: descriptor,
-          encodedPackage: sealed,
-          recipient: recipientOf(vector),
-          recipientPrivateKey: privateKeyOf(vector),
-        ),
-        key,
+      final opened = await wrapper.open(
+        descriptor: descriptor,
+        encodedPackage: sealed,
+        recipient: recipientOf(vector),
+        recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
+        kind: 'vault-key',
       );
+      expect(opened.exportBytes(), key);
     });
   }
 
@@ -122,7 +122,10 @@ void main() {
               descriptor: descriptorOf(vector),
               encodedPackage: vector['encodedSealedKeyPackage'] as String,
               recipient: recipientOf(vector),
-              recipientPrivateKey: privateKeyOf(vector),
+              recipientPrivateKey: testMemberPrivateKeyFrom(
+                privateKeyOf(vector),
+              ),
+              kind: 'vault-key',
             );
       await expectLater(
         run,
@@ -171,7 +174,8 @@ void main() {
           descriptor: descriptor,
           encodedPackage: vector['encodedSealedKeyPackage'] as String,
           recipient: recipientOf(vector),
-          recipientPrivateKey: privateKeyOf(vector),
+          recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
+          kind: 'vault-key',
         ),
         malformed,
       );

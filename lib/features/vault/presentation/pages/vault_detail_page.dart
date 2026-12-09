@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/app_detail_tabs.dart';
@@ -62,7 +60,7 @@ class VaultDetailPage extends StatelessWidget {
             final auth = ctx.read<AuthBloc>().state;
             final privateKey =
                 auth is AuthAuthenticated && auth.privateKey != null
-                ? Uint8List.fromList(auth.privateKey!)
+                ? auth.privateKey!
                 : null;
             return getIt<VaultDetailCubit>()..load(vaultId, privateKey);
           },
@@ -91,12 +89,7 @@ class VaultDetailPage extends StatelessWidget {
             final privateKey = auth is AuthAuthenticated
                 ? auth.privateKey
                 : null;
-            if (privateKey != null) {
-              final keyCopy = Uint8List.fromList(privateKey);
-              cubit
-                  .loadIndexedEntries(keyCopy)
-                  .whenComplete(() => keyCopy.fillRange(0, keyCopy.length, 0));
-            }
+            if (privateKey != null) cubit.loadIndexedEntries(privateKey);
             return cubit;
           },
         ),
@@ -275,15 +268,10 @@ class _VaultDetailViewState extends State<_VaultDetailView>
     if (imported == true) {
       final auth = authBloc.state;
       if (auth is AuthAuthenticated && auth.privateKey != null) {
-        final keyCopy = Uint8List.fromList(auth.privateKey!);
-        try {
-          await entryListCubit.loadIndexedEntries(keyCopy);
-        } finally {
-          keyCopy.fillRange(0, keyCopy.length, 0);
-        }
+        await entryListCubit.loadIndexedEntries(auth.privateKey!);
       }
       final privateKey = auth is AuthAuthenticated && auth.privateKey != null
-          ? Uint8List.fromList(auth.privateKey!)
+          ? auth.privateKey!
           : null;
       await detailCubit.load(widget.vaultId, privateKey);
     }
@@ -314,7 +302,6 @@ class _VaultDetailViewState extends State<_VaultDetailView>
         auth.privateKey == null) {
       return false;
     }
-    final privateKey = Uint8List.fromList(auth.privateKey!);
     final localIconPath = data.icon.startsWith('file:')
         ? Uri.parse(data.icon).toFilePath()
         : null;
@@ -325,7 +312,7 @@ class _VaultDetailViewState extends State<_VaultDetailView>
       description: data.description.trim(),
       icon: data.icon,
       color: data.color,
-      memberPrivateKey: privateKey,
+      memberPrivateKey: auth.privateKey!,
       localIconPath: localIconPath,
     );
     return cubit.state is VaultDetailLoaded;

@@ -34,6 +34,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/sign_in_method.da
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/edit_entry_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_utils.dart';
+
 import '../../../../support/vector_helpers.dart';
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
@@ -357,7 +358,7 @@ void main() {
       });
       await service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         isSessionCurrent: () => true,
       );
       expect(requests, hasLength(2));
@@ -432,7 +433,7 @@ void main() {
     );
     await service.deleteEntry(
       expected: deletionTarget(),
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       isSessionCurrent: () => true,
     );
     final secret =
@@ -477,7 +478,7 @@ void main() {
       await expectLater(
         service.deleteEntry(
           expected: deletionTarget(),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           isSessionCurrent: () => current,
         ),
         throwsA(isA<CanonicalEntryDetailException>()),
@@ -516,7 +517,7 @@ void main() {
     await expectLater(
       service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         isSessionCurrent: () => true,
       ),
       throwsA(
@@ -550,7 +551,7 @@ void main() {
     await expectLater(
       service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         isSessionCurrent: () => true,
       ),
       throwsA(
@@ -709,7 +710,7 @@ void main() {
         icon: '',
         type: EntryType.credential,
         content: edited,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       final captured =
           verify(
@@ -842,7 +843,9 @@ void main() {
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
         ),
-        privateKey: Uint8List.fromList(List.filled(32, 7)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List.filled(32, 7)),
+        ),
         binding: const SignInMethodBinding(provider: SignInProvider.google),
         fieldLabel: 'Sign-in method',
       );
@@ -915,7 +918,7 @@ void main() {
       icon: '',
       type: EntryType.credential,
       content: {...payload, 'notes': 'edited'},
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       agentLabel: adapted['agentLabel'] as String?,
     );
     final sealed =
@@ -1041,7 +1044,7 @@ void main() {
             icon: '',
             type: EntryType.credential,
             content: content,
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           );
           final captured =
               verify(
@@ -1219,7 +1222,7 @@ void main() {
                 },
               ],
             },
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           );
           expect(
             (delivered!['fields'] as List).map((field) => (field as Map)['id']),
@@ -1299,7 +1302,7 @@ void main() {
         icon: '',
         type: EntryType.key,
         content: {'type': 'KEY', 'value': 'secret-2'},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       verify(
         () => crypto.seal(
@@ -1371,7 +1374,7 @@ void main() {
           icon: '',
           type: EntryType.key,
           content: {'type': 'KEY', 'value': 'edited'},
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -1568,7 +1571,7 @@ void main() {
         icon: '',
         type: EntryType.key,
         content: {'type': 'KEY', 'value': 'new-value', 'notes': null},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
 
       final payload =
@@ -1680,7 +1683,7 @@ void main() {
             },
           ],
         },
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
 
       final captured =
@@ -1896,7 +1899,7 @@ void main() {
               ...base,
               'fields': [field('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')],
             },
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           );
           final captured =
               verify(
@@ -2031,7 +2034,7 @@ void main() {
               field(ct0Id, 'ct0', 'text'),
             ],
           },
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         );
 
         final captured =
@@ -2111,7 +2114,7 @@ void main() {
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
         ),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
       throwsA(
         isA<CanonicalEntryDetailException>().having(
@@ -2151,7 +2154,7 @@ void main() {
             createdAt: DateTime.utc(2026),
             updatedAt: DateTime.utc(2026),
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2196,7 +2199,7 @@ void main() {
             createdAt: DateTime.utc(2026),
             updatedAt: DateTime.utc(2026),
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2234,7 +2237,7 @@ void main() {
             currentRevision: '8',
             currentKeyVersion: 2,
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2272,7 +2275,7 @@ void main() {
             currentRevision: '7',
             currentKeyVersion: 3,
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2326,7 +2329,7 @@ void main() {
           currentKeyVersion: 2,
           state: MemberEntryState.archived,
         ),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       expect(requests, hasLength(2));
       expect(identical(requests[0], requests[1]), isTrue);
@@ -2449,7 +2452,7 @@ void main() {
       icon: '',
       type: EntryType.key,
       content: {'value': 'synthetic-new'},
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     test(
@@ -2560,6 +2563,7 @@ void main() {
         Uint8List? plaintext;
         try {
           grantDek = await RecipientKeyWrapper().open(
+            kind: 'entry-key',
             wrapped: base64Url.decode(
               base64Url.normalize(wrapped['encodedSealedKeyPackage'] as String),
             ),
@@ -2574,7 +2578,7 @@ void main() {
               recipientFingerprint: fingerprint,
               parentDescriptorHash: WrapperContext.hashParent(descriptor),
             ),
-            recipientSecretKey: agentSeed,
+            recipientSecretKey: testMemberPrivateKeyFrom(agentSeed),
           );
           plaintext = await XChaChaVaultEnvelopeSuite().open(
             descriptor: descriptor,

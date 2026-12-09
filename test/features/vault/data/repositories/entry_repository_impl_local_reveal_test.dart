@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
@@ -65,7 +66,7 @@ void main() {
       final revealed = await repository.revealEntry(
         vaultId: 'vault-1',
         entryId: 'entry-1',
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
 
       expect(revealed.entry.currentRevision, '12');

@@ -72,13 +72,10 @@ class RecoveryCryptoService {
     final salt = base64.decode(recoverySaltBase64);
     final recoveryKey = await _deriveKey(recoveryMnemonic, salt);
     try {
-      final privateKey = _openPrivateKey(
+      _openPrivateKey(
         recoveryKey,
         encryptedPrivateKeyByRecoveryBase64,
-      );
-      // Zeroize immediately — the caller never gets to see it, validation
-      // only cares that the MAC check passed.
-      privateKey.fillRange(0, privateKey.length, 0);
+      ).dispose();
     } finally {
       recoveryKey.fillRange(0, recoveryKey.length, 0);
     }
@@ -87,13 +84,13 @@ class RecoveryCryptoService {
   Future<Uint8List> _openRecoveryChallenge({
     required String sealedChallenge,
     required String sessionUserId,
-    required Uint8List memberSeed,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     try {
       return await RecoveryChallengeV2Crypto().open(
         encodedPackage: sealedChallenge,
         userId: sessionUserId,
-        memberSeed: memberSeed,
+        memberPrivateKey: memberPrivateKey,
       );
     } catch (_) {
       throw const RecoveryChallengeException();
@@ -125,7 +122,7 @@ class RecoveryCryptoService {
     Uint8List? newAccountSecret;
 
     final recoveryKey = await _deriveKey(recoveryMnemonic, recoverySalt);
-    Uint8List? privateKey;
+    core.SecretKeyHandle? privateKey;
     Uint8List? recoveryProof;
     IdentityKdfOutputs? outputs;
     var completed = false;
@@ -138,7 +135,7 @@ class RecoveryCryptoService {
       recoveryProof = await _openRecoveryChallenge(
         sealedChallenge: sealedChallenge,
         sessionUserId: sessionUserId,
-        memberSeed: privateKey,
+        memberPrivateKey: privateKey,
       );
 
       // Step 2: re-wrap under a fresh MK derived from the new password.
@@ -164,14 +161,16 @@ class RecoveryCryptoService {
         mnemonic.joinMnemonic(newMnemonic),
         newRecoverySalt,
       );
+      final newRecoveryKeyHandle = recoveryKeyHandle(newRecoveryKey);
+      newRecoveryKey.fillRange(0, newRecoveryKey.length, 0);
       late final Uint8List newEncryptedPrivateKeyByRecovery;
       try {
         newEncryptedPrivateKeyByRecovery = sealAccountPrivateKey(
           privateKey,
-          recoveryKeyHandle(newRecoveryKey),
+          newRecoveryKeyHandle,
         );
       } finally {
-        newRecoveryKey.fillRange(0, newRecoveryKey.length, 0);
+        newRecoveryKeyHandle.dispose();
       }
 
       final newAuthCredential = baseCredentialRevision > 0
@@ -193,11 +192,8 @@ class RecoveryCryptoService {
         newAccountSecret: newAccountSecret,
       );
     } finally {
-      // Zeroize the plaintext private key bytes in memory — the wrapped
-      // copies in the payload are the only thing that should survive.
-      if (privateKey != null) {
-        privateKey.fillRange(0, privateKey.length, 0);
-      }
+      // The wrapped copies in the payload are the only thing that survives.
+      privateKey?.dispose();
       // On success the proof is owned by the request and wiped after upload.
       if (!completed) {
         recoveryProof?.fillRange(0, recoveryProof.length, 0);
@@ -214,12 +210,18 @@ class RecoveryCryptoService {
   /// Throws [WrongRecoveryKeyException] on any failure — the Poly1305
   /// MAC check is constant-time, so callers cannot (and should not)
   /// distinguish between "wrong mnemonic" and "tampered ciphertext".
-  Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) =>
-      openAccountPrivateKey(
-        base64.decode(encryptedBase64),
-        recoveryKeyHandle(key),
-      ) ??
-      (throw const WrongRecoveryKeyException());
+  core.SecretKeyHandle _openPrivateKey(Uint8List key, String encryptedBase64) {
+    final recoveryKey = recoveryKeyHandle(key);
+    try {
+      return openAccountPrivateKey(
+            base64.decode(encryptedBase64),
+            recoveryKey,
+          ) ??
+          (throw const WrongRecoveryKeyException());
+    } finally {
+      recoveryKey.dispose();
+    }
+  }
 
   /// Recovery Key from the mnemonic text; the UTF-8 copy is wiped.
   Future<Uint8List> _deriveKey(String mnemonicText, Uint8List salt) async {

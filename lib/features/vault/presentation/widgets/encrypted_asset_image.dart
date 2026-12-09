@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -66,14 +64,13 @@ class _EncryptedAssetImageState extends State<EncryptedAssetImage> {
     if (privateKey == null || !widget.reference.startsWith('asset:')) return;
     final token = Object();
     _requestToken = token;
-    final keyCopy = Uint8List.fromList(privateKey);
     try {
       final value = await _assets.load(
         reference: widget.reference,
         target: widget.target,
         vaultId: widget.vaultId,
         entryId: widget.entryId,
-        memberPrivateKey: keyCopy,
+        memberPrivateKey: privateKey,
       );
       if (!mounted || _requestToken != token) {
         _assets.release(value);
@@ -83,8 +80,6 @@ class _EncryptedAssetImageState extends State<EncryptedAssetImage> {
       setState(() => _value = value);
     } catch (_) {
       // Corruption, scope and network failures deliberately share one fallback.
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
   }
 

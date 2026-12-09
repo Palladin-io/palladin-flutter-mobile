@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
@@ -109,7 +110,10 @@ void main() {
       );
       final grant = PendingGrantModel.fromJson(wire).toEntity();
       await expectLater(
-        review.open(grant: grant, memberPrivateKey: Uint8List(32)),
+        review.open(
+          grant: grant,
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        ),
         throwsFormatException,
       );
       expect(calls, ['/api/vaults/v-1/grants/g-1']);
@@ -142,8 +146,9 @@ void main() {
     );
     expect(
       () => requireBoundGrantReason(
-        PendingGrantModel.fromJson(wire('palladin-x25519-sealed-box-v1'))
-            .toEntity(),
+        PendingGrantModel.fromJson(
+          wire('palladin-x25519-sealed-box-v1'),
+        ).toEntity(),
       ),
       throwsFormatException,
     );

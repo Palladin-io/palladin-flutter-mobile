@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:collection';
 import 'dart:typed_data';
 
@@ -103,24 +104,26 @@ final class UnlockedVaultSession {
 /// Process-memory-only registry for unlocked Vault sessions.
 final class VaultSessionStore {
   final Map<String, UnlockedVaultSession> _sessions = {};
-  Uint8List? _memberPrivateKey;
+  // Borrowed from AuthBloc, which owns and disposes the session Member key.
+  core.SecretKeyHandle? _memberPrivateKey;
   int _memberKeySessionGeneration = 0;
 
   /// Monotonic guard for async work derived from the in-memory Member key.
   int get memberKeySessionGeneration => _memberKeySessionGeneration;
 
-  void setMemberPrivateKey(Uint8List value) {
-    if (value.length != 32) throw ArgumentError('Invalid member private key.');
-    final replacement = Uint8List.fromList(value);
-    _memberPrivateKey?.fillRange(0, _memberPrivateKey!.length, 0);
-    _memberPrivateKey = replacement;
+  void setMemberPrivateKey(core.SecretKeyHandle value) {
+    if (value.kind != 'account-private-key' &&
+        value.kind != 'member-private-key') {
+      throw ArgumentError('Invalid member private key.');
+    }
+    _memberPrivateKey = value;
     _memberKeySessionGeneration++;
   }
 
-  Uint8List copyMemberPrivateKey() {
+  core.SecretKeyHandle memberPrivateKey() {
     final value = _memberPrivateKey;
     if (value == null) throw StateError('Member key is not unlocked.');
-    return Uint8List.fromList(value);
+    return value;
   }
 
   UnmodifiableListView<String> get unlockedVaultIds =>
@@ -185,7 +188,6 @@ final class VaultSessionStore {
     for (final session in sessions) {
       session.dispose();
     }
-    _memberPrivateKey?.fillRange(0, _memberPrivateKey!.length, 0);
     _memberPrivateKey = null;
   }
 }

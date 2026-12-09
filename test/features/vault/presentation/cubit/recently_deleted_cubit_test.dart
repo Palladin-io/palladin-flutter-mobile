@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -178,7 +179,10 @@ void main() {
       });
       final cubit = build();
       await cubit.load();
-      final future = cubit.restore('deleted-id', Uint8List(32));
+      final future = cubit.restore(
+        'deleted-id',
+        testMemberPrivateKeyFrom(Uint8List(32)),
+      );
       expect(
         (cubit.state as RecentlyDeletedLoaded).items.single.entryId,
         'deleted-id',
@@ -211,7 +215,10 @@ void main() {
       ).thenAnswer((_) async {});
       final cubit = build();
       await cubit.load();
-      await cubit.restore('missing-id-1234567890', Uint8List(32));
+      await cubit.restore(
+        'missing-id-1234567890',
+        testMemberPrivateKeyFrom(Uint8List(32)),
+      );
       verifyNever(
         () => lifecycle.restoreRecoverable(
           vaultId: any(named: 'vaultId'),

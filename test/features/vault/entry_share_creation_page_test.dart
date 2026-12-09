@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import '../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -84,7 +86,7 @@ void main() {
   late StreamController<AuthState> authEvents;
   late AuthAuthenticated unlocked;
   final requests = <EntryShareCreationRequest>[];
-  final copiedKeys = <Uint8List>[];
+  final copiedKeys = <core.SecretKeyHandle>[];
   String? clipboard;
   final nativeShares = <Map<dynamic, dynamic>>[];
   setUpAll(() async {
@@ -131,7 +133,9 @@ void main() {
       userId: 'member',
       isOnboarded: true,
       isVaultLocked: false,
-      privateKey: Uint8List.fromList(List.filled(32, 9)),
+      privateKey: testMemberPrivateKeyFrom(
+        Uint8List.fromList(List.filled(32, 9)),
+      ),
       permissions: 8,
     );
     whenListen(auth, authEvents.stream, initialState: unlocked);
@@ -144,7 +148,9 @@ void main() {
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
     ).thenAnswer((invocation) async {
-      copiedKeys.add(invocation.namedArguments[#memberPrivateKey] as Uint8List);
+      copiedKeys.add(
+        invocation.namedArguments[#memberPrivateKey] as core.SecretKeyHandle,
+      );
       return _source();
     });
     when(
@@ -463,11 +469,11 @@ void main() {
   });
 
   testWidgets(
-    'source keys are wiped; whole-entry defaults and four collapsed sections',
+    'source key is borrowed; whole-entry defaults and four collapsed sections',
     (tester) async {
       await pump(tester);
-      expect(copiedKeys.single, everyElement(0));
-      expect(unlocked.privateKey, everyElement(9));
+      expect(copiedKeys.single, same(unlocked.privateKey));
+      expect(unlocked.privateKey!.isDisposed, isFalse);
       expect(find.text('synthetic-password'), findsNothing);
       expect(
         tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed,
@@ -957,7 +963,9 @@ void main() {
     'memory-key replacement clears form through foreground authority repair',
     (tester) async {
       await pump(tester);
-      getIt<VaultSessionStore>().setMemberPrivateKey(Uint8List(32));
+      getIt<VaultSessionStore>().setMemberPrivateKey(
+        testMemberPrivateKeyFrom(Uint8List(32)),
+      );
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.byType(EntryShareCreationForm), findsNothing);
@@ -966,51 +974,49 @@ void main() {
     },
   );
 
-  testWidgets(
-    'lock wipes a pending reader key immediately and rejects late plaintext',
-    (tester) async {
-      final pending = Completer<CanonicalEntrySnapshot>();
-      final source = _source();
-      when(
-        () => local.reveal(
-          expected: any(named: 'expected'),
-          memberPrivateKey: any(named: 'memberPrivateKey'),
-        ),
-      ).thenAnswer((invocation) {
-        copiedKeys.add(
-          invocation.namedArguments[#memberPrivateKey] as Uint8List,
-        );
-        return pending.future;
-      });
-      // The source remains pending, so no pumpAndSettle while its skeleton animates.
-      getIt.registerSingleton<EnvConfig>(
-        EnvConfig.staging(
-          apiBaseUrl: 'https://stage.example.test',
-          sharingWebOrigin: 'https://stage.palladin.io',
-        ),
+  testWidgets('lock rejects late plaintext from a pending reader', (
+    tester,
+  ) async {
+    final pending = Completer<CanonicalEntrySnapshot>();
+    final source = _source();
+    when(
+      () => local.reveal(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((invocation) {
+      copiedKeys.add(
+        invocation.namedArguments[#memberPrivateKey] as core.SecretKeyHandle,
       );
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: BlocProvider<AuthBloc>.value(
-            value: auth,
-            child: EntryShareCreationPage(entry: _entry),
-          ),
+      return pending.future;
+    });
+    // The source remains pending, so no pumpAndSettle while its skeleton animates.
+    getIt.registerSingleton<EnvConfig>(
+      EnvConfig.staging(
+        apiBaseUrl: 'https://stage.example.test',
+        sharingWebOrigin: 'https://stage.palladin.io',
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BlocProvider<AuthBloc>.value(
+          value: auth,
+          child: EntryShareCreationPage(entry: _entry),
         ),
-      );
-      await tester.pump();
-      expect(copiedKeys.single, everyElement(9));
-      authEvents.add(unlocked.copyWith(clearKeys: true, isVaultLocked: true));
-      await tester.pumpAndSettle();
-      expect(copiedKeys.single, everyElement(0));
-      pending.complete(source);
-      await tester.pumpAndSettle();
-      expect(source.payload, isEmpty);
-      expect(find.byType(EntryShareCreationForm), findsNothing);
-      await dispose(tester);
-    },
-  );
+      ),
+    );
+    await tester.pump();
+    expect(copiedKeys.single, same(unlocked.privateKey));
+    authEvents.add(unlocked.copyWith(clearKeys: true, isVaultLocked: true));
+    await tester.pumpAndSettle();
+    pending.complete(source);
+    await tester.pumpAndSettle();
+    expect(source.payload, isEmpty);
+    expect(find.byType(EntryShareCreationForm), findsNothing);
+    await dispose(tester);
+  });
 
   testWidgets('missing origin fails before source reveal or creation', (
     tester,
@@ -1109,7 +1115,9 @@ void main() {
       await pump(tester);
       await ready(tester);
       await create(tester);
-      getIt<VaultSessionStore>().setMemberPrivateKey(Uint8List(32));
+      getIt<VaultSessionStore>().setMemberPrivateKey(
+        testMemberPrivateKeyFrom(Uint8List(32)),
+      );
       await tester.tap(find.text('Copy sharing link'));
       await tester.pumpAndSettle();
       expect(clipboard, isNull);
@@ -1165,7 +1173,9 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
             if (call.method == 'Clipboard.setData') {
-              getIt<VaultSessionStore>().setMemberPrivateKey(Uint8List(32));
+              getIt<VaultSessionStore>().setMemberPrivateKey(
+                testMemberPrivateKeyFrom(Uint8List(32)),
+              );
               throw PlatformException(code: 'clipboard-denied');
             }
             return null;

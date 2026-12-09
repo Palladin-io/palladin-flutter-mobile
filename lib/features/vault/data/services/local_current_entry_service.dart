@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:typed_data';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
@@ -44,7 +45,7 @@ class LocalCurrentEntryService {
 
   Future<CanonicalEntrySnapshot> reveal({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => (await _reveal(
     vaultId: expected.vaultId,
     entryId: expected.id,
@@ -56,7 +57,7 @@ class LocalCurrentEntryService {
   Future<CanonicalEntrySnapshot> revealCurrent({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => (await _reveal(
     vaultId: vaultId,
     entryId: entryId,
@@ -68,7 +69,7 @@ class LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> revealCurrentWithAuthority({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) => _reveal(
     vaultId: vaultId,
     entryId: entryId,
@@ -78,7 +79,7 @@ class LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> revealPreparedWithAuthority({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberPreparationAuthority authority,
   }) => _reveal(
     vaultId: vaultId,
@@ -90,7 +91,7 @@ class LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> _reveal({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     EntryEntity? expected,
     MemberPreparationAuthority? preparationAuthority,
   }) async {

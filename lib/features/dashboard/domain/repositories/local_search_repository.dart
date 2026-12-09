@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../entities/recent_entry_entity.dart';
 import '../entities/search_result_entity.dart';
 
@@ -7,7 +6,7 @@ import '../entities/search_result_entity.dart';
 abstract interface class LocalSearchRepository {
   /// Loads and decrypts the current Vault/Entry search projections in memory.
   /// The private key is never retained by the repository.
-  Future<void> prepare(Uint8List memberPrivateKey);
+  Future<void> prepare(core.SecretKeyHandle memberPrivateKey);
 
   List<SearchResultEntity> search(String query, {int limit = 10});
 

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/vault_session_store.dart';
@@ -26,7 +25,7 @@ abstract interface class CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 
   Future<EntryEntity> createCredential({
@@ -35,7 +34,7 @@ abstract interface class CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool exposeUsername,
     required bool exposeDomain,
   });
@@ -66,7 +65,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     bool discoverDescription = false,
   }) => _create(
     vaultId: vaultId,
@@ -88,7 +87,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool exposeUsername,
     required bool exposeDomain,
     bool discoverDescription = false,
@@ -117,7 +116,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     bool discoverDescription = false,
   }) => _create(
     vaultId: vaultId,
@@ -138,7 +137,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     bool discoverDescription = false,
   }) => _create(
     vaultId: vaultId,
@@ -159,7 +158,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required EntryType type,
     required bool exposeUsername,
     required bool exposeDomain,
@@ -178,23 +177,19 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
 
     requireSession();
     _validateContent(type, content, vaultId);
-    final privateKeyCopy = _sessions.copyMemberPrivateKey();
+    final sessionPrivateKey = _sessions.memberPrivateKey();
     OpenedVaultProjection? opened;
     try {
-      var difference = privateKeyCopy.length ^ memberPrivateKey.length;
-      for (var index = 0; index < privateKeyCopy.length; index++) {
-        difference |=
-            privateKeyCopy[index] ^
-            (index < memberPrivateKey.length ? memberPrivateKey[index] : 0);
+      if (!identical(sessionPrivateKey, memberPrivateKey)) {
+        throw StateError('Unlock session changed');
       }
-      if (difference != 0) throw StateError('Unlock session changed');
       final vault = await _vaults.getEncryptedVault(vaultId);
       requireSession();
       final entryId = await _entries.issueCreationChallenge(vaultId);
       requireSession();
       opened = await _vaultCrypto.openVaultProjection(
         json: vault,
-        memberPrivateKey: privateKeyCopy,
+        memberPrivateKey: sessionPrivateKey,
       );
       requireSession();
       final discoveryKey = opened.vaultDiscoveryKey;
@@ -251,7 +246,6 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
         updatedAt: now,
       );
     } finally {
-      privateKeyCopy.fillRange(0, privateKeyCopy.length, 0);
       opened?.vaultKey.fillRange(0, opened.vaultKey.length, 0);
       opened?.vaultDiscoveryKey?.fillRange(
         0,

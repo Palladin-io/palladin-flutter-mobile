@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -86,7 +85,7 @@ abstract class RegrantCubit extends Cubit<RegrantState> {
   final String agentId;
 
   Future<void> submit({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) async {
@@ -146,7 +145,7 @@ abstract class RegrantCubit extends Cubit<RegrantState> {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   });
@@ -166,7 +165,7 @@ final class FullRegrantCubit extends RegrantCubit {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) => repository.createFullGrant(
@@ -198,7 +197,7 @@ final class GranularRegrantCubit extends RegrantCubit {
   /// A previous selection with no fields cannot form a field-set commitment.
   @override
   Future<void> submit({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) async {
@@ -220,7 +219,7 @@ final class GranularRegrantCubit extends RegrantCubit {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) => repository.createGranularGrant(
@@ -255,7 +254,7 @@ final class ScriptExecutionRegrantCubit extends RegrantCubit {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) {

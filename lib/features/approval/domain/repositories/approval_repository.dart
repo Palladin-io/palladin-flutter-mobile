@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../grants/domain/entities/grant_method.dart';
 import '../entities/pending_grant.dart';
 
@@ -67,7 +66,7 @@ abstract interface class ApprovalRepository {
   /// in-memory auth state — required to unwrap the VK. Never persisted.
   Future<void> approveGrant({
     required PendingGrant grant,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
     required List<String> fieldIds,
@@ -87,7 +86,7 @@ abstract interface class ApprovalRepository {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   });
@@ -104,7 +103,7 @@ abstract interface class ApprovalRepository {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   });
@@ -120,7 +119,7 @@ abstract interface class ApprovalRepository {
     required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
   });
 }

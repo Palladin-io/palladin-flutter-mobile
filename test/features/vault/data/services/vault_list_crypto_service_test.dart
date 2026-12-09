@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -93,7 +94,7 @@ void main() {
       final result = await VaultListCryptoService(
         remote: remote,
         crypto: crypto,
-      ).load(Uint8List(32));
+      ).load(testMemberPrivateKeyFrom(Uint8List(32)));
       expect(result.vaults.single.name, 'Engineering');
       expect(result.vaults.single.icon, 'shield');
       expect(result.vaults.single.grantMode.name, 'full');
@@ -136,7 +137,7 @@ void main() {
     final vault = await VaultListCryptoService(
       remote: remote,
       crypto: crypto,
-    ).loadOne(summary.id, Uint8List(32));
+    ).loadOne(summary.id, testMemberPrivateKeyFrom(Uint8List(32)));
 
     expect(detail.containsKey('name'), isFalse);
     expect(vault.name, 'Engineering');

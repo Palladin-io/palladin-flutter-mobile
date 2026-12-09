@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/analytics/analytics_service.dart';
@@ -128,14 +129,14 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
   /// the unlocked auth state; the caller owns zeroing its copy. [untitledLabel]
   /// is the localized fallback used for entries the source left unnamed.
   Future<void> import({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required String untitledLabel,
     String? wrappedVK,
   }) async {
     final epoch = _sessionEpoch;
     final current = state;
     if (current is! ImportWizardPreview) return;
-    if (privateKey.isEmpty) {
+    if (privateKey.isDisposed) {
       emit(const ImportWizardFailure(ImportFailureReason.crypto));
       return;
     }

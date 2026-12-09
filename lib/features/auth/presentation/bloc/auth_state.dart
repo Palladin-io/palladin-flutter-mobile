@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../domain/auth_provider_id.dart';
@@ -78,9 +76,9 @@ final class AuthAuthenticated extends AuthState {
   /// Argon2id. Held in memory only while the vault is unlocked.
   final core.SecretKeyHandle? masterKey;
 
-  /// 32-byte X25519 private key decrypted with [masterKey]. Held in
-  /// memory only while the vault is unlocked.
-  final Uint8List? privateKey;
+  /// Member private key decrypted with [masterKey], held in Rust only while
+  /// the vault is unlocked.
+  final core.SecretKeyHandle? privateKey;
 
   /// Returns a new [AuthAuthenticated] with selected fields replaced.
   ///
@@ -92,7 +90,7 @@ final class AuthAuthenticated extends AuthState {
     bool? isOnboarded,
     bool? isVaultLocked,
     core.SecretKeyHandle? masterKey,
-    Uint8List? privateKey,
+    core.SecretKeyHandle? privateKey,
     int? permissions,
     String? email,
     bool? emailVerified,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
@@ -137,7 +138,10 @@ void main() {
     };
 
     await expectLater(
-      service.openMemberVaultKey(envelope, Uint8List(32)),
+      service.openMemberVaultKey(
+        envelope,
+        testMemberPrivateKeyFrom(Uint8List(32)),
+      ),
       throwsA(
         isA<EnvelopeException>().having(
           (error) => error.kind,
@@ -149,7 +153,7 @@ void main() {
     await expectLater(
       service.openMemberVaultKey({
         'sealedVaultKeyPackage': 'legacy',
-      }, Uint8List(32)),
+      }, testMemberPrivateKeyFrom(Uint8List(32))),
       throwsA(isA<EnvelopeException>()),
     );
   });
@@ -181,7 +185,10 @@ void main() {
       };
 
       await expectLater(
-        service.openMemberVaultKey(incomplete, Uint8List(32)),
+        service.openMemberVaultKey(
+          incomplete,
+          testMemberPrivateKeyFrom(Uint8List(32)),
+        ),
         throwsA(isA<EnvelopeException>()),
       );
     },
@@ -218,7 +225,7 @@ void main() {
     await expectLater(
       service.openMemberVaultKey(
         envelope,
-        Uint8List(32),
+        testMemberPrivateKeyFrom(Uint8List(32)),
         expectedOrganizationId: '11111111-1111-4111-8111-111111111111',
         expectedVaultId: '22222222-2222-4222-8222-222222222222',
         expectedVaultKeyVersion: 3,
@@ -294,7 +301,10 @@ void main() {
       },
     };
 
-    final key = await service.openMemberVaultKey(envelope, privateKey);
+    final key = await service.openMemberVaultKey(
+      envelope,
+      testMemberPrivateKeyFrom(privateKey),
+    );
 
     expect(key, expectedKey);
     key.fillRange(0, key.length, 0);
@@ -362,6 +372,7 @@ void main() {
       object: contract,
     );
     final opened = await RecipientKeyWrapper().open(
+      kind: 'vault-key',
       wrapped: VaultProtocolBytes.base64UrlDecode(
         wrapped['encodedSealedKeyPackage']! as String,
       ),
@@ -379,7 +390,7 @@ void main() {
         recipientKeyVersion: 2,
         recipientFingerprint: fingerprint,
       ),
-      recipientSecretKey: privateKey,
+      recipientSecretKey: testMemberPrivateKeyFrom(privateKey),
     );
     expect(opened, vaultKey);
 
@@ -430,7 +441,7 @@ void main() {
       expect(
         await service.openMemberVaultKey(
           envelope,
-          seed,
+          testMemberPrivateKeyFrom(seed),
           expectedOrganizationId: organizationId,
           expectedVaultId: vaultId,
           expectedVaultKeyVersion: 6,
@@ -589,6 +600,7 @@ void main() {
       );
       expect(descriptor['wrapperSuiteId'], 'palladin-xwing-v1');
       final opened = await RecipientKeyWrapper().open(
+        kind: 'vault-discovery-key',
         wrapped: VaultProtocolBytes.base64UrlDecode(
           wrapped['encodedSealedKeyPackage'] as String,
         ),
@@ -609,7 +621,7 @@ void main() {
             agentPublicKey,
           ),
         ),
-        recipientSecretKey: agentSeed,
+        recipientSecretKey: testMemberPrivateKeyFrom(agentSeed),
       );
       expect(opened, vdk);
 

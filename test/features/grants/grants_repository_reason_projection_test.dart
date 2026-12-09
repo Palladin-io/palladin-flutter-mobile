@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -40,7 +42,8 @@ void main() {
       final reasons = _Reasons();
       final entries = _Entries();
       final index = _Index();
-      final session = VaultSessionStore()..setMemberPrivateKey(Uint8List(32));
+      final session = VaultSessionStore()
+        ..setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)));
       addTearDown(session.clear);
       final models = List.generate(
         8,
@@ -152,60 +155,58 @@ void main() {
     },
   );
 
-  test(
-    'closing a failed scope waits for in-flight projection and wipes its key',
-    () async {
-      final remote = _Remote();
-      final reasons = _Reasons();
-      final session = VaultSessionStore()
-        ..setMemberPrivateKey(Uint8List.fromList(List.filled(32, 7)));
-      addTearDown(session.clear);
-      final pending = Completer<Map<String, String>>();
-      Uint8List? heldKey;
-      when(() => remote.getGrant('vault', 'grant')).thenAnswer(
-        (_) async => GrantModel(
-          id: 'grant',
-          vaultId: 'vault',
-          agentId: 'agent',
-          status: 'active',
-          type: GrantScope.full,
-          createdAt: '2026-08-07T10:00:00Z',
-        ),
-      );
-      when(
-        () => reasons.resolve(
-          grants: any(named: 'grants'),
-          memberPrivateKey: any(named: 'memberPrivateKey'),
-        ),
-      ).thenAnswer((call) {
-        heldKey = call.namedArguments[#memberPrivateKey] as Uint8List;
-        return pending.future;
-      });
-      final repository = GrantsRepositoryImpl(
-        remote,
-        reasonResolver: reasons,
-        vaultSessionStore: session,
-      );
-      Future<Grant>? inFlight;
-      final scope = repository.withPresentationReads<void>((read) async {
-        inFlight = read('vault', 'grant');
-        await Future<void>.delayed(Duration.zero);
-        throw StateError('synthetic caller cancellation');
-      });
-      var finished = false;
-      final checkedScope = expectLater(
-        scope,
-        throwsStateError,
-      ).whenComplete(() => finished = true);
+  test('closing a failed scope waits for in-flight projection', () async {
+    final remote = _Remote();
+    final reasons = _Reasons();
+    final sessionKey = testMemberPrivateKey(7);
+    final session = VaultSessionStore()..setMemberPrivateKey(sessionKey);
+    addTearDown(session.clear);
+    final pending = Completer<Map<String, String>>();
+    core.SecretKeyHandle? heldKey;
+    when(() => remote.getGrant('vault', 'grant')).thenAnswer(
+      (_) async => GrantModel(
+        id: 'grant',
+        vaultId: 'vault',
+        agentId: 'agent',
+        status: 'active',
+        type: GrantScope.full,
+        createdAt: '2026-08-07T10:00:00Z',
+      ),
+    );
+    when(
+      () => reasons.resolve(
+        grants: any(named: 'grants'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((call) {
+      heldKey = call.namedArguments[#memberPrivateKey] as core.SecretKeyHandle;
+      return pending.future;
+    });
+    final repository = GrantsRepositoryImpl(
+      remote,
+      reasonResolver: reasons,
+      vaultSessionStore: session,
+    );
+    Future<Grant>? inFlight;
+    final scope = repository.withPresentationReads<void>((read) async {
+      inFlight = read('vault', 'grant');
       await Future<void>.delayed(Duration.zero);
-      expect(heldKey, isNotNull);
-      expect(finished, false);
-      pending.complete({'grant': 'Synthetic reason'});
-      await checkedScope;
-      await expectLater(inFlight!, throwsStateError);
-      expect(heldKey, everyElement(0));
-    },
-  );
+      throw StateError('synthetic caller cancellation');
+    });
+    var finished = false;
+    final checkedScope = expectLater(
+      scope,
+      throwsStateError,
+    ).whenComplete(() => finished = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(heldKey, isNotNull);
+    expect(finished, false);
+    pending.complete({'grant': 'Synthetic reason'});
+    await checkedScope;
+    await expectLater(inFlight!, throwsStateError);
+    expect(heldKey, same(sessionKey));
+    expect(sessionKey.isDisposed, isFalse);
+  });
 
   for (final boundary in ['lock', 'replacement']) {
     test(
@@ -213,7 +214,8 @@ void main() {
       () async {
         final remote = _Remote();
         final reasons = _Reasons();
-        final session = VaultSessionStore()..setMemberPrivateKey(Uint8List(32));
+        final session = VaultSessionStore()
+          ..setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)));
         addTearDown(session.clear);
         final pending = Completer<GrantModel>();
         when(
@@ -231,7 +233,9 @@ void main() {
         if (boundary == 'lock') {
           session.clear();
         } else {
-          session.setMemberPrivateKey(Uint8List.fromList(List.filled(32, 1)));
+          session.setMemberPrivateKey(
+            testMemberPrivateKeyFrom(Uint8List.fromList(List.filled(32, 1))),
+          );
         }
         pending.complete(
           GrantModel(
@@ -282,7 +286,7 @@ void main() {
     when(
       () => remote.listOrgGrants(pageSize: 50),
     ).thenAnswer((_) async => GrantPage(grants: [model]));
-    session.setMemberPrivateKey(memberPrivateKey);
+    session.setMemberPrivateKey(testMemberPrivateKeyFrom(memberPrivateKey));
     when(
       () => reasons.resolve(
         grants: [model],
@@ -334,7 +338,7 @@ void main() {
         ),
       ],
     );
-    session.setMemberPrivateKey(memberPrivateKey);
+    session.setMemberPrivateKey(testMemberPrivateKeyFrom(memberPrivateKey));
 
     final page = await GrantsRepositoryImpl(
       remote,
@@ -388,7 +392,7 @@ void main() {
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
     ).thenAnswer((_) async => [_memberIndexEntry('entry-b', 'Beta')]);
-    session.setMemberPrivateKey(memberPrivateKey);
+    session.setMemberPrivateKey(testMemberPrivateKeyFrom(memberPrivateKey));
 
     final page = await GrantsRepositoryImpl(
       remote,
@@ -455,7 +459,7 @@ void main() {
           memberPrivateKey: any(named: 'memberPrivateKey'),
         ),
       ).thenAnswer((_) async => [_memberIndexEntry('entry-b', 'Beta')]);
-      session.setMemberPrivateKey(memberPrivateKey);
+      session.setMemberPrivateKey(testMemberPrivateKeyFrom(memberPrivateKey));
 
       final page = await GrantsRepositoryImpl(
         remote,
@@ -507,7 +511,7 @@ void main() {
       started.add(vaultId);
       return pending[vaultId]!.future;
     });
-    session.setMemberPrivateKey(Uint8List(32));
+    session.setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)));
 
     final pageFuture = GrantsRepositoryImpl(
       remote,

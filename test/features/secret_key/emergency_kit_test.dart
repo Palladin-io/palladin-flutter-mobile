@@ -325,7 +325,7 @@ void main() {
           isOnboarded: true,
           isVaultLocked: false,
           masterKey: testMasterKey(),
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
       );
       final store = _Store();

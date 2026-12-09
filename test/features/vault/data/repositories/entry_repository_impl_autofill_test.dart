@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
@@ -35,7 +36,7 @@ void main() {
       final entryDatasource = _MockEntryRemoteDatasource();
       final cryptoService = _MockEntryCryptoService();
       final notifier = AutoFillMutationNotifier();
-      final privateKey = Uint8List(32);
+      final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
       final overwrite = ImportEntryOverwrite(
         entryId: 'entry-1',
         label: 'Example',
@@ -141,7 +142,7 @@ void main() {
       format: 'csv',
       creates: const [],
       overwrites: [overwrite('entry-1')],
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       wrappedVK: 'wrapped-vk-1',
     );
     final second = repository.importEntriesEncrypted(
@@ -149,7 +150,7 @@ void main() {
       format: 'csv',
       creates: const [],
       overwrites: [overwrite('entry-2')],
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       wrappedVK: 'wrapped-vk-2',
     );
     await pumpEventQueue();

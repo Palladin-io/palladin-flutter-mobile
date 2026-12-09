@@ -49,7 +49,7 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
         agentSignature: reason.agentSignature,
         parts: parts,
       );
-      return await RecipientKeyWrapper().open(
+      return await RecipientKeyWrapper().openWithAgentMessageKeyBytes(
         wrapped: parts.encodedSealedKeyPackage,
         context: wrapper,
         recipientSecretKey: recipientPrivateKey,

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,7 +12,7 @@ class _MockCreator extends Mock implements VaultCreator {}
 
 void main() {
   late _MockCreator creator;
-  final privateKey = Uint8List(32);
+  final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
   final vault = VaultEntity(
     id: 'v1',
     name: 'Work',
@@ -58,7 +59,7 @@ void main() {
     act: (cubit) => cubit.createVault(
       name: 'Work',
       grantMode: GrantMode.granular,
-      privateKey: Uint8List(0),
+      privateKey: (testMemberPrivateKey()..dispose()),
     ),
     expect: () => [isA<CreateVaultError>()],
     verify: (_) => verifyNever(

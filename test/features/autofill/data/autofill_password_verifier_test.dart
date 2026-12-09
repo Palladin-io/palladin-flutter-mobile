@@ -45,7 +45,9 @@ void main() {
         final crypto = _Crypto();
         final keys = UnlockResult(
           masterKey: testMasterKey(),
-          privateKey: Uint8List.fromList(List.filled(32, 8)),
+          privateKey: testMemberPrivateKeyFrom(
+            Uint8List.fromList(List.filled(32, 8)),
+          ),
         );
         var verified = false;
         when(account.getUnlockAccount).thenAnswer(
@@ -82,7 +84,7 @@ void main() {
         }
         expect(verified, isTrue);
         expect(keys.masterKey.isDisposed, isTrue);
-        expect(keys.privateKey, everyElement(0));
+        expect(keys.privateKey.isDisposed, isTrue);
       },
     );
   }
@@ -95,7 +97,9 @@ void main() {
       var authorized = false;
       final keys = UnlockResult(
         masterKey: testMasterKey(),
-        privateKey: Uint8List.fromList(List.filled(32, 8)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List.filled(32, 8)),
+        ),
       );
       when(account.getUnlockAccount).thenAnswer(
         (_) async => AccountResponse(
@@ -129,7 +133,7 @@ void main() {
       await expectLater(verifier.verify('synthetic'), throwsStateError);
       expect(authorized, isFalse);
       expect(keys.masterKey.isDisposed, isTrue);
-      expect(keys.privateKey, everyElement(0));
+      expect(keys.privateKey.isDisposed, isTrue);
     },
   );
 
@@ -143,8 +147,9 @@ void main() {
       TestWidgetsFlutterBinding.ensureInitialized();
     });
 
-    String wrapPrivateKey(core.SecretKeyHandle masterKey) =>
-        base64Url.encode(sealAccountPrivateKey(Uint8List(32), masterKey));
+    String wrapPrivateKey(core.SecretKeyHandle masterKey) => base64Url.encode(
+      sealAccountPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)), masterKey),
+    );
 
     IdentityKdfMetadata metadata(int version, String profileId) =>
         IdentityKdfMetadata.fromJson({

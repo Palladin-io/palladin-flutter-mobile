@@ -33,7 +33,9 @@ void main() {
         kdfSalt: Uint8List(16),
         encryptedPrivateKey: Uint8List(72),
         masterKey: testMasterKey(),
-        privateKey: Uint8List.fromList(List.filled(32, 8)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List.filled(32, 8)),
+        ),
       );
       when(() => account.getAccount()).thenAnswer(
         (_) async => const AccountResponse(
@@ -83,7 +85,7 @@ void main() {
       expect(cubit.state, isA<ChangePasswordFailure>());
       verifyZeroInteractions(remote);
       expect(material.masterKey.isDisposed, isTrue);
-      expect(material.privateKey, everyElement(0));
+      expect(material.privateKey.isDisposed, isTrue);
       await cubit.close();
     },
   );

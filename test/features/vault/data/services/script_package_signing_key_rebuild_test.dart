@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
@@ -44,7 +46,7 @@ final class _Entries extends CanonicalEntryDetailService {
   @override
   Future<CanonicalEntrySnapshot> reveal({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => CanonicalEntrySnapshot(
     entry: {
       'id': expected.id,
@@ -70,7 +72,7 @@ final class _Entries extends CanonicalEntryDetailService {
   @override
   Future<CanonicalScriptReference> openScriptReference({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => CanonicalScriptReference(
     entryId: expected.id,
     entryRevision: referenceRevision,
@@ -157,7 +159,7 @@ void main() {
         vaultId: _vaultId,
         grants: [grant(scriptRevision: scriptRevision)],
         signer: signer,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
 
   test('refreshes the same grant in place with the new key', () async {

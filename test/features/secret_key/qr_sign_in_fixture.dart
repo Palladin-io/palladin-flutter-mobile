@@ -75,7 +75,9 @@ AccountResponse qrAccount({int securityVersion = 2, int? memberKeyVersion}) =>
 /// Mocks wired to the vector session; tests override individual answers.
 final class QrSignInHarness {
   QrSignInHarness() {
-    sessionStore.setMemberPrivateKey(qrMemberPrivateKey());
+    sessionStore.setMemberPrivateKey(
+      testMemberPrivateKeyFrom(qrMemberPrivateKey()),
+    );
     when(
       () => datasource.read(qrSignInId),
     ).thenAnswer((_) async => qrSession());

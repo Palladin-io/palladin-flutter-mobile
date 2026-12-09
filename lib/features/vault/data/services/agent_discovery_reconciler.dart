@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:typed_data';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
@@ -44,27 +45,22 @@ final class AgentDiscoveryReconciler {
   /// during an older snapshot is not missed. Returns whether every pending
   /// Agent in every Vault was provisioned; failures are logged without values
   /// and retried by the next pass.
-  Future<bool> reconcile(Uint8List memberPrivateKey) async {
+  Future<bool> reconcile(core.SecretKeyHandle memberPrivateKey) async {
     // Checked with the generation in one step: nothing starts in background or
     // after a lock; the resume/unlock repair runs the pass instead.
     if (_suspended) return false;
     // Captured before waiting: a lock while queued must abandon this call.
     final generation = _generation;
-    final key = Uint8List.fromList(memberPrivateKey);
+    for (var active = _active; active != null; active = _active) {
+      await active;
+    }
+    if (generation != _generation) return false;
+    final pass = _pass(memberPrivateKey, generation);
+    _active = pass;
     try {
-      for (var active = _active; active != null; active = _active) {
-        await active;
-      }
-      if (generation != _generation) return false;
-      final pass = _pass(key, generation);
-      _active = pass;
-      try {
-        return await pass;
-      } finally {
-        if (identical(_active, pass)) _active = null;
-      }
+      return await pass;
     } finally {
-      key.fillRange(0, key.length, 0);
+      if (identical(_active, pass)) _active = null;
     }
   }
 
@@ -78,7 +74,10 @@ final class AgentDiscoveryReconciler {
   /// Allows passes again once the app is in the foreground and unlocked.
   void resume() => _suspended = false;
 
-  Future<bool> _pass(Uint8List memberPrivateKey, int generation) async {
+  Future<bool> _pass(
+    core.SecretKeyHandle memberPrivateKey,
+    int generation,
+  ) async {
     try {
       // Independent authority for every Vault binding: the session token.
       final organizationId = await _organizationId();
@@ -130,7 +129,7 @@ final class AgentDiscoveryReconciler {
   Future<bool> _reconcileVault({
     required String vaultId,
     required String organizationId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required int generation,
   }) async {
     final pending = (await _discovery.list(

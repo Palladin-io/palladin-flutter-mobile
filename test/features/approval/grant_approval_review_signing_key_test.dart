@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
@@ -214,7 +215,10 @@ void main() {
     );
     final grant = PendingGrantModel.fromJson(wire).toEntity();
     try {
-      await service.open(grant: grant, memberPrivateKey: Uint8List(32));
+      await service.open(
+        grant: grant,
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      );
     } catch (error) {
       return (error: error, crypto: crypto, keys: keys, entries: entries);
     }

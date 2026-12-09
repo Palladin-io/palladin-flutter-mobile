@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/approval/domain/exceptions/approval_exceptions.dart';
@@ -76,7 +77,7 @@ void main() {
       ).thenAnswer((_) async {});
 
       await cubit.submit(
-        privateKey: Uint8List.fromList([1, 2, 3]),
+        privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3])),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.get],
       );
@@ -126,7 +127,7 @@ void main() {
     ).thenAnswer((_) async {});
 
     await cubit.submit(
-      privateKey: Uint8List.fromList([1, 2, 3]),
+      privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3])),
       limit: const GrantLifetime(),
       methods: const [GrantMethod.get],
     );
@@ -172,7 +173,7 @@ void main() {
     ).thenAnswer((_) async {});
 
     await cubit.submit(
-      privateKey: Uint8List.fromList([1, 2, 3]),
+      privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3])),
       limit: const GrantLifetime(),
       methods: const [GrantMethod.inject],
     );
@@ -232,7 +233,7 @@ void main() {
       ).thenAnswer((_) async {});
 
       await cubit.submit(
-        privateKey: Uint8List.fromList([1, 2, 3]),
+        privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3])),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.exec],
       );
@@ -267,7 +268,7 @@ void main() {
       );
 
       await empty.submit(
-        privateKey: Uint8List.fromList([1, 2, 3]),
+        privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3])),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.get],
       );

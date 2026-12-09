@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -180,7 +181,7 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         localIconPath: '/synthetic/icon.png',
       );
       expect(
@@ -204,7 +205,7 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
       throwsA(
         isA<VaultSettingsException>().having(
@@ -225,7 +226,7 @@ void main() {
       description: 'Current',
       icon: 'shield',
       color: '#EB4747',
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     final captured =
@@ -257,7 +258,7 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
       throwsA(
         isA<VaultSettingsException>().having(
@@ -328,7 +329,7 @@ void main() {
           description: 'Current',
           icon: 'shield',
           color: '#EB4747',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           localIconPath: icon.path,
         ),
         throwsA(
