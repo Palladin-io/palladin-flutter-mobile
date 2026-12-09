@@ -261,7 +261,6 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
         creates: creates,
         overwrites: overwrites,
         privateKey: privateKey,
-        wrappedVK: wrappedVK,
         onProgress: (done, t) {
           if (_isCurrent(epoch)) {
             _emitImportProgress(

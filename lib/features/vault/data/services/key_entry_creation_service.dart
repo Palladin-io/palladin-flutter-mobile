@@ -16,8 +16,8 @@ import 'new_entry_field_access.dart';
 import 'vault_crypto_service.dart';
 import '../../../../core/url/credential_host.dart';
 
-/// Canonical Key/Credential creation used by system seeding; the offline
-/// design preview substitutes an in-memory fixture.
+/// Canonical Entry creation used by the Add Entry flow and system seeding;
+/// the offline design preview substitutes an in-memory fixture.
 abstract interface class CanonicalEntryCreator {
   Future<EntryEntity> create({
     required String vaultId,
@@ -26,6 +26,7 @@ abstract interface class CanonicalEntryCreator {
     required String icon,
     required Map<String, dynamic> content,
     required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
   });
 
   Future<EntryEntity> createCredential({
@@ -37,6 +38,28 @@ abstract interface class CanonicalEntryCreator {
     required core.SecretKeyHandle memberPrivateKey,
     required bool exposeUsername,
     required bool exposeDomain,
+    bool discoverDescription = false,
+    Map<String, bool> signInDiscovery = const {},
+  });
+
+  Future<EntryEntity> createScript({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  });
+
+  Future<EntryEntity> createCreditCard({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
   });
 }
 
@@ -110,6 +133,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     validateOperation: validateOperation,
   );
 
+  @override
   Future<EntryEntity> createScript({
     required String vaultId,
     required String label,
@@ -131,6 +155,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     discoverDescription: discoverDescription,
   );
 
+  @override
   Future<EntryEntity> createCreditCard({
     required String vaultId,
     required String label,

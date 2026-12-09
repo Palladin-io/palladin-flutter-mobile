@@ -103,7 +103,6 @@ void main() {
           vaultId: any(named: 'vaultId'),
           entryId: any(named: 'entryId'),
           privateKey: any(named: 'privateKey'),
-          wrappedVK: any(named: 'wrappedVK'),
         ),
       ),
     );
@@ -138,7 +137,6 @@ void main() {
           vaultId: any(named: 'vaultId'),
           entryId: any(named: 'entryId'),
           privateKey: any(named: 'privateKey'),
-          wrappedVK: any(named: 'wrappedVK'),
         ),
       ),
     );
@@ -237,22 +235,6 @@ void main() {
       expect: () => [isA<EditEntryLoading>(), isA<EditEntrySuccess>()],
       verify: (cubit) {
         expect(cubit.hasCanonicalSnapshot, isFalse);
-        verifyNever(
-          () => repository.updateEntryEncrypted(
-            vaultId: any(named: 'vaultId'),
-            entryId: any(named: 'entryId'),
-            label: any(named: 'label'),
-            description: any(named: 'description'),
-            icon: any(named: 'icon'),
-            type: any(named: 'type'),
-            payload: any(named: 'payload'),
-            urlDomain: any(named: 'urlDomain'),
-            privateKey: any(named: 'privateKey'),
-            wrappedVK: any(named: 'wrappedVK'),
-            createdAt: any(named: 'createdAt'),
-            agentFields: any(named: 'agentFields'),
-          ),
-        );
       },
     );
 

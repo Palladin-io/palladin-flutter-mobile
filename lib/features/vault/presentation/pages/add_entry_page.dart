@@ -800,8 +800,6 @@ class _AddEntryViewState extends State<_AddEntryView> {
       type: _type,
       payload: payload,
       privateKey: auth.privateKey!,
-      wrappedVK: widget.wrappedVK,
-      agentFields: CustomField.agentFieldsFrom(_allCustomFields),
       signInDiscovery: Map<String, bool>.of(_signInDiscovery),
       exposeUsername: _exposeUsername,
       exposeDomain: _exposeDomain,

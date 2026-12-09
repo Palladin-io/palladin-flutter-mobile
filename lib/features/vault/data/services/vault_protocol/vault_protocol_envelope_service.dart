@@ -39,7 +39,6 @@ abstract interface class VaultEnvelopeCryptography {
 final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
   const VaultProtocolEnvelopeService();
 
-  static const int _maximumSealedPlaintextBytes = 4096;
   static const Map<VaultAadProfile, int> _maximumCiphertextBytes = {
     VaultAadProfile.memberVaultMetadata: 16384,
     VaultAadProfile.memberIndex: 32768,
@@ -151,29 +150,5 @@ final class VaultProtocolEnvelopeService implements VaultEnvelopeCryptography {
       nonce.fillRange(0, nonce.length, 0);
       aad.fillRange(0, aad.length, 0);
     }
-  }
-
-  Future<Uint8List> openPackage({
-    required Uint8List ciphertext,
-    required Uint8List recipientPublicKey,
-    required Uint8List recipientPrivateKey,
-  }) async {
-    if (recipientPublicKey.length != 32 || recipientPrivateKey.length != 32) {
-      throw const FormatException('invalid recipient key length');
-    }
-    final overhead = 48;
-    if (ciphertext.length <= overhead ||
-        ciphertext.length > _maximumSealedPlaintextBytes + overhead) {
-      throw const FormatException('sealed Vault package exceeds limits');
-    }
-    try {
-      return core.boxSealOpen(
-        sealed: ciphertext,
-        publicKey: recipientPublicKey,
-        privateKey: recipientPrivateKey,
-      );
-    } on core.PalladinCryptoException {
-      throw const FormatException('sealed Vault package authentication failed');
-    } finally {}
   }
 }

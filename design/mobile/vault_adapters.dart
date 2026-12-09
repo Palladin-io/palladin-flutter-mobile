@@ -12,7 +12,6 @@ import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
-import 'package:mobile_palladin/features/vault/domain/entities/custom_field.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/vault_repository.dart';
@@ -330,32 +329,80 @@ class _EntryRepository with _Unsupported implements EntryRepository {
     required String vaultId,
     required String entryId,
     required core.SecretKeyHandle privateKey,
-    String? wrappedVK,
   }) async => RevealedEntry(
     entry: vaultPreview.records[entryId]!,
     payload: _copy(vaultPreview.payloads[entryId]!),
   );
-  @override
-  Future<EntryEntity> createEntryEncrypted({
-    required String vaultId,
-    required String label,
-    String? description,
-    String? icon,
-    required EntryType type,
-    required Map<String, dynamic> payload,
-    String? urlDomain,
-    required core.SecretKeyHandle privateKey,
-    String? wrappedVK,
-    List<AgentField>? agentFields,
-  }) async => vaultPreview.put(
+}
+
+/// Offline Add Entry writes keep the submitted label, description and icon.
+class _PreviewEntryCreator implements CanonicalEntryCreator {
+  EntryEntity _put(
+    String vaultId,
+    String label,
+    String description,
+    String icon,
+    EntryType type,
+    Map<String, dynamic> content,
+  ) => vaultPreview.put(
     id: 'entry-preview-${++vaultPreview.serial}',
     vaultId: vaultId,
     label: label,
     description: description,
-    icon: icon,
+    icon: icon.isEmpty ? null : icon,
     type: type,
-    payload: payload,
+    payload: content,
   );
+
+  @override
+  Future<EntryEntity> create({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  }) async => _put(vaultId, label, description, icon, EntryType.key, content);
+
+  @override
+  Future<EntryEntity> createCredential({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    required bool exposeUsername,
+    required bool exposeDomain,
+    bool discoverDescription = false,
+    Map<String, bool> signInDiscovery = const {},
+  }) async =>
+      _put(vaultId, label, description, icon, EntryType.credential, content);
+
+  @override
+  Future<EntryEntity> createScript({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  }) async =>
+      _put(vaultId, label, description, icon, EntryType.script, content);
+
+  @override
+  Future<EntryEntity> createCreditCard({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  }) async =>
+      _put(vaultId, label, description, icon, EntryType.creditCard, content);
 }
 
 class _VaultRepository with _Unsupported implements VaultRepository {
@@ -413,7 +460,7 @@ class _VaultCreator implements VaultCreator {
 
 /// In-memory Entry writes for the Agent Tests seeder; payloads are the exact
 /// plaintext the production seeder would encrypt.
-class _AgentTestsEntries implements CanonicalEntryCreator {
+class _AgentTestsEntries with _Unsupported implements CanonicalEntryCreator {
   @override
   Future<EntryEntity> create({
     required String vaultId,
@@ -422,6 +469,7 @@ class _AgentTestsEntries implements CanonicalEntryCreator {
     required String icon,
     required Map<String, dynamic> content,
     required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
   }) async => vaultPreview.put(
     id: 'entry-preview-${++vaultPreview.serial}',
     vaultId: vaultId,
@@ -441,6 +489,8 @@ class _AgentTestsEntries implements CanonicalEntryCreator {
     required core.SecretKeyHandle memberPrivateKey,
     required bool exposeUsername,
     required bool exposeDomain,
+    bool discoverDescription = false,
+    Map<String, bool> signInDiscovery = const {},
   }) async => vaultPreview.put(
     id: 'entry-preview-${++vaultPreview.serial}',
     vaultId: vaultId,
@@ -719,7 +769,9 @@ Future<void> registerVaultPreview({String? agentTests}) async {
   await _registerAgentTestsPreview(
     agentTests ?? Uri.base.queryParameters['agentTests'],
   );
-  await factory<CreateEntryCubit>(() => CreateEntryCubit(repository: entries));
+  await factory<CreateEntryCubit>(
+    () => CreateEntryCubit(keyCreationService: _PreviewEntryCreator()),
+  );
   await factory<EditEntryCubit>(
     () => EditEntryCubit(
       repository: entries,

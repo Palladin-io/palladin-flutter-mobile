@@ -525,54 +525,6 @@ class VaultCryptoService {
       signer.dispose();
     }
   }
-
-  /// Generates a random 32-byte vault key, derives the user's X25519
-  /// public key from [privateKey], seals the VK for that public key,
-  /// and returns the sealed bytes base64-encoded.
-  ///
-  /// The plaintext VK is
-  /// zeroed before returning — only the sealed copy survives this
-  /// call.
-  Future<String> generateWrappedVK(Uint8List privateKey) async {
-    final vk = core.randomBytes(length: 32);
-    try {
-      final publicKey = core.scalarMultBase(privateKey: privateKey);
-
-      final wrapped = core.boxSeal(
-        plaintext: vk,
-        recipientPublicKey: publicKey,
-      );
-
-      return base64.encode(wrapped);
-    } finally {
-      // The wrapped copy is the only VK that should survive this method.
-      vk.fillRange(0, vk.length, 0);
-    }
-  }
-
-  /// Generates a random 32-byte vault key, seals it directly for the
-  /// supplied X25519 [publicKey], and returns the sealed bytes
-  /// base64-encoded.
-  ///
-  /// Use this variant when the private key is unavailable (e.g. during
-  /// the onboarding flow where the keypair is generated, used to build
-  /// the setup payload, and then zeroed before this call). The public
-  /// key from [OnboardingSetupPayload.publicKey] is passed directly so
-  /// no private-key material is needed.
-  ///
-  /// The plaintext VK is zeroized before returning.
-  Future<String> generateWrappedVKFromPublicKey(Uint8List publicKey) async {
-    final vk = core.randomBytes(length: 32);
-    try {
-      final wrapped = core.boxSeal(
-        plaintext: vk,
-        recipientPublicKey: publicKey,
-      );
-      return base64.encode(wrapped);
-    } finally {
-      vk.fillRange(0, vk.length, 0);
-    }
-  }
 }
 
 /// Complete create transition plus the only raw key retained by the caller.

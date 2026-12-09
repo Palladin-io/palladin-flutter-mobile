@@ -451,7 +451,6 @@ void main() {
           vaultId: any(named: 'vaultId'),
           entryId: any(named: 'entryId'),
           privateKey: any(named: 'privateKey'),
-          wrappedVK: any(named: 'wrappedVK'),
         ),
       ).thenAnswer(
         (_) async => RevealedEntry(
@@ -527,7 +526,6 @@ void main() {
             vaultId: 'v1',
             entryId: 'e1',
             privateKey: any(named: 'privateKey'),
-            wrappedVK: any(named: 'wrappedVK'),
           ),
         ).called(1);
         expect(clipboardCalls, hasLength(1));
@@ -565,7 +563,6 @@ void main() {
           vaultId: 'v1',
           entryId: 'e1',
           privateKey: any(named: 'privateKey'),
-          wrappedVK: any(named: 'wrappedVK'),
         ),
       ).called(1);
 
@@ -618,7 +615,6 @@ void main() {
           vaultId: any(named: 'vaultId'),
           entryId: any(named: 'entryId'),
           privateKey: any(named: 'privateKey'),
-          wrappedVK: any(named: 'wrappedVK'),
         ),
       );
     });

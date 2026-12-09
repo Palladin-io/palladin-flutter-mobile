@@ -27,7 +27,7 @@ import 'package:mobile_palladin/features/vault/data/services/member_entry_list_s
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
-import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
+import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/create_entry_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/global_entries_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
@@ -41,7 +41,7 @@ class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 class _Vaults extends MockCubit<VaultListState> implements VaultListCubit {}
 
-class _Entries extends Mock implements EntryRepository {}
+class _Entries extends Mock implements CanonicalEntryCreator {}
 
 class _LocalEntries extends Mock implements LocalCurrentEntryService {}
 
@@ -136,7 +136,7 @@ void main() {
       when(vaults.lock).thenReturn(null);
       getIt.registerSingleton<VaultListCubit>(vaults);
       getIt.registerFactory<CreateEntryCubit>(
-        () => CreateEntryCubit(repository: _Entries()),
+        () => CreateEntryCubit(keyCreationService: _Entries()),
       );
       getIt.registerFactory<GlobalEntriesCubit>(
         () => GlobalEntriesCubit(

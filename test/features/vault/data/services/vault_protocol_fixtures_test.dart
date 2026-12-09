@@ -10,7 +10,6 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_kdf.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
-import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 const _pinnedManifestSha256 =
     'b3cbd9bee6a663789fae4047931e411abb3ad0c15fa2204a747be6c09b54fd9e';
@@ -180,29 +179,6 @@ void main() {
     });
   }
 
-  final sealedVectors = [
-    ...envelopes['sealedBoxVectors']! as List,
-    ...rotation['pendingSealedBoxVectors']! as List,
-  ].map(_objectMap).toList();
-  for (final vector in sealedVectors) {
-    test('opens authenticated ${vector['id']} package', () async {
-      final envelope = _objectMap(vector['envelope']);
-      final encoded =
-          envelope['sealedVaultKeyPackage'] ?? envelope['agentWrappedVdk'];
-      final plaintext = await envelopeService.openPackage(
-        ciphertext: VaultProtocolBytes.base64UrlDecode(encoded! as String),
-        recipientPublicKey: VaultProtocolBytes.hex(
-          vector['recipientPublicKeyHex']! as String,
-        ),
-        recipientPrivateKey: VaultProtocolBytes.hex(
-          vector['recipientPrivateKeyHex']! as String,
-        ),
-      );
-      expect(utf8.decode(plaintext), vector['plaintextCanonical']);
-      plaintext.fillRange(0, plaintext.length, 0);
-    });
-  }
-
   for (final raw in signatures['vectors']! as List) {
     final vector = _objectMap(raw);
     test('verifies canonical ${vector['id']} signature', () async {
@@ -265,7 +241,7 @@ void main() {
     },
   );
 
-  test('rejects invalid signature and wrong sealed-box recipient', () async {
+  test('rejects invalid signature', () async {
     final cases = (negatives['cases']! as List).map(_objectMap).toList();
     final invalidSignature = cases.firstWhere(
       (item) => item['id'] == 'invalid-vault-manifest-signature',
@@ -285,34 +261,6 @@ void main() {
         ),
       ),
       isFalse,
-    );
-
-    final wrongRecipient = cases.firstWhere(
-      (item) => item['id'] == 'sealed-box-wrong-recipient',
-    );
-    // libsodium crypto_box_seed_keypair: sk = SHA-512(seed)[0..32].
-    final recipientPrivateKey = Uint8List.fromList(
-      sha512
-          .convert(
-            VaultProtocolBytes.hex(
-              wrongRecipient['recipientSeedHex']! as String,
-            ),
-          )
-          .bytes
-          .sublist(0, 32),
-    );
-    final envelope = _objectMap(wrongRecipient['envelope']);
-    await expectLater(
-      envelopeService.openPackage(
-        ciphertext: VaultProtocolBytes.base64UrlDecode(
-          envelope['agentWrappedVdk']! as String,
-        ),
-        recipientPublicKey: core.scalarMultBase(
-          privateKey: recipientPrivateKey,
-        ),
-        recipientPrivateKey: recipientPrivateKey,
-      ),
-      throwsA(anything),
     );
   });
 

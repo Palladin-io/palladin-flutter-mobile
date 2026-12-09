@@ -192,56 +192,6 @@ void main() {
     expect(jsonEncode(discovery), isNot(contains('password')));
   });
 
-  test('Grant is sorted, filtered and carries exact result modes', () {
-    final grant = VaultPlaintextProjector.grantPayload(credential, {
-      'credential.totp',
-      'credential.password',
-    });
-    expect(grant.containsKey('capabilities'), isFalse);
-    expect(grant['fields'], [
-      {
-        'id': 'credential.password',
-        'kind': 'concealed',
-        'mode': 'value',
-        'value': 'secret',
-      },
-      {
-        'id': 'credential.totp',
-        'kind': 'totp',
-        'mode': 'derived',
-        'value': {
-          'secret': 'JBSWY3DPEHPK3PXP',
-          'algorithm': 'SHA1',
-          'digits': 6,
-          'period': 30,
-          'issuer': null,
-          'account': null,
-        },
-      },
-    ]);
-    expect(
-      () => VaultPlaintextProjector.grantPayload(credential, {
-        'credential.username',
-      }),
-      throwsA(isA<VaultPlaintextFormatException>()),
-    );
-  });
-
-  test(
-    'wire MemberSecret projection is byte-equivalent to typed projection',
-    () {
-      final typed = VaultPlaintextProjector.grantPayload(credential, {
-        'credential.password',
-        'credential.totp',
-      });
-      final wire = VaultPlaintextProjector.grantPayloadFromJson(
-        Map<String, dynamic>.from(credential.toJson()),
-        {'credential.password', 'credential.totp'},
-      );
-      expect(canonicalVaultJson(wire), canonicalVaultJson(typed));
-    },
-  );
-
   test('policy must exactly cover the typed content union', () {
     expect(
       () => MemberSecret(
@@ -347,11 +297,6 @@ void main() {
       expect(
         jsonEncode(VaultPlaintextCodec.agentDiscovery(secret)),
         isNot(contains('github')),
-      );
-      expect(
-        () =>
-            VaultPlaintextProjector.grantPayload(secret, {'custom:$unknownId'}),
-        throwsA(isA<VaultPlaintextFormatException>()),
       );
     });
 

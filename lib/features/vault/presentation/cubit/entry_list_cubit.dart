@@ -163,7 +163,6 @@ class EntryListCubit extends Cubit<EntryListState> {
         vaultId: vaultId,
         entryId: entryId,
         privateKey: privateKey,
-        wrappedVK: _wrappedVK,
       );
       // Refresh state in case it changed during the await.
       final newState = state;

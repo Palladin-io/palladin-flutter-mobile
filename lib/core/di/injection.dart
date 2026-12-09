@@ -151,7 +151,6 @@ import '../../features/vault/data/export/export_sharer.dart';
 import '../../features/vault/data/export/protected_export_staging.dart';
 import '../../features/vault/data/export/export_serializers.dart';
 import '../../features/vault/data/export/canonical_export_service.dart';
-import '../../features/vault/data/services/entry_crypto_service.dart';
 import '../../features/vault/data/services/encrypted_presentation_asset_service.dart';
 import '../../features/vault/data/services/member_sync_cache.dart';
 import '../../features/vault/data/services/member_sync_service.dart';
@@ -740,7 +739,6 @@ void configureDependencies(EnvConfig config) {
   );
 
   // Entry — data layer
-  getIt.registerLazySingleton<EntryCryptoService>(() => EntryCryptoService());
   getIt.registerLazySingleton<TotpService>(() => const TotpService());
   getIt.registerLazySingleton<EntryRemoteDatasource>(
     () => EntryRemoteDatasource(getIt<Dio>()),
@@ -787,8 +785,6 @@ void configureDependencies(EnvConfig config) {
   getIt.registerLazySingleton<EntryRepository>(
     () => EntryRepositoryImpl(
       entryDatasource: getIt<EntryRemoteDatasource>(),
-      vaultDatasource: getIt<VaultRemoteDatasource>(),
-      cryptoService: getIt<EntryCryptoService>(),
       canonicalImport: getIt<CanonicalImportProjectionService>(),
       autoFillMutationNotifier: getIt<AutoFillMutationNotifier>(),
       localCurrentEntry: getIt<LocalCurrentEntryService>(),
@@ -858,10 +854,8 @@ void configureDependencies(EnvConfig config) {
     ),
   );
   getIt.registerFactory<CreateEntryCubit>(
-    () => CreateEntryCubit(
-      repository: getIt<EntryRepository>(),
-      keyCreationService: getIt<KeyEntryCreationService>(),
-    ),
+    () =>
+        CreateEntryCubit(keyCreationService: getIt<KeyEntryCreationService>()),
   );
   getIt.registerFactory<AgentDiscoveryCubit>(
     () => AgentDiscoveryCubit(getIt<AgentDiscoveryRemoteDatasource>()),
