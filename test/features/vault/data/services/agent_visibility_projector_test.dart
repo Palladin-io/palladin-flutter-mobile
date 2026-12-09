@@ -194,7 +194,7 @@ void main() {
     );
   });
 
-  test('grantable field set omits an authorized but absent optional value', () {
+  test('an authorized optional field without a value stays grantable', () {
     final secret = _credential(
       url: null,
       access: const {
@@ -203,7 +203,15 @@ void main() {
         'notes': 'onGrantValue',
       },
     );
-    expect(AgentVisibilityProjector.grantableFieldIds(secret), ['username']);
+    expect(AgentVisibilityProjector.grantableFieldIds(secret), [
+      'url',
+      'username',
+      'notes',
+    ]);
+    final payload = AgentVisibilityProjector.grantPayloadV2(secret, const [
+      'url',
+    ]);
+    expect((payload['fields'] as List).single, containsPair('value', null));
   });
 
   test('notes use the namespaced public contract id', () {

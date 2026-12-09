@@ -1226,7 +1226,12 @@ void main() {
           );
           expect(
             (delivered!['fields'] as List).map((field) => (field as Map)['id']),
-            mode == 'all' ? ['custom:$fieldId', 'key.value'] : ['key.value'],
+            // The policy-authorized empty notes field is grantable, as on web.
+            switch (mode) {
+              'all' => ['custom:$fieldId', 'key.notes', 'key.value'],
+              'never' => ['key.notes', 'key.value'],
+              _ => ['key.value'],
+            },
           );
           expect(delivered!['schema'], 'palladin.grant-payload.v2');
           if (mode == 'all' && kind == 'totp') {

@@ -8,17 +8,14 @@ import '../../domain/entities/entry_entity.dart';
 /// computed by the shared core. Approval UI keeps its policy field ids; this
 /// boundary maps them to MemberSecret ids and back.
 abstract final class AgentVisibilityProjector {
-  /// Policy-authorized fields that currently project into a Grant, in UI
-  /// policy ids. An optional field without a value is not grantable.
+  /// Policy-authorized grantable fields, in UI policy ids. As on the web, an
+  /// optional field without a value stays grantable and projects as `null`.
   static List<String> grantableFieldIds(Map<String, dynamic> secret) {
     final type = _type(secret);
     final candidates =
         (jsonDecode(_project(secret, 'grantableFieldIds', const [])) as List)
             .cast<String>();
-    return [
-      for (final id in candidates)
-        if (_projects(secret, id)) policyFieldId(type, id),
-    ];
+    return [for (final id in candidates) policyFieldId(type, id)];
   }
 
   /// The GrantPayload v2 of [fieldIds] (UI policy, grant or MemberSecret ids).
@@ -132,18 +129,6 @@ abstract final class AgentVisibilityProjector {
         'creditCard' => EntryType.creditCard,
         _ => throw const FormatException('Unknown canonical Entry type'),
       };
-
-  /// A field is grantable only while it projects to a present value.
-  static bool _projects(Map<String, dynamic> secret, String id) {
-    try {
-      final payload = jsonDecode(_project(secret, 'grantPayloadV2', [id]));
-      return ((payload as Map)['fields'] as List).every(
-        (field) => (field as Map)['value'] != null,
-      );
-    } on FormatException {
-      return false;
-    }
-  }
 
   static String _project(
     Map<String, dynamic> secret,
