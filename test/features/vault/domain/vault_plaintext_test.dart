@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 
 void main() {
@@ -23,6 +24,8 @@ void main() {
         'algorithm': 'SHA1',
         'digits': 6,
         'period': 30,
+        'issuer': null,
+        'account': null,
       },
       notes: null,
       customFields: [
@@ -31,7 +34,6 @@ void main() {
           label: 'Tenant',
           kind: 'text',
           value: 'Acme',
-          includeInMemberIndex: true,
         ),
       ],
     ),
@@ -141,7 +143,9 @@ void main() {
         'public-asset:|1|https%3A%2F%2Fassets.example.com%2Ficon.png',
       );
       final roundTrip = MemberIndex.fromJson({
-        ...VaultPlaintextProjector.memberIndex(credential).toJson(),
+        ...MemberIndex.fromJson(
+          VaultPlaintextCodec.memberIndex(credential),
+        ).toJson(),
         'icon': icon?.toJson(),
       });
       expect(roundTrip.icon, isNull);
@@ -149,7 +153,9 @@ void main() {
   );
 
   test('MemberIndex contains only safe list projection fields', () {
-    final index = VaultPlaintextProjector.memberIndex(credential).toJson();
+    final index = MemberIndex.fromJson(
+      VaultPlaintextCodec.memberIndex(credential),
+    ).toJson();
     expect(index['username'], 'patryk@example.com');
     expect(index['urlDomain'], 'github.com');
     expect(jsonEncode(index), isNot(contains('secret')));
@@ -176,7 +182,7 @@ void main() {
   });
 
   test('Discovery contains only discovery fields in ASCII order', () {
-    final discovery = VaultPlaintextProjector.agentDiscovery(credential)!;
+    final discovery = VaultPlaintextCodec.agentDiscovery(credential)!;
     final fields = discovery['fields']! as List<Object?>;
     expect(fields, [
       {'id': 'credential.urlDomain', 'value': 'github.com'},
@@ -207,6 +213,8 @@ void main() {
           'algorithm': 'SHA1',
           'digits': 6,
           'period': 30,
+          'issuer': null,
+          'account': null,
         },
       },
     ]);
@@ -358,9 +366,14 @@ void main() {
         'type': 'palladin.signin.v1',
         'value': {'provider': 'github', 'account': null},
       });
-      expect(VaultPlaintextProjector.memberIndex(secret).customIndex, isEmpty);
       expect(
-        jsonEncode(VaultPlaintextProjector.agentDiscovery(secret)),
+        MemberIndex.fromJson(
+          VaultPlaintextCodec.memberIndex(secret),
+        ).customIndex,
+        isEmpty,
+      );
+      expect(
+        jsonEncode(VaultPlaintextCodec.agentDiscovery(secret)),
         isNot(contains('github')),
       );
       expect(
@@ -540,7 +553,7 @@ void main() {
           'custom:$teamId': AgentFieldAccess.discovery,
         },
       );
-      final discovery = VaultPlaintextProjector.agentDiscovery(secret)!;
+      final discovery = VaultPlaintextCodec.agentDiscovery(secret)!;
       const signInValue =
           '{"entry":{"entryId":"$entryId","vaultId":"$vaultId"},'
           '"provider":"google","schema":"palladin.signin.v1"}';
@@ -571,7 +584,7 @@ void main() {
         custom: {'custom:$signInId': AgentFieldAccess.never},
       );
       expect(
-        jsonEncode(VaultPlaintextProjector.agentDiscovery(hidden)),
+        jsonEncode(VaultPlaintextCodec.agentDiscovery(hidden)),
         isNot(contains('signIn')),
       );
       final unlinked = secretWith(
@@ -581,8 +594,7 @@ void main() {
         custom: {'custom:$signInId': AgentFieldAccess.discovery},
       );
       expect(
-        (VaultPlaintextProjector.agentDiscovery(unlinked)!['fields'] as List)
-            .last,
+        (VaultPlaintextCodec.agentDiscovery(unlinked)!['fields'] as List).last,
         {
           'id': 'signIn',
           'value':
@@ -607,7 +619,7 @@ void main() {
           'custom:$otherSignInId': AgentFieldAccess.discovery,
         },
       );
-      expect(VaultPlaintextProjector.agentDiscovery(secret)!['fields'], [
+      expect(VaultPlaintextCodec.agentDiscovery(secret)!['fields'], [
         {'id': 'credential.urlDomain', 'value': 'example.test'},
       ]);
     });

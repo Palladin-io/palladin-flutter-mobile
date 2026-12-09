@@ -259,7 +259,6 @@ class CanonicalImportProjectionService {
             label: _nfc((raw['label'] as String?) ?? ''),
             kind: _nfc(kind),
             value: raw['value'],
-            includeInMemberIndex: raw['agentVisible'] == true,
           );
         })
         .toList(growable: false);
@@ -282,8 +281,9 @@ class CanonicalImportProjectionService {
 
   String? _domain(String? rawUrl, String? normalizedDomain) {
     final derived = ImportNormalizer.hostFrom(rawUrl)?.toLowerCase();
-    final normalized = ImportNormalizer.hostFrom(normalizedDomain)
-        ?.toLowerCase();
+    final normalized = ImportNormalizer.hostFrom(
+      normalizedDomain,
+    )?.toLowerCase();
     if (derived != null && normalized != null && derived != normalized) {
       throw const FormatException('Credential URL domain mismatch');
     }

@@ -15,6 +15,7 @@ import '../../domain/entities/vault_plaintext.dart';
 import '../models/vault_v2_contracts.dart';
 import 'vault_protocol/vault_protocol_fingerprint.dart' as protocol;
 import 'vault_protocol/vault_signing_key.dart';
+import 'vault_plaintext_codec.dart';
 
 /// Zero-knowledge crypto pipeline for vault creation.
 ///
@@ -289,7 +290,10 @@ class VaultCryptoService {
       keyVersion: currentJson['keyVersion'] as int,
       memberKeyGeneration: memberKeyGeneration,
     );
-    final plaintext = canonicalVaultJson(metadata.toJson());
+    final plaintext = VaultPlaintextCodec.encode(
+      VaultPlaintextKind.memberVaultMetadata,
+      metadata.toJson(),
+    );
     try {
       final suite = CryptoSuiteRegistry().resolveWire(
         currentJson['cryptoSuiteId'] as String,
@@ -400,7 +404,10 @@ class VaultCryptoService {
         color: color?.toUpperCase(),
         grantMode: grantMode == GrantMode.full ? 'full' : 'granular',
       );
-      metadataPlaintext = canonicalVaultJson(metadata.toJson());
+      metadataPlaintext = VaultPlaintextCodec.encode(
+        VaultPlaintextKind.memberVaultMetadata,
+        metadata.toJson(),
+      );
       final metadataPayload = await suite.seal(
         descriptor: metadataDescriptor,
         rootKey: vk,

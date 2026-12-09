@@ -335,7 +335,6 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
             label: field['label'] as String? ?? '',
             kind: field['type'] as String,
             value: field['value'],
-            includeInMemberIndex: field['agentVisible'] == true,
           ),
         )
         .toList(growable: false);
@@ -384,6 +383,11 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
       discoverDescription: discoverDescription,
       exposeUsername: exposeUsername,
       exposeDomain: exposeDomain,
+      discoverableCustomFieldIds: {
+        for (final field
+            in (raw['fields'] as List? ?? const []).whereType<Map>())
+          if (field['agentVisible'] == true) 'custom:${field['id']}',
+      },
     );
     for (final field in custom) {
       if (field.kind == SignInMethodField.collectionType &&

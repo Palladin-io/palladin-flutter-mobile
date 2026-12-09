@@ -8,6 +8,7 @@ Map<String, AgentFieldAccess> newEntryFieldAccess(
   bool discoverDescription = false,
   bool exposeUsername = false,
   bool exposeDomain = false,
+  Set<String> discoverableCustomFieldIds = const {},
 }) => {
   'memberLabel': AgentFieldAccess.never,
   'agentLabel': AgentFieldAccess.discovery,
@@ -48,7 +49,10 @@ Map<String, AgentFieldAccess> newEntryFieldAccess(
         ? AgentFieldAccess.onGrantDerived
         : type == VaultEntryType.creditCard
         ? AgentFieldAccess.onGrantRuntime
-        : field.includeInMemberIndex
+        // A concealed value never reaches the organization-wide Discovery.
+        : discoverableCustomFieldIds.contains(field.fieldId) &&
+              field.kind != 'concealed' &&
+              type != VaultEntryType.script
         ? AgentFieldAccess.discovery
         : type == VaultEntryType.script
         ? AgentFieldAccess.onGrantRuntime

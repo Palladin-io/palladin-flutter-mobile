@@ -12,6 +12,7 @@ import 'package:mobile_palladin/features/vault/data/services/agent_test_derivati
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:mobile_palladin/features/vault/domain/exceptions/entry_exceptions.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -575,9 +576,7 @@ void main() {
         secret.agentFieldAccess['custom:44444455-6677-4889-9aab-ccddeeff0011'],
         AgentFieldAccess.never,
       );
-      final discovery = VaultPlaintextProjector.agentDiscovery(
-        secret,
-      ).toString();
+      final discovery = VaultPlaintextCodec.agentDiscovery(secret).toString();
       expect(discovery, contains('signInMethods'));
       expect(discovery, isNot(contains('synthetic@example.test')));
       expect(secret.agentFieldAccess['agentLabel'], AgentFieldAccess.discovery);
@@ -644,7 +643,7 @@ void main() {
     expect(secret.content.toJson()['cvv'], '012');
     expect(secret.agentFieldAccess['creditCard.cvv'], AgentFieldAccess.never);
     expect(
-      VaultPlaintextProjector.memberIndex(secret).toString(),
+      MemberIndex.fromJson(VaultPlaintextCodec.memberIndex(secret)).toString(),
       isNot(contains('012')),
     );
     expect(
@@ -652,8 +651,91 @@ void main() {
       AgentFieldAccess.onGrantRuntime,
     );
     expect(
-      VaultPlaintextProjector.agentDiscovery(secret).toString(),
+      VaultPlaintextCodec.agentDiscovery(secret).toString(),
       isNot(contains('private-account-number')),
+    );
+  });
+
+  test('Agent visibility of custom fields is Discovery access only', () async {
+    const visibleId = '44444455-6677-4889-9aab-ccddeeff0021';
+    const hiddenId = '44444455-6677-4889-9aab-ccddeeff0022';
+    const concealedId = '44444455-6677-4889-9aab-ccddeeff0023';
+    await service().createCredential(
+      vaultId: vaultId,
+      label: 'Synthetic',
+      description: '',
+      icon: '',
+      content: {
+        'type': 'CREDENTIAL',
+        'username': 'synthetic',
+        'password': 'synthetic',
+        'fields': [
+          {
+            'id': visibleId,
+            'label': 'Tenant',
+            'type': 'text',
+            'value': 'visible-tenant',
+            'agentVisible': true,
+          },
+          {
+            'id': hiddenId,
+            'label': 'Region',
+            'type': 'text',
+            'value': 'hidden-region',
+          },
+          {
+            'id': concealedId,
+            'label': 'PIN',
+            'type': 'concealed',
+            'value': 'synthetic-pin',
+            'agentVisible': true,
+          },
+        ],
+      },
+      exposeUsername: false,
+      exposeDomain: false,
+      memberPrivateKey: Uint8List(32),
+    );
+
+    final secret =
+        verify(
+              () => entryCrypto.seal(
+                organizationId: any(named: 'organizationId'),
+                vaultId: any(named: 'vaultId'),
+                entryId: any(named: 'entryId'),
+                revision: any(named: 'revision'),
+                vaultKeyVersion: any(named: 'vaultKeyVersion'),
+                vdkVersion: any(named: 'vdkVersion'),
+                memberKeyGeneration: any(named: 'memberKeyGeneration'),
+                operation: any(named: 'operation'),
+                secret: captureAny(named: 'secret'),
+                vaultKey: any(named: 'vaultKey'),
+                vaultDiscoveryKey: any(named: 'vaultDiscoveryKey'),
+              ),
+            ).captured.single
+            as MemberSecret;
+
+    expect(
+      secret.agentFieldAccess['custom:$visibleId'],
+      AgentFieldAccess.discovery,
+    );
+    expect(
+      secret.agentFieldAccess['custom:$hiddenId'],
+      AgentFieldAccess.onGrantValue,
+    );
+    expect(
+      secret.agentFieldAccess['custom:$concealedId'],
+      AgentFieldAccess.onGrantValue,
+    );
+    expect(
+      MemberIndex.fromJson(
+        VaultPlaintextCodec.memberIndex(secret),
+      ).customIndex.map((field) => field.id),
+      ['custom:$visibleId', 'custom:$hiddenId'],
+    );
+    expect(
+      VaultPlaintextCodec.agentDiscovery(secret).toString(),
+      allOf(contains('visible-tenant'), isNot(contains('synthetic-pin'))),
     );
   });
 

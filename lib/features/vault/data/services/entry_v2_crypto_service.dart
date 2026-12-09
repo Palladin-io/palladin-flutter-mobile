@@ -8,6 +8,7 @@ import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../models/entry_v2_contracts.dart';
+import 'vault_plaintext_codec.dart';
 import 'vault_protocol/vault_signing_key.dart';
 
 /// Canonical protocol-v2 crypto pipeline for Entry projections and secrets.
@@ -122,7 +123,7 @@ class EntryV2CryptoService {
         remainingUses: remainingUses,
       ),
     );
-    final plaintext = canonicalVaultJson(grantPayload);
+    final plaintext = VaultPlaintextCodec.encodeGrantPayload(grantPayload);
     try {
       final envelope = await _sealEnvelope(
         XChaChaVaultEnvelopeSuite(),
@@ -226,12 +227,21 @@ class EntryV2CryptoService {
         keyVersion: vdkVersion,
         memberKeyGeneration: memberKeyGeneration,
       );
-      secretBytes = canonicalVaultJson(secret.toJson());
-      indexBytes = canonicalVaultJson(
-        VaultPlaintextProjector.memberIndex(secret).toJson(),
+      secretBytes = VaultPlaintextCodec.encode(
+        VaultPlaintextKind.memberSecret,
+        secret.toJson(),
       );
-      final discovery = VaultPlaintextProjector.agentDiscovery(secret);
-      discoveryBytes = discovery == null ? null : canonicalVaultJson(discovery);
+      indexBytes = VaultPlaintextCodec.encode(
+        VaultPlaintextKind.memberIndex,
+        VaultPlaintextCodec.memberIndex(secret),
+      );
+      final discovery = VaultPlaintextCodec.agentDiscovery(secret);
+      discoveryBytes = discovery == null
+          ? null
+          : VaultPlaintextCodec.encode(
+              VaultPlaintextKind.agentDiscovery,
+              discovery,
+            );
       return EntryEnvelopeBundleModel(
         entryKey: await _sealEnvelope(
           suite,

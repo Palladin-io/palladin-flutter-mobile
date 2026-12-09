@@ -38,6 +38,7 @@ import 'agent_visibility_projector.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
 import 'canonical_grant_projection.dart';
+import 'vault_plaintext_codec.dart';
 
 enum CanonicalEntryDetailError {
   conflict,
@@ -369,7 +370,10 @@ class CanonicalEntryDetailService
       content: snapshot.payload,
       policy: policy,
     );
-    return canonicalVaultJson(secret.toJson());
+    return VaultPlaintextCodec.encode(
+      VaultPlaintextKind.memberSecret,
+      secret.toJson(),
+    );
   }
 
   /// Opens the Vault key once for a bounded export. The returned session owns
@@ -769,14 +773,14 @@ class CanonicalEntryDetailService
       _ => throw const FormatException('Unknown canonical Entry type'),
     };
     final content = Map<String, dynamic>.from(value['content'] as Map);
+    final fieldAccess = value['agentFieldAccess'] as Map;
     final custom = content.remove('customFields');
     content['fields'] = custom is List
         ? custom
               .whereType<Map>()
               .map(
                 // Canonical fields use `custom:<uuid>` + `type`; entries written
-                // by older mobile builds use a bare id + `kind`. The member-index
-                // flag exists only in that legacy shape and is never inferred.
+                // by older mobile builds use a bare id + `kind`.
                 (field) => <String, dynamic>{
                   'id': switch (field['id']) {
                     final String id => VaultCustomField.bareId(id),
@@ -785,7 +789,12 @@ class CanonicalEntryDetailService
                   'label': field['label'],
                   'type': VaultCustomField.wireType(field),
                   'value': field['value'],
-                  'agentVisible': field['includeInMemberIndex'] == true,
+                  'agentVisible':
+                      fieldAccess['custom:${switch (field['id']) {
+                        final String id => VaultCustomField.bareId(id),
+                        final other => other,
+                      }}'] ==
+                      AgentFieldAccess.discovery.name,
                 },
               )
               .toList(growable: false)
@@ -1454,9 +1463,7 @@ class CanonicalEntryDetailService
         content: snapshot.payload,
         policy: previousPolicy,
       );
-      final nextDiscovery = VaultPlaintextProjector.agentDiscovery(
-        canonicalSecret,
-      );
+      final nextDiscovery = VaultPlaintextCodec.agentDiscovery(canonicalSecret);
       final discoveryChanged =
           canonicalizeVaultJson(
             nextDiscovery as Object? ?? const <String, Object?>{},
@@ -2195,7 +2202,6 @@ class CanonicalEntryDetailService
             label: field['label'] as String? ?? '',
             kind: field['type'] as String,
             value: field['value'],
-            includeInMemberIndex: field['agentVisible'] == true,
           ),
         )
         .toList(growable: false);

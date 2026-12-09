@@ -28,6 +28,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart'
     as visibility;
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/sign_in_method.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
@@ -573,7 +574,6 @@ void main() {
             'label': 'QA later field',
             'kind': 'concealed',
             'value': 'synthetic-later-field',
-            'includeInMemberIndex': false,
           },
         ],
       },
@@ -755,12 +755,16 @@ void main() {
         'onGrantValue',
       );
       expect((written['content'] as Map)['password'], '');
-      // Mobile never adds fields to MemberIndex without its legacy local flag.
+      // MemberIndex lists text fields regardless of Agent visibility.
       expect(
-        VaultPlaintextProjector.memberIndex(captured).customIndex,
-        isEmpty,
+        MemberIndex.fromJson(
+          VaultPlaintextCodec.memberIndex(captured),
+        ).customIndex.map((field) => field.toJson()),
+        [
+          {'id': 'custom:$textId', 'label': 'Team', 'value': 'qa-edited'},
+        ],
       );
-      expect(VaultPlaintextProjector.agentDiscovery(captured)!['fields'], [
+      expect(VaultPlaintextCodec.agentDiscovery(captured)!['fields'], [
         {'id': 'credential.urlDomain', 'value': 'example.test'},
       ]);
     },
@@ -870,7 +874,7 @@ void main() {
       final field = sealed.content.customFields.single;
       expect(field.kind, 'palladin.signin.v2');
       expect(sealed.agentFieldAccess[field.fieldId], AgentFieldAccess.never);
-      expect(VaultPlaintextProjector.agentDiscovery(sealed), isNull);
+      expect(VaultPlaintextCodec.agentDiscovery(sealed), isNull);
     },
   );
 
@@ -947,30 +951,24 @@ void main() {
         'value': 'synthetic-key',
         'notes': null,
         'customFields': [
-          {
-            'id': fieldId,
-            'label': 'Legacy',
-            'kind': 'text',
-            'value': 'legacy',
-            'includeInMemberIndex': true,
-          },
+          {'id': fieldId, 'label': 'Legacy', 'kind': 'text', 'value': 'legacy'},
         ],
       },
       'agentFieldAccess': {
         ...canonicalSecret['agentFieldAccess'] as Map,
-        'custom:$fieldId': 'onGrantValue',
+        'custom:$fieldId': 'discovery',
       },
     });
     final field = ((adapted['content'] as Map)['fields'] as List).single as Map;
     expect(field['id'], fieldId);
     expect(field['type'], 'text');
+    // The form's Agent visibility comes from agentFieldAccess only.
     expect(field['agentVisible'], isTrue);
     final rewritten = VaultCustomField(
       id: field['id'] as String,
       label: field['label'] as String,
       kind: field['type'] as String,
       value: field['value'],
-      includeInMemberIndex: true,
     );
     expect(rewritten.toJson(), {
       'id': 'custom:$fieldId',

@@ -11,6 +11,7 @@ import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_ser
 import 'package:mobile_palladin/features/vault/data/services/new_entry_field_access.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_copy.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
@@ -60,7 +61,7 @@ void _defaultCopyPolicy(MemberSecret secret) {
     secret.agentFieldAccess,
     newEntryFieldAccess(secret.entryType, secret.content),
   );
-  final discovery = VaultPlaintextProjector.agentDiscovery(secret)!;
+  final discovery = VaultPlaintextCodec.agentDiscovery(secret)!;
   final fieldIds = (discovery['fields'] as List).map(
     (field) => (field as Map)['id'],
   );
@@ -70,7 +71,10 @@ void _defaultCopyPolicy(MemberSecret secret) {
   expect(fieldIds, isNot(contains('script.source')));
   expect(fieldIds, isNot(contains('creditCard.cardNumber')));
   expect(fieldIds, isNot(contains('creditCard.cvv')));
-  expect(VaultPlaintextProjector.memberIndex(secret).customIndex, isEmpty);
+  expect(
+    MemberIndex.fromJson(VaultPlaintextCodec.memberIndex(secret)).customIndex,
+    isEmpty,
+  );
 }
 
 void main() {
@@ -237,7 +241,7 @@ void main() {
   test('card copies private exact values without synthesizing CVV or PIN', () {
     final source = _snapshot('creditCard', {
       'creditCard.cardholderName': '  Card holder  ',
-      'creditCard.cardNumber': 'synthetic-card-value',
+      'creditCard.cardNumber': '4111111111111111',
       'creditCard.expiryMonth': '09',
       'creditCard.expiryYear': '2030',
       'creditCard.billingAddress': '  Billing\nAddress  ',
@@ -245,7 +249,7 @@ void main() {
     final secret = service.project(snapshot: source);
     final content = secret.content as CreditCardSecretContent;
     expect(content.cardholderName, '  Card holder  ');
-    expect(content.cardNumber, 'synthetic-card-value');
+    expect(content.cardNumber, '4111111111111111');
     expect(content.expiryMonth, '09');
     expect(content.expiryYear, '2030');
     expect(content.billingAddress, '  Billing\nAddress  ');
@@ -311,7 +315,7 @@ void main() {
       final secret = service.project(
         snapshot: _snapshot('creditCard', {
           'creditCard.cardholderName': 'Synthetic holder',
-          'creditCard.cardNumber': 'synthetic-card-value',
+          'creditCard.cardNumber': '4111111111111111',
           'creditCard.cvv': '007',
           'creditCard.expiryMonth': '09',
           'creditCard.expiryYear': '2030',
@@ -383,7 +387,6 @@ void main() {
     expect(field.id, isNot(second.content.customFields.single.id));
     expect(field.label, '  Custom e\u0301  ');
     expect(field.value, '  e\u0301\u0000  ');
-    expect(field.includeInMemberIndex, isFalse);
     expect(first.agentFieldAccess.containsKey('custom:foreign-id'), isFalse);
     _defaultCopyPolicy(first);
   });
@@ -566,7 +569,12 @@ void main() {
           memberSecret: Map<String, dynamic>.from(first.memberSecret),
           vaultKey: vaultKey,
         );
-        expect(opened, secret.toJson());
+        // Writers normalize structural labels to NFC; values keep their bytes.
+        expect(opened, {
+          ...secret.toJson(),
+          'memberLabel': '  Received \u00e9 🔐  ',
+          'agentLabel': '  Received \u00e9 🔐  ',
+        });
       } finally {
         firstKey?.fillRange(0, firstKey.length, 0);
         secondKey?.fillRange(0, secondKey.length, 0);

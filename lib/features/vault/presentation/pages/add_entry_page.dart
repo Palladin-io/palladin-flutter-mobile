@@ -1003,6 +1003,9 @@ class _AddEntryViewState extends State<_AddEntryView> {
                       // 6. Additional fields (all types).
                       CustomFieldsEditor(
                         initial: _customFields,
+                        allowAgentVisibility:
+                            _type == EntryType.key ||
+                            _type == EntryType.credential,
                         onChanged: (fields, valid) => setState(() {
                           _customFields = fields;
                           _customFieldsValid = valid;

@@ -177,7 +177,30 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       ];
       _customFields = fields;
       _customFieldsValid = valid;
+      _agentPolicy = _withCustomDiscovery(_agentPolicy, fields);
     });
+  }
+
+  /// The editor's Agent visibility toggle is the custom field's Discovery
+  /// access; turning it off returns the field to grant-only access.
+  AgentVisibilityPolicy? _withCustomDiscovery(
+    AgentVisibilityPolicy? policy,
+    List<CustomField> fields,
+  ) {
+    if (policy == null || !policy.discoverable) return policy;
+    final access = Map<String, AgentFieldAccess>.from(policy.fields);
+    for (final field in fields) {
+      if (!field.type.canBeAgentVisible) continue;
+      if (field.agentVisible) {
+        access[field.id] = AgentFieldAccess.discovery;
+      } else if (access[field.id] == AgentFieldAccess.discovery) {
+        access[field.id] = AgentFieldAccess.onGrantValue;
+      }
+    }
+    return AgentVisibilityPolicy(
+      discoverable: policy.discoverable,
+      fields: access,
+    );
   }
 
   Future<void> _editDraftMethod(SignInMethodRecognized? current) async {
@@ -1936,6 +1959,10 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                 ],
                 CustomFieldsEditor(
                   initial: _customFields,
+                  allowAgentVisibility:
+                      (_type == EntryType.key ||
+                          _type == EntryType.credential) &&
+                      (_agentPolicy?.discoverable ?? false),
                   onChanged: _updateCustomFields,
                 ),
                 const SizedBox(height: AppSpacing.section),

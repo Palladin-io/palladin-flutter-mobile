@@ -27,7 +27,6 @@ void main() {
           'label': 'Tenant',
           'kind': 'text',
           'value': 'UNRELATED-CUSTOM-SENTINEL',
-          'includeInMemberIndex': false,
         },
       ],
     },

@@ -3,6 +3,7 @@ import '../../../domain/entities/entry_share.dart';
 import '../../../domain/entities/entry_share_copy.dart';
 import '../../../domain/entities/vault_plaintext.dart';
 import '../new_entry_field_access.dart';
+import '../vault_plaintext_codec.dart';
 import 'entry_share_totp_codec.dart';
 
 final class EntryShareCopyProjectionService {
@@ -101,9 +102,7 @@ final class EntryShareCopyProjectionService {
     );
     try {
       // Independent shared plaintext must remain readable by the canonical index.
-      MemberIndex.fromJson(
-        VaultPlaintextProjector.memberIndex(secret).toJson(),
-      );
+      MemberIndex.fromJson(VaultPlaintextCodec.memberIndex(secret));
     } on VaultPlaintextFormatException {
       throw const EntryShareCopyInputException(
         EntryShareCopyInputError.unsupportedContent,
