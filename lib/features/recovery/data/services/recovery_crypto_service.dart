@@ -3,8 +3,6 @@ import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/recovery_kdf.dart';
-
 import '../../../../core/crypto/identity/device_pairing.dart';
 import '../../../onboarding/domain/crypto_params.dart';
 import '../../../onboarding/domain/mnemonic.dart' as mnemonic;
@@ -77,7 +75,7 @@ class RecoveryCryptoService {
         encryptedPrivateKeyByRecoveryBase64,
       ).dispose();
     } finally {
-      recoveryKey.fillRange(0, recoveryKey.length, 0);
+      recoveryKey.dispose();
     }
   }
 
@@ -161,16 +159,14 @@ class RecoveryCryptoService {
         mnemonic.joinMnemonic(newMnemonic),
         newRecoverySalt,
       );
-      final newRecoveryKeyHandle = recoveryKeyHandle(newRecoveryKey);
-      newRecoveryKey.fillRange(0, newRecoveryKey.length, 0);
       late final Uint8List newEncryptedPrivateKeyByRecovery;
       try {
         newEncryptedPrivateKeyByRecovery = sealAccountPrivateKey(
           privateKey,
-          newRecoveryKeyHandle,
+          newRecoveryKey,
         );
       } finally {
-        newRecoveryKeyHandle.dispose();
+        newRecoveryKey.dispose();
       }
 
       final newAuthCredential = baseCredentialRevision > 0
@@ -200,7 +196,7 @@ class RecoveryCryptoService {
         newAccountSecret?.fillRange(0, newAccountSecret.length, 0);
       }
       outputs?.dispose();
-      recoveryKey.fillRange(0, recoveryKey.length, 0);
+      recoveryKey.dispose();
     }
   }
 
@@ -210,26 +206,16 @@ class RecoveryCryptoService {
   /// Throws [WrongRecoveryKeyException] on any failure — the Poly1305
   /// MAC check is constant-time, so callers cannot (and should not)
   /// distinguish between "wrong mnemonic" and "tampered ciphertext".
-  core.SecretKeyHandle _openPrivateKey(Uint8List key, String encryptedBase64) {
-    final recoveryKey = recoveryKeyHandle(key);
-    try {
-      return openAccountPrivateKey(
-            base64.decode(encryptedBase64),
-            recoveryKey,
-          ) ??
-          (throw const WrongRecoveryKeyException());
-    } finally {
-      recoveryKey.dispose();
-    }
-  }
+  core.SecretKeyHandle _openPrivateKey(
+    core.SecretKeyHandle recoveryKey,
+    String encryptedBase64,
+  ) =>
+      openAccountPrivateKey(base64.decode(encryptedBase64), recoveryKey) ??
+      (throw const WrongRecoveryKeyException());
 
-  /// Recovery Key from the mnemonic text; the UTF-8 copy is wiped.
-  Future<Uint8List> _deriveKey(String mnemonicText, Uint8List salt) async {
-    final utf8Bytes = Uint8List.fromList(utf8.encode(mnemonicText));
-    try {
-      return await deriveRecoveryKey(utf8Bytes, salt);
-    } finally {
-      utf8Bytes.fillRange(0, utf8Bytes.length, 0);
-    }
-  }
+  /// Recovery Key from the mnemonic text, derived by the core on a worker.
+  Future<core.SecretKeyHandle> _deriveKey(
+    String mnemonicText,
+    Uint8List salt,
+  ) => core.deriveRecoveryKey(phrase: mnemonicText, salt: salt);
 }

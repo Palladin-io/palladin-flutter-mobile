@@ -140,7 +140,7 @@ class EmergencyKitSettingsCubit extends Cubit<EmergencyKitSettingsState> {
         kdfSalt: salt,
         accountSecret: secret,
       );
-      if (!_sameKey(outputs.masterKey, sessionMasterKey)) {
+      if (!outputs.masterKey.matches(other: sessionMasterKey)) {
         if (!isClosed) emit(current.copyWith(wrongPassword: true));
         return;
       }
@@ -160,25 +160,3 @@ class EmergencyKitSettingsCubit extends Cubit<EmergencyKitSettingsState> {
 /// `PSK2-••••••-••••••-…-••W9TZ`: prefix plus the last four symbols.
 String maskSecretKey(String display) =>
     'PSK2-••••••-••••••-…-••${display.substring(display.length - 4)}';
-
-/// Transitional (decision 34) until the core compares two handles itself:
-/// both copies are wiped before returning.
-bool _sameKey(core.SecretKeyHandle left, core.SecretKeyHandle right) {
-  final leftBytes = left.exportBytes();
-  final rightBytes = right.exportBytes();
-  try {
-    return _constantTimeEqual(leftBytes, rightBytes);
-  } finally {
-    leftBytes.fillRange(0, leftBytes.length, 0);
-    rightBytes.fillRange(0, rightBytes.length, 0);
-  }
-}
-
-bool _constantTimeEqual(List<int> left, List<int> right) {
-  if (left.length != right.length) return false;
-  var difference = 0;
-  for (var i = 0; i < left.length; i++) {
-    difference |= left[i] ^ right[i];
-  }
-  return difference == 0;
-}

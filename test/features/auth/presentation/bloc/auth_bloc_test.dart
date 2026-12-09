@@ -54,6 +54,27 @@ void main() {
         ),
       ],
     );
+    late core.SecretKeyHandle orphanMasterKey;
+    late core.SecretKeyHandle orphanPrivateKey;
+    blocTest<AuthBloc, AuthState>(
+      'a password session without a stored user drops its keys',
+      build: () {
+        when(() => mockRepo.getUserId()).thenAnswer((_) async => null);
+        return AuthBloc(authRepository: mockRepo);
+      },
+      act: (bloc) => bloc.add(
+        PasswordSessionEstablished(
+          masterKey: orphanMasterKey = testMasterKey(),
+          privateKey: orphanPrivateKey = testMemberPrivateKey(),
+        ),
+      ),
+      expect: () => [isA<AuthUnauthenticated>()],
+      verify: (_) {
+        expect(orphanMasterKey.isDisposed, isTrue);
+        expect(orphanPrivateKey.isDisposed, isTrue);
+      },
+    );
+
     blocTest<AuthBloc, AuthState>(
       'initial storage failure exits restoration without deleting the session',
       build: () {
@@ -151,7 +172,14 @@ void main() {
         masterKey: keptMasterKey = testMasterKey(),
         privateKey: keptPrivateKey,
       ),
-      act: (bloc) => bloc.add(const AuthLogoutRequested()),
+      // Closing the bloc releases the keys, so they are checked before it.
+      act: (bloc) async {
+        bloc.add(const AuthLogoutRequested());
+        await bloc.stream.firstWhere((state) => state is AuthAuthenticated);
+        expect(vaultSessionStore.memberPrivateKey(), same(keptPrivateKey));
+        expect(keptMasterKey.isDisposed, isFalse);
+        expect(keptPrivateKey.isDisposed, isFalse);
+      },
       expect: () => [
         isA<AuthLoading>(),
         isA<AuthAuthenticated>().having(
@@ -160,11 +188,6 @@ void main() {
           'user-789',
         ),
       ],
-      verify: (_) {
-        expect(vaultSessionStore.memberPrivateKey(), same(keptPrivateKey));
-        expect(keptMasterKey.isDisposed, isFalse);
-        expect(keptPrivateKey.isDisposed, isFalse);
-      },
     );
 
     blocTest<AuthBloc, AuthState>(
@@ -330,14 +353,14 @@ void main() {
         masterKey: previousMasterKey = testMasterKey(1),
         privateKey: previousPrivateKey = testMemberPrivateKey(1),
       ),
-      act: (bloc) => bloc.add(
-        VaultUnlocked(
-          masterKey: nextMasterKey = testMasterKey(2),
-          privateKey: nextPrivateKey = testMemberPrivateKey(2),
-        ),
-      ),
-      verify: (bloc) {
-        final state = bloc.state as AuthAuthenticated;
+      act: (bloc) async {
+        bloc.add(
+          VaultUnlocked(
+            masterKey: nextMasterKey = testMasterKey(2),
+            privateKey: nextPrivateKey = testMemberPrivateKey(2),
+          ),
+        );
+        final state = await bloc.stream.first as AuthAuthenticated;
         expect(previousMasterKey.isDisposed, isTrue);
         expect(previousPrivateKey.isDisposed, isTrue);
         expect(nextMasterKey.isDisposed, isFalse);
@@ -345,6 +368,10 @@ void main() {
         expect(state.masterKey, same(nextMasterKey));
         expect(state.privateKey, same(nextPrivateKey));
         expect(vaultSessionStore.memberPrivateKey(), same(nextPrivateKey));
+      },
+      verify: (_) {
+        expect(nextMasterKey.isDisposed, isTrue);
+        expect(nextPrivateKey.isDisposed, isTrue);
       },
     );
 
@@ -359,14 +386,74 @@ void main() {
         masterKey: testMasterKey(1),
         privateKey: sessionPrivateKey = testMemberPrivateKey(),
       ),
-      act: (bloc) => bloc.add(
-        VaultUnlocked(
-          masterKey: testMasterKey(2),
-          privateKey: sessionPrivateKey,
-        ),
-      ),
-      verify: (_) => expect(sessionPrivateKey.isDisposed, isFalse),
+      act: (bloc) async {
+        bloc.add(
+          VaultUnlocked(
+            masterKey: testMasterKey(2),
+            privateKey: sessionPrivateKey,
+          ),
+        );
+        await bloc.stream.first;
+        expect(sessionPrivateKey.isDisposed, isFalse);
+      },
     );
+
+    late core.SecretKeyHandle refreshedMasterKey;
+    late core.SecretKeyHandle refreshedPrivateKey;
+    blocTest<AuthBloc, AuthState>(
+      'a refresh that replaces an unlocked session drops its keys',
+      build: () {
+        when(() => mockRepo.refreshToken()).thenAnswer((_) async {});
+        when(() => mockRepo.getUserId()).thenAnswer((_) async => 'user-789');
+        when(() => mockRepo.isOnboarded()).thenAnswer((_) async => true);
+        refreshedPrivateKey = testMemberPrivateKey();
+        vaultSessionStore.setMemberPrivateKey(refreshedPrivateKey);
+        return AuthBloc(
+          authRepository: mockRepo,
+          vaultSessionStore: vaultSessionStore,
+        );
+      },
+      seed: () => AuthAuthenticated(
+        userId: 'user-789',
+        isOnboarded: true,
+        isVaultLocked: false,
+        masterKey: refreshedMasterKey = testMasterKey(),
+        privateKey: refreshedPrivateKey,
+      ),
+      act: (bloc) => bloc.add(const AuthRefreshRequested()),
+      expect: () => [
+        isA<AuthAuthenticated>().having(
+          (s) => s.masterKey,
+          'masterKey',
+          isNull,
+        ),
+      ],
+      verify: (_) {
+        expect(refreshedMasterKey.isDisposed, isTrue);
+        expect(refreshedPrivateKey.isDisposed, isTrue);
+        expect(vaultSessionStore.memberPrivateKey, throwsStateError);
+      },
+    );
+
+    test('closing the bloc drops the session keys', () async {
+      when(() => mockRepo.isAuthenticated()).thenAnswer((_) async => true);
+      when(() => mockRepo.getUserId()).thenAnswer((_) async => 'user-789');
+      when(() => mockRepo.isOnboarded()).thenAnswer((_) async => true);
+      final masterKey = testMasterKey();
+      final privateKey = testMemberPrivateKey();
+      final bloc = AuthBloc(
+        authRepository: mockRepo,
+        vaultSessionStore: vaultSessionStore,
+      )..add(const AuthCheckRequested());
+      await bloc.stream.firstWhere((state) => state is AuthAuthenticated);
+      bloc.add(VaultUnlocked(masterKey: masterKey, privateKey: privateKey));
+      await bloc.stream.first;
+      expect(vaultSessionStore.memberPrivateKey(), same(privateKey));
+      await bloc.close();
+      expect(masterKey.isDisposed, isTrue);
+      expect(privateKey.isDisposed, isTrue);
+      expect(vaultSessionStore.memberPrivateKey, throwsStateError);
+    });
 
     late core.SecretKeyHandle lockedMasterKey;
     late core.SecretKeyHandle lockedPrivateKey;

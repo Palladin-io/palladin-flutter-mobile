@@ -24,10 +24,3 @@ core.SecretKeyHandle? openAccountPrivateKey(
     return null;
   }
 }
-
-/// A Recovery Key derived in Dart, as a handle for the wrapper above.
-core.SecretKeyHandle recoveryKeyHandle(Uint8List recoveryKey) =>
-    core.SecretKeyHandle.importBytes(
-      kindName: 'recovery-key',
-      bytes: recoveryKey,
-    );

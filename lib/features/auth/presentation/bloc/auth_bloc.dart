@@ -51,6 +51,29 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
+  /// A keyless session replaced [previous]: the Vault sessions derived from
+  /// its keys end with them.
+  void _dropReplacedKeys(AuthState previous) {
+    if (previous is! AuthAuthenticated ||
+        (previous.masterKey == null && previous.privateKey == null)) {
+      return;
+    }
+    _vaultSessionStore?.clear();
+    _releaseKeys(previous);
+  }
+
+  @override
+  Future<void> close() {
+    if (state case AuthAuthenticated(
+      :final masterKey,
+      :final privateKey,
+    ) when masterKey != null || privateKey != null) {
+      _vaultSessionStore?.clear();
+      _releaseKeys(state);
+    }
+    return super.close();
+  }
+
   Future<void> _onRefreshRequested(
     AuthRefreshRequested event,
     Emitter<AuthState> emit,
@@ -70,6 +93,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         return;
       }
       AppLogger.i('AuthBloc', 'Refresh successful: userId=$userId');
+      final previous = state;
       emit(
         AuthAuthenticated(
           userId: userId,
@@ -80,6 +104,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           authProvider: authProvider,
         ),
       );
+      _dropReplacedKeys(previous);
     } catch (e) {
       AppLogger.w('AuthBloc', 'Refresh failed: ${e.runtimeType}');
       _emitUnauthenticated(emit);
@@ -138,6 +163,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       if (userId != null) {
         AppLogger.i('AuthBloc', 'Restored session: userId=$userId');
+        final previous = state;
         emit(
           AuthAuthenticated(
             userId: userId,
@@ -148,6 +174,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             authProvider: authProvider,
           ),
         );
+        _dropReplacedKeys(previous);
       } else {
         AppLogger.w('AuthBloc', 'Token present but no userId, unauthenticated');
         _emitUnauthenticated(emit);

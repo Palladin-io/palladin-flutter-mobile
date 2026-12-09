@@ -1,9 +1,6 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
-
-import '../../../../core/crypto/recovery_kdf.dart';
 
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
 import '../../../onboarding/domain/crypto_params.dart';
@@ -101,10 +98,7 @@ class AccountKeyMaterialService {
     );
     memberKeyBytes.fillRange(0, memberKeyBytes.length, 0);
     IdentityKdfOutputs? outputs;
-    Uint8List? recoveryKey;
-    final mnemonic = Uint8List.fromList(
-      utf8.encode(recoveryMnemonic.join(' ')),
-    );
+    core.SecretKeyHandle? recoveryKey;
     try {
       outputs = await _identityKdfService.deriveV2(
         password: password,
@@ -112,21 +106,18 @@ class AccountKeyMaterialService {
         kdfSalt: kdfSalt,
         accountSecret: accountSecret,
       );
-      recoveryKey = await deriveRecoveryKey(mnemonic, recoverySalt);
+      recoveryKey = await core.deriveRecoveryKey(
+        phrase: recoveryMnemonic.join(' '),
+        salt: recoverySalt,
+      );
       final encryptedPrivateKey = sealAccountPrivateKey(
         memberPrivateKey,
         outputs.masterKey,
       );
-      final recoveryWrappingKey = recoveryKeyHandle(recoveryKey);
-      final Uint8List encryptedPrivateKeyByRecovery;
-      try {
-        encryptedPrivateKeyByRecovery = sealAccountPrivateKey(
-          memberPrivateKey,
-          recoveryWrappingKey,
-        );
-      } finally {
-        recoveryWrappingKey.dispose();
-      }
+      final encryptedPrivateKeyByRecovery = sealAccountPrivateKey(
+        memberPrivateKey,
+        recoveryKey,
+      );
       return AccountKeyMaterialV2._(
         accountSecret: accountSecret,
         kdfSalt: kdfSalt,
@@ -144,8 +135,7 @@ class AccountKeyMaterialService {
       rethrow;
     } finally {
       outputs?.dispose();
-      mnemonic.fillRange(0, mnemonic.length, 0);
-      recoveryKey?.fillRange(0, recoveryKey.length, 0);
+      recoveryKey?.dispose();
     }
   }
 }
