@@ -8,6 +8,7 @@ import '../../../../core/crypto/recovery_kdf.dart';
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
 import '../../../onboarding/domain/crypto_params.dart';
 import '../../../unlock/data/services/identity_kdf_service.dart';
+import '../../../../core/crypto/account_private_key.dart';
 
 /// Security-version-2 key material for setup, migration and recovery.
 ///
@@ -95,9 +96,9 @@ class AccountKeyMaterialService {
         masterKey: Uint8List.fromList(outputs.masterKey),
         memberPrivateKey: memberPrivateKey,
         memberPublicKey: memberPublicKeyFromPrivate(memberPrivateKey),
-        encryptedPrivateKey: _secretBox(memberPrivateKey, masterKey),
+        encryptedPrivateKey: sealAccountPrivateKey(memberPrivateKey, masterKey),
         recoverySalt: recoverySalt,
-        encryptedPrivateKeyByRecovery: _secretBox(
+        encryptedPrivateKeyByRecovery: sealAccountPrivateKey(
           memberPrivateKey,
           recoveryKey,
         ),
@@ -111,39 +112,5 @@ class AccountKeyMaterialService {
       mnemonic.fillRange(0, mnemonic.length, 0);
       recoveryKey?.fillRange(0, recoveryKey.length, 0);
     }
-  }
-
-  /// Wraps [plaintext] under [masterKey] in the shared `nonce || box` form.
-  Future<Uint8List> wrapUnderMasterKey(
-    Uint8List masterKey,
-    Uint8List plaintext,
-  ) async => _secretBox(plaintext, masterKey);
-
-  /// Opens a `nonce || box` value wrapped under [masterKey]; null on failure.
-  Future<Uint8List?> openUnderMasterKey(
-    Uint8List masterKey,
-    Uint8List wrapped,
-  ) async {
-    final nonceBytes = 24;
-    if (wrapped.length <= nonceBytes) return null;
-    try {
-      return core.secretboxOpen(
-        ciphertext: Uint8List.sublistView(wrapped, nonceBytes),
-        nonce: Uint8List.sublistView(wrapped, 0, nonceBytes),
-        key: masterKey,
-      );
-    } on core.PalladinCryptoException {
-      return null;
-    }
-  }
-
-  static Uint8List _secretBox(Uint8List plaintext, Uint8List key) {
-    final nonce = core.randomBytes(length: 24);
-    final cipher = core.secretboxSeal(
-      plaintext: plaintext,
-      nonce: nonce,
-      key: key,
-    );
-    return Uint8List.fromList([...nonce, ...cipher]);
   }
 }

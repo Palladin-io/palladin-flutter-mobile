@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../domain/unlock_exceptions.dart';
 import 'identity_kdf_service.dart';
+import '../../../../core/crypto/account_private_key.dart';
 
 /// Result of a successful master-password unlock — the two pieces of
 /// key material that downstream features (vault decryption, grant
@@ -107,26 +107,9 @@ class UnlockCryptoService {
 
   /// Splits the base64-decoded blob into `nonce || ciphertext` and
   /// runs `crypto_secretbox_open_easy` against [key].
-  Uint8List _openPrivateKey(Uint8List key, String encryptedPrivateKeyBase64) {
-    final combined = _decodeWireBytes(encryptedPrivateKeyBase64);
-    final nonceBytes = 24;
-
-    if (combined.length <= nonceBytes) {
-      // Too short to contain both a nonce and an authenticated
-      // ciphertext — treat as wrong-password for the user, the blob is
-      // clearly not what the onboarding flow produced.
-      throw const WrongMasterPasswordException();
-    }
-
-    final nonce = Uint8List.sublistView(combined, 0, nonceBytes);
-    final cipher = Uint8List.sublistView(combined, nonceBytes);
-
-    try {
-      return core.secretboxOpen(ciphertext: cipher, nonce: nonce, key: key);
-    } on core.PalladinCryptoException {
-      throw const WrongMasterPasswordException();
-    }
-  }
+  Uint8List _openPrivateKey(Uint8List key, String encryptedPrivateKeyBase64) =>
+      openAccountPrivateKey(_decodeWireBytes(encryptedPrivateKeyBase64), key) ??
+      (throw const WrongMasterPasswordException());
 
   Uint8List _decodeWireBytes(String value) {
     try {

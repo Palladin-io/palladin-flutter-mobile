@@ -5,6 +5,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../unlock/data/services/identity_kdf_service.dart';
 import 'account_key_material_service.dart';
+import '../../../../core/crypto/account_private_key.dart';
 
 /// Zero-knowledge crypto pipeline for the email + master-password auth
 /// flow (Variant A).
@@ -160,9 +161,9 @@ class PasswordAuthCryptoService {
           ),
           newAuthCredential: Uint8List.fromList(newOutputs.authCredential),
           kdfSalt: newSalt,
-          encryptedPrivateKey: _encryptWithKey(
-            plaintext: privateKeyBytes,
-            key: newMasterKey,
+          encryptedPrivateKey: sealAccountPrivateKey(
+            privateKeyBytes,
+            newMasterKey,
           ),
           masterKey: Uint8List.fromList(newOutputs.masterKey),
           privateKey: Uint8List.fromList(privateKeyBytes),
@@ -183,39 +184,9 @@ class PasswordAuthCryptoService {
   /// [key]. Throws [ChangePasswordWrongCurrentException] on any MAC
   /// failure (constant-time — callers cannot distinguish wrong password
   /// from tampered ciphertext).
-  Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) {
-    final combined = base64.decode(encryptedBase64);
-    final nonceBytes = 24;
-    if (combined.length <= nonceBytes) {
-      throw const ChangePasswordWrongCurrentException();
-    }
-    final nonce = Uint8List.sublistView(combined, 0, nonceBytes);
-    final cipher = Uint8List.sublistView(combined, nonceBytes);
-    try {
-      return core.secretboxOpen(ciphertext: cipher, nonce: nonce, key: key);
-    } on core.PalladinCryptoException {
-      throw const ChangePasswordWrongCurrentException();
-    }
-  }
-
-  /// Encrypts [plaintext] with `crypto_secretbox_easy` and returns a
-  /// `nonce || ciphertext` blob, matching the format used by onboarding,
-  /// unlock, recovery, and the web panel.
-  Uint8List _encryptWithKey({
-    required Uint8List plaintext,
-    required Uint8List key,
-  }) {
-    final nonce = core.randomBytes(length: 24);
-    final cipher = core.secretboxSeal(
-      plaintext: plaintext,
-      nonce: nonce,
-      key: key,
-    );
-    final combined = Uint8List(nonce.length + cipher.length);
-    combined.setRange(0, nonce.length, nonce);
-    combined.setRange(nonce.length, combined.length, cipher);
-    return combined;
-  }
+  Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) =>
+      openAccountPrivateKey(base64.decode(encryptedBase64), key) ??
+      (throw const ChangePasswordWrongCurrentException());
 
   String _newAccountId() {
     final bytes = core.randomBytes(length: 16);

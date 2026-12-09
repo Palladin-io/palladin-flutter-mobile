@@ -11,6 +11,7 @@ import '../../../onboarding/domain/mnemonic.dart' as mnemonic;
 import '../../../unlock/data/services/identity_kdf_service.dart';
 import '../../domain/recovery_exceptions.dart';
 import '../models/recover_account_request.dart';
+import '../../../../core/crypto/account_private_key.dart';
 
 /// Bundle returned from [RecoveryCryptoService.recoverAccount].
 ///
@@ -151,9 +152,9 @@ class RecoveryCryptoService {
         kdfSalt: newSalt,
         accountSecret: newAccountSecret,
       );
-      final newEncryptedPrivateKey = _encryptWithKey(
-        plaintext: privateKey,
-        key: outputs.masterKey,
+      final newEncryptedPrivateKey = sealAccountPrivateKey(
+        privateKey,
+        outputs.masterKey,
       );
 
       // Step 3: generate a new mnemonic and re-wrap under a fresh RK.
@@ -165,9 +166,9 @@ class RecoveryCryptoService {
       );
       late final Uint8List newEncryptedPrivateKeyByRecovery;
       try {
-        newEncryptedPrivateKeyByRecovery = _encryptWithKey(
-          plaintext: privateKey,
-          key: newRecoveryKey,
+        newEncryptedPrivateKeyByRecovery = sealAccountPrivateKey(
+          privateKey,
+          newRecoveryKey,
         );
       } finally {
         newRecoveryKey.fillRange(0, newRecoveryKey.length, 0);
@@ -213,23 +214,9 @@ class RecoveryCryptoService {
   /// Throws [WrongRecoveryKeyException] on any failure — the Poly1305
   /// MAC check is constant-time, so callers cannot (and should not)
   /// distinguish between "wrong mnemonic" and "tampered ciphertext".
-  Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) {
-    final combined = base64.decode(encryptedBase64);
-    final nonceBytes = 24;
-
-    if (combined.length <= nonceBytes) {
-      throw const WrongRecoveryKeyException();
-    }
-
-    final nonce = Uint8List.sublistView(combined, 0, nonceBytes);
-    final cipher = Uint8List.sublistView(combined, nonceBytes);
-
-    try {
-      return core.secretboxOpen(ciphertext: cipher, nonce: nonce, key: key);
-    } on core.PalladinCryptoException {
-      throw const WrongRecoveryKeyException();
-    }
-  }
+  Uint8List _openPrivateKey(Uint8List key, String encryptedBase64) =>
+      openAccountPrivateKey(base64.decode(encryptedBase64), key) ??
+      (throw const WrongRecoveryKeyException());
 
   /// Recovery Key from the mnemonic text; the UTF-8 copy is wiped.
   Future<Uint8List> _deriveKey(String mnemonicText, Uint8List salt) async {
@@ -239,25 +226,5 @@ class RecoveryCryptoService {
     } finally {
       utf8Bytes.fillRange(0, utf8Bytes.length, 0);
     }
-  }
-
-  /// Encrypts [plaintext] with `crypto_secretbox_easy` and returns a
-  /// single byte blob of the form `nonce || ciphertext`, matching the
-  /// format used by the web panel and onboarding.
-  Uint8List _encryptWithKey({
-    required Uint8List plaintext,
-    required Uint8List key,
-  }) {
-    final nonce = core.randomBytes(length: 24);
-    final cipher = core.secretboxSeal(
-      plaintext: plaintext,
-      nonce: nonce,
-      key: key,
-    );
-
-    final combined = Uint8List(nonce.length + cipher.length);
-    combined.setRange(0, nonce.length, nonce);
-    combined.setRange(nonce.length, combined.length, cipher);
-    return combined;
   }
 }
