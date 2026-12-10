@@ -18,7 +18,9 @@ void main() {
       final sealed = b64urlBytes(vector['sealed'] as String);
       final privateKey = b64urlBytes(vector['privateKey'] as String);
       expect(
-        openAccountPrivateKey(sealed, _wrappingKey(key))!.exportBytes(),
+        vectors.exportKeyBytes(
+          key: openAccountPrivateKey(sealed, _wrappingKey(key))!,
+        ),
         privateKey,
       );
       expect(

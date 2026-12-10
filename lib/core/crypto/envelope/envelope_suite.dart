@@ -145,7 +145,7 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
     Uint8List plaintext,
     Uint8List nonce,
   ) {
-    final key = derived.exportBytes();
+    final key = vectors.exportKeyBytes(key: derived);
     try {
       return vectors.vaultXchachaSealForVectors(
         plaintext: plaintext,

@@ -21,6 +21,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_m
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 const _organizationId = '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const _memberId = '3e9c3b5d-4f60-4b82-9d2e-3f4a5b6c7d8e';
@@ -164,7 +165,7 @@ void main() {
 
     // The Agent's current Discovery material, provisioned under the Ed25519
     // key in the frozen manifest format.
-    final agentSigning = core.ed25519SeedKeypair(
+    final agentSigning = vectors.ed25519SeedKeypair(
       seed: core.randomBytes(length: 32),
     );
     agentJson = {

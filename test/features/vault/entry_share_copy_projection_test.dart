@@ -13,6 +13,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_share_copy.
 import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 EntryShareSnapshot _snapshot(
   String type,
@@ -565,7 +566,10 @@ void main() {
         );
         expect(firstKey.kind, 'entry-key');
         expect(firstKey.matches(other: secondKey), isFalse);
-        expect(firstKey.exportBytes(), isNot(vaultKey.exportBytes()));
+        expect(
+          vectors.exportKeyBytes(key: firstKey),
+          isNot(vectors.exportKeyBytes(key: vaultKey)),
+        );
         final opened = await crypto.openMemberSecret(
           entryKey: Map<String, dynamic>.from(first.entryKey),
           memberSecret: Map<String, dynamic>.from(first.memberSecret),

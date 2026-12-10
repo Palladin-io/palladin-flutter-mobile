@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 void main() {
   {
@@ -92,13 +93,13 @@ void main() {
             accountId: member,
             kdfSalt: kdfSalt,
           );
-          final master = derived.masterKey.exportBytes();
+          final master = vectors.exportKeyBytes(key: derived.masterKey);
           derived.dispose();
           final nonce = core.randomBytes(length: 24);
           final private = base64Decode(fixture['privateKey'] as String);
           final encryptedPrivateKey = base64Encode([
             ...nonce,
-            ...core.secretboxSeal(
+            ...vectors.secretboxSeal(
               plaintext: private,
               nonce: nonce,
               key: master,

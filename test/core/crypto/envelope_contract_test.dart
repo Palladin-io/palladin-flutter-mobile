@@ -9,6 +9,7 @@ import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
 import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart'
     show KeyWrapper;
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../support/vector_helpers.dart';
 
@@ -181,7 +182,7 @@ void main() {
       descriptor: descriptor,
     );
     try {
-      expect(_hex(key.exportBytes()), expected['derivedKeyHex']);
+      expect(_hex(vectors.exportKeyBytes(key: key)), expected['derivedKeyHex']);
     } finally {
       key.dispose();
     }
@@ -285,7 +286,10 @@ void main() {
       kind: 'vault-key',
     );
     expect(opened.kind, 'vault-key');
-    expect(_hex(opened.exportBytes()), wrapperFixture['wrappedKeyHex']);
+    expect(
+      _hex(vectors.exportKeyBytes(key: opened)),
+      wrapperFixture['wrappedKeyHex'],
+    );
     opened.dispose();
     await expectLater(
       wrapper.open(

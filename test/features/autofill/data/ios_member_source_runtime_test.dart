@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/autofill/data/ios_member_source_runtime.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 class _CountingCrypto extends EntryV2CryptoService {
   var bodyOpens = 0;
@@ -201,7 +202,7 @@ void main() {
           final private = base64Decode(fixture['privateKey'] as String);
           final encryptedPrivateKey = base64Encode([
             ...nonce,
-            ...core.secretboxSeal(
+            ...vectors.secretboxSeal(
               plaintext: private,
               nonce: nonce,
               key: master,

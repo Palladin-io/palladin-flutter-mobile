@@ -11,6 +11,7 @@ import 'package:mobile_palladin/features/approval/data/services/encrypted_reason
 import 'package:mobile_palladin/features/approval/domain/entities/encrypted_reason.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 String _base64Url(List<int> bytes) =>
     base64UrlEncode(bytes).replaceAll('=', '');
@@ -174,7 +175,9 @@ void main() {
     final recipientPrivateKey = xwing.generateSeed();
     final recipientPublicKey = xwing.publicKeyFromSeed(recipientPrivateKey);
     final signerSeed = core.randomBytes(length: 32);
-    final signerPublicKey = core.ed25519SeedKeypair(seed: signerSeed).publicKey;
+    final signerPublicKey = vectors
+        .ed25519SeedKeypair(seed: signerSeed)
+        .publicKey;
     // An Agent seals the ReasonDEK; the core seals only wrapped key kinds, so
     // this stand-in is an entry-key carrying the same bytes.
     final reasonKey = core.SecretKeyHandle.generate(kindName: 'entry-key');
@@ -279,7 +282,10 @@ void main() {
       );
       final service = EncryptedReasonCryptoService();
       transcript = service.signatureTranscript(unsigned, WrapperSuite.xwingV1);
-      final signature = core.ed25519Sign(seed: signerSeed, message: transcript);
+      final signature = vectors.ed25519Sign(
+        seed: signerSeed,
+        message: transcript,
+      );
       final signed = EncryptedReason(
         descriptor: unsigned.descriptor,
         encodedSuitePayload: unsigned.encodedSuitePayload,
@@ -304,7 +310,10 @@ void main() {
         recipientPrivateKey: recipientPrivateKey,
       );
       expect(opened.kind, 'reason-key');
-      expect(opened.exportBytes(), reasonKey.exportBytes());
+      expect(
+        vectors.exportKeyBytes(key: opened),
+        vectors.exportKeyBytes(key: reasonKey),
+      );
       opened.dispose();
 
       final suites = SignatureSuiteService();
@@ -366,7 +375,10 @@ void main() {
           recipientPrivateKey: recipientPrivateKey,
         );
         expect(opened.kind, 'reason-key');
-        expect(opened.exportBytes(), reasonKey.exportBytes());
+        expect(
+          vectors.exportKeyBytes(key: opened),
+          vectors.exportKeyBytes(key: reasonKey),
+        );
         await expectLater(
           () => service.verifyAndOpenKey(
             reason: hybridSigned,

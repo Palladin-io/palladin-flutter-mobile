@@ -17,6 +17,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 /// Legacy-suite vectors produced by the web client's
 /// `createAgentDiscoveryMaterial` before X-Wing; the sealed box is random, so
@@ -222,7 +223,7 @@ void main() {
           ),
           recipientSecretKey: testMemberPrivateKeyFrom(agentSeed),
         );
-        expect(opened.exportBytes(), decode(input, 'vdk'));
+        expect(vectors.exportKeyBytes(key: opened), decode(input, 'vdk'));
         opened.dispose();
 
         final manifest = Map<String, Object?>.of(

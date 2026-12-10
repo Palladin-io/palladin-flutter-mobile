@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../../../core/storage/account_secret_store.dart';
 
@@ -207,6 +209,7 @@ class IdentityKdfService {
   );
 
   /// `HMAC-SHA-256(AccountSecret, PLDNID2PW || u16(2) || u32(len) || pw)`.
+  @visibleForTesting
   Uint8List passwordPrehashV2({
     required String password,
     required Uint8List accountSecret,
@@ -218,7 +221,7 @@ class IdentityKdfService {
         throw const FormatException('Password exceeds the Identity KDF limit');
       }
       return _guard(
-        () => core.identityV2Prehash(
+        () => vectors.identityV2Prehash(
           password: passwordBytes,
           accountSecret: accountSecret,
         ),
@@ -229,13 +232,14 @@ class IdentityKdfService {
   }
 
   /// Non-Argon portion of the v2 derivation for contract vectors.
+  @visibleForTesting
   IdentityKdfOutputs deriveV2OutputsFromRoot({
     required Uint8List accountRoot,
     required String accountId,
     required Uint8List kdfSalt,
   }) => _outputs(
     _guard(
-      () => core.identityV2OutputsFromRoot(
+      () => vectors.identityV2OutputsFromRoot(
         root: accountRoot,
         accountId: accountId,
         salt: kdfSalt,
@@ -244,13 +248,14 @@ class IdentityKdfService {
   );
 
   /// Non-Argon portion of the v1 derivation for language-neutral vectors.
+  @visibleForTesting
   IdentityKdfOutputs deriveOutputsFromRoot({
     required Uint8List accountRoot,
     required String accountId,
     required Uint8List kdfSalt,
   }) => _outputs(
     _guard(
-      () => core.identityV1OutputsFromRoot(
+      () => vectors.identityV1OutputsFromRoot(
         root: accountRoot,
         accountId: accountId,
         salt: kdfSalt,

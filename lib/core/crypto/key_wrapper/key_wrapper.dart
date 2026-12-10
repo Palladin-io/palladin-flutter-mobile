@@ -260,7 +260,7 @@ class KeyWrapper {
     required RecipientPublicKey recipient,
     required Uint8List encapsulationRandomness,
   }) async {
-    final bytes = key.exportBytes();
+    final bytes = vectors.exportKeyBytes(key: key);
     try {
       return _guard<String>(
         () => vectors.keyWrapperSealForVectors(

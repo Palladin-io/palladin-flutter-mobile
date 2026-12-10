@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/identity/device_pairing.dart';
 import 'package:mobile_palladin/core/crypto/identity/qr_sign_in.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
-import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as tv;
 import '../../support/vector_helpers.dart';
 
 Matcher _rejects(QrSignInError error) =>
@@ -49,7 +49,7 @@ void main() {
       );
 
   Uint8List openEnvelope(String kemCiphertext, String ciphertext) =>
-      core.qrSignInOpen(
+      tv.qrSignInOpen(
         accountId: accountId,
         signInId: vector['signInIdBase64url'] as String,
         challenge: vector['challengeBase64url'] as String,

@@ -9,6 +9,7 @@ import 'package:mobile_palladin/features/vault/data/services/entry_sharing/entry
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 final _fixture =
     jsonDecode(
@@ -102,7 +103,7 @@ void main() {
         expect(first.secrets.accessToken, isNot(second.secrets.accessToken));
         expect(first.packet.nonce, isNot(second.packet.nonce));
         expect(first.secrets.key, isNot(first.secrets.accessToken));
-        plaintext = core.xchachaOpen(
+        plaintext = vectors.xchachaOpen(
           ciphertext: base64Decode(first.packet.ciphertext),
           aad: VaultProtocolBytes.hex(_fixture['aadHex'] as String),
           nonce: base64Decode(first.packet.nonce),
@@ -384,7 +385,7 @@ void main() {
       try {
         for (final plaintext in invalid) {
           final nonce = core.randomBytes(length: 24);
-          final encrypted = core.xchachaSeal(
+          final encrypted = vectors.xchachaSeal(
             plaintext: plaintext,
             aad: VaultProtocolBytes.hex(_fixture['aadHex'] as String),
             nonce: nonce,

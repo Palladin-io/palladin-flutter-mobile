@@ -25,6 +25,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 const _organizationId = '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const _memberId = '3e9c3b5d-4f60-4b82-9d2e-3f4a5b6c7d8e';
@@ -142,7 +143,7 @@ void main() {
       (invocation) async =>
           invocation.namedArguments[#vault] as Map<String, dynamic>,
     );
-    final agentSign = core.ed25519SeedKeypair(
+    final agentSign = vectors.ed25519SeedKeypair(
       seed: core.randomBytes(length: 32),
     );
     agentPrivateKey = xwing.generateSeed();

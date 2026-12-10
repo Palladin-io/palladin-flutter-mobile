@@ -5,6 +5,7 @@ import 'package:mobile_palladin/core/crypto/identity/device_pairing.dart';
 import 'package:mobile_palladin/core/crypto/identity/secret_key_codec.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 import '../../support/vector_helpers.dart';
 
 void main() {
@@ -42,7 +43,7 @@ void main() {
         expected['authCredentialBase64url'],
       );
       expect(
-        b64url(outputs.masterKey.exportBytes()),
+        b64url(vectors.exportKeyBytes(key: outputs.masterKey)),
         expected['masterKeyBase64url'],
       );
     });

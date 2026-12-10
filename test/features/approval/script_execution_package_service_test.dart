@@ -12,7 +12,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_cod
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
-import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 import '../../support/vector_helpers.dart';
 
 void main() {
@@ -322,13 +322,13 @@ void main() {
         context: context,
         recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
       );
-      packageKey = packageKeyHandle.exportBytes();
+      packageKey = vectors.exportKeyBytes(key: packageKeyHandle);
       packageKeyHandle.dispose();
       suitePayload = VaultProtocolBytes.base64UrlDecode(
         container['encodedSuitePayload'] as String,
       );
       try {
-        opened = core.xchachaOpen(
+        opened = vectors.xchachaOpen(
           ciphertext: Uint8List.sublistView(suitePayload, 24),
           aad: aad,
           nonce: Uint8List.sublistView(suitePayload, 0, 24),

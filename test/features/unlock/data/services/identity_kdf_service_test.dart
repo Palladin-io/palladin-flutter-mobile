@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 Uint8List _decode(String value) =>
     Uint8List.fromList(base64Url.decode(base64Url.normalize(value)));
@@ -25,7 +26,7 @@ void main() {
         'aRKTmLFcaSbzQy83MTRpf5PfLSjeBLGQP4HVpEudV7I',
       );
       expect(
-        _encode(outputs.masterKey.exportBytes()),
+        _encode(vectors.exportKeyBytes(key: outputs.masterKey)),
         'HtGyf-Z7BvE39e66VcP2bztQ0BBKmfzvBGCp_nLiXbk',
       );
       outputs.dispose();
@@ -42,7 +43,7 @@ void main() {
         'aRKTmLFcaSbzQy83MTRpf5PfLSjeBLGQP4HVpEudV7I',
       );
       expect(
-        _encode(outputs.masterKey.exportBytes()),
+        _encode(vectors.exportKeyBytes(key: outputs.masterKey)),
         'HtGyf-Z7BvE39e66VcP2bztQ0BBKmfzvBGCp_nLiXbk',
       );
       outputs.dispose();

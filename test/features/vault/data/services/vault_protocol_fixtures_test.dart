@@ -11,6 +11,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_kdf.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../../../support/vector_helpers.dart';
 
@@ -147,7 +148,7 @@ void main() {
       );
       expect(derived.kind, 'vault-key');
       expect(
-        VaultProtocolBytes.hexEncode(derived.exportBytes()),
+        VaultProtocolBytes.hexEncode(vectors.exportKeyBytes(key: derived)),
         vector['outputHex'],
       );
       derived.dispose();

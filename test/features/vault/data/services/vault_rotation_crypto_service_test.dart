@@ -18,6 +18,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_rotation_models.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 void main() {
   test('opens the canonical Agent-message private-key contract', () async {
@@ -456,7 +457,7 @@ void main() {
     test(
       'a legacy member blocks the VK rotation (key-migration-pending)',
       () async {
-        final pair = core.boxKeypair();
+        final pair = vectors.boxKeypair();
         await expectLater(
           VaultRotationCryptoService().sealMemberVaultKey(
             recipient: RotationMemberRecipient(
@@ -525,7 +526,7 @@ void main() {
       final xwing = const XWing();
       final agentSeed = xwing.generateSeed();
       final agentPublicKey = xwing.publicKeyFromSeed(agentSeed);
-      final agentSigning = core.ed25519SeedKeypair(
+      final agentSigning = vectors.ed25519SeedKeypair(
         seed: core.randomBytes(length: 32),
       );
       final service = VaultRotationCryptoService();

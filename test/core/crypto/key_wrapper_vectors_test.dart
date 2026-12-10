@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart';
+import 'package:palladin_crypto/test_vectors.dart' as tv;
 import '../../support/vector_helpers.dart';
 
 void main() {
@@ -64,7 +65,7 @@ void main() {
         recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
         kind: 'vault-key',
       );
-      expect(toHex(opened.exportBytes()), vector['wrappedKeyHex']);
+      expect(toHex(tv.exportKeyBytes(key: opened)), vector['wrappedKeyHex']);
     });
   }
 
@@ -110,7 +111,7 @@ void main() {
         kind: 'vault-key',
       );
       expect(opened.matches(other: key), isTrue);
-      expect(opened.exportBytes(), keyBytes);
+      expect(tv.exportKeyBytes(key: opened), keyBytes);
     });
   }
 

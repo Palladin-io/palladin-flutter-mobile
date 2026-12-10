@@ -193,7 +193,9 @@ class QrSignInCrypto {
   ) {
     final scanned = offer._scanned;
     // Transitional (decision 34): the vector-only core entry point takes bytes.
-    final memberKeyBytes = material.memberPrivateKey.exportBytes();
+    final memberKeyBytes = vectors.exportKeyBytes(
+      key: material.memberPrivateKey,
+    );
     try {
       return vectors.qrSignInSealForVectors(
         accountId: offer._accountId,

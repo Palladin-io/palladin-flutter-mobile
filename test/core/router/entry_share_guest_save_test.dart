@@ -60,6 +60,7 @@ import 'package:mobile_palladin/features/vault/presentation/entry_share_navigati
 import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_receiver_page.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../support/vector_helpers.dart';
 
@@ -416,7 +417,7 @@ void main() {
       principal = material!.accountId;
       token = sessionToken();
       privateKey.fillRange(0, privateKey.length, 0);
-      privateKey = material.privateKey.exportBytes();
+      privateKey = vectors.exportKeyBytes(key: material.privateKey);
       material.privateKey.dispose();
       material.masterKey.dispose();
       final accountSecret = material.accountSecret;
@@ -900,8 +901,9 @@ void main() {
             isNot(contains(recoveryWords.join(' '))),
           );
           privateKey.fillRange(0, privateKey.length, 0);
-          privateKey = (auth.state as AuthAuthenticated).privateKey!
-              .exportBytes();
+          privateKey = vectors.exportKeyBytes(
+            key: (auth.state as AuthAuthenticated).privateKey!,
+          );
           tester.binding.handleAppLifecycleStateChanged(
             AppLifecycleState.inactive,
           );
@@ -1076,7 +1078,9 @@ void main() {
               isNot(
                 contains(
                   base64Encode(
-                    (auth.state as AuthAuthenticated).masterKey!.exportBytes(),
+                    vectors.exportKeyBytes(
+                      key: (auth.state as AuthAuthenticated).masterKey!,
+                    ),
                   ),
                 ),
               ),

@@ -10,7 +10,7 @@ import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_
 import 'package:mobile_palladin/features/unlock/data/models/account_response.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 import '../../support/vector_helpers.dart';
 
 class MockQrSignInDatasource extends Mock implements QrSignInRemoteDatasource {}
@@ -115,7 +115,7 @@ final class QrSignInHarness {
   /// browser would, and returns the plaintext as hex.
   String open(QrSignInEnvelope envelope) {
     return toHex(
-      core.qrSignInOpen(
+      vectors.qrSignInOpen(
         accountId: qrAccountId,
         signInId: QrSignInQr.parse(qrCode).signInId,
         challenge: qrChallenge,

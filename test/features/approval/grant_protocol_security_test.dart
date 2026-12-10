@@ -16,6 +16,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 Map<String, Object?> _object(Map value) => value.cast<String, Object?>();
 
@@ -269,7 +270,7 @@ void main() {
   test(
     'a legacy Agent key receives no new grant (key-migration-pending)',
     () async {
-      final agent = core.boxKeypair();
+      final agent = vectors.boxKeypair();
       await expectLater(
         () => EntryV2CryptoService().sealGrant(
           organizationId: '11111111-1111-4111-8111-111111111111',

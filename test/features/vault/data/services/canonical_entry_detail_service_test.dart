@@ -19,6 +19,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../../../support/vector_helpers.dart';
 
@@ -85,7 +86,7 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
   }) => encrypt(
     profile: profile,
     context: context,
-    plaintext: wrapped.exportBytes(),
+    plaintext: vectors.exportKeyBytes(key: wrapped),
     key: key,
   );
 }
