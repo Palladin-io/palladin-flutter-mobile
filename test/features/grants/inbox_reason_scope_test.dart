@@ -57,8 +57,9 @@ void main() {
     test(
       'Inbox shares encrypted reads with independent key lifetime: $scenario',
       () async {
-        final messagePrivateKey = Uint8List.fromList(
-          List<int>.generate(32, (index) => index + 1),
+        final messagePrivateBytes = List<int>.generate(
+          32,
+          (index) => index + 1,
         );
         const fingerprint = 'authenticated-message-key-fingerprint';
 
@@ -188,9 +189,15 @@ void main() {
           () => keys.openCanonicalAgentMessagePrivateKey(
             any(),
             any(),
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
             expectedKeyVersion: 1,
           ),
-        ).thenAnswer((_) async => fresh(messagePrivateKey));
+        ).thenAnswer(
+          (_) async => freshKey(
+            testKeyFrom('vault-agent-message-private-key', messagePrivateBytes),
+          ),
+        );
         when(
           () => reasonCrypto.verifyAndOpenKey(
             reason: any(named: 'reason'),

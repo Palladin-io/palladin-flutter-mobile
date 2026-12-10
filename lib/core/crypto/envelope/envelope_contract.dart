@@ -63,6 +63,23 @@ enum EnvelopePurpose {
   }
 }
 
+/// JSON of a descriptor envelope for the core, which binds the numeric
+/// purpose id; the API names purposes, which [EnvelopePurpose.parseWire]
+/// maps one to one.
+String coreEnvelopeJson(Map<Object?, Object?> envelope) {
+  final descriptor = envelope['descriptor'];
+  if (descriptor is! Map) {
+    throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
+  }
+  return jsonEncode({
+    ...envelope,
+    'descriptor': {
+      ...descriptor,
+      'purpose': EnvelopePurpose.parseWire(descriptor['purpose']).id,
+    },
+  });
+}
+
 /// The one allowlisted Vault suite at the protocol-v2 cutover.
 enum CryptoSuiteId {
   palladinVaultXChaChaV1('palladin-vault-xchacha-v1');

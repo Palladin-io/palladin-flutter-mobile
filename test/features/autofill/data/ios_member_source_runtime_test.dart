@@ -29,9 +29,18 @@ class _CountingCrypto extends EntryV2CryptoService {
   Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
     required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     dekOpens++;
-    return super.openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
+    return super.openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
   }
 
   @override
@@ -48,12 +57,18 @@ class _CountingCrypto extends EntryV2CryptoService {
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
     required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     bodyOpens++;
     return super.openMemberSecret(
       entryKey: entryKey,
       memberSecret: memberSecret,
       vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
     );
   }
 }

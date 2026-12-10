@@ -147,6 +147,9 @@ void main() {
     final entryDek = await service.openEntryDek(
       entryKey: Map<String, dynamic>.from(bundle.entryKey),
       vaultKey: vaultKey,
+      organizationId: entryScope(Map<String, dynamic>.from(bundle.entryKey)).organizationId,
+      vaultId: entryScope(Map<String, dynamic>.from(bundle.entryKey)).vaultId,
+      entryId: entryScope(Map<String, dynamic>.from(bundle.entryKey)).entryId,
     );
     try {
       final index = await service.openMemberIndex(
@@ -201,6 +204,9 @@ void main() {
     final opened = await service.openEntryDek(
       entryKey: Map<String, dynamic>.from(bundle.entryKey),
       vaultKey: vaultKey,
+      organizationId: entryScope(Map<String, dynamic>.from(bundle.entryKey)).organizationId,
+      vaultId: entryScope(Map<String, dynamic>.from(bundle.entryKey)).vaultId,
+      entryId: entryScope(Map<String, dynamic>.from(bundle.entryKey)).entryId,
     );
     addTearDown(opened.dispose);
     final expected = testEntryKey(0x42);

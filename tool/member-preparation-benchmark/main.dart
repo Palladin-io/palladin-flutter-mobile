@@ -8,7 +8,6 @@ import 'package:sqflite/sqflite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
-import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/member_sync_remote_datasource.dart';
@@ -73,15 +72,11 @@ Future<List<Map<String, Object>>> runBenchmark({
       'warmRepeatRequestDelaysMillis': [0, 25],
     })}',
   );
-  final xwing = const XWing();
-  final privateKey = xwing.generateSeed();
-  final publicKey = xwing.publicKeyFromSeed(privateKey);
-  // Transitional (decision 34): a synthetic benchmark Member key.
-  final memberPrivateKey = core.SecretKeyHandle.importBytes(
-    kindName: 'account-private-key',
-    bytes: privateKey,
+  final memberKeyPair = core.generateMemberKeyPair(
+    suiteId: WrapperSuite.memberKeySuite.wireValue,
   );
-  privateKey.fillRange(0, privateKey.length, 0);
+  final publicKey = memberKeyPair.publicKey;
+  final memberPrivateKey = memberKeyPair.takePrivateKey();
   final fingerprint = recipientFingerprint(
     WrapperSuite.memberKeySuite,
     RecipientKeyKind.memberEncryption.id,
@@ -657,9 +652,18 @@ class _CountingEntryCrypto extends EntryV2CryptoService {
   Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
     required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     entryDekReads++;
-    return super.openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
+    return super.openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
   }
 
   @override
@@ -676,12 +680,18 @@ class _CountingEntryCrypto extends EntryV2CryptoService {
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
     required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     secretReads++;
     return super.openMemberSecret(
       entryKey: entryKey,
       memberSecret: memberSecret,
       vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
     );
   }
 }

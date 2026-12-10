@@ -300,6 +300,9 @@ void main() {
       () => crypto.openEntryDek(
         entryKey: any(named: 'entryKey'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
     ).thenAnswer((_) async => testEntryKey());
     when(
@@ -307,6 +310,9 @@ void main() {
         entryKey: any(named: 'entryKey'),
         memberSecret: any(named: 'memberSecret'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
     ).thenAnswer((_) async => jsonDecode(jsonEncode(canonicalSecret)));
     when(
@@ -433,6 +439,9 @@ void main() {
         entryKey: any(named: 'entryKey'),
         memberSecret: any(named: 'memberSecret'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
     ).thenAnswer((_) async => privateSecret);
     when(
@@ -835,6 +844,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       ).thenAnswer((_) async => privateCredential);
       when(
@@ -1410,6 +1422,9 @@ void main() {
         () => crypto.openEntryDek(
           entryKey: any(named: 'entryKey'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
       verifyNever(
@@ -2100,6 +2115,9 @@ void main() {
         entryKey: any(named: 'entryKey'),
         memberSecret: any(named: 'memberSecret'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
     ).thenAnswer(
       (_) async => <String, dynamic>{
@@ -2191,6 +2209,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -2236,6 +2257,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -2274,6 +2298,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -2312,6 +2339,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },

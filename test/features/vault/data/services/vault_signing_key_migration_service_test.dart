@@ -113,27 +113,32 @@ void main() {
     // A Vault created before client-signing-keys v1: an Ed25519 signing key
     // whose envelope stores the legacy seed || public key.
     final seed = core.randomBytes(length: 32);
-    final publicKey = suites.derivePublicKey(SignatureSuiteIds.ed25519, seed);
+    final seedKey = testSigningKey(seed);
+    final publicKey = suites.derivePublicKey(
+      SignatureSuiteIds.ed25519,
+      seedKey,
+    );
+    seedKey.dispose();
     ed25519Publication = SigningKeyPublication(
       signatureSuiteId: SignatureSuiteIds.ed25519,
       keyKind: SigningKeyKinds.vaultSigning,
       keyVersion: 1,
       publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
     );
-    ed25519Signer = VaultSigner.open(
-      suites: suites,
-      publication: ed25519Publication,
-      plaintext: Uint8List.fromList([...seed, ...publicKey]),
-    );
-    final legacyEnvelope = await vaultCrypto.sealManifestSigningPrivateKey(
+    ed25519Signer = testVaultSigner(ed25519Publication, seed);
+    final legacyKey = testSigningKey([...seed, ...publicKey]);
+    final legacyEnvelope = VaultCryptoService.sealUnderVaultKey(
       organizationId: _organizationId,
       vaultId: _vaultId,
-      vaultKey: bundle.vaultKey,
-      vaultKeyVersion: 1,
-      memberKeyGeneration: 1,
+      purpose: EnvelopePurpose.manifestPrivateByVk,
       resourceRevision: 1,
-      signer: ed25519Signer,
+      keyVersion: 1,
+      memberKeyGeneration: 1,
+      vaultKeyVersion: 1,
+      vaultKey: bundle.vaultKey,
+      key: legacyKey,
     );
+    legacyKey.dispose();
     ed25519Vault =
         jsonDecode(
               jsonEncode({
@@ -190,6 +195,8 @@ void main() {
         EnvelopePurpose.agentMessagePrivateByVk,
       ),
       bundle.vaultKey,
+      organizationId: _organizationId,
+      vaultId: _vaultId,
       expectedKeyVersion: 1,
     );
     storedDiscovery =
@@ -307,7 +314,7 @@ void main() {
       vaultKey: bundle.vaultKey,
     );
     expect(signer.publication.publicKey, publication.publicKey);
-    expect(signer.privateKeyCopy(), hasLength(64));
+    expect(vectors.exportKeyBytes(key: signer.privateKey), hasLength(64));
     signer.dispose();
   });
 
@@ -382,15 +389,13 @@ void main() {
     expect(descriptor['keyVersion'], 2);
     expect(descriptor['resourceRevision'], '2');
     expect((descriptor['binding'] as Map)['wrappingVaultKeyVersion'], 1);
-    final opened = await keys.openCanonicalManifestSigningPrivateKey(
-      envelope,
-      bundle.vaultKey,
-      expectedKeyVersion: 2,
-    );
     VaultSigner.open(
       suites: suites,
       publication: next,
-      plaintext: opened,
+      envelope: envelope,
+      vaultKey: bundle.vaultKey,
+      organizationId: _organizationId,
+      vaultId: _vaultId,
     ).dispose();
 
     // Discovery: a hybrid manifest naming the Agent's current signing key.
@@ -487,9 +492,9 @@ void main() {
         },
       ]);
       expect(
-        rebuilder.signer!.privateKeyCopy(),
-        everyElement(0),
-        reason: 'the new key is wiped after the migration',
+        rebuilder.signer!.privateKey.isDisposed,
+        isTrue,
+        reason: 'the new key is disposed after the migration',
       );
     },
   );
@@ -498,20 +503,21 @@ void main() {
     'a FULL wrapper not signed by the current key is never re-signed',
     () async {
       final forged = Map<String, Object?>.of(agentWrappedVaultKey);
-      final otherSigner = VaultSigner.open(
-        suites: suites,
-        publication: SigningKeyPublication(
+      final otherSeed = Uint8List(32)..fillRange(0, 32, 9);
+      final otherKey = testSigningKey(otherSeed);
+      final otherPublicKey = suites.derivePublicKey(
+        SignatureSuiteIds.ed25519,
+        otherKey,
+      );
+      otherKey.dispose();
+      final otherSigner = testVaultSigner(
+        SigningKeyPublication(
           signatureSuiteId: SignatureSuiteIds.ed25519,
           keyKind: SigningKeyKinds.vaultSigning,
           keyVersion: 1,
-          publicKey: VaultProtocolBytes.base64UrlEncode(
-            suites.derivePublicKey(
-              SignatureSuiteIds.ed25519,
-              Uint8List(32)..fillRange(0, 32, 9),
-            ),
-          ),
+          publicKey: VaultProtocolBytes.base64UrlEncode(otherPublicKey),
         ),
-        plaintext: Uint8List(32)..fillRange(0, 32, 9),
+        otherSeed,
       );
       forged['producerSignature'] = otherSigner
           .signProducer(VaultSignatureContexts.agentWrappedVaultKey, {

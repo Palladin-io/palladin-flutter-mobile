@@ -45,7 +45,7 @@ final class _ReasonCrypto implements EncryptedReasonCrypto {
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
     required SigningKeyPublication agentSigningKey,
-    required Uint8List recipientPrivateKey,
+    required core.SecretKeyHandle recipientPrivateKey,
   }) async {
     usedKey = agentSigningKey;
     final code = rejection;
@@ -82,17 +82,17 @@ const _hybridKey = {
 };
 
 void main() {
-  final messagePrivateKey = Uint8List.fromList(
-    List<int>.generate(32, (index) => index + 1),
-  );
+  final messagePrivateBytes = List<int>.generate(32, (index) => index + 1);
+  core.SecretKeyHandle messagePrivateKey() =>
+      testKeyFrom('vault-agent-message-private-key', messagePrivateBytes);
   late String messageKeyFingerprint;
 
   setUpAll(() async {
     registerFallbackValue(<String, dynamic>{});
     registerFallbackValue(Uint8List(0));
-    final publicKey = VaultRotationCryptoService.agentMessagePublicKey(
-      messagePrivateKey,
-    );
+    final key = messagePrivateKey();
+    final publicKey = VaultRotationCryptoService.agentMessagePublicKey(key);
+    key.dispose();
     messageKeyFingerprint = base64UrlEncode(
       recipientFingerprint(
         WrapperSuite.active,
@@ -201,9 +201,11 @@ void main() {
       () => keys.openCanonicalAgentMessagePrivateKey(
         any(),
         any(),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
         expectedKeyVersion: 1,
       ),
-    ).thenAnswer((_) async => Uint8List.fromList(messagePrivateKey));
+    ).thenAnswer((_) async => messagePrivateKey());
     final service = GrantApprovalReviewService(
       vaults: vaults,
       entries: entries,

@@ -316,6 +316,9 @@ class EncryptedPresentationAssetService {
       final entryDek = await _entryCrypto.openEntryDek(
         entryKey: wrapper,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
       );
       return _AssetContext(organizationId, keyVersion, generation, entryDek);
     } finally {

@@ -89,14 +89,10 @@ class AccountKeyMaterialService {
     );
     final kdfSalt = core.randomBytes(length: IdentityKdfProfileV2.saltBytes);
     final recoverySalt = core.randomBytes(length: CryptoParams.saltLength);
-    final memberKeyBytes = core.randomBytes(length: 32);
-    // Transitional (decision 34): imported once until the core generates
-    // Member keys itself (generator requested).
-    final memberPrivateKey = core.SecretKeyHandle.importBytes(
-      kindName: 'account-private-key',
-      bytes: memberKeyBytes,
+    final memberKeyPair = core.generateMemberKeyPair(
+      suiteId: WrapperSuite.memberKeySuite.wireValue,
     );
-    memberKeyBytes.fillRange(0, memberKeyBytes.length, 0);
+    final memberPrivateKey = memberKeyPair.takePrivateKey();
     IdentityKdfOutputs? outputs;
     core.SecretKeyHandle? recoveryKey;
     try {
@@ -124,7 +120,7 @@ class AccountKeyMaterialService {
         authCredential: Uint8List.fromList(outputs.authCredential),
         masterKey: outputs.takeMasterKey(),
         memberPrivateKey: memberPrivateKey,
-        memberPublicKey: memberPublicKeyFromPrivate(memberPrivateKey),
+        memberPublicKey: memberKeyPair.publicKey,
         encryptedPrivateKey: encryptedPrivateKey,
         recoverySalt: recoverySalt,
         encryptedPrivateKeyByRecovery: encryptedPrivateKeyByRecovery,

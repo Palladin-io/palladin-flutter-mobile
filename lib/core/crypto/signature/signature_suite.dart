@@ -139,52 +139,22 @@ final class SignatureEnvelope {
   final String signature;
 }
 
-final class SigningKeyPair {
-  const SigningKeyPair({
-    required this.signatureSuiteId,
-    required this.publicKey,
-    required this.privateKey,
-  });
-
-  final String signatureSuiteId;
-  final Uint8List publicKey;
-
-  /// Seed form (suite private key bytes). Memory only; the owner wipes it.
-  final Uint8List privateKey;
-}
-
 /// Signs and verifies with the suites of signature-suite v1. The verifying
 /// suite always comes from the publication matched against the
 /// independently pinned anchor, never from the envelope.
 final class SignatureSuiteService {
   const SignatureSuiteService();
 
-  static const _privateKeyBytes = {
-    SignatureSuiteIds.ed25519: 32,
-    SignatureSuiteIds.ed25519MlDsa65: 64,
-  };
-
-  /// Fresh, independent component keys; never derived from or reused with
-  /// another key.
-  SigningKeyPair generateKeyPair(String signatureSuiteId) {
-    final length =
-        _privateKeyBytes[signatureSuiteId] ??
-        (throw _fail(SignatureSuiteErrorCode.unsupportedSuite));
-    final privateKey = core.randomBytes(length: length);
-    return SigningKeyPair(
-      signatureSuiteId: signatureSuiteId,
-      publicKey: derivePublicKey(signatureSuiteId, privateKey),
+  /// Public key of a borrowed `signing-private-key` handle under the suite.
+  Uint8List derivePublicKey(
+    String signatureSuiteId,
+    core.SecretKeyHandle privateKey,
+  ) => _guard(
+    () => core.deriveSigningPublicKey(
+      suiteId: signatureSuiteId,
       privateKey: privateKey,
-    );
-  }
-
-  Uint8List derivePublicKey(String signatureSuiteId, Uint8List privateKey) =>
-      _guard(
-        () => core.deriveSigningPublicKey(
-          suiteId: signatureSuiteId,
-          privateKey: privateKey,
-        ),
-      );
+    ),
+  );
 
   /// Suite fingerprint of a publication: the value a trust anchor pins.
   Uint8List fingerprint(SigningKeyPublication publication) => _guard(
@@ -198,7 +168,7 @@ final class SignatureSuiteService {
   /// Returns canonical unpadded base64url.
   String sign(
     String signatureSuiteId,
-    Uint8List privateKey,
+    core.SecretKeyHandle privateKey,
     String context,
     Uint8List message,
   ) => _guard(
@@ -269,17 +239,35 @@ final class Ed25519MlDsa65V1 {
     );
   }
 
-  Uint8List publicKeyFromPrivateKey(Uint8List privateKey) =>
-      _guard(() => core.compositePublicKey(privateKey: privateKey));
+  Uint8List publicKeyFromPrivateKey(Uint8List privateKey) => _withVectorKey(
+    privateKey,
+    (key) => core.compositePublicKey(privateKey: key),
+  );
 
   Uint8List sign(Uint8List privateKey, Uint8List context, Uint8List message) =>
-      _guard(
-        () => core.compositeSign(
-          privateKey: privateKey,
+      _withVectorKey(
+        privateKey,
+        (key) => core.compositeSign(
+          privateKey: key,
           message: message,
           context: context,
         ),
       );
+
+  static Uint8List _withVectorKey(
+    Uint8List privateKey,
+    Uint8List Function(core.SecretKeyHandle key) use,
+  ) {
+    final key = core.SecretKeyHandle.importBytes(
+      kindName: 'signing-private-key',
+      bytes: privateKey,
+    );
+    try {
+      return _guard(() => use(key));
+    } finally {
+      key.dispose();
+    }
+  }
 
   /// Deterministic ML-DSA with explicit `rnd`; only for published vectors.
   Uint8List signWithRandomness(

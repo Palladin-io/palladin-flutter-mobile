@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
-import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/services/agent_structure_signature_verifier.dart';
@@ -99,6 +98,11 @@ void main() {
     'parses the backend named reason wrapper contract before crypto',
     () async {
       final fingerprint = Uint8List.fromList(List<int>.generate(32, (i) => i));
+      final zeroMessageKey = core.SecretKeyHandle.importBytes(
+        kindName: 'vault-agent-message-private-key',
+        bytes: Uint8List(32),
+      );
+      addTearDown(zeroMessageKey.dispose);
       final reason = EncryptedReason(
         descriptor: {
           'protocolVersion': 2,
@@ -156,7 +160,7 @@ void main() {
           reason: reason,
           messageKeySuite: WrapperSuite.x25519SealedBoxV1,
           agentSigningKey: _agentKey(Uint8List(32)),
-          recipientPrivateKey: Uint8List(32),
+          recipientPrivateKey: zeroMessageKey,
         ),
         throwsA(isA<FormatException>()),
       );
@@ -171,9 +175,11 @@ void main() {
     const grantId = '77777777-7777-4777-8777-777777777777';
     const generation = 4;
     const keyVersion = 3;
-    final xwing = const XWing();
-    final recipientPrivateKey = xwing.generateSeed();
-    final recipientPublicKey = xwing.publicKeyFromSeed(recipientPrivateKey);
+    final messagePair = core.generateAgentMessageKeyPair(
+      suiteId: WrapperSuite.xwingV1.wireValue,
+    );
+    final recipientPublicKey = messagePair.publicKey;
+    final recipientPrivateKey = messagePair.takePrivateKey();
     final signerSeed = core.randomBytes(length: 32);
     final signerPublicKey = vectors
         .ed25519SeedKeypair(seed: signerSeed)
@@ -317,11 +323,14 @@ void main() {
       opened.dispose();
 
       final suites = SignatureSuiteService();
-      final hybrid = suites.generateKeyPair(SignatureSuiteIds.ed25519MlDsa65);
-      final hybridKey = _agentKey(
-        hybrid.publicKey,
-        suite: SignatureSuiteIds.ed25519MlDsa65,
+      final hybrid = core.generateVaultSigningKey(keyVersion: 2);
+      final hybridPrivateKey = hybrid.takePrivateKey();
+      final hybridKey = SigningKeyPublication(
+        signatureSuiteId: SignatureSuiteIds.ed25519MlDsa65,
+        keyKind: SigningKeyKinds.agentSigning,
         keyVersion: 2,
+        publicKey:
+            (jsonDecode(hybrid.publicationJson) as Map)['publicKey'] as String,
       );
       try {
         await expectLater(
@@ -359,7 +368,7 @@ void main() {
           wrappedReasonDek: unsigned.wrappedReasonDek,
           agentSignature: suites.sign(
             SignatureSuiteIds.ed25519MlDsa65,
-            hybrid.privateKey,
+            hybridPrivateKey,
             AgentStructureSignatureVerifier.reasonContext,
             hybridTranscript,
           ),
@@ -390,7 +399,7 @@ void main() {
           reason: 'a hybrid reason never verifies against an Ed25519 key',
         );
       } finally {
-        hybrid.privateKey.fillRange(0, hybrid.privateKey.length, 0);
+        hybridPrivateKey.dispose();
       }
       sealed.fillRange(0, sealed.length, 0);
       signature.fillRange(0, signature.length, 0);
@@ -399,7 +408,7 @@ void main() {
       opened?.dispose();
       transcript?.fillRange(0, transcript.length, 0);
       reasonKey.dispose();
-      recipientPrivateKey.fillRange(0, recipientPrivateKey.length, 0);
+      recipientPrivateKey.dispose();
       signerSeed.fillRange(0, signerSeed.length, 0);
     }
   });

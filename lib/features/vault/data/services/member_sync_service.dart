@@ -1751,6 +1751,9 @@ final class MemberSyncService
       entryDek = await _entryCrypto.openEntryDek(
         entryKey: entryKey,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: item.entryId,
       );
       try {
         final decoded = await _entryCrypto.openMemberIndex(

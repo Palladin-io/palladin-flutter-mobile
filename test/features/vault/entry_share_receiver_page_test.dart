@@ -514,6 +514,9 @@ void main() {
           entryKey: request['entryKey'],
           memberSecret: request['memberSecret'],
           vaultKey: destinationBundle.vaultKey,
+          organizationId: entryScope(request['entryKey']).organizationId,
+          vaultId: entryScope(request['entryKey']).vaultId,
+          entryId: entryScope(request['entryKey']).entryId,
         );
         expect((plaintext['content'] as Map)['password'], 'fixture-only');
         expect((plaintext['content'] as Map)['username'], '  recipient user  ');
@@ -906,6 +909,9 @@ void main() {
             entryKey: entry['entryKey'],
             memberSecret: entry['memberSecret'],
             vaultKey: opened.vaultKey,
+            organizationId: entryScope(entry['entryKey']).organizationId,
+            vaultId: entryScope(entry['entryKey']).vaultId,
+            entryId: entryScope(entry['entryKey']).entryId,
           );
           expect((secret['content'] as Map)['password'], 'fixture-only');
           expect(secret['discoverable'], true);

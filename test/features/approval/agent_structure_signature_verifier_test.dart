@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/services/agent_structure_signature_verifier.dart';
 import '../../support/vector_helpers.dart';
@@ -143,12 +144,11 @@ void main() {
     });
 
     test('another Agent hybrid key with the same version', () {
-      final other = SignatureSuiteService().generateKeyPair(
-        SignatureSuiteIds.ed25519MlDsa65,
+      final other = VaultSigner.generate(
+        suites: SignatureSuiteService(),
+        keyVersion: 2,
       );
-      addTearDown(
-        () => other.privateKey.fillRange(0, other.privateKey.length, 0),
-      );
+      addTearDown(other.dispose);
       expect(
         () => verify(
           vectorNamed('submission-v3-hybrid'),
@@ -156,7 +156,7 @@ void main() {
             signatureSuiteId: SignatureSuiteIds.ed25519MlDsa65,
             keyKind: SigningKeyKinds.agentSigning,
             keyVersion: 2,
-            publicKey: b64url(other.publicKey),
+            publicKey: other.publication.publicKey,
           ),
         ),
         failsWith('verification-failed'),

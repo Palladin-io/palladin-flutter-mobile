@@ -117,8 +117,7 @@ final class VaultSessionStore {
   int get memberKeySessionGeneration => _memberKeySessionGeneration;
 
   void setMemberPrivateKey(core.SecretKeyHandle value) {
-    if (value.kind != 'account-private-key' &&
-        value.kind != 'member-private-key') {
+    if (value.kind != 'member-private-key') {
       throw ArgumentError('Invalid member private key.');
     }
     _memberPrivateKey = value;

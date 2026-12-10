@@ -241,12 +241,7 @@ class EntryV2CryptoService {
               discovery,
             );
       return EntryEnvelopeBundleModel(
-        entryKey: await _sealKeyEnvelope(
-          suite,
-          entryKeyDescriptor,
-          vaultKey,
-          entryDek,
-        ),
+        entryKey: _sealEntryKey(entryKeyDescriptor, vaultKey, entryDek),
         memberIndex: await _sealEnvelope(
           suite,
           indexDescriptor,
@@ -286,12 +281,23 @@ class EntryV2CryptoService {
     VaultPlaintextKind.memberIndex,
   );
 
+  /// [organizationId], [vaultId] and [entryId] come from authenticated
+  /// state, never from the envelopes being opened.
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
     required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) async {
-    final dek = await openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
+    final dek = await openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
     try {
       return await _openJson(
         memberSecret,
@@ -310,8 +316,17 @@ class EntryV2CryptoService {
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
     required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) async {
-    final dek = await openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
+    final dek = await openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
     try {
       return await _open(memberSecret, dek, EnvelopePurpose.memberSecret);
     } finally {
@@ -319,21 +334,50 @@ class EntryV2CryptoService {
     }
   }
 
-  /// The caller owns the returned Entry DEK handle.
+  /// Opens the Entry DEK under the borrowed Vault key into a handle the
+  /// caller owns. The core binds the envelope to [organizationId], [vaultId]
+  /// and [entryId] from authenticated state.
   Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
     required core.SecretKeyHandle vaultKey,
-  }) {
-    final (descriptor, payload) = _parse(
-      entryKey,
-      EnvelopePurpose.entryDekByVk,
-    );
-    return XChaChaVaultEnvelopeSuite().openKey(
-      descriptor: descriptor,
-      rootKey: vaultKey,
-      payload: payload,
-      kind: 'entry-key',
-    );
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
+  }) async {
+    final envelopeJson = coreEnvelopeJson(entryKey);
+    try {
+      return core.openEntryKey(
+        entryKeyJson: envelopeJson,
+        vaultKey: vaultKey,
+        expectedJson: jsonEncode({
+          'organizationId': organizationId,
+          'vaultId': vaultId,
+          'entryId': entryId,
+        }),
+      );
+    } on core.PalladinCryptoException {
+      throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
+    }
+  }
+
+  Map<String, Object?> _sealEntryKey(
+    EnvelopeDescriptor descriptor,
+    core.SecretKeyHandle vaultKey,
+    core.SecretKeyHandle entryDek,
+  ) {
+    try {
+      return (jsonDecode(
+                core.sealEntryKey(
+                  vaultKey: vaultKey,
+                  descriptorJson: jsonEncode(_descriptorJson(descriptor)),
+                  entryKey: entryDek,
+                ),
+              )
+              as Map)
+          .cast<String, Object?>();
+    } on core.PalladinCryptoException {
+      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
+    }
   }
 
   Future<Map<String, Object?>> _sealEnvelope(
@@ -346,23 +390,6 @@ class EntryV2CryptoService {
       descriptor: descriptor,
       rootKey: rootKey,
       plaintext: plaintext,
-    );
-    return {
-      'descriptor': _descriptorJson(descriptor),
-      'encodedSuitePayload': payload.toBase64Url(),
-    };
-  }
-
-  Future<Map<String, Object?>> _sealKeyEnvelope(
-    ClientEnvelopeSuite suite,
-    EnvelopeDescriptor descriptor,
-    core.SecretKeyHandle rootKey,
-    core.SecretKeyHandle key,
-  ) async {
-    final payload = await suite.sealKey(
-      descriptor: descriptor,
-      rootKey: rootKey,
-      key: key,
     );
     return {
       'descriptor': _descriptorJson(descriptor),

@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../../support/vector_helpers.dart';
@@ -28,14 +31,48 @@ void main() {
         as Map<String, dynamic>,
   );
 
-  VaultSigner signer(int version) => VaultSigner.open(
-    suites: suites,
-    publication: vaultKey(version),
-    plaintext: hexBytes(
+  VaultSigner signer(int version) => testVaultSigner(
+    vaultKey(version),
+    hexBytes(
       (fixture['vaultPrivateKeysHex'] as Map<String, dynamic>)['$version']
           as String,
     ),
   );
+
+  /// Opens [privateKey] sealed under a Vault key as the Vault's
+  /// `manifestPrivateByVk` envelope for [publication].
+  VaultSigner openSealed(
+    SigningKeyPublication publication,
+    Uint8List privateKey,
+  ) {
+    const organizationId = '00112233-4455-4677-8899-aabbccddeeff';
+    const vaultId = '11112222-3333-4444-8555-666677778888';
+    final vaultKey = testVaultKey();
+    final key = testSigningKey(privateKey);
+    try {
+      return VaultSigner.open(
+        suites: suites,
+        publication: publication,
+        envelope: VaultCryptoService.sealUnderVaultKey(
+          organizationId: organizationId,
+          vaultId: vaultId,
+          purpose: EnvelopePurpose.manifestPrivateByVk,
+          resourceRevision: 1,
+          keyVersion: publication.keyVersion,
+          memberKeyGeneration: 1,
+          vaultKeyVersion: 1,
+          vaultKey: vaultKey,
+          key: key,
+        ).cast<String, dynamic>(),
+        vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+      );
+    } finally {
+      key.dispose();
+      vaultKey.dispose();
+    }
+  }
 
   List<Map<String, dynamic>> vectors(String kind, {bool negative = false}) =>
       (fixture[negative ? 'negative' : 'vectors'] as List)
@@ -111,19 +148,11 @@ void main() {
         publicKey: b64url(hybridPrivateKey.sublist(32)),
       );
       expect(
-        () => VaultSigner.open(
-          suites: suites,
-          publication: ed25519AsLegacy,
-          plaintext: hybridPrivateKey,
-        ),
+        () => openSealed(ed25519AsLegacy, hybridPrivateKey),
         failsWith('signer-mismatch'),
       );
       expect(
-        () => VaultSigner.open(
-          suites: suites,
-          publication: vaultKey(3),
-          plaintext: hybridPrivateKey,
-        ),
+        () => openSealed(vaultKey(3), hybridPrivateKey),
         failsWith('signer-mismatch'),
       );
     });

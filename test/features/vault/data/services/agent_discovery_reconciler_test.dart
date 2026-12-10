@@ -484,7 +484,7 @@ final class _Crypto extends VaultRotationCryptoService {
     required int agentMessageKeyVersion,
     required core.SecretKeyHandle vdk,
     required WrapperSuite agentMessageKeySuite,
-    required Uint8List agentMessagePrivateKey,
+    required core.SecretKeyHandle agentMessagePrivateKey,
     required VaultSigner signer,
     DateTime? now,
   }) async {

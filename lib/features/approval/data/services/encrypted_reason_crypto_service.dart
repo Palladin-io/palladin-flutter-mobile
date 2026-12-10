@@ -15,13 +15,14 @@ abstract interface class EncryptedReasonCrypto {
   /// [messageKeySuite] is the suite of the Vault Agent message key named by
   /// the authenticated Vault, never the suite the reason claims.
   /// [agentSigningKey] is the Agent's signing key publication from the
-  /// authenticated grant response; it alone selects suite and key. The
-  /// caller owns the returned `reason-key` handle.
+  /// authenticated grant response; it alone selects suite and key.
+  /// [recipientPrivateKey] is the borrowed Vault Agent message key handle.
+  /// The caller owns the returned `reason-key` handle.
   Future<core.SecretKeyHandle> verifyAndOpenKey({
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
     required SigningKeyPublication agentSigningKey,
-    required Uint8List recipientPrivateKey,
+    required core.SecretKeyHandle recipientPrivateKey,
   });
 
   Future<Uint8List> decrypt({
@@ -39,7 +40,7 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
     required EncryptedReason reason,
     required WrapperSuite messageKeySuite,
     required SigningKeyPublication agentSigningKey,
-    required Uint8List recipientPrivateKey,
+    required core.SecretKeyHandle recipientPrivateKey,
   }) async {
     final descriptor = _descriptor(reason, messageKeySuite);
     final wrapper = _wrapper(reason, descriptor, messageKeySuite);
@@ -52,7 +53,7 @@ final class EncryptedReasonCryptoService implements EncryptedReasonCrypto {
         agentSignature: reason.agentSignature,
         parts: parts,
       );
-      return await RecipientKeyWrapper().openWithAgentMessageKeyBytes(
+      return await RecipientKeyWrapper().openWithAgentMessageKey(
         wrapped: parts.encodedSealedKeyPackage,
         context: wrapper,
         recipientSecretKey: recipientPrivateKey,

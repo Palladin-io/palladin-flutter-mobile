@@ -4,8 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
-import '../kem/xwing.dart';
-
 /// Build-time copy of palladin-protocol `contracts/key-wrapper/v1`.
 ///
 /// There is no runtime registration or negotiation: a suite is usable only
@@ -328,8 +326,9 @@ Uint8List hkdfSha256({
   required Uint8List info,
 }) => core.hkdfSha256(ikm: ikm, salt: salt, info: info, length: 32);
 
-/// Public key of the member's own key pair under [suite], derived locally so
-/// no envelope or response can choose it.
+/// Public key of a borrowed recipient private key handle (the Member key or
+/// a Vault Agent message key) under [suite], derived locally so no envelope or
+/// response can choose it.
 Uint8List memberPublicKeyFromPrivate(
   core.SecretKeyHandle privateKey, {
   WrapperSuite suite = WrapperSuite.memberKeySuite,
@@ -339,17 +338,3 @@ Uint8List memberPublicKeyFromPrivate(
     privateKey: privateKey,
   ),
 );
-
-/// Public key of a non-Member recipient key held as bytes, such as a Vault
-/// Agent message key.
-Uint8List publicKeyFromSeedBytes(
-  Uint8List privateKey, {
-  WrapperSuite suite = WrapperSuite.active,
-}) {
-  switch (suite) {
-    case WrapperSuite.xwingV1:
-      return const XWing().publicKeyFromSeed(privateKey);
-    case WrapperSuite.x25519SealedBoxV1:
-      return core.scalarMultBase(privateKey: privateKey);
-  }
-}

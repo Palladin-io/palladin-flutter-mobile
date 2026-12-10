@@ -272,34 +272,24 @@ final class RecipientKeyWrapper {
     );
   }
 
-  /// Opens a reason DEK with a Vault Agent message private key; the caller
-  /// owns the returned `reason-key` handle.
-  Future<core.SecretKeyHandle> openWithAgentMessageKeyBytes({
+  /// Opens a reason DEK with a borrowed Vault Agent message private key
+  /// handle; the caller owns the returned `reason-key` handle.
+  Future<core.SecretKeyHandle> openWithAgentMessageKey({
     required Uint8List wrapped,
     required WrapperContext context,
-    required Uint8List recipientSecretKey,
-  }) async {
-    // Transitional (decision 34): the core cannot derive the public key of a
-    // Vault Agent message key handle, which the fingerprint checks need.
-    final recipient = core.SecretKeyHandle.importBytes(
-      kindName: 'vault-agent-message-private-key',
-      bytes: Uint8List.fromList(recipientSecretKey),
-    );
-    try {
-      return await _open(
-        wrapped: wrapped,
-        context: context,
-        recipientSecretKey: recipient,
-        recipientPublicKey: publicKeyFromSeedBytes(
-          recipientSecretKey,
-          suite: context.suiteId,
-        ),
-        kind: 'reason-key',
-      );
-    } finally {
-      recipient.dispose();
-    }
-  }
+    required core.SecretKeyHandle recipientSecretKey,
+  }) async => _open(
+    wrapped: wrapped,
+    context: context,
+    recipientSecretKey: recipientSecretKey,
+    recipientPublicKey: await _keyWrapper(
+      () async => memberPublicKeyFromPrivate(
+        recipientSecretKey,
+        suite: context.suiteId,
+      ),
+    ),
+    kind: 'reason-key',
+  );
 
   static Future<T> _keyWrapper<T>(Future<T> Function() call) async {
     try {

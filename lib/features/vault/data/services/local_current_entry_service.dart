@@ -136,6 +136,9 @@ class LocalCurrentEntryService {
         entryKey: item.entryKey!,
         memberSecret: item.memberSecret!,
         vaultKey: vaultKey,
+        organizationId: authority.organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
       );
       preparationAuthority?.validateCurrent();
       adaptedSecret = _canonicalAdapter.adaptCanonicalSecret(canonical);

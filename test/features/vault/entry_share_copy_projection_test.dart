@@ -15,6 +15,8 @@ import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.d
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
+import '../../support/vector_helpers.dart';
+
 EntryShareSnapshot _snapshot(
   String type,
   Map<String, String> values, {
@@ -559,10 +561,16 @@ void main() {
         firstKey = await crypto.openEntryDek(
           entryKey: Map<String, dynamic>.from(first.entryKey),
           vaultKey: vaultKey,
+          organizationId: entryScope(Map<String, dynamic>.from(first.entryKey)).organizationId,
+          vaultId: entryScope(Map<String, dynamic>.from(first.entryKey)).vaultId,
+          entryId: entryScope(Map<String, dynamic>.from(first.entryKey)).entryId,
         );
         secondKey = await crypto.openEntryDek(
           entryKey: Map<String, dynamic>.from(second.entryKey),
           vaultKey: vaultKey,
+          organizationId: entryScope(Map<String, dynamic>.from(second.entryKey)).organizationId,
+          vaultId: entryScope(Map<String, dynamic>.from(second.entryKey)).vaultId,
+          entryId: entryScope(Map<String, dynamic>.from(second.entryKey)).entryId,
         );
         expect(firstKey.kind, 'entry-key');
         expect(firstKey.matches(other: secondKey), isFalse);
@@ -574,6 +582,9 @@ void main() {
           entryKey: Map<String, dynamic>.from(first.entryKey),
           memberSecret: Map<String, dynamic>.from(first.memberSecret),
           vaultKey: vaultKey,
+          organizationId: entryScope(Map<String, dynamic>.from(first.entryKey)).organizationId,
+          vaultId: entryScope(Map<String, dynamic>.from(first.entryKey)).vaultId,
+          entryId: entryScope(Map<String, dynamic>.from(first.entryKey)).entryId,
         );
         // Writers normalize structural labels to NFC; values keep their bytes.
         expect(opened, {

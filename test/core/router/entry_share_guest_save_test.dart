@@ -1104,6 +1104,9 @@ void main() {
               entryKey: entry['entryKey'],
               memberSecret: entry['memberSecret'],
               vaultKey: opened.vaultKey,
+              organizationId: entryScope(entry['entryKey']).organizationId,
+              vaultId: entryScope(entry['entryKey']).vaultId,
+              entryId: entryScope(entry['entryKey']).entryId,
             );
             expect((secret['content'] as Map)['password'], 'fixture-only');
             expect(

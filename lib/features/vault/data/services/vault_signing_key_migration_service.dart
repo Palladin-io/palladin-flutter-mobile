@@ -1,5 +1,4 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
-import 'dart:typed_data';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
@@ -112,7 +111,7 @@ class VaultSigningKeyMigrationService {
     OpenedVaultProjection? opened;
     VaultSigner? current;
     VaultSigner? next;
-    Uint8List? messageKey;
+    core.SecretKeyHandle? messageKey;
     try {
       opened = await _vaultCrypto.openVaultProjection(
         json: vault,
@@ -158,14 +157,17 @@ class VaultSigningKeyMigrationService {
         final messageKeySuite =
             WrapperSuite.tryParse(vault['vaultAgentMessageKeySuiteId']) ??
             (throw const FormatException('Unknown Vault message key suite'));
-        messageKey = await _keys.openCanonicalAgentMessagePrivateKey(
-          VaultRotationCryptoService.canonicalPrivateKeyEnvelope(
-            vault,
-            EnvelopePurpose.agentMessagePrivateByVk,
-          ),
-          opened.vaultKey,
-          expectedKeyVersion: epoch.agentMessageKeyVersion,
-        );
+        final openedMessageKey = messageKey = await _keys
+            .openCanonicalAgentMessagePrivateKey(
+              VaultRotationCryptoService.canonicalPrivateKeyEnvelope(
+                vault,
+                EnvelopePurpose.agentMessagePrivateByVk,
+              ),
+              opened.vaultKey,
+              organizationId: organizationId,
+              vaultId: vaultId,
+              expectedKeyVersion: epoch.agentMessageKeyVersion,
+            );
         for (final item in source.discoveryAgents) {
           final material = await _keys.resignAgentDiscoveryMaterial(
             agent: item.agent,
@@ -176,7 +178,7 @@ class VaultSigningKeyMigrationService {
             vdkVersion: epoch.vdkVersion,
             agentMessageKeyVersion: epoch.agentMessageKeyVersion,
             agentMessageKeySuite: messageKeySuite,
-            agentMessagePrivateKey: messageKey,
+            agentMessagePrivateKey: openedMessageKey,
             current: current,
             next: next,
           );
@@ -233,7 +235,7 @@ class VaultSigningKeyMigrationService {
     } finally {
       current?.dispose();
       next?.dispose();
-      messageKey?.fillRange(0, messageKey.length, 0);
+      messageKey?.dispose();
       opened?.dispose();
     }
   }

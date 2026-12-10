@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../../../../core/crypto/envelope/envelope_contract.dart';
+
 import '../../../../../core/crypto/signature/signature_suite.dart';
 import 'vault_protocol_bytes.dart';
 import 'vault_protocol_signature_service.dart';
@@ -111,98 +113,116 @@ Uint8List vaultSigningKeyContinuityTranscript({
   }
 }
 
-/// One opened Vault signing key generation. The private key lives only in
-/// this object's memory and [dispose] wipes it.
+/// One opened Vault signing key generation. The private key is a core
+/// `signing-private-key` handle owned by this object; [dispose] disposes it.
 final class VaultSigner {
   VaultSigner._(this._suites, this.publication, this._privateKey);
 
-  /// Opens the private key of the generation named by [publication], the
-  /// authoritative Vault publication of that keyVersion. The suite comes from
-  /// the publication, never from the plaintext length, and the derived public
-  /// key must equal the published one before anything is signed.
-  ///
-  /// [plaintext] is the `manifestPrivateByVk` envelope plaintext: the frozen
-  /// Ed25519 key is a 32-byte seed or the legacy `seed || publicKey`; the
-  /// hybrid key is `ML-DSA-65 seed || Ed25519 seed`.
+  /// Opens the `manifestPrivateByVk` envelope of the generation named by
+  /// [publication], the authenticated Vault publication of that keyVersion.
+  /// The core binds the envelope to [organizationId], [vaultId] and the
+  /// publication's keyVersion from authenticated state, takes the suite from
+  /// the publication and requires the opened key to derive its public key.
   factory VaultSigner.open({
     required SignatureSuiteService suites,
     required SigningKeyPublication publication,
-    required Uint8List plaintext,
+    required Map<String, dynamic> envelope,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
   }) {
     if (publication.keyKind != SigningKeyKinds.vaultSigning) {
       throw const ClientSigningKeyException(
         ClientSigningKeyErrorCode.malformedPublication,
       );
     }
-    final published = _decodePublicKey(publication);
-    final Uint8List privateKey;
-    Uint8List? embeddedPublicKey;
-    switch (publication.signatureSuiteId) {
-      case SignatureSuiteIds.ed25519 when plaintext.length == 32:
-        privateKey = Uint8List.fromList(plaintext);
-      case SignatureSuiteIds.ed25519 when plaintext.length == 64:
-        privateKey = Uint8List.fromList(
-          Uint8List.sublistView(plaintext, 0, 32),
-        );
-        embeddedPublicKey = Uint8List.fromList(
-          Uint8List.sublistView(plaintext, 32),
-        );
-      case SignatureSuiteIds.ed25519MlDsa65 when plaintext.length == 64:
-        privateKey = Uint8List.fromList(plaintext);
-      case SignatureSuiteIds.ed25519 || SignatureSuiteIds.ed25519MlDsa65:
+    final core.SecretKeyHandle privateKey;
+    try {
+      privateKey = core.openVaultSigningKey(
+        envelopeJson: coreEnvelopeJson(envelope),
+        vaultKey: vaultKey,
+        expectedJson: jsonEncode({
+          'organizationId': organizationId,
+          'vaultId': vaultId,
+          'keyVersion': publication.keyVersion,
+        }),
+        publicationJson: jsonEncode(publication.toJson()),
+      );
+    } on core.PalladinCryptoException catch (error) {
+      if (error.kind == 'VaultSigningKeyMismatchError') {
         throw const ClientSigningKeyException(
           ClientSigningKeyErrorCode.signerMismatch,
         );
-      default:
+      }
+      throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
+    }
+    return VaultSigner._(suites, publication, privateKey);
+  }
+
+  /// Adopts [privateKey], which must derive the public key of
+  /// [publication]; on any failure the handle is disposed.
+  factory VaultSigner.adopt({
+    required SignatureSuiteService suites,
+    required SigningKeyPublication publication,
+    required core.SecretKeyHandle privateKey,
+  }) {
+    try {
+      if (publication.keyKind != SigningKeyKinds.vaultSigning) {
+        throw const ClientSigningKeyException(
+          ClientSigningKeyErrorCode.malformedPublication,
+        );
+      }
+      if (!SignatureSuiteIds.registered.contains(
+        publication.signatureSuiteId,
+      )) {
         throw const ClientSigningKeyException(
           ClientSigningKeyErrorCode.unsupportedSuite,
         );
-    }
-    try {
-      final derived = _suiteCall(
-        () => suites.derivePublicKey(publication.signatureSuiteId, privateKey),
-      );
-      if (!VaultProtocolBytes.constantTimeEquals(derived, published) ||
-          (embeddedPublicKey != null &&
-              !VaultProtocolBytes.constantTimeEquals(
-                derived,
-                embeddedPublicKey,
-              ))) {
+      }
+      final published = _decodePublicKey(publication);
+      final Uint8List derived;
+      try {
+        derived = suites.derivePublicKey(
+          publication.signatureSuiteId,
+          privateKey,
+        );
+      } on SignatureSuiteException {
+        throw const ClientSigningKeyException(
+          ClientSigningKeyErrorCode.signerMismatch,
+        );
+      } on core.PalladinCryptoException {
+        throw const ClientSigningKeyException(
+          ClientSigningKeyErrorCode.signerMismatch,
+        );
+      }
+      if (!VaultProtocolBytes.constantTimeEquals(derived, published)) {
         throw const ClientSigningKeyException(
           ClientSigningKeyErrorCode.signerMismatch,
         );
       }
       return VaultSigner._(suites, publication, privateKey);
     } catch (_) {
-      privateKey.fillRange(0, privateKey.length, 0);
+      privateKey.dispose();
       rethrow;
-    } finally {
-      embeddedPublicKey?.fillRange(0, embeddedPublicKey.length, 0);
     }
   }
 
-  /// A fresh hybrid generation: every new Vault signing key is
+  /// A fresh hybrid generation from the core: every new Vault signing key is
   /// `palladin-ed25519-mldsa65-v1` with independent component keys.
   factory VaultSigner.generate({
     required SignatureSuiteService suites,
     required int keyVersion,
   }) {
-    final pair = suites.generateKeyPair(SignatureSuiteIds.ed25519MlDsa65);
-    return VaultSigner._(
-      suites,
-      SigningKeyPublication(
-        signatureSuiteId: pair.signatureSuiteId,
-        keyKind: SigningKeyKinds.vaultSigning,
-        keyVersion: keyVersion,
-        publicKey: VaultProtocolBytes.base64UrlEncode(pair.publicKey),
-      ),
-      pair.privateKey,
+    final generated = core.generateVaultSigningKey(keyVersion: keyVersion);
+    final publication = SigningKeyPublication.fromJson(
+      (jsonDecode(generated.publicationJson) as Map).cast<String, Object?>(),
     );
+    return VaultSigner._(suites, publication, generated.takePrivateKey());
   }
 
   final SignatureSuiteService _suites;
   final SigningKeyPublication publication;
-  final Uint8List _privateKey;
+  final core.SecretKeyHandle _privateKey;
 
   String get signatureSuiteId => publication.signatureSuiteId;
   int get keyVersion => publication.keyVersion;
@@ -215,9 +235,8 @@ final class VaultSigner {
   /// Raw public key bytes of [publication].
   Uint8List publicKeyBytes() => _decodePublicKey(publication);
 
-  /// A copy of the suite private key for sealing it into a Vault envelope;
-  /// the caller wipes it.
-  Uint8List privateKeyCopy() => Uint8List.fromList(_privateKey);
+  /// The `signing-private-key` handle, borrowed: callers never dispose it.
+  core.SecretKeyHandle get privateKey => _privateKey;
 
   /// The manifest-signing `VaultPublicKeyContract` of this generation.
   Map<String, Object> publicKeyContract() => {
@@ -300,7 +319,7 @@ final class VaultSigner {
     }
   }
 
-  void dispose() => _privateKey.fillRange(0, _privateKey.length, 0);
+  void dispose() => _privateKey.dispose();
 
   String _signObject(String context, Map<String, Object?> unsigned) {
     final transcript = vaultSignatureInput(context, unsigned);

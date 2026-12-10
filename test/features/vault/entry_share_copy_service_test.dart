@@ -408,6 +408,9 @@ void main() {
         entryKey: request['entryKey'],
         memberSecret: request['memberSecret'],
         vaultKey: bundle.vaultKey,
+        organizationId: entryScope(request['entryKey']).organizationId,
+        vaultId: entryScope(request['entryKey']).vaultId,
+        entryId: entryScope(request['entryKey']).entryId,
       );
       expect((plaintext['content'] as Map)['password'], _value);
       expect(plaintext['discoverable'], isTrue);

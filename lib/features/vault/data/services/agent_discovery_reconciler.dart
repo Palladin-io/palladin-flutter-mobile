@@ -1,5 +1,4 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
-import 'dart:typed_data';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
@@ -152,7 +151,7 @@ final class AgentDiscoveryReconciler {
         WrapperSuite.tryParse(json['vaultAgentMessageKeySuiteId']) ??
         (throw const FormatException('Unknown Vault message key suite'));
     OpenedVaultProjection? opened;
-    Uint8List? messageKey;
+    core.SecretKeyHandle? messageKey;
     VaultSigner? signer;
     try {
       opened = await _vaultCrypto.openVaultProjection(
@@ -169,16 +168,19 @@ final class AgentDiscoveryReconciler {
         throw const FormatException('Vault Discovery key binding mismatch');
       }
       _requireScope(discoveryDescriptor, organizationId, vaultId);
-      messageKey = await _crypto.openCanonicalAgentMessagePrivateKey(
-        _privateKey(
-          json,
-          EnvelopePurpose.agentMessagePrivateByVk,
-          organizationId,
-          vaultId,
-        ),
-        opened.vaultKey,
-        expectedKeyVersion: epoch.agentMessageKeyVersion,
-      );
+      final openedMessageKey = messageKey = await _crypto
+          .openCanonicalAgentMessagePrivateKey(
+            _privateKey(
+              json,
+              EnvelopePurpose.agentMessagePrivateByVk,
+              organizationId,
+              vaultId,
+            ),
+            opened.vaultKey,
+            organizationId: organizationId,
+            vaultId: vaultId,
+            expectedKeyVersion: epoch.agentMessageKeyVersion,
+          );
       signer = await _crypto.openVaultSigner(
         vault: json,
         vaultKey: opened.vaultKey,
@@ -195,7 +197,7 @@ final class AgentDiscoveryReconciler {
             agentMessageKeyVersion: epoch.agentMessageKeyVersion,
             vdk: vdk,
             agentMessageKeySuite: messageKeySuite,
-            agentMessagePrivateKey: messageKey,
+            agentMessagePrivateKey: openedMessageKey,
             signer: signer,
           );
           // Never upload after a lock that happened while material was built;
@@ -225,7 +227,7 @@ final class AgentDiscoveryReconciler {
     } finally {
       signer?.dispose();
       opened?.dispose();
-      messageKey?.fillRange(0, messageKey.length, 0);
+      messageKey?.dispose();
     }
   }
 

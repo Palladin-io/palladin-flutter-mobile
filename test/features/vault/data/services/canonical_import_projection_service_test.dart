@@ -181,6 +181,9 @@ void main() {
           result.single['memberSecret']! as Map,
         ),
         vaultKey: retainedVaultKey,
+        organizationId: entryScope(entryKey).organizationId,
+        vaultId: entryScope(entryKey).vaultId,
+        entryId: entryScope(entryKey).entryId,
       );
       final content = Map<String, dynamic>.from(secret['content']! as Map);
       final policy = Map<String, dynamic>.from(

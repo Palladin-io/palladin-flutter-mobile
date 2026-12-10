@@ -21,7 +21,10 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     required VaultRemoteDatasource vaults,
     required this._keys,
     EncryptedReasonCrypto? reasonCrypto,
-    Future<String> Function(Uint8List privateKey, WrapperSuite suite)?
+    Future<String> Function(
+      core.SecretKeyHandle privateKey,
+      WrapperSuite suite,
+    )?
     messageKeyFingerprint,
   }) : _readVault = vaults.getEncryptedVault,
        _reasonCrypto = reasonCrypto ?? EncryptedReasonCryptoService(),
@@ -31,7 +34,10 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
   final Future<Map<String, dynamic>> Function(String) _readVault;
   final VaultRotationCryptoService _keys;
   final EncryptedReasonCrypto _reasonCrypto;
-  final Future<String> Function(Uint8List privateKey, WrapperSuite suite)
+  final Future<String> Function(
+    core.SecretKeyHandle privateKey,
+    WrapperSuite suite,
+  )
   _messageKeyFingerprint;
 
   LocalGrantReasonResolver._withReads(
@@ -222,26 +228,29 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
       }
       return cached;
     }
-    Uint8List? privateKey;
+    core.SecretKeyHandle? privateKey;
     try {
       final envelope = VaultRotationCryptoService.requirePrivateKeyEnvelope(
         envelopes: context.vault['vaultPrivateKeys'],
         purpose: 'vaultAgentMessagePrivateKey',
         keyVersion: reason.agentMessageKeyVersion,
       );
-      privateKey = await _keys.openCanonicalAgentMessagePrivateKey(
-        envelope,
-        context.vaultKey,
-        expectedKeyVersion: reason.agentMessageKeyVersion,
-      );
+      final opened = privateKey = await _keys
+          .openCanonicalAgentMessagePrivateKey(
+            envelope,
+            context.vaultKey,
+            organizationId: context.organizationId,
+            vaultId: reason.vaultId,
+            expectedKeyVersion: reason.agentMessageKeyVersion,
+          );
       const suite = WrapperSuite.active;
-      if (await _messageKeyFingerprint(privateKey, suite) !=
+      if (await _messageKeyFingerprint(opened, suite) !=
           reason.recipientAgentMessageKeyFingerprint) {
         throw const FormatException('Encrypted reason recipient mismatch');
       }
       final fingerprint = reason.recipientAgentMessageKeyFingerprint;
       final result = _MessageKey(
-        privateKey: privateKey,
+        privateKey: opened,
         fingerprint: fingerprint,
         suite: suite,
       );
@@ -249,12 +258,12 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
       privateKey = null;
       return result;
     } finally {
-      privateKey?.fillRange(0, privateKey.length, 0);
+      privateKey?.dispose();
     }
   }
 
   static Future<String> _deriveMessageKeyFingerprint(
-    Uint8List privateKey,
+    core.SecretKeyHandle privateKey,
     WrapperSuite suite,
   ) async {
     final publicKey = VaultRotationCryptoService.agentMessagePublicKey(
@@ -328,9 +337,9 @@ final class _MessageKey {
     required this.suite,
   });
 
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
   final String fingerprint;
   final WrapperSuite suite;
 
-  void dispose() => privateKey.fillRange(0, privateKey.length, 0);
+  void dispose() => privateKey.dispose();
 }

@@ -166,6 +166,9 @@ class CanonicalEntryExportSession {
           entryKey: wrapper,
           memberSecret: secret,
           vaultKey: vaultKey,
+          organizationId: entry['organizationId'] as String,
+          vaultId: entry['vaultId'] as String,
+          entryId: entry['id'] as String,
         );
         final adapted = _owner.adaptCanonicalSecret(canonical);
         return CanonicalEntrySnapshot(
@@ -482,6 +485,9 @@ class CanonicalEntryDetailService
             entryKey: wrapper,
             memberSecret: secret,
             vaultKey: vaultKey,
+            organizationId: authority.organizationId,
+            vaultId: expected.vaultId,
+            entryId: expected.id,
           ),
         );
         return CanonicalEntryHistorySnapshot(
@@ -623,6 +629,9 @@ class CanonicalEntryDetailService
           entryKey: wrapper,
           memberSecret: _map(entry, 'memberSecret'),
           vaultKey: vaultKey,
+          organizationId: authority.organizationId,
+          vaultId: expected.vaultId,
+          entryId: expected.id,
         );
         final adapted = adaptCanonicalSecret(value);
         final payload = adapted['content'];
@@ -746,6 +755,9 @@ class CanonicalEntryDetailService
         entryKey: wrapper,
         memberSecret: secret,
         vaultKey: vaultKey,
+        organizationId: entry['organizationId'] as String,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
       );
       final reference = CanonicalScriptReference(
         entryId: expected.id,
@@ -1129,6 +1141,9 @@ class CanonicalEntryDetailService
       entryDek = await _entryV2!.openEntryDek(
         entryKey: wrapper,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
       );
       final previousPolicyValue = snapshot.secret['agentVisibilityPolicy'];
       if (previousPolicyValue is! Map) {
@@ -1545,6 +1560,9 @@ class CanonicalEntryDetailService
       entryDek = await _entryV2!.openEntryDek(
         entryKey: wrapper,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: archived.entryId,
       );
       final type = EntryTypeExtension.fromWire(archived.entryType);
       final policyValue = snapshot.secret['agentVisibilityPolicy'];

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 Map<String, dynamic> readJsonFixture(String path) =>
@@ -39,7 +41,7 @@ core.SecretKeyHandle testMemberPrivateKey([int fill = 9]) =>
 /// Member private key handle over fixed test bytes, such as a vector seed.
 core.SecretKeyHandle testMemberPrivateKeyFrom(List<int> bytes) =>
     core.SecretKeyHandle.importBytes(
-      kindName: 'account-private-key',
+      kindName: 'member-private-key',
       bytes: bytes,
     );
 
@@ -58,3 +60,36 @@ core.SecretKeyHandle testEntryKey([int fill = 5]) =>
 /// Symmetric key handle of [kind] over fixed test bytes, such as a vector key.
 core.SecretKeyHandle testKeyFrom(String kind, List<int> bytes) =>
     core.SecretKeyHandle.importBytes(kindName: kind, bytes: bytes);
+
+/// Organization, Vault and Entry of an Entry-key envelope a test sealed
+/// itself; production callers pass these from authenticated state.
+({String organizationId, String vaultId, String entryId}) entryScope(
+  Object? entryKey,
+) {
+  final scope = ((entryKey! as Map)['descriptor'] as Map)['scope'] as Map;
+  return (
+    organizationId: scope['organizationId'] as String,
+    vaultId: scope['vaultId'] as String,
+    entryId: scope['entryId'] as String,
+  );
+}
+
+/// `signing-private-key` handle over fixed vector bytes.
+core.SecretKeyHandle testSigningKey(List<int> bytes) =>
+    testKeyFrom('signing-private-key', bytes);
+
+/// A Vault signer over fixed vector bytes of the key [publication] names; the
+/// frozen Ed25519 `seed || publicKey` form signs with its seed.
+VaultSigner testVaultSigner(
+  SigningKeyPublication publication,
+  List<int> privateKey,
+) => VaultSigner.adopt(
+  suites: const SignatureSuiteService(),
+  publication: publication,
+  privateKey: testSigningKey(
+    publication.signatureSuiteId == SignatureSuiteIds.ed25519 &&
+            privateKey.length == 64
+        ? privateKey.sublist(0, 32)
+        : privateKey,
+  ),
+);

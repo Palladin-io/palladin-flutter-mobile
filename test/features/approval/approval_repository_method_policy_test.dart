@@ -767,7 +767,7 @@ void main() {
         ),
       );
       expect(openedVaultKey.isDisposed, isTrue);
-      expect(signer.privateKeyCopy(), everyElement(0));
+      expect(signer.privateKey.isDisposed, isTrue);
     },
   );
 

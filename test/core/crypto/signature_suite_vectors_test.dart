@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as core_vectors;
 import '../../support/vector_helpers.dart';
 
 const _hybrid = SignatureSuiteIds.ed25519MlDsa65;
@@ -104,12 +106,14 @@ void main() {
     group('positive ${vector['name']}', () {
       test('reproduces publication, fingerprint and signature', () {
         final privateKey = hexBytes(vector['privateKeyHex'] as String);
+        final key = testSigningKey(privateKey);
+        addTearDown(key.dispose);
         final message = hexBytes(vector['messageHex'] as String);
         final publication = SigningKeyPublication.fromJson(
           vector['publication'] as Map<String, dynamic>,
         );
         expect(
-          b64url(service.derivePublicKey(suiteId, privateKey)),
+          b64url(service.derivePublicKey(suiteId, key)),
           publication.publicKey,
         );
         expect(
@@ -119,12 +123,7 @@ void main() {
         final randomness = vector['mldsaRandomnessHex'] as String?;
         if (randomness == null) {
           expect(
-            service.sign(
-              suiteId,
-              privateKey,
-              vector['context'] as String,
-              message,
-            ),
+            service.sign(suiteId, key, vector['context'] as String, message),
             envelope['signature'],
           );
           return;
@@ -162,7 +161,7 @@ void main() {
         expect(
           () => service.sign(
             vector['signatureSuiteId'] as String,
-            hexBytes(vector['privateKeyHex'] as String),
+            testSigningKey(hexBytes(vector['privateKeyHex'] as String)),
             vector['context'] as String,
             hexBytes(vector['messageHex'] as String),
           ),
@@ -175,7 +174,7 @@ void main() {
   }
 
   group('production hybrid signing', () {
-    late SigningKeyPair pair;
+    late core.SecretKeyHandle privateKey;
     late SigningKeyPublication publication;
     late PinnedSigningKey pinned;
     final message = utf8.encode(
@@ -183,13 +182,11 @@ void main() {
     );
 
     setUp(() {
-      pair = service.generateKeyPair(_hybrid);
-      publication = SigningKeyPublication(
-        signatureSuiteId: _hybrid,
-        keyKind: SigningKeyKinds.vaultSigning,
-        keyVersion: 1,
-        publicKey: b64url(pair.publicKey),
+      final generated = core.generateVaultSigningKey(keyVersion: 1);
+      publication = SigningKeyPublication.fromJson(
+        (jsonDecode(generated.publicationJson) as Map).cast<String, Object?>(),
       );
+      privateKey = generated.takePrivateKey();
       pinned = PinnedSigningKey(
         signatureSuiteId: _hybrid,
         keyKind: SigningKeyKinds.vaultSigning,
@@ -198,7 +195,7 @@ void main() {
       );
     });
 
-    tearDown(() => pair.privateKey.fillRange(0, pair.privateKey.length, 0));
+    tearDown(() => privateKey.dispose());
 
     void verify(String signature, {String context = _vaultContext}) =>
         service.verify(
@@ -213,20 +210,10 @@ void main() {
         );
 
     test('signs hedged and round-trips through the pinned publication', () {
-      expect(pair.privateKey.length, 64);
-      expect(pair.publicKey.length, 1984);
-      final first = service.sign(
-        _hybrid,
-        pair.privateKey,
-        _vaultContext,
-        message,
-      );
-      final second = service.sign(
-        _hybrid,
-        pair.privateKey,
-        _vaultContext,
-        message,
-      );
+      expect(core_vectors.exportKeyBytes(key: privateKey).length, 64);
+      expect(b64urlBytes(publication.publicKey).length, 1984);
+      final first = service.sign(_hybrid, privateKey, _vaultContext, message);
+      final second = service.sign(_hybrid, privateKey, _vaultContext, message);
       expect(first, isNot(second));
       verify(first);
       verify(second);
@@ -234,7 +221,7 @@ void main() {
 
     test('rejects another context, swapped components and Ed25519 alone', () {
       final signature = b64urlBytes(
-        service.sign(_hybrid, pair.privateKey, _vaultContext, message),
+        service.sign(_hybrid, privateKey, _vaultContext, message),
       );
       expect(
         () => verify(b64url(signature), context: 'PLDNSIGFX1:'),
@@ -265,12 +252,8 @@ void main() {
 
     test('rejects a transcript that does not begin with the context', () {
       expect(
-        () => service.sign(
-          _hybrid,
-          pair.privateKey,
-          _vaultContext,
-          utf8.encode('{}'),
-        ),
+        () =>
+            service.sign(_hybrid, privateKey, _vaultContext, utf8.encode('{}')),
         failsWith(SignatureSuiteErrorCode.invalidContext),
       );
     });

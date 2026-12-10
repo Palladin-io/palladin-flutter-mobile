@@ -69,6 +69,9 @@ void main() {
           () => crypto.openEntryDek(
             entryKey: any(named: 'entryKey'),
             vaultKey: any(named: 'vaultKey'),
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
+            entryId: any(named: 'entryId'),
           ),
         ).thenAnswer((_) async => testEntryKey());
         when(

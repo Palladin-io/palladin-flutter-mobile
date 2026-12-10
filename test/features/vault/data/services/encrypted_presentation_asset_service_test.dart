@@ -116,6 +116,9 @@ void main() {
           () => envelopes.openEntryDek(
             entryKey: any(named: 'entryKey'),
             vaultKey: any(named: 'vaultKey'),
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
+            entryId: any(named: 'entryId'),
           ),
         ).thenAnswer((_) async => testEntryKey(9));
         final entryReference = await assets.encryptAndUpload(
@@ -298,6 +301,9 @@ void main() {
           () => envelopes.openEntryDek(
             entryKey: any(named: 'entryKey'),
             vaultKey: any(named: 'vaultKey'),
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
+            entryId: any(named: 'entryId'),
           ),
         );
         verifyNever(() => remote.uploadEncryptedAsset(any(), any()));

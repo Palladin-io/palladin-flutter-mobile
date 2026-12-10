@@ -92,7 +92,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
   }) async {
     var stage = 'grant-fetch';
     core.SecretKeyHandle? vaultKey;
-    Uint8List? messagePrivateKey;
+    core.SecretKeyHandle? messagePrivateKey;
     core.SecretKeyHandle? reasonKey;
     Uint8List? plaintext;
     CanonicalEntrySnapshot? entry;
@@ -137,6 +137,8 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
           .openCanonicalAgentMessagePrivateKey(
             messageKeyEnvelope,
             vaultKey,
+            organizationId: vault['organizationId'] as String,
+            vaultId: grant.vaultId,
             expectedKeyVersion: reason.agentMessageKeyVersion,
           );
       messagePrivateKey = openedMessagePrivateKey;
@@ -239,10 +241,9 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     } finally {
       entry?.clear();
       vaultKey?.dispose();
+      messagePrivateKey?.dispose();
       reasonKey?.dispose();
-      for (final value in [messagePrivateKey, plaintext]) {
-        value?.fillRange(0, value.length, 0);
-      }
+      plaintext?.fillRange(0, plaintext.length, 0);
     }
   }
 

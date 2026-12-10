@@ -100,7 +100,7 @@ core.SecretKeyHandle previewMasterKey() => core.SecretKeyHandle.importBytes(
 
 core.SecretKeyHandle previewMemberPrivateKey() =>
     core.SecretKeyHandle.importBytes(
-      kindName: 'account-private-key',
+      kindName: 'member-private-key',
       bytes: Uint8List(32),
     );
 

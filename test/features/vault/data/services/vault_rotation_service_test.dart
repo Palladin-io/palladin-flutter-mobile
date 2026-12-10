@@ -6,6 +6,8 @@ import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
     show WrapperSuite;
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 import 'package:mobile_palladin/features/vault/data/datasources/vault_rotation_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_rotation_models.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
@@ -36,10 +38,9 @@ void main() {
   setUpAll(() async {
     suites = SignatureSuiteService();
     realCrypto = VaultRotationCryptoService();
-    final publicKey = suites.derivePublicKey(
-      SignatureSuiteIds.ed25519,
-      currentSeed,
-    );
+    final seed = testSigningKey(currentSeed);
+    final publicKey = suites.derivePublicKey(SignatureSuiteIds.ed25519, seed);
+    seed.dispose();
     final publication = SigningKeyPublication(
       signatureSuiteId: SignatureSuiteIds.ed25519,
       keyKind: SigningKeyKinds.vaultSigning,
@@ -97,7 +98,7 @@ void main() {
       ),
     ).thenAnswer(
       (invocation) => realCrypto.openRotationTargetSigner(
-        invocation.positionalArguments.first as Uint8List,
+        invocation.positionalArguments.first as core.SecretKeyHandle,
         keyVersion: invocation.namedArguments[#keyVersion] as int,
       ),
     );
@@ -115,10 +116,13 @@ void main() {
       (_) async => VaultRotationKeys(
         vaultKey: testVaultKey(),
         vdk: testVaultDiscoveryKey(7),
-        agentMessagePrivateKey: Uint8List.fromList(List.filled(32, 8)),
-        manifestSigningPrivateKey: suites
-            .generateKeyPair(SignatureSuiteIds.ed25519MlDsa65)
-            .privateKey,
+        agentMessagePrivateKey: testKeyFrom(
+          'vault-agent-message-private-key',
+          List.filled(32, 8),
+        ),
+        manifestSigningPrivateKey: core
+            .generateVaultSigningKey(keyVersion: 2)
+            .takePrivateKey(),
       ),
     );
     when(
@@ -128,15 +132,14 @@ void main() {
       invocation,
     ) async {
       final envelope = invocation.positionalArguments.first as Map;
-      return Uint8List.fromList(
-        List.filled(32, envelope['privateKeyKind'] == 1 ? 4 : 5),
-      );
+      return envelope['privateKeyKind'] == 1
+          ? testKeyFrom('vault-agent-message-private-key', List.filled(32, 4))
+          : testSigningKey(currentSeed);
     });
     when(
       () => crypto.encryptKeyMaterial(
         source: any(named: 'source'),
         profile: any(named: 'profile'),
-        plaintext: any(named: 'plaintext'),
         wrappedKey: any(named: 'wrappedKey'),
         targetVaultKey: any(named: 'targetVaultKey'),
         targetVersion: any(named: 'targetVersion'),
@@ -324,13 +327,14 @@ void main() {
 
     setUp(() {
       hybrid = VaultSigner.generate(suites: suites, keyVersion: 1);
+      final hybridBytes = vectors.exportKeyBytes(key: hybrid.privateKey);
       when(() => crypto.openPrivateKey(any(), any())).thenAnswer((
         invocation,
       ) async {
         final envelope = invocation.positionalArguments.first as Map;
         return envelope['privateKeyKind'] == 1
-            ? Uint8List.fromList(List.filled(32, 4))
-            : hybrid.privateKeyCopy();
+            ? testKeyFrom('vault-agent-message-private-key', List.filled(32, 4))
+            : testSigningKey(hybridBytes);
       });
       when(
         () => remote.currentManifestSigningPublicKey(

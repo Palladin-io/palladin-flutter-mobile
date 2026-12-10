@@ -52,7 +52,8 @@ void main() {
     String? reasonSignatureSuiteId,
     int? reasonSigningKeyVersion,
   }) async {
-    final messagePrivateKey = Uint8List.fromList(
+    final messagePrivateKey = testKeyFrom(
+      'vault-agent-message-private-key',
       List<int>.generate(32, (index) => index + 1),
     );
     const fingerprint = 'authenticated-message-key-fingerprint';
@@ -138,6 +139,8 @@ void main() {
       () => keys.openCanonicalAgentMessagePrivateKey(
         any(),
         any(),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
         expectedKeyVersion: 1,
       ),
     ).thenAnswer((_) async => messagePrivateKey);
@@ -182,7 +185,7 @@ void main() {
     }
     expect(result, {'g-1': 'Deploy release'});
     expect(vaultKey.isDisposed, isTrue);
-    expect(messagePrivateKey, everyElement(0));
+    expect(messagePrivateKey.isDisposed, isTrue);
     expect(reasonKey.isDisposed, isTrue);
     expect(plaintext, everyElement(0));
     return usedKey;

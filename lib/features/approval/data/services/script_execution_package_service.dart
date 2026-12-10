@@ -126,7 +126,6 @@ class ScriptExecutionPackageService {
 
     if (!agentKeySuite.canSeal) throw const KeyMigrationPendingException();
     final publication = signer.publication;
-    final signingKey = signer.privateKeyCopy();
     try {
       final package = core.scriptSealPackage(
         manifestJson: jsonEncode(manifest),
@@ -146,7 +145,7 @@ class ScriptExecutionPackageService {
           canonicalReferences: true,
         ),
         recipientPublicKey: agentPublicKey,
-        vaultSigningPrivateKey: signingKey,
+        vaultSigningPrivateKey: signer.privateKey,
         referenced: [
           for (final entry in referencedEntries)
             core.ScriptReferenceSecret(
@@ -159,8 +158,6 @@ class ScriptExecutionPackageService {
       return Map<String, dynamic>.from(jsonDecode(package) as Map);
     } on core.PalladinCryptoException catch (error) {
       throw FormatException(error.message);
-    } finally {
-      signingKey.fillRange(0, signingKey.length, 0);
     }
   }
 

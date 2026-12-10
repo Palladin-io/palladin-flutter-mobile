@@ -169,6 +169,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       ).thenAnswer((_) {
         decryptStarted.complete();

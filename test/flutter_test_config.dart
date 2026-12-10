@@ -10,7 +10,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   await PalladinCrypto.initForHostTests();
   registerFallbackValue(
     SecretKeyHandle.importBytes(
-      kindName: 'account-private-key',
+      kindName: 'member-private-key',
       bytes: List.filled(32, 0),
     ),
   );

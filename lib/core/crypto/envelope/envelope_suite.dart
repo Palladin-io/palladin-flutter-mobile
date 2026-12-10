@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
@@ -50,29 +51,13 @@ abstract interface class ClientEnvelopeSuite {
     required EnvelopeDescriptor descriptor,
     required core.SecretKeyHandle rootKey,
     required Uint8List plaintext,
-    Uint8List? nonce,
+    @visibleForTesting Uint8List? nonce,
   });
 
   Future<Uint8List> open({
     required EnvelopeDescriptor descriptor,
     required core.SecretKeyHandle rootKey,
     required EncodedSuitePayload payload,
-  });
-
-  /// Seals [key] (a DEK or VDK) without its bytes leaving the core.
-  Future<EncodedSuitePayload> sealKey({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required core.SecretKeyHandle key,
-  });
-
-  /// Opens a payload carrying a key into a handle of [kind], owned by the
-  /// caller.
-  Future<core.SecretKeyHandle> openKey({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required EncodedSuitePayload payload,
-    required String kind,
   });
 }
 
@@ -93,7 +78,7 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
     required EnvelopeDescriptor descriptor,
     required core.SecretKeyHandle rootKey,
     required Uint8List plaintext,
-    Uint8List? nonce,
+    @visibleForTesting Uint8List? nonce,
   }) async {
     _validateDescriptor(descriptor);
     _validateRootKey(rootKey);
@@ -155,54 +140,6 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
       );
     } finally {
       key.fillRange(0, key.length, 0);
-    }
-  }
-
-  @override
-  Future<EncodedSuitePayload> sealKey({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required core.SecretKeyHandle key,
-  }) async {
-    _validateDescriptor(descriptor);
-    _validateRootKey(rootKey);
-    final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
-    try {
-      return EncodedSuitePayload.fromBytes(
-        core.vaultXchachaSealKey(
-          wrapped: key,
-          key: derived,
-          aad: descriptor.encodeAad(),
-        ),
-      );
-    } on core.PalladinCryptoException {
-      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
-    } finally {
-      derived.dispose();
-    }
-  }
-
-  @override
-  Future<core.SecretKeyHandle> openKey({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required EncodedSuitePayload payload,
-    required String kind,
-  }) async {
-    _validateDescriptor(descriptor);
-    _validateRootKey(rootKey);
-    final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
-    try {
-      return core.vaultXchachaOpenKey(
-        payload: payload.bytes,
-        key: derived,
-        aad: descriptor.encodeAad(),
-        kind: kind,
-      );
-    } on core.PalladinCryptoException {
-      throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
-    } finally {
-      derived.dispose();
     }
   }
 

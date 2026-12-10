@@ -6,12 +6,12 @@ import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
-import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
 import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_rotation_models.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
@@ -61,21 +61,24 @@ void main() {
 
   /// The frozen Ed25519 signer of a legacy vector: a seed or the legacy
   /// `seed || publicKey`, published under its public key.
-  VaultSigner legacySigner(Uint8List secretKey, int keyVersion) =>
-      VaultSigner.open(
-        suites: suites,
-        publication: SigningKeyPublication(
-          signatureSuiteId: SignatureSuiteIds.ed25519,
-          keyKind: SigningKeyKinds.vaultSigning,
-          keyVersion: keyVersion,
-          publicKey: VaultProtocolBytes.base64UrlEncode(
-            secretKey.length == 64
-                ? secretKey.sublist(32)
-                : suites.derivePublicKey(SignatureSuiteIds.ed25519, secretKey),
-          ),
-        ),
-        plaintext: secretKey,
-      );
+  VaultSigner legacySigner(Uint8List secretKey, int keyVersion) {
+    final seed = testSigningKey(secretKey.sublist(0, 32));
+    final publicKey = suites.derivePublicKey(SignatureSuiteIds.ed25519, seed);
+    seed.dispose();
+    if (secretKey.length == 64) expect(secretKey.sublist(32), publicKey);
+    return testVaultSigner(
+      SigningKeyPublication(
+        signatureSuiteId: SignatureSuiteIds.ed25519,
+        keyKind: SigningKeyKinds.vaultSigning,
+        keyVersion: keyVersion,
+        publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
+      ),
+      secretKey,
+    );
+  }
+
+  core.SecretKeyHandle messageKeyFrom(List<int> bytes) =>
+      testKeyFrom('vault-agent-message-private-key', bytes);
 
   RotationAgentRecipient legacyAgent(Map<String, dynamic> input) {
     final agent = input['agent'] as Map<String, dynamic>;
@@ -113,7 +116,9 @@ void main() {
         agentMessageKeyVersion: versions['agentMessageKeyVersion'] as int,
         wrappedVdk: wrapped,
         agentMessageKeySuite: WrapperSuite.x25519SealedBoxV1,
-        agentMessagePrivateKey: decode(input, 'agentMessagePrivateKey'),
+        agentMessagePrivateKey: messageKeyFrom(
+          decode(input, 'agentMessagePrivateKey'),
+        ),
         signer: signer,
         now: DateTime.parse(input['now'] as String),
       );
@@ -132,6 +137,7 @@ void main() {
     late Uint8List agentSeed;
     late Uint8List agentPublicKey;
     late Uint8List messageSeed;
+    late core.SecretKeyHandle messageKey;
     late VaultSigner signer;
     final agentJson = input['agent'] as Map<String, dynamic>;
     final agentSigningKey = {
@@ -147,11 +153,17 @@ void main() {
       final xwing = const XWing();
       agentSeed = xwing.generateSeed();
       agentPublicKey = xwing.publicKeyFromSeed(agentSeed);
-      messageSeed = xwing.generateSeed();
+      messageKey = core
+          .generateAgentMessageKeyPair(suiteId: WrapperSuite.xwingV1.wireValue)
+          .takePrivateKey();
+      messageSeed = vectors.exportKeyBytes(key: messageKey);
       signer = VaultSigner.generate(suites: suites, keyVersion: 4);
     });
 
-    tearDown(() => signer.dispose());
+    tearDown(() {
+      signer.dispose();
+      messageKey.dispose();
+    });
 
     AgentDiscoveryProvisioning agent({
       String suite = 'palladin-xwing-v1',
@@ -168,7 +180,7 @@ void main() {
     Future<Map<String, Object?>> create({
       AgentDiscoveryProvisioning? recipient,
       WrapperSuite messageSuite = WrapperSuite.xwingV1,
-      Uint8List? messageKey,
+      core.SecretKeyHandle? message,
       core.SecretKeyHandle? vdk,
     }) => service.createAgentDiscoveryMaterial(
       agent: recipient ?? agent(),
@@ -178,7 +190,7 @@ void main() {
       agentMessageKeyVersion: 5,
       vdk: vdk ?? testKeyFrom('vault-discovery-key', decode(input, 'vdk')),
       agentMessageKeySuite: messageSuite,
-      agentMessagePrivateKey: messageKey ?? messageSeed,
+      agentMessagePrivateKey: message ?? messageKey,
       signer: signer,
     );
 
@@ -323,7 +335,7 @@ void main() {
         await expectLater(
           create(
             messageSuite: WrapperSuite.x25519SealedBoxV1,
-            messageKey: decode(input, 'agentMessagePrivateKey'),
+            message: messageKeyFrom(decode(input, 'agentMessagePrivateKey')),
           ),
           throwsA(isA<KeyMigrationPendingException>()),
         );
@@ -343,6 +355,23 @@ void main() {
       expect(signing, hasLength(64));
       final publicKey = Uint8List.fromList(signing.sublist(32));
       signing[40] ^= 1;
+      final vaultKey = testVaultKey();
+      final key = testSigningKey(signing);
+      addTearDown(() {
+        vaultKey.dispose();
+        key.dispose();
+      });
+      final envelope = VaultCryptoService.sealUnderVaultKey(
+        organizationId: _organizationId,
+        vaultId: _vaultId,
+        purpose: EnvelopePurpose.manifestPrivateByVk,
+        resourceRevision: 1,
+        keyVersion: 4,
+        memberKeyGeneration: 1,
+        vaultKeyVersion: 1,
+        vaultKey: vaultKey,
+        key: key,
+      ).cast<String, dynamic>();
       expect(
         () => VaultSigner.open(
           suites: suites,
@@ -352,113 +381,26 @@ void main() {
             keyVersion: 4,
             publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
           ),
-          plaintext: signing,
+          envelope: envelope,
+          vaultKey: vaultKey,
+          organizationId: _organizationId,
+          vaultId: _vaultId,
         ),
-        throwsA(isA<ClientSigningKeyException>()),
+        throwsA(
+          isA<ClientSigningKeyException>().having(
+            (error) => error.code,
+            'code',
+            ClientSigningKeyErrorCode.signerMismatch,
+          ),
+        ),
       );
     });
 
     test('rejects key material of the wrong length', () async {
       await expectLater(
-        create(messageKey: Uint8List(31)),
+        create(message: messageKeyFrom(Uint8List(31))),
         throwsFormatException,
       );
     });
   });
-
-  group('canonical manifest signing key opener', () {
-    Map<String, dynamic> envelope() => {
-      'descriptor': {
-        'protocolVersion': 2,
-        'cryptoSuiteId': 'palladin-vault-xchacha-v1',
-        'purpose': 'vaultManifestSigningPrivateKey',
-        'scope': {
-          'organizationId': _organizationId,
-          'vaultId': _vaultId,
-          'entryId': null,
-          'grantOrRequestId': null,
-          'agentId': null,
-          'memberId': null,
-        },
-        'resourceRevision': '1',
-        'keyVersion': 4,
-        'memberKeyGeneration': 1,
-        'binding': {'wrappingVaultKeyVersion': 1},
-      },
-      'encodedSuitePayload': VaultProtocolBytes.base64UrlEncode(Uint8List(40)),
-    };
-
-    Future<Uint8List> open(_FixedSuite suite) =>
-        VaultRotationCryptoService(
-          cryptoSuites: CryptoSuiteRegistry(suites: [suite]),
-        ).openCanonicalManifestSigningPrivateKey(
-          envelope(),
-          testVaultKey(),
-          expectedKeyVersion: 4,
-        );
-
-    test(
-      'returns the suite private key for VaultSigner and keeps it',
-      () async {
-        final hybrid = Uint8List(64)..fillRange(0, 64, 0x33);
-        final opened = await open(_FixedSuite(hybrid));
-        expect(opened, hybrid);
-      },
-    );
-
-    test('rejects key material of another length and wipes it', () async {
-      final suite = _FixedSuite(Uint8List(48)..fillRange(0, 48, 0x33));
-      await expectLater(open(suite), throwsFormatException);
-      expect(suite.lastResult!.every((byte) => byte == 0), isTrue);
-    });
-  });
-}
-
-/// Opens every envelope to a fixed plaintext and keeps the returned buffer so
-/// a test can observe that a rejected key is wiped.
-final class _FixedSuite implements ClientEnvelopeSuite {
-  _FixedSuite(this.result);
-
-  final Uint8List result;
-  Uint8List? lastResult;
-
-  @override
-  CryptoSuiteId get id => CryptoSuiteId.palladinVaultXChaChaV1;
-
-  @override
-  Future<Uint8List> open({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required EncodedSuitePayload payload,
-  }) async => lastResult = Uint8List.fromList(result);
-
-  @override
-  Future<EncodedSuitePayload> seal({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required Uint8List plaintext,
-    Uint8List? nonce,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<core.SecretKeyHandle> openKey({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required EncodedSuitePayload payload,
-    required String kind,
-  }) async => core.SecretKeyHandle.importBytes(
-    kindName: kind,
-    bytes: await open(
-      descriptor: descriptor,
-      rootKey: rootKey,
-      payload: payload,
-    ),
-  );
-
-  @override
-  Future<EncodedSuitePayload> sealKey({
-    required EnvelopeDescriptor descriptor,
-    required core.SecretKeyHandle rootKey,
-    required core.SecretKeyHandle key,
-  }) => throw UnimplementedError();
 }

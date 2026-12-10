@@ -6,7 +6,6 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
-import '../../../../core/crypto/kem/xwing.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../../core/crypto/vault_session_store.dart';
@@ -111,9 +110,16 @@ class VaultCryptoService {
         VaultPlaintextKind.memberVaultMetadata,
         plaintext,
       );
+      final epochJson = json['currentKeyEpoch'] as Map<String, dynamic>;
       final discoveryJson = json['discoveryKey'];
       if (discoveryJson is Map<String, dynamic>) {
-        discoveryKey = await _openDiscoveryKey(discoveryJson, vk);
+        discoveryKey = openVaultDiscoveryKey(
+          envelope: discoveryJson,
+          vaultKey: vk,
+          organizationId: scope.organizationId.canonical,
+          vaultId: scope.vaultId.canonical,
+          vdkVersion: epochJson['vdkVersion'] as int,
+        );
       }
       final opened = OpenedVaultProjection(
         organizationId: wrapperScope['organizationId'] as String,
@@ -122,21 +128,11 @@ class VaultCryptoService {
         vaultDiscoveryKey: discoveryKey,
         metadata: MemberVaultMetadata.fromJson(decoded),
         epoch: VaultKeyEpochModel(
-          vaultKeyVersion:
-              (json['currentKeyEpoch']
-                      as Map<String, dynamic>)['vaultKeyVersion']
-                  as int,
-          vdkVersion:
-              (json['currentKeyEpoch'] as Map<String, dynamic>)['vdkVersion']
-                  as int,
-          agentMessageKeyVersion:
-              (json['currentKeyEpoch']
-                      as Map<String, dynamic>)['agentMessageKeyVersion']
-                  as int,
+          vaultKeyVersion: epochJson['vaultKeyVersion'] as int,
+          vdkVersion: epochJson['vdkVersion'] as int,
+          agentMessageKeyVersion: epochJson['agentMessageKeyVersion'] as int,
           manifestSigningKeyVersion:
-              (json['currentKeyEpoch']
-                      as Map<String, dynamic>)['manifestSigningKeyVersion']
-                  as int,
+              epochJson['manifestSigningKeyVersion'] as int,
         ),
         memberKeyGeneration: json['memberKeyGeneration'] as int,
         wrapper: MemberVaultKeyWrapperMetadata(
@@ -158,59 +154,36 @@ class VaultCryptoService {
     }
   }
 
-  Future<core.SecretKeyHandle> _openDiscoveryKey(
-    Map<String, dynamic> json,
-    core.SecretKeyHandle vaultKey,
-  ) async {
-    return CryptoSuiteRegistry()
-        .resolveWire(
-          (json['descriptor'] as Map<String, dynamic>)['cryptoSuiteId']
-              as String,
-        )
-        .openKey(
-          descriptor: _vkWrappedDescriptor(
-            json,
-            EnvelopePurpose.vaultDiscoveryKeyByVk,
-          ),
-          rootKey: vaultKey,
-          payload: EncodedSuitePayload.fromBase64Url(
-            json['encodedSuitePayload'] as String,
-          ),
-          kind: 'vault-discovery-key',
-        );
-  }
-
-  EnvelopeDescriptor _vkWrappedDescriptor(
-    Map<String, dynamic> json,
-    EnvelopePurpose expectedPurpose,
-  ) {
-    final descriptorJson = json['descriptor'] as Map<String, dynamic>;
-    final purpose = EnvelopePurpose.parseWire(descriptorJson['purpose']);
-    if (purpose != expectedPurpose) {
-      throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
+  /// Opens the Vault Discovery key under the borrowed Vault key into a handle
+  /// the caller owns. Organization, Vault and VDK version come from
+  /// authenticated state: the opened Member VK wrapper and its Vault epoch.
+  static core.SecretKeyHandle openVaultDiscoveryKey({
+    required Map<String, dynamic> envelope,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required int vdkVersion,
+  }) {
+    try {
+      return core.openVaultDerivedKey(
+        envelopeJson: coreEnvelopeJson(envelope),
+        vaultKey: vaultKey,
+        expectedJson: jsonEncode({
+          'organizationId': organizationId,
+          'vaultId': vaultId,
+          'keyVersion': vdkVersion,
+        }),
+        kind: 'vault-discovery-key',
+      );
+    } on core.PalladinCryptoException {
+      throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
     }
-    final scopeJson = descriptorJson['scope'] as Map<String, dynamic>;
-    final binding = descriptorJson['binding'] as Map<String, dynamic>;
-    return EnvelopeDescriptor(
-      protocolVersion: descriptorJson['protocolVersion'] as int,
-      cryptoSuiteId: CryptoSuiteId.palladinVaultXChaChaV1,
-      purpose: purpose,
-      scope: EnvelopeScope(
-        organizationId: EnvelopeId.parse(scopeJson['organizationId'] as String),
-        vaultId: EnvelopeId.parse(scopeJson['vaultId'] as String),
-      ),
-      resourceRevision: int.parse(descriptorJson['resourceRevision'] as String),
-      keyVersion: descriptorJson['keyVersion'] as int,
-      memberKeyGeneration: descriptorJson['memberKeyGeneration'] as int?,
-      purposeData: WrappingPurposeData(
-        wrappingVaultKeyVersion: binding['wrappingVaultKeyVersion'] as int,
-      ),
-    );
   }
 
-  /// Seals a Vault private key (message key or manifest seed) under the VK
-  /// as a descriptor-based `vaultPrivateKeys` envelope.
-  Future<Map<String, Object>> sealVaultPrivateKey({
+  /// Seals a Vault Discovery key, Agent Message private key or Vault signing
+  /// key handle under the borrowed Vault key; the [purpose] must name the
+  /// handle's kind.
+  static Map<String, Object?> sealUnderVaultKey({
     required String organizationId,
     required String vaultId,
     required EnvelopePurpose purpose,
@@ -218,13 +191,9 @@ class VaultCryptoService {
     required int keyVersion,
     required int memberKeyGeneration,
     required int vaultKeyVersion,
-    required Uint8List privateKey,
     required core.SecretKeyHandle vaultKey,
-  }) async {
-    if (purpose != EnvelopePurpose.agentMessagePrivateByVk &&
-        purpose != EnvelopePurpose.manifestPrivateByVk) {
-      throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
-    }
+    required core.SecretKeyHandle key,
+  }) {
     final descriptor = EnvelopeDescriptor(
       purpose: purpose,
       scope: EnvelopeScope(
@@ -238,15 +207,19 @@ class VaultCryptoService {
         wrappingVaultKeyVersion: vaultKeyVersion,
       ),
     );
-    final payload = await XChaChaVaultEnvelopeSuite().seal(
-      descriptor: descriptor,
-      rootKey: vaultKey,
-      plaintext: privateKey,
-    );
-    return VaultOpaqueEnvelopeModel(
-      descriptor: _descriptorJson(descriptor),
-      encodedSuitePayload: payload.toBase64Url(),
-    ).toJson();
+    try {
+      return (jsonDecode(
+                core.sealVaultDerivedKey(
+                  vaultKey: vaultKey,
+                  descriptorJson: jsonEncode(_descriptorJson(descriptor)),
+                  key: key,
+                ),
+              )
+              as Map)
+          .cast<String, Object?>();
+    } on core.PalladinCryptoException {
+      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
+    }
   }
 
   /// Seals the next canonical MemberVaultMetadata revision using the exact
@@ -322,35 +295,17 @@ class VaultCryptoService {
     required int memberKeyGeneration,
     required int resourceRevision,
     required VaultSigner signer,
-  }) async {
-    final descriptor = EnvelopeDescriptor(
-      purpose: EnvelopePurpose.manifestPrivateByVk,
-      scope: EnvelopeScope(
-        organizationId: EnvelopeId.parse(organizationId),
-        vaultId: EnvelopeId.parse(vaultId),
-      ),
-      resourceRevision: resourceRevision,
-      keyVersion: signer.keyVersion,
-      memberKeyGeneration: memberKeyGeneration,
-      purposeData: WrappingPurposeData(
-        wrappingVaultKeyVersion: vaultKeyVersion,
-      ),
-    );
-    final plaintext = signer.privateKeyCopy();
-    try {
-      final payload = await XChaChaVaultEnvelopeSuite().seal(
-        descriptor: descriptor,
-        rootKey: vaultKey,
-        plaintext: plaintext,
-      );
-      return {
-        'descriptor': _descriptorJson(descriptor),
-        'encodedSuitePayload': payload.toBase64Url(),
-      };
-    } finally {
-      plaintext.fillRange(0, plaintext.length, 0);
-    }
-  }
+  }) async => sealUnderVaultKey(
+    organizationId: organizationId,
+    vaultId: vaultId,
+    purpose: EnvelopePurpose.manifestPrivateByVk,
+    resourceRevision: resourceRevision,
+    keyVersion: signer.keyVersion,
+    memberKeyGeneration: memberKeyGeneration,
+    vaultKeyVersion: vaultKeyVersion,
+    vaultKey: vaultKey,
+    key: signer.privateKey,
+  );
 
   /// Builds the complete challenge-bound protocol-v2 Vault transition. The
   /// Vault signing key is a fresh hybrid generation at keyVersion 1.
@@ -369,17 +324,17 @@ class VaultCryptoService {
     final vk = core.SecretKeyHandle.generate(kindName: 'vault-key');
     final vdk = core.SecretKeyHandle.generate(kindName: 'vault-discovery-key');
     var handedOff = false;
-    final xwing = const XWing();
-    final messagePrivate = xwing.generateSeed();
-    final messagePublic = xwing.publicKeyFromSeed(messagePrivate);
+    final messagePair = core.generateAgentMessageKeyPair(
+      suiteId: WrapperSuite.active.wireValue,
+    );
+    final messagePublic = messagePair.publicKey;
+    final messagePrivate = messagePair.takePrivateKey();
     final signer = VaultSigner.generate(
       suites: SignatureSuiteService(),
       keyVersion: 1,
     );
-    Uint8List? signingPrivate;
     Uint8List? metadataPlaintext;
     try {
-      signingPrivate = signer.privateKeyCopy();
       final memberPublic = memberPublicKeyFromPrivate(memberPrivateKey);
       final scope = EnvelopeScope(
         organizationId: EnvelopeId.parse(organizationId),
@@ -415,35 +370,24 @@ class VaultCryptoService {
         plaintext: metadataPlaintext,
       );
 
-      Future<VaultOpaqueEnvelopeModel> wrapByVk({
-        required EnvelopePurpose purpose,
-        Uint8List? plaintext,
-        core.SecretKeyHandle? key,
-      }) async {
-        final descriptor = EnvelopeDescriptor(
+      VaultOpaqueEnvelopeModel wrapByVk(
+        EnvelopePurpose purpose,
+        core.SecretKeyHandle key,
+      ) {
+        final envelope = sealUnderVaultKey(
+          organizationId: organizationId,
+          vaultId: vaultId,
           purpose: purpose,
-          scope: vaultScope,
           resourceRevision: 1,
           keyVersion: 1,
           memberKeyGeneration: 1,
-          purposeData: const WrappingPurposeData(wrappingVaultKeyVersion: 1),
+          vaultKeyVersion: 1,
+          vaultKey: vk,
+          key: key,
         );
-        final payload = switch ((key, plaintext)) {
-          (final carried?, _) => await suite.sealKey(
-            descriptor: descriptor,
-            rootKey: vk,
-            key: carried,
-          ),
-          (_, final bytes?) => await suite.seal(
-            descriptor: descriptor,
-            rootKey: vk,
-            plaintext: bytes,
-          ),
-          _ => throw ArgumentError('Envelope plaintext is required'),
-        };
         return VaultOpaqueEnvelopeModel(
-          descriptor: _descriptorJson(descriptor),
-          encodedSuitePayload: payload.toBase64Url(),
+          descriptor: (envelope['descriptor']! as Map).cast<String, Object?>(),
+          encodedSuitePayload: envelope['encodedSuitePayload']! as String,
         );
       }
 
@@ -489,19 +433,10 @@ class VaultCryptoService {
           descriptor: _wrapperJson(wrapperContext),
           encodedSealedKeyPackage: _b64(sealedVk),
         ),
-        discoveryKey: await wrapByVk(
-          purpose: EnvelopePurpose.vaultDiscoveryKeyByVk,
-          key: vdk,
-        ),
+        discoveryKey: wrapByVk(EnvelopePurpose.vaultDiscoveryKeyByVk, vdk),
         vaultPrivateKeys: [
-          await wrapByVk(
-            purpose: EnvelopePurpose.agentMessagePrivateByVk,
-            plaintext: messagePrivate,
-          ),
-          await wrapByVk(
-            purpose: EnvelopePurpose.manifestPrivateByVk,
-            plaintext: signingPrivate,
-          ),
+          wrapByVk(EnvelopePurpose.agentMessagePrivateByVk, messagePrivate),
+          wrapByVk(EnvelopePurpose.manifestPrivateByVk, signer.privateKey),
         ],
         vaultAgentMessagePublicKey: VaultPublicKeyContractModel(
           schemeId: WrapperSuite.active.wireValue,
@@ -532,8 +467,7 @@ class VaultCryptoService {
         vk.dispose();
         vdk.dispose();
       }
-      messagePrivate.fillRange(0, messagePrivate.length, 0);
-      signingPrivate?.fillRange(0, signingPrivate.length, 0);
+      messagePrivate.dispose();
       metadataPlaintext?.fillRange(0, metadataPlaintext.length, 0);
       signer.dispose();
     }
