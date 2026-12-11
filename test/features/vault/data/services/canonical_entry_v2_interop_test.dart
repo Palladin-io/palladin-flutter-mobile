@@ -2726,7 +2726,7 @@ void main() {
             ),
           );
           final payload = jsonDecode(utf8.decode(plaintext)) as Map;
-          expect(payload['schema'], 'palladin.grant-payload.v2');
+          expect(payload['schema'], 'palladin.grant-payload.v3');
           expect(
             (payload['fields'] as List).single,
             containsPair('value', 'synthetic-new'),

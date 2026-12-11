@@ -186,7 +186,7 @@ void main() {
       'password',
       'url',
     ]);
-    expect(payload['schema'], 'palladin.grant-payload.v2');
+    expect(payload['schema'], 'palladin.grant-payload.v3');
     expect(payload['fields'], (vector['plaintext'] as Map)['fields']);
     expect(
       AgentVisibilityProjector.grantPayloadFieldIds(payload),
