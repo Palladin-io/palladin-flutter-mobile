@@ -359,10 +359,15 @@ final class EnvelopeDescriptor {
     );
   }
 
-  /// HKDF info: same identity and key lifecycle, excluding resource revision.
-  Uint8List encodeKdfInfo() => _guard(
-    () => core.encodeKdfContext(contextJson: jsonEncode(_coreModel())),
-  );
+  /// The core's descriptor model as JSON; with [coreExtensionJson] it is the
+  /// whole input of the core's descriptor-envelope pair, which derives the
+  /// subkey and AAD itself.
+  String get coreModelJson => jsonEncode(_coreModel());
+
+  String? get coreExtensionJson => switch (_coreExtension()) {
+    final extension? => jsonEncode(extension),
+    null => null,
+  };
 
   /// The core's descriptor model; 64-bit values travel as decimal BigInts.
   Map<String, Object?> _coreModel() => {

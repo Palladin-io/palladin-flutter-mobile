@@ -59,7 +59,7 @@ void main() {
       '00000000000000070000000201000000030005',
     );
     expect(
-      _hex(memberSecret().encodeKdfInfo()),
+      _hex(_kdfInfo(memberSecret())),
       '504c444e4b4446320002001970616c6c6164696e2d7661756c742d786368616368612d7631'
       '00060007111111111111411181111111111111112222222222224222822222222222222233333333333343338333333333333333'
       '000000020100000003',
@@ -172,14 +172,13 @@ void main() {
     final expected = fixture['expected'] as Map<String, dynamic>;
     final descriptor = _fixtureGrantDescriptor();
     expect(_hex(descriptor.encodeAad()), expected['descriptorAadHex']);
-    expect(_hex(descriptor.encodeKdfInfo()), expected['kdfContextHex']);
-    final suite = XChaChaVaultEnvelopeSuite();
-    final key = suite.deriveSubkey(
-      rootKey: testKeyFrom(
+    expect(_hex(_kdfInfo(descriptor)), expected['kdfContextHex']);
+    final key = vectors.deriveSuiteSubkey(
+      root: testKeyFrom(
         'vault-key',
         _fromHex(fixture['inputKeyMaterialHex'] as String),
       ),
-      descriptor: descriptor,
+      info: _kdfInfo(descriptor),
     );
     try {
       expect(_hex(vectors.exportKeyBytes(key: key)), expected['derivedKeyHex']);
@@ -375,8 +374,8 @@ void main() {
         isNot(memberSecret().encodeAad()),
       );
       expect(
-        memberSecret(revision: 8).encodeKdfInfo(),
-        memberSecret().encodeKdfInfo(),
+        _kdfInfo(memberSecret(revision: 8)),
+        _kdfInfo(memberSecret()),
       );
     },
   );
@@ -520,3 +519,8 @@ WrapperContext _fixtureWrapperContext({
     '4d15139ad8889449aa2d4d50fe916ed63397c16bbe20c2c06f3d74e4368ad374',
   ),
 );
+
+/// HKDF info of [descriptor]; production derives it inside the core's
+/// descriptor-envelope pair.
+Uint8List _kdfInfo(EnvelopeDescriptor descriptor) =>
+    vectors.encodeKdfContext(contextJson: descriptor.coreModelJson);
