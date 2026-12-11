@@ -272,17 +272,24 @@ void main() {
             final unbound = arguments()
               ..['masterKey'] = Uint8List.fromList(master);
             (unbound['accountUnlock']! as Map).remove('memberKeyVersion');
-            final withoutAuthority = await IosMemberSourceRuntime.open(
-              arguments: unbound,
-              validateNative: () async => true,
-              readAccountSecret: () async => fail('must not read'),
-              entryCrypto: crypto,
-              completeNative: (_) async {
-                fail('unbound Member key handoff');
-              },
+            await expectLater(
+              IosMemberSourceRuntime.open(
+                arguments: unbound,
+                validateNative: () async => true,
+                readAccountSecret: () async => fail('must not read'),
+                entryCrypto: crypto,
+                completeNative: (_) async {
+                  fail('unbound Member key handoff');
+                },
+              ),
+              throwsA(
+                isA<IosMemberSourceException>().having(
+                  (error) => error.kind,
+                  'kind',
+                  IosMemberSourceFailure.unavailable,
+                ),
+              ),
             );
-            expect(await withoutAuthority.session.candidates(), isEmpty);
-            await withoutAuthority.close();
             expect(crypto.dekOpens, 0);
             expect((await db.query('member_sync_heads')), hasLength(1));
           }

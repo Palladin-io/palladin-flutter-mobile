@@ -59,7 +59,13 @@ final class ProtectedAccountUnlockReader {
     final ciphertext = material['encryptedPrivateKey'];
     final kdf = material['kdf'];
     final memberKeyVersion = material['memberKeyVersion'];
-    if (ciphertext is! String || ciphertext.isEmpty || kdf is! Map) {
+    // A record written before the Member key version was stored cannot bind
+    // the key authority; only an online unlock rewrites it.
+    if (ciphertext is! String ||
+        ciphertext.isEmpty ||
+        kdf is! Map ||
+        memberKeyVersion is! int ||
+        memberKeyVersion < 1) {
       throw const ProtectedAccountUnlockUnavailable();
     }
     try {
@@ -67,7 +73,7 @@ final class ProtectedAccountUnlockReader {
         userId: claims.principalId,
         encryptedPrivateKey: ciphertext,
         kdf: IdentityKdfMetadata.fromJson(Map<String, dynamic>.from(kdf)),
-        memberKeyVersion: memberKeyVersion is int ? memberKeyVersion : null,
+        memberKeyVersion: memberKeyVersion,
       );
     } on TypeError {
       throw const ProtectedAccountUnlockUnavailable();

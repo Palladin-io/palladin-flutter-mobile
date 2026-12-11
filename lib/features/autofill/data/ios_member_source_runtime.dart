@@ -103,6 +103,15 @@ final class IosMemberSourceRuntime {
         offlinePolicyVersion: rawClaims['offlinePolicyVersion'] as int,
       );
       final account = arguments['accountUnlock'] as Map;
+      // The authenticated account projection is the only Member key version
+      // authority here; a record without it fails closed before any key is
+      // derived, until an online unlock rewrites it.
+      final memberKeyVersion = account['memberKeyVersion'];
+      if (memberKeyVersion is! int || memberKeyVersion < 1) {
+        throw const IosMemberSourceException(
+          IosMemberSourceFailure.unavailable,
+        );
+      }
       if (account['accountId'] != claims.principalId ||
           ((incomingKey is Uint8List) == (password is String))) {
         throw const IosMemberSourceException(
@@ -149,16 +158,11 @@ final class IosMemberSourceRuntime {
           accountSecret: accountSecret,
         );
       }
-      // The authenticated account projection is the only Member key version
-      // authority here; without it the key stays unbound and no Vault opens.
-      final memberKeyVersion = account['memberKeyVersion'];
-      if (memberKeyVersion is int) {
-        MemberKeyAuthority.bind(
-          unlocked.privateKey,
-          organizationId: claims.organizationId,
-          keyVersion: memberKeyVersion,
-        );
-      }
+      MemberKeyAuthority.bind(
+        unlocked.privateKey,
+        organizationId: claims.organizationId,
+        keyVersion: memberKeyVersion,
+      );
       final crypto = entryCrypto ?? EntryV2CryptoService();
       final vaultKeys = VaultRotationCryptoService();
       final cache = SqliteMemberSyncCache(

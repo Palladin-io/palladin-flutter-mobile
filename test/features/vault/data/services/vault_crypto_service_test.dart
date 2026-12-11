@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import '../../../../support/xwing.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 
 import '../../../../support/vector_helpers.dart';
@@ -40,6 +42,8 @@ void main() {
       'memberVaultKey': creatorKey,
       'currentKeyEpoch': request['currentKeyEpoch'],
       'discoveryKey': request['discoveryKey'],
+      'vaultPrivateKeys': request['vaultPrivateKeys'],
+      'vaultManifestSigningPublicKey': request['vaultManifestSigningPublicKey'],
     };
     bundle.dispose();
   });
@@ -111,4 +115,28 @@ void main() {
       );
     });
   }
+
+  test('a Vault with a hybrid signing key opens and signs', () async {
+    final opened = await const VaultCryptoService().openVaultProjection(
+      json: vault,
+      memberPrivateKey: testMemberPrivateKeyFrom(seed),
+      memberKeyVersion: 2,
+      organizationId: _organizationId,
+      vaultId: _vaultId,
+    );
+    try {
+      final signer = await VaultRotationCryptoService().openVaultSigner(
+        vault: vault,
+        vaultKey: opened.vaultKey,
+      );
+      expect(
+        signer.publication.signatureSuiteId,
+        SignatureSuiteIds.ed25519MlDsa65,
+      );
+      signer.dispose();
+    } finally {
+      opened.vaultKey.dispose();
+      opened.vaultDiscoveryKey?.dispose();
+    }
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../models/account_response.dart';
+import '../../../../core/storage/protected_account_unlock_reader.dart';
 
 /// Remote data source for the unlock flow.
 ///
@@ -25,7 +26,7 @@ class AccountRemoteDatasource {
     final revision = _sessionRevision?.call();
     try {
       return await getAccount();
-    } on DioException catch (error) {
+    } on DioException catch (error, stackTrace) {
       final read = _readProtectedUnlock;
       if (read == null ||
           !const {
@@ -39,7 +40,15 @@ class AccountRemoteDatasource {
       if (_sessionRevision?.call() != revision) {
         throw StateError('Unlock account session changed');
       }
-      final account = await read();
+      final AccountResponse account;
+      try {
+        account = await read();
+      } on ProtectedAccountUnlockUnavailable {
+        // No usable offline record (e.g. one written before the Member key
+        // version was stored): the user sees the connection error and an
+        // online unlock rewrites the record.
+        Error.throwWithStackTrace(error, stackTrace);
+      }
       if (_sessionRevision?.call() != revision) {
         throw StateError('Unlock account session changed');
       }
