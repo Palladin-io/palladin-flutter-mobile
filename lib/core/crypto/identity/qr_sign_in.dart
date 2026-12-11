@@ -26,7 +26,6 @@ final class QrSignInQr {
   QrSignInQr._(this.signInId, this._challenge, this._digest);
 
   static const prefix = 'palladin-qr-sign-in:v1:';
-  static const _maximumLength = 160;
 
   /// Canonical unpadded base64url of the 16-byte id, as used in API paths.
   final String signInId;
@@ -36,19 +35,18 @@ final class QrSignInQr {
   /// Whether [raw] claims to be a QR sign-in code; [parse] still decides.
   static bool hasPrefix(String raw) => raw.startsWith(prefix);
 
+  /// Parsed by the shared core; any malformed code fails closed.
   static QrSignInQr parse(String raw) {
-    if (raw.length > _maximumLength || !hasPrefix(raw)) {
+    final core.ScannedQrSignIn scanned;
+    try {
+      scanned = core.qrSignInParseQr(payload: raw);
+    } on core.PalladinCryptoException {
       throw const QrSignInException(QrSignInError.malformedQr);
     }
-    final parts = raw.substring(prefix.length).split('.');
-    if (parts.length != 3) {
-      throw const QrSignInException(QrSignInError.malformedQr);
-    }
-    _exact(parts[0], 16, QrSignInError.malformedQr);
     return QrSignInQr._(
-      parts[0],
-      _exact(parts[1], 32, QrSignInError.malformedQr),
-      _exact(parts[2], 32, QrSignInError.malformedQr),
+      scanned.signInId,
+      _exact(scanned.challenge, 32, QrSignInError.malformedQr),
+      _exact(scanned.recipientPublicKeyDigest, 32, QrSignInError.malformedQr),
     );
   }
 }
@@ -85,7 +83,13 @@ final class QrSignInOffer {
       _xwingPublicKeyBytes,
       QrSignInError.recipientKeyDigestMismatch,
     );
-    if (!_equal(core.sha256(input: publicKey), scanned._digest)) {
+    final String digest;
+    try {
+      digest = core.qrSignInRecipientKeyDigest(recipientPublicKey: publicKey);
+    } on core.PalladinCryptoException {
+      throw const QrSignInException(QrSignInError.recipientKeyDigestMismatch);
+    }
+    if (digest != _b64(scanned._digest)) {
       throw const QrSignInException(QrSignInError.recipientKeyDigestMismatch);
     }
     return QrSignInOffer._(accountId, scanned, servedChallenge, publicKey)

@@ -284,7 +284,7 @@ void main() {
     () async {
       final cubit = build();
       await cubit.onScannedSenderCode(
-        PairingQr.recipientShows(_transferId, _challenge),
+        PairingQr.recipientShows(_transferId, Uint8List(1216)),
       );
       expect(
         (cubit.state as SecretKeyAcquisitionFailed).failure,

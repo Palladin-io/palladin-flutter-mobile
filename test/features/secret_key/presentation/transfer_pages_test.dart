@@ -427,7 +427,7 @@ void main() {
     ) async {
       await pump(
         tester,
-        scan: () => PairingQr.recipientShows(_transferId, _secret),
+        scan: () => PairingQr.recipientShows(_transferId, Uint8List(1216)),
       );
       await tester.tap(find.text('Scan code from a computer'));
       await tester.pumpAndSettle();

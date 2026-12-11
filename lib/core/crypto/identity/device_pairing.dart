@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
@@ -36,30 +35,36 @@ final class PairingQr {
   /// (sender shows), as decoded bytes.
   final Uint8List binding;
 
-  static const _recipientPrefix = 'palladin-pair:v2:r:';
-  static const _senderPrefix = 'palladin-pair:v2:s:';
-
   static String recipientShows(String transferId, Uint8List recipientKey) =>
-      '$_recipientPrefix${_b64(_uuidBytes(transferId))}.'
-      '${_b64(sha256.convert(recipientKey).bytes)}';
+      _guard(
+        () => core.pairingEncodeQr(
+          flow: 'recipient-shows-qr',
+          transferId: _b64(_uuidBytes(transferId)),
+          value: core.pairingRecipientKeyDigest(
+            recipientPublicKey: recipientKey,
+          ),
+        ),
+      );
 
-  static String senderShows(String transferId, Uint8List challenge) =>
-      '$_senderPrefix${_b64(_uuidBytes(transferId))}.${_b64(challenge)}';
+  static String senderShows(String transferId, Uint8List challenge) => _guard(
+    () => core.pairingEncodeQr(
+      flow: 'sender-shows-qr',
+      transferId: _b64(_uuidBytes(transferId)),
+      value: _b64(challenge),
+    ),
+  );
 
+  /// Parsed by the shared core; any malformed code fails closed.
   static PairingQr parse(String raw) {
-    final (role, rest) = raw.startsWith(_recipientPrefix)
-        ? (PairingQrRole.recipientShows, raw.substring(_recipientPrefix.length))
-        : raw.startsWith(_senderPrefix)
-        ? (PairingQrRole.senderShows, raw.substring(_senderPrefix.length))
-        : throw const DevicePairingException(DevicePairingError.malformedQr);
-    final parts = rest.split('.');
-    if (parts.length != 2) {
-      throw const DevicePairingException(DevicePairingError.malformedQr);
-    }
+    final scanned = _guard(() => core.pairingParseQr(payload: raw));
     return PairingQr._(
-      role,
-      _uuidString(_decode(parts[0], 16, DevicePairingError.malformedQr)),
-      _decode(parts[1], 32, DevicePairingError.malformedQr),
+      scanned.flow == 'recipient-shows-qr'
+          ? PairingQrRole.recipientShows
+          : PairingQrRole.senderShows,
+      _uuidString(
+        _decode(scanned.transferId, 16, DevicePairingError.malformedQr),
+      ),
+      _decode(scanned.value, 32, DevicePairingError.malformedQr),
     );
   }
 }
@@ -88,11 +93,13 @@ final class PairingOffer {
         scanned.transferId != transferId.toLowerCase()) {
       throw const DevicePairingException(DevicePairingError.malformedEnvelope);
     }
-    final digest = Uint8List.fromList(sha256.convert(recipientPublicKey).bytes);
     switch (scanned.role) {
-      case PairingQrRole.recipientShows when !_equal(scanned.binding, digest):
-        throw const DevicePairingException(
-          DevicePairingError.recipientKeyDigestMismatch,
+      case PairingQrRole.recipientShows:
+        _guard(
+          () => core.pairingAssertScannedRecipient(
+            scannedDigest: _b64(scanned.binding),
+            recipientPublicKey: recipientPublicKey,
+          ),
         );
       case PairingQrRole.senderShows when !_equal(scanned.binding, challenge):
         throw const DevicePairingException(
