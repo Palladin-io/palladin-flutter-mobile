@@ -747,7 +747,7 @@ void main() {
       5,
       4,
     );
-    final opened = await envelopeService.decrypt(
+    final opened = await envelopeService.decryptKey(
       profile: VaultAadProfile.entryKeyWrapper,
       envelope: rewrapped,
       key: targetKey,
@@ -755,10 +755,14 @@ void main() {
         aadContext: rewrapped,
         minimumMemberKeyGeneration: 5,
       ),
+      kind: 'entry-key',
     );
 
-    expect(VaultProtocolBytes.hexEncode(opened), vector['plaintextHex']);
-    opened.fillRange(0, opened.length, 0);
+    expect(
+      VaultProtocolBytes.hexEncode(vectors.exportKeyBytes(key: opened)),
+      vector['plaintextHex'],
+    );
+    opened.dispose();
     targetKey.dispose();
     currentKey.dispose();
   });

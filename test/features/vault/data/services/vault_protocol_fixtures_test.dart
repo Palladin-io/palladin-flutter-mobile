@@ -178,13 +178,38 @@ void main() {
   for (final vector in positiveAead) {
     test('decrypts authenticated ${vector['id']} envelope', () async {
       final envelope = _objectMap(vector['envelope']);
+      final profile = vector['aadProfile']! as String;
+      final key = _key(vector['decryptionKeyHex']! as String, profile);
+      final wrappedKind = _wrappedKeyKind(profile, envelope);
+      if (wrappedKind != null) {
+        final opened = await envelopeService.decryptKey(
+          profile: _profile(profile),
+          envelope: envelope,
+          key: key,
+          expected: _expectations(envelope),
+          kind: wrappedKind,
+        );
+        expect(opened.kind, wrappedKind);
+        expect(
+          VaultProtocolBytes.hexEncode(vectors.exportKeyBytes(key: opened)),
+          vector['plaintextHex'],
+        );
+        opened.dispose();
+        await expectLater(
+          envelopeService.decrypt(
+            profile: _profile(profile),
+            envelope: envelope,
+            key: key,
+            expected: _expectations(envelope),
+          ),
+          throwsFormatException,
+        );
+        return;
+      }
       final plaintext = await envelopeService.decrypt(
-        profile: _profile(vector['aadProfile']! as String),
+        profile: _profile(profile),
         envelope: envelope,
-        key: _key(
-          vector['decryptionKeyHex']! as String,
-          vector['aadProfile']! as String,
-        ),
+        key: key,
         expected: _expectations(envelope),
       );
       expect(VaultProtocolBytes.hexEncode(plaintext), vector['plaintextHex']);
@@ -353,6 +378,19 @@ void main() {
 
 /// The encrypted reason is sealed under its ReasonDEK; every other envelope
 /// under a Vault-held key.
+/// Key-carrying profiles open only as handles, never as plaintext bytes.
+String? _wrappedKeyKind(String profile, Map<String, Object?> envelope) =>
+    switch (profile) {
+      'entry-key-wrapper' => 'entry-key',
+      'vault-discovery-key' => 'vault-discovery-key',
+      'vault-private-key' => switch (envelope['privateKeyKind']) {
+        1 => 'vault-agent-message-private-key',
+        2 => 'signing-private-key',
+        _ => throw const FormatException('unknown fixture private key kind'),
+      },
+      _ => null,
+    };
+
 core.SecretKeyHandle _key(String hex, [String profile = '']) => testKeyFrom(
   profile == 'encrypted-reason' ? 'reason-key' : 'vault-key',
   VaultProtocolBytes.hex(hex),
