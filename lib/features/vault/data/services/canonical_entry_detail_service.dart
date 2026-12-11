@@ -1966,7 +1966,7 @@ class CanonicalEntryDetailService
       if (remaining != null && remaining <= 0) {
         throw const FormatException('Active grant has no remaining uses');
       }
-      final payload = AgentVisibilityProjector.grantPayloadV2(
+      final payload = AgentVisibilityProjector.grantPayloadV3(
         canonical,
         fields,
       );

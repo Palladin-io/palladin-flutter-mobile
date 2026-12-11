@@ -1582,6 +1582,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryFieldNameRequired => 'Add a name for this field';
 
   @override
+  String entryFieldNameTooLong(int max) {
+    return 'Use at most $max characters.';
+  }
+
+  @override
   String get totpSetupTitle => 'One-time code';
 
   @override

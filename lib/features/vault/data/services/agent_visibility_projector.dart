@@ -18,15 +18,17 @@ abstract final class AgentVisibilityProjector {
     return [for (final id in candidates) policyFieldId(type, id)];
   }
 
-  /// The GrantPayload v2 of [fieldIds] (UI policy, grant or MemberSecret ids).
-  static Map<String, dynamic> grantPayloadV2(
+  /// The GrantPayload v3 of [fieldIds] (UI policy, grant or MemberSecret ids):
+  /// v2 plus the Member's label on every granted custom field, so an Agent
+  /// can select it by name.
+  static Map<String, dynamic> grantPayloadV3(
     Map<String, dynamic> secret,
     Iterable<String> fieldIds,
   ) {
     final type = _type(secret);
     final ids = {for (final id in fieldIds) memberSecretFieldId(type, id)};
     return Map<String, dynamic>.from(
-      jsonDecode(_project(secret, 'grantPayloadV2', ids.toList()..sort()))
+      jsonDecode(_project(secret, 'grantPayloadV3', ids.toList()..sort()))
           as Map,
     );
   }
@@ -59,6 +61,7 @@ abstract final class AgentVisibilityProjector {
     if (!const {
           'palladin.grant-payload.v1',
           'palladin.grant-payload.v2',
+          'palladin.grant-payload.v3',
         }.contains(payload['schema']) ||
         fields is! List) {
       throw const FormatException('Malformed production Grant payload');

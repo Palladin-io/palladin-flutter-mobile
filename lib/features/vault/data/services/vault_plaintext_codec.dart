@@ -13,6 +13,7 @@ enum VaultPlaintextKind {
   agentDiscovery,
   grantPayload,
   grantPayloadV2,
+  grantPayloadV3,
 }
 
 /// Validates and canonically encodes Vault plaintext through the shared core,
@@ -39,6 +40,7 @@ abstract final class VaultPlaintextCodec {
   static Uint8List encodeGrantPayload(Map<String, Object?> payload) =>
       encode(switch (payload['schema']) {
         'palladin.grant-payload.v2' => VaultPlaintextKind.grantPayloadV2,
+        'palladin.grant-payload.v3' => VaultPlaintextKind.grantPayloadV3,
         _ => VaultPlaintextKind.grantPayload,
       }, payload);
 

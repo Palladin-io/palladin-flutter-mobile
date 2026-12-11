@@ -165,7 +165,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         throw const FormatException('Approval methods exceed request');
       }
       final wire = limit.toWire();
-      final grantPayload = AgentVisibilityProjector.grantPayloadV2(
+      final grantPayload = AgentVisibilityProjector.grantPayloadV3(
         canonical,
         approvedFieldIds,
       );
@@ -394,7 +394,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         }
         final canonical = _grantableSecret(snapshot);
         final approved = AgentVisibilityProjector.grantableFieldIds(canonical);
-        final payload = AgentVisibilityProjector.grantPayloadV2(
+        final payload = AgentVisibilityProjector.grantPayloadV3(
           canonical,
           selectedFieldIds == null
               ? approved

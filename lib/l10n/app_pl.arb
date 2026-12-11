@@ -445,6 +445,7 @@
   "entryFieldRemove": "Usuń pole",
   "entryFieldReorder": "Przeciągnij, aby zmienić kolejność",
   "entryFieldNameRequired": "Dodaj nazwę tego pola",
+  "entryFieldNameTooLong": "Użyj maksymalnie {max} znaków.",
   "totpSetupTitle": "Kod jednorazowy",
   "totpScanQr": "Zeskanuj kod QR",
   "totpOr": "lub",

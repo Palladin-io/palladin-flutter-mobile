@@ -1602,6 +1602,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entryFieldNameRequired => 'Dodaj nazwę tego pola';
 
   @override
+  String entryFieldNameTooLong(int max) {
+    return 'Użyj maksymalnie $max znaków.';
+  }
+
+  @override
   String get totpSetupTitle => 'Kod jednorazowy';
 
   @override

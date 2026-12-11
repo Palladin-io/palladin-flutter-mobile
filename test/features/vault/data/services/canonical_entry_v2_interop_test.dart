@@ -1150,7 +1150,7 @@ void main() {
   for (final kind in ['concealed', 'totp']) {
     for (final mode in ['all', 'selected', 'never']) {
       test(
-        'v2 $mode grant refresh retains V2 for a later $kind field',
+        'v2 $mode grant refresh emits V3 for a later $kind field',
         () async {
           const fieldId = '88888888-8888-4888-8888-888888888888';
           when(
@@ -1300,7 +1300,10 @@ void main() {
               _ => ['key.value'],
             },
           );
-          expect(delivered!['schema'], 'palladin.grant-payload.v2');
+          expect(delivered!['schema'], 'palladin.grant-payload.v3');
+          if (mode == 'all') {
+            expect((delivered!['fields'] as List).first['label'], 'Later');
+          }
           if (mode == 'all' && kind == 'totp') {
             final value = (delivered!['fields'] as List).first['value'] as Map;
             expect(value['source'], 'totp');
@@ -2027,7 +2030,7 @@ void main() {
             expect(fields.single, containsPair('id', 'custom:$id'));
             expect(fields.single, containsPair('mode', 'derived'));
             final value = (fields.single as Map)['value'] as Map;
-            expect(refreshedPayload!['schema'], 'palladin.grant-payload.v2');
+            expect(refreshedPayload!['schema'], 'palladin.grant-payload.v3');
             expect(value['source'], 'totp');
             expect(value['secret'], 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
             expect(value, isNot(contains('code')));

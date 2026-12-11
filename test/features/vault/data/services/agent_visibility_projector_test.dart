@@ -181,7 +181,7 @@ void main() {
         'credential.url': 'onGrantValue',
       },
     );
-    final payload = AgentVisibilityProjector.grantPayloadV2(secret, const [
+    final payload = AgentVisibilityProjector.grantPayloadV3(secret, const [
       'username',
       'password',
       'url',
@@ -208,14 +208,14 @@ void main() {
       'username',
       'notes',
     ]);
-    final payload = AgentVisibilityProjector.grantPayloadV2(secret, const [
+    final payload = AgentVisibilityProjector.grantPayloadV3(secret, const [
       'url',
     ]);
     expect((payload['fields'] as List).single, containsPair('value', null));
   });
 
   test('notes use the namespaced public contract id', () {
-    final payload = AgentVisibilityProjector.grantPayloadV2(
+    final payload = AgentVisibilityProjector.grantPayloadV3(
       _credential(
         notes: 'synthetic note',
         access: const {'notes': 'onGrantValue'},
@@ -229,7 +229,7 @@ void main() {
 
   test('a field outside the policy never enters a Grant', () {
     expect(
-      () => AgentVisibilityProjector.grantPayloadV2(_credential(), const [
+      () => AgentVisibilityProjector.grantPayloadV3(_credential(), const [
         'password',
       ]),
       throwsFormatException,
@@ -237,7 +237,7 @@ void main() {
   });
 
   test('a TOTP Grant carries the renewable source, never display labels', () {
-    final payload = AgentVisibilityProjector.grantPayloadV2(
+    final payload = AgentVisibilityProjector.grantPayloadV3(
       _credential(
         totp: const {
           'secret': _seed,
