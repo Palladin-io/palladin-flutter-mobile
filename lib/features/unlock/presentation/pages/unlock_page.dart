@@ -354,7 +354,11 @@ class _UnlockViewState extends State<_UnlockView> with WidgetsBindingObserver {
       // page as soon as the bloc transitions to unlocked state.
       AnalyticsService.instance.capture('unlock', 'vault-unlocked');
       context.read<AuthBloc>().add(
-        VaultUnlocked(masterKey: state.masterKey, privateKey: state.privateKey),
+        VaultUnlocked(
+          masterKey: state.masterKey,
+          privateKey: state.privateKey,
+          memberKeyVersion: state.memberKeyVersion,
+        ),
       );
     } else if (state is UnlockFailed) {
       AnalyticsService.instance.capture(

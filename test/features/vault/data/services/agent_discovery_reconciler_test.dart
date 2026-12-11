@@ -111,7 +111,10 @@ void main() {
       memberId: _memberId,
       memberKeyVersion: 1,
       vaultId: _vaultId,
-      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+      ),
       name: 'Fictional Vault',
       grantMode: GrantMode.granular,
     );
@@ -123,6 +126,7 @@ void main() {
       'memberKeyGeneration':
           ((creatorKey['wrappedVaultKey'] as Map)['descriptor']
               as Map)['memberKeyGeneration'],
+      'metadataRevision': '1',
       'memberVaultMetadata': request['memberVaultMetadata'],
       'memberVaultKey': creatorKey,
       'currentKeyEpoch': request['currentKeyEpoch'],
@@ -188,9 +192,12 @@ void main() {
     final backend = _Backend(vault: vault, agents: agents);
 
     expect(
-      await reconciler(
-        backend,
-      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isTrue,
     );
 
@@ -263,9 +270,12 @@ void main() {
     final backend = _Backend(vault: vault, agents: agents);
 
     expect(
-      await reconciler(
-        backend,
-      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isTrue,
     );
 
@@ -295,9 +305,12 @@ void main() {
     final backend = _Backend(vault: vault, agents: agents);
 
     expect(
-      await reconciler(
-        backend,
-      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isFalse,
     );
     expect(backend.uploads, isEmpty);
@@ -316,9 +329,12 @@ void main() {
     );
 
     expect(
-      await reconciler(
-        backend,
-      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isTrue,
     );
     expect(backend.uploads, isEmpty);
@@ -329,7 +345,12 @@ void main() {
     final subject = reconciler(backend);
 
     expect(
-      await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await subject.reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isTrue,
     );
     final guard = backend.uploadGuards.single;
@@ -344,7 +365,12 @@ void main() {
     subject = reconciler(backend, afterMaterial: () => subject.suspend());
 
     expect(
-      await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await subject.reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isFalse,
     );
 
@@ -367,11 +393,17 @@ void main() {
     final subject = reconciler(backend);
 
     final running = subject.reconcile(
-      testMemberPrivateKeyFrom(memberPrivateKey),
+      testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: _organizationId,
+      ),
     );
     await pumpEventQueue();
     final queued = subject.reconcile(
-      testMemberPrivateKeyFrom(memberPrivateKey),
+      testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: _organizationId,
+      ),
     );
     await pumpEventQueue();
     subject.suspend();
@@ -391,14 +423,24 @@ void main() {
 
       // An approval finishing in background must not open keys or upload.
       expect(
-        await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+        await subject.reconcile(
+          testSessionMemberKeyFrom(
+            memberPrivateKey,
+            organizationId: _organizationId,
+          ),
+        ),
         isFalse,
       );
       expect(backend.requests, isEmpty);
 
       subject.resume();
       expect(
-        await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+        await subject.reconcile(
+          testSessionMemberKeyFrom(
+            memberPrivateKey,
+            organizationId: _organizationId,
+          ),
+        ),
         isTrue,
       );
       expect(backend.uploads, hasLength(1));
@@ -408,10 +450,16 @@ void main() {
   test('a Vault from another organization is never provisioned', () async {
     final backend = _Backend(vault: vault, agents: agents);
 
-    final result = await reconciler(
-      backend,
-      organizationId: '5ab1d7f8-6b82-4da4-9f4a-5b6c7d8e9fa0',
-    ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey));
+    final result =
+        await reconciler(
+          backend,
+          organizationId: '5ab1d7f8-6b82-4da4-9f4a-5b6c7d8e9fa0',
+        ).reconcile(
+          testSessionMemberKeyFrom(
+            memberPrivateKey,
+            organizationId: _organizationId,
+          ),
+        );
 
     expect(result, isFalse);
     expect(backend.uploads, isEmpty);
@@ -426,9 +474,12 @@ void main() {
     );
 
     expect(
-      await reconciler(
-        backend,
-      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isTrue,
     );
 
@@ -446,7 +497,12 @@ void main() {
     subject = reconciler(backend);
 
     expect(
-      await subject.reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await subject.reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isFalse,
     );
 
@@ -458,10 +514,12 @@ void main() {
     final backend = _Backend(vault: vault, agents: agents);
 
     expect(
-      await reconciler(
-        backend,
-        organizationId: null,
-      ).reconcile(testMemberPrivateKeyFrom(memberPrivateKey)),
+      await reconciler(backend, organizationId: null).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isFalse,
     );
     expect(backend.requests, isEmpty);

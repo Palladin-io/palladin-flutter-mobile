@@ -11,6 +11,7 @@ import '../models/vault_rotation_models.dart';
 import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_signing_key.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 final class VaultRotationException implements Exception {
   const VaultRotationException(this.code);
@@ -246,10 +247,12 @@ final class VaultRotationService {
     Map<String, dynamic> currentSigningAnchor,
   ) async {
     final rotation = claim.rotation;
-    final organizationId = claim.organizationId;
+    final member = MemberKeyAuthority.of(memberPrivateKey);
+    final organizationId = member.organizationId;
     final currentVaultKey = await _crypto.openMemberVaultKey(
       claim.currentMemberVaultKey,
       memberPrivateKey,
+      memberKeyVersion: member.keyVersion,
       expectedOrganizationId: organizationId,
       expectedVaultId: rotation.vaultId,
       expectedVaultKeyVersion: rotation.baseKeyEpoch.vaultKeyVersion,
@@ -268,6 +271,7 @@ final class VaultRotationService {
           ? await _crypto.openMemberVaultKey(
               claim.pendingMemberVaultKey!,
               memberPrivateKey,
+              memberKeyVersion: member.keyVersion,
               expectedOrganizationId: organizationId,
               expectedVaultId: rotation.vaultId,
               expectedVaultKeyVersion: rotation.targetKeyEpoch.vaultKeyVersion,
@@ -718,6 +722,9 @@ final class VaultRotationService {
           await _crypto.openMemberVaultKey(
             claim.pendingMemberVaultKey!,
             memberPrivateKey,
+            memberKeyVersion: MemberKeyAuthority.of(
+              memberPrivateKey,
+            ).keyVersion,
             expectedOrganizationId: secrets.organizationId,
             expectedVaultId: claim.rotation.vaultId,
             expectedVaultKeyVersion:

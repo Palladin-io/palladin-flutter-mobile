@@ -96,6 +96,9 @@ void main() {
     when(
       () => repository.getAuthProvider(),
     ).thenAnswer((_) async => 'password');
+    when(
+      () => repository.getOrganizationId(),
+    ).thenAnswer((_) async => 'recipient-org');
     keys = VaultSessionStore();
     auth = AuthBloc(authRepository: repository, vaultSessionStore: keys);
     auth.add(const AuthCheckRequested());
@@ -196,6 +199,7 @@ void main() {
       LoginSuccess(
         masterKey: testMasterKey(),
         privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberKeyVersion: 1,
       ),
     );
   }

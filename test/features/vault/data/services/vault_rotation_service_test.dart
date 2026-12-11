@@ -110,6 +110,7 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).thenAnswer((_) async => testVaultKey());
     when(() => crypto.generateKeys()).thenAnswer(
@@ -174,7 +175,10 @@ void main() {
   test('claims, seeds, processes bounded pages and commits', () async {
     await service.resumeAfterUnlock(
       memberId: '44444444-4444-4444-8444-444444444444',
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
     );
 
     verify(() => remote.claim(rotation.vaultId, rotation.id, any())).called(1);
@@ -203,6 +207,7 @@ void main() {
         expectedVaultId: rotation.vaultId,
         expectedVaultKeyVersion: rotation.baseKeyEpoch.vaultKeyVersion,
         expectedMemberKeyGeneration: rotation.baseMemberKeyGeneration,
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).called(1);
   });
@@ -220,7 +225,10 @@ void main() {
 
       await service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       );
 
       verify(
@@ -231,6 +239,7 @@ void main() {
           expectedVaultId: rotation.vaultId,
           expectedVaultKeyVersion: rotation.targetKeyEpoch.vaultKeyVersion,
           expectedMemberKeyGeneration: rotation.targetMemberKeyGeneration,
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).called(1);
     },
@@ -254,13 +263,17 @@ void main() {
           expectedVaultId: rotation.vaultId,
           expectedVaultKeyVersion: rotation.baseKeyEpoch.vaultKeyVersion,
           expectedMemberKeyGeneration: rotation.baseMemberKeyGeneration,
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenThrow(const FormatException('organization mismatch'));
 
       await expectLater(
         service.resumeAfterUnlock(
           memberId: '44444444-4444-4444-8444-444444444444',
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         throwsFormatException,
       );
@@ -279,7 +292,10 @@ void main() {
     await expectLater(
       service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       ),
       throwsA(
         isA<VaultRotationException>().having(
@@ -296,7 +312,10 @@ void main() {
   test('a rotation without Manifest signing keeps the current key', () async {
     await service.resumeAfterUnlock(
       memberId: '44444444-4444-4444-8444-444444444444',
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
     );
 
     verifyNever(
@@ -376,7 +395,10 @@ void main() {
 
         await service.resumeAfterUnlock(
           memberId: '44444444-4444-4444-8444-444444444444',
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         );
 
         final signer =
@@ -420,7 +442,10 @@ void main() {
       await expectLater(
         service.resumeAfterUnlock(
           memberId: '44444444-4444-4444-8444-444444444444',
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         throwsA(
           isA<VaultRotationException>().having(
@@ -452,7 +477,10 @@ void main() {
     await expectLater(
       service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       ),
       throwsA(isA<ClientSigningKeyException>()),
     );
@@ -506,7 +534,10 @@ void main() {
 
     await service.resumeAfterUnlock(
       memberId: '44444444-4444-4444-8444-444444444444',
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
     );
 
     final signer =
@@ -594,7 +625,10 @@ void main() {
 
       final run = service.resumeAfterUnlock(
         memberId: '44444444-4444-4444-8444-444444444444',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       );
       await Future<void>.delayed(Duration.zero);
       service.pause();

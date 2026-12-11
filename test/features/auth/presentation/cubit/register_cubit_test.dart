@@ -8,6 +8,8 @@ import 'package:mobile_palladin/features/auth/data/models/password_session_model
 import 'package:mobile_palladin/features/auth/data/models/register_request.dart';
 import 'package:mobile_palladin/features/auth/data/services/password_auth_crypto_service.dart';
 import 'package:mobile_palladin/features/auth/presentation/cubit/register_cubit.dart';
+import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_datasource.dart';
+import 'package:mobile_palladin/features/unlock/data/models/account_response.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../support/vector_helpers.dart';
@@ -19,6 +21,8 @@ class _Crypto extends Mock implements PasswordAuthCryptoService {}
 class _Tokens extends Mock implements SecureTokenStorage {}
 
 class _Secrets extends Mock implements AccountSecretStore {}
+
+class _Accounts extends Mock implements AccountRemoteDatasource {}
 
 const _accountId = '00112233-4455-4677-8899-aabbccddeeff';
 
@@ -48,6 +52,11 @@ void main() {
       final crypto = _Crypto();
       final tokens = _Tokens();
       final secrets = _Secrets();
+      final accounts = _Accounts();
+      when(accounts.getAccount).thenAnswer(
+        (_) async =>
+            const AccountResponse(userId: _accountId, memberKeyVersion: 3),
+      );
       final secret = Uint8List.fromList(List.filled(32, 4));
       when(
         () => crypto.buildRegistrationMaterial(
@@ -99,6 +108,7 @@ void main() {
         cryptoService: crypto,
         tokenStorage: tokens,
         accountSecrets: secrets,
+        accountDatasource: accounts,
       );
 
       await cubit.submitCredentials(
@@ -110,6 +120,8 @@ void main() {
       expect(cubit.state.step, RegisterStep.emergencyKit);
       expect(cubit.state.error, isNull);
       expect(cubit.emergencyKitSecret, List.filled(32, 4));
+      cubit.acknowledgeEmergencyKit();
+      expect(cubit.state.unlockKeys?.memberKeyVersion, 3);
       await cubit.close();
       expect(secret, everyElement(0));
     },

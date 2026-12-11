@@ -105,6 +105,9 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => OpenedVaultProjection(
@@ -181,7 +184,10 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
         localIconPath: '/synthetic/icon.png',
       );
       expect(
@@ -205,7 +211,10 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
       ),
       throwsA(
         isA<VaultSettingsException>().having(
@@ -226,7 +235,10 @@ void main() {
       description: 'Current',
       icon: 'shield',
       color: '#EB4747',
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+      ),
     );
 
     final captured =
@@ -258,7 +270,10 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
       ),
       throwsA(
         isA<VaultSettingsException>().having(
@@ -329,7 +344,10 @@ void main() {
           description: 'Current',
           icon: 'shield',
           color: '#EB4747',
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+          ),
           localIconPath: icon.path,
         ),
         throwsA(

@@ -99,6 +99,7 @@ void main() {
         VaultUnlocked(
           masterKey: masterKey,
           privateKey: testMemberPrivateKeyFrom(privateKey),
+          memberKeyVersion: 1,
         ),
       );
       await nextState;

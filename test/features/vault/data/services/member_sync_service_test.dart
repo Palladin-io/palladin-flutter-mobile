@@ -448,7 +448,10 @@ void main() {
           ),
         );
         await preparation.synchronizePrepared(
-          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          privateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           vaultIds: [vaultId],
         );
         clearInteractions(entryCrypto);
@@ -1330,6 +1333,7 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).thenAnswer((_) async => testVaultKey());
     return searchCache;
@@ -1358,11 +1362,15 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => testVaultKey());
       await service.unlockCached(
         vaultId: snapshot.accessContext.vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       expect(service.search('offline'), hasLength(1));
@@ -1479,7 +1487,10 @@ void main() {
         );
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: authority,
         );
         final entries = service.entries(vaultId);
@@ -1542,7 +1553,10 @@ void main() {
         clearInteractions(entryCrypto);
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: authority,
         );
         expect(service.entries(vaultId), hasLength(1));
@@ -1557,7 +1571,10 @@ void main() {
         clearInteractions(entryCrypto);
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: authority,
         );
         verifyNever(
@@ -1587,7 +1604,10 @@ void main() {
       searchCache.failSearchWrite = true;
       await service.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       expect(service.entries(vaultId), hasLength(1));
@@ -1611,7 +1631,10 @@ void main() {
     await expectLater(
       service.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       ),
       throwsA(anything),
@@ -1645,11 +1668,15 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).thenAnswer((_) async => testVaultKey());
 
     final vaultIds = await service.unlockAllCached(
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: 'org',
+      ),
       authority: authority,
     );
 
@@ -1707,6 +1734,7 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async {
         openCalls += 1;
@@ -1716,7 +1744,10 @@ void main() {
       cache.vaultIdsGate = Completer<void>();
 
       final reopen = service.unlockAllCached(
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       await cache.vaultIdsEntered!.future;

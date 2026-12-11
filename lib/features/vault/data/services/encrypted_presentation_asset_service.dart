@@ -12,6 +12,7 @@ import '../datasources/vault_remote_datasource.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum PresentationAssetTarget {
   vault(1),
@@ -273,13 +274,15 @@ class EncryptedPresentationAssetService {
       throw const PresentationAssetException(PresentationAssetErrorKind.scope);
     }
     final vault = await _remote.getEncryptedVault(vaultId);
-    final organizationId = vault['organizationId'] as String;
+    final member = MemberKeyAuthority.of(privateKey);
+    final organizationId = member.organizationId;
     final generation = vault['memberKeyGeneration'] as int;
     final vaultKeyVersion =
         (vault['currentKeyEpoch'] as Map)['vaultKeyVersion'] as int;
     final vaultKey = await _keys.openMemberVaultKey(
       Map<String, dynamic>.from(vault['memberVaultKey'] as Map),
       privateKey,
+      memberKeyVersion: member.keyVersion,
       expectedOrganizationId: organizationId,
       expectedVaultId: vaultId,
       expectedVaultKeyVersion: vaultKeyVersion,

@@ -133,7 +133,13 @@ void main() {
       },
     );
     when(
-      () => keys.openMemberVaultKey(any(), any()),
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
     ).thenAnswer((_) async => vaultKey);
     when(
       () => keys.openCanonicalAgentMessagePrivateKey(
@@ -173,8 +179,9 @@ void main() {
               suite == WrapperSuite.xwingV1 ? fingerprint : 'other-suite',
         ).resolve(
           grants: [grant],
-          memberPrivateKey: testMemberPrivateKeyFrom(
+          memberPrivateKey: testSessionMemberKeyFrom(
             Uint8List.fromList(List<int>.filled(32, 5)),
+            organizationId: 'org-1',
           ),
         );
 

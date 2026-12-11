@@ -28,11 +28,16 @@ final class UnlockSuccess extends UnlockState {
   const UnlockSuccess({
     required this.masterKey,
     required this.privateKey,
+    required this.memberKeyVersion,
     this.viaBiometrics = false,
   });
 
   final core.SecretKeyHandle masterKey;
   final core.SecretKeyHandle privateKey;
+
+  /// `null` after an offline unlock: the protected account projection
+  /// carries no authenticated Member key version.
+  final int? memberKeyVersion;
   final bool viaBiometrics;
 }
 

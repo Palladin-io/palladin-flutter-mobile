@@ -280,7 +280,13 @@ void main() {
       () => vaults.getEncryptedVault(vaultId),
     ).thenAnswer((_) async => vault());
     when(
-      () => keys.openMemberVaultKey(any(), any()),
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
     ).thenAnswer((_) async => testVaultKey(1));
     when(
       () => keys.openMemberVaultKey(
@@ -290,6 +296,7 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).thenAnswer((_) async => testVaultKey(1));
     when(
@@ -348,8 +355,9 @@ void main() {
       final result = await historyService(crypto).revealHistoryVersion(
         expected: entry,
         historyItem: historyItem(),
-        memberPrivateKey: testMemberPrivateKeyFrom(
+        memberPrivateKey: testSessionMemberKeyFrom(
           Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
         ),
       );
       expect(crypto.wrapperUsed?['keyVersion'], 1);
@@ -365,7 +373,10 @@ void main() {
         historyService(_HistoryEnvelopes()).revealHistoryVersion(
           expected: entry,
           historyItem: historyItem(includeKey: false),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         _isCorruptHistory,
       );
@@ -378,7 +389,10 @@ void main() {
           historyItem: historyItem(
             itemEntryId: '44444444-4444-4444-8444-444444444444',
           ),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         _isCorruptHistory,
       );
@@ -390,7 +404,10 @@ void main() {
         historyService(crypto).revealHistoryVersion(
           expected: entry,
           historyItem: historyItem(),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         _isCorruptHistory,
       );
@@ -412,8 +429,9 @@ void main() {
           'username': 'new@example.com',
           'password': 'new-secret',
         },
-        memberPrivateKey: testMemberPrivateKeyFrom(
+        memberPrivateKey: testSessionMemberKeyFrom(
           Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
         ),
       ),
       throwsA(

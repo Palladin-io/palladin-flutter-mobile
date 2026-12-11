@@ -151,6 +151,9 @@ void main() {
       service.openMemberVaultKey(
         envelope,
         testMemberPrivateKeyFrom(Uint8List(32)),
+        memberKeyVersion: 2,
+        expectedOrganizationId: '11111111-1111-4111-8111-111111111111',
+        expectedVaultId: '22222222-2222-4222-8222-222222222222',
       ),
       throwsA(
         isA<EnvelopeException>().having(
@@ -161,9 +164,13 @@ void main() {
       ),
     );
     await expectLater(
-      service.openMemberVaultKey({
-        'sealedVaultKeyPackage': 'legacy',
-      }, testMemberPrivateKeyFrom(Uint8List(32))),
+      service.openMemberVaultKey(
+        {'sealedVaultKeyPackage': 'legacy'},
+        testMemberPrivateKeyFrom(Uint8List(32)),
+        memberKeyVersion: 2,
+        expectedOrganizationId: '11111111-1111-4111-8111-111111111111',
+        expectedVaultId: '22222222-2222-4222-8222-222222222222',
+      ),
       throwsA(isA<EnvelopeException>()),
     );
   });
@@ -198,6 +205,9 @@ void main() {
         service.openMemberVaultKey(
           incomplete,
           testMemberPrivateKeyFrom(Uint8List(32)),
+          memberKeyVersion: 1,
+          expectedOrganizationId: '11111111-1111-4111-8111-111111111111',
+          expectedVaultId: '22222222-2222-4222-8222-222222222222',
         ),
         throwsA(isA<EnvelopeException>()),
       );
@@ -236,6 +246,7 @@ void main() {
       service.openMemberVaultKey(
         envelope,
         testMemberPrivateKeyFrom(Uint8List(32)),
+        memberKeyVersion: 2,
         expectedOrganizationId: '11111111-1111-4111-8111-111111111111',
         expectedVaultId: '22222222-2222-4222-8222-222222222222',
         expectedVaultKeyVersion: 3,
@@ -245,7 +256,8 @@ void main() {
     );
   });
 
-  test('opens the canonical pending Member Vault key package', () async {
+  test('opens the canonical pending Member Vault key package only for the '
+      'authenticated Member key version, organization and Vault', () async {
     final service = VaultRotationCryptoService(
       envelopes: VaultProtocolEnvelopeService(),
     );
@@ -312,12 +324,50 @@ void main() {
       },
     };
 
+    final memberPrivateKey = testMemberPrivateKeyFrom(privateKey);
     final key = await service.openMemberVaultKey(
       envelope,
-      testMemberPrivateKeyFrom(privateKey),
+      memberPrivateKey,
+      memberKeyVersion: 2,
+      expectedOrganizationId: '11111111-1111-4111-8111-111111111111',
+      expectedVaultId: '22222222-2222-4222-8222-222222222222',
     );
 
     expect(key.matches(other: expectedKey), isTrue);
+    for (final (keyVersion, organizationId, vaultId) in [
+      (
+        3,
+        '11111111-1111-4111-8111-111111111111',
+        '22222222-2222-4222-8222-222222222222',
+      ),
+      (
+        2,
+        '33333333-3333-4333-8333-333333333333',
+        '22222222-2222-4222-8222-222222222222',
+      ),
+      (
+        2,
+        '11111111-1111-4111-8111-111111111111',
+        '55555555-5555-4555-8555-555555555555',
+      ),
+    ]) {
+      await expectLater(
+        service.openMemberVaultKey(
+          envelope,
+          memberPrivateKey,
+          memberKeyVersion: keyVersion,
+          expectedOrganizationId: organizationId,
+          expectedVaultId: vaultId,
+        ),
+        throwsA(
+          isA<EnvelopeException>().having(
+            (error) => error.kind,
+            'kind',
+            EnvelopeErrorKind.invalidDescriptor,
+          ),
+        ),
+      );
+    }
     key.dispose();
     expectedKey.dispose();
     privateKey.fillRange(0, privateKey.length, 0);
@@ -454,6 +504,7 @@ void main() {
       final opened = await service.openMemberVaultKey(
         envelope,
         testMemberPrivateKeyFrom(seed),
+        memberKeyVersion: 2,
         expectedOrganizationId: organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: 6,

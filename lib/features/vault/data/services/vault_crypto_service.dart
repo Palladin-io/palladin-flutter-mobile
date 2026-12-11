@@ -24,6 +24,9 @@ class VaultCryptoService {
   Future<OpenedVaultProjection> openVaultProjection({
     required Map<String, dynamic> json,
     required core.SecretKeyHandle memberPrivateKey,
+    required int memberKeyVersion,
+    required String organizationId,
+    required String vaultId,
   }) async {
     final wrappedRoot = json['memberVaultKey'] as Map<String, dynamic>;
     final wrapped = wrappedRoot['wrappedVaultKey'] as Map<String, dynamic>;
@@ -33,11 +36,14 @@ class VaultCryptoService {
       throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
     }
     final wrapperScope = wrapperJson['scope'] as Map<String, dynamic>;
+    if (wrapperScope['organizationId'] != organizationId ||
+        wrapperScope['vaultId'] != vaultId ||
+        wrapperJson['recipientKeyVersion'] != memberKeyVersion) {
+      throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
+    }
     final scope = EnvelopeScope(
-      organizationId: EnvelopeId.parse(
-        wrapperScope['organizationId'] as String,
-      ),
-      vaultId: EnvelopeId.parse(wrapperScope['vaultId'] as String),
+      organizationId: EnvelopeId.parse(organizationId),
+      vaultId: EnvelopeId.parse(vaultId),
       memberId: EnvelopeId.parse(wrapperScope['memberId'] as String),
     );
     // The member key suite comes from the release registry for this
@@ -57,7 +63,7 @@ class VaultCryptoService {
       recipientKeyKind: protocol.VaultPublicKeyKind.parseWire(
         wrapperJson['recipientKeyKind'],
       ).id,
-      recipientKeyVersion: wrapperJson['recipientKeyVersion'] as int,
+      recipientKeyVersion: memberKeyVersion,
       recipientFingerprint: _decode(
         wrapperJson['recipientFingerprint'] as String,
       ),
@@ -77,19 +83,25 @@ class VaultCryptoService {
       final metadataPurpose = EnvelopePurpose.parseWire(
         descriptorJson['purpose'],
       );
-      if (metadataPurpose != EnvelopePurpose.memberVaultMetadata) {
+      // The revision is bound to the response's own `metadataRevision`
+      // field, never only to the envelope it is validated against.
+      if (metadataPurpose != EnvelopePurpose.memberVaultMetadata ||
+          json['metadataRevision'] is! String ||
+          descriptorJson['resourceRevision'] != json['metadataRevision']) {
         throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
       }
       final descriptorScope = descriptorJson['scope'] as Map<String, dynamic>;
+      if (descriptorScope['organizationId'] != organizationId ||
+          descriptorScope['vaultId'] != vaultId) {
+        throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
+      }
       final descriptor = EnvelopeDescriptor(
         protocolVersion: descriptorJson['protocolVersion'] as int,
         cryptoSuiteId: CryptoSuiteId.palladinVaultXChaChaV1,
         purpose: metadataPurpose,
         scope: EnvelopeScope(
-          organizationId: EnvelopeId.parse(
-            descriptorScope['organizationId'] as String,
-          ),
-          vaultId: EnvelopeId.parse(descriptorScope['vaultId'] as String),
+          organizationId: scope.organizationId,
+          vaultId: scope.vaultId,
         ),
         resourceRevision: int.parse(
           descriptorJson['resourceRevision'] as String,
@@ -122,8 +134,8 @@ class VaultCryptoService {
         );
       }
       final opened = OpenedVaultProjection(
-        organizationId: wrapperScope['organizationId'] as String,
-        vaultId: wrapperScope['vaultId'] as String,
+        organizationId: organizationId,
+        vaultId: vaultId,
         vaultKey: vk,
         vaultDiscoveryKey: discoveryKey,
         metadata: MemberVaultMetadata.fromJson(decoded),
@@ -139,7 +151,7 @@ class VaultCryptoService {
           wrapperSuiteId: wrapperJson['wrapperSuiteId'] as String,
           wrappedKeyVersion: wrapperJson['wrappedKeyVersion'] as int,
           memberKeyGeneration: wrapperJson['memberKeyGeneration'] as int,
-          recipientKeyVersion: wrapperJson['recipientKeyVersion'] as int,
+          recipientKeyVersion: memberKeyVersion,
           recipientFingerprint: wrapperJson['recipientFingerprint'] as String,
         ),
       );
@@ -155,8 +167,8 @@ class VaultCryptoService {
   }
 
   /// Opens the Vault Discovery key under the borrowed Vault key into a handle
-  /// the caller owns. Organization, Vault and VDK version come from
-  /// authenticated state: the opened Member VK wrapper and its Vault epoch.
+  /// the caller owns. Organization and Vault come from the caller's
+  /// authenticated session and request; the VDK version from the Vault epoch.
   static core.SecretKeyHandle openVaultDiscoveryKey({
     required Map<String, dynamic> envelope,
     required core.SecretKeyHandle vaultKey,

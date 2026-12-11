@@ -127,8 +127,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 3,
         agentAccessEpoch: 1,
-        privateKey: testMemberPrivateKeyFrom(
+        privateKey: testSessionMemberKeyFrom(
           Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
         ),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.get],
@@ -283,8 +284,9 @@ void main() {
           agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 1,
-          privateKey: testMemberPrivateKeyFrom(
+          privateKey: testSessionMemberKeyFrom(
             Uint8List.fromList(List<int>.filled(32, 7)),
+            organizationId: '11111111-1111-4111-8111-111111111111',
           ),
           limit: const GrantLifetime(),
           methods: const [GrantMethod.get, GrantMethod.exec],
@@ -406,7 +408,10 @@ void main() {
           deliveredPayload = null;
           await repository.approveGrant(
             grant: pending.toEntity(),
-            privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            privateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '11111111-1111-4111-8111-111111111111',
+            ),
             limit: const GrantLifetime(),
             methods: const [GrantMethod.inject],
             fieldIds: const ['password', 'totp'],
@@ -556,8 +561,9 @@ void main() {
           agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 1,
-          privateKey: testMemberPrivateKeyFrom(
+          privateKey: testSessionMemberKeyFrom(
             Uint8List.fromList(List<int>.filled(32, 7)),
+            organizationId: '11111111-1111-4111-8111-111111111111',
           ),
           limit: const GrantLifetime(),
           methods: const [GrantMethod.get, GrantMethod.exec],
@@ -660,6 +666,7 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => openedVaultKey);
       when(
@@ -713,8 +720,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 3,
         agentAccessEpoch: 2,
-        privateKey: testMemberPrivateKeyFrom(
+        privateKey: testSessionMemberKeyFrom(
           Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
         ),
         limit: const GrantUseLimit(5),
         methods: const [GrantMethod.get, GrantMethod.inject],
@@ -814,8 +822,9 @@ void main() {
           agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 2,
-          privateKey: testMemberPrivateKeyFrom(
+          privateKey: testSessionMemberKeyFrom(
             Uint8List.fromList(List<int>.filled(32, 7)),
+            organizationId: '11111111-1111-4111-8111-111111111111',
           ),
           limit: const GrantUseLimit(5),
           methods: const [GrantMethod.get],

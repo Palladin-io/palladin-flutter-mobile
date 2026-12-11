@@ -7,6 +7,7 @@ import 'member_sync_service.dart';
 import 'member_sync_session_authority_provider.dart';
 import 'member_vault_key_context_store.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 abstract interface class MemberEntryListLoader {
   Future<List<MemberIndexEntry>> load({
@@ -101,6 +102,11 @@ final class MemberEntryListService
           vaultKey = await _keys.openMemberVaultKey(
             currentContext.memberVaultKey,
             memberPrivateKey,
+            memberKeyVersion: MemberKeyAuthority.of(
+              memberPrivateKey,
+            ).keyVersion,
+            expectedOrganizationId: authority.organizationId,
+            expectedVaultId: vaultId,
           );
           _requireCurrent(generation);
           await _sync.synchronize(

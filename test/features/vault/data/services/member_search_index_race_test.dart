@@ -106,6 +106,7 @@ void main() {
             expectedMemberKeyGeneration: any(
               named: 'expectedMemberKeyGeneration',
             ),
+            memberKeyVersion: any(named: 'memberKeyVersion'),
           ),
         ).thenAnswer((_) async => testVaultKey());
         final service = MemberSyncService(
@@ -125,7 +126,10 @@ void main() {
         final context = snapshot.accessContext;
         final opening = service.unlockCached(
           vaultId: id,
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: MemberSyncSessionAuthority(
             principalId: context.principalId,
             organizationId: context.organizationId,

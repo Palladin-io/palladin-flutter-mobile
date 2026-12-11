@@ -83,6 +83,7 @@ void main() {
                   ? {
                       'userId': 'same-user',
                       'encryptedPrivateKey': 'synthetic-ciphertext',
+                      'memberKeyVersion': 1,
                       'kdf': {
                         'securityVersion': 1,
                         'minimumSecurityVersion': 1,

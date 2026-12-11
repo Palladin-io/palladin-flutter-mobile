@@ -343,6 +343,7 @@ void configureDependencies(EnvConfig config) {
   getIt.registerFactory<RegisterCubit>(
     () => RegisterCubit(
       accountSecrets: getIt<AccountSecretStore>(),
+      accountDatasource: getIt<AccountRemoteDatasource>(),
       datasource: getIt<PasswordAuthRemoteDatasource>(),
       cryptoService: getIt<PasswordAuthCryptoService>(),
       tokenStorage: getIt<SecureTokenStorage>(),

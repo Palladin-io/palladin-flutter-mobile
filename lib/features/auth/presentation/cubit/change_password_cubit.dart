@@ -87,6 +87,7 @@ class ChangePasswordCubit extends Cubit<ChangePasswordState> {
         ChangePasswordSuccess(
           masterKey: material.masterKey,
           privateKey: material.privateKey,
+          memberKeyVersion: account.memberKeyVersion,
         ),
       );
     } catch (e) {

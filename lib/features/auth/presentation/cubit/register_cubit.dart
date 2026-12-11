@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/storage/account_secret_store.dart';
 import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../unlock/data/datasources/account_remote_datasource.dart';
 import '../../../onboarding/domain/mnemonic.dart' as mnemonic;
 import '../../data/datasources/password_auth_remote_datasource.dart';
 import '../../data/models/register_request.dart';
@@ -29,9 +30,11 @@ class RegisterCubit extends Cubit<RegisterState> {
     required this.cryptoService,
     required this.tokenStorage,
     required this.accountSecrets,
+    required this.accountDatasource,
   }) : super(const RegisterState());
 
   final PasswordAuthRemoteDatasource datasource;
+  final AccountRemoteDatasource accountDatasource;
   final PasswordAuthCryptoService cryptoService;
   final SecureTokenStorage tokenStorage;
   final AccountSecretStore accountSecrets;
@@ -138,6 +141,9 @@ class RegisterCubit extends Cubit<RegisterState> {
         );
       }
 
+      final memberKeyVersion = await _registeredMemberKeyVersion(
+        material.accountId,
+      );
       if (state.step != RegisterStep.submitting) return;
       // Registration succeeded — the keys are derived and about to be handed
       // to AuthBloc, so the plaintext password is no longer needed. Drop it.
@@ -149,6 +155,7 @@ class RegisterCubit extends Cubit<RegisterState> {
       _pendingKeys = RegisterUnlockKeys(
         masterKey: material.masterKey,
         privateKey: material.privateKey,
+        memberKeyVersion: memberKeyVersion,
       );
       emit(
         state.copyWith(
@@ -165,6 +172,19 @@ class RegisterCubit extends Cubit<RegisterState> {
       if (state.step != RegisterStep.submitting) return;
       AppLogger.e('Register', 'Registration failed', error: e, stackTrace: s);
       emit(state.copyWith(step: RegisterStep.recoveryKeyConfirm, error: e));
+    }
+  }
+
+  /// The Member key version is the registered account's, never assumed for
+  /// a new key. The account already exists, so a failed read leaves the key
+  /// without a Member key authority instead of failing registration.
+  Future<int?> _registeredMemberKeyVersion(String accountId) async {
+    try {
+      final account = await accountDatasource.getAccount();
+      return account.userId == accountId ? account.memberKeyVersion : null;
+    } catch (e) {
+      AppLogger.w('Register', 'Account read failed: ${e.runtimeType}');
+      return null;
     }
   }
 

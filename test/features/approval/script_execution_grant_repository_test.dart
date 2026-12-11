@@ -129,6 +129,7 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => testVaultKey());
       when(
@@ -241,8 +242,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 4,
         agentAccessEpoch: 3,
-        privateKey: testMemberPrivateKeyFrom(
+        privateKey: testSessionMemberKeyFrom(
           Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
         ),
         limit: const GrantLifetime(),
       );
@@ -320,8 +322,9 @@ void main() {
         agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 4,
         agentAccessEpoch: 3,
-        privateKey: testMemberPrivateKeyFrom(
+        privateKey: testSessionMemberKeyFrom(
           Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
         ),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.exec],

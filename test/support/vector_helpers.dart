@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mobile_palladin/core/crypto/member_key_authority.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
@@ -44,6 +45,32 @@ core.SecretKeyHandle testMemberPrivateKeyFrom(List<int> bytes) =>
       kindName: 'member-private-key',
       bytes: bytes,
     );
+
+/// Member private key bound to the session authority a real unlock records.
+core.SecretKeyHandle testSessionMemberKeyFrom(
+  List<int> bytes, {
+  required String organizationId,
+  int keyVersion = 1,
+}) {
+  final key = testMemberPrivateKeyFrom(bytes);
+  MemberKeyAuthority.bind(
+    key,
+    organizationId: organizationId,
+    keyVersion: keyVersion,
+  );
+  return key;
+}
+
+/// Session-bound [testMemberPrivateKey].
+core.SecretKeyHandle testSessionMemberKey({
+  int fill = 9,
+  required String organizationId,
+  int keyVersion = 1,
+}) => testSessionMemberKeyFrom(
+  Uint8List(32)..fillRange(0, 32, fill),
+  organizationId: organizationId,
+  keyVersion: keyVersion,
+);
 
 /// Vault key handle over [fill] bytes.
 core.SecretKeyHandle testVaultKey([int fill = 3]) =>

@@ -34,10 +34,15 @@ final class LoginTotpVerifying extends LoginState {
 /// Login succeeded and the master key + private key were derived. The
 /// page hands these to `AuthBloc` and the router forwards on.
 final class LoginSuccess extends LoginState {
-  const LoginSuccess({required this.masterKey, required this.privateKey});
+  const LoginSuccess({
+    required this.masterKey,
+    required this.privateKey,
+    required this.memberKeyVersion,
+  });
 
   final core.SecretKeyHandle masterKey;
   final core.SecretKeyHandle privateKey;
+  final int? memberKeyVersion;
 }
 
 /// This device has no Secret Key for a version-2 account. The page obtains

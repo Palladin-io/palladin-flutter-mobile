@@ -374,6 +374,7 @@ class _LoginViewState extends State<_LoginView> {
         PasswordSessionEstablished(
           masterKey: state.masterKey,
           privateKey: state.privateKey,
+          memberKeyVersion: state.memberKeyVersion,
         ),
       );
     }

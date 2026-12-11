@@ -27,10 +27,15 @@ enum RegisterStep {
 /// successful registration so the vault is unlocked immediately (the user
 /// just chose the password). Held in memory only.
 class RegisterUnlockKeys {
-  const RegisterUnlockKeys({required this.masterKey, required this.privateKey});
+  const RegisterUnlockKeys({
+    required this.masterKey,
+    required this.privateKey,
+    required this.memberKeyVersion,
+  });
 
   final core.SecretKeyHandle masterKey;
   final core.SecretKeyHandle privateKey;
+  final int? memberKeyVersion;
 }
 
 /// Account identity shown in the Emergency Kit; the Secret Key stays in the

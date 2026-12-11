@@ -34,7 +34,10 @@ class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
 class _Index extends Mock implements OnlineMemberEntryListLoader {}
 
-final _memberKey = testMemberPrivateKey(0);
+final _memberKey = testSessionMemberKey(
+  fill: 0,
+  organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+);
 
 void main() {
   const vaultId = '22222233-4455-4677-8899-aabbccddeeff';
@@ -111,6 +114,9 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => OpenedVaultProjection(

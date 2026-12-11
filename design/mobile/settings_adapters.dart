@@ -522,6 +522,7 @@ class PreviewChangePassword extends Cubit<ChangePasswordState>
       ChangePasswordSuccess(
         masterKey: previewMasterKey(),
         privateKey: previewMemberPrivateKey(),
+        memberKeyVersion: 1,
       ),
     );
   }

@@ -280,6 +280,7 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => testKeyFrom('vault-key', vaultKeyBytes));
       final restarted = MemberSyncService(
@@ -290,7 +291,10 @@ void main() {
         now: () => now,
       );
       final cachedVaultIds = await restarted.unlockAllCached(
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       expect(cachedVaultIds, [snapshot.accessContext.vaultId]);
@@ -332,7 +336,10 @@ void main() {
       await autoFill.withCredential(
         candidate: candidates.single,
         selectedHost: 'fixture.invalid',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         validateRequest: () {},
         complete: (credential) async {
           completed = credential;

@@ -76,11 +76,17 @@ class _ObservedVaultCrypto extends VaultCryptoService {
   Future<OpenedVaultProjection> openVaultProjection({
     required Map<String, dynamic> json,
     required core.SecretKeyHandle memberPrivateKey,
+    required int memberKeyVersion,
+    required String organizationId,
+    required String vaultId,
   }) async {
     privateCopy = memberPrivateKey;
     final result = await super.openVaultProjection(
       json: json,
       memberPrivateKey: memberPrivateKey,
+      memberKeyVersion: memberKeyVersion,
+      organizationId: organizationId,
+      vaultId: vaultId,
     );
     opened = result;
     if (!entered.isCompleted) entered.complete();
@@ -147,7 +153,10 @@ void main() {
     when(() => tokens.accessToken).thenAnswer((_) async => _jwt());
     keys = VaultSessionStore();
     privateKey = core.randomBytes(length: 32);
-    memberKey = testMemberPrivateKeyFrom(privateKey);
+    memberKey = testSessionMemberKeyFrom(
+      privateKey,
+      organizationId: '11111111-1111-4111-8111-111111111111',
+    );
     keys.setMemberPrivateKey(memberKey);
     bundle = await VaultCryptoService().createVaultBundle(
       organizationId: _owner.organizationId,
@@ -195,9 +204,7 @@ void main() {
         request.response.write(
           jsonEncode({
             'vaults': [
-              Map<String, dynamic>.from(vaultJson)
-                ..remove('organizationId')
-                ..remove('metadataRevision'),
+              Map<String, dynamic>.from(vaultJson)..remove('organizationId'),
             ],
             'total': 1,
           }),
@@ -755,8 +762,7 @@ void main() {
             'vaults': created
                 ? [
                     Map<String, dynamic>.from(vaultJson)
-                      ..remove('organizationId')
-                      ..remove('metadataRevision'),
+                      ..remove('organizationId'),
                   ]
                 : [],
             'total': created ? 1 : 0,

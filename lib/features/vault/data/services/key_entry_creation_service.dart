@@ -15,6 +15,7 @@ import 'grant_totp_source.dart';
 import 'new_entry_field_access.dart';
 import 'vault_crypto_service.dart';
 import '../../../../core/url/credential_host.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Canonical Entry creation used by the Add Entry flow and system seeding;
 /// the offline design preview substitutes an in-memory fixture.
@@ -215,6 +216,9 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
       opened = await _vaultCrypto.openVaultProjection(
         json: vault,
         memberPrivateKey: sessionPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(sessionPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(sessionPrivateKey).organizationId,
+        vaultId: vaultId,
       );
       requireSession();
       final discoveryKey = opened.vaultDiscoveryKey;

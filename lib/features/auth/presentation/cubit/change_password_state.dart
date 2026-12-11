@@ -22,10 +22,12 @@ final class ChangePasswordSuccess extends ChangePasswordState {
   const ChangePasswordSuccess({
     required this.masterKey,
     required this.privateKey,
+    required this.memberKeyVersion,
   });
 
   final core.SecretKeyHandle masterKey;
   final core.SecretKeyHandle privateKey;
+  final int? memberKeyVersion;
 }
 
 /// The change failed. Carries the typed [error]

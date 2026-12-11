@@ -300,8 +300,9 @@ class VaultRotationCryptoService {
   Future<core.SecretKeyHandle> openMemberVaultKey(
     Map<String, dynamic> envelope,
     core.SecretKeyHandle memberPrivateKey, {
-    String? expectedOrganizationId,
-    String? expectedVaultId,
+    required int memberKeyVersion,
+    required String expectedOrganizationId,
+    required String expectedVaultId,
     int? expectedVaultKeyVersion,
     int? expectedMemberKeyGeneration,
   }) async {
@@ -346,9 +347,9 @@ class VaultRotationCryptoService {
         encodedSealedKeyPackage is! String) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
     }
-    if ((expectedOrganizationId != null &&
-            organizationId != expectedOrganizationId) ||
-        (expectedVaultId != null && vaultId != expectedVaultId) ||
+    if (organizationId != expectedOrganizationId ||
+        vaultId != expectedVaultId ||
+        recipientKeyVersion != memberKeyVersion ||
         (expectedVaultKeyVersion != null &&
             wrappedKeyVersion != expectedVaultKeyVersion) ||
         (expectedMemberKeyGeneration != null &&
@@ -376,15 +377,15 @@ class VaultRotationCryptoService {
         suiteId: WrapperSuite.memberKeySuite,
         purpose: purpose,
         scope: EnvelopeScope(
-          organizationId: EnvelopeId.parse(organizationId),
-          vaultId: EnvelopeId.parse(vaultId),
+          organizationId: EnvelopeId.parse(expectedOrganizationId),
+          vaultId: EnvelopeId.parse(expectedVaultId),
           memberId: EnvelopeId.parse(memberId),
         ),
         resourceRevision: int.parse(resourceRevision),
         wrappedKeyVersion: wrappedKeyVersion,
         memberKeyGeneration: memberKeyGeneration,
         recipientKeyKind: parsedRecipientKeyKind.id,
-        recipientKeyVersion: recipientKeyVersion,
+        recipientKeyVersion: memberKeyVersion,
         recipientFingerprint: fingerprint,
       );
       return await RecipientKeyWrapper().open(

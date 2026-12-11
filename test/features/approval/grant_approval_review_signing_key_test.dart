@@ -195,7 +195,13 @@ void main() {
       ],
     );
     when(
-      () => keys.openMemberVaultKey(any(), any()),
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
     ).thenAnswer((_) async => testVaultKey());
     when(
       () => keys.openCanonicalAgentMessagePrivateKey(
@@ -220,7 +226,10 @@ void main() {
     try {
       await service.open(
         grant: grant,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00000000-0000-4000-8000-000000000001',
+        ),
       );
     } catch (error) {
       return (error: error, crypto: crypto, keys: keys, entries: entries);

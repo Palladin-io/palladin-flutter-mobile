@@ -53,6 +53,9 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => _openedVault(vaultKey: vaultKey, discoveryKey: discoveryKey),
@@ -98,7 +101,10 @@ void main() {
           payload: {'username': 'alice', 'password': decomposedPassword},
         ),
       ],
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+      ),
     );
 
     final content = capturedSecret.content as CredentialSecretContent;
@@ -118,6 +124,9 @@ void main() {
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
           memberPrivateKey: any(named: 'memberPrivateKey'),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
         ),
       ).thenAnswer(
         (_) async => _openedVault(
@@ -151,7 +160,10 @@ void main() {
                 urlDomain: 'example.invalid',
               ),
             ],
-            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+            ),
           );
 
       final wire = result.single.toString();
@@ -209,6 +221,9 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => _openedVault(
@@ -233,7 +248,10 @@ void main() {
             payload: {'username': 'user', 'password': 'password'},
           ),
         ],
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
       ),
       throwsA(
         isA<CanonicalImportPreparationException>().having(

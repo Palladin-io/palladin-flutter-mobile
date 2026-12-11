@@ -152,6 +152,7 @@ class PreviewLogin extends Cubit<LoginState> implements LoginCubit {
       LoginSuccess(
         masterKey: previewMasterKey(),
         privateKey: previewMemberPrivateKey(),
+        memberKeyVersion: 1,
       ),
     );
   }
@@ -175,6 +176,7 @@ class PreviewUnlock extends Cubit<UnlockState> implements UnlockCubit {
       UnlockSuccess(
         masterKey: previewMasterKey(),
         privateKey: previewMemberPrivateKey(),
+        memberKeyVersion: 1,
       ),
     );
   }

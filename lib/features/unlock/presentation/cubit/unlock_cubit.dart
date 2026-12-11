@@ -160,6 +160,7 @@ class UnlockCubit extends Cubit<UnlockState> {
         UnlockSuccess(
           masterKey: result.masterKey,
           privateKey: result.privateKey,
+          memberKeyVersion: account.memberKeyVersion,
         ),
       );
       keysHandedOff = true;
@@ -275,6 +276,7 @@ class UnlockCubit extends Cubit<UnlockState> {
         UnlockSuccess(
           masterKey: result.masterKey,
           privateKey: result.privateKey,
+          memberKeyVersion: account.memberKeyVersion,
           viaBiometrics: true,
         ),
       );

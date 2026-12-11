@@ -344,7 +344,12 @@ void main() {
       isVaultLocked: locked,
       emailVerified: verified,
       permissions: permissions,
-      privateKey: locked ? null : testMemberPrivateKeyFrom(accountKey),
+      privateKey: locked
+          ? null
+          : testSessionMemberKeyFrom(
+              accountKey,
+              organizationId: '11111111-1111-4111-8111-111111111111',
+            ),
     );
     when(() => auth.state).thenReturn(authState);
     secrets = EntryShareSecrets(
@@ -403,9 +408,7 @@ void main() {
     when(() => copyRemote.vaults(any(), any(), any())).thenAnswer(
       (_) async => {
         'vaults': [
-          Map<String, dynamic>.from(copyVaultJson)
-            ..remove('organizationId')
-            ..remove('metadataRevision'),
+          Map<String, dynamic>.from(copyVaultJson)..remove('organizationId'),
         ],
         'total': 1,
       },
@@ -901,6 +904,9 @@ void main() {
         final opened = await VaultCryptoService().openVaultProjection(
           json: copyVaultJson,
           memberPrivateKey: testMemberPrivateKeyFrom(accountKey),
+          memberKeyVersion: 1,
+          organizationId: _member.organizationId,
+          vaultId: _destination,
         );
         try {
           final entry =

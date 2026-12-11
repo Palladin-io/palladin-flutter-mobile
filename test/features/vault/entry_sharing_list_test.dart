@@ -766,7 +766,10 @@ void main() {
         userId: 'member',
         isOnboarded: true,
         isVaultLocked: false,
-        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        privateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         permissions: 8,
       );
       whenListen(auth, authEvents.stream, initialState: unlocked);

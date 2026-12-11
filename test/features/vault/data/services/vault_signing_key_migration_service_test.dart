@@ -89,7 +89,10 @@ void main() {
       memberId: _memberId,
       memberKeyVersion: 1,
       vaultId: _vaultId,
-      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+      ),
       name: 'Fictional Vault',
       grantMode: GrantMode.full,
     );
@@ -101,6 +104,7 @@ void main() {
       'memberKeyGeneration':
           ((creatorKey['wrappedVaultKey'] as Map)['descriptor']
               as Map)['memberKeyGeneration'],
+      'metadataRevision': '1',
       'memberVaultMetadata': request['memberVaultMetadata'],
       'memberVaultKey': creatorKey,
       'currentKeyEpoch': request['currentKeyEpoch'],
@@ -322,7 +326,10 @@ void main() {
     final result = await service.requireHybridSigningKey(
       organizationId: _organizationId,
       vaultId: _vaultId,
-      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+      ),
       vault: hybridVault,
     );
 
@@ -340,7 +347,10 @@ void main() {
     final result = await service.requireHybridSigningKey(
       organizationId: _organizationId,
       vaultId: _vaultId,
-      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+      ),
       vault: ed25519Vault,
     );
 
@@ -469,7 +479,10 @@ void main() {
       await service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+        ),
         vault: ed25519Vault,
       );
 
@@ -533,7 +546,10 @@ void main() {
         service.requireHybridSigningKey(
           organizationId: _organizationId,
           vaultId: _vaultId,
-          memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            memberPrivateKey,
+            organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+          ),
           vault: ed25519Vault,
         ),
         throwsA(isA<ClientSigningKeyException>()),
@@ -550,7 +566,10 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+        ),
         vault: ed25519Vault,
       ),
       throwsA(anyOf(isA<ClientSigningKeyException>(), isFormatException)),
@@ -614,7 +633,10 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+        ),
         vault: ed25519Vault,
       ),
       throwsA(
@@ -646,7 +668,10 @@ void main() {
     final result = await service.requireHybridSigningKey(
       organizationId: _organizationId,
       vaultId: _vaultId,
-      memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+      ),
       vault: ed25519Vault,
     );
 
@@ -669,7 +694,10 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+        ),
         vault: ed25519Vault,
       ),
       throwsA(
@@ -694,7 +722,10 @@ void main() {
       service.requireHybridSigningKey(
         organizationId: _organizationId,
         vaultId: _vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(memberPrivateKey),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+        ),
         vault: ed25519Vault,
       ),
       throwsA(

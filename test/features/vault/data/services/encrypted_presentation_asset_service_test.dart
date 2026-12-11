@@ -68,6 +68,7 @@ void main() {
           expectedVaultId: _vaultId,
           expectedVaultKeyVersion: 4,
           expectedMemberKeyGeneration: 3,
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => testVaultKey(7));
       when(
@@ -86,7 +87,10 @@ void main() {
     test(
       'Vault and Entry use the same opaque authenticated pipeline',
       () async {
-        final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
+        final privateKey = testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        );
         final assets = service();
         final vaultReference = await assets.encryptAndUpload(
           target: PresentationAssetTarget.vault,
@@ -224,7 +228,10 @@ void main() {
           reference: 'asset:$assetId',
           target: PresentationAssetTarget.vault,
           vaultId: _vaultId,
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+          ),
         );
         final vault = _vault();
         (vault['memberVaultMetadata'] as Map)['descriptor'] = {
@@ -240,7 +247,6 @@ void main() {
         expect(opened.bytes.every((byte) => byte == 0), isTrue);
 
         for (final changed in [
-          {...vault, 'organizationId': _entryId},
           {...vault, 'memberKeyGeneration': 4},
           {
             ...vault,
@@ -254,12 +260,13 @@ void main() {
             () => keys.openMemberVaultKey(
               any(),
               any(),
-              expectedOrganizationId: changed['organizationId'] as String,
+              expectedOrganizationId: _organizationId,
               expectedVaultId: _vaultId,
               expectedVaultKeyVersion:
                   (changed['currentKeyEpoch'] as Map)['vaultKeyVersion'] as int,
               expectedMemberKeyGeneration:
                   changed['memberKeyGeneration'] as int,
+              memberKeyVersion: any(named: 'memberKeyVersion'),
             ),
           ).thenAnswer((_) async => testVaultKey(7));
           await expectLater(load(), throwsA(isA<PresentationAssetException>()));
@@ -293,7 +300,10 @@ void main() {
             vaultId: _vaultId,
             entryId: _entryId,
             plaintext: _png(),
-            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+            ),
           ),
           throwsA(isA<PresentationAssetException>()),
         );
@@ -320,6 +330,7 @@ void main() {
           expectedVaultId: _vaultId,
           expectedVaultKeyVersion: 4,
           expectedMemberKeyGeneration: 3,
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => key);
       when(
@@ -336,7 +347,10 @@ void main() {
           target: PresentationAssetTarget.vault,
           vaultId: _vaultId,
           plaintext: _png(),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+          ),
         ),
         throwsA(isA<PresentationAssetException>()),
       );
@@ -354,7 +368,10 @@ void main() {
             target: PresentationAssetTarget.vault,
             vaultId: _vaultId,
             plaintext: bytes,
-            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+            ),
           ),
           throwsA(isA<PresentationAssetException>()),
         );
@@ -372,7 +389,10 @@ void main() {
             plaintext: Uint8List(
               EncryptedPresentationAssetService.maximumPlaintextBytes + 1,
             ),
-            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+            ),
           ),
           throwsA(
             isA<PresentationAssetException>().having(

@@ -304,6 +304,9 @@ class _VerificationFixture {
     ).thenAnswer((_) async => 'fixture@example.test');
     when(() => f.repository.getAuthProvider()).thenAnswer((_) async => null);
     when(
+      () => f.repository.getOrganizationId(),
+    ).thenAnswer((_) async => '11111111-1111-4111-8111-111111111111');
+    when(
       () => f.repository.isEmailVerified(),
     ).thenAnswer((_) async => verified);
     f.auth = AuthBloc(authRepository: f.repository)
@@ -311,7 +314,11 @@ class _VerificationFixture {
     await f.auth.stream.firstWhere((state) => state is AuthAuthenticated);
     if (!locked) {
       f.auth.add(
-        VaultUnlocked(masterKey: testMasterKey(), privateKey: f.privateKey),
+        VaultUnlocked(
+          masterKey: testMasterKey(),
+          privateKey: f.privateKey,
+          memberKeyVersion: 1,
+        ),
       );
       await f.auth.stream.firstWhere(
         (state) => state is AuthAuthenticated && !state.isVaultLocked,

@@ -78,7 +78,11 @@ final class AutoFillSourceConfigurationLoader {
     }
     final kdf = account.kdf;
     final encryptedPrivateKey = account.encryptedPrivateKey;
-    if (kdf == null || encryptedPrivateKey == null) {
+    final memberKeyVersion = account.memberKeyVersion;
+    if (kdf == null ||
+        encryptedPrivateKey == null ||
+        memberKeyVersion == null ||
+        memberKeyVersion < 1) {
       throw const AutoFillSourceConfigurationException(
         AutoFillSourceConfigurationFailure.missingUnlockMaterial,
       );
@@ -93,6 +97,7 @@ final class AutoFillSourceConfigurationLoader {
       accountUnlock: Map.unmodifiable({
         'accountId': account.userId,
         'encryptedPrivateKey': encryptedPrivateKey,
+        'memberKeyVersion': memberKeyVersion,
         'kdf': Map<String, Object?>.unmodifiable({
           'securityVersion': kdf.securityVersion,
           'minimumSecurityVersion': kdf.minimumSecurityVersion,

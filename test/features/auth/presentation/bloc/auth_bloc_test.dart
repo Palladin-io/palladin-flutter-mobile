@@ -7,12 +7,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:mobile_palladin/features/auth/domain/repositories/auth_repository.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:mobile_palladin/core/crypto/member_key_authority.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../support/vector_helpers.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
+
+const _organizationId = '11111111-1111-4111-8111-111111111111';
 
 void main() {
   late MockAuthRepository mockRepo;
@@ -31,6 +34,9 @@ void main() {
     when(() => mockRepo.getEmail()).thenAnswer((_) async => null);
     when(() => mockRepo.isEmailVerified()).thenAnswer((_) async => true);
     when(() => mockRepo.getAuthProvider()).thenAnswer((_) async => null);
+    when(
+      () => mockRepo.getOrganizationId(),
+    ).thenAnswer((_) async => _organizationId);
   });
 
   group('AuthBloc', () {
@@ -44,6 +50,7 @@ void main() {
         PasswordSessionEstablished(
           masterKey: testMasterKey(),
           privateKey: testMemberPrivateKey(),
+          memberKeyVersion: 1,
         ),
       ),
       expect: () => [
@@ -66,6 +73,7 @@ void main() {
         PasswordSessionEstablished(
           masterKey: orphanMasterKey = testMasterKey(),
           privateKey: orphanPrivateKey = testMemberPrivateKey(),
+          memberKeyVersion: 1,
         ),
       ),
       expect: () => [isA<AuthUnauthenticated>()],
@@ -307,6 +315,7 @@ void main() {
         VaultUnlocked(
           masterKey: testMasterKey(0xAA),
           privateKey: testMemberPrivateKey(0xBB),
+          memberKeyVersion: 1,
         ),
       ),
       expect: () => [
@@ -327,6 +336,7 @@ void main() {
         VaultUnlocked(
           masterKey: ignoredMasterKey = testMasterKey(0xAA),
           privateKey: ignoredPrivateKey = testMemberPrivateKey(0xBB),
+          memberKeyVersion: 1,
         ),
       ),
       expect: () => const <AuthState>[],
@@ -358,6 +368,7 @@ void main() {
           VaultUnlocked(
             masterKey: nextMasterKey = testMasterKey(2),
             privateKey: nextPrivateKey = testMemberPrivateKey(2),
+            memberKeyVersion: 1,
           ),
         );
         final state = await bloc.stream.first as AuthAuthenticated;
@@ -391,6 +402,7 @@ void main() {
           VaultUnlocked(
             masterKey: testMasterKey(2),
             privateKey: sessionPrivateKey,
+            memberKeyVersion: 1,
           ),
         );
         await bloc.stream.first;
@@ -435,6 +447,42 @@ void main() {
       },
     );
 
+    test('an unlock binds the account Member key version and session '
+        'organization to the Member key', () async {
+      final privateKey = testMemberPrivateKey();
+      final bloc = AuthBloc(authRepository: mockRepo)
+        ..emit(const AuthAuthenticated(userId: 'user-789', isOnboarded: true));
+      bloc.add(
+        VaultUnlocked(
+          masterKey: testMasterKey(),
+          privateKey: privateKey,
+          memberKeyVersion: 3,
+        ),
+      );
+      await bloc.stream.first;
+      final authority = MemberKeyAuthority.of(privateKey);
+      expect(authority.keyVersion, 3);
+      expect(authority.organizationId, _organizationId);
+      await bloc.close();
+    });
+
+    test('an unlock without an authenticated Member key version leaves the '
+        'Member key unable to open Vault keys', () async {
+      final privateKey = testMemberPrivateKey();
+      final bloc = AuthBloc(authRepository: mockRepo)
+        ..emit(const AuthAuthenticated(userId: 'user-789', isOnboarded: true));
+      bloc.add(
+        VaultUnlocked(
+          masterKey: testMasterKey(),
+          privateKey: privateKey,
+          memberKeyVersion: null,
+        ),
+      );
+      await bloc.stream.first;
+      expect(() => MemberKeyAuthority.of(privateKey), throwsStateError);
+      await bloc.close();
+    });
+
     test('closing the bloc drops the session keys', () async {
       when(() => mockRepo.isAuthenticated()).thenAnswer((_) async => true);
       when(() => mockRepo.getUserId()).thenAnswer((_) async => 'user-789');
@@ -446,7 +494,13 @@ void main() {
         vaultSessionStore: vaultSessionStore,
       )..add(const AuthCheckRequested());
       await bloc.stream.firstWhere((state) => state is AuthAuthenticated);
-      bloc.add(VaultUnlocked(masterKey: masterKey, privateKey: privateKey));
+      bloc.add(
+        VaultUnlocked(
+          masterKey: masterKey,
+          privateKey: privateKey,
+          memberKeyVersion: 1,
+        ),
+      );
       await bloc.stream.first;
       expect(vaultSessionStore.memberPrivateKey(), same(privateKey));
       await bloc.close();

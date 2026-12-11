@@ -27,6 +27,7 @@ import '../../domain/entities/pending_grant.dart';
 import '../../domain/exceptions/approval_exceptions.dart';
 import '../../domain/repositories/approval_repository.dart';
 import '../datasources/approval_remote_datasource.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Concrete [ApprovalRepository].
 ///
@@ -280,7 +281,8 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     VaultSigner? signer;
     try {
       final vault = await _requireHybridSigningKey(vaultId, privateKey);
-      final organizationId = vault['organizationId'] as String;
+      final member = MemberKeyAuthority.of(privateKey);
+      final organizationId = member.organizationId;
       final memberKeyGeneration = vault['memberKeyGeneration'];
       final epochValue = vault['currentKeyEpoch'];
       if (memberKeyGeneration is! int || epochValue is! Map) {
@@ -297,6 +299,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       vaultKey = await _vaultKeys.openMemberVaultKey(
         memberEnvelope,
         privateKey,
+        memberKeyVersion: member.keyVersion,
         expectedOrganizationId: organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: vaultKeyVersion,
@@ -486,7 +489,8 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     final encodedReferences = <ScriptExecutionPackageEntryInput>[];
     try {
       final vault = await _requireHybridSigningKey(vaultId, privateKey);
-      final organizationId = vault['organizationId'] as String;
+      final member = MemberKeyAuthority.of(privateKey);
+      final organizationId = member.organizationId;
       final memberKeyGeneration = vault['memberKeyGeneration'];
       final epochValue = vault['currentKeyEpoch'];
       if (memberKeyGeneration is! int || epochValue is! Map) {
@@ -500,6 +504,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       vaultKey = await _vaultKeys.openMemberVaultKey(
         Map<String, dynamic>.from(vault['memberVaultKey'] as Map),
         privateKey,
+        memberKeyVersion: member.keyVersion,
         expectedOrganizationId: organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: vaultKeyVersion,

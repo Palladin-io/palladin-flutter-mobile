@@ -6,6 +6,7 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../../core/crypto/member_key_authority.dart';
 import '../../grants/data/datasources/grants_remote_datasource.dart';
 import '../../unlock/data/services/identity_kdf_service.dart';
 import '../../unlock/data/services/unlock_crypto_service.dart';
@@ -146,6 +147,16 @@ final class IosMemberSourceRuntime {
           kdf: kdf,
           encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
           accountSecret: accountSecret,
+        );
+      }
+      // The authenticated account projection is the only Member key version
+      // authority here; without it the key stays unbound and no Vault opens.
+      final memberKeyVersion = account['memberKeyVersion'];
+      if (memberKeyVersion is int) {
+        MemberKeyAuthority.bind(
+          unlocked.privateKey,
+          organizationId: claims.organizationId,
+          keyVersion: memberKeyVersion,
         );
       }
       final crypto = entryCrypto ?? EntryV2CryptoService();

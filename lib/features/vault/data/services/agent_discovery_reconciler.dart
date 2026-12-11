@@ -9,6 +9,7 @@ import 'vault_crypto_service.dart';
 import 'vault_protocol/vault_signing_key.dart';
 import 'vault_rotation_crypto_service.dart';
 import 'vault_signing_key_migration_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Provisions organization-wide Agent Discovery while the Vault is unlocked.
 /// The server supplies only public Agent keys; every VDK wrapper and manifest
@@ -157,6 +158,9 @@ final class AgentDiscoveryReconciler {
       opened = await _vaultCrypto.openVaultProjection(
         json: json,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: vaultId,
       );
       final epoch = opened.epoch;
       final vdk = opened.vaultDiscoveryKey;

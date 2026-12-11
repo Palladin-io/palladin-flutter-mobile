@@ -292,6 +292,7 @@ class LoginCubit extends Cubit<LoginState> {
         LoginSuccess(
           masterKey: result.masterKey,
           privateKey: result.privateKey,
+          memberKeyVersion: account.memberKeyVersion,
         ),
       );
       handedOff = true;

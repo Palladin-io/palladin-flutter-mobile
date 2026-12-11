@@ -21,6 +21,7 @@ import '../../domain/exceptions/approval_exceptions.dart';
 import 'agent_structure_signature_verifier.dart';
 import 'encrypted_reason_crypto_service.dart';
 import 'pending_grant_reason_binding.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 final class GrantableApprovalField {
   const GrantableApprovalField({
@@ -121,9 +122,13 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
       }
       final candidate = candidates.single;
       stage = 'vault-key';
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         Map<String, dynamic>.from(vault['memberVaultKey'] as Map),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
+        expectedVaultId: grant.vaultId,
       );
       stage = 'message-key-selection';
       final messageKeyEnvelope =

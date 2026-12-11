@@ -160,6 +160,7 @@ void main() {
                 .openMemberVaultKey(
                   wrapper,
                   testMemberPrivateKeyFrom(privateKey),
+                  memberKeyVersion: 1,
                   expectedOrganizationId: org,
                   expectedVaultId: vault,
                   expectedVaultKeyVersion: 1,
@@ -264,8 +265,27 @@ void main() {
                 'credentialRevision': 1,
                 'privateKeyWrapRevision': 1,
               },
+              'memberKeyVersion': 1,
             },
           };
+          if (!usePassword && indexMode == 'missing') {
+            final unbound = arguments()
+              ..['masterKey'] = Uint8List.fromList(master);
+            (unbound['accountUnlock']! as Map).remove('memberKeyVersion');
+            final withoutAuthority = await IosMemberSourceRuntime.open(
+              arguments: unbound,
+              validateNative: () async => true,
+              readAccountSecret: () async => fail('must not read'),
+              entryCrypto: crypto,
+              completeNative: (_) async {
+                fail('unbound Member key handoff');
+              },
+            );
+            expect(await withoutAuthority.session.candidates(), isEmpty);
+            await withoutAuthority.close();
+            expect(crypto.dekOpens, 0);
+            expect((await db.query('member_sync_heads')), hasLength(1));
+          }
           if (usePassword) {
             await expectLater(
               IosMemberSourceRuntime.open(

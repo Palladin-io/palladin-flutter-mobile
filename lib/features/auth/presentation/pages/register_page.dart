@@ -64,6 +64,7 @@ class _RegisterView extends StatelessWidget {
             PasswordSessionEstablished(
               masterKey: keys.masterKey,
               privateKey: keys.privateKey,
+              memberKeyVersion: keys.memberKeyVersion,
             ),
           );
           context.read<RegisterCubit>().clearUnlockKeys();

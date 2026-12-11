@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
+import 'package:mobile_palladin/core/crypto/member_key_authority.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/member_sync_remote_datasource.dart';
@@ -77,6 +78,11 @@ Future<List<Map<String, Object>>> runBenchmark({
   );
   final publicKey = memberKeyPair.publicKey;
   final memberPrivateKey = memberKeyPair.takePrivateKey();
+  MemberKeyAuthority.bind(
+    memberPrivateKey,
+    organizationId: _organization,
+    keyVersion: 1,
+  );
   final fingerprint = recipientFingerprint(
     WrapperSuite.memberKeySuite,
     RecipientKeyKind.memberEncryption.id,
@@ -727,8 +733,9 @@ class _CountingVaultKeys extends VaultRotationCryptoService {
   Future<core.SecretKeyHandle> openMemberVaultKey(
     Map<String, dynamic> envelope,
     core.SecretKeyHandle memberPrivateKey, {
-    String? expectedOrganizationId,
-    String? expectedVaultId,
+    required int memberKeyVersion,
+    required String expectedOrganizationId,
+    required String expectedVaultId,
     int? expectedVaultKeyVersion,
     int? expectedMemberKeyGeneration,
   }) {
@@ -736,6 +743,7 @@ class _CountingVaultKeys extends VaultRotationCryptoService {
     return super.openMemberVaultKey(
       envelope,
       memberPrivateKey,
+      memberKeyVersion: memberKeyVersion,
       expectedOrganizationId: expectedOrganizationId,
       expectedVaultId: expectedVaultId,
       expectedVaultKeyVersion: expectedVaultKeyVersion,

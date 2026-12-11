@@ -59,7 +59,13 @@ void main() {
       );
     when(authorityProvider.current).thenAnswer((_) async => authority);
     when(
-      () => keys.openMemberVaultKey(any(), any()),
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
     ).thenAnswer((_) async => testVaultKey());
     when(
       () => sync.synchronize(
@@ -91,7 +97,10 @@ void main() {
     () async {
       await service.load(
         vaultId: vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       );
 
       verify(
@@ -109,11 +118,17 @@ void main() {
   test('concurrent consumers share one combined sync request', () async {
     final first = service.load(
       vaultId: vaultId,
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
     );
     final second = service.load(
       vaultId: vaultId,
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
     );
 
     await Future.wait([first, second]);
@@ -166,7 +181,10 @@ void main() {
     test('load falls back to the cached index', () async {
       await service.load(
         vaultId: vaultId,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       );
 
       verify(
@@ -182,7 +200,10 @@ void main() {
       await expectLater(
         service.loadOnline(
           vaultId: vaultId,
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         throwsA(isA<DioException>()),
       );

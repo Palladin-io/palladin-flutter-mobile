@@ -14,6 +14,7 @@ import '../../../vault/data/services/vault_rotation_crypto_service.dart';
 import '../../domain/entities/encrypted_reason.dart';
 import '../models/encrypted_reason_model.dart';
 import 'encrypted_reason_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Zero-knowledge implementation backed by the authenticated Vault protocol.
 final class LocalGrantReasonResolver extends GrantReasonResolver {
@@ -134,12 +135,16 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
       if (memberVaultKey is! Map || vault['organizationId'] is! String) {
         throw const FormatException('Malformed encrypted Vault');
       }
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         Map<String, dynamic>.from(memberVaultKey),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
+        expectedVaultId: vaultId,
       );
       final context = _VaultReasonContext(
-        organizationId: vault['organizationId'] as String,
+        organizationId: member.organizationId,
         vault: vault,
         vaultKey: vaultKey,
       );

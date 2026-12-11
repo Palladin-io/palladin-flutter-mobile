@@ -242,6 +242,9 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => OpenedVaultProjection(
@@ -273,7 +276,13 @@ void main() {
       ),
     );
     when(
-      () => keys.openMemberVaultKey(any(), any()),
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
     ).thenAnswer((_) async => testVaultKey());
     when(
       () => keys.openMemberVaultKey(
@@ -283,6 +292,7 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).thenAnswer((_) async => testVaultKey());
     when(
@@ -381,7 +391,10 @@ void main() {
       });
       await service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
         isSessionCurrent: () => true,
       );
       expect(requests, hasLength(2));
@@ -459,7 +472,10 @@ void main() {
     );
     await service.deleteEntry(
       expected: deletionTarget(),
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: orgId,
+      ),
       isSessionCurrent: () => true,
     );
     final secret =
@@ -504,7 +520,10 @@ void main() {
       await expectLater(
         service.deleteEntry(
           expected: deletionTarget(),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
           isSessionCurrent: () => current,
         ),
         throwsA(isA<CanonicalEntryDetailException>()),
@@ -543,7 +562,10 @@ void main() {
     await expectLater(
       service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
         isSessionCurrent: () => true,
       ),
       throwsA(
@@ -577,7 +599,10 @@ void main() {
     await expectLater(
       service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
         isSessionCurrent: () => true,
       ),
       throwsA(
@@ -736,7 +761,10 @@ void main() {
         icon: '',
         type: EntryType.credential,
         content: edited,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
       final captured =
           verify(
@@ -872,8 +900,9 @@ void main() {
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
         ),
-        privateKey: testMemberPrivateKeyFrom(
+        privateKey: testSessionMemberKeyFrom(
           Uint8List.fromList(List.filled(32, 7)),
+          organizationId: orgId,
         ),
         binding: const SignInMethodBinding(provider: SignInProvider.google),
         fieldLabel: 'Sign-in method',
@@ -947,7 +976,10 @@ void main() {
       icon: '',
       type: EntryType.credential,
       content: {...payload, 'notes': 'edited'},
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: orgId,
+      ),
       agentLabel: adapted['agentLabel'] as String?,
     );
     final sealed =
@@ -1073,7 +1105,10 @@ void main() {
             icon: '',
             type: EntryType.credential,
             content: content,
-            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: orgId,
+            ),
           );
           final captured =
               verify(
@@ -1251,7 +1286,10 @@ void main() {
                 },
               ],
             },
-            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: orgId,
+            ),
           );
           expect(
             (delivered!['fields'] as List).map((field) => (field as Map)['id']),
@@ -1336,7 +1374,10 @@ void main() {
         icon: '',
         type: EntryType.key,
         content: {'type': 'KEY', 'value': 'secret-2'},
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
       verify(
         () => crypto.seal(
@@ -1408,7 +1449,10 @@ void main() {
           icon: '',
           type: EntryType.key,
           content: {'type': 'KEY', 'value': 'edited'},
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -1479,6 +1523,9 @@ void main() {
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
           memberPrivateKey: any(named: 'memberPrivateKey'),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
         ),
       );
     });
@@ -1490,6 +1537,9 @@ void main() {
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
           memberPrivateKey: any(named: 'memberPrivateKey'),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
         ),
       ).thenAnswer(
         (_) async => OpenedVaultProjection(
@@ -1608,7 +1658,10 @@ void main() {
         icon: '',
         type: EntryType.key,
         content: {'type': 'KEY', 'value': 'new-value', 'notes': null},
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
 
       final payload =
@@ -1720,7 +1773,10 @@ void main() {
             },
           ],
         },
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
 
       final captured =
@@ -1936,7 +1992,10 @@ void main() {
               ...base,
               'fields': [field('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')],
             },
-            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: orgId,
+            ),
           );
           final captured =
               verify(
@@ -2071,7 +2130,10 @@ void main() {
               field(ct0Id, 'ct0', 'text'),
             ],
           },
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         );
 
         final captured =
@@ -2154,7 +2216,10 @@ void main() {
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
         ),
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       ),
       throwsA(
         isA<CanonicalEntryDetailException>().having(
@@ -2194,7 +2259,10 @@ void main() {
             createdAt: DateTime.utc(2026),
             updatedAt: DateTime.utc(2026),
           ),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2242,7 +2310,10 @@ void main() {
             createdAt: DateTime.utc(2026),
             updatedAt: DateTime.utc(2026),
           ),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2283,7 +2354,10 @@ void main() {
             currentRevision: '8',
             currentKeyVersion: 2,
           ),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2324,7 +2398,10 @@ void main() {
             currentRevision: '7',
             currentKeyVersion: 3,
           ),
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2381,7 +2458,10 @@ void main() {
           currentKeyVersion: 2,
           state: MemberEntryState.archived,
         ),
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
       expect(requests, hasLength(2));
       expect(identical(requests[0], requests[1]), isTrue);
@@ -2504,7 +2584,10 @@ void main() {
       icon: '',
       type: EntryType.key,
       content: {'value': 'synthetic-new'},
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: orgId,
+      ),
     );
 
     test(

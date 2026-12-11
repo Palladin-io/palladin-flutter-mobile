@@ -10,6 +10,7 @@ import '../datasources/vault_remote_datasource.dart';
 import '../models/entry_v2_contracts.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum CanonicalImportPreparationStage {
   vaultShape,
@@ -82,6 +83,11 @@ class CanonicalImportProjectionService {
         openedVault = await _vaultCrypto.openVaultProjection(
           json: vault,
           memberPrivateKey: memberPrivateKey,
+          memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+          organizationId: MemberKeyAuthority.of(
+            memberPrivateKey,
+          ).organizationId,
+          vaultId: vaultId,
         );
       } catch (error) {
         throw CanonicalImportPreparationException(

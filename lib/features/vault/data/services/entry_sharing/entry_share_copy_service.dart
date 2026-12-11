@@ -16,6 +16,7 @@ import '../entry_v2_crypto_service.dart';
 import '../vault_crypto_service.dart';
 import 'entry_share_copy_projection_service.dart';
 import 'entry_share_copy_vault_authority.dart';
+import '../../../../../core/crypto/member_key_authority.dart';
 
 final class PreparedEntryShareCopy {
   PreparedEntryShareCopy._(
@@ -178,6 +179,13 @@ class EntryShareCopyService {
             opened = await _vaultCrypto.openVaultProjection(
               json: vault,
               memberPrivateKey: memberPrivateKey,
+              memberKeyVersion: MemberKeyAuthority.of(
+                memberPrivateKey,
+              ).keyVersion,
+              organizationId: MemberKeyAuthority.of(
+                memberPrivateKey,
+              ).organizationId,
+              vaultId: vault['id'] as String,
             );
             ownedKeys.add(opened.vaultKey);
             final discoveryKey = opened.vaultDiscoveryKey;
@@ -256,6 +264,9 @@ class EntryShareCopyService {
       final opened = await _vaultCrypto.openVaultProjection(
         json: vault,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: vaultId,
       );
       ownedKeys.add(opened.vaultKey);
       final vdk = opened.vaultDiscoveryKey;

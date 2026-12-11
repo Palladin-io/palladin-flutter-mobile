@@ -139,7 +139,9 @@ void main() {
         final remote = _Remote();
         final index = _Index();
         final session = VaultSessionStore()
-          ..setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)));
+          ..setMemberPrivateKey(
+            testSessionMemberKeyFrom(Uint8List(32), organizationId: 'org-1'),
+          );
         addTearDown(session.clear);
         final temporaryBuffers = <Uint8List>[];
         final decryptGate = Completer<void>();
@@ -183,7 +185,13 @@ void main() {
           };
         });
         when(
-          () => keys.openMemberVaultKey(any(), any()),
+          () => keys.openMemberVaultKey(
+            any(),
+            any(),
+            expectedOrganizationId: any(named: 'expectedOrganizationId'),
+            expectedVaultId: any(named: 'expectedVaultId'),
+            memberKeyVersion: any(named: 'memberKeyVersion'),
+          ),
         ).thenAnswer((_) async => freshKey(testVaultKey(7)));
         when(
           () => keys.openCanonicalAgentMessagePrivateKey(
@@ -402,7 +410,13 @@ void main() {
         );
         expect(temporaryKeys.every((key) => key.isDisposed), true);
         verify(
-          () => keys.openMemberVaultKey(any(), any()),
+          () => keys.openMemberVaultKey(
+            any(),
+            any(),
+            expectedOrganizationId: any(named: 'expectedOrganizationId'),
+            expectedVaultId: any(named: 'expectedVaultId'),
+            memberKeyVersion: any(named: 'memberKeyVersion'),
+          ),
         ).called(opens * passes);
         if (scenario == 'paged-http') {
           expect(requests, {

@@ -74,7 +74,10 @@ void main() {
         service.revealPreparedWithAuthority(
           vaultId: 'vault',
           entryId: 'entry',
-          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: other,
         ),
         throwsStateError,
@@ -92,7 +95,10 @@ void main() {
       final pending = service.revealPreparedWithAuthority(
         vaultId: 'vault',
         entryId: 'entry',
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: scope,
       );
       final rejected = expectLater(pending, throwsStateError);
@@ -162,6 +168,7 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => testVaultKey());
       when(
@@ -201,7 +208,10 @@ void main() {
       final reveal = service.revealCurrent(
         vaultId: snapshot.accessContext.vaultId,
         entryId: snapshot.items.single.entryId,
-        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
       );
       await decryptStarted.future;
       invalidated = true;

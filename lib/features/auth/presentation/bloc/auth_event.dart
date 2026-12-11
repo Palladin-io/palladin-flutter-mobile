@@ -25,10 +25,17 @@ final class AuthCheckRequested extends AuthEvent {
 /// derived keys into [AuthAuthenticated] so downstream features can
 /// decrypt vault items without re-prompting the user.
 final class VaultUnlocked extends AuthEvent {
-  const VaultUnlocked({required this.masterKey, required this.privateKey});
+  const VaultUnlocked({
+    required this.masterKey,
+    required this.privateKey,
+    required this.memberKeyVersion,
+  });
 
   final core.SecretKeyHandle masterKey;
   final core.SecretKeyHandle privateKey;
+
+  /// From the authenticated account; `null` when the flow had none.
+  final int? memberKeyVersion;
 }
 
 /// Locks the vault — clears the in-memory [masterKey] and [privateKey]
@@ -50,10 +57,12 @@ final class PasswordSessionEstablished extends AuthEvent {
   const PasswordSessionEstablished({
     required this.masterKey,
     required this.privateKey,
+    required this.memberKeyVersion,
   });
 
   final core.SecretKeyHandle masterKey;
   final core.SecretKeyHandle privateKey;
+  final int? memberKeyVersion;
 }
 
 /// Fired after the user's email is verified (via the deep-link result

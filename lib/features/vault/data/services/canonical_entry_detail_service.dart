@@ -40,6 +40,7 @@ import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
 import 'vault_plaintext_codec.dart';
 import '../../../../core/url/credential_host.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum CanonicalEntryDetailError {
   conflict,
@@ -397,13 +398,14 @@ class CanonicalEntryDetailService
     core.SecretKeyHandle? vaultKey;
     try {
       final vault = await _vaults.getEncryptedVault(vaultId);
-      final organizationId = vault['organizationId'];
-      if (organizationId is! String) {
-        throw const FormatException('Missing Vault organization');
-      }
+      final member = MemberKeyAuthority.of(memberPrivateKey);
+      final organizationId = member.organizationId;
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: organizationId,
+        expectedVaultId: vaultId,
       );
       final session = CanonicalEntryExportSession._(
         owner: this,
@@ -472,10 +474,12 @@ class CanonicalEntryDetailService
           expectedKeyVersion: historicalKeyVersion,
           expectedMemberKeyGeneration: wrapperGeneration,
         );
+        final member = MemberKeyAuthority.of(memberPrivateKey);
         vaultKey = await _keys.openMemberVaultKey(
           _map(vault, 'memberVaultKey'),
           memberPrivateKey,
-          expectedOrganizationId: authority.organizationId,
+          memberKeyVersion: member.keyVersion,
+          expectedOrganizationId: member.organizationId,
           expectedVaultId: expected.vaultId,
           expectedVaultKeyVersion: authority.vaultKeyVersion,
           expectedMemberKeyGeneration: authority.memberKeyGeneration,
@@ -510,10 +514,12 @@ class CanonicalEntryDetailService
         throw const FormatException('Historical Entry key scope mismatch');
       }
       final wrapperGeneration = _int(wrapper, 'memberKeyGeneration');
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
-        expectedOrganizationId: authority.organizationId,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
         expectedVaultId: expected.vaultId,
         expectedVaultKeyVersion: authority.vaultKeyVersion,
         expectedMemberKeyGeneration: authority.memberKeyGeneration,
@@ -594,10 +600,12 @@ class CanonicalEntryDetailService
       );
       _validateScope(entry, expected);
       final authority = _validateCanonicalAuthority(vault, entry, expected);
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
-        expectedOrganizationId: authority.organizationId,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
         expectedVaultId: expected.vaultId,
         expectedVaultKeyVersion: authority.vaultKeyVersion,
         expectedMemberKeyGeneration: authority.memberKeyGeneration,
@@ -747,9 +755,13 @@ class CanonicalEntryDetailService
         expected.id,
         expectedRevision: entry['currentRevision']?.toString(),
       );
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
+        expectedVaultId: expected.vaultId,
       );
       plaintext = await entryV2.openMemberSecretBytes(
         entryKey: wrapper,
@@ -1059,6 +1071,11 @@ class CanonicalEntryDetailService
         final openedVault = await canonicalVaultCrypto.openVaultProjection(
           json: vault,
           memberPrivateKey: memberPrivateKey,
+          memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+          organizationId: MemberKeyAuthority.of(
+            memberPrivateKey,
+          ).organizationId,
+          vaultId: expected.vaultId,
         );
         vaultKey = openedVault.vaultKey;
         discoveryKey = openedVault.vaultDiscoveryKey;
@@ -1323,6 +1340,9 @@ class CanonicalEntryDetailService
       opened = await vaultCrypto.openVaultProjection(
         json: vault,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: expected.vaultId,
       );
       _requireVaultKeyWrapperScope(
         organizationId: opened.organizationId,
@@ -1497,9 +1517,13 @@ class CanonicalEntryDetailService
       if (wrapperGeneration > generation) {
         throw const FormatException('Entry key generation is from the future');
       }
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
+        expectedVaultId: vaultId,
       );
       discoveryKey = await _keys.openDiscoveryKey(
         _map(vault, 'discoveryKey'),
@@ -2108,10 +2132,12 @@ class CanonicalEntryDetailService
       if (vaultKeyVersion is! int) {
         throw const FormatException('Malformed encrypted Vault key epoch');
       }
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         Map<String, dynamic>.from(vault['memberVaultKey'] as Map),
         memberPrivateKey,
-        expectedOrganizationId: organizationId,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: vaultKeyVersion,
         expectedMemberKeyGeneration: memberKeyGeneration,

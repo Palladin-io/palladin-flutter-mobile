@@ -17,9 +17,7 @@ final class ProtectedAccountUnlockReader {
   const ProtectedAccountUnlockReader({
     required this._authority,
     required this._config,
-    this._channel = const MethodChannel(
-      'io.palladin.mobile/autofill-request',
-    ),
+    this._channel = const MethodChannel('io.palladin.mobile/autofill-request'),
   });
 
   final MemberSyncSessionAuthorityProvider _authority;
@@ -60,6 +58,7 @@ final class ProtectedAccountUnlockReader {
     }
     final ciphertext = material['encryptedPrivateKey'];
     final kdf = material['kdf'];
+    final memberKeyVersion = material['memberKeyVersion'];
     if (ciphertext is! String || ciphertext.isEmpty || kdf is! Map) {
       throw const ProtectedAccountUnlockUnavailable();
     }
@@ -68,6 +67,7 @@ final class ProtectedAccountUnlockReader {
         userId: claims.principalId,
         encryptedPrivateKey: ciphertext,
         kdf: IdentityKdfMetadata.fromJson(Map<String, dynamic>.from(kdf)),
+        memberKeyVersion: memberKeyVersion is int ? memberKeyVersion : null,
       );
     } on TypeError {
       throw const ProtectedAccountUnlockUnavailable();

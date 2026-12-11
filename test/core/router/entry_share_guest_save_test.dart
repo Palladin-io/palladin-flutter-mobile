@@ -380,6 +380,9 @@ void main() {
     when(
       () => repository.getAuthProvider(),
     ).thenAnswer((_) async => 'password');
+    when(
+      () => repository.getOrganizationId(),
+    ).thenAnswer((_) async => _organization);
     final tokens = _Tokens();
     when(() => tokens.accessToken).thenAnswer((_) async => token);
     when(() => tokens.userId).thenAnswer((_) async => principal);
@@ -500,6 +503,7 @@ void main() {
         cryptoService: PasswordAuthCryptoService(),
         tokenStorage: tokens,
         accountSecrets: secrets,
+        accountDatasource: AccountRemoteDatasource(accountHttp),
       ),
     );
     getIt.registerFactory<VerifyEmailCubit>(
@@ -538,6 +542,7 @@ void main() {
           LoginSuccess(
             masterKey: testMasterKey(),
             privateKey: testMemberPrivateKeyFrom(privateKey),
+            memberKeyVersion: 1,
           ),
         );
       });
@@ -1097,6 +1102,9 @@ void main() {
           final opened = await VaultCryptoService().openVaultProjection(
             json: vaultJson!,
             memberPrivateKey: testMemberPrivateKeyFrom(privateKey),
+            memberKeyVersion: 1,
+            organizationId: _organization,
+            vaultId: _vault,
           );
           try {
             final entry = jsonDecode(entryPosts.first) as Map<String, dynamic>;

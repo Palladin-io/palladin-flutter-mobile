@@ -371,7 +371,10 @@ void main() {
       isOnboarded: true,
       emailVerified: true,
       isVaultLocked: false,
-      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      privateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: 'recipient-organization',
+      ),
     );
 
     setUp(() {
@@ -639,7 +642,10 @@ void main() {
             'lock' => ready.copyWith(isVaultLocked: true, clearKeys: true),
             'account' => ready.copyWith(userId: 'another-account'),
             'key' => ready.copyWith(
-              privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+              privateKey: testSessionMemberKeyFrom(
+                Uint8List(32),
+                organizationId: 'recipient-organization',
+              ),
             ),
             'permission' => ready.copyWith(permissions: 16),
             _ => ready.copyWith(),

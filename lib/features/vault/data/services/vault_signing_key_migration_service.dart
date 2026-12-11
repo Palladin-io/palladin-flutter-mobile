@@ -10,6 +10,7 @@ import '../models/vault_signing_key_migration.dart';
 import 'vault_crypto_service.dart';
 import 'vault_protocol/vault_signing_key.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Rebuilds a Vault's Script execution packages for a new signing key as
 /// in-place refreshes; implemented by the canonical Entry service, which
@@ -116,6 +117,9 @@ class VaultSigningKeyMigrationService {
       opened = await _vaultCrypto.openVaultProjection(
         json: vault,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: vaultId,
       );
       if (opened.organizationId != organizationId ||
           opened.vaultId != vaultId) {

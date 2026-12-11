@@ -7,6 +7,7 @@ import '../../../../core/utils/app_logger.dart';
 import '../../domain/repositories/auth_repository.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 export 'auth_event.dart';
 export 'auth_state.dart';
@@ -60,6 +61,24 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     _vaultSessionStore?.clear();
     _releaseKeys(previous);
+  }
+
+  /// Without an authenticated organization and Member key version the key
+  /// stays unbound, so no Vault key wrapper can be opened with it.
+  void _bindMemberKeyAuthority(
+    core.SecretKeyHandle privateKey, {
+    required String? organizationId,
+    required int? memberKeyVersion,
+  }) {
+    if (organizationId == null || memberKeyVersion == null) {
+      AppLogger.w('AuthBloc', 'Member key authority unavailable');
+      return;
+    }
+    MemberKeyAuthority.bind(
+      privateKey,
+      organizationId: organizationId,
+      keyVersion: memberKeyVersion,
+    );
   }
 
   @override
@@ -192,7 +211,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// carrying the derived keys into the existing [AuthAuthenticated]
   /// state. No-op if the user is no longer authenticated (e.g. logged
   /// out mid-unlock).
-  void _onVaultUnlocked(VaultUnlocked event, Emitter<AuthState> emit) {
+  Future<void> _onVaultUnlocked(
+    VaultUnlocked event,
+    Emitter<AuthState> emit,
+  ) async {
     final current = state;
     if (current is! AuthAuthenticated) {
       AppLogger.w('AuthBloc', 'VaultUnlocked ignored — not authenticated');
@@ -200,7 +222,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       event.privateKey.dispose();
       return;
     }
+    final organizationId = await authRepository.getOrganizationId();
+    if (!identical(state, current)) {
+      AppLogger.w('AuthBloc', 'VaultUnlocked ignored — session changed');
+      event.masterKey.dispose();
+      event.privateKey.dispose();
+      return;
+    }
     AppLogger.i('AuthBloc', 'Vault unlocked for userId=${current.userId}');
+    _bindMemberKeyAuthority(
+      event.privateKey,
+      organizationId: organizationId,
+      memberKeyVersion: event.memberKeyVersion,
+    );
     _vaultSessionStore?.setMemberPrivateKey(event.privateKey);
     emit(
       current.copyWith(
@@ -249,10 +283,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final email = await authRepository.getEmail();
     final emailVerified = await authRepository.isEmailVerified();
     final authProvider = await authRepository.getAuthProvider();
+    final organizationId = await authRepository.getOrganizationId();
     AppLogger.i(
       'AuthBloc',
       'Password session established for userId=$userId '
           '(emailVerified=$emailVerified)',
+    );
+    _bindMemberKeyAuthority(
+      event.privateKey,
+      organizationId: organizationId,
+      memberKeyVersion: event.memberKeyVersion,
     );
     _vaultSessionStore?.setMemberPrivateKey(event.privateKey);
     final previous = state;

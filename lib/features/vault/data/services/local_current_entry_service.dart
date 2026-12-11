@@ -8,6 +8,7 @@ import 'entry_v2_crypto_service.dart';
 import 'member_sync_service.dart';
 import 'member_sync_session_authority_provider.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// A canonical plaintext snapshot paired with the independently authenticated
 /// finite access context that authorized its local ciphertext generation.
@@ -126,6 +127,7 @@ class LocalCurrentEntryService {
       vaultKey = await _vaultKeys.openMemberVaultKey(
         material.memberVaultKey,
         memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
         expectedOrganizationId: authority.organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: material.accessContext.vaultKeyVersion,

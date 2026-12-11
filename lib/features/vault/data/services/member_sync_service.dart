@@ -13,6 +13,7 @@ import 'member_sync_cache.dart';
 import 'member_search_index_cache.dart';
 import 'member_search_index_codec.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Authenticated session claims used as independent authority for cached
 /// access-context bindings. Values come from the current verified API token.
@@ -396,6 +397,8 @@ final class MemberSyncService
     required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   }) async {
+    // An unbound Member key must fail before the purge-on-failure path.
+    final memberKeyVersion = MemberKeyAuthority.of(memberPrivateKey).keyVersion;
     _knownVaults.add(vaultId);
     final generation = _lockGeneration;
     if (_profileQuarantined || _revokedVaults.contains(vaultId)) return;
@@ -420,6 +423,7 @@ final class MemberSyncService
       final vaultKey = await _vaultKeys.openMemberVaultKey(
         state.memberVaultKey,
         memberPrivateKey,
+        memberKeyVersion: memberKeyVersion,
         expectedOrganizationId: authority.organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: state.accessContext.vaultKeyVersion,

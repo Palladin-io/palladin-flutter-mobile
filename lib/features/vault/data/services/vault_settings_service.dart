@@ -7,6 +7,7 @@ import '../datasources/vault_remote_datasource.dart';
 import 'encrypted_presentation_asset_service.dart';
 import 'vault_protocol/vault_protocol_signature_service.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum VaultSettingsErrorKind { locked, conflict, corrupt, network, unknown }
 
@@ -59,6 +60,9 @@ class VaultSettingsService {
       final opened = await _vaultCrypto.openVaultProjection(
         json: fresh,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: expected.id,
       );
       vaultKey = opened.vaultKey;
       discoveryKey = opened.vaultDiscoveryKey;
@@ -165,16 +169,13 @@ class VaultSettingsService {
     try {
       final observed = await _remote.getEncryptedVault(vaultId);
       final envelope = _map(observed, 'memberVaultMetadata');
-      final observedDescriptor = _map(envelope, 'descriptor');
       final attemptedDescriptor = _map(attempted, 'descriptor');
-      if (observedDescriptor['resourceRevision'] ==
-              attemptedDescriptor['resourceRevision'] &&
+      final observedMetadataRevision = observed['metadataRevision'] as String;
+      if (observedMetadataRevision == attemptedDescriptor['resourceRevision'] &&
           envelope['encodedSuitePayload'] == attempted['encodedSuitePayload']) {
         return _WriteOutcome.committed;
       }
-      final observedRevision = BigInt.parse(
-        observedDescriptor['resourceRevision'] as String,
-      );
+      final observedRevision = BigInt.parse(observedMetadataRevision);
       final attemptedRevision = BigInt.parse(
         attemptedDescriptor['resourceRevision'] as String,
       );

@@ -74,7 +74,10 @@ void main() {
 
   setUp(() {
     lockAt = null;
-    memberKey = testMemberPrivateKey(0);
+    memberKey = testSessionMemberKey(
+      fill: 0,
+      organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+    );
     sessions = VaultSessionStore()..setMemberPrivateKey(memberKey);
     entries = _Entries();
     vaults = _Vaults();
@@ -99,6 +102,9 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer((_) async {
       if (lockAt == 'open') sessions.clear();
@@ -272,8 +278,9 @@ void main() {
         description: '',
         icon: '',
         content: {'type': 'KEY', 'value': 'synthetic'},
-        memberPrivateKey: testMemberPrivateKeyFrom(
+        memberPrivateKey: testSessionMemberKeyFrom(
           Uint8List(32)..fillRange(0, 32, 7),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
         ),
       ),
       throwsA(isA<StateError>()),
@@ -282,7 +289,10 @@ void main() {
   });
 
   test('uses canonical projection opener and Entry v2 sealer', () async {
-    final privateKey = testMemberPrivateKey(9);
+    final privateKey = testSessionMemberKey(
+      fill: 9,
+      organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+    );
     sessions.setMemberPrivateKey(privateKey);
     await service().create(
       vaultId: vaultId,
@@ -472,6 +482,9 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     );
   });
@@ -507,6 +520,9 @@ void main() {
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
           memberPrivateKey: any(named: 'memberPrivateKey'),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
         ),
       );
     },

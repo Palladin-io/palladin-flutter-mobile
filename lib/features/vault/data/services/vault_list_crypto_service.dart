@@ -5,6 +5,7 @@ import '../datasources/vault_remote_datasource.dart';
 import '../models/encrypted_vault_summary_model.dart';
 import 'member_vault_key_context_store.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 final class DecryptedVaultList {
   const DecryptedVaultList({required this.vaults, required this.corruptIds});
@@ -82,12 +83,16 @@ class VaultListCryptoService {
           'id': summary.id,
           'protocolVersion': summary.protocolVersion,
           'memberKeyGeneration': summary.memberKeyGeneration,
+          'metadataRevision': summary.metadataRevision,
           'memberVaultMetadata': summary.memberVaultMetadata,
           'memberVaultKey': summary.memberVaultKey,
           'currentKeyEpoch': summary.currentKeyEpoch,
           'discoveryKey': summary.discoveryKey,
         },
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: summary.id,
       );
       final metadata = opened.metadata;
       _keyContexts.install(
