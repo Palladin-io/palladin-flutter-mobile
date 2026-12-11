@@ -424,85 +424,81 @@ class _EditableBand extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final vault = this.vault;
-    return AppHeaderSurface(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: BrandGrainOverlay(
-              grain: AppColors.navigationGrain(brightness),
+    // The band is the card's first row: it follows the card's top radius and
+    // relies on the card's own divider below it.
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+      child: AppHeaderSurface(
+        showDivider: false,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: BrandGrainOverlay(
+                grain: AppColors.navigationGrain(brightness),
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    SizedBox(
-                      height: AppSpacing.controlHeight,
-                      child: Center(
-                        child: EntryListIcon.reference(
-                          icon: websiteIcon,
-                          type: review.entryType == SubmissionEntryType.key
-                              ? EntryType.key
-                              : EntryType.credential,
-                          vaultId: vault?.id ?? '',
-                          entryId: review.submissionId,
-                          size: 40,
-                        ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OnboardingTextField(
+                    controller: name,
+                    label: l10n.submissionFieldName,
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: EntryListIcon.reference(
+                        icon: websiteIcon,
+                        type: review.entryType == SubmissionEntryType.key
+                            ? EntryType.key
+                            : EntryType.credential,
+                        vaultId: vault?.id ?? '',
+                        entryId: review.submissionId,
+                        size: 24,
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: OnboardingTextField(
-                        controller: name,
-                        label: l10n.submissionFieldName,
-                        onChanged: (_) => onNameChanged(),
-                        borderColor: nameError ? AppColors.brandRed : null,
-                        focusBorderColor: nameError ? AppColors.brandRed : null,
-                        feedbackVisible: nameError,
-                        feedbackReserveSpace: false,
-                        feedbackChild: Text(
-                          l10n.submissionNameRequired,
-                          style: const TextStyle(
-                            color: AppColors.brandRed,
-                            fontSize: 11,
-                          ),
-                        ),
+                    onChanged: (_) => onNameChanged(),
+                    borderColor: nameError ? AppColors.brandRed : null,
+                    focusBorderColor: nameError ? AppColors.brandRed : null,
+                    feedbackVisible: nameError,
+                    feedbackReserveSpace: false,
+                    feedbackChild: Text(
+                      l10n.submissionNameRequired,
+                      style: const TextStyle(
+                        color: AppColors.brandRed,
+                        fontSize: 11,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.fieldGap),
-                OnboardingTextField(
-                  controller: vaultName,
-                  label: l10n.submissionFieldVault,
-                  readOnly: true,
-                  onTap: onChooseVault,
-                  prefixIcon: vault == null
-                      ? null
-                      : Padding(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          child: VaultIcon(
-                            icon: vault.icon,
-                            color: vault.color,
-                            vaultId: vault.id,
-                            size: 24,
-                          ),
-                        ),
-                  suffixIcon: Icon(
-                    Icons.expand_more,
-                    size: 18,
-                    color: AppColors.onSurfaceSubtle(brightness),
                   ),
-                  feedbackReserveSpace: false,
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.fieldGap),
+                  OnboardingTextField(
+                    controller: vaultName,
+                    label: l10n.submissionFieldVault,
+                    readOnly: true,
+                    onTap: onChooseVault,
+                    prefixIcon: vault == null
+                        ? null
+                        : Padding(
+                            padding: const EdgeInsets.all(AppSpacing.sm),
+                            child: VaultIcon(
+                              icon: vault.icon,
+                              color: vault.color,
+                              vaultId: vault.id,
+                              size: 24,
+                            ),
+                          ),
+                    suffixIcon: Icon(
+                      Icons.expand_more,
+                      size: 18,
+                      color: AppColors.onSurfaceSubtle(brightness),
+                    ),
+                    feedbackReserveSpace: false,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
