@@ -1065,11 +1065,11 @@ packages:
     dependency: "direct main"
     description:
       path: "dart/palladin_crypto"
-      ref: "wip/cvt-690-dart-binding"
-      resolved-ref: "47d310c61d6f226a9816bc65b50302fd4e612afa"
+      ref: "feat/cvt-690-rust-core"
+      resolved-ref: "741fc73f07f1e95d7ec0761bbec8cfe721f2822a"
       url: "https://github.com/Palladin-io/palladin-crypto.git"
     source: git
-    version: "0.18.0-rc.5"
+    version: "0.19.0-rc.1"
   path:
     dependency: "direct main"
     description:

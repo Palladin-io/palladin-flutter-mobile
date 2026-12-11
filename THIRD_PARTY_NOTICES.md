@@ -151,7 +151,7 @@ The application also exposes Flutter's runtime licence registry from Settings â†
 | `package_config` | `2.2.0` | `0371d1da6a57` |
 | `package_info_plus` | `8.3.1` | `3b38d48befd0` |
 | `package_info_plus_platform_interface` | `3.2.1` | `3b38d48befd0` |
-| `palladin_crypto` | `0.18.0-rc.5` | `c71d239df917` |
+| `palladin_crypto` | `0.19.0-rc.1` | `c71d239df917` |
 | `path` | `1.9.1` | `3c32b53167c7` |
 | `path_parsing` | `1.1.0` | `f4fc0fe1e273` |
 | `path_provider` | `2.1.5` | `89519eca6f7b` |
@@ -3370,7 +3370,7 @@ Applies to: injectable 2.7.1+4 (LICENSE), injectable_generator 2.12.1 (LICENSE)
 
 SHA-256: `c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4`
 
-Applies to: app_links 6.4.1 (LICENSE), app_links_linux 1.0.3 (LICENSE), app_links_platform_interface 2.0.2 (LICENSE), app_links_web 1.0.4 (LICENSE), palladin_crypto 0.18.0-rc.5 (LICENSE)
+Applies to: app_links 6.4.1 (LICENSE), app_links_linux 1.0.3 (LICENSE), app_links_platform_interface 2.0.2 (LICENSE), app_links_web 1.0.4 (LICENSE), palladin_crypto 0.19.0-rc.1 (LICENSE)
 
                                      Apache License
                                Version 2.0, January 2004
