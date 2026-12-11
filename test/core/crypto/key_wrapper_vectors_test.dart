@@ -34,6 +34,26 @@ void main() {
   Uint8List privateKeyOf(Map<String, dynamic> vector) =>
       hexBytes((vector['recipient'] as Map)['privateKeyHex'] as String);
 
+  /// The handle kind a Member opens for this purpose; Agent- and
+  /// approver-only purposes have none in production.
+  String? memberKind(Map<String, dynamic> vector) =>
+      switch ((vector['descriptor'] as Map)['purpose']) {
+        1 || 5 => 'vault-key',
+        2 => 'vault-discovery-key',
+        _ => null,
+      };
+
+  /// Protocol-level seal for negative vectors, independent of handle roles.
+  Future<String> sealVector(
+    KeyWrapperDescriptor descriptor,
+    RecipientPublicKey recipient,
+  ) => wrapper.sealDerandomized(
+    descriptor: descriptor,
+    key: testVaultKey(),
+    recipient: recipient,
+    encapsulationRandomness: Uint8List(64),
+  );
+
   test('the build-time registry mirrors the protocol registry', () {
     final suites = {
       for (final suite in registry['suites'] as List)
@@ -58,14 +78,23 @@ void main() {
         toHex(wrapper.encodeContext(descriptor)),
         vector['expectedContextHex'],
       );
-      final opened = await wrapper.open(
+      final opened = wrapper.openForVectors(
+        descriptor: descriptor,
+        encodedPackage: vector['encodedSealedKeyPackage'] as String,
+        recipient: recipientOf(vector),
+        recipientPrivateKey: privateKeyOf(vector),
+      );
+      expect(toHex(opened), vector['wrappedKeyHex']);
+      final kind = memberKind(vector);
+      if (kind == null) return;
+      final handle = await wrapper.open(
         descriptor: descriptor,
         encodedPackage: vector['encodedSealedKeyPackage'] as String,
         recipient: recipientOf(vector),
         recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
-        kind: 'vault-key',
+        kind: kind,
       );
-      expect(toHex(tv.exportKeyBytes(key: opened)), vector['wrappedKeyHex']);
+      expect(toHex(tv.exportKeyBytes(key: handle)), vector['wrappedKeyHex']);
     });
   }
 
@@ -93,9 +122,11 @@ void main() {
     });
 
     test('seals and reopens ${vector['name']}', () async {
+      final kind = memberKind(vector);
+      if (kind == null) return;
       final descriptor = descriptorOf(vector);
       final keyBytes = hexBytes(vector['wrappedKeyHex'] as String);
-      final key = testKeyFrom('vault-key', keyBytes);
+      final key = testKeyFrom(kind, keyBytes);
       final sealed = await wrapper.seal(
         descriptor: descriptor,
         key: key,
@@ -108,7 +139,7 @@ void main() {
         encodedPackage: sealed,
         recipient: recipientOf(vector),
         recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
-        kind: 'vault-key',
+        kind: kind,
       );
       expect(opened.matches(other: key), isTrue);
       expect(tv.exportKeyBytes(key: opened), keyBytes);
@@ -118,20 +149,13 @@ void main() {
   for (final vector
       in (vectors['negative'] as List).cast<Map<String, dynamic>>()) {
     test('rejects ${vector['name']} as ${vector['expectedError']}', () async {
-      Future<Object?> run() => vector['operation'] == 'seal'
-          ? wrapper.seal(
-              descriptor: descriptorOf(vector),
-              key: testVaultKey(),
-              recipient: recipientOf(vector),
-            )
-          : wrapper.open(
+      Future<Object?> run() async => vector['operation'] == 'seal'
+          ? await sealVector(descriptorOf(vector), recipientOf(vector))
+          : wrapper.openForVectors(
               descriptor: descriptorOf(vector),
               encodedPackage: vector['encodedSealedKeyPackage'] as String,
               recipient: recipientOf(vector),
-              recipientPrivateKey: testMemberPrivateKeyFrom(
-                privateKeyOf(vector),
-              ),
-              kind: 'vault-key',
+              recipientPrivateKey: privateKeyOf(vector),
             );
       await expectLater(
         run,
@@ -168,20 +192,15 @@ void main() {
       );
       expect(() => wrapper.encodeContext(descriptor), malformed);
       await expectLater(
-        () => wrapper.seal(
-          descriptor: descriptor,
-          key: testVaultKey(),
-          recipient: recipientOf(vector),
-        ),
+        () => sealVector(descriptor, recipientOf(vector)),
         malformed,
       );
-      await expectLater(
-        () => wrapper.open(
+      expect(
+        () => wrapper.openForVectors(
           descriptor: descriptor,
           encodedPackage: vector['encodedSealedKeyPackage'] as String,
           recipient: recipientOf(vector),
-          recipientPrivateKey: testMemberPrivateKeyFrom(privateKeyOf(vector)),
-          kind: 'vault-key',
+          recipientPrivateKey: privateKeyOf(vector),
         ),
         malformed,
       );

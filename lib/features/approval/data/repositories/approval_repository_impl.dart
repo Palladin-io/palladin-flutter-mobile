@@ -165,20 +165,13 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         throw const FormatException('Approval methods exceed request');
       }
       final wire = limit.toWire();
-      final grantPayload = AgentVisibilityProjector.grantPayloadV3(
-        canonical,
-        approvedFieldIds,
-      );
-      final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
-        grantPayload,
-      );
       final agentKeySuite = _sealingSuite(candidate.keySuiteId);
       final recipientKey = VaultProtocolBytes.base64Decode(
         candidate.publicKey,
         maximumBytes: agentKeySuite.publicKeyBytes,
       );
       stage = 'grant-seal';
-      final grantEntry = await _crypto.sealGrant(
+      final grantEntry = _crypto.sealGrant(
         organizationId: snapshot.entry['organizationId'] as String,
         vaultId: grant.vaultId,
         grantId: grant.grantId,
@@ -191,8 +184,11 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         agentKeySuite: agentKeySuite,
         approvedMethods: approvedMethods,
         deliveryPolicy: type.deliveryPolicyCode(),
-        fieldIds: envelopeFieldIds,
-        grantPayload: grantPayload,
+        secret: canonical,
+        approvedFieldIds: AgentVisibilityProjector.grantMemberSecretFieldIds(
+          canonical,
+          approvedFieldIds,
+        ),
         expiresAt: wire.expiresAt == null
             ? null
             : DateTime.parse(wire.expiresAt!),
@@ -394,20 +390,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
         }
         final canonical = _grantableSecret(snapshot);
         final approved = AgentVisibilityProjector.grantableFieldIds(canonical);
-        final payload = AgentVisibilityProjector.grantPayloadV3(
-          canonical,
-          selectedFieldIds == null
-              ? approved
-              : AgentVisibilityProjector.retainGrantableFields(
-                  type: type,
-                  selectedFieldIds: selectedFieldIds,
-                  grantableFieldIds: approved,
-                ),
-        );
-        final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
-          payload,
-        );
-        final envelope = await _crypto.sealGrant(
+        final envelope = _crypto.sealGrant(
           organizationId: snapshot.entry['organizationId'] as String,
           vaultId: vaultId,
           entryId: entryId,
@@ -420,8 +403,17 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
           recipientKeyVersion: recipientKeyVersion,
           approvedMethods: methodBits,
           deliveryPolicy: type.deliveryPolicyCode(),
-          fieldIds: envelopeFieldIds,
-          grantPayload: payload,
+          secret: canonical,
+          approvedFieldIds: AgentVisibilityProjector.grantMemberSecretFieldIds(
+            canonical,
+            selectedFieldIds == null
+                ? approved
+                : AgentVisibilityProjector.retainGrantableFields(
+                    type: type,
+                    selectedFieldIds: selectedFieldIds,
+                    grantableFieldIds: approved,
+                  ),
+          ),
           expiresAt: wire.expiresAt == null
               ? null
               : DateTime.parse(wire.expiresAt!),

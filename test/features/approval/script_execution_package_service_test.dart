@@ -14,6 +14,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 import '../../support/vector_helpers.dart';
+import '../../support/agent_key_wrapper.dart';
 
 void main() {
   late VaultSigner hybridSigner;
@@ -314,13 +315,12 @@ void main() {
         recipientFingerprint: fingerprint,
         parentDescriptorHash: parentHash,
       );
-      final packageKeyHandle = await RecipientKeyWrapper().open(
-        kind: 'entry-key',
+      final packageKeyHandle = agentOpenWrappedKey(
         wrapped: VaultProtocolBytes.base64UrlDecode(
           container['encodedSealedPackageDek'] as String,
         ),
         context: context,
-        recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
+        agentSeed: agentPrivateKey,
       );
       packageKey = vectors.exportKeyBytes(key: packageKeyHandle);
       packageKeyHandle.dispose();

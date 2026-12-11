@@ -57,8 +57,10 @@ class EntryV2CryptoService {
     ),
   );
 
-  /// Seals one canonical Grant payload and its DEK to an Agent recipient.
-  Future<Map<String, Object?>> sealGrant({
+  /// Seals the GrantPayload v3 projection of [secret]'s [approvedFieldIds]
+  /// to an Agent recipient. The core generates, uses and wraps the grant DEK,
+  /// so it never reaches Dart.
+  Map<String, Object?> sealGrant({
     required String organizationId,
     required String vaultId,
     required String entryId,
@@ -71,98 +73,50 @@ class EntryV2CryptoService {
     required int recipientKeyVersion,
     required int approvedMethods,
     required int deliveryPolicy,
-    required List<String> fieldIds,
-    required Map<String, Object?> grantPayload,
+    required Map<String, Object?> secret,
+    required List<String> approvedFieldIds,
     int grantEnvelopeRevision = 1,
     int grantKeyVersion = 1,
     DateTime? expiresAt,
     int? remainingUses,
-  }) async {
+  }) {
     if (!agentKeySuite.canSeal) throw const KeyMigrationPendingException();
-    final Uint8List fingerprint;
+    final input = jsonEncode({
+      'organizationId': organizationId,
+      'vaultId': vaultId,
+      'entryId': entryId,
+      'grantId': grantId,
+      'agentId': agentId,
+      'entryRevision': entryRevision.toString(),
+      'memberKeyGeneration': memberKeyGeneration,
+      'agentPublicKey': base64Encode(agentPublicKey),
+      'agentKeySuiteId': agentKeySuite.wireValue,
+      'recipientKeyVersion': recipientKeyVersion,
+      'grantEnvelopeRevision': grantEnvelopeRevision.toString(),
+      'grantKeyVersion': grantKeyVersion,
+      'approvedFieldIds': approvedFieldIds,
+      'approvedMethods': approvedMethods,
+      'deliveryPolicy': deliveryPolicy,
+      'expiresAt': ?expiresAt?.toUtc().toIso8601String(),
+      'remainingUses': ?remainingUses,
+    });
+    final secretJson = jsonEncode(secret);
     try {
-      fingerprint = recipientFingerprint(
-        agentKeySuite,
-        RecipientKeyKind.agentEncryption.id,
-        agentPublicKey,
-      );
-    } on KeyWrapperException {
-      throw const FormatException('Invalid Agent recipient key');
-    }
-    final dek = generateKey('entry-key');
-    final commitment = computeFieldSetCommitment(fieldIds);
-    final scope = EnvelopeScope(
-      organizationId: EnvelopeId.parse(organizationId),
-      vaultId: EnvelopeId.parse(vaultId),
-      entryId: EnvelopeId.parse(entryId),
-      grantOrRequestId: EnvelopeId.parse(grantId),
-      agentId: EnvelopeId.parse(agentId),
-    );
-    final instant = expiresAt?.toUtc();
-    final instantMicros = instant?.microsecondsSinceEpoch;
-    final descriptor = EnvelopeDescriptor(
-      purpose: EnvelopePurpose.grant,
-      scope: scope,
-      resourceRevision: grantEnvelopeRevision,
-      keyVersion: grantKeyVersion,
-      memberKeyGeneration: memberKeyGeneration,
-      purposeData: GrantPurposeData(
-        entryRevision: entryRevision,
-        wrapperSuite: agentKeySuite,
-        recipientKeyVersion: recipientKeyVersion,
-        recipientFingerprint: fingerprint,
-        methods: approvedMethods,
-        deliveryPolicy: deliveryPolicy,
-        fieldSetCommitment: commitment,
-        expiresAtSeconds: instantMicros == null
-            ? null
-            : instantMicros ~/ Duration.microsecondsPerSecond,
-        expiresAtNanoseconds: instantMicros == null
-            ? null
-            : (instantMicros % Duration.microsecondsPerSecond) * 1000,
-        remainingUses: remainingUses,
-      ),
-    );
-    final plaintext = VaultPlaintextCodec.encodeGrantPayload(grantPayload);
-    try {
-      final envelope = await _sealEnvelope(
-        XChaChaVaultEnvelopeSuite(),
-        descriptor,
-        dek,
-        plaintext,
-      );
-      final parentHash = WrapperContext.hashParent(descriptor);
-      final wrapper = WrapperContext(
-        suiteId: agentKeySuite,
-        purpose: WrapperPurpose.grantDek,
-        scope: scope,
-        resourceRevision: grantEnvelopeRevision,
-        wrappedKeyVersion: grantKeyVersion,
-        memberKeyGeneration: memberKeyGeneration,
-        recipientKeyVersion: recipientKeyVersion,
-        recipientFingerprint: fingerprint,
-        parentDescriptorHash: parentHash,
-      );
-      final sealed = await RecipientKeyWrapper().seal(
-        key: dek,
-        context: wrapper,
-        recipient: RecipientPublicKey(
-          suite: wrapper.suiteId,
-          keyKind: RecipientKeyKind.agentEncryption,
-          keyVersion: recipientKeyVersion,
-          publicKey: agentPublicKey,
-        ),
-      );
-      return {
-        ...envelope,
-        'wrappedGrantDek': wrapper.wrappedKeyJson(sealed),
-        'fieldIds': [...fieldIds]..sort(),
-      };
-    } finally {
-      dek.dispose();
-      fingerprint.fillRange(0, fingerprint.length, 0);
-      commitment.fillRange(0, commitment.length, 0);
-      plaintext.fillRange(0, plaintext.length, 0);
+      return (jsonDecode(
+                core.buildGrantEnvelope(
+                  inputJson: input,
+                  secretJson: secretJson,
+                  version: 3,
+                  nowMs: 0,
+                ),
+              )
+              as Map)
+          .cast<String, Object?>();
+    } on core.PalladinCryptoException catch (error) {
+      if (error.kind == 'KeyWrapperError') {
+        throw const FormatException('Invalid Agent recipient key');
+      }
+      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
   }
 

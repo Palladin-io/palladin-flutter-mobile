@@ -33,6 +33,20 @@ abstract final class AgentVisibilityProjector {
     );
   }
 
+  /// The sorted MemberSecret ids of [fieldIds] (UI policy, grant or
+  /// MemberSecret ids) that a grant envelope is built from.
+  static List<String> grantMemberSecretFieldIds(
+    Map<String, dynamic> secret,
+    Iterable<String> fieldIds,
+  ) {
+    final type = _type(secret);
+    final ids = {for (final id in fieldIds) memberSecretFieldId(type, id)};
+    if (ids.isEmpty) {
+      throw const FormatException('Grant requires an approved field');
+    }
+    return ids.toList()..sort();
+  }
+
   static List<String> retainGrantableFields({
     required EntryType type,
     required List<String> selectedFieldIds,

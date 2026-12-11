@@ -274,6 +274,25 @@ class KeyWrapper {
     }
   }
 
+  /// Opens a package of any registered purpose to raw key bytes with a raw
+  /// recipient private key, for protocol vectors and Agent-side tests; the
+  /// production [open] only yields Member-held roles as handles.
+  @visibleForTesting
+  Uint8List openForVectors({
+    required KeyWrapperDescriptor descriptor,
+    required String encodedPackage,
+    required RecipientPublicKey recipient,
+    required Uint8List recipientPrivateKey,
+  }) => _guard(
+    () => vectors.keyWrapperOpenForVectors(
+      descriptorJson: jsonEncode(descriptor.toJson()),
+      encodedPackage: encodedPackage,
+      recipientJson: recipient._publicationJson,
+      publicKey: recipient._publicKey,
+      privateKey: recipientPrivateKey,
+    ),
+  );
+
   /// Opens a package; [descriptor] and [recipient] must come from
   /// authenticated state, never from the package being opened.
   /// [kind] names the opened key: `vault-key`, `vault-discovery-key` or

@@ -239,16 +239,18 @@ void main() {
             recipientKeyVersion: any(named: 'recipientKeyVersion'),
             approvedMethods: any(named: 'approvedMethods'),
             deliveryPolicy: any(named: 'deliveryPolicy'),
-            fieldIds: any(named: 'fieldIds'),
-            grantPayload: any(named: 'grantPayload'),
+            secret: any(named: 'secret'),
+            approvedFieldIds: any(named: 'approvedFieldIds'),
             grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
             grantKeyVersion: any(named: 'grantKeyVersion'),
             expiresAt: any(named: 'expiresAt'),
             remainingUses: any(named: 'remainingUses'),
           ),
-        ).thenAnswer((invocation) async {
-          deliveredPayload =
-              invocation.namedArguments[#grantPayload] as Map<String, Object?>;
+        ).thenAnswer((invocation) {
+          deliveredPayload = AgentVisibilityProjector.grantPayloadV3(
+            invocation.namedArguments[#secret]! as Map<String, Object?>,
+            invocation.namedArguments[#approvedFieldIds]! as List<String>,
+          );
           approvedMethods = invocation.namedArguments[#approvedMethods]! as int;
           deliveryPolicy = invocation.namedArguments[#deliveryPolicy]! as int;
           return <String, Object?>{'sealed': true};
@@ -317,8 +319,8 @@ void main() {
               recipientKeyVersion: any(named: 'recipientKeyVersion'),
               approvedMethods: any(named: 'approvedMethods'),
               deliveryPolicy: any(named: 'deliveryPolicy'),
-              fieldIds: any(named: 'fieldIds'),
-              grantPayload: any(named: 'grantPayload'),
+              secret: any(named: 'secret'),
+              approvedFieldIds: any(named: 'approvedFieldIds'),
               grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
               grantKeyVersion: any(named: 'grantKeyVersion'),
               expiresAt: any(named: 'expiresAt'),
@@ -514,16 +516,16 @@ void main() {
             recipientKeyVersion: any(named: 'recipientKeyVersion'),
             approvedMethods: any(named: 'approvedMethods'),
             deliveryPolicy: any(named: 'deliveryPolicy'),
-            fieldIds: any(named: 'fieldIds'),
-            grantPayload: any(named: 'grantPayload'),
+            secret: any(named: 'secret'),
+            approvedFieldIds: any(named: 'approvedFieldIds'),
             grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
             grantKeyVersion: any(named: 'grantKeyVersion'),
             expiresAt: any(named: 'expiresAt'),
             remainingUses: any(named: 'remainingUses'),
           ),
-        ).thenAnswer((invocation) async {
+        ).thenAnswer((invocation) {
           deliveredFieldIds =
-              invocation.namedArguments[#fieldIds] as List<String>;
+              invocation.namedArguments[#approvedFieldIds] as List<String>;
           approvedMethods = invocation.namedArguments[#approvedMethods]! as int;
           deliveryPolicy = invocation.namedArguments[#deliveryPolicy]! as int;
           return <String, Object?>{'sealed': true};
@@ -594,8 +596,8 @@ void main() {
               recipientKeyVersion: any(named: 'recipientKeyVersion'),
               approvedMethods: any(named: 'approvedMethods'),
               deliveryPolicy: any(named: 'deliveryPolicy'),
-              fieldIds: any(named: 'fieldIds'),
-              grantPayload: any(named: 'grantPayload'),
+              secret: any(named: 'secret'),
+              approvedFieldIds: any(named: 'approvedFieldIds'),
               grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
               grantKeyVersion: any(named: 'grantKeyVersion'),
               expiresAt: any(named: 'expiresAt'),

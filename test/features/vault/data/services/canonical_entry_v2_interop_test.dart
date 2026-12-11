@@ -18,6 +18,7 @@ import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_dat
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/entry_v2_contracts.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_v2_contracts.dart';
+import 'package:mobile_palladin/features/vault/data/services/agent_visibility_projector.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
@@ -37,6 +38,7 @@ import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_u
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../../../support/vector_helpers.dart';
+import '../../../../support/agent_key_wrapper.dart';
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
 
@@ -1205,18 +1207,21 @@ void main() {
               recipientKeyVersion: any(named: 'recipientKeyVersion'),
               approvedMethods: any(named: 'approvedMethods'),
               deliveryPolicy: any(named: 'deliveryPolicy'),
-              fieldIds: any(named: 'fieldIds'),
-              grantPayload: any(named: 'grantPayload'),
+              secret: any(named: 'secret'),
+              approvedFieldIds: any(named: 'approvedFieldIds'),
               grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
               grantKeyVersion: any(named: 'grantKeyVersion'),
               expiresAt: any(named: 'expiresAt'),
               remainingUses: any(named: 'remainingUses'),
             ),
-          ).thenAnswer((invocation) async {
-            delivered =
-                invocation.namedArguments[#grantPayload]
-                    as Map<String, Object?>;
-            return {'fieldIds': invocation.namedArguments[#fieldIds]};
+          ).thenAnswer((invocation) {
+            final fieldIds =
+                invocation.namedArguments[#approvedFieldIds]! as List<String>;
+            delivered = AgentVisibilityProjector.grantPayloadV3(
+              invocation.namedArguments[#secret]! as Map<String, Object?>,
+              fieldIds,
+            );
+            return {'fieldIds': fieldIds};
           });
           when(
             () => entries.updateCanonicalEntry(vaultId, entryId, any()),
@@ -1926,18 +1931,22 @@ void main() {
                 recipientKeyVersion: 3,
                 approvedMethods: any(named: 'approvedMethods'),
                 deliveryPolicy: 0,
-                fieldIds: ['custom:$id'],
-                grantPayload: any(named: 'grantPayload'),
+                secret: any(named: 'secret'),
+                approvedFieldIds: ['custom:$id'],
                 grantEnvelopeRevision: 5,
                 grantKeyVersion: 6,
                 expiresAt: null,
                 remainingUses: null,
               ),
-            ).thenAnswer((invocation) async {
-              refreshedPayload =
-                  invocation.namedArguments[#grantPayload]
-                      as Map<String, Object?>;
-              return {'fixture': true};
+            ).thenAnswer((invocation) {
+              refreshedPayload = AgentVisibilityProjector.grantPayloadV3(
+                invocation.namedArguments[#secret]! as Map<String, Object?>,
+                ['custom:$id'],
+              );
+              return {
+                'fixture': true,
+                'fieldIds': ['custom:$id'],
+              };
             });
           }
           final snapshot = CanonicalEntrySnapshot(
@@ -2545,8 +2554,8 @@ void main() {
             recipientKeyVersion: any(named: 'recipientKeyVersion'),
             approvedMethods: any(named: 'approvedMethods'),
             deliveryPolicy: any(named: 'deliveryPolicy'),
-            fieldIds: any(named: 'fieldIds'),
-            grantPayload: any(named: 'grantPayload'),
+            secret: any(named: 'secret'),
+            approvedFieldIds: any(named: 'approvedFieldIds'),
             grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
             grantKeyVersion: any(named: 'grantKeyVersion'),
             expiresAt: any(named: 'expiresAt'),
@@ -2559,7 +2568,7 @@ void main() {
                     const [],
                     invocation.namedArguments,
                   )
-                  as Future<Map<String, Object?>>,
+                  as Map<String, Object?>,
         );
 
     Future<void> editKey() => service.update(
@@ -2700,8 +2709,7 @@ void main() {
         core.SecretKeyHandle? grantDek;
         Uint8List? plaintext;
         try {
-          grantDek = await RecipientKeyWrapper().open(
-            kind: 'entry-key',
+          grantDek = agentOpenWrappedKey(
             wrapped: base64Url.decode(
               base64Url.normalize(wrapped['encodedSealedKeyPackage'] as String),
             ),
@@ -2716,7 +2724,7 @@ void main() {
               recipientFingerprint: fingerprint,
               parentDescriptorHash: WrapperContext.hashParent(descriptor),
             ),
-            recipientSecretKey: testMemberPrivateKeyFrom(agentSeed),
+            agentSeed: agentSeed,
           );
           plaintext = await XChaChaVaultEnvelopeSuite().open(
             descriptor: descriptor,

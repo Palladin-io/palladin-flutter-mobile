@@ -1966,24 +1966,13 @@ class CanonicalEntryDetailService
       if (remaining != null && remaining <= 0) {
         throw const FormatException('Active grant has no remaining uses');
       }
-      final payload = AgentVisibilityProjector.grantPayloadV3(
-        canonical,
-        fields,
-      );
-      final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
-        payload,
-      );
-      if (envelopeFieldIds.length != fields.length ||
-          envelopeFieldIds.indexed.any((item) => item.$2 != fields[item.$1])) {
-        throw const FormatException('Grant field projection drift');
-      }
       final agentKeySuite = _agentKeySuite(grant.agentKeySuiteId);
       final recipient = VaultProtocolBytes.base64Decode(
         publicKey,
         maximumBytes: agentKeySuite.publicKeyBytes,
       );
       try {
-        final envelope = await entryV2.sealGrant(
+        final envelope = entryV2.sealGrant(
           organizationId: organizationId,
           vaultId: vaultId,
           entryId: entryId,
@@ -1998,8 +1987,8 @@ class CanonicalEntryDetailService
           deliveryPolicy: EntryType.values
               .byName(entryType.name)
               .deliveryPolicyCode(),
-          fieldIds: envelopeFieldIds,
-          grantPayload: payload,
+          secret: canonical,
+          approvedFieldIds: fields,
           grantEnvelopeRevision: int.parse(
             _incrementValue(
               scope.grantEnvelopeRevision,
@@ -2013,6 +2002,13 @@ class CanonicalEntryDetailService
           expiresAt: grant.expiresAt,
           remainingUses: remaining,
         );
+        final envelopeFieldIds = (envelope['fieldIds']! as List).cast<String>();
+        if (envelopeFieldIds.length != fields.length ||
+            envelopeFieldIds.indexed.any(
+              (item) => item.$2 != fields[item.$1],
+            )) {
+          throw const FormatException('Grant field projection drift');
+        }
         result.add(Map<String, dynamic>.from(envelope));
       } finally {
         recipient.fillRange(0, recipient.length, 0);

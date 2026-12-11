@@ -8,6 +8,7 @@ import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
 import '../../support/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:mobile_palladin/features/vault/data/services/agent_visibility_projector.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
@@ -17,6 +18,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
+import '../../support/agent_key_wrapper.dart';
 
 Map<String, Object?> _object(Map value) => value.cast<String, Object?>();
 
@@ -127,24 +129,31 @@ void main() {
       const entryId = '33333333-3333-4333-8333-333333333333';
       const agentId = '55555555-5555-4555-8555-555555555555';
       const grantId = '77777777-7777-4777-8777-777777777777';
-      const fieldIds = ['credential.totp'];
-      const payload = {
-        'schema': 'palladin.grant-payload.v2',
-        'entryType': 'credential',
-        'fields': [
-          {
-            'id': 'credential.totp',
-            'kind': 'totp',
-            'mode': 'derived',
-            'value': {
-              'source': 'totp',
-              'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-              'algorithm': 'SHA1',
-              'digits': 6,
-              'period': 30,
-            },
-          },
-        ],
+      const fieldIds = ['key.value'];
+      const secret = <String, Object?>{
+        'schema': 'palladin.member-secret.v1',
+        'memberLabel': 'Synthetic',
+        'agentLabel': null,
+        'discoverable': false,
+        'description': null,
+        'icon': null,
+        'color': null,
+        'entryType': 'key',
+        'agentFieldAccess': {
+          'memberLabel': 'never',
+          'agentLabel': 'never',
+          'description': 'never',
+          'icon': 'never',
+          'color': 'never',
+          'entryType': 'never',
+          'key.value': 'onGrantValue',
+          'notes': 'never',
+        },
+        'content': {
+          'value': 'synthetic-key',
+          'notes': null,
+          'customFields': [],
+        },
       };
       final expiry = DateTime.utc(2026, 8, 8, 12, 34, 56, 123, 456);
       final xwing = const XWing();
@@ -160,7 +169,7 @@ void main() {
       Uint8List? opened;
       try {
         final service = EntryV2CryptoService();
-        final envelope = await service.sealGrant(
+        final envelope = service.sealGrant(
           organizationId: organizationId,
           vaultId: vaultId,
           entryId: entryId,
@@ -173,8 +182,8 @@ void main() {
           recipientKeyVersion: 3,
           approvedMethods: 2,
           deliveryPolicy: 0,
-          fieldIds: fieldIds,
-          grantPayload: payload,
+          secret: secret,
+          approvedFieldIds: fieldIds,
           expiresAt: expiry,
         );
         final descriptorJson = Map<String, dynamic>.from(
@@ -240,13 +249,13 @@ void main() {
         final wrappedJson = Map<String, dynamic>.from(
           envelope['wrappedGrantDek']! as Map,
         );
-        grantKey = await RecipientKeyWrapper().open(
-          kind: 'entry-key',
+        expect(wrappedJson['descriptor'], wrapper.toDescriptor().toJson());
+        grantKey = agentOpenWrappedKey(
+          context: wrapper,
           wrapped: VaultProtocolBytes.base64UrlDecode(
             wrappedJson['encodedSealedKeyPackage'] as String,
           ),
-          context: wrapper,
-          recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
+          agentSeed: agentPrivateKey,
         );
         opened = await XChaChaVaultEnvelopeSuite().open(
           descriptor: descriptor,
@@ -256,7 +265,10 @@ void main() {
           ),
         );
 
-        expect(jsonDecode(utf8.decode(opened)), payload);
+        expect(
+          jsonDecode(utf8.decode(opened)),
+          AgentVisibilityProjector.grantPayloadV3(secret, fieldIds),
+        );
       } finally {
         grantKey?.dispose();
         opened?.fillRange(0, opened.length, 0);
@@ -285,8 +297,8 @@ void main() {
           recipientKeyVersion: 1,
           approvedMethods: 1,
           deliveryPolicy: 0,
-          fieldIds: const ['credential.totp'],
-          grantPayload: const {'schema': 'palladin.grant-payload.v2'},
+          secret: const {},
+          approvedFieldIds: const ['credential.totp'],
         ),
         throwsA(isA<KeyMigrationPendingException>()),
       );

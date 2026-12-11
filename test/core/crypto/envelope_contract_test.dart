@@ -275,43 +275,41 @@ void main() {
               ).readAsStringSync(),
             )
             as Map<String, dynamic>;
-    final wrapper = RecipientKeyWrapper();
-    final memberKey = testMemberPrivateKeyFrom(
-      _fromHex(wrapperFixture['recipientPrivateKeyHex'] as String),
+    // A grant-DEK package is Agent-side material: production Member code has
+    // no handle role for it, so the vector opens it through the byte path.
+    final recipient = RecipientPublicKey(
+      suite: WrapperSuite.x25519SealedBoxV1,
+      keyKind: RecipientKeyKind.agentEncryption,
+      keyVersion: 4,
+      publicKey: _fromHex(wrapperFixture['recipientPublicKeyHex'] as String),
     );
-    final opened = await wrapper.open(
-      wrapped: _fromHex(wrapperFixture['sealedPackageHex'] as String),
-      context: _fixtureWrapperContext(),
-      recipientSecretKey: memberKey,
-      kind: 'vault-key',
+    final privateKey = _fromHex(
+      wrapperFixture['recipientPrivateKeyHex'] as String,
     );
-    expect(opened.kind, 'vault-key');
+    String package([List<int>? bytes]) => base64Url
+        .encode(bytes ?? _fromHex(wrapperFixture['sealedPackageHex'] as String))
+        .replaceAll('=', '');
+    Uint8List open(WrapperContext context, String encoded) =>
+        const KeyWrapper().openForVectors(
+          descriptor: context.toDescriptor(),
+          encodedPackage: encoded,
+          recipient: recipient,
+          recipientPrivateKey: privateKey,
+        );
     expect(
-      _hex(vectors.exportKeyBytes(key: opened)),
+      _hex(open(_fixtureWrapperContext(), package())),
       wrapperFixture['wrappedKeyHex'],
     );
-    opened.dispose();
-    await expectLater(
-      wrapper.open(
-        wrapped: _fromHex(wrapperFixture['sealedPackageHex'] as String),
-        context: _fixtureWrapperContext(resourceRevision: 8),
-        recipientSecretKey: memberKey,
-        kind: 'vault-key',
-      ),
-      throwsA(isA<EnvelopeException>()),
+    expect(
+      () => open(_fixtureWrapperContext(resourceRevision: 8), package()),
+      throwsA(isA<KeyWrapperException>()),
     );
     final tampered = _fromHex(wrapperFixture['sealedPackageHex'] as String);
     tampered[tampered.length - 1] ^= 1;
-    await expectLater(
-      wrapper.open(
-        wrapped: tampered,
-        context: _fixtureWrapperContext(),
-        recipientSecretKey: memberKey,
-        kind: 'vault-key',
-      ),
-      throwsA(isA<EnvelopeException>()),
+    expect(
+      () => open(_fixtureWrapperContext(), package(tampered)),
+      throwsA(isA<KeyWrapperException>()),
     );
-    expect(memberKey.isDisposed, isFalse);
   });
 
   test('purpose-specific scope and extension mismatches fail closed', () {
