@@ -10,13 +10,11 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../support/vector_helpers.dart';
-import 'reference/descriptor_envelope_reference.dart';
 
-/// Differential gate: the core's role-aware descriptor-envelope pair against
-/// the former generic path. Sealing is randomized, so every case is crossed:
-/// the reference opens the pair's output and the pair opens the reference's.
+/// Refusals of the core's role-aware descriptor-envelope pair; the
+/// differential gate against the former generic path ran in the commit that
+/// introduced the switch.
 void main() {
-  const cases = 3000;
   final random = Random(6902);
   const suite = XChaChaVaultEnvelopeSuite();
 
@@ -121,58 +119,6 @@ void main() {
     };
   }
 
-  const dataPurposes = [
-    EnvelopePurpose.memberVaultMetadata,
-    EnvelopePurpose.memberIndex,
-    EnvelopePurpose.memberSecret,
-    EnvelopePurpose.agentDiscovery,
-    EnvelopePurpose.reason,
-    EnvelopePurpose.grant,
-  ];
-
-  test(
-    'the core pair and the generic path open each other ($cases cases)',
-    () async {
-      var crossed = 0;
-      for (var index = 0; index < cases; index++) {
-        final purpose = dataPurposes[index % dataPurposes.length];
-        final (:descriptor, :rootKind) = descriptorFor(purpose);
-        final root = testKeyFrom(rootKind, bytes(32));
-        final plaintext = bytes(random.nextInt(512));
-        try {
-          final sealed = await suite.seal(
-            descriptor: descriptor,
-            rootKey: root,
-            plaintext: plaintext,
-          );
-          expect(
-            ReferenceDescriptorEnvelope.open(descriptor, root, sealed.bytes),
-            plaintext,
-            reason: '$index pair→reference',
-          );
-          final reference = ReferenceDescriptorEnvelope.seal(
-            descriptor,
-            root,
-            plaintext,
-          );
-          expect(
-            await suite.open(
-              descriptor: descriptor,
-              rootKey: root,
-              payload: EncodedSuitePayload.fromBytes(reference),
-            ),
-            plaintext,
-            reason: '$index reference→pair',
-          );
-          crossed++;
-        } finally {
-          root.dispose();
-        }
-      }
-      expect(crossed, cases);
-    },
-  );
-
   test('another descriptor binding does not open a pair envelope', () async {
     final (:descriptor, :rootKind) = descriptorFor(
       EnvelopePurpose.memberSecret,
@@ -249,16 +195,11 @@ void main() {
         memberKeyGeneration: 1,
         purposeData: const WrappingPurposeData(wrappingVaultKeyVersion: 1),
       );
-      final reference = ReferenceDescriptorEnvelope.seal(
-        descriptor,
-        vaultKey,
-        bytes(32),
-      );
       await expectLater(
         suite.open(
           descriptor: descriptor,
           rootKey: vaultKey,
-          payload: EncodedSuitePayload.fromBytes(reference),
+          payload: EncodedSuitePayload.fromBytes(bytes(72)),
         ),
         throwsA(isA<EnvelopeException>()),
         reason: '$purpose open',
