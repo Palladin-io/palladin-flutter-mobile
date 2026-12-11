@@ -6169,4 +6169,83 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get agentPairingRejected =>
       'Ta prośba o parowanie została już odrzucona.';
+
+  @override
+  String get notifTitleSubmissionPending => 'Zgłoszenie agenta';
+
+  @override
+  String get notifTitleSubmissionResolved => 'Zgłoszenie obsłużone';
+
+  @override
+  String notifSubSubmissionPending(String agent) {
+    return '$agent proponuje sekret';
+  }
+
+  @override
+  String get notifRowProposal => 'Propozycja';
+
+  @override
+  String get notifRowWebsite => 'Strona';
+
+  @override
+  String get submissionKindNew => 'Nowy wpis';
+
+  @override
+  String get submissionKindUpdate => 'Zmiana hasła';
+
+  @override
+  String get submissionTypeCredential => 'Dane logowania';
+
+  @override
+  String get submissionTypeKey => 'Klucz';
+
+  @override
+  String get inboxReviewAction => 'Przejrzyj';
+
+  @override
+  String get inboxRestoreAction => 'Przywróć';
+
+  @override
+  String get submissionReviewTitle => 'Przegląd zgłoszenia';
+
+  @override
+  String get submissionHeadlineNew => 'Proponuje nowy wpis';
+
+  @override
+  String get submissionHeadlineUpdate => 'Proponuje nowe hasło';
+
+  @override
+  String get submissionFieldEntry => 'Wpis';
+
+  @override
+  String get submissionFieldName => 'Nazwa';
+
+  @override
+  String get submissionFieldVault => 'Sejf';
+
+  @override
+  String get submissionFieldNewPassword => 'Nowe hasło';
+
+  @override
+  String get submissionFieldSubmitted => 'Zgłoszono';
+
+  @override
+  String get submissionUpdateWarningTitle =>
+      'Hasło prawdopodobnie już zmienione';
+
+  @override
+  String get submissionUpdateWarning =>
+      'Agent najpewniej zmienił już to hasło na stronie. Jeśli odrzucisz tę aktualizację, wpis zachowa stare hasło i możesz utracić dostęp do konta.';
+
+  @override
+  String get submissionDenied => 'Przeniesiono do kosza';
+
+  @override
+  String get submissionApproved => 'Zapisano w sejfie';
+
+  @override
+  String get submissionRestored => 'Przywrócono zgłoszenie';
+
+  @override
+  String get submissionNameRequired => 'Podaj nazwę.';
 }

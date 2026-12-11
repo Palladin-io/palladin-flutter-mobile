@@ -1,3 +1,4 @@
+import '../../../submissions/domain/repositories/submission_review_repository.dart';
 import '../../../agents/domain/entities/agent_key_protection.dart';
 import 'dart:async';
 
@@ -8,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/crypto/vault_session_store.dart';
 import '../../../../core/permissions.dart';
 import '../../../../core/storage/secure_token_storage.dart';
@@ -181,8 +183,46 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
         await _approveAgent(item);
         return;
       }
+      if (item.type == 'submission_pending') {
+        await _reviewSubmission(item);
+        return;
+      }
+    }
+    if (_isTrashedSubmission(item)) {
+      await _restoreSubmission(item);
+      return;
     }
     await _deepLink(item);
+  }
+
+  Future<void> _reviewSubmission(InboxNotification item) async {
+    final submissionId = item.submissionId;
+    if (submissionId == null) return;
+    final notifications = context.read<NotificationCenterCubit>();
+    await context.push(AppRoutes.submissionReview(submissionId));
+    await notifications.refresh();
+  }
+
+  Future<void> _denySubmission(InboxNotification item) async {
+    final submissionId = item.submissionId;
+    if (submissionId == null) return;
+    final notifications = context.read<NotificationCenterCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final message = AppLocalizations.of(context)!.submissionDenied;
+    await getIt<SubmissionReviewRepository>().deny(submissionId);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+    await notifications.refresh();
+  }
+
+  Future<void> _restoreSubmission(InboxNotification item) async {
+    final submissionId = item.submissionId;
+    if (submissionId == null) return;
+    final notifications = context.read<NotificationCenterCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final message = AppLocalizations.of(context)!.submissionRestored;
+    await getIt<SubmissionReviewRepository>().restore(submissionId);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+    await notifications.refresh();
   }
 
   Future<void> _openSharing(InboxNotification item, int generation) async {
@@ -425,7 +465,9 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
     }
     if (item.type == 'agent_pending') {
       await _denyAgent(item);
+      return;
     }
+    if (item.type == 'submission_pending') await _denySubmission(item);
   }
 
   // ── build ────────────────────────────────────────────────────────────
@@ -784,17 +826,32 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
     // Action-required PENDING grant/agent: the only cards with inline
     // mutating actions (Approve / Deny). Every other card is an immutable log
     // entry with at most a non-mutating "View" deep-link.
-    if (item.isOpenAction &&
-        (item.type == 'grant_pending' || item.type == 'agent_pending')) {
+    if (item.isOpenAction) {
       return NotificationCard(
         item: item,
         onTap: onTap,
         onSecondary: onSecondary,
         secondaryLabel: l10n.approvalDeny,
         onPrimary: onTap,
-        primaryLabel: item.type == 'agent_pending'
-            ? l10n.inboxAcceptAction
-            : l10n.approvalApprove,
+        primaryLabel: switch (item.type) {
+          'agent_pending' => l10n.inboxAcceptAction,
+          'submission_pending' => l10n.inboxReviewAction,
+          _ => l10n.approvalApprove,
+        },
+        primaryIcon: item.type == 'submission_pending'
+            ? Icons.visibility_outlined
+            : Icons.check,
+        isBusy: _busy,
+      );
+    }
+    if (_isTrashedSubmission(item)) {
+      return NotificationCard(
+        item: item,
+        onTap: onTap,
+        onPrimary: onTap,
+        primaryLabel: l10n.inboxRestoreAction,
+        primaryIcon: Icons.restore,
+        primaryTone: NotificationPrimaryTone.neutral,
         isBusy: _busy,
       );
     }
@@ -1063,3 +1120,7 @@ class _ErrorSliver extends StatelessWidget {
     );
   }
 }
+
+/// A denied submission that is still in the 30-day trash and can be restored.
+bool _isTrashedSubmission(InboxNotification item) =>
+    item.type == 'submission_resolved' && item.metadata['trashed'] == true;

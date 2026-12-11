@@ -6112,4 +6112,83 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get agentPairingRejected =>
       'This pairing request has already been rejected.';
+
+  @override
+  String get notifTitleSubmissionPending => 'Agent submission';
+
+  @override
+  String get notifTitleSubmissionResolved => 'Submission handled';
+
+  @override
+  String notifSubSubmissionPending(String agent) {
+    return '$agent proposed a secret';
+  }
+
+  @override
+  String get notifRowProposal => 'Proposal';
+
+  @override
+  String get notifRowWebsite => 'Website';
+
+  @override
+  String get submissionKindNew => 'New entry';
+
+  @override
+  String get submissionKindUpdate => 'Password update';
+
+  @override
+  String get submissionTypeCredential => 'Credential';
+
+  @override
+  String get submissionTypeKey => 'Key';
+
+  @override
+  String get inboxReviewAction => 'Review';
+
+  @override
+  String get inboxRestoreAction => 'Restore';
+
+  @override
+  String get submissionReviewTitle => 'Submission review';
+
+  @override
+  String get submissionHeadlineNew => 'Proposes a new entry';
+
+  @override
+  String get submissionHeadlineUpdate => 'Proposes a new password';
+
+  @override
+  String get submissionFieldEntry => 'Entry';
+
+  @override
+  String get submissionFieldName => 'Name';
+
+  @override
+  String get submissionFieldVault => 'Vault';
+
+  @override
+  String get submissionFieldNewPassword => 'New password';
+
+  @override
+  String get submissionFieldSubmitted => 'Submitted';
+
+  @override
+  String get submissionUpdateWarningTitle =>
+      'Password probably already changed';
+
+  @override
+  String get submissionUpdateWarning =>
+      'The agent has most likely already changed this password on the website. If you deny this update, the entry keeps the old password and you may be locked out of the account.';
+
+  @override
+  String get submissionDenied => 'Moved to trash';
+
+  @override
+  String get submissionApproved => 'Saved to the vault';
+
+  @override
+  String get submissionRestored => 'Submission restored';
+
+  @override
+  String get submissionNameRequired => 'Enter a name.';
 }

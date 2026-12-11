@@ -10666,6 +10666,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This pairing request has already been rejected.'**
   String get agentPairingRejected;
+
+  /// No description provided for @notifTitleSubmissionPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent submission'**
+  String get notifTitleSubmissionPending;
+
+  /// No description provided for @notifTitleSubmissionResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission handled'**
+  String get notifTitleSubmissionResolved;
+
+  /// No description provided for @notifSubSubmissionPending.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} proposed a secret'**
+  String notifSubSubmissionPending(String agent);
+
+  /// No description provided for @notifRowProposal.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal'**
+  String get notifRowProposal;
+
+  /// No description provided for @notifRowWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get notifRowWebsite;
+
+  /// No description provided for @submissionKindNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get submissionKindNew;
+
+  /// No description provided for @submissionKindUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Password update'**
+  String get submissionKindUpdate;
+
+  /// No description provided for @submissionTypeCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Credential'**
+  String get submissionTypeCredential;
+
+  /// No description provided for @submissionTypeKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get submissionTypeKey;
+
+  /// No description provided for @inboxReviewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get inboxReviewAction;
+
+  /// No description provided for @inboxRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get inboxRestoreAction;
+
+  /// No description provided for @submissionReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission review'**
+  String get submissionReviewTitle;
+
+  /// No description provided for @submissionHeadlineNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposes a new entry'**
+  String get submissionHeadlineNew;
+
+  /// No description provided for @submissionHeadlineUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposes a new password'**
+  String get submissionHeadlineUpdate;
+
+  /// No description provided for @submissionFieldEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry'**
+  String get submissionFieldEntry;
+
+  /// No description provided for @submissionFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get submissionFieldName;
+
+  /// No description provided for @submissionFieldVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get submissionFieldVault;
+
+  /// No description provided for @submissionFieldNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get submissionFieldNewPassword;
+
+  /// No description provided for @submissionFieldSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted'**
+  String get submissionFieldSubmitted;
+
+  /// No description provided for @submissionUpdateWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password probably already changed'**
+  String get submissionUpdateWarningTitle;
+
+  /// No description provided for @submissionUpdateWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent has most likely already changed this password on the website. If you deny this update, the entry keeps the old password and you may be locked out of the account.'**
+  String get submissionUpdateWarning;
+
+  /// No description provided for @submissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to trash'**
+  String get submissionDenied;
+
+  /// No description provided for @submissionApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to the vault'**
+  String get submissionApproved;
+
+  /// No description provided for @submissionRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission restored'**
+  String get submissionRestored;
+
+  /// No description provided for @submissionNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get submissionNameRequired;
 }
 
 class _AppLocalizationsDelegate

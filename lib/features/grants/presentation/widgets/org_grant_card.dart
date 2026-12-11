@@ -197,6 +197,7 @@ class GrantDetailRow extends StatelessWidget {
     required this.value,
     this.maxLines = 1,
     this.valueAlign = TextAlign.end,
+    this.valueLeading,
   });
 
   final String label;
@@ -204,9 +205,24 @@ class GrantDetailRow extends StatelessWidget {
   final int? maxLines;
   final TextAlign valueAlign;
 
+  /// Small mark before the value, e.g. a website icon.
+  final Widget? valueLeading;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final text = Text(
+      value,
+      maxLines: maxLines,
+      textAlign: valueAlign,
+      overflow: maxLines == null ? TextOverflow.visible : TextOverflow.ellipsis,
+      style: TextStyle(
+        color: AppColors.onSurfaceMuted(brightness),
+        fontSize: 11,
+        height: 1.3,
+      ),
+    );
+    final leading = valueLeading;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -223,19 +239,16 @@ class GrantDetailRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.innerGap),
         Expanded(
-          child: Text(
-            value,
-            maxLines: maxLines,
-            textAlign: valueAlign,
-            overflow: maxLines == null
-                ? TextOverflow.visible
-                : TextOverflow.ellipsis,
-            style: TextStyle(
-              color: AppColors.onSurfaceMuted(brightness),
-              fontSize: 11,
-              height: 1.3,
-            ),
-          ),
+          child: leading == null
+              ? text
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    leading,
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(child: text),
+                  ],
+                ),
         ),
       ],
     );
