@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
-import '../kem/xwing.dart';
 import 'device_pairing.dart';
 
 /// Phone-side rejections from palladin-protocol `qr-sign-in/v1`.
@@ -83,7 +82,7 @@ final class QrSignInOffer {
     }
     final publicKey = _exact(
       servedRecipientPublicKey,
-      XWing.publicKeyBytes,
+      _xwingPublicKeyBytes,
       QrSignInError.recipientKeyDigestMismatch,
     );
     if (!_equal(core.sha256(input: publicKey), scanned._digest)) {
@@ -256,3 +255,5 @@ bool _equal(List<int> left, List<int> right) {
 }
 
 String _b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+
+const _xwingPublicKeyBytes = 1216;

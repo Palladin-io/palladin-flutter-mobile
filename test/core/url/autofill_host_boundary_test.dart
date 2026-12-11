@@ -161,15 +161,17 @@ const _cases = <(String, String?, String?, String?, String?, String?, String?)>[
     'example.com',
     'example.com',
   ),
-  (r'https:\\example.com\login', null, null, 'https', 'https', null, null),
+  // 2. The core takes a host only from an http(s) URL or a bare host
+  //    (narrowing, core cdb664d): other schemes give no urlDomain.
+  (r'https:\\example.com\login', null, null, 'https', null, null, null),
   (
     'ftp://example.com/',
     null,
     null,
     'example.com',
+    null,
     'example.com',
-    'example.com',
-    'example.com',
+    null,
   ),
   (
     'https://example.com:443/',

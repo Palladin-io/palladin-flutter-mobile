@@ -6,6 +6,7 @@ import 'package:mobile_palladin/core/crypto/member_key_authority.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 Map<String, dynamic> readJsonFixture(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
@@ -29,11 +30,10 @@ Uint8List canonicalVaultJson(Map<String, Object?> value) => Uint8List.fromList(
 );
 
 /// Fake Master Key handle for tests that need a session MK.
-core.SecretKeyHandle testMasterKey([int fill = 7]) =>
-    core.SecretKeyHandle.importBytes(
-      kindName: 'master-key',
-      bytes: Uint8List(32)..fillRange(0, 32, fill),
-    );
+core.SecretKeyHandle testMasterKey([int fill = 7]) => vectors.importKeyBytes(
+  kindName: 'master-key',
+  bytes: Uint8List(32)..fillRange(0, 32, fill),
+);
 
 /// Fake Member private key handle for tests that need a session key.
 core.SecretKeyHandle testMemberPrivateKey([int fill = 9]) =>
@@ -41,10 +41,7 @@ core.SecretKeyHandle testMemberPrivateKey([int fill = 9]) =>
 
 /// Member private key handle over fixed test bytes, such as a vector seed.
 core.SecretKeyHandle testMemberPrivateKeyFrom(List<int> bytes) =>
-    core.SecretKeyHandle.importBytes(
-      kindName: 'member-private-key',
-      bytes: bytes,
-    );
+    vectors.importKeyBytes(kindName: 'member-private-key', bytes: bytes);
 
 /// Member private key bound to the session authority a real unlock records.
 core.SecretKeyHandle testSessionMemberKeyFrom(
@@ -86,7 +83,7 @@ core.SecretKeyHandle testEntryKey([int fill = 5]) =>
 
 /// Symmetric key handle of [kind] over fixed test bytes, such as a vector key.
 core.SecretKeyHandle testKeyFrom(String kind, List<int> bytes) =>
-    core.SecretKeyHandle.importBytes(kindName: kind, bytes: bytes);
+    vectors.importKeyBytes(kindName: kind, bytes: bytes);
 
 /// Organization, Vault and Entry of an Entry-key envelope a test sealed
 /// itself; production callers pass these from authenticated state.

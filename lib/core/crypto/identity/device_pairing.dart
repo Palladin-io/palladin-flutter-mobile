@@ -5,8 +5,6 @@ import 'package:crypto/crypto.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
-import '../kem/xwing.dart';
-
 /// Rejections from `identity-kdf/v3` `devicePairing.reject`.
 enum DevicePairingError {
   malformedQr,
@@ -85,7 +83,7 @@ final class PairingOffer {
     required Uint8List recipientPublicKey,
     required PairingQr scanned,
   }) {
-    if (recipientPublicKey.length != XWing.publicKeyBytes ||
+    if (recipientPublicKey.length != _xwingPublicKeyBytes ||
         challenge.length != 32 ||
         scanned.transferId != transferId.toLowerCase()) {
       throw const DevicePairingException(DevicePairingError.malformedEnvelope);
@@ -182,9 +180,8 @@ class DevicePairingCrypto {
 
   /// Fresh single-use recipient key pair kept in memory only.
   Future<(Uint8List seed, Uint8List publicKey)> generateRecipientKey() async {
-    const xwing = XWing();
-    final seed = xwing.generateSeed();
-    return (seed, xwing.publicKeyFromSeed(seed));
+    final pair = core.generateTransferKeyPair();
+    return (pair.privateKey, pair.publicKey);
   }
 
   Future<PairingEnvelope> seal({
@@ -321,3 +318,5 @@ String _uuidString(Uint8List bytes) {
 }
 
 String _b64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+
+const _xwingPublicKeyBytes = 1216;

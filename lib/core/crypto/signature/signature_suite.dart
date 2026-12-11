@@ -258,7 +258,7 @@ final class Ed25519MlDsa65V1 {
     Uint8List privateKey,
     Uint8List Function(core.SecretKeyHandle key) use,
   ) {
-    final key = core.SecretKeyHandle.importBytes(
+    final key = vectors.importKeyBytes(
       kindName: 'signing-private-key',
       bytes: privateKey,
     );

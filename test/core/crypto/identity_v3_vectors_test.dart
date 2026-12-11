@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/identity/device_pairing.dart';
 import 'package:mobile_palladin/core/crypto/identity/secret_key_codec.dart';
-import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
+import '../../support/xwing.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 import '../../support/vector_helpers.dart';

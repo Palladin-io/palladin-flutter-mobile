@@ -21,13 +21,13 @@ final class XWing {
 
   Uint8List publicKeyFromSeed(Uint8List seed) {
     if (seed.length != seedBytes) throw ArgumentError('X-Wing seed length');
-    return core.xwingSeedKeypair(seed: seed).publicKey;
+    return vectors.xwingSeedKeypair(seed: seed).publicKey;
   }
 
   /// Encapsulates with the core's CSPRNG; returns `(sharedSecret, ciphertext)`.
   (Uint8List, Uint8List) encapsulate(Uint8List publicKey) {
     _checkPublicKey(publicKey);
-    final result = _guard(() => core.xwingEncapsulate(publicKey: publicKey));
+    final result = _guard(() => vectors.xwingEncapsulate(publicKey: publicKey));
     return (result.sharedSecret, result.ciphertext);
   }
 
@@ -54,7 +54,7 @@ final class XWing {
       throw ArgumentError('X-Wing decapsulation input length');
     }
     return _guard(
-      () => core.xwingDecapsulate(ciphertext: ciphertext, seed: seed),
+      () => vectors.xwingDecapsulate(ciphertext: ciphertext, seed: seed),
     );
   }
 

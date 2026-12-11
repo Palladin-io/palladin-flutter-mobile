@@ -98,7 +98,7 @@ void main() {
     'parses the backend named reason wrapper contract before crypto',
     () async {
       final fingerprint = Uint8List.fromList(List<int>.generate(32, (i) => i));
-      final zeroMessageKey = core.SecretKeyHandle.importBytes(
+      final zeroMessageKey = vectors.importKeyBytes(
         kindName: 'vault-agent-message-private-key',
         bytes: Uint8List(32),
       );

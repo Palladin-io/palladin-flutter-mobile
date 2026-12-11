@@ -48,4 +48,4 @@ void main() {
 }
 
 core.SecretKeyHandle _wrappingKey(Uint8List bytes) =>
-    core.SecretKeyHandle.importBytes(kindName: 'master-key', bytes: bytes);
+    vectors.importKeyBytes(kindName: 'master-key', bytes: bytes);

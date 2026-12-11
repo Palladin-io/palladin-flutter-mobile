@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile_palladin/core/crypto/kem/xwing.dart';
+import '../../support/xwing.dart';
 import '../../support/vector_helpers.dart';
 
 void main() {

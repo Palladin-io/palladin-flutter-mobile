@@ -93,16 +93,11 @@ class PreviewPreferences implements UserPreferences {
   }
 }
 
-core.SecretKeyHandle previewMasterKey() => core.SecretKeyHandle.importBytes(
-  kindName: 'master-key',
-  bytes: Uint8List(32),
-);
+core.SecretKeyHandle previewMasterKey() =>
+    core.SecretKeyHandle.importFromDeviceEnvelope(bytes: Uint8List(32));
 
 core.SecretKeyHandle previewMemberPrivateKey() =>
-    core.SecretKeyHandle.importBytes(
-      kindName: 'member-private-key',
-      bytes: Uint8List(32),
-    );
+    core.generateMemberKeyPair(suiteId: 'palladin-xwing-v1').takePrivateKey();
 
 AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   userId: 'demo-user',

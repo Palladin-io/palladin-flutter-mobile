@@ -319,13 +319,6 @@ T _guard<T>(T Function() call) {
   }
 }
 
-/// RFC 5869 HKDF-SHA-256 with a single 32-byte output block.
-Uint8List hkdfSha256({
-  required Uint8List ikm,
-  required Uint8List salt,
-  required Uint8List info,
-}) => core.hkdfSha256(ikm: ikm, salt: salt, info: info, length: 32);
-
 /// Public key of a borrowed recipient private key handle (the Member key or
 /// a Vault Agent message key) under [suite], derived locally so no envelope or
 /// response can choose it.
