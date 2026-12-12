@@ -9,6 +9,7 @@ paths = [
   '''^test/fixtures/agent-structure-signatures-v1/fixture\.json$''',
   '''^test/fixtures/client-signing-keys-v1/(?:contract|fixture)\.json$''',
   '''^test/fixtures/crypto/envelope-xchacha-hkdf\.json$''',
+  '''^test/fixtures/grant-payload/v2/vectors\.json$''',
   '''^test/fixtures/identity-kdf-v3/(?:v2-derivation-vectors|vectors)\.json$''',
   '''^test/fixtures/key-wrapper-v1/vectors\.json$''',
   '''^test/fixtures/qr-sign-in-v1/vectors\.json$''',
