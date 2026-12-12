@@ -2,14 +2,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mobile_palladin/core/crypto/asymmetric_keys.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
-import 'package:mobile_palladin/core/crypto/x25519_key_wrapper.dart';
+import 'package:mobile_palladin/core/crypto/member_key_authority.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/storage/secure_token_storage.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/member_sync_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
@@ -21,7 +21,6 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_service
 import 'package:mobile_palladin/features/vault/data/services/member_sync_session_authority_provider.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_vault_key_context_store.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
-import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_performance_budget.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
@@ -74,12 +73,20 @@ Future<List<Map<String, Object>>> runBenchmark({
       'warmRepeatRequestDelaysMillis': [0, 25],
     })}',
   );
-  final sodium = await SodiumProvider.instance();
-  final pair = sodium.crypto.box.keyPair();
-  final privateKey = pair.secretKey.extractBytes();
-  final fingerprint = vaultPublicKeyFingerprint(
-    VaultPublicKeyKind.memberX25519,
-    pair.publicKey,
+  final memberKeyPair = core.generateMemberKeyPair(
+    suiteId: WrapperSuite.memberKeySuite.wireValue,
+  );
+  final publicKey = memberKeyPair.publicKey;
+  final memberPrivateKey = memberKeyPair.takePrivateKey();
+  MemberKeyAuthority.bind(
+    memberPrivateKey,
+    organizationId: _organization,
+    keyVersion: 1,
+  );
+  final fingerprint = recipientFingerprint(
+    WrapperSuite.memberKeySuite,
+    RecipientKeyKind.memberEncryption.id,
+    publicKey,
   );
   final crypto = _CountingEntryCrypto();
   final vaultKeys = _CountingVaultKeys();
@@ -113,8 +120,9 @@ Future<List<Map<String, Object>>> runBenchmark({
   try {
     for (var v = 0; v < _vaultCount; v++) {
       final vaultId = _id(v + 1);
-      final vaultKey = sodium.randombytes.buf(32);
+      final vaultKey = core.SecretKeyHandle.generate(kindName: 'vault-key');
       final wrapperContext = WrapperContext(
+        suiteId: WrapperSuite.memberKeySuite,
         purpose: WrapperPurpose.memberVaultKey,
         scope: EnvelopeScope(
           organizationId: EnvelopeId.parse(_organization),
@@ -129,16 +137,21 @@ Future<List<Map<String, Object>>> runBenchmark({
         recipientFingerprint: fingerprint,
       );
       try {
-        final sealed = await X25519SealedBoxKeyWrapper().seal(
+        final sealed = await RecipientKeyWrapper().seal(
           key: vaultKey,
           context: wrapperContext,
-          recipient: X25519PublicKey(pair.publicKey),
+          recipient: RecipientPublicKey(
+            suite: wrapperContext.suiteId,
+            keyKind: RecipientKeyKind.memberEncryption,
+            keyVersion: wrapperContext.recipientKeyVersion,
+            publicKey: publicKey,
+          ),
         );
         wrappers[vaultId] = {
           'wrappedVaultKey': {
             'descriptor': {
               'protocolVersion': 2,
-              'wrapperSuiteId': 'palladin-x25519-sealed-box-v1',
+              'wrapperSuiteId': WrapperSuite.memberKeySuite.wireValue,
               'purpose': 1,
               'scope': {
                 'organizationId': _organization,
@@ -240,7 +253,7 @@ Future<List<Map<String, Object>>> runBenchmark({
           heads[vaultId]!.add(head);
         }
       } finally {
-        vaultKey.fillRange(0, vaultKey.length, 0);
+        vaultKey.dispose();
       }
     }
     final requests = <String, int>{};
@@ -336,13 +349,13 @@ Future<List<Map<String, Object>>> runBenchmark({
             await MemberIndexPreparationService(
               vaults: loader,
               entries: entries,
-            ).prepare(privateKey);
+            ).prepare(memberPrivateKey);
           } else {
-            final vaults = await loader.loadForMemberIndex(privateKey);
+            final vaults = await loader.loadForMemberIndex(memberPrivateKey);
             for (final vault in vaults) {
               await entries.load(
                 vaultId: vault.id,
-                memberPrivateKey: privateKey,
+                memberPrivateKey: memberPrivateKey,
               );
             }
           }
@@ -394,7 +407,7 @@ Future<List<Map<String, Object>>> runBenchmark({
               crypto.secretReads = 0;
               vaultKeys.opens = 0;
               final repeatTimer = Stopwatch()..start();
-              await preparer.prepare(privateKey);
+              await preparer.prepare(memberPrivateKey);
               repeatTimer.stop();
               final repeat = <String, Object>{
                 'mode': delayMillis == 0 ? 'warm-repeat' : 'warm-repeat-slow',
@@ -438,7 +451,7 @@ Future<List<Map<String, Object>>> runBenchmark({
               final authority = await _Authority().current();
               final reopenTimer = Stopwatch()..start();
               final reopened = await sync.unlockAllCached(
-                memberPrivateKey: privateKey,
+                memberPrivateKey: memberPrivateKey,
                 authority: authority,
               );
               reopenTimer.stop();
@@ -522,7 +535,7 @@ Future<List<Map<String, Object>>> runBenchmark({
             await source.withCredential(
               candidate: selected,
               selectedHost: 'example.invalid',
-              memberPrivateKey: privateKey,
+              memberPrivateKey: memberPrivateKey,
               validateRequest: () {},
               complete: (credential) async {
                 credentialVerified =
@@ -575,8 +588,7 @@ Future<List<Map<String, Object>>> runBenchmark({
     await server?.close(force: true);
     await database.close();
     await directory.delete(recursive: true);
-    privateKey.fillRange(0, privateKey.length, 0);
-    pair.secretKey.dispose();
+    memberPrivateKey.dispose();
     fingerprint.fillRange(0, fingerprint.length, 0);
   }
 }
@@ -606,7 +618,7 @@ class _VaultList implements MemberVaultListLoader {
   final MemberVaultKeyContextStore contexts;
   @override
   Future<List<VaultEntity>> loadForMemberIndex(
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     bool ensureFresh = false,
   }) async {
     final response = await dio.get<List<dynamic>>('/api/vaults');
@@ -643,18 +655,27 @@ class _CountingEntryCrypto extends EntryV2CryptoService {
   int entryDekReads = 0;
 
   @override
-  Future<Uint8List> openEntryDek({
+  Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     entryDekReads++;
-    return super.openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
+    return super.openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
   }
 
   @override
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     indexReads++;
     return super.openMemberIndex(envelope: envelope, vaultKey: vaultKey);
@@ -664,13 +685,19 @@ class _CountingEntryCrypto extends EntryV2CryptoService {
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     secretReads++;
     return super.openMemberSecret(
       entryKey: entryKey,
       memberSecret: memberSecret,
       vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
     );
   }
 }
@@ -688,7 +715,7 @@ class _CountingCurrentEntries extends LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> revealCurrentWithAuthority({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) {
     reads.add((vaultId, entryId));
     return super.revealCurrentWithAuthority(
@@ -703,11 +730,12 @@ class _CountingVaultKeys extends VaultRotationCryptoService {
   int opens = 0;
 
   @override
-  Future<Uint8List> openMemberVaultKey(
+  Future<core.SecretKeyHandle> openMemberVaultKey(
     Map<String, dynamic> envelope,
-    Uint8List memberPrivateKey, {
-    String? expectedOrganizationId,
-    String? expectedVaultId,
+    core.SecretKeyHandle memberPrivateKey, {
+    required int memberKeyVersion,
+    required String expectedOrganizationId,
+    required String expectedVaultId,
     int? expectedVaultKeyVersion,
     int? expectedMemberKeyGeneration,
   }) {
@@ -715,6 +743,7 @@ class _CountingVaultKeys extends VaultRotationCryptoService {
     return super.openMemberVaultKey(
       envelope,
       memberPrivateKey,
+      memberKeyVersion: memberKeyVersion,
       expectedOrganizationId: expectedOrganizationId,
       expectedVaultId: expectedVaultId,
       expectedVaultKeyVersion: expectedVaultKeyVersion,

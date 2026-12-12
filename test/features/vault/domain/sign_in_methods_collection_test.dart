@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/custom_field.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/sign_in_method.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_utils.dart';
+import '../../../support/vector_helpers.dart';
 
 const upper = 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA';
 const second = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -186,7 +188,7 @@ void main() {
         kind: SignInMethodField.collectionType,
         value: method(second).value,
       );
-      final projection = VaultPlaintextProjector.agentDiscovery(
+      final projection = VaultPlaintextCodec.agentDiscovery(
         secret(
           [legacy, hidden],
           {
@@ -207,7 +209,7 @@ void main() {
               )
               as Map;
       expect((collection['methods'] as List).single['id'], 'custom:$upper');
-      final hiddenOnly = VaultPlaintextProjector.agentDiscovery(
+      final hiddenOnly = VaultPlaintextCodec.agentDiscovery(
         secret([hidden], {'custom:$second': AgentFieldAccess.never}),
       );
       expect(hiddenOnly.toString(), isNot(contains('signIn')));

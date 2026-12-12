@@ -21,9 +21,14 @@ class CustomFieldsEditor extends StatefulWidget {
     super.key,
     required this.initial,
     required this.onChanged,
+    this.allowAgentVisibility = true,
   });
 
   final List<CustomField> initial;
+
+  /// Agent Discovery of custom values exists only for discoverable Key and
+  /// Credential Entries.
+  final bool allowAgentVisibility;
 
   /// Emits the current editable fields (complete ones + preserved unknown
   /// fields) and whether every row is valid.
@@ -101,7 +106,8 @@ class _CustomFieldsEditorState extends State<CustomFieldsEditor> {
   Future<void> _openRowMenu(_FieldDraft draft) async {
     final l10n = AppLocalizations.of(context)!;
     final index = _drafts.indexOf(draft);
-    final canAgent = draft.type.canBeAgentVisible;
+    final canAgent =
+        widget.allowAgentVisibility && draft.type.canBeAgentVisible;
     final action = await showAppMenuSheet<_RowAction>(
       context: context,
       items: [

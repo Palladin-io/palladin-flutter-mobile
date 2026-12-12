@@ -51,9 +51,8 @@ final class AutoFillSourceMutation {
 final class AutoFillSourceAccessService {
   AutoFillSourceAccessService({
     MethodChannel? channel,
-    Future<AutoFillSourceConfiguration> Function()? loadConfiguration,
-  }) : _loadConfiguration = loadConfiguration,
-       _channel =
+    this._loadConfiguration,
+  }) : _channel =
            channel ??
            const MethodChannel('io.palladin.mobile/autofill-request');
   final MethodChannel _channel;

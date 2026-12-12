@@ -9,12 +9,10 @@ final class AutoFillAuthLifecycle {
   AutoFillAuthLifecycle({
     required AuthState initialState,
     required Stream<AuthState> states,
-    required AutoFillSourceAccessService source,
-    void Function()? onTransition,
-    void Function(Object)? onFailure,
-  }) : _source = source,
-       _onTransition = onTransition,
-       _onFailure = onFailure {
+    required this._source,
+    this._onTransition,
+    this._onFailure,
+  }) {
     _subscription = states.listen(_accept);
     _accept(initialState);
   }

@@ -24,7 +24,7 @@ let claims = try SharedMemberSourceClaims(arguments: [
     "organizationMembershipGeneration":"1", "offlinePolicy":"24h", "offlinePolicyVersion":1
 ])
 let unlock: [String:Any] = [
-    "accountId":"member", "encryptedPrivateKey":"synthetic-ciphertext",
+    "accountId":"member", "encryptedPrivateKey":"synthetic-ciphertext", "memberKeyVersion": 1,
     "kdf":["securityVersion":1,"minimumSecurityVersion":1,
            "profileId":"identity-argon2id-password-v1", "kdfSalt":"synthetic-salt",
            "credentialRevision":1,"privateKeyWrapRevision":1]

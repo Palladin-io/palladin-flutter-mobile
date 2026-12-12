@@ -21,6 +21,9 @@ def validate_profiles(app, extension, team_id, bundle_id, now, certificate_finge
             raise ValueError('Debug entitlement is not allowed')
         if app_group not in entitlements.get('com.apple.security.application-groups',[]):
             raise ValueError('Required App Group is missing')
+        keychain_groups=entitlements.get('keychain-access-groups',[])
+        if f'{team_id}.*' not in keychain_groups and f'{team_id}.{bundle_id}.secret-key' not in keychain_groups:
+            raise ValueError('Secret Key Keychain group is not permitted')
         if not entitlements.get('com.apple.developer.authentication-services.autofill-credential-provider'):
             raise ValueError('AutoFill entitlement is missing')
         if not any(hashlib.sha256(c).hexdigest() in certificate_fingerprints

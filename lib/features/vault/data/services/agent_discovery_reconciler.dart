@@ -1,33 +1,37 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
+import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../datasources/agent_discovery_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
 import 'vault_crypto_service.dart';
+import 'vault_protocol/vault_signing_key.dart';
 import 'vault_rotation_crypto_service.dart';
+import 'vault_signing_key_migration_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Provisions organization-wide Agent Discovery while the Vault is unlocked.
 /// The server supplies only public Agent keys; every VDK wrapper and manifest
 /// signature is produced on device, and secret key material is wiped after
-/// each Vault. Mirrors the web panel's `reconcileAgentDiscovery`.
+/// each Vault. A Vault still on an Ed25519 signing key is migrated to the
+/// hybrid suite before anything is signed. Mirrors the web panel's
+/// `reconcileAgentDiscovery`.
 final class AgentDiscoveryReconciler {
   AgentDiscoveryReconciler({
-    required VaultRemoteDatasource vaults,
-    required AgentDiscoveryRemoteDatasource discovery,
-    required VaultCryptoService vaultCrypto,
-    required VaultRotationCryptoService crypto,
-    required Future<String?> Function() organizationId,
-  }) : _vaults = vaults,
-       _discovery = discovery,
-       _vaultCrypto = vaultCrypto,
-       _crypto = crypto,
-       _organizationId = organizationId;
+    required this._vaults,
+    required this._discovery,
+    required this._vaultCrypto,
+    required this._crypto,
+    required this._signingKeyMigration,
+    required this._organizationId,
+  });
 
   final VaultRemoteDatasource _vaults;
   final AgentDiscoveryRemoteDatasource _discovery;
   final VaultCryptoService _vaultCrypto;
   final VaultRotationCryptoService _crypto;
+  final VaultSigningKeyMigrationService _signingKeyMigration;
   final Future<String?> Function() _organizationId;
 
   // Same bounded Vault budget as the mobile Vault list.
@@ -41,27 +45,22 @@ final class AgentDiscoveryReconciler {
   /// during an older snapshot is not missed. Returns whether every pending
   /// Agent in every Vault was provisioned; failures are logged without values
   /// and retried by the next pass.
-  Future<bool> reconcile(Uint8List memberPrivateKey) async {
+  Future<bool> reconcile(core.SecretKeyHandle memberPrivateKey) async {
     // Checked with the generation in one step: nothing starts in background or
     // after a lock; the resume/unlock repair runs the pass instead.
     if (_suspended) return false;
     // Captured before waiting: a lock while queued must abandon this call.
     final generation = _generation;
-    final key = Uint8List.fromList(memberPrivateKey);
+    for (var active = _active; active != null; active = _active) {
+      await active;
+    }
+    if (generation != _generation) return false;
+    final pass = _pass(memberPrivateKey, generation);
+    _active = pass;
     try {
-      for (var active = _active; active != null; active = _active) {
-        await active;
-      }
-      if (generation != _generation) return false;
-      final pass = _pass(key, generation);
-      _active = pass;
-      try {
-        return await pass;
-      } finally {
-        if (identical(_active, pass)) _active = null;
-      }
+      return await pass;
     } finally {
-      key.fillRange(0, key.length, 0);
+      if (identical(_active, pass)) _active = null;
     }
   }
 
@@ -75,7 +74,10 @@ final class AgentDiscoveryReconciler {
   /// Allows passes again once the app is in the foreground and unlocked.
   void resume() => _suspended = false;
 
-  Future<bool> _pass(Uint8List memberPrivateKey, int generation) async {
+  Future<bool> _pass(
+    core.SecretKeyHandle memberPrivateKey,
+    int generation,
+  ) async {
     try {
       // Independent authority for every Vault binding: the session token.
       final organizationId = await _organizationId();
@@ -127,7 +129,7 @@ final class AgentDiscoveryReconciler {
   Future<bool> _reconcileVault({
     required String vaultId,
     required String organizationId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required int generation,
   }) async {
     final pending = (await _discovery.list(
@@ -135,17 +137,30 @@ final class AgentDiscoveryReconciler {
     )).where((agent) => !agent.isCurrent).toList(growable: false);
     if (pending.isEmpty) return true;
     _ensureCurrent(generation);
-    final json = await _vaults.getEncryptedVault(vaultId);
-    if (json['organizationId'] != organizationId || json['id'] != vaultId) {
+    final loaded = await _vaults.getEncryptedVault(vaultId);
+    if (loaded['organizationId'] != organizationId || loaded['id'] != vaultId) {
       throw const FormatException('Vault binding mismatch');
     }
+    final json = await _signingKeyMigration.requireHybridSigningKey(
+      organizationId: organizationId,
+      vaultId: vaultId,
+      memberPrivateKey: memberPrivateKey,
+      vault: loaded,
+    );
+    _ensureCurrent(generation);
+    final messageKeySuite =
+        WrapperSuite.tryParse(json['vaultAgentMessageKeySuiteId']) ??
+        (throw const FormatException('Unknown Vault message key suite'));
     OpenedVaultProjection? opened;
-    Uint8List? messageKey;
-    Uint8List? signingKey;
+    core.SecretKeyHandle? messageKey;
+    VaultSigner? signer;
     try {
       opened = await _vaultCrypto.openVaultProjection(
         json: json,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: vaultId,
       );
       final epoch = opened.epoch;
       final vdk = opened.vaultDiscoveryKey;
@@ -157,25 +172,22 @@ final class AgentDiscoveryReconciler {
         throw const FormatException('Vault Discovery key binding mismatch');
       }
       _requireScope(discoveryDescriptor, organizationId, vaultId);
-      messageKey = await _crypto.openCanonicalAgentMessagePrivateKey(
-        _privateKey(
-          json,
-          EnvelopePurpose.agentMessagePrivateByVk,
-          organizationId,
-          vaultId,
-        ),
-        opened.vaultKey,
-        expectedKeyVersion: epoch.agentMessageKeyVersion,
-      );
-      signingKey = await _crypto.openCanonicalManifestSigningPrivateKey(
-        _privateKey(
-          json,
-          EnvelopePurpose.manifestPrivateByVk,
-          organizationId,
-          vaultId,
-        ),
-        opened.vaultKey,
-        expectedKeyVersion: epoch.manifestSigningKeyVersion,
+      final openedMessageKey = messageKey = await _crypto
+          .openCanonicalAgentMessagePrivateKey(
+            _privateKey(
+              json,
+              EnvelopePurpose.agentMessagePrivateByVk,
+              organizationId,
+              vaultId,
+            ),
+            opened.vaultKey,
+            organizationId: organizationId,
+            vaultId: vaultId,
+            expectedKeyVersion: epoch.agentMessageKeyVersion,
+          );
+      signer = await _crypto.openVaultSigner(
+        vault: json,
+        vaultKey: opened.vaultKey,
       );
       var complete = true;
       for (final agent in pending) {
@@ -187,10 +199,10 @@ final class AgentDiscoveryReconciler {
             vaultId: vaultId,
             vdkVersion: epoch.vdkVersion,
             agentMessageKeyVersion: epoch.agentMessageKeyVersion,
-            manifestSigningKeyVersion: epoch.manifestSigningKeyVersion,
             vdk: vdk,
-            agentMessagePrivateKey: messageKey,
-            manifestSigningPrivateKey: signingKey,
+            agentMessageKeySuite: messageKeySuite,
+            agentMessagePrivateKey: openedMessageKey,
+            signer: signer,
           );
           // Never upload after a lock that happened while material was built;
           // the guard also stops dispatch or a token-refresh retry later on.
@@ -204,6 +216,9 @@ final class AgentDiscoveryReconciler {
           );
         } on _Cancelled {
           rethrow;
+        } on KeyMigrationPendingException {
+          // Retried once the Agent and Vault message keys are on an active suite.
+          continue;
         } catch (error) {
           complete = false;
           AppLogger.w(
@@ -214,14 +229,9 @@ final class AgentDiscoveryReconciler {
       }
       return complete;
     } finally {
-      for (final key in [
-        opened?.vaultKey,
-        opened?.vaultDiscoveryKey,
-        messageKey,
-        signingKey,
-      ]) {
-        key?.fillRange(0, key.length, 0);
-      }
+      signer?.dispose();
+      opened?.dispose();
+      messageKey?.dispose();
     }
   }
 

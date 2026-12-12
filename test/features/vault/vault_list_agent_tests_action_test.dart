@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,19 +75,15 @@ void main() {
         userId: 'u1',
         isOnboarded: true,
         isVaultLocked: false,
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
     );
     when(() => authBloc.stream).thenAnswer((_) => const Stream.empty());
     vaultStates = StreamController<VaultListState>.broadcast();
     addTearDown(vaultStates.close);
     when(() => vaultListCubit.stream).thenAnswer((_) => vaultStates.stream);
-    when(
-      () => vaultListCubit.loadVaults(any<Uint8List?>()),
-    ).thenAnswer((_) async {});
-    when(
-      () => vaultListCubit.loadIfNeeded(any<Uint8List?>()),
-    ).thenAnswer((_) async {});
+    when(() => vaultListCubit.loadVaults(any())).thenAnswer((_) async {});
+    when(() => vaultListCubit.loadIfNeeded(any())).thenAnswer((_) async {});
     when(() => vaultListCubit.lock()).thenReturn(null);
     getIt.registerSingleton<VaultListCubit>(vaultListCubit);
     getIt.registerSingleton<AgentTestsVaultSeeder>(
@@ -204,7 +201,7 @@ void main() {
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
     );
-    verify(() => vaultListCubit.loadVaults(any<Uint8List?>())).called(1);
+    verify(() => vaultListCubit.loadVaults(any())).called(1);
     expect(find.text('opened v2'), findsOneWidget);
   });
 
@@ -219,9 +216,7 @@ void main() {
       ),
     ).thenAnswer((_) async => created);
     await pumpList(tester, [vault('v1', 'Personal')]);
-    when(() => vaultListCubit.loadVaults(any<Uint8List?>())).thenAnswer((
-      _,
-    ) async {
+    when(() => vaultListCubit.loadVaults(any())).thenAnswer((_) async {
       final refreshed = VaultListLoaded([vault('v1', 'Personal'), created]);
       when(() => vaultListCubit.state).thenReturn(refreshed);
       vaultStates.add(refreshed);
@@ -238,7 +233,7 @@ void main() {
       ),
     ).called(1);
     expect(find.text(l10n.vaultErrorUnknown), findsOneWidget);
-    verify(() => vaultListCubit.loadVaults(any<Uint8List?>())).called(1);
+    verify(() => vaultListCubit.loadVaults(any())).called(1);
     final menu = tester.widget<IconButton>(
       find.byKey(const ValueKey('vault-library-menu')),
     );

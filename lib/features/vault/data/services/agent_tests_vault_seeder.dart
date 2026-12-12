@@ -1,6 +1,6 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/entry_entity.dart';
@@ -18,14 +18,11 @@ import 'vault_creation_service.dart';
 /// Vault and Entry creation services; the server never receives plaintext.
 final class AgentTestsVaultSeeder {
   AgentTestsVaultSeeder({
-    required VaultCreator vaults,
-    required CanonicalEntryCreator entries,
-    required OnlineMemberEntryListLoader index,
+    required this._vaults,
+    required this._entries,
+    required this._index,
     Random? random,
-  }) : _vaults = vaults,
-       _entries = entries,
-       _index = index,
-       _random = random ?? Random.secure();
+  }) : _random = random ?? Random.secure();
 
   /// System Vault name, English in every locale (product decision).
   static const vaultName = 'Agent Tests';
@@ -75,12 +72,12 @@ final class AgentTestsVaultSeeder {
   /// index. The automatic seed and the manual action share one run.
   /// Returns the Agent Tests Vault id.
   Future<String> ensure({
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     String? existingVaultId,
   }) => _inFlight ??= _run(memberPrivateKey, existingVaultId);
 
   Future<String> _run(
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     String? existingVaultId,
   ) async {
     try {
@@ -91,7 +88,7 @@ final class AgentTestsVaultSeeder {
   }
 
   Future<String> _ensure(
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
     String? existingVaultId,
   ) async {
     final vaultId =
@@ -123,7 +120,7 @@ final class AgentTestsVaultSeeder {
 
   Future<void> _createCredential(
     String vaultId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
     final password = AgentTestDerivations.generatePassword(_random);
     await _entries.createCredential(
@@ -154,7 +151,10 @@ final class AgentTestsVaultSeeder {
     );
   }
 
-  Future<void> _createKey(String vaultId, Uint8List memberPrivateKey) async {
+  Future<void> _createKey(
+    String vaultId,
+    core.SecretKeyHandle memberPrivateKey,
+  ) async {
     await _entries.create(
       vaultId: vaultId,
       label: keyLabel,

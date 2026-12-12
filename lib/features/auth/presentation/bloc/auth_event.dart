@@ -1,13 +1,8 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// Base class for all authentication events.
 sealed class AuthEvent {
   const AuthEvent();
-}
-
-/// Triggers the Google OAuth sign-in flow.
-final class AuthLoginWithGoogle extends AuthEvent {
-  const AuthLoginWithGoogle();
 }
 
 /// Requests a token refresh using stored credentials.
@@ -30,10 +25,17 @@ final class AuthCheckRequested extends AuthEvent {
 /// derived keys into [AuthAuthenticated] so downstream features can
 /// decrypt vault items without re-prompting the user.
 final class VaultUnlocked extends AuthEvent {
-  const VaultUnlocked({required this.masterKey, required this.privateKey});
+  const VaultUnlocked({
+    required this.masterKey,
+    required this.privateKey,
+    required this.memberKeyVersion,
+  });
 
-  final Uint8List masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle masterKey;
+  final core.SecretKeyHandle privateKey;
+
+  /// From the authenticated account; `null` when the flow had none.
+  final int? memberKeyVersion;
 }
 
 /// Locks the vault — clears the in-memory [masterKey] and [privateKey]
@@ -55,10 +57,12 @@ final class PasswordSessionEstablished extends AuthEvent {
   const PasswordSessionEstablished({
     required this.masterKey,
     required this.privateKey,
+    required this.memberKeyVersion,
   });
 
-  final Uint8List masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle masterKey;
+  final core.SecretKeyHandle privateKey;
+  final int? memberKeyVersion;
 }
 
 /// Fired after the user's email is verified (via the deep-link result
@@ -69,19 +73,4 @@ final class PasswordSessionEstablished extends AuthEvent {
 /// not currently authenticated.
 final class AuthEmailVerified extends AuthEvent {
   const AuthEmailVerified();
-}
-
-/// Fired by the onboarding wizard after setup completes.
-///
-/// On a fresh setup it carries the just-derived [masterKey] and
-/// [privateKey] so `AuthBloc` can mark the vault unlocked immediately —
-/// the user just set their master password, so there is no need to
-/// unlock again. On the "already onboarded" (409) path both are `null`,
-/// and `AuthBloc` keeps the vault locked so the router forwards the user
-/// to `/unlock` (never an "unlocked" state with no keys).
-final class OnboardingCompleted extends AuthEvent {
-  const OnboardingCompleted({this.masterKey, this.privateKey});
-
-  final Uint8List? masterKey;
-  final Uint8List? privateKey;
 }

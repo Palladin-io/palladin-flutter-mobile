@@ -15,14 +15,10 @@ final class ProtectedAccountUnlockUnavailable implements Exception {
 /// needed here, so offline bootstrap cannot recurse through itself.
 final class ProtectedAccountUnlockReader {
   const ProtectedAccountUnlockReader({
-    required MemberSyncSessionAuthorityProvider authority,
-    required EnvConfig config,
-    MethodChannel channel = const MethodChannel(
-      'io.palladin.mobile/autofill-request',
-    ),
-  }) : _authority = authority,
-       _config = config,
-       _channel = channel;
+    required this._authority,
+    required this._config,
+    this._channel = const MethodChannel('io.palladin.mobile/autofill-request'),
+  });
 
   final MemberSyncSessionAuthorityProvider _authority;
   final EnvConfig _config;
@@ -62,7 +58,14 @@ final class ProtectedAccountUnlockReader {
     }
     final ciphertext = material['encryptedPrivateKey'];
     final kdf = material['kdf'];
-    if (ciphertext is! String || ciphertext.isEmpty || kdf is! Map) {
+    final memberKeyVersion = material['memberKeyVersion'];
+    // A record written before the Member key version was stored cannot bind
+    // the key authority; only an online unlock rewrites it.
+    if (ciphertext is! String ||
+        ciphertext.isEmpty ||
+        kdf is! Map ||
+        memberKeyVersion is! int ||
+        memberKeyVersion < 1) {
       throw const ProtectedAccountUnlockUnavailable();
     }
     try {
@@ -70,6 +73,7 @@ final class ProtectedAccountUnlockReader {
         userId: claims.principalId,
         encryptedPrivateKey: ciphertext,
         kdf: IdentityKdfMetadata.fromJson(Map<String, dynamic>.from(kdf)),
+        memberKeyVersion: memberKeyVersion,
       );
     } on TypeError {
       throw const ProtectedAccountUnlockUnavailable();

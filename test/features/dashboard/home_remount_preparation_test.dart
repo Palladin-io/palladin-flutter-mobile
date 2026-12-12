@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_state.dart';
 import 'package:mobile_palladin/features/dashboard/domain/repositories/local_search_repository.dart';
@@ -52,8 +53,8 @@ void main() {
       final loader = _Loader();
       final index = _Index();
       final views = SearchSessionController();
-      final oldKey = Uint8List(32);
-      final newKey = Uint8List(32)..[0] = 1;
+      final oldKey = testMemberPrivateKey(0);
+      final newKey = testMemberPrivateKey(1);
       VaultEntity vault(String id) => VaultEntity(
         id: id,
         name: id,
@@ -125,8 +126,8 @@ void main() {
       final loader = _Loader();
       final index = _Index();
       final views = SearchSessionController();
-      final oldKey = Uint8List(32);
-      final newKey = Uint8List(32)..[0] = 1;
+      final oldKey = testMemberPrivateKey(0);
+      final newKey = testMemberPrivateKey(1);
       final oldLoad = Completer<List<VaultEntity>>();
       final newLoad = Completer<List<VaultEntity>>();
       var starts = 0;
@@ -181,8 +182,8 @@ void main() {
     () async {
       final views = SearchSessionController();
       final local = _Local();
-      final oldKey = Uint8List(32);
-      final newKey = Uint8List(32)..[0] = 1;
+      final oldKey = testMemberPrivateKey(0);
+      final newKey = testMemberPrivateKey(1);
       final old = Completer<void>();
       final current = Completer<void>();
       when(() => local.prepare(oldKey)).thenAnswer((_) => old.future);
@@ -309,7 +310,7 @@ void main() {
       final loader = _Loader();
       final autoFill = _AutoFill();
       final updates = StreamController<String>.broadcast(sync: true);
-      final key = Uint8List(32);
+      final key = testMemberPrivateKey(0);
       final session = AutoFillRepairSession(
         principalId: 'synthetic',
         identity: Object(),

@@ -1,6 +1,7 @@
 export 'autofill_extension.dart' show autoFillExtensionMain;
 
 import 'package:flutter/material.dart';
+import 'package:palladin_crypto/palladin_crypto.dart';
 import 'core/storage/device_secure_storage.dart';
 
 import 'app.dart';
@@ -20,6 +21,7 @@ import 'core/storage/user_preferences.dart';
 /// ```
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PalladinCrypto.init();
 
   const backendEnvironment = String.fromEnvironment(
     'PALLADIN_BACKEND_ENVIRONMENT',

@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/vault_session_store.dart';
@@ -21,12 +21,10 @@ import '../services/grant_reason_resolver.dart';
 class GrantsRepositoryImpl implements GrantsRepository {
   GrantsRepositoryImpl(
     this._dataSource, {
-    GrantReasonResolver? reasonResolver,
-    GrantEntryLabelResolver? entryLabelResolver,
-    VaultSessionStore? vaultSessionStore,
-  }) : _reasonResolver = reasonResolver,
-       _entryLabelResolver = entryLabelResolver,
-       _vaultSessionStore = vaultSessionStore;
+    this._reasonResolver,
+    this._entryLabelResolver,
+    this._vaultSessionStore,
+  });
 
   final GrantsRemoteDatasource _dataSource;
   final GrantReasonResolver? _reasonResolver;
@@ -183,13 +181,13 @@ class GrantsRepositoryImpl implements GrantsRepository {
       return models.map((model) => model.toEntity()).toList(growable: false);
     }
 
-    Uint8List? memberPrivateKey;
+    core.SecretKeyHandle? memberPrivateKey;
     int? memberKeySessionGeneration;
     var resolvedReasons = const <String, String>{};
     var resolvedEntryLabels = const <GrantEntryLabelTarget, String>{};
     try {
       memberKeySessionGeneration = session.memberKeySessionGeneration;
-      memberPrivateKey = session.copyMemberPrivateKey();
+      memberPrivateKey = session.memberPrivateKey();
       final reasonResolver = reasons ?? _reasonResolver;
       if (reasonResolver != null) {
         try {
@@ -222,8 +220,6 @@ class GrantsRepositoryImpl implements GrantsRepository {
       }
     } catch (_) {
       AppLogger.w('Grants', 'Local Grant presentation unavailable');
-    } finally {
-      memberPrivateKey?.fillRange(0, memberPrivateKey.length, 0);
     }
     final projectionIsCurrent =
         memberKeySessionGeneration != null &&

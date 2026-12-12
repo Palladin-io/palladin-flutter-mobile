@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/services/local_current_entry_service.dart';
@@ -50,11 +52,11 @@ class _LocalEntries extends Mock implements LocalCurrentEntryService {}
 
 class Loader implements MemberEntryListLoader {
   final calls = <String>[];
-  Future<void> Function(String, Uint8List)? onLoad;
+  Future<void> Function(String, core.SecretKeyHandle)? onLoad;
   @override
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     calls.add(vaultId);
     await onLoad?.call(vaultId, memberPrivateKey);
@@ -100,7 +102,7 @@ void main() {
   for (final lockDuringRead in [false, true]) {
     test('legacy username read clears body, lock=$lockDuringRead', () async {
       index.values['A'] = [entry('a', 'Broker', type: 1)];
-      await cubit.load([vault('A')], Uint8List(32));
+      await cubit.load([vault('A')], testMemberPrivateKeyFrom(Uint8List(32)));
       final row = cubit.state.rows.single;
       final snapshot = CanonicalEntrySnapshot(
         entry: {},
@@ -117,7 +119,7 @@ void main() {
         return snapshot;
       });
       expect(
-        await cubit.readUsername(row, Uint8List(32)),
+        await cubit.readUsername(row, testMemberPrivateKeyFrom(Uint8List(32))),
         lockDuringRead ? null : 'legacy-user',
       );
       expect(snapshot.payload, isEmpty);
@@ -136,20 +138,21 @@ void main() {
       'reveal is cleared and late plaintext rejected on $invalidation',
       () async {
         index.values['A'] = [entry('a', 'Alpha')];
-        await cubit.load([vault('A')], Uint8List(32));
+        await cubit.load([vault('A')], testMemberPrivateKeyFrom(Uint8List(32)));
         final row = cubit.state.rows.single;
         final pending = Completer<CanonicalEntrySnapshot>();
-        Uint8List? borrowed;
+        core.SecretKeyHandle? borrowed;
         when(
           () => localEntries.reveal(
             expected: any(named: 'expected'),
             memberPrivateKey: any(named: 'memberPrivateKey'),
           ),
         ).thenAnswer((call) {
-          borrowed = call.namedArguments[#memberPrivateKey] as Uint8List;
+          borrowed =
+              call.namedArguments[#memberPrivateKey] as core.SecretKeyHandle;
           return pending.future;
         });
-        final original = Uint8List.fromList(List.filled(32, 7));
+        final original = testMemberPrivateKey(7);
         final operation = cubit.toggleReveal(row, original);
         expect(cubit.state.expandedEntries, contains(row.identity));
         switch (invalidation) {
@@ -164,8 +167,8 @@ void main() {
           case 'vaults':
             cubit.replaceVaults([]);
         }
-        expect(borrowed, everyElement(0));
-        expect(original, everyElement(7));
+        expect(borrowed, same(original));
+        expect(original.isDisposed, isFalse);
         final late = CanonicalEntrySnapshot(
           entry: {},
           secret: {},
@@ -183,7 +186,10 @@ void main() {
   test('reveal is explicit, Vault scoped, and cleared on collapse', () async {
     index.values['A'] = [entry('same', 'Alpha')];
     index.values['B'] = [entry('same', 'Beta')];
-    await cubit.load([vault('A'), vault('B')], Uint8List(32));
+    await cubit.load([
+      vault('A'),
+      vault('B'),
+    ], testMemberPrivateKeyFrom(Uint8List(32)));
     verifyNever(
       () => localEntries.reveal(
         expected: any(named: 'expected'),
@@ -202,10 +208,13 @@ void main() {
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
     ).thenAnswer((_) async => snapshot);
-    expect(await cubit.toggleReveal(row, Uint8List(32)), isTrue);
+    expect(
+      await cubit.toggleReveal(row, testMemberPrivateKeyFrom(Uint8List(32))),
+      isTrue,
+    );
     expect(cubit.state.revealedEntries.keys, [row.identity]);
     expect(cubit.state.expandedEntries.contains(('B', 'same')), isFalse);
-    await cubit.toggleReveal(row, Uint8List(32));
+    await cubit.toggleReveal(row, testMemberPrivateKeyFrom(Uint8List(32)));
     expect(snapshot.payload, isEmpty);
     expect(cubit.state.revealedEntries, isEmpty);
   });
@@ -221,7 +230,10 @@ void main() {
         entry('same', 'Alpha', type: 1),
         entry('bad', 'Corrupt', corrupt: true),
       ];
-      await cubit.load([vault('A'), vault('B')], Uint8List(32));
+      await cubit.load([
+        vault('A'),
+        vault('B'),
+      ], testMemberPrivateKeyFrom(Uint8List(32)));
       expect(cubit.state.filter().map((row) => row.entry.memberLabel), [
         'Alpha',
         'Zulu',
@@ -246,7 +258,10 @@ void main() {
       if (id == 'A') throw StateError('Synthetic failure');
       index.values[id] = [entry('ok', 'Visible')];
     };
-    await cubit.load([vault('A'), vault('B')], Uint8List(32));
+    await cubit.load([
+      vault('A'),
+      vault('B'),
+    ], testMemberPrivateKeyFrom(Uint8List(32)));
     expect(loader.calls, ['A', 'B']);
     expect(cubit.state.failedVaultIds, {'A'});
     expect(cubit.state.rows.single.vault.id, 'B');
@@ -258,7 +273,10 @@ void main() {
     () async {
       index.values['A'] = [entry('a', 'Alpha')];
       index.values['B'] = [entry('b', 'Beta')];
-      await cubit.load([vault('A'), vault('B')], Uint8List(32));
+      await cubit.load([
+        vault('A'),
+        vault('B'),
+      ], testMemberPrivateKeyFrom(Uint8List(32)));
       index.values.remove('A');
       updates.add('A');
       expect(cubit.state.rows.single.vault.id, 'B');
@@ -268,19 +286,19 @@ void main() {
   );
 
   test(
-    'lock wipes owned key copy and fences pending loads and index updates',
+    'lock keeps the borrowed key and fences pending loads and index updates',
     () async {
       final pending = Completer<void>();
-      Uint8List? borrowedKey;
+      core.SecretKeyHandle? borrowedKey;
       loader.onLoad = (_, key) {
         borrowedKey = key;
         return pending.future;
       };
-      final source = Uint8List.fromList(List.filled(32, 7));
+      final source = testMemberPrivateKey(7);
       final operation = cubit.load([vault('A'), vault('B')], source);
       cubit.lock();
-      expect(borrowedKey, everyElement(0));
-      expect(source, everyElement(7));
+      expect(borrowedKey, same(source));
+      expect(source.isDisposed, isFalse);
       index.values['A'] = [entry('late', 'Do not republish')];
       updates.add('A');
       pending.complete();
@@ -295,7 +313,7 @@ void main() {
     'keeps the entire supported index instead of truncating to suggestions',
     () async {
       index.values['A'] = List.generate(20000, (i) => entry('$i', 'Entry $i'));
-      await cubit.load([vault('A')], Uint8List(32));
+      await cubit.load([vault('A')], testMemberPrivateKeyFrom(Uint8List(32)));
       expect(cubit.state.rows, hasLength(20000));
       expect(
         cubit.state.filter(query: 'Entry 19999').single.entry.entryId,

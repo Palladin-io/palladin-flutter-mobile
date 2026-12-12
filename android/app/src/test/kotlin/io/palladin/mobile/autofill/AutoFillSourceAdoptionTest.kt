@@ -5,7 +5,7 @@ import org.junit.Test
 
 class AutoFillSourceAdoptionTest {
     private fun material(): Map<String, Any> = mapOf(
-        "accountId" to "member", "encryptedPrivateKey" to "synthetic-ciphertext",
+        "accountId" to "member", "encryptedPrivateKey" to "synthetic-ciphertext", "memberKeyVersion" to 1,
         "kdf" to mapOf("securityVersion" to 2, "minimumSecurityVersion" to 1,
             "profileId" to "synthetic-profile", "kdfSalt" to "synthetic-salt",
             "credentialRevision" to 4, "privateKeyWrapRevision" to 3),

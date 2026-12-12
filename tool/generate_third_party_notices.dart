@@ -6,7 +6,8 @@ import 'package:crypto/crypto.dart';
 const _outputPath = 'THIRD_PARTY_NOTICES.md';
 const _packageConfigPath = '.dart_tool/package_config.json';
 const _lockfilePath = 'pubspec.lock';
-const _expectedFlutterVersion = '3.41.4';
+const _expectedFlutterVersion = '3.47.9';
+const _robotoLicensePath = 'assets/fonts/Roboto_LICENSE.txt';
 
 void main(List<String> arguments) {
   final checkOnly = arguments.contains('--check');
@@ -161,6 +162,34 @@ String _generate() {
   }
 
   buffer
+    ..writeln('## Bundled native Palladin crypto core')
+    ..writeln()
+    ..writeln(
+      'The `palladin_crypto` plugin links the Rust core (including '
+      'mldsa-native). Its notices, from the plugin checkout:',
+    )
+    ..writeln();
+  for (final line in const LineSplitter().convert(
+    _cryptoCoreNotices(configuredPackages['palladin_crypto'], configUri),
+  )) {
+    buffer.writeln(line.isEmpty ? '' : '    $line');
+  }
+  buffer
+    ..writeln()
+    ..writeln('## Bundled fonts')
+    ..writeln()
+    ..writeln(
+      'Roboto (`assets/fonts/Roboto-Regular.ttf`, `Roboto-Bold.ttf`) renders '
+      'the Emergency Kit PDF. Licensed under the Apache License 2.0:',
+    )
+    ..writeln();
+  for (final line in const LineSplitter().convert(
+    _normalize(File(_robotoLicensePath).readAsStringSync()),
+  )) {
+    buffer.writeln('    $line');
+  }
+  buffer
+    ..writeln()
     ..writeln('## Native Android credential-association dependencies')
     ..writeln()
     ..writeln('The following notice is also bundled in the Android APK assets.')
@@ -172,6 +201,15 @@ String _generate() {
     );
 
   return buffer.toString();
+}
+
+String _cryptoCoreNotices(Map<String, Object?>? package, Uri configUri) {
+  if (package == null) throw StateError('palladin_crypto is missing.');
+  final rootUri = package['rootUri']! as String;
+  final root = configUri.resolve(rootUri.endsWith('/') ? rootUri : '$rootUri/');
+  return _normalize(
+    File.fromUri(root.resolve('THIRD_PARTY_NOTICES.md')).readAsStringSync(),
+  );
 }
 
 void _verifyFlutterVersion(

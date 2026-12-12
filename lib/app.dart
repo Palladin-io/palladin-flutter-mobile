@@ -4,6 +4,7 @@ import 'features/privacy/presentation/consent_cubit.dart';
 import 'features/privacy/presentation/privacy_runtime.dart';
 import 'dart:async';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'features/shell/presentation/cubit/library_view_cubit.dart';
@@ -770,7 +771,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     }
   }
 
-  void _validateUnlockedKey(Uint8List privateKey, Object identity) {
+  void _validateUnlockedKey(core.SecretKeyHandle privateKey, Object identity) {
     final state = _authBloc.state;
     if (!mounted ||
         !identical(identity, _autoFillUnlockSessionIdentity) ||
@@ -782,7 +783,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   }
 
   Future<List<String>> _prepareSource(
-    Uint8List privateKey, {
+    core.SecretKeyHandle privateKey, {
     bool ensureFresh = false,
   }) async {
     final identity = _autoFillUnlockSessionIdentity;
@@ -865,7 +866,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   }
 
   Future<void> _prepareLocalSearch(
-    Uint8List privateKey, {
+    core.SecretKeyHandle privateKey, {
     bool ensureFresh = false,
   }) async {
     try {
@@ -920,14 +921,16 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _startAutoFillSession({required Uint8List privateKey}) async {
+  Future<void> _startAutoFillSession({
+    required core.SecretKeyHandle privateKey,
+  }) async {
     // Ordinary Vault unlock reuses the account's protected source session.
     await _prepareLocalSearch(privateKey);
   }
 
   Future<void> _resumeVaultRotations({
     required String memberId,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
     try {
       await _vaultRotation.resumeAfterUnlock(

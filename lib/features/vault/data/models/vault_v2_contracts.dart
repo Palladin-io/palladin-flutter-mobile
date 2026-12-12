@@ -1,7 +1,7 @@
 /// Closed protocol-v2 public-key kinds from the Vault backend contract.
 enum VaultPublicKeyKind {
-  agentMessageX25519(1),
-  manifestSigningEd25519(2);
+  agentMessage(1),
+  manifestSigning(2);
 
   const VaultPublicKeyKind(this.wireValue);
   final int wireValue;
@@ -63,18 +63,21 @@ final class X25519WrapperDescriptorModel {
   final String recipientFingerprint;
   final String? parentDescriptorHash;
 
+  /// key-wrapper v1: an absent field is omitted; an explicit null is malformed.
   Map<String, Object?> toJson() => {
     'protocolVersion': protocolVersion,
     'wrapperSuiteId': wrapperSuiteId,
     'purpose': purpose,
-    'scope': scope,
+    'scope': {
+      for (final MapEntry(:key, :value) in scope.entries) key: ?value,
+    },
     'resourceRevision': resourceRevision,
     'wrappedKeyVersion': wrappedKeyVersion,
-    'memberKeyGeneration': memberKeyGeneration,
+    'memberKeyGeneration': ?memberKeyGeneration,
     'recipientKeyKind': recipientKeyKind,
     'recipientKeyVersion': recipientKeyVersion,
     'recipientFingerprint': recipientFingerprint,
-    'parentDescriptorHash': parentDescriptorHash,
+    'parentDescriptorHash': ?parentDescriptorHash,
   };
 }
 

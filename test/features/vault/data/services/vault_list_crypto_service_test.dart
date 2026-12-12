@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -29,6 +30,7 @@ void main() {
       'memberSequence': '11',
       'discoverySequence': '12',
       'memberKeyGeneration': 4,
+      'metadataRevision': '5',
       'memberVaultMetadata': {'descriptor': {}},
       'memberVaultKey': {'wrappedVaultKey': {}},
       'currentKeyEpoch': {
@@ -55,12 +57,15 @@ void main() {
       () => crypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => OpenedVaultProjection(
         organizationId: '00112233-4455-4677-8899-aabbccddeeff',
         vaultId: summary.id,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         vaultDiscoveryKey: null,
         metadata: const MemberVaultMetadata(
           name: 'Engineering',
@@ -90,10 +95,13 @@ void main() {
   test(
     'reads list metadata only through canonical Vault projection opener',
     () async {
-      final result = await VaultListCryptoService(
-        remote: remote,
-        crypto: crypto,
-      ).load(Uint8List(32));
+      final result =
+          await VaultListCryptoService(remote: remote, crypto: crypto).load(
+            testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+            ),
+          );
       expect(result.vaults.single.name, 'Engineering');
       expect(result.vaults.single.icon, 'shield');
       expect(result.vaults.single.grantMode.name, 'full');
@@ -102,6 +110,9 @@ void main() {
                 () => crypto.openVaultProjection(
                   json: captureAny(named: 'json'),
                   memberPrivateKey: any(named: 'memberPrivateKey'),
+                  memberKeyVersion: any(named: 'memberKeyVersion'),
+                  organizationId: any(named: 'organizationId'),
+                  vaultId: any(named: 'vaultId'),
                 ),
               ).captured.single
               as Map<String, dynamic>;
@@ -118,6 +129,7 @@ void main() {
       'memberSequence': summary.memberSequence,
       'discoverySequence': summary.discoverySequence,
       'memberKeyGeneration': summary.memberKeyGeneration,
+      'metadataRevision': summary.metadataRevision,
       'memberVaultMetadata': summary.memberVaultMetadata,
       'memberVaultKey': summary.memberVaultKey,
       'currentKeyEpoch': summary.currentKeyEpoch,
@@ -133,10 +145,14 @@ void main() {
       () => remote.getEncryptedVault(summary.id),
     ).thenAnswer((_) async => detail);
 
-    final vault = await VaultListCryptoService(
-      remote: remote,
-      crypto: crypto,
-    ).loadOne(summary.id, Uint8List(32));
+    final vault = await VaultListCryptoService(remote: remote, crypto: crypto)
+        .loadOne(
+          summary.id,
+          testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+          ),
+        );
 
     expect(detail.containsKey('name'), isFalse);
     expect(vault.name, 'Engineering');

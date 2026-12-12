@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -64,12 +63,11 @@ class VaultDetailCubit extends Cubit<VaultDetailState> {
     required String description,
     required String icon,
     required String color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     String? localIconPath,
   }) async {
     final service = settingsService;
     if (service == null) {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
       emit(const VaultDetailError(VaultErrorKind.unknown));
       return;
     }
@@ -93,15 +91,13 @@ class VaultDetailCubit extends Cubit<VaultDetailState> {
         _ => VaultErrorKind.unknown,
       };
       emit(VaultDetailError(kind));
-    } finally {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
     }
   }
 
-  Future<void> load(String id, Uint8List? memberPrivateKey) async {
+  Future<void> load(String id, core.SecretKeyHandle? memberPrivateKey) async {
     AppLogger.d('Vault', 'Loading vault detail id=$id');
     emit(const VaultDetailLoading());
-    if (memberPrivateKey == null || memberPrivateKey.length != 32) {
+    if (memberPrivateKey == null || memberPrivateKey.isDisposed) {
       emit(const VaultDetailError(VaultErrorKind.unknown));
       return;
     }
@@ -119,8 +115,6 @@ class VaultDetailCubit extends Cubit<VaultDetailState> {
         stackTrace: s,
       );
       emit(const VaultDetailError(VaultErrorKind.unknown));
-    } finally {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
     }
   }
 

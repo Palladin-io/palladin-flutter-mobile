@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -32,6 +33,11 @@ class _VaultCrypto extends Mock implements VaultCryptoService {}
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
 class _Index extends Mock implements OnlineMemberEntryListLoader {}
+
+final _memberKey = testSessionMemberKey(
+  fill: 0,
+  organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+);
 
 void main() {
   const vaultId = '22222233-4455-4677-8899-aabbccddeeff';
@@ -108,13 +114,16 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => OpenedVaultProjection(
         organizationId: '00112233-4455-4677-8899-aabbccddeeff',
         vaultId: vaultId,
-        vaultKey: Uint8List(32)..fillRange(0, 32, 4),
-        vaultDiscoveryKey: Uint8List(32)..fillRange(0, 32, 5),
+        vaultKey: testVaultKey(4),
+        vaultDiscoveryKey: testVaultDiscoveryKey(5),
         metadata: const MemberVaultMetadata(
           name: 'Agent Tests',
           description: null,
@@ -170,7 +179,7 @@ void main() {
     seeder = AgentTestsVaultSeeder(
       vaults: creator,
       entries: KeyEntryCreationService(
-        sessions: VaultSessionStore()..setMemberPrivateKey(Uint8List(32)),
+        sessions: VaultSessionStore()..setMemberPrivateKey(_memberKey),
         entries: entries,
         vaults: vaults,
         vaultCrypto: vaultCrypto,
@@ -198,7 +207,7 @@ void main() {
   ).captured.cast<MemberSecret>();
 
   test('without a Vault creates it and both Entries client-side', () async {
-    expect(await seeder.ensure(memberPrivateKey: Uint8List(32)), vaultId);
+    expect(await seeder.ensure(memberPrivateKey: _memberKey), vaultId);
 
     verifyNever(
       () => index.loadOnline(
@@ -255,7 +264,7 @@ void main() {
     ).thenThrow(const FormatException('offline'));
 
     await expectLater(
-      seeder.ensure(memberPrivateKey: Uint8List(32)),
+      seeder.ensure(memberPrivateKey: _memberKey),
       throwsFormatException,
     );
     verifyNever(() => entries.issueCreationChallenge(any()));
@@ -270,8 +279,8 @@ void main() {
       ),
     ).thenAnswer((_) => pending.future);
 
-    final automatic = seeder.ensure(memberPrivateKey: Uint8List(32));
-    final manual = seeder.ensure(memberPrivateKey: Uint8List(32));
+    final automatic = seeder.ensure(memberPrivateKey: _memberKey);
+    final manual = seeder.ensure(memberPrivateKey: _memberKey);
     pending.complete(vault('Agent Tests'));
 
     expect(await manual, await automatic);
@@ -283,7 +292,7 @@ void main() {
     ).called(1);
     expect(sealedSecrets(), hasLength(2));
 
-    await seeder.ensure(memberPrivateKey: Uint8List(32));
+    await seeder.ensure(memberPrivateKey: _memberKey);
     verify(
       () => creator.create(
         name: any(named: 'name'),
@@ -331,10 +340,8 @@ void main() {
       ),
     ).thenAnswer((_) async => rows);
 
-    Future<String> ensureExisting() => seeder.ensure(
-      memberPrivateKey: Uint8List(32),
-      existingVaultId: vaultId,
-    );
+    Future<String> ensureExisting() =>
+        seeder.ensure(memberPrivateKey: _memberKey, existingVaultId: vaultId);
 
     test('creates only the missing Entry', () async {
       arrangeIndex([indexed(EntryType.credential, 'Test login')]);

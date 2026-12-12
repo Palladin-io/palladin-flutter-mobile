@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import '../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -25,7 +27,7 @@ import 'package:mobile_palladin/features/vault/data/services/member_entry_list_s
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
-import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
+import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/create_entry_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/global_entries_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
@@ -39,7 +41,7 @@ class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 class _Vaults extends MockCubit<VaultListState> implements VaultListCubit {}
 
-class _Entries extends Mock implements EntryRepository {}
+class _Entries extends Mock implements CanonicalEntryCreator {}
 
 class _LocalEntries extends Mock implements LocalCurrentEntryService {}
 
@@ -64,7 +66,7 @@ class _Loader implements MemberEntryListLoader {
   @override
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => [];
   @override
   void lock() {}
@@ -108,7 +110,7 @@ void main() {
           userId: 'user',
           isOnboarded: true,
           isVaultLocked: false,
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           permissions: 8,
         ),
       );
@@ -130,13 +132,11 @@ void main() {
         const Stream<VaultListState>.empty(),
         initialState: VaultListLoaded(items),
       );
-      when(
-        () => vaults.loadIfNeeded(any<Uint8List?>()),
-      ).thenAnswer((_) async {});
+      when(() => vaults.loadIfNeeded(any())).thenAnswer((_) async {});
       when(vaults.lock).thenReturn(null);
       getIt.registerSingleton<VaultListCubit>(vaults);
       getIt.registerFactory<CreateEntryCubit>(
-        () => CreateEntryCubit(repository: _Entries()),
+        () => CreateEntryCubit(keyCreationService: _Entries()),
       );
       getIt.registerFactory<GlobalEntriesCubit>(
         () => GlobalEntriesCubit(

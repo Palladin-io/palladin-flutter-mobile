@@ -5,6 +5,7 @@ import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/sign_in_method.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/exceptions/entry_exceptions.dart';
+import '../../../../core/url/credential_host.dart';
 
 /// Pure helper functions shared by Add Entry and Edit Entry pages.
 ///
@@ -23,9 +24,7 @@ class EntryFormUtils {
   static bool isValidUrl(String raw) {
     final text = raw.trim();
     if (text.isEmpty) return true;
-    final toParse = text.contains('://') ? text : 'https://$text';
-    final uri = Uri.tryParse(toParse);
-    final host = uri?.host ?? '';
+    final host = credentialHost(text) ?? '';
     return host.isNotEmpty &&
         (host == 'localhost' ||
             host.contains('.') ||
@@ -218,6 +217,7 @@ class EntryFormUtils {
         EntryErrorKind.validation => l10n.entryErrorValidation,
         EntryErrorKind.cryptoFailure => l10n.entryErrorCrypto,
         EntryErrorKind.networkError => l10n.errorCannotConnectToServer,
+        EntryErrorKind.legacyFormat => l10n.entryErrorLegacyFormat,
         EntryErrorKind.unknown => l10n.entryErrorUnknown,
       };
 }

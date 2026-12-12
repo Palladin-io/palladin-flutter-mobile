@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../support/vector_helpers.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -34,7 +35,7 @@ void main() {
     session = AutoFillRepairSession(
       principalId: 'principal-1',
       identity: sessionIdentity,
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     when(() => indexes.durableUpdates).thenAnswer((_) => updates.stream);
     when(() => indexes.waitForCurrent(any())).thenAnswer((_) async {});
@@ -298,7 +299,7 @@ void main() {
           session = AutoFillRepairSession(
             principalId: 'principal-1',
             identity: Object(),
-            privateKey: Uint8List(32),
+            privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           );
       }
       native.complete();
@@ -578,7 +579,7 @@ void main() {
     final deny = coordinator.suspendRepairs();
 
     final blocked = await coordinator.synchronizePreparedIfAllowed(
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       vaultIds: const ['vault-a', 'vault-b'],
     );
 
@@ -838,13 +839,13 @@ void main() {
             session = AutoFillRepairSession(
               principalId: 'principal-1',
               identity: Object(),
-              privateKey: Uint8List(32),
+              privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
             );
           case 'principal':
             session = AutoFillRepairSession(
               principalId: 'principal-2',
               identity: sessionIdentity,
-              privateKey: Uint8List(32),
+              privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
             );
           case 'deny':
             coordinator.suspendRepairs();
@@ -907,13 +908,13 @@ void main() {
             session = AutoFillRepairSession(
               principalId: 'principal-1',
               identity: Object(),
-              privateKey: Uint8List(32),
+              privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
             );
           case 'principal':
             session = AutoFillRepairSession(
               principalId: 'principal-2',
               identity: sessionIdentity,
-              privateKey: Uint8List(32),
+              privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
             );
           case 'deny':
             coordinator.suspendRepairs();
@@ -972,7 +973,7 @@ void main() {
     session = AutoFillRepairSession(
       principalId: 'principal-1',
       identity: sessionIdentity,
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     releaseCurrent.complete();
     await coordinator.drainPending();
@@ -1004,7 +1005,7 @@ void main() {
       session = AutoFillRepairSession(
         principalId: 'principal-2',
         identity: sessionIdentity,
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       coordinator.replaceKnownVaults(const ['vault-b']);
       oldWait = false;
@@ -1041,7 +1042,7 @@ void main() {
       session = AutoFillRepairSession(
         principalId: 'principal-1',
         identity: sessionIdentity,
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       releaseCurrent.complete();
       await coordinator.drainPending();

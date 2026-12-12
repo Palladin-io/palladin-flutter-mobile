@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -33,7 +34,7 @@ void main() {
     userId: 'account',
     isOnboarded: true,
     isVaultLocked: false,
-    privateKey: Uint8List(32),
+    privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
   );
   const owner = MemberSyncSessionAuthority(
     principalId: 'account',

@@ -29,17 +29,26 @@ final class RecoveryKeyValidated extends RecoveryState {
   final String validatedMnemonic;
 }
 
-/// Step 2 success — the backend has been updated atomically with the
-/// new salts and wrapped private keys. The UI shows the freshly
-/// generated 24-word mnemonic so the user can back it up.
-final class RecoveryCompleted extends RecoveryState {
-  const RecoveryCompleted({required this.newRecoveryMnemonic});
+/// Step 2 prepared — new keys exist only in memory and nothing is stored or
+/// committed. The UI shows the new Emergency Kit and recovery phrase; the
+/// user confirms the phrase before [RecoveryCubit.confirmRecovery] commits.
+final class RecoveryAwaitingConfirmation extends RecoveryState {
+  const RecoveryAwaitingConfirmation({
+    required this.newRecoveryMnemonic,
+    required this.accountId,
+    required this.email,
+  });
 
-  /// Space-separated 24-word mnemonic returned from the crypto service.
-  /// Not the list variant — the UI needs to render per-word AND show
-  /// copy-to-clipboard, so a single canonical string keeps both paths
-  /// honest.
+  /// The new Secret Key for the Emergency Kit step is read from the cubit.
+  final String accountId;
+  final String email;
   final List<String> newRecoveryMnemonic;
+}
+
+/// The backend replaced the credential, KDF metadata and recovery material
+/// atomically; the new Secret Key is the current one on this device.
+final class RecoveryCompleted extends RecoveryState {
+  const RecoveryCompleted();
 }
 
 /// Any failure from either step — wrong mnemonic, missing recovery

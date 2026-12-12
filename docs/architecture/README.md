@@ -19,9 +19,9 @@ The **shared widget catalog lives in [`../../CLAUDE.md`](../../CLAUDE.md)** (sec
 
 | Doc | Covers |
 |-----|--------|
-| [features/auth.md](features/auth.md) | OAuth login |
+| [features/auth.md](features/auth.md) | E-mail + master-password login |
 | [features/unlock.md](features/unlock.md) | Master-password + biometric unlock |
-| [features/onboarding.md](features/onboarding.md) | Account-setup wizard (master password, mnemonic) |
+| [features/onboarding.md](features/onboarding.md) | Shared registration widgets, mnemonic and default-Vault provisioning |
 | [features/recovery.md](features/recovery.md) | Mnemonic-based account recovery |
 | [features/shell.md](features/shell.md) | Navigation shell, bottom nav, FAB ownership, settings drawer |
 | [features/vault.md](features/vault.md) | Vaults and entries (list, detail, create, edit) |
@@ -36,3 +36,5 @@ The **shared widget catalog lives in [`../../CLAUDE.md`](../../CLAUDE.md)** (sec
 **Rule: before working on a feature, read `docs/architecture/features/<feature>.md` first.** It tells you the cubit/bloc, the existing pages and widgets, the layering, and the cross-feature dependencies — so you extend rather than duplicate.
 
 Account consent and the client analytics lifecycle are documented in [features/privacy.md](features/privacy.md).
+
+Signature suites and the native ML-DSA-65 build are documented in [signature-suite.md](signature-suite.md).

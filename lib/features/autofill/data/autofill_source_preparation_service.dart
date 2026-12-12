@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../vault/data/services/member_sync_service.dart';
 import '../../vault/data/services/member_sync_session_authority_provider.dart';
 import '../domain/autofill_cache_invalidator.dart';
@@ -10,12 +9,10 @@ import 'autofill_source_access_service.dart';
 final class AutoFillSourcePreparationService
     implements AutoFillPreparedCacheSynchronizer {
   AutoFillSourcePreparationService({
-    required AutoFillSourceAccessService source,
-    required MemberAutoFillMetadataReader metadata,
-    required MemberSyncSessionAuthorityProvider authority,
-  }) : _source = source,
-       _metadata = metadata,
-       _authority = authority;
+    required this._source,
+    required this._metadata,
+    required this._authority,
+  });
 
   final AutoFillSourceAccessService _source;
   final MemberAutoFillMetadataReader _metadata;
@@ -42,7 +39,7 @@ final class AutoFillSourcePreparationService
 
   @override
   Future<void> synchronizePrepared({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required Iterable<String> vaultIds,
   }) async {
     _validatePrepared = null;

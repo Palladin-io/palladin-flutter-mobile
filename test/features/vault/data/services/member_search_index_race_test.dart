@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/member_sync_remote_datasource.dart';
@@ -15,6 +15,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_codec.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
 
@@ -68,8 +69,11 @@ void main() {
           () => crypto.openEntryDek(
             entryKey: any(named: 'entryKey'),
             vaultKey: any(named: 'vaultKey'),
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
+            entryId: any(named: 'entryId'),
           ),
-        ).thenAnswer((_) async => Uint8List(32));
+        ).thenAnswer((_) async => testEntryKey());
         when(
           () => crypto.openMemberIndex(
             envelope: any(named: 'envelope'),
@@ -81,9 +85,15 @@ void main() {
             await resume.future;
           }
           return {
+            'schema': 'palladin.member-index.v1',
+            'entryType': 'credential',
             'memberLabel': 'Synthetic',
-            'entryType': 1,
-            'searchFields': <String>[],
+            'description': null,
+            'icon': null,
+            'color': null,
+            'username': null,
+            'urlDomain': null,
+            'customIndex': <Object>[],
           };
         });
         when(
@@ -96,37 +106,30 @@ void main() {
             expectedMemberKeyGeneration: any(
               named: 'expectedMemberKeyGeneration',
             ),
+            memberKeyVersion: any(named: 'memberKeyVersion'),
           ),
-        ).thenAnswer((_) async => Uint8List(32));
-        final sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open(
-            Platform.environment['PALLADIN_LIBSODIUM_PATH'] ??
-                (Platform.isMacOS
-                    ? '/opt/homebrew/lib/libsodium.dylib'
-                    : 'libsodium.so'),
-          ),
-        );
+        ).thenAnswer((_) async => testVaultKey());
         final service = MemberSyncService(
           remote: _Remote(),
           cache: cache,
           entryCrypto: crypto,
           vaultKeys: keys,
-          searchIndexCodec: MemberSearchIndexCodec(
-            sodiumLoader: () async {
-              if (phase == 'seal') {
-                entered.complete();
-                await resume.future;
-              }
-              return sodium;
-            },
-          ),
+          searchIndexCodec: _PausingCodec(() async {
+            if (phase == 'seal') {
+              entered.complete();
+              await resume.future;
+            }
+          }),
           now: () => snapshot.accessContext.issuedAt,
         );
         addTearDown(service.lock);
         final context = snapshot.accessContext;
         final opening = service.unlockCached(
           vaultId: id,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: MemberSyncSessionAuthority(
             principalId: context.principalId,
             organizationId: context.organizationId,
@@ -174,6 +177,29 @@ void main() {
         );
         expect(service.search(''), isEmpty);
       },
+    );
+  }
+}
+
+/// Pauses at the start of each seal so a canonical advancement can interleave.
+final class _PausingCodec extends MemberSearchIndexCodec {
+  _PausingCodec(this.beforeSeal);
+
+  final Future<void> Function() beforeSeal;
+
+  @override
+  Future<MemberSearchIndexBundle> seal({
+    required List<MemberIndexEntry> entries,
+    required MemberSyncCacheState state,
+    required core.SecretKeyHandle vaultKey,
+    MemberSearchIndexBundle? previous,
+  }) async {
+    await beforeSeal();
+    return super.seal(
+      entries: entries,
+      state: state,
+      vaultKey: vaultKey,
+      previous: previous,
     );
   }
 }

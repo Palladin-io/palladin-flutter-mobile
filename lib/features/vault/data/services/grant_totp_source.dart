@@ -55,15 +55,16 @@ abstract final class GrantTotpSource {
       throw const FormatException('Invalid Grant TOTP source');
     }
     final secret = value['secret'];
+    // Mirrors the core and GrantPayload v2 minimum of 16 characters (80 bits).
     if (secret is! String ||
-        secret.length < 26 ||
+        secret.length < 16 ||
         secret.length > 1024 ||
         !RegExp(r'^[A-Z2-7]+$').hasMatch(secret) ||
         !const {0, 2, 4, 5, 7}.contains(secret.length % 8)) {
       throw const FormatException('Invalid Grant TOTP source');
     }
     // RFC 4648: unused bits of the final symbol must be zero. Length above
-    // ensures at least 128 decoded bits; no decoded seed buffer is needed.
+    // ensures at least 80 decoded bits; no decoded seed buffer is needed.
     final unused = (secret.length * 5) % 8;
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     if ((alphabet.indexOf(secret[secret.length - 1]) & ((1 << unused) - 1)) !=

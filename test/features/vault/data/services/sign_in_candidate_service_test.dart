@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
@@ -102,7 +103,7 @@ void main() {
               vaultId: _vault,
               entryId: _self,
             ),
-            memberPrivateKey: key,
+            memberPrivateKey: testMemberPrivateKeyFrom(key),
           );
 
       expect(opened, [_work, _hidden]);
@@ -160,7 +161,9 @@ void main() {
           provider: SignInProvider.google,
           vaultIds: const [_vault],
           exclude: const SignInEntryReference(vaultId: _vault, entryId: _self),
-          memberPrivateKey: Uint8List.fromList(List.filled(32, 7)),
+          memberPrivateKey: testMemberPrivateKeyFrom(
+            Uint8List.fromList(List.filled(32, 7)),
+          ),
         );
 
     expect(result.map((candidate) => candidate.reference.entryId), [_work]);

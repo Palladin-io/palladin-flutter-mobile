@@ -1,9 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:ffi';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
@@ -11,6 +8,8 @@ import '../../test/fixtures/autofill/ios_member_runtime_fixture.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 void main() {
   {
@@ -19,15 +18,6 @@ void main() {
       () async {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
-        final sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open(
-            Platform.environment['PALLADIN_LIBSODIUM_PATH'] ??
-                (Platform.isMacOS
-                    ? '/opt/homebrew/lib/libsodium.dylib'
-                    : 'libsodium.so'),
-          ),
-        );
-        SodiumProvider.debugOverride = sodium;
         final directory = await Directory.systemTemp.createTemp(
           'palladin-extension-real-',
         );
@@ -48,7 +38,7 @@ void main() {
           },
         );
         try {
-          final fixture = jsonDecode(syntheticFixture) as Map<String, dynamic>;
+          final fixture = await xwingSyntheticFixture();
           const vault = '22222222-2222-4222-8222-222222222222';
           const member = '44444444-4444-4444-8444-444444444444';
           const org = '11111111-1111-4111-8111-111111111111';
@@ -103,23 +93,19 @@ void main() {
             accountId: member,
             kdfSalt: kdfSalt,
           );
-          final master = Uint8List.fromList(derived.masterKey);
+          final master = vectors.exportKeyBytes(key: derived.masterKey);
           derived.dispose();
-          final secureMaster = sodium_ffi.SecureKey.fromList(sodium, master);
-          final nonce = sodium.randombytes.buf(
-            sodium.crypto.secretBox.nonceBytes,
-          );
+          final nonce = core.randomBytes(length: 24);
           final private = base64Decode(fixture['privateKey'] as String);
           final encryptedPrivateKey = base64Encode([
             ...nonce,
-            ...sodium.crypto.secretBox.easy(
-              message: private,
+            ...vectors.secretboxSeal(
+              plaintext: private,
               nonce: nonce,
-              key: secureMaster,
+              key: master,
             ),
           ]);
           private.fillRange(0, private.length, 0);
-          secureMaster.dispose();
           master.fillRange(0, master.length, 0);
           Map<String, Object?> arguments() => {
             'databasePath': databasePath,
@@ -167,7 +153,6 @@ void main() {
         } finally {
           await db.close();
           await directory.delete(recursive: true);
-          SodiumProvider.debugOverride = null;
         }
       },
     );

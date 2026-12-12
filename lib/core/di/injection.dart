@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import '../../features/autofill/data/autofill_token_authority_guard.dart';
 import '../../features/autofill/data/shared_member_database.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
+
 import '../storage/device_secure_storage.dart';
+import '../utils/app_logger.dart';
 import '../storage/ios_biometric_key_store.dart';
 import '../storage/protected_account_unlock_reader.dart';
 import '../../features/autofill/data/autofill_request_controller.dart';
@@ -12,11 +17,24 @@ import '../../features/autofill/data/autofill_source_access_service.dart';
 import '../../features/autofill/data/autofill_source_invalidator.dart';
 import '../../features/autofill/data/autofill_source_preparation_service.dart';
 import '../../features/autofill/data/autofill_source_configuration_loader.dart';
+import '../storage/account_secret_store.dart';
+import '../crypto/identity/device_pairing.dart';
+import '../crypto/identity/qr_sign_in.dart';
+import '../storage/device_owner_verifier.dart';
+import '../../features/secret_key/data/datasources/qr_sign_in_remote_datasource.dart';
+import '../../features/secret_key/presentation/cubit/qr_sign_in_approval_cubit.dart';
+import '../../features/secret_key/data/datasources/secret_key_transfer_remote_datasource.dart';
+import '../../features/secret_key/presentation/cubit/device_transfer_sender_cubit.dart';
+import '../../features/secret_key/presentation/cubit/secret_key_acquisition_cubit.dart';
+import '../../features/secret_key/data/services/emergency_kit_pdf_service.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../features/vault/data/datasources/entry_sharing_remote_datasource.dart';
 import '../../features/vault/data/datasources/entry_share_copy_datasource.dart';
+import '../../features/vault/data/datasources/vault_signing_key_remote_datasource.dart';
+import '../../features/vault/data/services/vault_signing_key_migration_service.dart';
 import '../../features/vault/data/services/agent_discovery_reconciler.dart';
 import '../../features/vault/data/services/entry_sharing/entry_share_copy_service.dart';
 import '../../features/vault/data/services/entry_sharing/entry_share_crypto_service.dart';
@@ -52,11 +70,7 @@ import '../../features/autofill/data/autofill_cache_bridge.dart';
 import '../../features/autofill/data/autofill_mutation_notifier.dart';
 import '../../features/autofill/domain/autofill_cache_invalidator.dart';
 import '../../features/onboarding/data/datasources/onboarding_remote_datasource.dart';
-import '../../features/onboarding/data/repositories/onboarding_repository_impl.dart';
 import '../../features/onboarding/data/services/default_vault_provisioner.dart';
-import '../../features/onboarding/data/services/onboarding_crypto_service.dart';
-import '../../features/onboarding/domain/repositories/onboarding_repository.dart';
-import '../../features/onboarding/presentation/cubit/onboarding_cubit.dart';
 import '../../features/api_keys/presentation/bloc/api_keys_cubit.dart';
 import '../../features/agents/data/datasources/agents_remote_data_source.dart';
 import '../../features/agents/data/repositories/agent_pairing_repository.dart';
@@ -137,7 +151,6 @@ import '../../features/vault/data/export/export_sharer.dart';
 import '../../features/vault/data/export/protected_export_staging.dart';
 import '../../features/vault/data/export/export_serializers.dart';
 import '../../features/vault/data/export/canonical_export_service.dart';
-import '../../features/vault/data/services/entry_crypto_service.dart';
 import '../../features/vault/data/services/encrypted_presentation_asset_service.dart';
 import '../../features/vault/data/services/member_sync_cache.dart';
 import '../../features/vault/data/services/member_sync_service.dart';
@@ -302,7 +315,7 @@ void configureDependencies(EnvConfig config) {
       biometricKeyStore: getIt<BiometricKeyStore>(),
       autoFillCacheInvalidator: getIt<AutoFillCacheInvalidator>(),
       currentEntryCacheInvalidator: getIt<MemberSyncService>(),
-      googleServerClientId: config.googleServerClientId,
+      accountSecrets: getIt<AccountSecretStore>(),
     ),
   );
 
@@ -329,6 +342,8 @@ void configureDependencies(EnvConfig config) {
   // dropped when the cubit closes.
   getIt.registerFactory<RegisterCubit>(
     () => RegisterCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
+      accountDatasource: getIt<AccountRemoteDatasource>(),
       datasource: getIt<PasswordAuthRemoteDatasource>(),
       cryptoService: getIt<PasswordAuthCryptoService>(),
       tokenStorage: getIt<SecureTokenStorage>(),
@@ -336,6 +351,7 @@ void configureDependencies(EnvConfig config) {
   );
   getIt.registerFactory<LoginCubit>(
     () => LoginCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
       datasource: getIt<PasswordAuthRemoteDatasource>(),
       identityKdfService: getIt<IdentityKdfService>(),
       accountDatasource: getIt<AccountRemoteDatasource>(),
@@ -374,12 +390,9 @@ void configureDependencies(EnvConfig config) {
     () => DeepLinkService(webOrigin: config.sharingWebOrigin),
   );
 
-  // Onboarding — data layer
+  // Default Vault provisioning
   getIt.registerLazySingleton<OnboardingRemoteDatasource>(
     () => OnboardingRemoteDatasource(getIt<Dio>()),
-  );
-  getIt.registerLazySingleton<OnboardingCryptoService>(
-    () => OnboardingCryptoService(),
   );
   getIt.registerLazySingleton<DefaultVaultProvisioner>(
     () => DefaultVaultProvisioner(
@@ -390,24 +403,6 @@ void configureDependencies(EnvConfig config) {
       onDefaultVaultCreated: () =>
           getIt<AgentTestsVaultSeeder>().requestAfterDefaultVault(),
     ),
-  );
-  getIt.registerLazySingleton<OnboardingRepository>(
-    () => OnboardingRepositoryImpl(
-      remoteDatasource: getIt<OnboardingRemoteDatasource>(),
-      cryptoService: getIt<OnboardingCryptoService>(),
-      // VaultCryptoService is needed to generate a wrapped VK for the
-      // default vault during onboarding, before the private key is cached
-      // in auth state. Registered after the vault section below; get_it
-      // resolves lazily so ordering in this file does not matter.
-      defaultVaultProvisioner: getIt<DefaultVaultProvisioner>(),
-      tokenStorage: getIt<SecureTokenStorage>(),
-    ),
-  );
-
-  // Onboarding — presentation layer (factory: fresh wizard state
-  // per entry, never persisted across sessions)
-  getIt.registerFactory<OnboardingCubit>(
-    () => OnboardingCubit(repository: getIt<OnboardingRepository>()),
   );
 
   // Unlock — data layer
@@ -425,12 +420,64 @@ void configureDependencies(EnvConfig config) {
     ),
   );
   getIt.registerLazySingleton<UnlockCryptoService>(() => UnlockCryptoService());
-  getIt.registerLazySingleton<IdentityKdfService>(IdentityKdfService.new);
+  getIt.registerLazySingleton<IdentityKdfService>(
+    () => IdentityKdfService(accountSecrets: getIt<AccountSecretStore>()),
+  );
+
+  // Secret Key — trusted-device copy and device-to-device transfer relay.
+  getIt.registerLazySingleton<AccountSecretStore>(AccountSecretStore.new);
+  unawaited(
+    getIt<AccountSecretStore>().migrateLegacyKeychainItems().catchError((
+      Object error,
+    ) {
+      AppLogger.w(
+        'SecretKey',
+        'Keychain migration deferred: ${error.runtimeType}',
+      );
+    }),
+  );
+  getIt.registerLazySingleton<DevicePairingCrypto>(DevicePairingCrypto.new);
+  getIt.registerLazySingleton<SecretKeyTransferRemoteDatasource>(
+    () => SecretKeyTransferRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerFactoryParam<DeviceTransferSenderCubit, String, void>(
+    (accountId, _) => DeviceTransferSenderCubit(
+      accountId: accountId,
+      datasource: getIt<SecretKeyTransferRemoteDatasource>(),
+      crypto: getIt<DevicePairingCrypto>(),
+      secretStore: getIt<AccountSecretStore>(),
+    ),
+  );
+  getIt.registerLazySingleton<QrSignInRemoteDatasource>(
+    () => QrSignInRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerFactoryParam<QrSignInApprovalCubit, String, void>(
+    (accountId, _) => QrSignInApprovalCubit(
+      accountId: accountId,
+      datasource: getIt<QrSignInRemoteDatasource>(),
+      accountDatasource: getIt<AccountRemoteDatasource>(),
+      crypto: QrSignInCrypto(),
+      secretStore: getIt<AccountSecretStore>(),
+      sessionStore: getIt<VaultSessionStore>(),
+      verifier: DeviceOwnerVerifier(),
+    ),
+  );
+  getIt.registerFactoryParam<SecretKeyAcquisitionCubit, String, void>(
+    (accountId, _) => SecretKeyAcquisitionCubit(
+      accountId: accountId,
+      datasource: getIt<SecretKeyTransferRemoteDatasource>(),
+      crypto: getIt<DevicePairingCrypto>(),
+    ),
+  );
+  getIt.registerLazySingleton<EmergencyKitPdfService>(
+    EmergencyKitPdfService.new,
+  );
 
   // Unlock — presentation layer (factory: fresh cubit on each mount
   // so failed-password state doesn't leak between unlock sessions)
   getIt.registerFactory<UnlockCubit>(
     () => UnlockCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
       datasource: getIt<AccountRemoteDatasource>(),
       cryptoService: getIt<UnlockCryptoService>(),
       keyStore: getIt<BiometricKeyStore>(),
@@ -460,6 +507,7 @@ void configureDependencies(EnvConfig config) {
   // any failed-recovery state is discarded when the user leaves)
   getIt.registerFactory<RecoveryCubit>(
     () => RecoveryCubit(
+      accountSecrets: getIt<AccountSecretStore>(),
       datasource: getIt<RecoveryRemoteDatasource>(),
       cryptoService: getIt<RecoveryCryptoService>(),
       sessionUserId: () => getIt<SecureTokenStorage>().userId,
@@ -539,12 +587,26 @@ void configureDependencies(EnvConfig config) {
       envelopes: getIt<VaultProtocolEnvelopeService>(),
     ),
   );
+  getIt.registerLazySingleton<VaultSigningKeyRemoteDatasource>(
+    () => VaultSigningKeyRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerLazySingleton<VaultSigningKeyMigrationService>(
+    () => VaultSigningKeyMigrationService(
+      vaults: getIt<VaultRemoteDatasource>(),
+      remote: getIt<VaultSigningKeyRemoteDatasource>(),
+      vaultCrypto: getIt<VaultCryptoService>(),
+      keys: getIt<VaultRotationCryptoService>(),
+      // Lazy: the canonical Entry service also depends on this migration.
+      scriptPackages: () => getIt<CanonicalEntryDetailService>(),
+    ),
+  );
   getIt.registerLazySingleton<AgentDiscoveryReconciler>(
     () => AgentDiscoveryReconciler(
       vaults: getIt<VaultRemoteDatasource>(),
       discovery: getIt<AgentDiscoveryRemoteDatasource>(),
       vaultCrypto: getIt<VaultCryptoService>(),
       crypto: getIt<VaultRotationCryptoService>(),
+      signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
       organizationId: () => getIt<AuthRepository>().getOrganizationId(),
     ),
   );
@@ -590,6 +652,7 @@ void configureDependencies(EnvConfig config) {
       entryV2: getIt<EntryV2CryptoService>(),
       autoFillMutationNotifier: getIt<AutoFillMutationNotifier>(),
       scriptPackages: getIt<ScriptExecutionPackageService>(),
+      signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
     ),
   );
   getIt.registerLazySingleton<ScriptAccessImpactService>(
@@ -677,7 +740,6 @@ void configureDependencies(EnvConfig config) {
   );
 
   // Entry — data layer
-  getIt.registerLazySingleton<EntryCryptoService>(() => EntryCryptoService());
   getIt.registerLazySingleton<TotpService>(() => const TotpService());
   getIt.registerLazySingleton<EntryRemoteDatasource>(
     () => EntryRemoteDatasource(getIt<Dio>()),
@@ -724,8 +786,6 @@ void configureDependencies(EnvConfig config) {
   getIt.registerLazySingleton<EntryRepository>(
     () => EntryRepositoryImpl(
       entryDatasource: getIt<EntryRemoteDatasource>(),
-      vaultDatasource: getIt<VaultRemoteDatasource>(),
-      cryptoService: getIt<EntryCryptoService>(),
       canonicalImport: getIt<CanonicalImportProjectionService>(),
       autoFillMutationNotifier: getIt<AutoFillMutationNotifier>(),
       localCurrentEntry: getIt<LocalCurrentEntryService>(),
@@ -795,10 +855,8 @@ void configureDependencies(EnvConfig config) {
     ),
   );
   getIt.registerFactory<CreateEntryCubit>(
-    () => CreateEntryCubit(
-      repository: getIt<EntryRepository>(),
-      keyCreationService: getIt<KeyEntryCreationService>(),
-    ),
+    () =>
+        CreateEntryCubit(keyCreationService: getIt<KeyEntryCreationService>()),
   );
   getIt.registerFactory<AgentDiscoveryCubit>(
     () => AgentDiscoveryCubit(getIt<AgentDiscoveryRemoteDatasource>()),
@@ -995,7 +1053,6 @@ void configureDependencies(EnvConfig config) {
     () => LocalGrantReasonResolver(
       vaults: getIt<VaultRemoteDatasource>(),
       keys: getIt<VaultRotationCryptoService>(),
-      discovery: getIt<AgentDiscoveryRemoteDatasource>(),
     ),
   );
   getIt.registerLazySingleton<GrantEntryLabelResolver>(
@@ -1089,6 +1146,7 @@ void configureDependencies(EnvConfig config) {
       vaultKeys: getIt<VaultRotationCryptoService>(),
       canonicalEntries: getIt<CanonicalEntryDetailService>(),
       discovery: getIt<AgentDiscoveryRemoteDatasource>(),
+      signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
       scriptPackages: getIt<ScriptExecutionPackageService>(),
     ),
   );

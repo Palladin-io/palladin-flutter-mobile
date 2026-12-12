@@ -1,8 +1,7 @@
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,18 +10,11 @@ import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
 
 void main() {
   test(
     'creates only encrypted material and retries the identical atomic payload',
     () async {
-      final library = Platform.environment['PALLADIN_LIBSODIUM_PATH'];
-      final sodium = await _loadSodium(library);
-      if (sodium == null) {
-        markTestSkipped('libsodium is unavailable on this test host');
-        return;
-      }
       const organizationId = '11111111-1111-4111-8111-111111111111';
       const userId = '22222222-2222-4222-8222-222222222222';
       const vaultId = '33333333-3333-4333-8333-333333333333';
@@ -98,11 +90,10 @@ void main() {
         remote: VaultRemoteDatasource(dio),
         accountRemote: AccountRemoteDatasource(dio),
         tokenStorage: SecureTokenStorage(const FlutterSecureStorage()),
-        crypto: VaultCryptoService(sodiumLoader: () async => sodium),
-        sodiumLoader: () async => sodium,
+        crypto: VaultCryptoService(),
       );
-      final memberPrivateKey = Uint8List.fromList(
-        List<int>.generate(32, (index) => index + 1),
+      final memberPrivateKey = testMemberPrivateKeyFrom(
+        Uint8List.fromList(List<int>.generate(32, (index) => index + 1)),
       );
 
       Future<void> create() async {
@@ -149,6 +140,18 @@ void main() {
         'agentMessageKeyVersion': 1,
         'manifestSigningKeyVersion': 1,
       });
+      // key-wrapper v1 (palladin-protocol 942f3bb): absent descriptor fields are
+      // omitted; the backend rejects an explicit null as malformed.
+      final wire = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
+      final creatorDescriptor =
+          ((wire['creatorVaultKey'] as Map<String, dynamic>)['wrappedVaultKey']
+                  as Map<String, dynamic>)['descriptor']
+              as Map<String, dynamic>;
+      expect(jsonEncode(creatorDescriptor), isNot(contains('null')));
+      expect(
+        (creatorDescriptor['scope'] as Map).keys,
+        unorderedEquals({'organizationId', 'vaultId', 'memberId'}),
+      );
       final serialized = jsonEncode(payload);
       expect(serialized, isNot(contains('Highly Secret Vault')));
       expect(serialized, isNot(contains('Confidential description')));
@@ -172,8 +175,8 @@ void main() {
       );
 
       await expectLater(create(), throwsA(isA<DioException>()));
-      final changedMemberKey = Uint8List.fromList(
-        List<int>.generate(32, (index) => index + 2),
+      final changedMemberKey = testMemberPrivateKeyFrom(
+        Uint8List.fromList(List<int>.generate(32, (index) => index + 2)),
       );
       await service.create(
         name: 'Highly Secret Vault',
@@ -190,14 +193,4 @@ void main() {
       );
     },
   );
-}
-
-Future<sodium_ffi.SodiumSumo?> _loadSodium(String? library) async {
-  try {
-    return await sodium_ffi.SodiumSumoInit.init(
-      () => DynamicLibrary.open(library ?? 'libsodium.so'),
-    );
-  } on ArgumentError {
-    return null;
-  }
 }

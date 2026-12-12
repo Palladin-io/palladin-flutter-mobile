@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/member_index_entry.dart';
@@ -18,17 +17,14 @@ typedef ExportWriterFactory = ExportWriter Function(ExportFormat format);
 /// each record into protected staging. No plaintext is sent to the backend.
 final class CanonicalExportService {
   CanonicalExportService({
-    required MemberEntryListLoader index,
-    required CanonicalEntryDetailService canonical,
-    required EntryRemoteDatasource entries,
-    required ExportWriterFactory writerFactory,
+    required this._index,
+    required this._canonical,
+    required this._entries,
+    required this._writerFactory,
     this.pageSize = 100,
     this.maximumEntries = 20000,
     this.maximumExportRecords = 50000,
-  }) : _index = index,
-       _canonical = canonical,
-       _entries = entries,
-       _writerFactory = writerFactory;
+  });
 
   final MemberEntryListLoader _index;
   final CanonicalEntryDetailService _canonical;
@@ -43,13 +39,12 @@ final class CanonicalExportService {
     required String vaultId,
     required String vaultName,
     required ExportOptions options,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const ExportException(ExportErrorKind.locked);
     }
     final epoch = ++_epoch;
-    final keyCopy = Uint8List.fromList(memberPrivateKey);
     final writer = _writerFactory(options.format);
     CanonicalEntryExportSession? session;
     var started = false;
@@ -57,7 +52,7 @@ final class CanonicalExportService {
     try {
       final all = await _index.load(
         vaultId: vaultId,
-        memberPrivateKey: keyCopy,
+        memberPrivateKey: memberPrivateKey,
       );
       _check(epoch);
       if (all.length > maximumEntries) {
@@ -81,7 +76,7 @@ final class CanonicalExportService {
       }
       session = await _canonical.beginExportSession(
         vaultId: vaultId,
-        memberPrivateKey: keyCopy,
+        memberPrivateKey: memberPrivateKey,
       );
       _check(epoch);
       await writer.start(vaultId: vaultId, vaultName: vaultName);
@@ -137,7 +132,6 @@ final class CanonicalExportService {
         }
       }
       session?.close();
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
   }
 

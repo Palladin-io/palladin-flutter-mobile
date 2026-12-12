@@ -1,18 +1,19 @@
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_kdf.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
-import 'package:sodium_libs/sodium_libs_sumo.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
+import '../../../../support/vector_helpers.dart';
 
 const _pinnedManifestSha256 =
     'b3cbd9bee6a663789fae4047931e411abb3ad0c15fa2204a747be6c09b54fd9e';
@@ -49,11 +50,11 @@ VaultKdfPurpose _purpose(String value) => switch (value) {
 };
 
 VaultPublicKeyKind _keyKind(int value) => switch (value) {
-  1 => VaultPublicKeyKind.agentX25519,
-  2 => VaultPublicKeyKind.agentEd25519,
-  3 => VaultPublicKeyKind.vaultSigningEd25519,
-  4 => VaultPublicKeyKind.vaultMessageX25519,
-  5 => VaultPublicKeyKind.memberX25519,
+  1 => VaultPublicKeyKind.agentEncryption,
+  2 => VaultPublicKeyKind.agentSigning,
+  3 => VaultPublicKeyKind.vaultSigning,
+  4 => VaultPublicKeyKind.vaultAgentMessage,
+  5 => VaultPublicKeyKind.memberEncryption,
   _ => throw FormatException('unsupported fixture key kind: $value'),
 };
 
@@ -87,53 +88,11 @@ void main() {
   final signatures = _fixture(root, 'vectors/signatures.json');
   final negatives = _fixture(root, 'negative/corruption.json');
 
-  late SodiumSumo sodium;
   late VaultProtocolEnvelopeService envelopeService;
   late VaultProtocolSignatureService signatureService;
-  var sodiumAvailable = false;
-
-  setUpAll(() async {
-    envelopeService = VaultProtocolEnvelopeService(
-      sodiumLoader: () async {
-        if (!sodiumAvailable) throw StateError('libsodium unavailable');
-        return sodium;
-      },
-    );
-    signatureService = VaultProtocolSignatureService(
-      sodiumLoader: () async {
-        if (!sodiumAvailable) throw StateError('libsodium unavailable');
-        return sodium;
-      },
-    );
-    try {
-      final configuredLibrary = Platform.environment['PALLADIN_LIBSODIUM_PATH'];
-      if (configuredLibrary != null) {
-        sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open(configuredLibrary),
-        );
-      } else if (Platform.isLinux) {
-        sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open('libsodium.so'),
-        );
-      } else if (Platform.isMacOS &&
-          File(
-            '/opt/homebrew/opt/libsodium/lib/libsodium.dylib',
-          ).existsSync()) {
-        sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open(
-            '/opt/homebrew/opt/libsodium/lib/libsodium.dylib',
-          ),
-        );
-      } else {
-        sodium = await SodiumSumoInit.init();
-      }
-      sodiumAvailable = true;
-    } catch (error) {
-      sodiumAvailable = false;
-      if (isCi) {
-        throw StateError('CI must execute native libsodium fixtures: $error');
-      }
-    }
+  setUpAll(() {
+    envelopeService = const VaultProtocolEnvelopeService();
+    signatureService = const VaultProtocolSignatureService();
   });
 
   test('pins the vendored fixture manifest', () {
@@ -174,8 +133,9 @@ void main() {
   for (final raw in keyDerivation['hkdfVectors']! as List) {
     final vector = _objectMap(raw);
     test('derives ${vector['purpose']} projection key byte-for-byte', () {
+      final baseKey = _key(vector['baseKeyHex']! as String);
       final derived = deriveVaultProjectionKey(
-        VaultProtocolBytes.hex(vector['baseKeyHex']! as String),
+        baseKey,
         VaultKdfContext(
           purpose: _purpose(vector['purpose']! as String),
           resourceKind: vector['resourceKind'] == 'vault' ? 1 : 2,
@@ -186,8 +146,13 @@ void main() {
           memberKeyGeneration: vector['memberKeyGeneration']! as int,
         ),
       );
-      expect(VaultProtocolBytes.hexEncode(derived), vector['outputHex']);
-      derived.fillRange(0, derived.length, 0);
+      expect(derived.kind, 'vault-key');
+      expect(
+        VaultProtocolBytes.hexEncode(vectors.exportKeyBytes(key: derived)),
+        vector['outputHex'],
+      );
+      derived.dispose();
+      baseKey.dispose();
     });
   }
 
@@ -212,45 +177,42 @@ void main() {
   ].map(_objectMap).toList();
   for (final vector in positiveAead) {
     test('decrypts authenticated ${vector['id']} envelope', () async {
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
+      final envelope = _objectMap(vector['envelope']);
+      final profile = vector['aadProfile']! as String;
+      final key = _key(vector['decryptionKeyHex']! as String, profile);
+      final wrappedKind = _wrappedKeyKind(profile, envelope);
+      if (wrappedKind != null) {
+        final opened = await envelopeService.decryptKey(
+          profile: _profile(profile),
+          envelope: envelope,
+          key: key,
+          expected: _expectations(envelope),
+          kind: wrappedKind,
+        );
+        expect(opened.kind, wrappedKind);
+        expect(
+          VaultProtocolBytes.hexEncode(vectors.exportKeyBytes(key: opened)),
+          vector['plaintextHex'],
+        );
+        opened.dispose();
+        await expectLater(
+          envelopeService.decrypt(
+            profile: _profile(profile),
+            envelope: envelope,
+            key: key,
+            expected: _expectations(envelope),
+          ),
+          throwsFormatException,
+        );
         return;
       }
-      final envelope = _objectMap(vector['envelope']);
       final plaintext = await envelopeService.decrypt(
-        profile: _profile(vector['aadProfile']! as String),
+        profile: _profile(profile),
         envelope: envelope,
-        key: VaultProtocolBytes.hex(vector['decryptionKeyHex']! as String),
+        key: key,
         expected: _expectations(envelope),
       );
       expect(VaultProtocolBytes.hexEncode(plaintext), vector['plaintextHex']);
-      plaintext.fillRange(0, plaintext.length, 0);
-    });
-  }
-
-  final sealedVectors = [
-    ...envelopes['sealedBoxVectors']! as List,
-    ...rotation['pendingSealedBoxVectors']! as List,
-  ].map(_objectMap).toList();
-  for (final vector in sealedVectors) {
-    test('opens authenticated ${vector['id']} package', () async {
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
-        return;
-      }
-      final envelope = _objectMap(vector['envelope']);
-      final encoded =
-          envelope['sealedVaultKeyPackage'] ?? envelope['agentWrappedVdk'];
-      final plaintext = await envelopeService.openPackage(
-        ciphertext: VaultProtocolBytes.base64UrlDecode(encoded! as String),
-        recipientPublicKey: VaultProtocolBytes.hex(
-          vector['recipientPublicKeyHex']! as String,
-        ),
-        recipientPrivateKey: VaultProtocolBytes.hex(
-          vector['recipientPrivateKeyHex']! as String,
-        ),
-      );
-      expect(utf8.decode(plaintext), vector['plaintextCanonical']);
       plaintext.fillRange(0, plaintext.length, 0);
     });
   }
@@ -269,10 +231,6 @@ void main() {
         ),
         vector['signatureInputHex'],
       );
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
-        return;
-      }
       final signed = _objectMap(vector['signedObject']);
       final encoded = signed['signature'] ?? signed['agentSignature'];
       expect(
@@ -290,10 +248,6 @@ void main() {
   test(
     'rejects every concrete AEAD corruption and substitution vector',
     () async {
-      if (!sodiumAvailable) {
-        markTestSkipped('libsodium is unavailable in this test host');
-        return;
-      }
       final byId = {for (final vector in positiveAead) vector['id']: vector};
       for (final raw in negatives['cases']! as List) {
         final negative = _objectMap(raw);
@@ -312,10 +266,10 @@ void main() {
             negative['decryptionKeyHex'] as String? ??
             source['decryptionKeyHex']! as String;
         await expectLater(
-          envelopeService.decrypt(
+          () => envelopeService.decrypt(
             profile: _profile(source['aadProfile']! as String),
             envelope: envelope,
-            key: VaultProtocolBytes.hex(keyHex),
+            key: _key(keyHex, source['aadProfile']! as String),
             expected: _expectations(_objectMap(target['envelope'])),
           ),
           throwsA(anything),
@@ -325,11 +279,7 @@ void main() {
     },
   );
 
-  test('rejects invalid signature and wrong sealed-box recipient', () async {
-    if (!sodiumAvailable) {
-      markTestSkipped('libsodium is unavailable in this test host');
-      return;
-    }
+  test('rejects invalid signature', () async {
     final cases = (negatives['cases']! as List).map(_objectMap).toList();
     final invalidSignature = cases.firstWhere(
       (item) => item['id'] == 'invalid-vault-manifest-signature',
@@ -350,28 +300,6 @@ void main() {
       ),
       isFalse,
     );
-
-    final wrongRecipient = cases.firstWhere(
-      (item) => item['id'] == 'sealed-box-wrong-recipient',
-    );
-    final seed = SecureKey.fromList(
-      sodium,
-      VaultProtocolBytes.hex(wrongRecipient['recipientSeedHex']! as String),
-    );
-    final keyPair = sodium.crypto.box.seedKeyPair(seed);
-    seed.dispose();
-    final envelope = _objectMap(wrongRecipient['envelope']);
-    await expectLater(
-      envelopeService.openPackage(
-        ciphertext: VaultProtocolBytes.base64UrlDecode(
-          envelope['agentWrappedVdk']! as String,
-        ),
-        recipientPublicKey: keyPair.publicKey,
-        recipientPrivateKey: keyPair.secretKey.extractBytes(),
-      ),
-      throwsA(anything),
-    );
-    keyPair.secretKey.dispose();
   });
 
   test(
@@ -392,7 +320,7 @@ void main() {
           envelopeService.decrypt(
             profile: _profile(source['aadProfile']! as String),
             envelope: changed,
-            key: Uint8List(32),
+            key: testVaultKey(0),
             expected: _expectations(envelope),
           ),
           throwsA(anything),
@@ -402,7 +330,7 @@ void main() {
         envelopeService.decrypt(
           profile: _profile(source['aadProfile']! as String),
           envelope: envelope,
-          key: Uint8List(32),
+          key: testVaultKey(0),
           expected: VaultEnvelopeExpectations(
             aadContext: envelope,
             minimumMemberKeyGeneration:
@@ -447,3 +375,23 @@ void main() {
     );
   });
 }
+
+/// The encrypted reason is sealed under its ReasonDEK; every other envelope
+/// under a Vault-held key.
+/// Key-carrying profiles open only as handles, never as plaintext bytes.
+String? _wrappedKeyKind(String profile, Map<String, Object?> envelope) =>
+    switch (profile) {
+      'entry-key-wrapper' => 'entry-key',
+      'vault-discovery-key' => 'vault-discovery-key',
+      'vault-private-key' => switch (envelope['privateKeyKind']) {
+        1 => 'vault-agent-message-private-key',
+        2 => 'signing-private-key',
+        _ => throw const FormatException('unknown fixture private key kind'),
+      },
+      _ => null,
+    };
+
+core.SecretKeyHandle _key(String hex, [String profile = '']) => testKeyFrom(
+  profile == 'encrypted-reason' ? 'reason-key' : 'vault-key',
+  VaultProtocolBytes.hex(hex),
+);

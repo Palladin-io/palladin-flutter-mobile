@@ -133,7 +133,7 @@ the library route and are cleared on lock even while the Vaults segment is activ
 
 - `VaultRotationService` starts after unlock, lists only server-owned pending work, claims a fenced lease, verifies that the claimed plan matches the listed immutable generations/epochs, and uploads pages of at most 100 prepared envelopes. It retries a dirty atomic commit at most three times.
 - Lease renewal receives a new fencing token and reopens the claimant's pending VK, VDK, and private-key envelopes. Every pending secret must match the process-local seed in constant time; a reset, changed plan, missing seed, or stale client fails closed instead of mixing generations.
-- `VaultRotationCryptoService` is the sole rotation crypto boundary: it opens/seals scoped Member VK packages, rotates VK/VDK projections, rewraps Entry DEKs, generates Agent manifests, signs them with the pending Ed25519 seed, and creates one replacement `AgentWrappedVaultKey` for every retained active FULL grant. All generated and opened keys are process memory only and are wiped on success, failure, cancellation, lock, or app background pause; progress persistence remains ciphertext-only on the backend.
+- `VaultRotationCryptoService` is the sole rotation crypto boundary: it opens/seals scoped Member VK packages, rotates VK/VDK projections, rewraps Entry DEKs, generates Agent manifests, signs them with the rotation's `VaultSigner` (a fresh hybrid key with a continuity proof when Manifest signing rotates, otherwise the current key), and creates one replacement `AgentWrappedVaultKey` for every retained active FULL grant. All generated and opened keys are process memory only and are wiped on success, failure, cancellation, lock, or app background pause; progress persistence remains ciphertext-only on the backend.
 - `PalladinApp` resumes pending work when an authenticated Vault unlocks and cancels the active Dio token whenever that session locks or disappears. The current generation remains authoritative until the backend's atomic commit succeeds.
 
 ### Canonical Entry detail and versioned edit
@@ -503,16 +503,24 @@ foreground and unlocked, where the resume/unlock repair runs it.
   scope and both Vault private-key descriptor scopes; the VDK descriptor version
   must equal the current `vdkVersion`, and private keys open only at the
   current epoch versions.
-- `VaultRotationCryptoService.createAgentDiscoveryMaterial` seals the VDK to the
-  Agent X25519 key under the canonical `agentVdk` wrapper context and signs the
-  `PLDNV2SIG:VAULT-MANIFEST:` manifest (`manifestRevision` = previous + 1). Apart
-  from the random sealed box it matches web byte for byte; vectors generated
-  from the web implementation live in
-  `test/fixtures/agent_discovery/web_material_vectors.json`.
-- The canonical manifest signing-key opener accepts the 32-byte rotation seed
-  and the 64-byte key that Vault creation stores, and rejects (and wipes) a
-  64-byte key that is not the expansion of its embedded seed, so FULL grant
-  approval, Script packages and Discovery only ever receive validated keys.
+- `VaultRotationCryptoService.createAgentDiscoveryMaterial` shares the rotation
+  Discovery builder. It seals the VDK under the canonical `agentVdk` wrapper
+  context with the suite the Agent row publishes (`keySuiteId`), and the
+  manifest names the Vault's `vaultAgentMessageKeySuiteId` from `GET
+  /api/vaults/{id}`. The wrapper descriptor omits absent fields (protocol
+  key-wrapper/v1). An Agent or Vault message key still on the read-only X25519
+  suite raises `KeyMigrationPendingException` and is skipped without counting
+  as a failure, like web. It signs the `PLDNV2SIG:VAULT-MANIFEST:` manifest
+  (`manifestRevision` = previous + 1). Legacy-suite vectors generated from the
+  web implementation live in
+  `test/fixtures/agent_discovery/web_material_vectors.json` and pin the
+  deterministic builder.
+- The canonical manifest signing-key opener returns the 32- or 64-byte
+  plaintext; `VaultRotationCryptoService.openVaultSigner` interprets it by the
+  Vault's signing publication and rejects (and wipes) a key that does not
+  derive the published key, so FULL grant approval, Script packages and
+  Discovery only ever sign with validated keys. An Ed25519 Vault is first
+  migrated to the hybrid suite (`docs/architecture/signature-suite.md`).
 - A call queued behind a running pass, or a pass interrupted while material is
   built, never uploads after lock/backgrounding: the cancellation generation
   is captured before waiting, re-checked before each upload, and the `PUT`

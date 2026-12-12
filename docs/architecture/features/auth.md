@@ -1,12 +1,28 @@
 # auth
 
-Identity password accounts use only the frozen password-only KDF profile
-`identity-argon2id-password-v1` (`securityVersion: 1`). The exact UTF-8
-password and random 16-byte account salt feed Argon2id (32 MiB, 2 iterations,
-parallelism 1) to produce AccountRoot; HKDF-SHA256 with the RFC 4122 account-id
-bytes as Extract salt derives separate AuthCredential and master-key outputs.
-Only AuthCredential crosses TLS. There is no Account Secret, legacy profile,
-migration endpoint, fallback, or persistent client KDF secret.
+Accounts use `identity-argon2id-account-secret-v2`
+(`securityVersion: 2`, `identity-kdf/v2` with the v3 addendum). The password
+is pre-hashed with HMAC-SHA256 keyed by the 32-byte Secret Key (Account
+Secret), then Argon2id (32 MiB, 2 iterations, parallelism 1) runs over the
+pre-hash with the account salt; HKDF-SHA256 with
+`SHA-256(PLDNID2HK || u16(2) || accountId || kdfSalt)` as salt derives
+AuthCredential and the master key. Only AuthCredential crosses TLS; the Secret
+Key never does. Password-only version-1 accounts
+(`identity-argon2id-password-v1`) are not supported: login and unlock fail
+closed with `AccountRecreationRequiredException` ("This account must be
+re-created"). Owners move their data with a one-time `palladin-json` export
+and import into a new account; there is no in-place migration.
+
+Registration generates the Secret Key and an X-Wing member key
+(`palladin-xwing-v1`, 32-byte seed), stores the Secret Key with
+`AccountSecretStore` only after the server accepts the account, and shows the
+mandatory Emergency Kit step before the session is unlocked. A failed device
+write does not fail the registered account: the Emergency Kit still carries
+the Secret Key. Login reads the
+Secret Key from `AccountSecretStore`; without it `LoginSecretKeyRequired`
+opens the [Secret Key acquisition](secret-key.md) page and a received key is
+stored only after the server accepts the derived credential. Sign-out deletes
+this account's Secret Key copy.
 
 The anonymous login bootstrap is shape-identical for registered and unknown
 emails. Unknown emails receive a stable deterministic UUIDv4 AccountId and KDF
@@ -29,24 +45,21 @@ it stays only in cubit memory between the two requests and is zeroed on
 success, failure or close. HTTP 403 returns to the password prompt, HTTP 404
 shows that TOTP is available only for password-login accounts.
 
-OAuth 2.0 login (Google, Apple, X via `flutter_appauth`).
-
 - **BLoC:** `AuthBloc` / `AuthEvent` / `AuthState`.
-- **Pages:** `LoginPage` uses a method picker first, then reveals the email +
-  master-password form after `Continue with Email`. **Widgets:**
+- **Pages:** `LoginPage` shows the email + master-password form; e-mail and
+  master password are the only sign-in method (no OAuth providers).
+  **Widgets:**
   `AuthBrandHeader` keeps the logo and rotating copy identical across login and
   registration, TOTP, and e-mail verification. Core `AuthBrandBackground` and
   `AuthContentWidth` keep the glow, vertical lockup position, and centered
-  320px side margins identical across those screens. `AuthProviderDivider`
-  separates email from providers,
-  `OAuthButton` renders the app-standard glass provider controls, and the
+  320px side margins identical across those screens. `OAuthButton` renders the
+  app-standard glass secondary control used by e-mail verification, and the
   shared core `AuthLegalFooter` stays pinned below the scrollable auth content.
   Login hides the whole padded legal-footer row while the software keyboard is
   visible and restores it when the keyboard closes. The form still resizes and
   scrolls, keeping fields and the submit action reachable without lifting legal
   links above the keyboard.
-  The method picker uses the existing brand-red `PrimaryButton` for e-mail and
-  the shared subtle radial brand glow. The e-mail login and registration forms
+  The e-mail login and registration forms
   share the same vertical rhythm; the denser registration form starts one
   spacing step higher so its sign-in prompt, master-password explanation, and
   legal links remain visible. Its fixed order is submit action, sign-in prompt,
@@ -71,8 +84,7 @@ OAuth 2.0 login (Google, Apple, X via `flutter_appauth`).
   mismatch feedback fade in where the master-password explanation normally
   sits. A successful safe-password result restores that explanation instead
   of showing `Secure!`. No status row exists between its fields and `Sign Up`,
-  so validation never moves the submit action. Registration, onboarding's `Set Your Master
-  Password`, and recovery share the controller and presentation rules. Invalid
+  so validation never moves the submit action. Registration and recovery share the controller and presentation rules. Invalid
   e-mail feedback is debounced by 500 ms and clears while the user is typing.
 - **Email-verification gate:** the delivery message is the gate's single
   heading. Its content starts at `AuthBrandHeader.formTopSpacing`, matching the
@@ -114,15 +126,9 @@ or setup redirects, even if the restored session already reports a verified emai
 The real Continue action refreshes the session, checks its server-issued claim,
 and completes required default-vault provisioning before dispatching
 `AuthEmailVerified` and navigating to token-less `/verify-email`. Removing the
-consumed token resumes the normal privacy, onboarding, verification and unlock
+consumed token resumes the normal privacy, verification and unlock
 guards; a fully set-up, unlocked session reaches home. Pending claims or failed
 refresh/provisioning keep the token result mounted. See [privacy](privacy.md).
-
-Google OAuth client configuration is supplied at build time; application code
-has no provider-owned default. Missing configuration fails before Google Sign-In
-and does not fall back to the Firebase platform client. See
-[Firebase and OAuth build configuration](../../firebase-config.md) for the
-separate backend-audience and iOS-distribution inputs.
 
 Biometric cleanup on logout and before password changes is described in
 [unlock](unlock.md#biometric-key-lifecycle). A deletion failure is not silently

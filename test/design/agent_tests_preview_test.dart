@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../support/vector_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +42,7 @@ void main() {
       final seeder = getIt<AgentTestsVaultSeeder>();
       expect(
         await seeder.ensure(
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           existingVaultId: vaultId,
         ),
         vaultId,
@@ -56,7 +57,7 @@ void main() {
 
       final count = vaultPreview.records.length;
       await seeder.ensure(
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         existingVaultId: vaultId,
       );
       expect(vaultPreview.records.length, count);

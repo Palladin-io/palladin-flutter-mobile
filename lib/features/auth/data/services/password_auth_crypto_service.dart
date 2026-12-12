@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/sodium_provider.dart';
-import '../../../onboarding/domain/crypto_params.dart';
 import '../../../unlock/data/services/identity_kdf_service.dart';
+import 'account_key_material_service.dart';
+import '../../../../core/crypto/account_private_key.dart';
 
 /// Zero-knowledge crypto pipeline for the email + master-password auth
 /// flow (Variant A).
@@ -26,19 +26,15 @@ import '../../../unlock/data/services/identity_kdf_service.dart';
 ///
 /// All key material is UTF-8 encoded before hashing so a non-ASCII
 /// master password hashes identically on mobile and web. Every derived
-/// [SecureKey] is disposed and every plaintext buffer is zeroed before a
+/// key and plaintext buffer is zeroed before a
 /// method returns; only the deliberately retained `MK`/private-key
 /// copies on [RegistrationCryptoMaterial] survive, and the caller owns
 /// their lifetime.
 class PasswordAuthCryptoService {
-  PasswordAuthCryptoService({
-    IdentityKdfService? identityKdfService,
-    Future<SodiumSumo> Function()? sodiumLoader,
-  }) : _identityKdfService = identityKdfService ?? IdentityKdfService(),
-       _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  PasswordAuthCryptoService({IdentityKdfService? identityKdfService})
+    : _identityKdfService = identityKdfService ?? IdentityKdfService();
 
   final IdentityKdfService _identityKdfService;
-  final Future<SodiumSumo> Function() _sodiumLoader;
 
   Uint8List _decodeWireBytes(String value) {
     try {
@@ -64,62 +60,32 @@ class PasswordAuthCryptoService {
     required String password,
     required List<String> recoveryMnemonic,
   }) async {
-    final sodium = await _sodiumLoader();
-
-    final accountId = _newAccountId(sodium);
-    final kdfSalt = sodium.randombytes.buf(IdentityKdfProfile.saltBytes);
-    final recoverySalt = sodium.randombytes.buf(CryptoParams.saltLength);
-
-    final outputs = await _identityKdfService.derive(
-      password: password,
-      accountId: accountId,
-      kdfSalt: kdfSalt,
-    );
-    final masterKey = SecureKey.fromList(sodium, outputs.masterKey);
+    final accountId = _newAccountId();
+    final material =
+        await AccountKeyMaterialService(
+          identityKdfService: _identityKdfService,
+        ).build(
+          password: password,
+          accountId: accountId,
+          recoveryMnemonic: recoveryMnemonic,
+        );
     try {
-      final recoveryKey = _deriveKey(
-        sodium,
-        recoveryMnemonic.join(' '),
-        recoverySalt,
+      return RegistrationCryptoMaterial(
+        accountId: accountId,
+        authCredential: base64Url
+            .encode(material.authCredential)
+            .replaceAll('=', ''),
+        kdfSalt: material.kdfSalt,
+        recoverySalt: material.recoverySalt,
+        publicKey: material.memberPublicKey,
+        encryptedPrivateKey: material.encryptedPrivateKey,
+        encryptedPrivateKeyByRecovery: material.encryptedPrivateKeyByRecovery,
+        masterKey: material.takeMasterKey(),
+        privateKey: material.takeMemberPrivateKey(),
+        accountSecret: Uint8List.fromList(material.accountSecret),
       );
-      try {
-        final keyPair = sodium.crypto.box.keyPair();
-        try {
-          final privateKeyBytes = keyPair.secretKey.extractBytes();
-          try {
-            return RegistrationCryptoMaterial(
-              accountId: accountId,
-              authCredential: base64Url
-                  .encode(outputs.authCredential)
-                  .replaceAll('=', ''),
-              kdfSalt: kdfSalt,
-              recoverySalt: recoverySalt,
-              publicKey: Uint8List.fromList(keyPair.publicKey),
-              encryptedPrivateKey: _encryptWithKey(
-                sodium,
-                plaintext: privateKeyBytes,
-                key: masterKey,
-              ),
-              encryptedPrivateKeyByRecovery: _encryptWithKey(
-                sodium,
-                plaintext: privateKeyBytes,
-                key: recoveryKey,
-              ),
-              masterKey: Uint8List.fromList(outputs.masterKey),
-              privateKey: Uint8List.fromList(privateKeyBytes),
-            );
-          } finally {
-            privateKeyBytes.fillRange(0, privateKeyBytes.length, 0);
-          }
-        } finally {
-          keyPair.dispose();
-        }
-      } finally {
-        recoveryKey.dispose();
-      }
     } finally {
-      masterKey.dispose();
-      outputs.dispose();
+      material.dispose();
     }
   }
 
@@ -133,7 +99,7 @@ class PasswordAuthCryptoService {
     required String kdfSaltBase64,
   }) async {
     final salt = _decodeWireBytes(kdfSaltBase64);
-    final outputs = await _identityKdfService.derive(
+    final outputs = await _identityKdfService.deriveWithStoredSecret(
       password: password,
       accountId: accountId,
       kdfSalt: salt,
@@ -167,56 +133,46 @@ class PasswordAuthCryptoService {
     required String currentKdfSaltBase64,
     required String currentEncryptedPrivateKeyBase64,
   }) async {
-    final sodium = await _sodiumLoader();
     final currentSalt = _decodeWireBytes(currentKdfSaltBase64);
-    final currentOutputs = await _identityKdfService.derive(
+    final currentOutputs = await _identityKdfService.deriveWithStoredSecret(
       password: currentPassword,
       accountId: accountId,
       kdfSalt: currentSalt,
     );
-    final currentMasterKey = SecureKey.fromList(
-      sodium,
-      currentOutputs.masterKey,
-    );
-    Uint8List? privateKeyBytes;
+    final currentMasterKey = currentOutputs.masterKey;
+    core.SecretKeyHandle? privateKey;
+    var handedOff = false;
     try {
-      privateKeyBytes = _openPrivateKey(
-        sodium,
+      privateKey = _openPrivateKey(
         currentMasterKey,
         currentEncryptedPrivateKeyBase64,
       );
 
-      final newSalt = sodium.randombytes.buf(IdentityKdfProfile.saltBytes);
-      final newOutputs = await _identityKdfService.derive(
+      final newSalt = core.randomBytes(length: IdentityKdfProfileV2.saltBytes);
+      final newOutputs = await _identityKdfService.deriveWithStoredSecret(
         password: newPassword,
         accountId: accountId,
         kdfSalt: newSalt,
       );
-      final newMasterKey = SecureKey.fromList(sodium, newOutputs.masterKey);
+      final newMasterKey = newOutputs.masterKey;
       try {
-        return ChangePasswordMaterial(
+        final material = ChangePasswordMaterial(
           currentAuthCredential: Uint8List.fromList(
             currentOutputs.authCredential,
           ),
           newAuthCredential: Uint8List.fromList(newOutputs.authCredential),
           kdfSalt: newSalt,
-          encryptedPrivateKey: _encryptWithKey(
-            sodium,
-            plaintext: privateKeyBytes,
-            key: newMasterKey,
-          ),
-          masterKey: Uint8List.fromList(newOutputs.masterKey),
-          privateKey: Uint8List.fromList(privateKeyBytes),
+          encryptedPrivateKey: sealAccountPrivateKey(privateKey, newMasterKey),
+          masterKey: newOutputs.takeMasterKey(),
+          privateKey: privateKey,
         );
+        handedOff = true;
+        return material;
       } finally {
-        newMasterKey.dispose();
         newOutputs.dispose();
       }
     } finally {
-      if (privateKeyBytes != null) {
-        privateKeyBytes.fillRange(0, privateKeyBytes.length, 0);
-      }
-      currentMasterKey.dispose();
+      if (!handedOff) privateKey?.dispose();
       currentOutputs.dispose();
       currentSalt.fillRange(0, currentSalt.length, 0);
     }
@@ -226,65 +182,15 @@ class PasswordAuthCryptoService {
   /// [key]. Throws [ChangePasswordWrongCurrentException] on any MAC
   /// failure (constant-time — callers cannot distinguish wrong password
   /// from tampered ciphertext).
-  Uint8List _openPrivateKey(
-    SodiumSumo sodium,
-    SecureKey key,
+  core.SecretKeyHandle _openPrivateKey(
+    core.SecretKeyHandle key,
     String encryptedBase64,
-  ) {
-    final combined = base64.decode(encryptedBase64);
-    final nonceBytes = sodium.crypto.secretBox.nonceBytes;
-    if (combined.length <= nonceBytes) {
-      throw const ChangePasswordWrongCurrentException();
-    }
-    final nonce = Uint8List.sublistView(combined, 0, nonceBytes);
-    final cipher = Uint8List.sublistView(combined, nonceBytes);
-    try {
-      return sodium.crypto.secretBox.openEasy(
-        cipherText: cipher,
-        nonce: nonce,
-        key: key,
-      );
-    } on SodiumException {
-      throw const ChangePasswordWrongCurrentException();
-    }
-  }
+  ) =>
+      openAccountPrivateKey(base64.decode(encryptedBase64), key) ??
+      (throw const ChangePasswordWrongCurrentException());
 
-  /// Runs `crypto_pwhash` (Argon2id) with the project-wide cost
-  /// parameters and returns a [SecureKey] backed by locked memory.
-  SecureKey _deriveKey(SodiumSumo sodium, String password, Uint8List salt) {
-    final utf8Bytes = utf8.encode(password);
-    return sodium.crypto.pwhash.call(
-      outLen: CryptoParams.derivedKeyLength,
-      password: Int8List.fromList(utf8Bytes),
-      salt: salt,
-      opsLimit: CryptoParams.argon2OpsLimit,
-      memLimit: CryptoParams.argon2MemLimit,
-      alg: CryptoPwhashAlgorithm.argon2id13,
-    );
-  }
-
-  /// Encrypts [plaintext] with `crypto_secretbox_easy` and returns a
-  /// `nonce || ciphertext` blob, matching the format used by onboarding,
-  /// unlock, recovery, and the web panel.
-  Uint8List _encryptWithKey(
-    SodiumSumo sodium, {
-    required Uint8List plaintext,
-    required SecureKey key,
-  }) {
-    final nonce = sodium.randombytes.buf(sodium.crypto.secretBox.nonceBytes);
-    final cipher = sodium.crypto.secretBox.easy(
-      message: plaintext,
-      nonce: nonce,
-      key: key,
-    );
-    final combined = Uint8List(nonce.length + cipher.length);
-    combined.setRange(0, nonce.length, nonce);
-    combined.setRange(nonce.length, combined.length, cipher);
-    return combined;
-  }
-
-  String _newAccountId(SodiumSumo sodium) {
-    final bytes = sodium.randombytes.buf(16);
+  String _newAccountId() {
+    final bytes = core.randomBytes(length: 16);
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     final hex = bytes
@@ -315,6 +221,7 @@ class RegistrationCryptoMaterial {
     required this.encryptedPrivateKeyByRecovery,
     required this.masterKey,
     required this.privateKey,
+    required this.accountSecret,
   });
 
   /// Base64 Argon2id auth hash (from `password + authSalt`).
@@ -328,7 +235,7 @@ class RegistrationCryptoMaterial {
   /// 16-byte salt for the recovery-mnemonic key derivation.
   final Uint8List recoverySalt;
 
-  /// 32-byte X25519 public key.
+  /// 1216-byte X-Wing member public key.
   final Uint8List publicKey;
 
   /// Private key wrapped under the master key (`nonce || ciphertext`).
@@ -337,11 +244,14 @@ class RegistrationCryptoMaterial {
   /// Private key wrapped under the recovery key (`nonce || ciphertext`).
   final Uint8List encryptedPrivateKeyByRecovery;
 
-  /// Retained raw 32-byte master key — in memory only.
-  final Uint8List masterKey;
+  /// Retained Master Key, held in Rust.
+  final core.SecretKeyHandle masterKey;
 
-  /// Retained raw 32-byte X25519 private key — in memory only.
-  final Uint8List privateKey;
+  /// Retained raw 32-byte member private key (X-Wing seed) — memory only.
+  final core.SecretKeyHandle privateKey;
+
+  /// New Secret Key; stored on this device only after registration succeeds.
+  final Uint8List accountSecret;
 }
 
 /// Crypto material produced by [PasswordAuthCryptoService.buildChangePasswordMaterial].
@@ -370,10 +280,10 @@ class ChangePasswordMaterial {
   final Uint8List encryptedPrivateKey;
 
   /// Retained raw new master key — in memory only.
-  final Uint8List masterKey;
+  final core.SecretKeyHandle masterKey;
 
   /// Retained raw private key — in memory only.
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 /// Thrown when the current master password supplied to the change-password

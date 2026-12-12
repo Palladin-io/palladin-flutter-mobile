@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,7 +22,9 @@ void main() {
   late MockPasswordAuthRemoteDatasource datasource;
   late MockAuthRepository authRepository;
   late MockDefaultVaultProvisioner defaultVaultProvisioner;
-  final privateKey = Uint8List.fromList(List.filled(32, 7));
+  final privateKey = testMemberPrivateKeyFrom(
+    Uint8List.fromList(List.filled(32, 7)),
+  );
 
   setUpAll(() {
     registerFallbackValue(Uint8List(0));

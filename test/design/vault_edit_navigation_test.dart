@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +30,7 @@ class _RetrySettings implements VaultSettingsService {
     required String description,
     required String icon,
     required String color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     String? localIconPath,
   }) async {
     if (++calls == 1) {

@@ -1,20 +1,21 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
-import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
-import 'package:mobile_palladin/features/vault/data/models/entry_model.dart';
 import 'package:mobile_palladin/features/vault/data/repositories/entry_repository_impl.dart';
-import 'package:mobile_palladin/features/vault/data/services/entry_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/canonical_import_projection_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/local_current_entry_service.dart';
 
 class _MockEntryRemoteDatasource extends Mock
     implements EntryRemoteDatasource {}
 
-class _MockVaultRemoteDatasource extends Mock
-    implements VaultRemoteDatasource {}
+class _MockCanonicalImport extends Mock
+    implements CanonicalImportProjectionService {}
 
-class _MockEntryCryptoService extends Mock implements EntryCryptoService {}
+class _MockLocalCurrent extends Mock implements LocalCurrentEntryService {}
 
 void main() {
   for (final retired in const {'securityCode': '123', 'pin': '4321'}.entries) {
@@ -29,38 +30,16 @@ Future<void> _expectRetiredFieldRejected(
   String retiredField,
   String retiredValue,
 ) async {
-  final entryDatasource = _MockEntryRemoteDatasource();
-  final cryptoService = _MockEntryCryptoService();
-  final privateKey = Uint8List(32);
-  final vaultKey = Uint8List.fromList(List<int>.filled(32, 7));
-  const content = EntryContentModel(
-    encryptedBlob: 'ciphertext',
-    nonce: 'nonce',
-  );
-  const detail = EntryDetailModel(
-    summary: EntryModel(
-      id: 'entry-1',
-      vaultId: 'vault-1',
-      label: 'Corporate card',
-      type: 3,
-      createdAt: '2026-08-01T00:00:00Z',
-      updatedAt: '2026-08-01T00:00:00Z',
-    ),
-    content: content,
-  );
-  when(
-    () => entryDatasource.getEntry('vault-1', 'entry-1'),
-  ).thenAnswer((_) async => detail);
-  when(
-    () =>
-        cryptoService.unwrapVK(wrappedVK: 'wrapped-vk', privateKey: privateKey),
-  ).thenAnswer((_) async => vaultKey);
-  when(
-    () => cryptoService.decryptEntry(content: content, vaultKey: vaultKey),
-  ).thenAnswer(
-    (_) async => {
-      'v': 2,
-      'type': 'CREDIT_CARD',
+  final local = _MockLocalCurrent();
+  final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
+  final snapshot = CanonicalEntrySnapshot(
+    entry: {
+      'currentRevision': '1',
+      'currentKeyVersion': 1,
+      'updatedAt': '2026-08-01T00:00:00Z',
+    },
+    secret: {'entryType': 3, 'memberLabel': 'Corporate card'},
+    payload: {
       'cardholderName': 'Ada Lovelace',
       'cardNumber': '4242424242424242',
       'expiryMonth': '12',
@@ -68,10 +47,17 @@ Future<void> _expectRetiredFieldRejected(
       retiredField: retiredValue,
     },
   );
+  when(
+    () => local.revealCurrent(
+      vaultId: 'vault-1',
+      entryId: 'entry-1',
+      memberPrivateKey: privateKey,
+    ),
+  ).thenAnswer((_) async => snapshot);
   final repository = EntryRepositoryImpl(
-    entryDatasource: entryDatasource,
-    vaultDatasource: _MockVaultRemoteDatasource(),
-    cryptoService: cryptoService,
+    entryDatasource: _MockEntryRemoteDatasource(),
+    canonicalImport: _MockCanonicalImport(),
+    localCurrentEntry: local,
   );
 
   await expectLater(
@@ -79,9 +65,8 @@ Future<void> _expectRetiredFieldRejected(
       vaultId: 'vault-1',
       entryId: 'entry-1',
       privateKey: privateKey,
-      wrappedVK: 'wrapped-vk',
     ),
     throwsFormatException,
   );
-  expect(vaultKey, everyElement(0));
+  expect(snapshot.payload, isEmpty);
 }

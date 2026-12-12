@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../../core/crypto/member_key_authority.dart';
 import '../../grants/data/datasources/grants_remote_datasource.dart';
 import '../../unlock/data/services/identity_kdf_service.dart';
 import '../../unlock/data/services/unlock_crypto_service.dart';
@@ -42,6 +44,8 @@ final class IosMemberSourceRuntime {
   final MemberSyncService _memberSync;
   final Dio _offlineDio;
   late final AutoFillExtensionSession session;
+  // Owned here; the session and the Member index only borrow it.
+  core.SecretKeyHandle? _memberPrivateKey;
   bool _closed = false;
   int _revision = 0;
 
@@ -49,10 +53,15 @@ final class IosMemberSourceRuntime {
     required Map<dynamic, dynamic> arguments,
     required Future<bool> Function() validateNative,
     required Future<void> Function(Map<String, Object?>) completeNative,
+
+    /// Native read of this account's Secret Key from the dedicated shared
+    /// Keychain group; used only by the password path.
+    required Future<Uint8List?> Function() readAccountSecret,
     EntryV2CryptoService? entryCrypto,
   }) async {
     final incomingKey = arguments.remove('masterKey');
     final password = arguments.remove('masterPassword');
+    Uint8List? accountSecret;
     Database? database;
     IosMemberSourceRuntime? runtime;
     UnlockResult? unlocked;
@@ -94,6 +103,15 @@ final class IosMemberSourceRuntime {
         offlinePolicyVersion: rawClaims['offlinePolicyVersion'] as int,
       );
       final account = arguments['accountUnlock'] as Map;
+      // The authenticated account projection is the only Member key version
+      // authority here; a record without it fails closed before any key is
+      // derived, until an online unlock rewrites it.
+      final memberKeyVersion = account['memberKeyVersion'];
+      if (memberKeyVersion is! int || memberKeyVersion < 1) {
+        throw const IosMemberSourceException(
+          IosMemberSourceFailure.unavailable,
+        );
+      }
       if (account['accountId'] != claims.principalId ||
           ((incomingKey is Uint8List) == (password is String))) {
         throw const IosMemberSourceException(
@@ -107,20 +125,44 @@ final class IosMemberSourceRuntime {
             IosMemberSourceFailure.unavailable,
           );
         }
-        unlocked = await unlock.decryptWithMasterKey(
-          masterKey: incomingKey,
-          encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
+        // The natively opened device envelope becomes a Rust-held key.
+        final masterKey = core.SecretKeyHandle.importFromDeviceEnvelope(
+          bytes: incomingKey,
         );
+        incomingKey.fillRange(0, incomingKey.length, 0);
+        try {
+          unlocked = await unlock.decryptWithMasterKey(
+            masterKey: masterKey,
+            encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
+          );
+        } catch (_) {
+          masterKey.dispose();
+          rethrow;
+        }
       } else {
+        final kdf = IdentityKdfMetadata.fromJson(
+          Map<String, dynamic>.from(account['kdf'] as Map),
+        );
+        unlock.assertSupported(kdf);
+        accountSecret = await readAccountSecret();
+        if (accountSecret == null || accountSecret.length != 32) {
+          throw const IosMemberSourceException(
+            IosMemberSourceFailure.unavailable,
+          );
+        }
         unlocked = await unlock.deriveAndDecrypt(
           masterPassword: password as String,
           accountId: account['accountId'] as String,
-          kdf: IdentityKdfMetadata.fromJson(
-            Map<String, dynamic>.from(account['kdf'] as Map),
-          ),
+          kdf: kdf,
           encryptedPrivateKeyBase64: account['encryptedPrivateKey'] as String,
+          accountSecret: accountSecret,
         );
       }
+      MemberKeyAuthority.bind(
+        unlocked.privateKey,
+        organizationId: claims.organizationId,
+        keyVersion: memberKeyVersion,
+      );
       final crypto = entryCrypto ?? EntryV2CryptoService();
       final vaultKeys = VaultRotationCryptoService();
       final cache = SqliteMemberSyncCache(
@@ -134,7 +176,8 @@ final class IosMemberSourceRuntime {
         vaultKeys: vaultKeys,
       );
       offlineDio = Dio()..httpClientAdapter = _OfflineHttpAdapter();
-      runtime = IosMemberSourceRuntime._(database, sync, offlineDio);
+      runtime = IosMemberSourceRuntime._(database, sync, offlineDio)
+        .._memberPrivateKey = unlocked.privateKey;
       final owner = runtime;
       Future<bool> validate() async {
         if (owner._closed || !await validateNative() || owner._closed) {
@@ -201,8 +244,11 @@ final class IosMemberSourceRuntime {
       if (incomingKey is Uint8List) {
         incomingKey.fillRange(0, incomingKey.length, 0);
       }
-      unlocked?.masterKey.fillRange(0, unlocked.masterKey.length, 0);
-      unlocked?.privateKey.fillRange(0, unlocked.privateKey.length, 0);
+      accountSecret?.fillRange(0, accountSecret.length, 0);
+      unlocked?.masterKey.dispose();
+      if (!identical(runtime?._memberPrivateKey, unlocked?.privateKey)) {
+        unlocked?.privateKey.dispose();
+      }
     }
   }
 
@@ -211,6 +257,7 @@ final class IosMemberSourceRuntime {
     _closed = true;
     _revision++;
     _memberSync.lock();
+    _memberPrivateKey?.dispose();
   }
 
   Future<void> close() async {

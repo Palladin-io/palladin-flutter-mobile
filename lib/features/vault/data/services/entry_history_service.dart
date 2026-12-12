@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../../core/identity/organization_member_directory_service.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/vault_performance_budget.dart';
@@ -47,12 +46,10 @@ class EntryHistoryPage {
 /// Coordinates bounded history reads and canonical N+1 restores.
 class EntryHistoryService {
   EntryHistoryService({
-    required EntryRemoteDatasource entries,
-    required CanonicalEntryDetailService canonical,
-    required OrganizationMemberDirectoryService memberDirectory,
-  }) : _entries = entries,
-       _canonical = canonical,
-       _memberDirectory = memberDirectory;
+    required this._entries,
+    required this._canonical,
+    required this._memberDirectory,
+  });
 
   static const pageSize = VaultPerformanceBudget.historyPageItems;
   static const maximumLoadedVersions =
@@ -127,7 +124,7 @@ class EntryHistoryService {
   Future<CanonicalEntryHistorySnapshot> reveal({
     required EntryEntity entry,
     required EntryHistoryVersion version,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) => _canonical.revealHistoryVersion(
     expected: entry,
     historyItem: version.encrypted,
@@ -139,7 +136,7 @@ class EntryHistoryService {
   Future<EntryEntity> restore({
     required EntryEntity entry,
     required CanonicalEntryHistorySnapshot selected,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
     CanonicalEntrySnapshot? current;
     try {

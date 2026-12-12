@@ -77,7 +77,7 @@ lib/
 ```
 
 Core technologies include Flutter, `flutter_bloc`, `get_it`, `go_router`, Dio,
-libsodium, Firebase Cloud Messaging, and ARB-based localization. See
+the Palladin Rust crypto core, Firebase Cloud Messaging, and ARB-based localization. See
 [`docs/architecture/`](docs/architecture/) for the component catalog and
 per-feature notes.
 
@@ -100,13 +100,17 @@ Environment values are defined in
 
 ## Prerequisites
 
-- Flutter 3.41.4 stable with Dart 3.11.1 (the revision is recorded in
+- Flutter 3.47.9 stable with Dart 3.13.7 (the revision is recorded in
   `.metadata`)
 - Android Studio/SDK for Android development
 - Xcode and CocoaPods for iOS development
 - a Palladin-compatible API listening on port 5000 for the `local` flavor
-- libsodium for native protocol-vector tests (`libsodium-dev` on Ubuntu or
-  `libsodium` through Homebrew)
+- Rust via rustup (the `palladin_crypto` plugin pins the toolchain in its
+  `rust/rust-toolchain.toml`) and a C toolchain (Xcode command-line tools,
+  `build-essential`, or the Android NDK). App builds compile the core with
+  cargokit; before `flutter test`, build the host library once:
+  `cargo build --release -p palladin-crypto-frb --features test-vectors` in the plugin checkout's
+  `rust/` directory (CI does the same)
 
 This repository is self-contained for dependency resolution, static analysis,
 and tests. It does not require a parent monorepo or private package checkout.
@@ -173,12 +177,6 @@ from the recipient device. Provision this value through the approved deployment
 configuration, alongside domain association and web receiver rollout. It is not
 a runtime user preference or a redirect supplied by an incoming link.
 
-## Google OAuth build configuration
-
-Before running or building Google Sign-In, supply explicit backend and iOS
-client IDs using `tool/configure_google_oauth.py` and the generated
-`--dart-define-from-file`. See [configuration instructions](docs/firebase-config.md#explicit-google-oauth-build-inputs).
-A fresh clone has no OAuth audience configured; Google login fails closed.
 ## Firebase client configuration
 
 Per-flavor `google-services.json` and `GoogleService-Info.plist` files are ignored

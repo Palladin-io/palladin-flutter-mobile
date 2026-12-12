@@ -1,32 +1,39 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
+import '../../../../support/xwing.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/core/network/auth_interceptor.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
-import 'package:mobile_palladin/core/crypto/x25519_key_wrapper.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/agent_discovery_reconciler.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
+import 'package:mobile_palladin/features/vault/data/datasources/vault_signing_key_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
+import 'package:mocktail/mocktail.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 const _organizationId = '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
 const _memberId = '3e9c3b5d-4f60-4b82-9d2e-3f4a5b6c7d8e';
 const _vaultId = '1c7a1f3b-2d4e-4f60-9b0c-1d2e3f4a5b6c';
 const _pendingAgentId = '2d8b2a4c-3e5f-4a71-8c1d-2e3f4a5b6c7d';
 const _currentAgentId = '4fa0c6e7-5a71-4c93-8e3f-4a5b6c7d8e9f';
+
+class _Migration extends Mock implements VaultSigningKeyMigrationService {}
 
 /// In-memory backend for one Vault: records every request and the uploaded
 /// Discovery material.
@@ -84,49 +91,33 @@ class _Backend {
 }
 
 void main() {
-  sodium_ffi.SodiumSumo? sodium;
-
   setUpAll(() async {
-    try {
-      sodium = await sodium_ffi.SodiumSumoInit.init(
-        () => DynamicLibrary.open(
-          Platform.environment['PALLADIN_LIBSODIUM_PATH'] ?? 'libsodium.so',
-        ),
-      );
-      SodiumProvider.debugOverride = sodium;
-    } catch (_) {
-      sodium = null;
-    }
+    registerFallbackValue(Uint8List(0));
+    registerFallbackValue(<String, dynamic>{});
   });
-  tearDownAll(() => SodiumProvider.debugOverride = null);
-
-  bool skipped() {
-    if (sodium != null) return false;
-    markTestSkipped('libsodium is unavailable on this test host');
-    return true;
-  }
 
   late Uint8List memberPrivateKey;
   late CreatedVaultBundle bundle;
   late Map<String, dynamic> vault;
   late Uint8List agentPrivateKey;
   late List<Map<String, Object?>> agents;
+  late _Migration migration;
 
   setUp(() async {
-    final loaded = sodium;
-    if (loaded == null) return;
-    final member = loaded.crypto.box.keyPair();
-    memberPrivateKey = member.secretKey.extractBytes();
-    bundle = await VaultCryptoService(sodiumLoader: () async => loaded)
-        .createVaultBundle(
-          organizationId: _organizationId,
-          memberId: _memberId,
-          memberKeyVersion: 1,
-          vaultId: _vaultId,
-          memberPrivateKey: memberPrivateKey,
-          name: 'Fictional Vault',
-          grantMode: GrantMode.granular,
-        );
+    const xwing = XWing();
+    memberPrivateKey = xwing.generateSeed();
+    bundle = await VaultCryptoService().createVaultBundle(
+      organizationId: _organizationId,
+      memberId: _memberId,
+      memberKeyVersion: 1,
+      vaultId: _vaultId,
+      memberPrivateKey: testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: '0b6f0e2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
+      ),
+      name: 'Fictional Vault',
+      grantMode: GrantMode.granular,
+    );
     final request = jsonDecode(jsonEncode(bundle.request.toJson())) as Map;
     final creatorKey = request['creatorVaultKey'] as Map;
     vault = {
@@ -135,22 +126,45 @@ void main() {
       'memberKeyGeneration':
           ((creatorKey['wrappedVaultKey'] as Map)['descriptor']
               as Map)['memberKeyGeneration'],
+      'metadataRevision': '1',
       'memberVaultMetadata': request['memberVaultMetadata'],
       'memberVaultKey': creatorKey,
       'currentKeyEpoch': request['currentKeyEpoch'],
       'discoveryKey': request['discoveryKey'],
       'vaultPrivateKeys': request['vaultPrivateKeys'],
+      'vaultAgentMessageKeySuiteId': 'palladin-xwing-v1',
+      'vaultManifestSigningPublicKey': request['vaultManifestSigningPublicKey'],
     };
-    final agentBox = loaded.crypto.box.keyPair();
-    final agentSign = loaded.crypto.sign.keyPair();
-    agentPrivateKey = agentBox.secretKey.extractBytes();
+    migration = _Migration();
+    when(
+      () => migration.requireHybridSigningKey(
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        vault: any(named: 'vault'),
+      ),
+    ).thenAnswer(
+      (invocation) async =>
+          invocation.namedArguments[#vault] as Map<String, dynamic>,
+    );
+    final agentSign = vectors.ed25519SeedKeypair(
+      seed: core.randomBytes(length: 32),
+    );
+    agentPrivateKey = xwing.generateSeed();
     Map<String, Object?> agent(String id, String status) => {
       'agentId': id,
       'agentName': 'Fictional Agent',
       'recipientKeyVersion': 1,
       'status': status,
-      'x25519PublicKey': base64.encode(agentBox.publicKey),
+      'publicKey': base64.encode(xwing.publicKeyFromSeed(agentPrivateKey)),
+      'keySuiteId': 'palladin-xwing-v1',
       'ed25519PublicKey': base64.encode(agentSign.publicKey),
+      'agentSigningKey': {
+        'signatureSuiteId': SignatureSuiteIds.ed25519,
+        'keyKind': SigningKeyKinds.agentSigning,
+        'keyVersion': 1,
+        'publicKey': VaultProtocolBytes.base64UrlEncode(agentSign.publicKey),
+      },
       'manifestRevision': null,
     };
     agents = [
@@ -164,21 +178,28 @@ void main() {
     String? organizationId = _organizationId,
     void Function()? afterMaterial,
   }) {
-    final loaded = sodium!;
     return AgentDiscoveryReconciler(
       vaults: VaultRemoteDatasource(backend.dio),
       discovery: AgentDiscoveryRemoteDatasource(backend.dio),
-      vaultCrypto: VaultCryptoService(sodiumLoader: () async => loaded),
-      crypto: _Crypto(loaded, afterMaterial: afterMaterial),
+      vaultCrypto: VaultCryptoService(),
+      crypto: _Crypto(afterMaterial: afterMaterial),
+      signingKeyMigration: migration,
       organizationId: () async => organizationId,
     );
   }
 
   test('provisions only pending Agents with material they can open', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
 
-    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+    expect(
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
+      isTrue,
+    );
 
     expect(backend.uploads, hasLength(1));
     final upload = backend.uploads.single;
@@ -191,57 +212,147 @@ void main() {
     final wrapped = envelope['wrappedVdk']! as Map<String, Object?>;
     final descriptor = wrapped['descriptor']! as Map<String, Object?>;
     final epoch = vault['currentKeyEpoch'] as Map;
-    final vdk =
-        await X25519SealedBoxKeyWrapper(sodiumLoader: () async => sodium!).open(
-          wrapped: VaultProtocolBytes.base64UrlDecode(
-            wrapped['encodedSealedKeyPackage']! as String,
-          ),
-          context: WrapperContext(
-            purpose: WrapperPurpose.agentVdk,
-            scope: EnvelopeScope(
-              organizationId: EnvelopeId.parse(_organizationId),
-              vaultId: EnvelopeId.parse(_vaultId),
-              agentId: EnvelopeId.parse(_pendingAgentId),
-            ),
-            resourceRevision: epoch['vdkVersion'] as int,
-            wrappedKeyVersion: epoch['vdkVersion'] as int,
-            recipientKeyVersion: 1,
-            recipientFingerprint: VaultProtocolBytes.base64UrlDecode(
-              descriptor['recipientFingerprint']! as String,
-            ),
-          ),
-          recipientSecretKey: agentPrivateKey,
-        );
-    expect(vdk, bundle.vaultDiscoveryKey);
+    final vdk = await RecipientKeyWrapper().open(
+      kind: 'vault-discovery-key',
+      wrapped: VaultProtocolBytes.base64UrlDecode(
+        wrapped['encodedSealedKeyPackage']! as String,
+      ),
+      context: WrapperContext(
+        suiteId: WrapperSuite.xwingV1,
+        purpose: WrapperPurpose.agentVdk,
+        scope: EnvelopeScope(
+          organizationId: EnvelopeId.parse(_organizationId),
+          vaultId: EnvelopeId.parse(_vaultId),
+          agentId: EnvelopeId.parse(_pendingAgentId),
+        ),
+        resourceRevision: epoch['vdkVersion'] as int,
+        wrappedKeyVersion: epoch['vdkVersion'] as int,
+        recipientKeyVersion: 1,
+        recipientFingerprint: VaultProtocolBytes.base64UrlDecode(
+          descriptor['recipientFingerprint']! as String,
+        ),
+      ),
+      recipientSecretKey: testMemberPrivateKeyFrom(agentPrivateKey),
+    );
+    expect(vdk.matches(other: bundle.vaultDiscoveryKey), isTrue);
+    vdk.dispose();
 
     final manifest = Map<String, Object?>.of(
       upload['manifest'] as Map<String, Object?>,
     );
     final signature = manifest.remove('signature')! as String;
     final request = bundle.request.toJson();
-    final signingKey = request['vaultManifestSigningPublicKey']! as Map;
-    expect(manifest['vaultSigningPublicKey'], signingKey['encodedPublicKey']);
-    expect(
-      await VaultProtocolSignatureService(
-        sodiumLoader: () async => sodium!,
-      ).verify(
-        domainPrefix: 'PLDNV2SIG:VAULT-MANIFEST:',
-        unsignedObject: manifest,
+    final suites = SignatureSuiteService();
+    final publication = vaultSigningPublication(
+      request['vaultManifestSigningPublicKey'],
+      suites,
+    );
+    expect(manifest['signatureSuiteId'], SignatureSuiteIds.ed25519MlDsa65);
+    expect(manifest['vaultSigningPublicKey'], publication.publicKey);
+    suites.verify(
+      pinned: PinnedSigningKey(
+        signatureSuiteId: publication.signatureSuiteId,
+        keyKind: publication.keyKind,
+        keyVersion: publication.keyVersion,
+        fingerprint: manifest['vaultSigningKeyFingerprint']! as String,
+      ),
+      publication: publication,
+      envelope: SignatureEnvelope(
+        signatureSuiteId: publication.signatureSuiteId,
         signature: signature,
-        publicKey: VaultProtocolBytes.base64UrlDecode(
-          manifest['vaultSigningPublicKey']! as String,
+      ),
+      context: VaultSignatureContexts.manifest,
+      message: vaultSignatureInput(VaultSignatureContexts.manifest, manifest),
+    );
+  });
+
+  test('the signing key is made hybrid before anything is signed', () async {
+    final backend = _Backend(vault: vault, agents: agents);
+
+    expect(
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
         ),
       ),
       isTrue,
     );
+
+    verify(
+      () => migration.requireHybridSigningKey(
+        organizationId: _organizationId,
+        vaultId: _vaultId,
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        vault: any(named: 'vault'),
+      ),
+    ).called(1);
+  });
+
+  test('a failed signing key migration defers provisioning', () async {
+    when(
+      () => migration.requireHybridSigningKey(
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        vault: any(named: 'vault'),
+      ),
+    ).thenThrow(
+      const VaultSigningKeyMigrationException(
+        VaultSigningKeyMigrationErrorKind.tooLarge,
+      ),
+    );
+    final backend = _Backend(vault: vault, agents: agents);
+
+    expect(
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
+      isFalse,
+    );
+    expect(backend.uploads, isEmpty);
+  });
+
+  test('an Agent still on the read-only suite is left for migration', () async {
+    final backend = _Backend(
+      vault: vault,
+      agents: [
+        {
+          ...agents.first,
+          'publicKey': base64.encode(Uint8List(32)..fillRange(0, 32, 7)),
+          'keySuiteId': 'palladin-x25519-sealed-box-v1',
+        },
+      ],
+    );
+
+    expect(
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
+      isTrue,
+    );
+    expect(backend.uploads, isEmpty);
   });
 
   test('the upload carries a session guard that a lock revokes', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
     final subject = reconciler(backend);
 
-    expect(await subject.reconcile(memberPrivateKey), isTrue);
+    expect(
+      await subject.reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
+      isTrue,
+    );
     final guard = backend.uploadGuards.single;
     expect(guard(), isTrue);
     subject.suspend();
@@ -249,19 +360,25 @@ void main() {
   });
 
   test('a lock while material is built prevents the upload', () async {
-    if (skipped()) return;
     late AgentDiscoveryReconciler subject;
     final backend = _Backend(vault: vault, agents: agents);
     subject = reconciler(backend, afterMaterial: () => subject.suspend());
 
-    expect(await subject.reconcile(memberPrivateKey), isFalse);
+    expect(
+      await subject.reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
+      isFalse,
+    );
 
     expect(backend.uploads, isEmpty);
     expect(backend.requests.where((r) => r.startsWith('PUT')), isEmpty);
   });
 
   test('a call queued behind a pass is abandoned by a lock', () async {
-    if (skipped()) return;
     final gate = Completer<void>();
     var first = true;
     final backend = _Backend(
@@ -275,9 +392,19 @@ void main() {
     );
     final subject = reconciler(backend);
 
-    final running = subject.reconcile(memberPrivateKey);
+    final running = subject.reconcile(
+      testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: _organizationId,
+      ),
+    );
     await pumpEventQueue();
-    final queued = subject.reconcile(memberPrivateKey);
+    final queued = subject.reconcile(
+      testSessionMemberKeyFrom(
+        memberPrivateKey,
+        organizationId: _organizationId,
+      ),
+    );
     await pumpEventQueue();
     subject.suspend();
     gate.complete();
@@ -291,35 +418,54 @@ void main() {
   test(
     'nothing starts while suspended; the resume repair provisions',
     () async {
-      if (skipped()) return;
       final backend = _Backend(vault: vault, agents: agents);
       final subject = reconciler(backend)..suspend();
 
       // An approval finishing in background must not open keys or upload.
-      expect(await subject.reconcile(memberPrivateKey), isFalse);
+      expect(
+        await subject.reconcile(
+          testSessionMemberKeyFrom(
+            memberPrivateKey,
+            organizationId: _organizationId,
+          ),
+        ),
+        isFalse,
+      );
       expect(backend.requests, isEmpty);
 
       subject.resume();
-      expect(await subject.reconcile(memberPrivateKey), isTrue);
+      expect(
+        await subject.reconcile(
+          testSessionMemberKeyFrom(
+            memberPrivateKey,
+            organizationId: _organizationId,
+          ),
+        ),
+        isTrue,
+      );
       expect(backend.uploads, hasLength(1));
     },
   );
 
   test('a Vault from another organization is never provisioned', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
 
-    final result = await reconciler(
-      backend,
-      organizationId: '5ab1d7f8-6b82-4da4-9f4a-5b6c7d8e9fa0',
-    ).reconcile(memberPrivateKey);
+    final result =
+        await reconciler(
+          backend,
+          organizationId: '5ab1d7f8-6b82-4da4-9f4a-5b6c7d8e9fa0',
+        ).reconcile(
+          testSessionMemberKeyFrom(
+            memberPrivateKey,
+            organizationId: _organizationId,
+          ),
+        );
 
     expect(result, isFalse);
     expect(backend.uploads, isEmpty);
   });
 
   test('Vault keys stay closed when every Agent is current', () async {
-    if (skipped()) return;
     final backend = _Backend(
       vault: vault,
       agents: [
@@ -327,14 +473,21 @@ void main() {
       ],
     );
 
-    expect(await reconciler(backend).reconcile(memberPrivateKey), isTrue);
+    expect(
+      await reconciler(backend).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
+      isTrue,
+    );
 
     expect(backend.requests, isNot(contains('GET /api/vaults/$_vaultId')));
     expect(backend.uploads, isEmpty);
   });
 
   test('cancellation stops the pass before Vault keys are opened', () async {
-    if (skipped()) return;
     late AgentDiscoveryReconciler subject;
     final backend = _Backend(
       vault: vault,
@@ -343,21 +496,30 @@ void main() {
     );
     subject = reconciler(backend);
 
-    expect(await subject.reconcile(memberPrivateKey), isFalse);
+    expect(
+      await subject.reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
+      isFalse,
+    );
 
     expect(backend.requests, isNot(contains('GET /api/vaults/$_vaultId')));
     expect(backend.uploads, isEmpty);
   });
 
   test('without a session organization nothing is requested', () async {
-    if (skipped()) return;
     final backend = _Backend(vault: vault, agents: agents);
 
     expect(
-      await reconciler(
-        backend,
-        organizationId: null,
-      ).reconcile(memberPrivateKey),
+      await reconciler(backend, organizationId: null).reconcile(
+        testSessionMemberKeyFrom(
+          memberPrivateKey,
+          organizationId: _organizationId,
+        ),
+      ),
       isFalse,
     );
     expect(backend.requests, isEmpty);
@@ -366,16 +528,8 @@ void main() {
 
 /// Real crypto with an optional hook right after Discovery material exists.
 final class _Crypto extends VaultRotationCryptoService {
-  _Crypto(sodium_ffi.SodiumSumo sodium, {this.afterMaterial})
-    : super(
-        sodiumLoader: () async => sodium,
-        envelopes: VaultProtocolEnvelopeService(
-          sodiumLoader: () async => sodium,
-        ),
-        signatures: VaultProtocolSignatureService(
-          sodiumLoader: () async => sodium,
-        ),
-      );
+  _Crypto({this.afterMaterial})
+    : super(envelopes: VaultProtocolEnvelopeService());
 
   final void Function()? afterMaterial;
 
@@ -386,10 +540,10 @@ final class _Crypto extends VaultRotationCryptoService {
     required String vaultId,
     required int vdkVersion,
     required int agentMessageKeyVersion,
-    required int manifestSigningKeyVersion,
-    required Uint8List vdk,
-    required Uint8List agentMessagePrivateKey,
-    required Uint8List manifestSigningPrivateKey,
+    required core.SecretKeyHandle vdk,
+    required WrapperSuite agentMessageKeySuite,
+    required core.SecretKeyHandle agentMessagePrivateKey,
+    required VaultSigner signer,
     DateTime? now,
   }) async {
     final material = await super.createAgentDiscoveryMaterial(
@@ -398,10 +552,10 @@ final class _Crypto extends VaultRotationCryptoService {
       vaultId: vaultId,
       vdkVersion: vdkVersion,
       agentMessageKeyVersion: agentMessageKeyVersion,
-      manifestSigningKeyVersion: manifestSigningKeyVersion,
       vdk: vdk,
+      agentMessageKeySuite: agentMessageKeySuite,
       agentMessagePrivateKey: agentMessagePrivateKey,
-      manifestSigningPrivateKey: manifestSigningPrivateKey,
+      signer: signer,
       now: now,
     );
     afterMaterial?.call();

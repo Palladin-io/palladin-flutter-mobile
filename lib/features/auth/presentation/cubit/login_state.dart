@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// State for the email + master-password login flow.
 sealed class LoginState {
@@ -34,10 +34,25 @@ final class LoginTotpVerifying extends LoginState {
 /// Login succeeded and the master key + private key were derived. The
 /// page hands these to `AuthBloc` and the router forwards on.
 final class LoginSuccess extends LoginState {
-  const LoginSuccess({required this.masterKey, required this.privateKey});
+  const LoginSuccess({
+    required this.masterKey,
+    required this.privateKey,
+    required this.memberKeyVersion,
+  });
 
-  final Uint8List masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle masterKey;
+  final core.SecretKeyHandle privateKey;
+  final int? memberKeyVersion;
+}
+
+/// This device has no Secret Key for a version-2 account. The page obtains
+/// one (QR transfer, Emergency Kit or manual entry) and calls
+/// `continueWithSecretKey`; the password stays in cubit memory only.
+final class LoginSecretKeyRequired extends LoginState {
+  const LoginSecretKeyRequired({required this.accountId, required this.email});
+
+  final String accountId;
+  final String email;
 }
 
 /// Login failed. Carries the typed [error] so the page resolves a

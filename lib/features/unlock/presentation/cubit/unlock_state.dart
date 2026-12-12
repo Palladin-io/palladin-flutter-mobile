@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// Base class for all states of the unlock screen.
 sealed class UnlockState {
@@ -28,11 +28,16 @@ final class UnlockSuccess extends UnlockState {
   const UnlockSuccess({
     required this.masterKey,
     required this.privateKey,
+    required this.memberKeyVersion,
     this.viaBiometrics = false,
   });
 
-  final Uint8List masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle masterKey;
+  final core.SecretKeyHandle privateKey;
+
+  /// `null` after an offline unlock: the protected account projection
+  /// carries no authenticated Member key version.
+  final int? memberKeyVersion;
   final bool viaBiometrics;
 }
 
@@ -43,4 +48,13 @@ final class UnlockFailed extends UnlockState {
   const UnlockFailed(this.error);
 
   final Object error;
+}
+
+/// This device has no Secret Key for the version-2 account; the page obtains
+/// one and calls `UnlockCubit.unlockWithSecretKey`.
+final class UnlockSecretKeyRequired extends UnlockState {
+  const UnlockSecretKeyRequired({required this.accountId, required this.email});
+
+  final String accountId;
+  final String email;
 }

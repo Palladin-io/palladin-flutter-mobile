@@ -57,6 +57,44 @@ void main() {
   });
 
   for (final compact in [false, true]) {
+    testWidgets('an unreadable Entry is a closed row, compact=$compact', (
+      tester,
+    ) async {
+      var opened = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: EntryListCard(
+              compact: compact,
+              entry: EntryEntity(
+                id: 'entry',
+                vaultId: 'vault',
+                label: '',
+                type: EntryType.key,
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+                corrupt: true,
+              ),
+              isExpanded: false,
+              payload: null,
+              revealedFields: const {},
+              onToggleReveal: () {},
+              onToggleFieldReveal: (_, _) {},
+              onCopy: (_) {},
+              onEdit: () => opened++,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Unreadable item'), findsOneWidget);
+      await tester.tap(find.text('Unreadable item'));
+      expect(opened, 0);
+    });
+  }
+
+  for (final compact in [false, true]) {
     for (final label in [
       'example.test',
       'https://example.test/',

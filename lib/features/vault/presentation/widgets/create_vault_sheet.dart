@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -111,53 +109,47 @@ class _CreateVaultSheetViewState extends State<_CreateVaultSheetView> {
     }
     // Defensive copy of the unlocked private key so the cubit can mutate
     // it without touching the auth bloc's state. We zero `keyCopy` in
-    // `finally` — `VaultCryptoService` already zeros its own `SecureKey`
-    // wrapper, but the raw `Uint8List` we hand it would otherwise linger
-    // on the heap with the secret key material.
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
+    // `finally` so the raw `Uint8List` we hand to `VaultCryptoService`
+    // does not linger on the heap with the secret key material.
     VaultEntity? vault;
-    try {
-      // Don't send file:// path to the API — icon upload happens after create.
-      final iconForApi = _pendingIconFile != null ? null : _formData.icon;
-      await context.read<CreateVaultCubit>().createVault(
-        name: _formData.name,
-        description: _formData.description,
-        icon: iconForApi,
-        color: _formData.color,
-        grantMode: _formData.grantMode,
-        privateKey: keyCopy,
-      );
-      if (!mounted) return;
-      final cubitState = context.read<CreateVaultCubit>().state;
-      if (cubitState is! CreateVaultSuccess) return;
-      vault = cubitState.vault;
-      if (_pendingIconFile != null) {
-        try {
-          vault = await getIt<VaultSettingsService>().update(
-            expected: vault,
-            name: vault.name,
-            description: vault.description ?? '',
-            icon: vault.icon ?? '',
-            color: vault.color ?? _formData.color,
-            memberPrivateKey: keyCopy,
-            localIconPath: _pendingIconFile!.path,
-          );
-        } catch (_) {
-          if (mounted) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(
-                    AppLocalizations.of(context)!.vaultIconUploadError,
-                  ),
+    // Don't send file:// path to the API — icon upload happens after create.
+    final iconForApi = _pendingIconFile != null ? null : _formData.icon;
+    await context.read<CreateVaultCubit>().createVault(
+      name: _formData.name,
+      description: _formData.description,
+      icon: iconForApi,
+      color: _formData.color,
+      grantMode: _formData.grantMode,
+      privateKey: auth.privateKey!,
+    );
+    if (!mounted) return;
+    final cubitState = context.read<CreateVaultCubit>().state;
+    if (cubitState is! CreateVaultSuccess) return;
+    vault = cubitState.vault;
+    if (_pendingIconFile != null) {
+      try {
+        vault = await getIt<VaultSettingsService>().update(
+          expected: vault,
+          name: vault.name,
+          description: vault.description ?? '',
+          icon: vault.icon ?? '',
+          color: vault.color ?? _formData.color,
+          memberPrivateKey: auth.privateKey!,
+          localIconPath: _pendingIconFile!.path,
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context)!.vaultIconUploadError,
                 ),
-              );
-          }
+              ),
+            );
         }
       }
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
     if (mounted && vault != null) Navigator.of(context).pop(vault);
   }

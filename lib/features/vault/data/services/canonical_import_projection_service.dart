@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
 import '../../domain/entities/entry_entity.dart';
@@ -11,6 +10,7 @@ import '../datasources/vault_remote_datasource.dart';
 import '../models/entry_v2_contracts.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum CanonicalImportPreparationStage {
   vaultShape,
@@ -39,12 +39,10 @@ final class CanonicalImportPreparationException implements Exception {
 /// endpoint from drifting to a different descriptor or ciphertext shape.
 class CanonicalImportProjectionService {
   CanonicalImportProjectionService({
-    required VaultRemoteDatasource vaults,
-    required VaultCryptoService vaultCrypto,
-    required EntryV2CryptoService entryCrypto,
-  }) : _vaults = vaults,
-       _vaultCrypto = vaultCrypto,
-       _entryCrypto = entryCrypto;
+    required this._vaults,
+    required this._vaultCrypto,
+    required this._entryCrypto,
+  });
 
   final VaultRemoteDatasource _vaults;
   final VaultCryptoService _vaultCrypto;
@@ -54,7 +52,7 @@ class CanonicalImportProjectionService {
     required String vaultId,
     required List<String> entryIds,
     required List<ImportEntryDraft> drafts,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     if (entryIds.length != drafts.length ||
         drafts.isEmpty ||
@@ -85,6 +83,11 @@ class CanonicalImportProjectionService {
         openedVault = await _vaultCrypto.openVaultProjection(
           json: vault,
           memberPrivateKey: memberPrivateKey,
+          memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+          organizationId: MemberKeyAuthority.of(
+            memberPrivateKey,
+          ).organizationId,
+          vaultId: vaultId,
         );
       } catch (error) {
         throw CanonicalImportPreparationException(
@@ -178,12 +181,7 @@ class CanonicalImportProjectionService {
       }
       return output;
     } finally {
-      openedVault?.vaultKey.fillRange(0, openedVault.vaultKey.length, 0);
-      openedVault?.vaultDiscoveryKey?.fillRange(
-        0,
-        openedVault.vaultDiscoveryKey!.length,
-        0,
-      );
+      openedVault?.dispose();
     }
   }
 
@@ -261,7 +259,6 @@ class CanonicalImportProjectionService {
             label: _nfc((raw['label'] as String?) ?? ''),
             kind: _nfc(kind),
             value: raw['value'],
-            includeInMemberIndex: raw['agentVisible'] == true,
           );
         })
         .toList(growable: false);

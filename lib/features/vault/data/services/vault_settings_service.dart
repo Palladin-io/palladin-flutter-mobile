@@ -1,5 +1,5 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:io';
-import 'dart:typed_data';
 
 import '../../domain/entities/vault_entity.dart';
 import '../../domain/entities/vault_plaintext.dart';
@@ -7,6 +7,7 @@ import '../datasources/vault_remote_datasource.dart';
 import 'encrypted_presentation_asset_service.dart';
 import 'vault_protocol/vault_protocol_signature_service.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum VaultSettingsErrorKind { locked, conflict, corrupt, network, unknown }
 
@@ -18,12 +19,10 @@ final class VaultSettingsException implements Exception {
 /// Performs read-authenticate-compare-encrypt-write for Vault settings.
 class VaultSettingsService {
   VaultSettingsService({
-    required VaultRemoteDatasource remote,
-    required VaultCryptoService vaultCrypto,
-    required EncryptedPresentationAssetService assets,
-  }) : _remote = remote,
-       _vaultCrypto = vaultCrypto,
-       _assets = assets;
+    required this._remote,
+    required this._vaultCrypto,
+    required this._assets,
+  });
 
   final VaultRemoteDatasource _remote;
   final VaultCryptoService _vaultCrypto;
@@ -35,10 +34,10 @@ class VaultSettingsService {
     required String description,
     required String icon,
     required String color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     String? localIconPath,
   }) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const VaultSettingsException(VaultSettingsErrorKind.locked);
     }
     Map<String, dynamic> fresh;
@@ -52,8 +51,8 @@ class VaultSettingsService {
     final envelope = _map(fresh, 'memberVaultMetadata');
     final organizationId = fresh['organizationId'] as String;
     final generation = fresh['memberKeyGeneration'] as int;
-    Uint8List? vaultKey;
-    Uint8List? discoveryKey;
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? discoveryKey;
     String? uploadedAssetId;
     var committed = false;
     var ambiguous = false;
@@ -61,6 +60,9 @@ class VaultSettingsService {
       final opened = await _vaultCrypto.openVaultProjection(
         json: fresh,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: expected.id,
       );
       vaultKey = opened.vaultKey;
       discoveryKey = opened.vaultDiscoveryKey;
@@ -155,8 +157,8 @@ class VaultSettingsService {
           // Compensating cleanup is best effort and contains no plaintext.
         }
       }
-      vaultKey?.fillRange(0, vaultKey.length, 0);
-      discoveryKey?.fillRange(0, discoveryKey.length, 0);
+      vaultKey?.dispose();
+      discoveryKey?.dispose();
     }
   }
 
@@ -167,16 +169,13 @@ class VaultSettingsService {
     try {
       final observed = await _remote.getEncryptedVault(vaultId);
       final envelope = _map(observed, 'memberVaultMetadata');
-      final observedDescriptor = _map(envelope, 'descriptor');
       final attemptedDescriptor = _map(attempted, 'descriptor');
-      if (observedDescriptor['resourceRevision'] ==
-              attemptedDescriptor['resourceRevision'] &&
+      final observedMetadataRevision = observed['metadataRevision'] as String;
+      if (observedMetadataRevision == attemptedDescriptor['resourceRevision'] &&
           envelope['encodedSuitePayload'] == attempted['encodedSuitePayload']) {
         return _WriteOutcome.committed;
       }
-      final observedRevision = BigInt.parse(
-        observedDescriptor['resourceRevision'] as String,
-      );
+      final observedRevision = BigInt.parse(observedMetadataRevision);
       final attemptedRevision = BigInt.parse(
         attemptedDescriptor['resourceRevision'] as String,
       );

@@ -1,14 +1,8 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'custom_field.dart';
 import 'sign_in_method.dart';
 
 /// A malformed or unsupported Vault v2 plaintext document.
-final class VaultPlaintextFormatException implements Exception {
-  const VaultPlaintextFormatException(this.message);
-
-  final String message;
+final class VaultPlaintextFormatException extends FormatException {
+  const VaultPlaintextFormatException(super.message);
 
   @override
   String toString() => 'VaultPlaintextFormatException: $message';
@@ -47,9 +41,6 @@ enum AgentFieldAccess {
     _ => throw VaultPlaintextFormatException('Unknown AgentFieldAccess.'),
   };
 }
-
-/// Grant-payload result mode derived from [AgentFieldAccess].
-enum GrantFieldMode { value, derived, runtime }
 
 /// Closed encrypted icon reference. Catalog URLs are admitted only together
 /// with their immutable catalog identity and revision.
@@ -206,8 +197,8 @@ final class MemberVaultMetadata {
       throw const VaultPlaintextFormatException('Unknown grantMode.');
     }
     return MemberVaultMetadata(
-      name: _string(json['name'], 'name', min: 1, max: 200),
-      description: _nullableString(json, 'description', max: 2000),
+      name: _string(json['name'], 'name', min: 1, max: 256),
+      description: _nullableString(json, 'description', max: _unbounded),
       icon: VaultPlaintextIcon.parse(_required(json, 'icon')),
       color: _color(_required(json, 'color')),
       grantMode: grantMode,
@@ -299,14 +290,14 @@ final class MemberIndex {
             label: _string(
               item['label'],
               'customIndex.label',
-              min: 1,
-              max: 256,
+              min: 0,
+              max: _unbounded,
             ),
             value: _string(
               item['value'],
               'customIndex.value',
-              min: 1,
-              max: 8192,
+              min: 0,
+              max: _unbounded,
             ),
           );
         })
@@ -316,18 +307,14 @@ final class MemberIndex {
       memberLabel: _string(
         json['memberLabel'],
         'memberLabel',
-        min: 1,
-        max: 256,
+        min: 0,
+        max: _unbounded,
       ),
-      description: _nullableString(json, 'description', max: 2048),
+      description: _nullableString(json, 'description', max: _unbounded),
       icon: VaultPlaintextIcon.parse(_required(json, 'icon')),
       color: _color(_required(json, 'color')),
-      username: _nullableString(json, 'username', max: 8192),
-      // Web keeps the imported URL-domain projection as a normalized string.
-      // It can contain legacy Android/app URLs and is therefore not limited to
-      // the DNS hostname ceiling. Hostname normalization happens only when an
-      // an optional public icon is reserved before encryption.
-      urlDomain: _nullableString(json, 'urlDomain', max: 8192),
+      username: _nullableString(json, 'username', max: _unbounded),
+      urlDomain: _nullableString(json, 'urlDomain', max: _unbounded),
       customIndex: custom,
     );
   }
@@ -343,7 +330,6 @@ final class VaultCustomField {
     required this.label,
     required this.kind,
     required this.value,
-    this.includeInMemberIndex = false,
   });
 
   final String id;
@@ -352,10 +338,6 @@ final class VaultCustomField {
   /// Canonical `type`; unknown values are preserved and stay `never`.
   final String kind;
   final Object? value;
-
-  /// Local MemberIndex selection only; it is not part of the canonical
-  /// MemberSecret and is therefore not serialized.
-  final bool includeInMemberIndex;
 
   String get fieldId => 'custom:$id';
 
@@ -420,6 +402,15 @@ final class CredentialSecretContent extends MemberSecretContent {
     required this.notes,
     required super.customFields,
   });
+
+  /// The contract TOTP object always carries `issuer` and `account`, as
+  /// explicit `null` when absent.
+  static Map<String, Object?> canonicalTotp(Map<Object?, Object?> value) => {
+    for (final entry in value.entries) entry.key as String: entry.value,
+    'issuer': value['issuer'],
+    'account': value['account'],
+  };
+
   final String username;
   final String password;
   final String? url;
@@ -563,7 +554,7 @@ final class MemberSecret {
   };
 
   void _validate() {
-    if (memberLabel.isEmpty || memberLabel.length > 200) {
+    if (memberLabel.isEmpty || memberLabel.length > 256) {
       throw const VaultPlaintextFormatException('Invalid memberLabel.');
     }
     if (discoverable && (agentLabel == null || agentLabel!.isEmpty)) {
@@ -681,361 +672,9 @@ final class MemberSecret {
   }
 }
 
-/// One sorted Agent projection field.
-final class ProjectedAgentField {
-  const ProjectedAgentField({
-    required this.id,
-    required this.value,
-    this.kind,
-    this.mode,
-  });
-  final String id;
-  final Object? value;
-  final String? kind;
-  final GrantFieldMode? mode;
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    if (kind != null) 'kind': kind,
-    if (mode != null) 'mode': mode!.name,
-    'value': value,
-  };
-}
-
-/// Projects canonical Member state into audience-specific plaintexts.
-abstract final class VaultPlaintextProjector {
-  static MemberIndex memberIndex(MemberSecret secret) {
-    final content = secret.content;
-    final credential = content is CredentialSecretContent ? content : null;
-    final custom = content.customFields
-        .where(
-          (field) =>
-              field.includeInMemberIndex &&
-              (field.kind == 'text' || field.kind == 'multiline'),
-        )
-        .take(20)
-        .map(
-          (field) => MemberIndexCustomField(
-            id: field.fieldId,
-            label: field.label,
-            value: field.value as String,
-          ),
-        )
-        .toList(growable: false);
-    return MemberIndex(
-      entryType: secret.entryType,
-      memberLabel: secret.memberLabel,
-      description: secret.description,
-      icon: secret.icon,
-      color: secret.color,
-      username: credential?.username,
-      urlDomain: credential?.urlDomain,
-      customIndex: custom,
-    );
-  }
-
-  static Map<String, Object?>? agentDiscovery(MemberSecret secret) {
-    if (!secret.discoverable) return null;
-    final values = _allValues(secret);
-    // Discovery carries string values only (shared @palladin/crypto rule);
-    // structured custom values such as a sign-in binding are never emitted.
-    final fields = [
-      for (final entry in secret.agentFieldAccess.entries)
-        if (entry.value == AgentFieldAccess.discovery &&
-            entry.key != 'agentLabel' &&
-            entry.key != 'entryType' &&
-            values[entry.key] is String)
-          ProjectedAgentField(id: entry.key, value: values[entry.key]),
-      ?_signInDiscovery(secret),
-    ]..sort((left, right) => left.id.compareTo(right.id));
-    return {
-      'schema': 'palladin.agent-discovery.v1',
-      'entryType': secret.entryType.name,
-      'agentLabel': secret.agentLabel,
-      'capabilities': _capabilities(secret),
-      'fields': fields.map((field) => field.toJson()).toList(),
-      if (secret.content case ScriptSecretContent(execution: final value?))
-        'execution': value,
-    };
-  }
-
-  /// The single discoverable, well-formed sign-in method of a Credential.
-  /// Ambiguous methods are never exposed and the account is never included.
-  static ProjectedAgentField? _signInDiscovery(MemberSecret secret) {
-    if (secret.entryType != VaultEntryType.credential) return null;
-    if (secret.content.customFields.any(
-      (field) => field.kind == SignInMethodField.collectionType,
-    )) {
-      final value = SignInMethodField.collectionDiscovery(
-        [
-          for (final field in secret.content.customFields)
-            CustomField(
-              id: field.fieldId,
-              label: '',
-              type: CustomFieldType.unknown,
-              rawType: field.kind,
-              value: field.value,
-            ),
-        ],
-        {
-          for (final access in secret.agentFieldAccess.entries)
-            if (access.value == AgentFieldAccess.discovery) access.key,
-        },
-      );
-      return value == null
-          ? null
-          : ProjectedAgentField(
-              id: SignInMethodField.collectionDiscoveryFieldId,
-              value: value,
-            );
-    }
-    final discoverable = secret.content.customFields
-        .where(
-          (field) =>
-              field.kind == SignInMethodField.type &&
-              secret.agentFieldAccess[field.fieldId] ==
-                  AgentFieldAccess.discovery,
-        )
-        .toList(growable: false);
-    if (discoverable.length != 1) return null;
-    final binding = SignInMethodField.parseValue(discoverable.single.value);
-    if (binding == null) return null;
-    return ProjectedAgentField(
-      id: SignInMethodField.discoveryFieldId,
-      value: SignInMethodField.discoveryValue(binding),
-    );
-  }
-
-  static Map<String, Object?> grantPayload(
-    MemberSecret secret,
-    Set<String> fieldIds,
-  ) {
-    final values = _allValues(secret);
-    final fields = fieldIds.map((id) {
-      final access = secret.agentFieldAccess[id];
-      final mode = switch (access) {
-        AgentFieldAccess.onGrantValue => GrantFieldMode.value,
-        AgentFieldAccess.onGrantDerived => GrantFieldMode.derived,
-        AgentFieldAccess.onGrantRuntime => GrantFieldMode.runtime,
-        _ => throw VaultPlaintextFormatException(
-          'Field $id is not grant-authorized.',
-        ),
-      };
-      if (!values.containsKey(id)) {
-        throw VaultPlaintextFormatException('Unknown field $id.');
-      }
-      return ProjectedAgentField(
-        id: id,
-        kind: _grantKind(secret, id),
-        mode: mode,
-        value: values[id],
-      );
-    }).toList()..sort((left, right) => left.id.compareTo(right.id));
-    return {
-      'schema': 'palladin.grant-payload.v1',
-      'entryType': secret.entryType.name,
-      'fields': fields.map((field) => field.toJson()).toList(),
-    };
-  }
-
-  /// Projects a decrypted wire-format MemberSecret without retaining a
-  /// second typed copy of its secret values. Used by Grant refresh flows.
-  static Map<String, Object?> grantPayloadFromJson(
-    Map<String, dynamic> secret,
-    Set<String> fieldIds,
-  ) {
-    final content = Map<String, dynamic>.from(secret['content'] as Map);
-    final hasCanonicalAccess = secret['agentFieldAccess'] is Map;
-    final access = hasCanonicalAccess
-        ? Map<String, dynamic>.from(secret['agentFieldAccess'] as Map)
-        : Map<String, dynamic>.from(
-            (secret['agentVisibilityPolicy'] as Map)['fields'] as Map,
-          );
-    final entryType = switch (secret['entryType']) {
-      final String value => value,
-      0 => 'key',
-      1 => 'credential',
-      2 => 'script',
-      3 => 'creditCard',
-      _ => throw const VaultPlaintextFormatException('Unsupported Entry type.'),
-    };
-    final custom = (content['customFields'] as List<dynamic>? ?? const [])
-        .whereType<Map>()
-        .map((value) => Map<String, dynamic>.from(value))
-        .toList(growable: false);
-    final values = <String, Object?>{
-      if (entryType == 'key') 'key.value': content['value'],
-      if (entryType == 'credential') ...{
-        'credential.username': content['username'],
-        'credential.password': content['password'],
-        'credential.url': content['url'],
-        'credential.urlDomain': content['urlDomain'],
-        'credential.totp': content['totp'],
-      },
-      if (entryType == 'script') ...{
-        'script.source': content['source'],
-        'script.interpreter': content['interpreter'],
-        'script.refs': content['refs'],
-      },
-      if (entryType == 'creditCard') ...{
-        for (final key in const [
-          'cardholderName',
-          'cardNumber',
-          'expiryMonth',
-          'expiryYear',
-          'billingAddress',
-        ])
-          'creditCard.$key': content[key],
-      },
-      'notes': content['notes'],
-      for (final field in custom)
-        'custom:${VaultCustomField.bareId(field['id'] as String)}':
-            field['value'],
-    };
-    final fields =
-        fieldIds.map((id) {
-          final accessId = hasCanonicalAccess
-              ? id
-              : switch (id) {
-                  'key.value' => 'value',
-                  'credential.username' => 'username',
-                  'credential.password' => 'password',
-                  'credential.url' => 'url',
-                  'credential.urlDomain' => 'urlDomain',
-                  'credential.totp' => 'totp',
-                  'script.source' => 'script',
-                  'script.interpreter' => 'interpreter',
-                  'script.refs' => 'refs',
-                  'creditCard.cardholderName' => 'cardholderName',
-                  'creditCard.cardNumber' => 'cardNumber',
-                  'creditCard.expiryMonth' => 'expiryMonth',
-                  'creditCard.expiryYear' => 'expiryYear',
-                  'creditCard.billingAddress' => 'billingAddress',
-                  final String value when value.startsWith('custom:') =>
-                    value.substring(7),
-                  final String value => value,
-                };
-          final policy = access[accessId];
-          final mode = switch (policy) {
-            'onGrantValue' => 'value',
-            'onGrantDerived' => 'derived',
-            'onGrantRuntime' => 'runtime',
-            _ => throw VaultPlaintextFormatException(
-              '$id is not grant-authorized.',
-            ),
-          };
-          if (!values.containsKey(id)) {
-            throw VaultPlaintextFormatException('Unknown field $id.');
-          }
-          final kind = switch (id) {
-            'key.value' ||
-            'credential.password' ||
-            'creditCard.cardNumber' => 'concealed',
-            'credential.username' => 'text',
-            'creditCard.cardholderName' ||
-            'creditCard.expiryMonth' ||
-            'creditCard.expiryYear' ||
-            'creditCard.billingAddress' => 'text',
-            'credential.url' => 'url',
-            'credential.totp' => 'totp',
-            'notes' => 'multiline',
-            'script.source' => 'script',
-            'script.interpreter' => 'interpreter',
-            'script.refs' => 'refs',
-            _ when id.startsWith('custom:') =>
-              VaultCustomField.wireType(
-                    custom.singleWhere(
-                      (field) =>
-                          VaultCustomField.bareId(field['id'] as String) ==
-                          id.substring(7),
-                    ),
-                  )
-                  as String,
-            _ => throw VaultPlaintextFormatException(
-              'Unknown grant field $id.',
-            ),
-          };
-          return {'id': id, 'kind': kind, 'mode': mode, 'value': values[id]};
-        }).toList()..sort(
-          (left, right) =>
-              (left['id'] as String).compareTo(right['id'] as String),
-        );
-    return {
-      'schema': 'palladin.grant-payload.v1',
-      'entryType': entryType,
-      'fields': fields,
-    };
-  }
-
-  static Map<String, Object?> _allValues(MemberSecret secret) => {
-    'memberLabel': secret.memberLabel,
-    'agentLabel': secret.agentLabel,
-    'description': secret.description,
-    'icon': secret.icon?.toJson(),
-    'color': secret.color,
-    'entryType': secret.entryType.name,
-    ...secret.content.fieldValues(),
-    for (final field in secret.content.customFields) field.fieldId: field.value,
-  };
-
-  static List<String> _capabilities(MemberSecret secret) =>
-      switch (secret.entryType) {
-        VaultEntryType.script => const ['exec'],
-        VaultEntryType.creditCard => const ['inject'],
-        _ => const ['get', 'exec', 'inject'],
-      };
-
-  static String _grantKind(MemberSecret secret, String id) => switch (id) {
-    'key.value' || 'credential.password' => 'concealed',
-    'credential.username' => 'text',
-    'credential.url' => 'url',
-    'credential.totp' => 'totp',
-    'creditCard.cardholderName' || 'creditCard.billingAddress' => 'text',
-    'creditCard.cardNumber' => 'concealed',
-    'creditCard.expiryMonth' || 'creditCard.expiryYear' => 'text',
-    'notes' => 'multiline',
-    'script.source' => 'script',
-    'script.interpreter' => 'interpreter',
-    'script.refs' => 'refs',
-    _ when id.startsWith('custom:') =>
-      secret.content.customFields
-          .singleWhere((field) => field.fieldId == id)
-          .kind,
-    _ => throw VaultPlaintextFormatException('Unknown grant field $id.'),
-  };
-}
-
-/// Produces deterministic UTF-8 JSON for the supported I-JSON subset.
-Uint8List canonicalVaultJson(Map<String, Object?> value) {
-  String encodeValue(Object? input) => switch (input) {
-    Map<String, Object?> map =>
-      '{${(map.keys.toList()..sort()).map((key) => '${jsonEncode(key)}:${encodeValue(map[key])}').join(',')}}',
-    List<Object?> list => '[${list.map(encodeValue).join(',')}]',
-    int value => value.toString(),
-    double value when value.isFinite => _canonicalDouble(value),
-    String value => jsonEncode(value),
-    bool value => value ? 'true' : 'false',
-    null => 'null',
-    _ => throw const VaultPlaintextFormatException(
-      'Only finite I-JSON values are supported.',
-    ),
-  };
-  return Uint8List.fromList(utf8.encode(encodeValue(value)));
-}
-
-String _canonicalDouble(double value) {
-  if (value == 0) return '0';
-  var encoded = value.toString();
-  encoded = encoded.replaceFirst(
-    RegExp(r'\.0(?=e|$)', caseSensitive: false),
-    '',
-  );
-  encoded = encoded.replaceFirstMapped(
-    RegExp(r'e\+?(-?)0+'),
-    (match) => 'e${match[1]}',
-  );
-  return encoded;
-}
+/// Readers map plaintext the shared core already validated; lengths are the
+/// core's contract, not repeated here.
+const _unbounded = 1 << 31;
 
 Object? _required(Map<String, Object?> map, String key) {
   if (!map.containsKey(key)) {

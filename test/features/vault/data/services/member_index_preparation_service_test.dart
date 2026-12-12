@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_entry_list_service.dart';
@@ -45,10 +47,10 @@ void main() {
         });
 
         final first = service.prepare(
-          Uint8List(32),
+          testMemberPrivateKeyFrom(Uint8List(32)),
           ensureFresh: foregroundFresh,
         );
-        final second = service.prepare(Uint8List(32));
+        final second = service.prepare(testMemberPrivateKeyFrom(Uint8List(32)));
 
         expect(identical(first, second), isTrue);
         pending.complete();
@@ -96,7 +98,9 @@ void main() {
       return const [];
     });
     final watch = Stopwatch()..start();
-    final result = await service.prepare(Uint8List(32));
+    final result = await service.prepare(
+      testMemberPrivateKeyFrom(Uint8List(32)),
+    );
     watch.stop();
     // Synthetic transport delay, not device latency or a CI timing threshold.
     // ignore: avoid_print
@@ -110,7 +114,7 @@ void main() {
 
   test('lock drains active loads and prevents the next Vault batch', () async {
     final pending = Completer<void>();
-    final keys = <Uint8List>[];
+    final keys = <core.SecretKeyHandle>[];
     when(
       () => vaults.loadForMemberIndex(any(), ensureFresh: false),
     ).thenAnswer((_) async => List.generate(8, (i) => _vault('vault-$i')));
@@ -120,11 +124,14 @@ void main() {
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
     ).thenAnswer((invocation) async {
-      keys.add(invocation.namedArguments[#memberPrivateKey] as Uint8List);
+      keys.add(
+        invocation.namedArguments[#memberPrivateKey] as core.SecretKeyHandle,
+      );
       await pending.future;
       return const [];
     });
-    final operation = service.prepare(Uint8List.fromList(List.filled(32, 7)));
+    final memberKey = testMemberPrivateKey(7);
+    final operation = service.prepare(memberKey);
     final failure = expectLater(operation, throwsA(isA<Exception>()));
     await Future<void>.delayed(Duration.zero);
     final started = keys.length;
@@ -133,14 +140,15 @@ void main() {
     await failure;
     expect(started, inInclusiveRange(2, 4));
     expect(keys, hasLength(started));
-    expect(keys.every((key) => key.every((byte) => byte == 0)), isTrue);
+    expect(keys, everyElement(same(memberKey)));
+    expect(memberKey.isDisposed, isFalse);
   });
 
   test(
-    'failed batch drains sibling loads before wiping its private key',
+    'failed batch drains sibling loads before releasing its private key',
     () async {
       final pending = Completer<void>();
-      final keys = <Uint8List>[];
+      final keys = <core.SecretKeyHandle>[];
       var completed = false;
       when(
         () => vaults.loadForMemberIndex(any(), ensureFresh: false),
@@ -151,15 +159,18 @@ void main() {
           memberPrivateKey: any(named: 'memberPrivateKey'),
         ),
       ).thenAnswer((invocation) async {
-        keys.add(invocation.namedArguments[#memberPrivateKey] as Uint8List);
+        keys.add(
+          invocation.namedArguments[#memberPrivateKey] as core.SecretKeyHandle,
+        );
         if (invocation.namedArguments[#vaultId] == 'vault-0') {
           throw StateError('synthetic sync failure');
         }
         await pending.future;
-        expect(keys.last.every((byte) => byte == 7), isTrue);
+        expect(keys.last.isDisposed, isFalse);
         return const [];
       });
-      final operation = service.prepare(Uint8List.fromList(List.filled(32, 7)));
+      final memberKey = testMemberPrivateKey(7);
+      final operation = service.prepare(memberKey);
       final failure = expectLater(operation, throwsStateError).then((_) {
         completed = true;
       });
@@ -168,7 +179,8 @@ void main() {
       pending.complete();
       await failure;
       expect(keys, hasLength(4));
-      expect(keys.every((key) => key.every((byte) => byte == 0)), isTrue);
+      expect(keys, everyElement(same(memberKey)));
+      expect(memberKey.isDisposed, isFalse);
     },
   );
 
@@ -188,9 +200,15 @@ void main() {
         return calls == 1 ? first.future : trailing.future;
       });
 
-      final active = service.prepare(Uint8List(32));
-      final fresh = service.prepare(Uint8List(32), ensureFresh: true);
-      final sameFresh = service.prepare(Uint8List(32), ensureFresh: true);
+      final active = service.prepare(testMemberPrivateKeyFrom(Uint8List(32)));
+      final fresh = service.prepare(
+        testMemberPrivateKeyFrom(Uint8List(32)),
+        ensureFresh: true,
+      );
+      final sameFresh = service.prepare(
+        testMemberPrivateKeyFrom(Uint8List(32)),
+        ensureFresh: true,
+      );
 
       expect(identical(fresh, sameFresh), isTrue);
       first.complete([_vault('before')]);

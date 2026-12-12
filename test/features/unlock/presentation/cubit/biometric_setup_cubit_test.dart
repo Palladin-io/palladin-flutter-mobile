@@ -7,6 +7,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile_palladin/core/storage/biometric_key_store.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile_palladin/features/unlock/presentation/cubit/biometric_setup_cubit.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
+import '../../../../support/vector_helpers.dart';
 
 class Keys extends Mock implements BiometricKeyStore {}
 
@@ -21,7 +25,7 @@ void main() {
   late Keys keys;
   late SharedPreferences prefs;
   late AuthState auth;
-  late Uint8List sourceKey;
+  late core.SecretKeyHandle sourceKey;
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(copy);
@@ -30,13 +34,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     keys = Keys();
-    sourceKey = Uint8List.fromList(List.filled(32, 7));
+    sourceKey = testMasterKey();
     auth = AuthAuthenticated(
       userId: 'account-a',
       isOnboarded: true,
       isVaultLocked: false,
       masterKey: sourceKey,
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     when(() => keys.generation).thenReturn(0);
     when(() => keys.canStore()).thenAnswer((_) async => true);
@@ -95,7 +99,7 @@ void main() {
       await cubit.enable(copy);
       expect(cubit.state.status, BiometricSetupStatus.enabled);
       expect(supplied, everyElement(0));
-      expect(sourceKey, everyElement(7));
+      expect(vectors.exportKeyBytes(key: sourceKey), everyElement(7));
       expect(auth, isA<AuthAuthenticated>());
       await cubit.close();
     },
@@ -145,7 +149,7 @@ void main() {
       await cubit.enable(copy);
       expect(cubit.state.status, BiometricSetupStatus.available);
       expect(auth, isA<AuthAuthenticated>());
-      expect(sourceKey, everyElement(7));
+      expect(vectors.exportKeyBytes(key: sourceKey), everyElement(7));
       await cubit.close();
     },
   );
@@ -172,7 +176,7 @@ void main() {
       await enabling;
       verify(() => keys.clear()).called(1);
       expect(supplied, everyElement(0));
-      expect(sourceKey, everyElement(7));
+      expect(vectors.exportKeyBytes(key: sourceKey), everyElement(7));
     },
   );
   test(
@@ -253,7 +257,7 @@ void main() {
         await operation;
         expect(protectedCopyExists, interruption == 'new-generation');
         expect(supplied, everyElement(0));
-        expect(sourceKey, everyElement(7));
+        expect(vectors.exportKeyBytes(key: sourceKey), everyElement(7));
         if (interruption == 'new-generation') {
           verifyNever(() => keys.clear());
         } else {

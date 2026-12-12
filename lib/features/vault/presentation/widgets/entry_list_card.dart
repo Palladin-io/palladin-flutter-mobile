@@ -86,6 +86,9 @@ class EntryListCard extends StatelessWidget {
         enabled &&
         entry.lifecycleState == MemberEntryState.active &&
         !entry.corrupt;
+    final title = entry.corrupt && entry.label.isEmpty
+        ? l10n.entryUnreadable
+        : entry.label;
     final meta = entry.corrupt
         ? l10n.entryCorruptProjection
         : switch (entry.lifecycleState) {
@@ -136,7 +139,7 @@ class EntryListCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              entry.label,
+                              title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -211,7 +214,7 @@ class EntryListCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              entry.label,
+                              title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

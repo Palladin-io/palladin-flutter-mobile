@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -99,7 +98,7 @@ class _RegrantSheetBodyState extends State<_RegrantSheetBody> {
   bool get _isScriptExecution =>
       widget.grant.scope == GrantScope.scriptExecution;
 
-  Uint8List? _privateKey() {
+  core.SecretKeyHandle? _privateKey() {
     final auth = context.read<AuthBloc>().state;
     if (auth is AuthAuthenticated && !auth.isVaultLocked) {
       return auth.privateKey;

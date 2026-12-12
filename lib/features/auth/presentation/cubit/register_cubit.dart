@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/storage/account_secret_store.dart';
 import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../unlock/data/datasources/account_remote_datasource.dart';
 import '../../../onboarding/domain/mnemonic.dart' as mnemonic;
 import '../../data/datasources/password_auth_remote_datasource.dart';
 import '../../data/models/register_request.dart';
@@ -25,11 +29,21 @@ class RegisterCubit extends Cubit<RegisterState> {
     required this.datasource,
     required this.cryptoService,
     required this.tokenStorage,
+    required this.accountSecrets,
+    required this.accountDatasource,
   }) : super(const RegisterState());
 
   final PasswordAuthRemoteDatasource datasource;
+  final AccountRemoteDatasource accountDatasource;
   final PasswordAuthCryptoService cryptoService;
   final SecureTokenStorage tokenStorage;
+  final AccountSecretStore accountSecrets;
+
+  Uint8List? _accountSecret;
+  RegisterUnlockKeys? _pendingKeys;
+
+  /// Secret Key shown in the Emergency Kit step; owned by this cubit.
+  Uint8List? get emergencyKitSecret => _accountSecret;
 
   /// The chosen master password, held **in memory only** and never placed
   /// in the observable [RegisterState]. Dropped on completion via
@@ -116,7 +130,20 @@ class RegisterCubit extends Cubit<RegisterState> {
       );
       await tokenStorage.setAuthProvider(AuthProviderId.password);
       await tokenStorage.setDefaultVaultProvisioned(false);
+      try {
+        await accountSecrets.write(material.accountId, material.accountSecret);
+      } catch (e) {
+        // The account already exists: the Emergency Kit step still carries
+        // the Secret Key, and sign-in can acquire it later from the kit.
+        AppLogger.w(
+          'Register',
+          'Secret Key not stored on this device: ${e.runtimeType}',
+        );
+      }
 
+      final memberKeyVersion = await _registeredMemberKeyVersion(
+        material.accountId,
+      );
       if (state.step != RegisterStep.submitting) return;
       // Registration succeeded — the keys are derived and about to be handed
       // to AuthBloc, so the plaintext password is no longer needed. Drop it.
@@ -124,29 +151,70 @@ class RegisterCubit extends Cubit<RegisterState> {
       // step; the factory-scoped cubit closes when the page unmounts.)
       _clearPassword();
       AppLogger.i('Register', 'Registration complete');
+      _accountSecret = material.accountSecret;
+      _pendingKeys = RegisterUnlockKeys(
+        masterKey: material.masterKey,
+        privateKey: material.privateKey,
+        memberKeyVersion: memberKeyVersion,
+      );
       emit(
         state.copyWith(
-          step: RegisterStep.completed,
-          unlockKeys: RegisterUnlockKeys(
-            masterKey: material.masterKey,
-            privateKey: material.privateKey,
-          ),
+          step: RegisterStep.emergencyKit,
+          emergencyKit: RegisterEmergencyKit(accountId: material.accountId),
         ),
       );
     } catch (e, s) {
       // On any failure the caller never receives the keys — zero the
       // retained copies before they are dropped.
-      material.masterKey.fillRange(0, material.masterKey.length, 0);
-      material.privateKey.fillRange(0, material.privateKey.length, 0);
+      material.masterKey.dispose();
+      material.privateKey.dispose();
+      material.accountSecret.fillRange(0, material.accountSecret.length, 0);
       if (state.step != RegisterStep.submitting) return;
       AppLogger.e('Register', 'Registration failed', error: e, stackTrace: s);
       emit(state.copyWith(step: RegisterStep.recoveryKeyConfirm, error: e));
     }
   }
 
+  /// The Member key version is the registered account's, never assumed for
+  /// a new key. The account already exists, so a failed read leaves the key
+  /// without a Member key authority instead of failing registration.
+  Future<int?> _registeredMemberKeyVersion(String accountId) async {
+    try {
+      final account = await accountDatasource.getAccount();
+      return account.userId == accountId ? account.memberKeyVersion : null;
+    } catch (e) {
+      AppLogger.w('Register', 'Account read failed: ${e.runtimeType}');
+      return null;
+    }
+  }
+
   /// Drops the cubit's reference to the freshly derived keys after the page
   /// has handed them to `AuthBloc`. The buffers are intentionally NOT
   /// zeroed — the same references now live in `AuthAuthenticated`.
+  /// The user saved the Emergency Kit; hands the keys to the session.
+  void acknowledgeEmergencyKit() {
+    final keys = _pendingKeys;
+    if (state.step != RegisterStep.emergencyKit || keys == null) return;
+    _wipeSecret();
+    _pendingKeys = null;
+    emit(state.copyWith(step: RegisterStep.completed, unlockKeys: keys));
+  }
+
+  void _wipeSecret() {
+    _accountSecret?.fillRange(0, _accountSecret!.length, 0);
+    _accountSecret = null;
+  }
+
+  @override
+  Future<void> close() {
+    _wipeSecret();
+    final keys = _pendingKeys;
+    keys?.masterKey.dispose();
+    keys?.privateKey.dispose();
+    _pendingKeys = null;
+    return super.close();
+  }
+
   void clearUnlockKeys() {
     if (state.unlockKeys == null) return;
     emit(state.copyWith(clearUnlockKeys: true));
@@ -166,6 +234,7 @@ class RegisterCubit extends Cubit<RegisterState> {
         );
       case RegisterStep.credentials:
       case RegisterStep.submitting:
+      case RegisterStep.emergencyKit:
       case RegisterStep.completed:
         break;
     }

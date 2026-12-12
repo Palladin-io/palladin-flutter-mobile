@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,11 +24,9 @@ class BiometricSetupState {
 class BiometricSetupCubit extends Cubit<BiometricSetupState> {
   BiometricSetupCubit({
     required BiometricKeyStore keyStore,
-    required SharedPreferences preferences,
-    required AuthState Function() currentAuth,
+    required this._preferences,
+    required this._currentAuth,
   }) : _keys = keyStore,
-       _preferences = preferences,
-       _currentAuth = currentAuth,
        super(const BiometricSetupState());
   final BiometricKeyStore _keys;
   final SharedPreferences _preferences;
@@ -84,7 +81,7 @@ class BiometricSetupCubit extends Cubit<BiometricSetupState> {
     final source = auth.masterKey;
     if (source == null) return;
     final generation = _keys.generation;
-    final copy = Uint8List.fromList(source);
+    final copy = source.exportForDeviceEnvelope();
     bool valid() {
       final current = _currentAuth();
       return !isClosed &&

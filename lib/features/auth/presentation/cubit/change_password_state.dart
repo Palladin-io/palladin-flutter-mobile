@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// State for the change-master-password flow.
 sealed class ChangePasswordState {
@@ -22,10 +22,12 @@ final class ChangePasswordSuccess extends ChangePasswordState {
   const ChangePasswordSuccess({
     required this.masterKey,
     required this.privateKey,
+    required this.memberKeyVersion,
   });
 
-  final Uint8List masterKey;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle masterKey;
+  final core.SecretKeyHandle privateKey;
+  final int? memberKeyVersion;
 }
 
 /// The change failed. Carries the typed [error]

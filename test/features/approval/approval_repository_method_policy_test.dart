@@ -1,10 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:mobile_palladin/features/approval/data/models/pending_grant_model.dart';
 import 'package:mobile_palladin/features/approval/domain/entities/encrypted_reason.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
+    show WrapperSuite;
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
+import 'package:mobile_palladin/features/vault/data/services/agent_visibility_projector.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
@@ -17,8 +22,13 @@ import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_dat
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/datasources/vault_signing_key_remote_datasource.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_signing_key_migration_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+
+import '../../support/vector_helpers.dart';
 
 class _Approval extends Mock implements ApprovalRemoteDatasource {}
 
@@ -34,6 +44,25 @@ class _CanonicalEntries extends Mock implements CanonicalEntryDetailService {}
 
 class _Discovery extends Mock implements AgentDiscoveryRemote {}
 
+class _Migration extends Mock implements VaultSigningKeyMigrationService {}
+
+/// Returns the loaded Vault unchanged: its signing key is already hybrid.
+_Migration _hybridVaults() {
+  final migration = _Migration();
+  when(
+    () => migration.requireHybridSigningKey(
+      organizationId: any(named: 'organizationId'),
+      vaultId: any(named: 'vaultId'),
+      memberPrivateKey: any(named: 'memberPrivateKey'),
+      vault: any(named: 'vault'),
+    ),
+  ).thenAnswer(
+    (invocation) async =>
+        invocation.namedArguments[#vault] as Map<String, dynamic>,
+  );
+  return migration;
+}
+
 class _Entry extends Fake implements EntryEntity {}
 
 void main() {
@@ -41,10 +70,78 @@ void main() {
   const entryId = '33333333-3333-4333-8333-333333333333';
   const agentId = '55555555-5555-4555-8555-555555555555';
 
-  setUpAll(() {
+  late SignatureSuiteService suites;
+
+  setUpAll(() async {
+    suites = SignatureSuiteService();
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(WrapperSuite.xwingV1);
     registerFallbackValue(<String, Object?>{});
     registerFallbackValue(_Entry());
+    registerFallbackValue(<String, dynamic>{});
+    registerFallbackValue(VaultSigner.generate(suites: suites, keyVersion: 1));
+  });
+
+  test('a pre-canonical Entry cannot be granted to an Agent', () async {
+    final canonical = _CanonicalEntries();
+    final crypto = _Crypto();
+    when(
+      () => canonical.reveal(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer(
+      (_) async => CanonicalEntrySnapshot(
+        entry: {
+          'organizationId': '11111111-1111-4111-8111-111111111111',
+          'currentRevision': '7',
+          'memberKeyGeneration': 3,
+        },
+        secret: {
+          'entryType': EntryType.key.toWire(),
+          'memberLabel': 'Entry',
+          'agentVisibilityPolicy': {
+            'discoverable': true,
+            'fields': {'agentLabel': 'discovery', 'value': 'onGrantValue'},
+          },
+        },
+        payload: {'value': 'secret'},
+      ),
+    );
+    final repository = ApprovalRepositoryImpl(
+      approvalDatasource: _Approval(),
+      entryDatasource: _Entries(),
+      vaultDatasource: _Vaults(),
+      cryptoService: crypto,
+      vaultKeys: _VaultKeys(),
+      canonicalEntries: canonical,
+      discovery: _Discovery(),
+      signingKeyMigration: _hybridVaults(),
+    );
+    await expectLater(
+      repository.createGranularGrant(
+        vaultId: vaultId,
+        entryId: entryId,
+        agentId: agentId,
+        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+        agentKeySuiteId: 'palladin-xwing-v1',
+        recipientKeyVersion: 3,
+        agentAccessEpoch: 1,
+        privateKey: testSessionMemberKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
+        limit: const GrantLifetime(),
+        methods: const [GrantMethod.get],
+      ),
+      throwsA(
+        isA<ApprovalException>().having(
+          (error) => error.kind,
+          'kind',
+          ApprovalErrorKind.legacyEntryFormat,
+        ),
+      ),
+    );
   });
 
   for (final fixture
@@ -121,6 +218,11 @@ void main() {
               },
             },
             payload: Map<String, dynamic>.from(fixture.content),
+            canonicalSecret: _canonicalSecret(
+              fixture.type,
+              fixture.content,
+              fixture.fields,
+            ),
           ),
         );
         when(
@@ -133,19 +235,22 @@ void main() {
             entryRevision: any(named: 'entryRevision'),
             memberKeyGeneration: any(named: 'memberKeyGeneration'),
             agentPublicKey: any(named: 'agentPublicKey'),
+            agentKeySuite: any(named: 'agentKeySuite'),
             recipientKeyVersion: any(named: 'recipientKeyVersion'),
             approvedMethods: any(named: 'approvedMethods'),
             deliveryPolicy: any(named: 'deliveryPolicy'),
-            fieldIds: any(named: 'fieldIds'),
-            grantPayload: any(named: 'grantPayload'),
+            secret: any(named: 'secret'),
+            approvedFieldIds: any(named: 'approvedFieldIds'),
             grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
             grantKeyVersion: any(named: 'grantKeyVersion'),
             expiresAt: any(named: 'expiresAt'),
             remainingUses: any(named: 'remainingUses'),
           ),
-        ).thenAnswer((invocation) async {
-          deliveredPayload =
-              invocation.namedArguments[#grantPayload] as Map<String, Object?>;
+        ).thenAnswer((invocation) {
+          deliveredPayload = AgentVisibilityProjector.grantPayloadV3(
+            invocation.namedArguments[#secret]! as Map<String, Object?>,
+            invocation.namedArguments[#approvedFieldIds]! as List<String>,
+          );
           approvedMethods = invocation.namedArguments[#approvedMethods]! as int;
           deliveryPolicy = invocation.namedArguments[#deliveryPolicy]! as int;
           return <String, Object?>{'sealed': true};
@@ -171,15 +276,20 @@ void main() {
           vaultKeys: vaultKeys,
           canonicalEntries: canonical,
           discovery: discovery,
+          signingKeyMigration: _hybridVaults(),
         );
         final create = repository.createGranularGrant(
           vaultId: vaultId,
           entryId: entryId,
           agentId: agentId,
           agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+          agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 1,
-          privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+          privateKey: testSessionMemberKeyFrom(
+            Uint8List.fromList(List<int>.filled(32, 7)),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
           limit: const GrantLifetime(),
           methods: const [GrantMethod.get, GrantMethod.exec],
         );
@@ -205,11 +315,12 @@ void main() {
               entryRevision: any(named: 'entryRevision'),
               memberKeyGeneration: any(named: 'memberKeyGeneration'),
               agentPublicKey: any(named: 'agentPublicKey'),
+              agentKeySuite: any(named: 'agentKeySuite'),
               recipientKeyVersion: any(named: 'recipientKeyVersion'),
               approvedMethods: any(named: 'approvedMethods'),
               deliveryPolicy: any(named: 'deliveryPolicy'),
-              fieldIds: any(named: 'fieldIds'),
-              grantPayload: any(named: 'grantPayload'),
+              secret: any(named: 'secret'),
+              approvedFieldIds: any(named: 'approvedFieldIds'),
               grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
               grantKeyVersion: any(named: 'grantKeyVersion'),
               expiresAt: any(named: 'expiresAt'),
@@ -256,7 +367,7 @@ void main() {
                   'grantOrRequestId': grantId,
                 },
                 'binding': {
-                  'wrapperSuiteId': 'palladin-x25519-sealed-box-v1',
+                  'wrapperSuiteId': 'palladin-xwing-v1',
                   'requestedMethods': 4,
                 },
               },
@@ -277,7 +388,8 @@ void main() {
                 agentId: agentId,
                 recipientKeyVersion: 3,
                 status: 'current',
-                x25519PublicKey: pending.agentPublicKey,
+                keySuiteId: 'palladin-xwing-v1',
+                publicKey: pending.agentPublicKey,
                 ed25519PublicKey: pending.agentPublicKey,
               ),
             ],
@@ -298,7 +410,10 @@ void main() {
           deliveredPayload = null;
           await repository.approveGrant(
             grant: pending.toEntity(),
-            privateKey: Uint8List(32),
+            privateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '11111111-1111-4111-8111-111111111111',
+            ),
             limit: const GrantLifetime(),
             methods: const [GrantMethod.inject],
             fieldIds: const ['password', 'totp'],
@@ -380,6 +495,11 @@ void main() {
               },
             },
             payload: Map<String, dynamic>.from(fixture.content),
+            canonicalSecret: _canonicalSecret(
+              fixture.type,
+              fixture.content,
+              fixture.fields,
+            ),
           ),
         );
         when(
@@ -392,19 +512,20 @@ void main() {
             entryRevision: any(named: 'entryRevision'),
             memberKeyGeneration: any(named: 'memberKeyGeneration'),
             agentPublicKey: any(named: 'agentPublicKey'),
+            agentKeySuite: any(named: 'agentKeySuite'),
             recipientKeyVersion: any(named: 'recipientKeyVersion'),
             approvedMethods: any(named: 'approvedMethods'),
             deliveryPolicy: any(named: 'deliveryPolicy'),
-            fieldIds: any(named: 'fieldIds'),
-            grantPayload: any(named: 'grantPayload'),
+            secret: any(named: 'secret'),
+            approvedFieldIds: any(named: 'approvedFieldIds'),
             grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
             grantKeyVersion: any(named: 'grantKeyVersion'),
             expiresAt: any(named: 'expiresAt'),
             remainingUses: any(named: 'remainingUses'),
           ),
-        ).thenAnswer((invocation) async {
+        ).thenAnswer((invocation) {
           deliveredFieldIds =
-              invocation.namedArguments[#fieldIds] as List<String>;
+              invocation.namedArguments[#approvedFieldIds] as List<String>;
           approvedMethods = invocation.namedArguments[#approvedMethods]! as int;
           deliveryPolicy = invocation.namedArguments[#deliveryPolicy]! as int;
           return <String, Object?>{'sealed': true};
@@ -431,6 +552,7 @@ void main() {
           vaultKeys: vaultKeys,
           canonicalEntries: canonical,
           discovery: discovery,
+          signingKeyMigration: _hybridVaults(),
         );
         final create = repository.createGranularGrant(
           vaultId: vaultId,
@@ -438,9 +560,13 @@ void main() {
           selectedFieldIds: retained,
           agentId: agentId,
           agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+          agentKeySuiteId: 'palladin-xwing-v1',
           recipientKeyVersion: 3,
           agentAccessEpoch: 1,
-          privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+          privateKey: testSessionMemberKeyFrom(
+            Uint8List.fromList(List<int>.filled(32, 7)),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
           limit: const GrantLifetime(),
           methods: const [GrantMethod.get, GrantMethod.exec],
         );
@@ -466,11 +592,12 @@ void main() {
               entryRevision: any(named: 'entryRevision'),
               memberKeyGeneration: any(named: 'memberKeyGeneration'),
               agentPublicKey: any(named: 'agentPublicKey'),
+              agentKeySuite: any(named: 'agentKeySuite'),
               recipientKeyVersion: any(named: 'recipientKeyVersion'),
               approvedMethods: any(named: 'approvedMethods'),
               deliveryPolicy: any(named: 'deliveryPolicy'),
-              fieldIds: any(named: 'fieldIds'),
-              grantPayload: any(named: 'grantPayload'),
+              secret: any(named: 'secret'),
+              approvedFieldIds: any(named: 'approvedFieldIds'),
               grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
               grantKeyVersion: any(named: 'grantKeyVersion'),
               expiresAt: any(named: 'expiresAt'),
@@ -501,12 +628,12 @@ void main() {
       final vaultKeys = _VaultKeys();
       final canonical = _CanonicalEntries();
       final discovery = _Discovery();
-      final openedVaultKey = Uint8List.fromList(
+      final openedVaultKey = testKeyFrom(
+        'vault-key',
         List<int>.generate(32, (i) => i + 1),
       );
-      final openedSigningKey = Uint8List.fromList(
-        List<int>.generate(32, (i) => 32 - i),
-      );
+      final signer = VaultSigner.generate(suites: suites, keyVersion: 9);
+      final migration = _hybridVaults();
       const wrappedVaultKey = <String, Object?>{
         'wrappedVaultKey': <String, Object?>{
           'encodedSealedKeyPackage': 'synthetic',
@@ -541,15 +668,15 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async => openedVaultKey);
       when(
-        () => vaultKeys.openCanonicalManifestSigningPrivateKey(
-          any(),
-          any(),
-          expectedKeyVersion: any(named: 'expectedKeyVersion'),
+        () => vaultKeys.openVaultSigner(
+          vault: any(named: 'vault'),
+          vaultKey: any(named: 'vaultKey'),
         ),
-      ).thenAnswer((_) async => openedSigningKey);
+      ).thenAnswer((_) async => signer);
       when(
         () => crypto.sealAgentVaultKey(
           vaultKey: any(named: 'vaultKey'),
@@ -560,9 +687,9 @@ void main() {
           agentAccessEpoch: any(named: 'agentAccessEpoch'),
           vaultKeyVersion: any(named: 'vaultKeyVersion'),
           agentPublicKey: any(named: 'agentPublicKey'),
+          agentKeySuite: any(named: 'agentKeySuite'),
           recipientKeyVersion: any(named: 'recipientKeyVersion'),
-          vaultSigningKeyVersion: any(named: 'vaultSigningKeyVersion'),
-          vaultSigningPrivateKey: any(named: 'vaultSigningPrivateKey'),
+          signer: any(named: 'signer'),
         ),
       ).thenAnswer((_) async => wrappedVaultKey);
       when(
@@ -585,15 +712,20 @@ void main() {
         vaultKeys: vaultKeys,
         canonicalEntries: canonical,
         discovery: discovery,
+        signingKeyMigration: migration,
       );
 
       await repository.createFullGrant(
         vaultId: vaultId,
         agentId: agentId,
         agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+        agentKeySuiteId: 'palladin-xwing-v1',
         recipientKeyVersion: 3,
         agentAccessEpoch: 2,
-        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        privateKey: testSessionMemberKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
         limit: const GrantUseLimit(5),
         methods: const [GrantMethod.get, GrantMethod.inject],
       );
@@ -608,9 +740,17 @@ void main() {
           agentAccessEpoch: 2,
           vaultKeyVersion: 7,
           agentPublicKey: any(named: 'agentPublicKey'),
+          agentKeySuite: any(named: 'agentKeySuite'),
           recipientKeyVersion: 3,
-          vaultSigningKeyVersion: 9,
-          vaultSigningPrivateKey: openedSigningKey,
+          signer: signer,
+        ),
+      ).called(1);
+      verify(
+        () => migration.requireHybridSigningKey(
+          organizationId: '11111111-1111-4111-8111-111111111111',
+          vaultId: vaultId,
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          vault: any(named: 'vault'),
         ),
       ).called(1);
       verify(
@@ -636,8 +776,163 @@ void main() {
           methods: any(named: 'methods'),
         ),
       );
-      expect(openedVaultKey, everyElement(0));
-      expect(openedSigningKey, everyElement(0));
+      expect(openedVaultKey.isDisposed, isTrue);
+      expect(signer.privateKey.isDisposed, isTrue);
     },
   );
+
+  test(
+    'a Vault too large to migrate its signing key is reported, not signed',
+    () async {
+      final approval = _Approval();
+      final vaults = _Vaults();
+      final crypto = _Crypto();
+      final migration = _Migration();
+      when(() => vaults.getEncryptedVault(vaultId)).thenAnswer(
+        (_) async => <String, dynamic>{
+          'organizationId': '11111111-1111-4111-8111-111111111111',
+        },
+      );
+      when(
+        () => migration.requireHybridSigningKey(
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          vault: any(named: 'vault'),
+        ),
+      ).thenThrow(
+        const VaultSigningKeyMigrationException(
+          VaultSigningKeyMigrationErrorKind.tooLarge,
+        ),
+      );
+      final repository = ApprovalRepositoryImpl(
+        approvalDatasource: approval,
+        entryDatasource: _Entries(),
+        vaultDatasource: vaults,
+        cryptoService: crypto,
+        vaultKeys: _VaultKeys(),
+        canonicalEntries: _CanonicalEntries(),
+        discovery: _Discovery(),
+        signingKeyMigration: migration,
+      );
+
+      await expectLater(
+        repository.createFullGrant(
+          vaultId: vaultId,
+          agentId: agentId,
+          agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+          agentKeySuiteId: 'palladin-xwing-v1',
+          recipientKeyVersion: 3,
+          agentAccessEpoch: 2,
+          privateKey: testSessionMemberKeyFrom(
+            Uint8List.fromList(List<int>.filled(32, 7)),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
+          limit: const GrantUseLimit(5),
+          methods: const [GrantMethod.get],
+        ),
+        throwsA(
+          isA<ApprovalException>().having(
+            (error) => error.kind,
+            'kind',
+            ApprovalErrorKind.vaultSigningKeyMigrationTooLarge,
+          ),
+        ),
+      );
+      verifyNever(
+        () => approval.createFullGrant(
+          vaultId: any(named: 'vaultId'),
+          grantId: any(named: 'grantId'),
+          agentId: any(named: 'agentId'),
+          agentWrappedVaultKey: any(named: 'agentWrappedVaultKey'),
+          expiresAt: any(named: 'expiresAt'),
+          queryLimit: any(named: 'queryLimit'),
+          methods: any(named: 'methods'),
+        ),
+      );
+    },
+  );
+}
+
+/// The canonical MemberSecret behind a legacy-shaped test snapshot.
+Map<String, dynamic> _canonicalSecret(
+  EntryType type,
+  Map<String, dynamic> content,
+  Map<String, dynamic> fields,
+) {
+  final body = switch (type) {
+    EntryType.key => {
+      'value': content['value'] ?? 'secret',
+      'url': null,
+      'notes': content['notes'],
+    },
+    EntryType.credential => {
+      'username': 'user',
+      'password': content['password'] ?? 'secret',
+      'url': null,
+      'urlDomain': null,
+      'totp': content['totp'] == null
+          ? null
+          : {
+              'algorithm': 'SHA1',
+              'digits': 6,
+              'period': 30,
+              ...(content['totp'] as Map),
+              'issuer': null,
+              'account': null,
+            },
+      'notes': content['notes'],
+    },
+    _ => {
+      'cardholderName': 'Holder',
+      'cardNumber': content['cardNumber'] ?? '4242424242424242',
+      'expiryMonth': '09',
+      'expiryYear': '2030',
+      'billingAddress': null,
+      'notes': null,
+    },
+  };
+  final ids = switch (type) {
+    EntryType.key => ['key.value', 'notes'],
+    EntryType.credential => [
+      'credential.username',
+      'credential.password',
+      'credential.url',
+      'credential.urlDomain',
+      'credential.totp',
+      'notes',
+    ],
+    _ => [
+      'creditCard.cardholderName',
+      'creditCard.cardNumber',
+      'creditCard.expiryMonth',
+      'creditCard.expiryYear',
+      'creditCard.billingAddress',
+      'notes',
+    ],
+  };
+  return {
+    'schema': 'palladin.member-secret.v1',
+    'entryType': type.name,
+    'memberLabel': 'Entry',
+    'agentLabel': 'Entry',
+    'description': null,
+    'icon': null,
+    'color': null,
+    'discoverable': true,
+    'content': {...body, 'customFields': const []},
+    'agentFieldAccess': {
+      'memberLabel': 'never',
+      'agentLabel': 'discovery',
+      'description': 'never',
+      'icon': 'never',
+      'color': 'never',
+      'entryType': 'discovery',
+      for (final id in ids) id: 'never',
+      for (final field in fields.entries)
+        if (field.key != 'agentLabel')
+          AgentVisibilityProjector.memberSecretFieldId(type, field.key):
+              field.value,
+    },
+  };
 }

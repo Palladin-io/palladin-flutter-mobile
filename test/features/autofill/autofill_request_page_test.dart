@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../support/vector_helpers.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 
 import 'package:flutter/material.dart';
@@ -255,7 +256,7 @@ void main() {
                     );
                   }
                   return AutoFillRequestSession(
-                    privateKey: Uint8List(32),
+                    privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
                     vaultIds: ['vault'],
                     validateCurrent: () {},
                   );

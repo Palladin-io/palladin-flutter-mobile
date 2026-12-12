@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,9 +26,7 @@ void main() {
     when(() => authBloc.stream).thenAnswer((_) => const Stream.empty());
     when(() => vaultListCubit.state).thenReturn(const VaultListLocked());
     when(() => vaultListCubit.stream).thenAnswer((_) => const Stream.empty());
-    when(
-      () => vaultListCubit.loadIfNeeded(any<Uint8List?>()),
-    ).thenAnswer((_) async {});
+    when(() => vaultListCubit.loadIfNeeded(any())).thenAnswer((_) async {});
     when(() => vaultListCubit.lock()).thenReturn(null);
     getIt.registerSingleton<VaultListCubit>(vaultListCubit);
   });

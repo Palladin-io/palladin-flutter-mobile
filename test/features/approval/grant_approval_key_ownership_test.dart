@@ -1,3 +1,5 @@
+import '../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/widgets/approve_action_button.dart';
 import 'dart:typed_data';
 import 'dart:async';
@@ -24,50 +26,63 @@ class _Reviewer extends Mock implements GrantApprovalReviewer {}
 class _AuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 void main() {
-  test(
-    'approve borrows a copy, wipes it, and leaves the owner key intact',
-    () async {
-      final repository = _Repository();
-      Uint8List? borrowed;
-      final grant = PendingGrant(
-        grantId: 'grant',
-        vaultId: 'vault',
-        agentId: 'agent',
-        entryId: 'entry',
-        agentPublicKey: 'public',
-        encryptedReason: _encryptedReason(),
-        createdAt: DateTime.utc(2026),
-      );
-      final owner = Uint8List.fromList([1, 2, 3, 4]);
-      registerFallbackValue(Uint8List(0));
-      when(
-        () => repository.approveGrant(
-          grant: grant,
-          privateKey: any(named: 'privateKey'),
-          limit: const GrantLifetime(),
-          methods: const [GrantMethod.get],
-          fieldIds: const ['value'],
-          reviewedEntryRevision: '1',
-        ),
-      ).thenAnswer((invocation) async {
-        borrowed = invocation.namedArguments[#privateKey] as Uint8List;
-      });
-      final cubit = GrantApprovalCubit(repository: repository, grant: grant);
-
-      await cubit.approve(
-        privateKey: owner,
+  test('approve borrows the owner key without disposing it', () async {
+    final repository = _Repository();
+    core.SecretKeyHandle? borrowed;
+    final grant = PendingGrant(
+      grantId: 'grant',
+      vaultId: 'vault',
+      agentId: 'agent',
+      entryId: 'entry',
+      agentPublicKey: 'public',
+      encryptedReason: _encryptedReason(),
+      createdAt: DateTime.utc(2026),
+    );
+    final owner = testMemberPrivateKey();
+    when(
+      () => repository.approveGrant(
+        grant: grant,
+        privateKey: any(named: 'privateKey'),
         limit: const GrantLifetime(),
         methods: const [GrantMethod.get],
         fieldIds: const ['value'],
         reviewedEntryRevision: '1',
-      );
+      ),
+    ).thenAnswer((invocation) async {
+      borrowed = invocation.namedArguments[#privateKey] as core.SecretKeyHandle;
+    });
+    final cubit = GrantApprovalCubit(repository: repository, grant: grant);
 
-      expect(owner, [1, 2, 3, 4]);
-      expect(borrowed, isNot(same(owner)));
-      expect(borrowed, everyElement(0));
-      await cubit.close();
-    },
-  );
+    await cubit.approve(
+      privateKey: owner,
+      limit: const GrantLifetime(),
+      methods: const [GrantMethod.get],
+      fieldIds: const ['value'],
+      reviewedEntryRevision: '1',
+    );
+
+    expect(borrowed, same(owner));
+    expect(owner.isDisposed, isFalse);
+    await cubit.close();
+  });
+
+  test('a grant without fields is refused before any request', () async {
+    final repository = _Repository();
+    final cubit = GrantApprovalCubit(repository: repository, grant: _grant());
+
+    await cubit.approve(
+      privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3, 4])),
+      limit: const GrantLifetime(),
+      methods: const [GrantMethod.get],
+      fieldIds: const [],
+      reviewedEntryRevision: '1',
+    );
+
+    expect(cubit.state.status, GrantApprovalStatus.error);
+    expect(cubit.state.error, ApprovalErrorKind.noFields);
+    verifyZeroInteractions(repository);
+    await cubit.close();
+  });
 
   test('409 wipes decrypted review and requires a fresh review', () async {
     final repository = _Repository();
@@ -110,10 +125,10 @@ void main() {
     );
     final key = Uint8List.fromList([1, 2, 3, 4]);
 
-    await cubit.loadReview(key);
+    await cubit.loadReview(testMemberPrivateKeyFrom(key));
     expect(cubit.state.review?.reason, 'temporary deployment');
     await cubit.approve(
-      privateKey: key,
+      privateKey: testMemberPrivateKeyFrom(key),
       limit: const GrantLifetime(),
       methods: const [GrantMethod.get],
       fieldIds: const ['value'],
@@ -155,7 +170,7 @@ void main() {
         grant: grant,
       );
 
-      final load = cubit.loadReview(Uint8List(32));
+      final load = cubit.loadReview(testMemberPrivateKeyFrom(Uint8List(32)));
       cubit.clearReview();
       pending.complete(review);
       await load;
@@ -166,6 +181,79 @@ void main() {
       await cubit.close();
     },
   );
+
+  testWidgets('an unverified Agent signature blocks approval with a message', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final reviewer = _Reviewer();
+    final grant = _grant();
+    registerFallbackValue(Uint8List(0));
+    when(
+      () => reviewer.open(
+        grant: grant,
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenThrow(
+      const ApprovalException(ApprovalErrorKind.agentSignatureUnverified),
+    );
+    final cubit = GrantApprovalCubit(
+      repository: _Repository(),
+      reviewService: reviewer,
+      grant: grant,
+    );
+    final auth = _AuthBloc();
+    whenListen(
+      auth,
+      const Stream<AuthState>.empty(),
+      initialState: AuthAuthenticated(
+        userId: 'user',
+        isOnboarded: true,
+        isVaultLocked: false,
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
+      ),
+    );
+    addTearDown(cubit.close);
+    addTearDown(auth.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<AuthBloc>.value(value: auth),
+            BlocProvider<GrantApprovalCubit>.value(value: cubit),
+          ],
+          child: Scaffold(body: ApproveGrantSheet(grant: grant)),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text(
+        "The agent's signature on this request could not be verified. "
+        'It cannot be approved.',
+      ),
+      findsOneWidget,
+    );
+    expect(cubit.state.review, isNull);
+    final approve = tester.widget<TextButton>(
+      find.descendant(
+        of: find.byType(ApproveActionButton),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(approve.onPressed, isNull);
+  });
 
   testWidgets('resume re-opens the wiped review and enables approval', (
     tester,
@@ -213,7 +301,9 @@ void main() {
         userId: 'user',
         isOnboarded: true,
         isVaultLocked: false,
-        privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+        ),
       ),
     );
     addTearDown(cubit.close);

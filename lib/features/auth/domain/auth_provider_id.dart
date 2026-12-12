@@ -8,7 +8,4 @@
 abstract final class AuthProviderId {
   /// Email + master-password account (has an `authHash` and can enrol TOTP).
   static const String password = 'password';
-
-  /// Google OAuth account (no password-login credential).
-  static const String google = 'google';
 }

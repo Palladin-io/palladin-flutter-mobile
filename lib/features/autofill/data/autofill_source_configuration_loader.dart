@@ -20,12 +20,10 @@ class AutoFillSourceConfigurationException implements Exception {
 /// fenced until the source owner acknowledges native publication.
 final class AutoFillSourceConfigurationLoader {
   const AutoFillSourceConfigurationLoader({
-    required MemberSyncSessionAuthorityProvider authorityProvider,
-    required AccountRemoteDatasource accountDatasource,
-    required EnvConfig config,
-  }) : _authorityProvider = authorityProvider,
-       _accountDatasource = accountDatasource,
-       _config = config;
+    required this._authorityProvider,
+    required this._accountDatasource,
+    required this._config,
+  });
 
   final MemberSyncSessionAuthorityProvider _authorityProvider;
   final AccountRemoteDatasource _accountDatasource;
@@ -80,7 +78,11 @@ final class AutoFillSourceConfigurationLoader {
     }
     final kdf = account.kdf;
     final encryptedPrivateKey = account.encryptedPrivateKey;
-    if (kdf == null || encryptedPrivateKey == null) {
+    final memberKeyVersion = account.memberKeyVersion;
+    if (kdf == null ||
+        encryptedPrivateKey == null ||
+        memberKeyVersion == null ||
+        memberKeyVersion < 1) {
       throw const AutoFillSourceConfigurationException(
         AutoFillSourceConfigurationFailure.missingUnlockMaterial,
       );
@@ -95,6 +97,7 @@ final class AutoFillSourceConfigurationLoader {
       accountUnlock: Map.unmodifiable({
         'accountId': account.userId,
         'encryptedPrivateKey': encryptedPrivateKey,
+        'memberKeyVersion': memberKeyVersion,
         'kdf': Map<String, Object?>.unmodifiable({
           'securityVersion': kdf.securityVersion,
           'minimumSecurityVersion': kdf.minimumSecurityVersion,

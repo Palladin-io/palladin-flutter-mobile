@@ -7,12 +7,10 @@ import 'autofill_source_access_service.dart';
 /// capability before biometric-account cleanup has completed.
 final class AutoFillSourceInvalidator implements AutoFillCacheInvalidator {
   AutoFillSourceInvalidator({
-    required AutoFillSourceAccessService source,
-    required AutoFillCacheBridge legacy,
-    bool supported = true,
-  }) : _supported = supported,
-       _source = source,
-       _legacy = legacy;
+    required this._source,
+    required this._legacy,
+    this._supported = true,
+  });
   final bool _supported;
   final AutoFillSourceAccessService _source;
   final AutoFillCacheBridge _legacy;

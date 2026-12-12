@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,7 +112,7 @@ void main() {
             ),
             access: access,
             prepare: () async => AutoFillRequestSession(
-              privateKey: Uint8List(32),
+              privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
               vaultIds: ['vault'],
               validateCurrent: () {},
             ),

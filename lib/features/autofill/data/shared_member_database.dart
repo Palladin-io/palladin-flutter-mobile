@@ -11,12 +11,11 @@ import 'autofill_source_access_service.dart';
 /// installation under the exact quarantined source fence.
 final class SharedMemberDatabase {
   SharedMemberDatabase({
-    required AutoFillSourceAccessService source,
+    required this._source,
     MethodChannel? channel,
     Future<String> Function()? supportDirectory,
     DatabaseFactory? factory,
-  }) : _source = source,
-       _channel =
+  }) : _channel =
            channel ??
            const MethodChannel('io.palladin.mobile/autofill-request'),
        _supportDirectory = supportDirectory ?? _supportPath,

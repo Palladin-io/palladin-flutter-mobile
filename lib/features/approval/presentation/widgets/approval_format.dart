@@ -12,6 +12,16 @@ String approvalErrorMessage(AppLocalizations l10n, ApprovalErrorKind kind) {
     ApprovalErrorKind.networkError => l10n.approvalErrorNetwork,
     ApprovalErrorKind.cryptoFailure => l10n.approvalErrorCrypto,
     ApprovalErrorKind.vaultLocked => l10n.approvalErrorVaultLocked,
+    ApprovalErrorKind.keyMigrationPending =>
+      l10n.approvalErrorKeyMigrationPending,
+    ApprovalErrorKind.agentSignatureUnverified =>
+      l10n.approvalErrorAgentSignature,
+    ApprovalErrorKind.vaultSigningKeyMigrationTooLarge =>
+      l10n.approvalErrorVaultSigningKeyMigrationTooLarge,
+    ApprovalErrorKind.vaultSigningKeyMigrationAgentKeyPending =>
+      l10n.approvalErrorVaultSigningKeyMigrationAgentKeyPending,
+    ApprovalErrorKind.noFields => l10n.approvalErrorNoFields,
+    ApprovalErrorKind.legacyEntryFormat => l10n.approvalErrorLegacyEntryFormat,
     ApprovalErrorKind.unknown => l10n.approvalErrorUnknown,
   };
 }

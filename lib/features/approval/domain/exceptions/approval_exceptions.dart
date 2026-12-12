@@ -29,6 +29,29 @@ enum ApprovalErrorKind {
   /// the VK, so the envelope cannot be produced.
   vaultLocked,
 
+  /// The Agent's encryption key is still on a read-only suite; it must
+  /// rotate onto the active suite before it can receive new access.
+  keyMigrationPending,
+
+  /// The Agent's signing key publication is missing or its signature over
+  /// the request does not verify; nothing was decrypted.
+  agentSignatureUnverified,
+
+  /// The Vault's signing key must move to the hybrid suite first, but the
+  /// Vault has more Agents and grants than one migration request carries.
+  vaultSigningKeyMigrationTooLarge,
+
+  /// The Vault's signing key must move to the hybrid suite first, but an
+  /// Agent with a Script grant in it still has a read-only encryption key.
+  vaultSigningKeyMigrationAgentKeyPending,
+
+  /// A GRANULAR grant with no fields: its field-set commitment needs at
+  /// least one field, so nothing is sent.
+  noFields,
+
+  /// The Entry is in the read-only Vault protocol 1 format.
+  legacyEntryFormat,
+
   /// Any other unexpected failure.
   unknown,
 }

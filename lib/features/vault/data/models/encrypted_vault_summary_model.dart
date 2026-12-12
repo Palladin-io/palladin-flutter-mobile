@@ -7,6 +7,7 @@ final class EncryptedVaultSummaryModel {
     required this.memberSequence,
     required this.discoverySequence,
     required this.memberKeyGeneration,
+    required this.metadataRevision,
     required this.memberVaultMetadata,
     required this.memberVaultKey,
     required this.currentKeyEpoch,
@@ -45,6 +46,7 @@ final class EncryptedVaultSummaryModel {
       memberSequence: json['memberSequence'] as String,
       discoverySequence: json['discoverySequence'] as String,
       memberKeyGeneration: json['memberKeyGeneration'] as int,
+      metadataRevision: json['metadataRevision'] as String,
       memberVaultMetadata: Map<String, dynamic>.from(
         json['memberVaultMetadata'] as Map,
       ),
@@ -70,6 +72,9 @@ final class EncryptedVaultSummaryModel {
   final String memberSequence;
   final String discoverySequence;
   final int memberKeyGeneration;
+
+  /// Server revision of the metadata envelope, bound when it is opened.
+  final String metadataRevision;
   final Map<String, dynamic> memberVaultMetadata;
   final Map<String, dynamic> memberVaultKey;
   final Map<String, dynamic> currentKeyEpoch;

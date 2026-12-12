@@ -8,18 +8,14 @@
 	<string>$(PALLADIN_SHARING_HOST)</string>
 	<key>PalladinAutoFillAppGroupIdentifier</key>
 	<string>$(APP_GROUP_IDENTIFIER)</string>
+	<key>PalladinSecretKeyKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(PALLADIN_SECRET_KEY_KEYCHAIN_GROUP)</string>
+	<key>PalladinDefaultKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Palladin uses the camera to scan authenticator QR codes when adding a one-time code (TOTP) to an entry.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
-			</array>
-		</dict>
 		<!-- app_links: custom scheme for the email-verification
 		     deep link palladin://verify-email?token=… -->
 		<dict>
@@ -33,12 +29,6 @@
 			</array>
 		</dict>
 	</array>
-	<!-- google_sign_in (iOS): GIDSignIn reads the client IDs from here. Without
-	     GIDClientID, GIDSignIn raises on sign-in (no clientID in configuration). -->
-	<key>GIDClientID</key>
-	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
-	<key>GIDServerClientID</key>
-	<string>$(GOOGLE_SERVER_CLIENT_ID)</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Palladin uses your photo library to let you set a custom vault icon.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

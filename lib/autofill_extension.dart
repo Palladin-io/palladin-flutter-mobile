@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:palladin_crypto/palladin_crypto.dart';
 
 import 'features/autofill/data/ios_member_source_runtime.dart';
 
@@ -9,11 +10,15 @@ import 'features/autofill/data/ios_member_source_runtime.dart';
 @pragma('vm:entry-point')
 void autoFillExtensionMain() {
   WidgetsFlutterBinding.ensureInitialized();
-  final bridge = _AutoFillExtensionBridge();
+  final bridge = _AutoFillExtensionBridge(PalladinCrypto.init());
   bridge.install();
 }
 
 final class _AutoFillExtensionBridge {
+  _AutoFillExtensionBridge(this._cryptoReady);
+
+  /// Loading of the Rust core; an open waits for it before any key use.
+  final Future<void> _cryptoReady;
   static const _channel = MethodChannel(
     'io.palladin.mobile/autofill-extension',
   );
@@ -37,31 +42,39 @@ final class _AutoFillExtensionBridge {
             );
           }
           final generation = _generation;
-          final opening = IosMemberSourceRuntime.open(
-            arguments: Map<dynamic, dynamic>.from(call.arguments as Map),
-            validateNative: () async {
-              if (_closed || generation != _generation) return false;
-              final accepted = await _channel.invokeMethod<bool>(
-                'validateSource',
-              );
-              return accepted == true && !_closed && generation == _generation;
-            },
-            completeNative: (value) async {
-              if (_closed || generation != _generation) {
-                throw const IosMemberSourceException(
-                  IosMemberSourceFailure.invalidated,
+          final opening = _cryptoReady.then(
+            (_) => IosMemberSourceRuntime.open(
+              arguments: Map<dynamic, dynamic>.from(call.arguments as Map),
+              validateNative: () async {
+                if (_closed || generation != _generation) return false;
+                final accepted = await _channel.invokeMethod<bool>(
+                  'validateSource',
                 );
-              }
-              final accepted = await _channel.invokeMethod<bool>(
-                'complete',
-                value,
-              );
-              if (accepted != true) {
-                throw const IosMemberSourceException(
-                  IosMemberSourceFailure.invalidated,
+                return accepted == true &&
+                    !_closed &&
+                    generation == _generation;
+              },
+              readAccountSecret: () async {
+                if (_closed || generation != _generation) return null;
+                return _channel.invokeMethod<Uint8List>('readAccountSecret');
+              },
+              completeNative: (value) async {
+                if (_closed || generation != _generation) {
+                  throw const IosMemberSourceException(
+                    IosMemberSourceFailure.invalidated,
+                  );
+                }
+                final accepted = await _channel.invokeMethod<bool>(
+                  'complete',
+                  value,
                 );
-              }
-            },
+                if (accepted != true) {
+                  throw const IosMemberSourceException(
+                    IosMemberSourceFailure.invalidated,
+                  );
+                }
+              },
+            ),
           );
           _opening = opening;
           final runtime = await opening;

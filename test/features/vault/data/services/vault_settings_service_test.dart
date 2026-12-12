@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -104,12 +105,15 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => OpenedVaultProjection(
         organizationId: organizationId,
         vaultId: vaultId,
-        vaultKey: Uint8List(32)..fillRange(0, 32, 9),
+        vaultKey: testVaultKey(9),
         vaultDiscoveryKey: null,
         metadata: const MemberVaultMetadata(
           name: 'Production',
@@ -180,7 +184,10 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
         localIconPath: '/synthetic/icon.png',
       );
       expect(
@@ -204,7 +211,10 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
       ),
       throwsA(
         isA<VaultSettingsException>().having(
@@ -225,7 +235,10 @@ void main() {
       description: 'Current',
       icon: 'shield',
       color: '#EB4747',
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+      ),
     );
 
     final captured =
@@ -257,7 +270,10 @@ void main() {
         description: 'Current',
         icon: 'shield',
         color: '#EB4747',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
       ),
       throwsA(
         isA<VaultSettingsException>().having(
@@ -328,7 +344,10 @@ void main() {
           description: 'Current',
           icon: 'shield',
           color: '#EB4747',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+          ),
           localIconPath: icon.path,
         ),
         throwsA(

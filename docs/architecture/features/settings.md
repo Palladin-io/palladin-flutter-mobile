@@ -76,9 +76,9 @@ cutover state is explained; unrelated HTTP 409 responses stay generic.
 shows the OS-confirmed AutoFill provider status and user-initiated setup action
 shared with Home; see [AutoFill activation](autofill.md#provider-activation-and-status). The TOTP
 entry follows `GET /api/account`, as on the web: it is shown only when `kdf` is
-present with `credentialRevision > 0` (accounts that signed in with Google have
-one after setup), and the enroll endpoint's 404 remains the fallback. Without a
-password credential, OAuth sign-ins receive an explanatory read-only state. `DataImportPage` hands off to
+present with `credentialRevision > 0`, and the enroll endpoint's 404 remains
+the fallback. Without a password credential the account receives a read-only
+state. `DataImportPage` hands off to
 the existing `ImportVaultPickerPage`; file parsing, validation, encryption, and
 upload stay in the established import flow and no plaintext is persisted by
 Settings.
@@ -129,3 +129,19 @@ only; email and joined metadata stay in read-only Details. Preserve permission g
 Root role, member and invitation editors use `pushSettingsEditor`: losing the
 required permission, locking/signing out or closing the owning Cubit removes
 the exact editor route. In-flight settings work ignores results after disposal.
+
+## Emergency Kit (Security)
+
+Security links to `/settings/emergency-kit` (`EmergencyKitSettingsPage`,
+`secret_key` feature). The page requires an unlocked session and shows only a
+masked Secret Key (`PSK2-••••••-••••••-…-••` plus the last four symbols). Before
+re-creating the kit the user re-enters the master password; the cubit derives
+the security-version-2 master key from it and the device Secret Key and
+compares it in constant time with the unlocked session's master key, without a
+network call. A device without a stored Secret Key shows an explanatory state.
+The PDF is built on the device by `EmergencyKitPdfService` and shared through
+the system sheet from a private temporary copy deleted when the sheet closes.
+
+Security also links **Devices** (`/settings/add-device`), which approves a new
+phone or browser by sealing the Secret Key to the code it shows; see
+[secret_key](secret-key.md).

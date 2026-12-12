@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -18,8 +18,6 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_session
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:path/path.dart' as p;
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:sodium_libs/sodium_libs_sumo.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final class _MockVaultKeys extends Mock implements VaultRotationCryptoService {}
@@ -64,31 +62,6 @@ final class _FixtureRemote implements MemberSyncRemote {
         items: const [],
       ),
     );
-  }
-}
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    final configured = Platform.environment['PALLADIN_LIBSODIUM_PATH'];
-    if (configured != null) {
-      return await sodium_ffi.SodiumSumoInit.init(
-        () => DynamicLibrary.open(configured),
-      );
-    }
-    if (Platform.isLinux) {
-      return await sodium_ffi.SodiumSumoInit.init(
-        () => DynamicLibrary.open('libsodium.so'),
-      );
-    }
-    const homebrewLibrary = '/opt/homebrew/opt/libsodium/lib/libsodium.dylib';
-    if (Platform.isMacOS && File(homebrewLibrary).existsSync()) {
-      return await sodium_ffi.SodiumSumoInit.init(
-        () => DynamicLibrary.open(homebrewLibrary),
-      );
-    }
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
   }
 }
 
@@ -142,15 +115,6 @@ void main() {
   test(
     'offline restart lists without secrets and decrypts only selected persisted credential with zero HTTP',
     () async {
-      final sodium = await _loadSodium();
-      if (sodium == null) {
-        if (Platform.environment['CI'] == 'true') {
-          fail('CI requires libsodium for the offline AutoFill integration');
-        }
-        markTestSkipped('libsodium is unavailable in this Flutter test host');
-        return;
-      }
-
       final fixture =
           jsonDecode(
                 File(
@@ -174,12 +138,14 @@ void main() {
       final expectedContent = Map<String, dynamic>.from(
         expectedSecret['content'] as Map,
       );
-      final vaultKey = _hex(evidence['expectedVaultKeyHex'] as String);
-      final entryDek = _hex(evidence['expectedEntryDekHex'] as String);
-      final discoveryKey = Uint8List(32)..fillRange(0, 32, 0x5a);
-      final entryCrypto = EntryV2CryptoService(
-        sodiumLoader: () async => sodium,
+      final vaultKeyBytes = _hex(evidence['expectedVaultKeyHex'] as String);
+      final vaultKey = testKeyFrom('vault-key', vaultKeyBytes);
+      final entryDek = testKeyFrom(
+        'entry-key',
+        _hex(evidence['expectedEntryDekHex'] as String),
       );
+      final discoveryKey = testVaultDiscoveryKey(0x5a);
+      final entryCrypto = EntryV2CryptoService();
       final secret = MemberSecret(
         entryType: VaultEntryType.credential,
         memberLabel: expectedIndex['memberLabel'] as String,
@@ -274,7 +240,7 @@ void main() {
       );
       await writer.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List.fromList(vaultKey),
+        vaultKey: testKeyFrom('vault-key', vaultKeyBytes),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -314,8 +280,9 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
-      ).thenAnswer((_) async => Uint8List.fromList(vaultKey));
+      ).thenAnswer((_) async => testKeyFrom('vault-key', vaultKeyBytes));
       final restarted = MemberSyncService(
         remote: MemberSyncRemoteDatasource(offlineDio),
         cache: SqliteMemberSyncCache(databaseLoader: () async => database),
@@ -324,7 +291,10 @@ void main() {
         now: () => now,
       );
       final cachedVaultIds = await restarted.unlockAllCached(
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       expect(cachedVaultIds, [snapshot.accessContext.vaultId]);
@@ -366,7 +336,10 @@ void main() {
       await autoFill.withCredential(
         candidate: candidates.single,
         selectedHost: 'fixture.invalid',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         validateRequest: () {},
         complete: (credential) async {
           completed = credential;
@@ -385,9 +358,10 @@ void main() {
         throwsA(isA<AutoFillCredentialException>()),
       );
 
-      entryDek.fillRange(0, entryDek.length, 0);
-      vaultKey.fillRange(0, vaultKey.length, 0);
-      discoveryKey.fillRange(0, discoveryKey.length, 0);
+      entryDek.dispose();
+      vaultKey.dispose();
+      discoveryKey.dispose();
+      vaultKeyBytes.fillRange(0, vaultKeyBytes.length, 0);
     },
   );
 }

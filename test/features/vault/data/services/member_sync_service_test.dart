@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ffi';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
+import '../../../../support/vector_helpers.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_cache.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +17,7 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.d
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 
 class _MockEntryCrypto extends Mock implements EntryV2CryptoService {}
 
@@ -294,6 +293,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Uint8List(32));
+    registerFallbackValue(testVaultKey());
     registerFallbackValue(<String, dynamic>{});
   });
 
@@ -335,8 +335,11 @@ void main() {
       () => entryCrypto.openEntryDek(
         entryKey: any(named: 'entryKey'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testEntryKey());
     when(
       () => entryCrypto.openMemberIndex(
         envelope: any(named: 'envelope'),
@@ -344,9 +347,15 @@ void main() {
       ),
     ).thenAnswer(
       (_) async => {
+        'schema': 'palladin.member-index.v1',
+        'entryType': 'credential',
         'memberLabel': 'Offline credential',
-        'entryType': 1,
-        'searchFields': ['offline'],
+        'description': 'offline',
+        'icon': null,
+        'color': null,
+        'username': null,
+        'urlDomain': null,
+        'customIndex': <Object>[],
       },
     );
     service = MemberSyncService(
@@ -382,7 +391,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       await service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -398,6 +407,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -410,7 +422,7 @@ void main() {
         final vaultId = snapshot.accessContext.vaultId;
         await service.synchronize(
           vaultId: vaultId,
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(),
           minimumMemberKeyGeneration:
               snapshot.accessContext.memberKeyGeneration,
           authority: authority,
@@ -436,7 +448,10 @@ void main() {
           ),
         );
         await preparation.synchronizePrepared(
-          privateKey: Uint8List(32),
+          privateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           vaultIds: [vaultId],
         );
         clearInteractions(entryCrypto);
@@ -464,7 +479,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       await service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -489,6 +504,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
       service.lock();
@@ -509,7 +527,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       await service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -544,7 +562,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<void> sync() async => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -615,7 +633,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<void> sync() async => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -705,7 +723,7 @@ void main() {
     final vaultId = snapshot.accessContext.vaultId;
     Future<void> sync() async => service.synchronize(
       vaultId: vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -745,7 +763,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<void> sync() async => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -785,7 +803,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<void> sync() async => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -833,7 +851,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<void> sync() async => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -859,7 +877,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<void> sync() async => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -899,7 +917,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<MemberSyncResult> sync() => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -933,7 +951,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       await service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -969,6 +987,69 @@ void main() {
     });
   }
 
+  test(
+    'an Entry its plaintext reader rejects is unreadable, not a failed list',
+    () async {
+      const unreadableId = '44444444-4444-4444-8444-444444444444';
+      final fixture =
+          jsonDecode(
+                File(
+                  'test/fixtures/current_member_entry_sync_v2/valid-snapshot.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final response = Map<String, dynamic>.from(fixture['response'] as Map);
+      final item = (response['items'] as List).single as Map;
+      final unreadable = jsonDecode(
+        jsonEncode(item).replaceAll(item['entryId'] as String, unreadableId),
+      );
+      response['items'] = [item, unreadable];
+      remote.snapshotPage = MemberSnapshotPage.fromJson(response);
+      when(
+        () => entryCrypto.openMemberIndex(
+          envelope: any(named: 'envelope'),
+          vaultKey: any(named: 'vaultKey'),
+        ),
+      ).thenAnswer((invocation) async {
+        final envelope =
+            invocation.namedArguments[#envelope] as Map<String, dynamic>;
+        final scope = (envelope['descriptor'] as Map)['scope'] as Map;
+        if (scope['entryId'] == unreadableId) {
+          throw const VaultPlaintextFormatException('schema');
+        }
+        return {
+          'schema': 'palladin.member-index.v1',
+          'entryType': 'credential',
+          'memberLabel': 'Readable',
+          'description': null,
+          'icon': null,
+          'color': null,
+          'username': null,
+          'urlDomain': null,
+          'customIndex': <Object>[],
+        };
+      });
+
+      final vaultId = snapshot.accessContext.vaultId;
+      await service.synchronize(
+        vaultId: vaultId,
+        vaultKey: testVaultKey(),
+        minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
+        authority: authority,
+        authoritativeMemberVaultKey: snapshot.memberVaultKey,
+      );
+
+      final entries = {
+        for (final entry in service.entries(vaultId)) entry.entryId: entry,
+      };
+      expect(entries, hasLength(2));
+      expect(entries[unreadableId]!.corrupt, isTrue);
+      expect(entries[unreadableId]!.memberLabel, isEmpty);
+      expect(entries[item['entryId']]!.corrupt, isFalse);
+      expect(entries[item['entryId']]!.memberLabel, 'Readable');
+    },
+  );
+
   test('initial synchronization is snapshot plus one closing delta', () async {
     final durable = expectLater(
       service.durableUpdates,
@@ -977,7 +1058,7 @@ void main() {
 
     final result = await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1011,7 +1092,7 @@ void main() {
 
       await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1032,7 +1113,7 @@ void main() {
     () async {
       await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1068,7 +1149,7 @@ void main() {
 
       await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1089,7 +1170,7 @@ void main() {
         final vaultId = snapshot.accessContext.vaultId;
         Future<void> sync() async => service.synchronize(
           vaultId: vaultId,
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(),
           minimumMemberKeyGeneration:
               snapshot.accessContext.memberKeyGeneration,
           authority: authority,
@@ -1171,7 +1252,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       Future<void> sync() async => service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1216,7 +1297,7 @@ void main() {
   test('public local reader returns one complete ciphertext item', () async {
     await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1235,14 +1316,6 @@ void main() {
   });
 
   Future<_SearchMemoryCache> enableSearchCache() async {
-    SodiumProvider.debugOverride = await sodium_ffi.SodiumSumoInit.init(
-      () => DynamicLibrary.open(
-        Platform.environment['PALLADIN_LIBSODIUM_PATH'] ??
-            (Platform.isMacOS
-                ? '/opt/homebrew/lib/libsodium.dylib'
-                : 'libsodium.so'),
-      ),
-    );
     final searchCache = _SearchMemoryCache();
     cache = searchCache;
     service = MemberSyncService(
@@ -1260,8 +1333,9 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
     return searchCache;
   }
 
@@ -1271,7 +1345,7 @@ void main() {
       await enableSearchCache();
       await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1288,11 +1362,15 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
-      ).thenAnswer((_) async => Uint8List(32));
+      ).thenAnswer((_) async => testVaultKey());
       await service.unlockCached(
         vaultId: snapshot.accessContext.vaultId,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       expect(service.search('offline'), hasLength(1));
@@ -1300,6 +1378,9 @@ void main() {
         () => entryCrypto.openEntryDek(
           entryKey: any(named: 'entryKey'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
       verifyNever(
@@ -1321,7 +1402,7 @@ void main() {
         final vaultId = snapshot.accessContext.vaultId;
         await service.synchronize(
           vaultId: vaultId,
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(),
           minimumMemberKeyGeneration:
               snapshot.accessContext.memberKeyGeneration,
           authority: authority,
@@ -1389,7 +1470,7 @@ void main() {
         );
         await service.synchronize(
           vaultId: vaultId,
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(),
           minimumMemberKeyGeneration:
               snapshot.accessContext.memberKeyGeneration,
           authority: authority,
@@ -1406,7 +1487,10 @@ void main() {
         );
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: authority,
         );
         final entries = service.entries(vaultId);
@@ -1451,7 +1535,7 @@ void main() {
         final vaultId = snapshot.accessContext.vaultId;
         await service.synchronize(
           vaultId: vaultId,
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(),
           minimumMemberKeyGeneration:
               snapshot.accessContext.memberKeyGeneration,
           authority: authority,
@@ -1469,7 +1553,10 @@ void main() {
         clearInteractions(entryCrypto);
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: authority,
         );
         expect(service.entries(vaultId), hasLength(1));
@@ -1484,7 +1571,10 @@ void main() {
         clearInteractions(entryCrypto);
         await service.unlockCached(
           vaultId: vaultId,
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: 'org',
+          ),
           authority: authority,
         );
         verifyNever(
@@ -1504,7 +1594,7 @@ void main() {
       final vaultId = snapshot.accessContext.vaultId;
       await service.synchronize(
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1514,7 +1604,10 @@ void main() {
       searchCache.failSearchWrite = true;
       await service.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       expect(service.entries(vaultId), hasLength(1));
@@ -1528,7 +1621,7 @@ void main() {
     final vaultId = snapshot.accessContext.vaultId;
     await service.synchronize(
       vaultId: vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1538,7 +1631,10 @@ void main() {
     await expectLater(
       service.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       ),
       throwsA(anything),
@@ -1550,7 +1646,7 @@ void main() {
   test('offline unlock discovers and reopens persisted generations', () async {
     await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1572,11 +1668,15 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
 
     final vaultIds = await service.unlockAllCached(
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: 'org',
+      ),
       authority: authority,
     );
 
@@ -1634,16 +1734,20 @@ void main() {
           expectedMemberKeyGeneration: any(
             named: 'expectedMemberKeyGeneration',
           ),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
         ),
       ).thenAnswer((_) async {
         openCalls += 1;
-        return Uint8List(32);
+        return testVaultKey();
       });
       cache.vaultIdsEntered = Completer<void>();
       cache.vaultIdsGate = Completer<void>();
 
       final reopen = service.unlockAllCached(
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: 'org',
+        ),
         authority: authority,
       );
       await cache.vaultIdsEntered!.future;
@@ -1669,7 +1773,7 @@ void main() {
       );
       await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1698,7 +1802,7 @@ void main() {
     await expectLater(
       service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1756,7 +1860,7 @@ void main() {
 
       final result = await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1791,7 +1895,7 @@ void main() {
     await expectLater(
       service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1822,7 +1926,7 @@ void main() {
     await expectLater(
       service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1852,7 +1956,7 @@ void main() {
     await expectLater(
       service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1875,7 +1979,7 @@ void main() {
     await expectLater(
       service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: wrongAuthority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1888,7 +1992,7 @@ void main() {
   test('expired cached authority purges instead of revealing', () async {
     await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1911,7 +2015,7 @@ void main() {
   test('logout invalidator clears the complete profile', () async {
     await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1926,7 +2030,7 @@ void main() {
   test('failed profile cleanup keeps every known Vault quarantined', () async {
     await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1950,7 +2054,7 @@ void main() {
     () async {
       await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1963,7 +2067,7 @@ void main() {
       await expectLater(
         service.synchronize(
           vaultId: snapshot.accessContext.vaultId,
-          vaultKey: Uint8List(32),
+          vaultKey: testVaultKey(),
           minimumMemberKeyGeneration:
               snapshot.accessContext.memberKeyGeneration,
           authority: authority,
@@ -1977,7 +2081,7 @@ void main() {
       cache.profileClearGate = null;
       await service.synchronize(
         vaultId: snapshot.accessContext.vaultId,
-        vaultKey: Uint8List(32),
+        vaultKey: testVaultKey(),
         minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
         authority: authority,
         authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1989,7 +2093,7 @@ void main() {
   test('purge invalidates an in-flight delta before it can commit', () async {
     await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -1998,7 +2102,7 @@ void main() {
     remote.deltaCompleter = pending;
     final synchronization = service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,
@@ -2017,7 +2121,7 @@ void main() {
   test('failed durable purge keeps local reads quarantined', () async {
     await service.synchronize(
       vaultId: snapshot.accessContext.vaultId,
-      vaultKey: Uint8List(32),
+      vaultKey: testVaultKey(),
       minimumMemberKeyGeneration: snapshot.accessContext.memberKeyGeneration,
       authority: authority,
       authoritativeMemberVaultKey: snapshot.memberVaultKey,

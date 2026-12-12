@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/vault_session_store.dart';
@@ -15,9 +14,11 @@ import 'entry_v2_crypto_service.dart';
 import 'grant_totp_source.dart';
 import 'new_entry_field_access.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/url/credential_host.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
-/// Canonical Key/Credential creation used by system seeding; the offline
-/// design preview substitutes an in-memory fixture.
+/// Canonical Entry creation used by the Add Entry flow and system seeding;
+/// the offline design preview substitutes an in-memory fixture.
 abstract interface class CanonicalEntryCreator {
   Future<EntryEntity> create({
     required String vaultId,
@@ -25,7 +26,8 @@ abstract interface class CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
   });
 
   Future<EntryEntity> createCredential({
@@ -34,27 +36,44 @@ abstract interface class CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool exposeUsername,
     required bool exposeDomain,
+    bool discoverDescription = false,
+    Map<String, bool> signInDiscovery = const {},
+  });
+
+  Future<EntryEntity> createScript({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  });
+
+  Future<EntryEntity> createCreditCard({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
   });
 }
 
 /// Creates one canonical Key revision without exposing plaintext to the server.
 final class KeyEntryCreationService implements CanonicalEntryCreator {
   KeyEntryCreationService({
-    required VaultSessionStore sessions,
-    required EntryRemoteDatasource entries,
-    required VaultRemoteDatasource vaults,
-    required VaultCryptoService vaultCrypto,
-    required EntryV2CryptoService entryCrypto,
-    required AutoFillMutationNotifier autoFillMutationNotifier,
-  }) : _sessions = sessions,
-       _entries = entries,
-       _vaults = vaults,
-       _vaultCrypto = vaultCrypto,
-       _entryCrypto = entryCrypto,
-       _autoFillMutationNotifier = autoFillMutationNotifier;
+    required this._sessions,
+    required this._entries,
+    required this._vaults,
+    required this._vaultCrypto,
+    required this._entryCrypto,
+    required this._autoFillMutationNotifier,
+  });
 
   final VaultSessionStore _sessions;
   final EntryRemoteDatasource _entries;
@@ -70,7 +89,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     bool discoverDescription = false,
   }) => _create(
     vaultId: vaultId,
@@ -92,7 +111,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool exposeUsername,
     required bool exposeDomain,
     bool discoverDescription = false,
@@ -115,13 +134,14 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     validateOperation: validateOperation,
   );
 
+  @override
   Future<EntryEntity> createScript({
     required String vaultId,
     required String label,
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     bool discoverDescription = false,
   }) => _create(
     vaultId: vaultId,
@@ -136,13 +156,14 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     discoverDescription: discoverDescription,
   );
 
+  @override
   Future<EntryEntity> createCreditCard({
     required String vaultId,
     required String label,
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     bool discoverDescription = false,
   }) => _create(
     vaultId: vaultId,
@@ -163,7 +184,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required EntryType type,
     required bool exposeUsername,
     required bool exposeDomain,
@@ -182,23 +203,22 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
 
     requireSession();
     _validateContent(type, content, vaultId);
-    final privateKeyCopy = _sessions.copyMemberPrivateKey();
+    final sessionPrivateKey = _sessions.memberPrivateKey();
     OpenedVaultProjection? opened;
     try {
-      var difference = privateKeyCopy.length ^ memberPrivateKey.length;
-      for (var index = 0; index < privateKeyCopy.length; index++) {
-        difference |=
-            privateKeyCopy[index] ^
-            (index < memberPrivateKey.length ? memberPrivateKey[index] : 0);
+      if (!identical(sessionPrivateKey, memberPrivateKey)) {
+        throw StateError('Unlock session changed');
       }
-      if (difference != 0) throw StateError('Unlock session changed');
       final vault = await _vaults.getEncryptedVault(vaultId);
       requireSession();
       final entryId = await _entries.issueCreationChallenge(vaultId);
       requireSession();
       opened = await _vaultCrypto.openVaultProjection(
         json: vault,
-        memberPrivateKey: privateKeyCopy,
+        memberPrivateKey: sessionPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(sessionPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(sessionPrivateKey).organizationId,
+        vaultId: vaultId,
       );
       requireSession();
       final discoveryKey = opened.vaultDiscoveryKey;
@@ -255,13 +275,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
         updatedAt: now,
       );
     } finally {
-      privateKeyCopy.fillRange(0, privateKeyCopy.length, 0);
-      opened?.vaultKey.fillRange(0, opened.vaultKey.length, 0);
-      opened?.vaultDiscoveryKey?.fillRange(
-        0,
-        opened.vaultDiscoveryKey!.length,
-        0,
-      );
+      opened?.dispose();
     }
   }
 
@@ -340,7 +354,6 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
             label: field['label'] as String? ?? '',
             kind: field['type'] as String,
             value: field['value'],
-            includeInMemberIndex: field['agentVisible'] == true,
           ),
         )
         .toList(growable: false);
@@ -389,6 +402,11 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
       discoverDescription: discoverDescription,
       exposeUsername: exposeUsername,
       exposeDomain: exposeDomain,
+      discoverableCustomFieldIds: {
+        for (final field
+            in (raw['fields'] as List? ?? const []).whereType<Map>())
+          if (field['agentVisible'] == true) 'custom:${field['id']}',
+      },
     );
     for (final field in custom) {
       if (field.kind == SignInMethodField.collectionType &&
@@ -497,10 +515,5 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     }
   }
 
-  String? _domain(String raw) {
-    final normalized = raw.contains('://') ? raw : 'https://$raw';
-    final uri = Uri.tryParse(normalized);
-    final host = uri?.host.toLowerCase();
-    return host == null || host.isEmpty ? null : host;
-  }
+  String? _domain(String raw) => boundaryCredentialHost(raw);
 }

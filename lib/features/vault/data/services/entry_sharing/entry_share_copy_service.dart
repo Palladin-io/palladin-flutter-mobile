@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../autofill/data/autofill_mutation_notifier.dart';
@@ -16,6 +16,7 @@ import '../entry_v2_crypto_service.dart';
 import '../vault_crypto_service.dart';
 import 'entry_share_copy_projection_service.dart';
 import 'entry_share_copy_vault_authority.dart';
+import '../../../../../core/crypto/member_key_authority.dart';
 
 final class PreparedEntryShareCopy {
   PreparedEntryShareCopy._(
@@ -41,14 +42,11 @@ final class PreparedEntryShareDefaultVault {
 
 class EntryShareCopyService {
   EntryShareCopyService({
-    required EntryShareCopyDatasource remote,
-    required VaultCryptoService vaultCrypto,
-    required EntryV2CryptoService entryCrypto,
-    required AutoFillMutationNotifier autoFill,
-  }) : _remote = remote,
-       _vaultCrypto = vaultCrypto,
-       _entryCrypto = entryCrypto,
-       _autoFill = autoFill;
+    required this._remote,
+    required this._vaultCrypto,
+    required this._entryCrypto,
+    required this._autoFill,
+  });
 
   final EntryShareCopyDatasource _remote;
   final VaultCryptoService _vaultCrypto;
@@ -57,21 +55,14 @@ class EntryShareCopyService {
 
   Future<PreparedEntryShareDefaultVault> prepareDefaultVault({
     required EntrySharingSession owner,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required String name,
     required Future<bool> Function() validateOwner,
     required CancelToken cancelToken,
   }) async {
-    final key = Uint8List.fromList(memberPrivateKey);
     CreatedVaultBundle? bundle;
     void wipe() {
-      key.fillRange(0, key.length, 0);
-      bundle?.vaultKey.fillRange(0, bundle.vaultKey.length, 0);
-      bundle?.vaultDiscoveryKey.fillRange(
-        0,
-        bundle.vaultDiscoveryKey.length,
-        0,
-      );
+      bundle?.dispose();
     }
 
     unawaited(cancelToken.whenCancel.then((_) => wipe()));
@@ -80,7 +71,8 @@ class EntryShareCopyService {
       final context = await _remote.memberContext(owner, cancelToken);
       await _requireCurrent(validateOwner, cancelToken);
       // Bind the recipient wrapper to the captured session, not to its own descriptor.
-      if (context.memberId != owner.principalId || key.length != 32) {
+      if (context.memberId != owner.principalId ||
+          memberPrivateKey.isDisposed) {
         throw const EntryShareCopyException(
           EntryShareCopyError.invalidAuthority,
         );
@@ -92,7 +84,7 @@ class EntryShareCopyService {
         memberId: owner.principalId,
         memberKeyVersion: context.keyVersion,
         vaultId: vaultId,
-        memberPrivateKey: key,
+        memberPrivateKey: memberPrivateKey,
         name: name.trim(),
         grantMode: GrantMode.granular,
       );
@@ -144,16 +136,15 @@ class EntryShareCopyService {
 
   Future<EntryShareCopyDestinations> destinations({
     required EntrySharingSession owner,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required Future<bool> Function() validateOwner,
     required CancelToken cancelToken,
   }) async {
-    final key = Uint8List.fromList(memberPrivateKey);
     final result = <EntryShareCopyDestination>[];
-    final ownedKeys = <Uint8List>[key];
+    final ownedKeys = <core.SecretKeyHandle>[];
     void wipe() {
       for (final owned in ownedKeys) {
-        owned.fillRange(0, owned.length, 0);
+        owned.dispose();
       }
       ownedKeys.clear();
     }
@@ -187,7 +178,14 @@ class EntryShareCopyService {
             EntryShareCopyVaultAuthority.readSummary(vault, owner);
             opened = await _vaultCrypto.openVaultProjection(
               json: vault,
-              memberPrivateKey: key,
+              memberPrivateKey: memberPrivateKey,
+              memberKeyVersion: MemberKeyAuthority.of(
+                memberPrivateKey,
+              ).keyVersion,
+              organizationId: MemberKeyAuthority.of(
+                memberPrivateKey,
+              ).organizationId,
+              vaultId: vault['id'] as String,
             );
             ownedKeys.add(opened.vaultKey);
             final discoveryKey = opened.vaultDiscoveryKey;
@@ -205,12 +203,7 @@ class EntryShareCopyService {
           } catch (_) {
             unavailable++;
           } finally {
-            opened?.vaultKey.fillRange(0, opened.vaultKey.length, 0);
-            opened?.vaultDiscoveryKey?.fillRange(
-              0,
-              opened.vaultDiscoveryKey!.length,
-              0,
-            );
+            opened?.dispose();
             ownedKeys.remove(opened?.vaultKey);
             ownedKeys.remove(opened?.vaultDiscoveryKey);
           }
@@ -233,24 +226,23 @@ class EntryShareCopyService {
     required EntryShareSnapshot snapshot,
     required String vaultId,
     required EntrySharingSession owner,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required Future<bool> Function() validateOwner,
     required CancelToken cancelToken,
     String? title,
     Map<String, String> completedFields = const {},
   }) async {
-    final privateKey = Uint8List.fromList(memberPrivateKey);
-    final ownedKeys = <Uint8List>[privateKey];
+    final ownedKeys = <core.SecretKeyHandle>[];
     void wipe() {
       for (final key in ownedKeys) {
-        key.fillRange(0, key.length, 0);
+        key.dispose();
       }
       ownedKeys.clear();
     }
 
     unawaited(cancelToken.whenCancel.then((_) => wipe()));
     try {
-      if (privateKey.length != 32) {
+      if (memberPrivateKey.isDisposed) {
         throw const EntryShareCopyException(
           EntryShareCopyError.invalidAuthority,
         );
@@ -271,7 +263,10 @@ class EntryShareCopyService {
       );
       final opened = await _vaultCrypto.openVaultProjection(
         json: vault,
-        memberPrivateKey: privateKey,
+        memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: vaultId,
       );
       ownedKeys.add(opened.vaultKey);
       final vdk = opened.vaultDiscoveryKey;

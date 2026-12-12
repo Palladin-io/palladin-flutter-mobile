@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -88,7 +87,7 @@ class VerifyEmailCubit extends Cubit<VerifyEmailState> {
   /// Refreshes the session and reads the server-issued verification claim.
   /// A network failure leaves the current authenticated session untouched.
   Future<void> checkAgain({
-    required Uint8List? privateKey,
+    required core.SecretKeyHandle? privateKey,
     required String defaultVaultName,
   }) async {
     if (state.check == VerificationCheckStatus.checking) return;

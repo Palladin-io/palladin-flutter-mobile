@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -160,7 +161,10 @@ void main() {
       ).thenAnswer((_) async => [_active, _deleted, _archivedB]);
       return build()..loadLocal();
     },
-    act: (cubit) => cubit.restore(entryId: 'a', memberPrivateKey: privateKey),
+    act: (cubit) => cubit.restore(
+      entryId: 'a',
+      memberPrivateKey: testMemberPrivateKeyFrom(privateKey),
+    ),
     expect: () => [
       isA<EntryArchiveLoaded>().having(
         (state) => state.restoringIds,
@@ -189,7 +193,10 @@ void main() {
       );
       return build()..loadLocal();
     },
-    act: (cubit) => cubit.restore(entryId: 'a', memberPrivateKey: privateKey),
+    act: (cubit) => cubit.restore(
+      entryId: 'a',
+      memberPrivateKey: testMemberPrivateKeyFrom(privateKey),
+    ),
     expect: () => [
       isA<EntryArchiveLoaded>(),
       isA<EntryArchiveLoaded>()
@@ -220,7 +227,10 @@ void main() {
     );
     when(() => index.entries('vault')).thenReturn([corrupt]);
     final cubit = build()..loadLocal();
-    await cubit.restore(entryId: 'corrupt', memberPrivateKey: privateKey);
+    await cubit.restore(
+      entryId: 'corrupt',
+      memberPrivateKey: testMemberPrivateKeyFrom(privateKey),
+    );
     verifyNever(
       () => restorer.restoreArchived(
         vaultId: any(named: 'vaultId'),
@@ -275,7 +285,7 @@ void main() {
           userId: 'user',
           isOnboarded: true,
           isVaultLocked: false,
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         ),
       );
       when(
