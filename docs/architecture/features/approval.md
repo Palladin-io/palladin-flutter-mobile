@@ -52,8 +52,10 @@ Member refresh; a runtime update alone cannot recover a source from an old code.
 `GrantTotpSource` converts Member maps/legacy otpauth URIs to the closed public
 source contract (`source`, `secret`, `algorithm`, `digits`, `period`). Labels are
 omitted, unknown algorithms and invalid parameters are rejected, and canonical
-Base32 must decode to at least 128 bits. Short imported seeds cannot be padded or
-silently downgraded. Existing `never`, all/selected selection, stable field IDs,
+Base32 must decode to at least 80 bits (16 characters). That is below the RFC 4226
+128-bit recommendation, but the issuing service chose the seed and the Agent
+receives only derived codes, never the source. Shorter imported seeds cannot be
+padded or silently downgraded. Existing `never`, all/selected selection, stable field IDs,
 methods, expiry, usage limits and recipient bindings remain unchanged.
 
 The source is encrypted inside the existing authenticated Grant envelope, not

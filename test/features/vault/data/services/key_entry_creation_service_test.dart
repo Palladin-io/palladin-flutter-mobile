@@ -834,6 +834,35 @@ void main() {
       );
     });
 
+    test('accepts an 80-bit seed and rejects a 72-bit seed', () async {
+      Map<String, Object> config(String secret) => {
+        'secret': secret,
+        'algorithm': 'SHA1',
+        'digits': 6,
+        'period': 30,
+      };
+      await createWith(config(seed.substring(0, 16)));
+      expectCreated(1);
+      // 15 symbols with zero unused bits: canonical Base32, only too short.
+      await expectLater(
+        createWith(config('${seed.substring(0, 14)}A')),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            'Malformed TOTP',
+          ),
+        ),
+      );
+      verifyNever(
+        () => entries.createCanonicalEntry(
+          vaultId,
+          any(),
+          isSessionCurrent: any(named: 'isSessionCurrent'),
+        ),
+      );
+    });
+
     test('still accepts an otpauth URI', () async {
       await createWith('otpauth://totp/Synthetic?secret=$seed&digits=6');
       expectCreated(1);

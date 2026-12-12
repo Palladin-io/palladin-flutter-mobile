@@ -1066,7 +1066,7 @@ packages:
     description:
       path: "dart/palladin_crypto"
       ref: "feat/cvt-690-rust-core"
-      resolved-ref: a5686fedb1d2f9ce8f8f144c53679a09ac9de626
+      resolved-ref: d3e83e09fdc76309f5e5a9b2174962919631ff42
       url: "https://github.com/Palladin-io/palladin-crypto.git"
     source: git
     version: "0.19.0-rc.1"
