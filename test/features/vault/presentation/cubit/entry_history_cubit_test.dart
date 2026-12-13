@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
@@ -230,7 +231,7 @@ void main() {
       await cubit.reveal(
         entry: entry,
         version: version,
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
       expect(cubit.state.status, EntryHistoryStatus.ready);
       expect(cubit.state.failure, EntryHistoryFailure.reveal);
@@ -253,55 +254,46 @@ void main() {
         privateKey: any(named: 'privateKey'),
       ),
     ).thenAnswer((_) async => selected);
-    final ownerKey = Uint8List.fromList(List<int>.filled(32, 7));
-    final borrowedCopy = Uint8List.fromList(ownerKey);
-    await cubit.reveal(
-      entry: entry,
-      version: version,
-      privateKey: borrowedCopy,
-    );
-    expect(borrowedCopy, everyElement(0));
-    expect(ownerKey, everyElement(7));
+    final ownerKey = testMemberPrivateKey(7);
+    await cubit.reveal(entry: entry, version: version, privateKey: ownerKey);
+    expect(ownerKey.isDisposed, isFalse);
     cubit.clearSensitiveState(keepItems: true);
     expect(secret, isEmpty);
     expect(payload, isEmpty);
     expect(cubit.state.selected, isNull);
   });
 
-  test(
-    'lifecycle clear rejects and wipes a late history reveal completion',
-    () async {
-      final completion = Completer<CanonicalEntryHistorySnapshot>();
-      when(
-        () => service.reveal(
-          entry: entry,
-          version: version,
-          privateKey: any(named: 'privateKey'),
-        ),
-      ).thenAnswer((_) => completion.future);
-      final borrowedKey = Uint8List.fromList(List<int>.filled(32, 7));
-
-      final pending = cubit.reveal(
+  test('lifecycle clear rejects a late history reveal completion', () async {
+    final completion = Completer<CanonicalEntryHistorySnapshot>();
+    when(
+      () => service.reveal(
         entry: entry,
         version: version,
-        privateKey: borrowedKey,
-      );
-      await Future<void>.delayed(Duration.zero);
-      cubit.clearSensitiveState(keepItems: true);
-      final late = CanonicalEntryHistorySnapshot(
-        secret: {'memberLabel': 'late'},
-        payload: {'value': 'late-plaintext'},
-      );
-      completion.complete(late);
-      await pending;
+        privateKey: any(named: 'privateKey'),
+      ),
+    ).thenAnswer((_) => completion.future);
+    final borrowedKey = testMemberPrivateKey(7);
 
-      expect(cubit.state.status, EntryHistoryStatus.ready);
-      expect(cubit.state.selected, isNull);
-      expect(late.secret, isEmpty);
-      expect(late.payload, isEmpty);
-      expect(borrowedKey, everyElement(0));
-    },
-  );
+    final pending = cubit.reveal(
+      entry: entry,
+      version: version,
+      privateKey: borrowedKey,
+    );
+    await Future<void>.delayed(Duration.zero);
+    cubit.clearSensitiveState(keepItems: true);
+    final late = CanonicalEntryHistorySnapshot(
+      secret: {'memberLabel': 'late'},
+      payload: {'value': 'late-plaintext'},
+    );
+    completion.complete(late);
+    await pending;
+
+    expect(cubit.state.status, EntryHistoryStatus.ready);
+    expect(cubit.state.selected, isNull);
+    expect(late.secret, isEmpty);
+    expect(late.payload, isEmpty);
+    expect(borrowedKey.isDisposed, isFalse);
+  });
 
   test('hide clears plaintext and keeps the loaded history page', () async {
     final selected = CanonicalEntryHistorySnapshot(
@@ -322,7 +314,7 @@ void main() {
     await cubit.reveal(
       entry: entry,
       version: version,
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
 
     cubit.hideSelected();
@@ -365,8 +357,15 @@ void main() {
         ),
       ).thenAnswer((_) async => updated);
       final key = Uint8List(32);
-      await cubit.reveal(entry: entry, version: version, privateKey: key);
-      await cubit.restore(entry: entry, privateKey: key);
+      await cubit.reveal(
+        entry: entry,
+        version: version,
+        privateKey: testMemberPrivateKeyFrom(key),
+      );
+      await cubit.restore(
+        entry: entry,
+        privateKey: testMemberPrivateKeyFrom(key),
+      );
       expect(cubit.state.updatedEntry?.currentRevision, '8');
       expect(selected.payload, isEmpty);
       expect(selected.secret, isEmpty);

@@ -16,14 +16,11 @@ typedef BiometricRequestUnlock =
 class IOSBiometricKeyStore
     implements BiometricKeyStore, VerifiedBiometricKeyMigration {
   IOSBiometricKeyStore({
-    required FlutterSecureStorage markerStorage,
-    required Future<Map<String, Object>> Function() sourceTicket,
-    required BiometricSourceMutation withMutation,
-    BiometricRequestUnlock? Function()? activeRequestUnlock,
-  }) : _markerStorage = markerStorage,
-       _sourceTicket = sourceTicket,
-       _withMutation = withMutation,
-       _activeRequestUnlock = activeRequestUnlock;
+    required this._markerStorage,
+    required this._sourceTicket,
+    required this._withMutation,
+    this._activeRequestUnlock,
+  });
 
   static const _channel = MethodChannel(
     'io.palladin.mobile/shared-biometric-unlock',

@@ -16,7 +16,6 @@ class EnvConfig {
     required this.apiBaseUrl,
     required this.posthogKey,
     required this.posthogHost,
-    required this.googleServerClientId,
     required this.sharingWebOrigin,
     this.usesStagingBackend = false,
     this.certificatePins = const [],
@@ -32,10 +31,6 @@ class EnvConfig {
 
   bool get clientAnalyticsReleased =>
       const bool.fromEnvironment('CLIENT_ANALYTICS_RELEASED');
-
-  /// Google OAuth web client ID used as `serverClientId` in GoogleSignIn.
-  /// Ensures the ID token audience matches what the backend validates against.
-  final String googleServerClientId;
 
   /// Base64 SHA-256 SPKI pins; empty = pinning disabled. Always ship a backup
   /// pin before switching the server cert.
@@ -58,9 +53,6 @@ class EnvConfig {
       apiBaseUrl: 'http://$host:5000',
       posthogKey: const String.fromEnvironment('POSTHOG_PROJECT_KEY'),
       posthogHost: 'https://eu.i.posthog.com',
-      googleServerClientId: const String.fromEnvironment(
-        'GOOGLE_SERVER_CLIENT_ID',
-      ),
     );
   }
 
@@ -79,9 +71,6 @@ class EnvConfig {
       apiBaseUrl: _requireApiBaseUrl(apiBaseUrl),
       posthogKey: const String.fromEnvironment('POSTHOG_PROJECT_KEY'),
       posthogHost: 'https://eu.i.posthog.com',
-      googleServerClientId: const String.fromEnvironment(
-        'GOOGLE_SERVER_CLIENT_ID',
-      ),
     );
   }
 
@@ -104,9 +93,6 @@ class EnvConfig {
       apiBaseUrl: _requireApiBaseUrl(apiBaseUrl),
       posthogKey: const String.fromEnvironment('POSTHOG_PROJECT_KEY'),
       posthogHost: 'https://eu.i.posthog.com',
-      googleServerClientId: const String.fromEnvironment(
-        'GOOGLE_SERVER_CLIENT_ID',
-      ),
       // Staging and production must never share certificate pin sets.
       certificatePins: useStagingBackend
           ? const []

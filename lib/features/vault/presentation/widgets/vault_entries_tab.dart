@@ -1,7 +1,6 @@
 import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/app_record_list.dart';
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -116,11 +115,7 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
   void _retrySync() {
     final auth = context.read<AuthBloc>().state;
     if (auth is! AuthAuthenticated || auth.privateKey == null) return;
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
-    context
-        .read<EntryListCubit>()
-        .loadIndexedEntries(keyCopy)
-        .whenComplete(() => keyCopy.fillRange(0, keyCopy.length, 0));
+    context.read<EntryListCubit>().loadIndexedEntries(auth.privateKey!);
   }
 
   Future<void> _openArchive() async {
@@ -164,15 +159,7 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
     }
 
     setState(() => _expanded.add(entry.id));
-    // Defensive copy of the unlocked private key so the cubit can mutate
-    // it without touching the auth bloc's state. Zero out in finally —
-    // `EntryCryptoService.unwrapVK` already disposes its own SecureKey
-    // wrapper, but the raw `Uint8List` we hand it would otherwise linger
-    // on the heap with the secret key material.
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
-    cubit
-        .revealEntry(entryId: entry.id, privateKey: keyCopy)
-        .whenComplete(() => keyCopy.fillRange(0, keyCopy.length, 0));
+    cubit.revealEntry(entryId: entry.id, privateKey: auth.privateKey!);
   }
 
   void _toggleFieldReveal(String entryId, String field) {
@@ -262,6 +249,7 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
       EntryErrorKind.validation => l10n.entryErrorValidation,
       EntryErrorKind.cryptoFailure => l10n.entryErrorCrypto,
       EntryErrorKind.networkError => l10n.errorCannotConnectToServer,
+      EntryErrorKind.legacyFormat => l10n.entryErrorLegacyFormat,
       EntryErrorKind.unknown => l10n.entryErrorUnknown,
     };
   }
@@ -438,6 +426,7 @@ class _ErrorSliver extends StatelessWidget {
       EntryErrorKind.validation => l10n.entryErrorValidation,
       EntryErrorKind.cryptoFailure => l10n.entryErrorCrypto,
       EntryErrorKind.networkError => l10n.errorCannotConnectToServer,
+      EntryErrorKind.legacyFormat => l10n.entryErrorLegacyFormat,
       EntryErrorKind.unknown => l10n.entryErrorUnknown,
     };
     final brightness = Theme.of(context).brightness;

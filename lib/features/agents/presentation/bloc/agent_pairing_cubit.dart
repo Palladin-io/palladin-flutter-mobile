@@ -86,17 +86,14 @@ final class AgentPairingFinished extends AgentPairingState {
 /// Claims one browser-pairing request and drives its approve/reject flow.
 class AgentPairingCubit extends Cubit<AgentPairingState> {
   AgentPairingCubit({
-    required AgentPairingRepository repository,
+    required this._repository,
     required this.pairingId,
     required this.canReadApiKeys,
     required this.languageCode,
     DateTime Function()? now,
-    Random? random,
-    Future<void> Function()? provisionDiscovery,
-  }) : _repository = repository,
-       _provisionDiscovery = provisionDiscovery,
-       _now = now ?? DateTime.now,
-       _random = random,
+    this._random,
+    this._provisionDiscovery,
+  }) : _now = now ?? DateTime.now,
        super(const AgentPairingLoading());
 
   final AgentPairingRepository _repository;

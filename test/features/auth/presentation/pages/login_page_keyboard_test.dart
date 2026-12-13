@@ -52,8 +52,6 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(l10n.continueWithEmail));
-        await tester.pumpAndSettle();
         final footerBeforeKeyboard = tester.getRect(
           find.byType(AuthLegalFooter),
         );

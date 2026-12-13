@@ -4,20 +4,20 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/onboarding/presentation/widgets/onboarding_text_field.dart';
-import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
+import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/create_entry_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/pages/add_entry_page.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_widgets.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
-class _MockEntryRepository extends Mock implements EntryRepository {}
+class _MockEntryCreator extends Mock implements CanonicalEntryCreator {}
 
 void main() {
   setUp(() async {
     await getIt.reset();
-    final repository = _MockEntryRepository();
+    final creator = _MockEntryCreator();
     getIt.registerFactory<CreateEntryCubit>(
-      () => CreateEntryCubit(repository: repository),
+      () => CreateEntryCubit(keyCreationService: creator),
     );
   });
 

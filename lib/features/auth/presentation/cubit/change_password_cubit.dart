@@ -87,13 +87,14 @@ class ChangePasswordCubit extends Cubit<ChangePasswordState> {
         ChangePasswordSuccess(
           masterKey: material.masterKey,
           privateKey: material.privateKey,
+          memberKeyVersion: account.memberKeyVersion,
         ),
       );
     } catch (e) {
       // Zero any derived key material that never reached the live session.
       if (material != null) {
-        material.masterKey.fillRange(0, material.masterKey.length, 0);
-        material.privateKey.fillRange(0, material.privateKey.length, 0);
+        material.masterKey.dispose();
+        material.privateKey.dispose();
       }
       AppLogger.w('ChangePassword', 'Change failed: ${e.runtimeType}');
       emit(ChangePasswordFailure(e));

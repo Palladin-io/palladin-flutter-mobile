@@ -1,3 +1,4 @@
+import '../../../../core/crypto/signature/signature_suite.dart';
 import '../../../agents/domain/entities/agent_key_protection.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import 'encrypted_reason.dart';
@@ -26,6 +27,7 @@ class PendingGrant {
     this.requestedMethods = const [],
     this.isAgentRegistered = true,
     this.agentKeyProtection,
+    this.agentSigningKey,
   });
 
   final String grantId;
@@ -52,6 +54,10 @@ class PendingGrant {
   final EncryptedReason? encryptedReason;
 
   final int? recipientAgentKeyVersion;
+
+  /// The Agent's current signing key publication; the only authority that
+  /// verifies its encrypted reason. Null when unavailable: approval refuses.
+  final SigningKeyPublication? agentSigningKey;
 
   /// Methods the agent requested — used to pre-select the approval
   /// choices. Empty when the backend predates the methods feature.

@@ -1,3 +1,4 @@
+import '../../../../core/crypto/key_wrapper/key_wrapper.dart' show WrapperSuite;
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../domain/entities/encrypted_reason.dart';
 import '../../domain/entities/pending_grant.dart';
@@ -23,7 +24,7 @@ EncryptedReason requireBoundGrantReason(PendingGrant grant) {
       reason.descriptor['cryptoSuiteId'] != 'palladin-vault-xchacha-v1' ||
       !const {'encryptedReason', 9}.contains(reason.descriptor['purpose']) ||
       reason.scope['memberId'] != null ||
-      reason.binding['wrapperSuiteId'] != 'palladin-x25519-sealed-box-v1' ||
+      reason.binding['wrapperSuiteId'] != WrapperSuite.active.wireValue ||
       reason.requestedMethods != requestedMethods) {
     throw const FormatException('Encrypted reason scope mismatch');
   }

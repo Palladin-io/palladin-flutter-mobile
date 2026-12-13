@@ -1,13 +1,15 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
-import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/repositories/entry_repository_impl.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
-import 'package:mobile_palladin/features/vault/data/services/entry_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/canonical_import_projection_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/local_current_entry_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
@@ -15,9 +17,9 @@ import 'package:mobile_palladin/features/vault/domain/exceptions/entry_exception
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
 
-class _Vaults extends Mock implements VaultRemoteDatasource {}
+class _Import extends Mock implements CanonicalImportProjectionService {}
 
-class _Crypto extends Mock implements EntryCryptoService {}
+class _Local extends Mock implements LocalCurrentEntryService {}
 
 class _Canonical extends Mock implements CanonicalEntryDetailService {}
 
@@ -41,13 +43,13 @@ void main() {
 
   for (final fails in [false, true]) {
     test(
-      'repository delegates deletion and wipes the borrowed key (failure: $fails)',
+      'repository delegates deletion with the borrowed session key (failure: $fails)',
       () async {
         final entries = _Entries();
         final canonical = _Canonical();
         final index = _Index();
-        final sessions = VaultSessionStore()
-          ..setMemberPrivateKey(Uint8List(32)..fillRange(0, 32, 7));
+        final sessionKey = testMemberPrivateKey(7);
+        final sessions = VaultSessionStore()..setMemberPrivateKey(sessionKey);
         addTearDown(sessions.clear);
         when(() => index.entries('vault')).thenReturn([
           const MemberIndexEntry(
@@ -60,7 +62,7 @@ void main() {
             state: MemberEntryState.active,
           ),
         ]);
-        late Uint8List borrowed;
+        late core.SecretKeyHandle borrowed;
         late bool Function() current;
         when(
           () => canonical.deleteEntry(
@@ -72,9 +74,10 @@ void main() {
           final expected = call.namedArguments[#expected] as EntryEntity;
           expect(expected.currentRevision, '7');
           expect(expected.currentKeyVersion, 2);
-          borrowed = call.namedArguments[#memberPrivateKey] as Uint8List;
+          borrowed =
+              call.namedArguments[#memberPrivateKey] as core.SecretKeyHandle;
           current = call.namedArguments[#isSessionCurrent] as bool Function();
-          expect(borrowed, everyElement(7));
+          expect(borrowed, same(sessionKey));
           expect(current(), isTrue);
           if (fails) {
             throw const CanonicalEntryDetailException(
@@ -84,8 +87,8 @@ void main() {
         });
         final repository = EntryRepositoryImpl(
           entryDatasource: entries,
-          vaultDatasource: _Vaults(),
-          cryptoService: _Crypto(),
+          canonicalImport: _Import(),
+          localCurrentEntry: _Local(),
           canonicalDetails: canonical,
           sessions: sessions,
           memberIndex: index,
@@ -108,7 +111,7 @@ void main() {
         } else {
           await operation;
         }
-        expect(borrowed, everyElement(0));
+        expect(borrowed.isDisposed, isFalse);
         sessions.clear();
         expect(current(), isFalse);
         verifyNever(

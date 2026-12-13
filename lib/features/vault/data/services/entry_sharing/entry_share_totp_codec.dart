@@ -19,7 +19,14 @@ final class EntryShareTotpCodec {
       EntryShareCopyInputError.invalidTotp,
     );
     if (RegExp(r'^[A-Z2-7]+$').hasMatch(value)) {
-      return {'secret': value, 'algorithm': 'SHA1', 'digits': 6, 'period': 30};
+      return {
+        'secret': value,
+        'algorithm': 'SHA1',
+        'digits': 6,
+        'period': 30,
+        'issuer': null,
+        'account': null,
+      };
     }
     if (!value.startsWith('otpauth://totp/')) throw invalid;
     final uri = Uri.parse(value);
@@ -80,7 +87,7 @@ final class EntryShareTotpCodec {
       'algorithm': algorithm,
       'digits': int.parse(digits),
       'period': parsedPeriod,
-      'issuer': ?issuer,
+      'issuer': issuer,
       'account': account,
     };
   }

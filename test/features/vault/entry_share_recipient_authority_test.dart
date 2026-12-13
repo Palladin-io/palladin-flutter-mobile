@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -38,7 +39,7 @@ void main() {
   test(
     'authenticated owner binds principal, organization, authz and RAM key generation',
     () async {
-      keys.setMemberPrivateKey(Uint8List(32));
+      keys.setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)));
       when(() => tokens.accessToken).thenAnswer(
         (_) async =>
             _token({'sub': 'user-a', 'org_id': 'org-a', 'authz_ver': 7}),
@@ -83,7 +84,7 @@ void main() {
       final pending = Completer<String?>();
       when(() => tokens.accessToken).thenAnswer((_) => pending.future);
       final read = authority.read('user-a');
-      keys.setMemberPrivateKey(Uint8List(32));
+      keys.setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32)));
       pending.complete(_token({'sub': 'user-a', 'authz_ver': 1}));
       expect(await read, isNull);
     },

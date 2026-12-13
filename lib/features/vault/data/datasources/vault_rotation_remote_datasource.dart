@@ -117,6 +117,26 @@ class VaultRotationRemoteDatasource {
     RotationAgentRecipient.fromJson,
   );
 
+  /// The Vault's current public trust anchors under the rotation fence; the
+  /// manifest-signing anchor is the authority for the current signing key.
+  Future<Map<String, dynamic>> currentManifestSigningPublicKey(
+    String vaultId,
+    String rotationId,
+    String fencingToken,
+    CancelToken cancelToken,
+  ) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/vaults/$vaultId/key-rotations/$rotationId/source/public-keys',
+      queryParameters: {'fencingToken': fencingToken},
+      cancelToken: cancelToken,
+    );
+    final anchor = _body(response)['vaultManifestSigningPublicKey'];
+    if (anchor is! Map) {
+      throw const FormatException('Vault signing trust anchor is missing');
+    }
+    return Map<String, dynamic>.from(anchor);
+  }
+
   Future<Map<String, dynamic>> vaultMetadata(
     String vaultId,
     CancelToken cancelToken,

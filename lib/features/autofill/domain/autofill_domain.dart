@@ -1,3 +1,5 @@
+import '../../../core/url/credential_host.dart';
+
 String? normalizeAutoFillDomain(String? raw) {
   if (raw == null) return null;
   final value = raw.trim();
@@ -15,10 +17,8 @@ String? normalizeAutoFillDomain(String? raw) {
     if (uri.userInfo.isNotEmpty || uri.hasPort || uri.authority.contains(':')) {
       return null;
     }
-    var host = uri.host.toLowerCase();
-    while (host.endsWith('.')) {
-      host = host.substring(0, host.length - 1);
-    }
+    // A trailing dot names a different host, as in the shared core.
+    final host = boundaryCredentialHost(value) ?? '';
     if (host.isEmpty ||
         !host.contains('.') ||
         host.contains('..') ||

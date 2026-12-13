@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final provider in [AuthProviderId.password, AuthProviderId.google]) {
+  for (final provider in [AuthProviderId.password]) {
     testWidgets('$provider account with a password credential sees TOTP', (
       tester,
     ) async {

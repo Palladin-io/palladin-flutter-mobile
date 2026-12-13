@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -8,6 +7,7 @@ import '../../domain/exceptions/entry_exceptions.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../../data/services/member_entry_list_service.dart';
 import 'entry_list_state.dart';
+import '../../../../core/url/credential_host.dart';
 
 export 'entry_list_state.dart';
 
@@ -30,10 +30,9 @@ class EntryListCubit extends Cubit<EntryListState> {
   EntryListCubit({
     required this.repository,
     required this.vaultId,
-    String? wrappedVK,
+    this._wrappedVK,
     this.indexLoader,
-  }) : _wrappedVK = wrappedVK,
-       super(const EntryListInitial());
+  }) : super(const EntryListInitial());
 
   final EntryRepository repository;
   final String vaultId;
@@ -41,9 +40,9 @@ class EntryListCubit extends Cubit<EntryListState> {
 
   /// Synchronizes ciphertext, decrypts bounded MemberIndex projections, and
   /// emits UI rows without using backend plaintext search or list DTOs.
-  Future<void> loadIndexedEntries(Uint8List memberPrivateKey) async {
+  Future<void> loadIndexedEntries(core.SecretKeyHandle memberPrivateKey) async {
     final loader = indexLoader;
-    if (loader == null || memberPrivateKey.length != 32) {
+    if (loader == null || memberPrivateKey.isDisposed) {
       emit(const EntryListError(EntryErrorKind.cryptoFailure));
       return;
     }
@@ -92,7 +91,7 @@ class EntryListCubit extends Cubit<EntryListState> {
 
   static String? _hostname(String? url) {
     if (url == null || url.isEmpty) return null;
-    return Uri.tryParse(url.contains('://') ? url : 'https://$url')?.host;
+    return credentialHost(url);
   }
 
   void lock() {
@@ -148,7 +147,7 @@ class EntryListCubit extends Cubit<EntryListState> {
   /// duration of the call.
   Future<void> revealEntry({
     required String entryId,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
     final current = state;
     if (current is! EntryListLoaded) {
@@ -164,7 +163,6 @@ class EntryListCubit extends Cubit<EntryListState> {
         vaultId: vaultId,
         entryId: entryId,
         privateKey: privateKey,
-        wrappedVK: _wrappedVK,
       );
       // Refresh state in case it changed during the await.
       final newState = state;

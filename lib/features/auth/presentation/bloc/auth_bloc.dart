@@ -1,12 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/storage/biometric_key_store.dart';
 import '../../../../core/crypto/vault_session_store.dart';
 import '../../../../core/utils/app_logger.dart';
-import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 export 'auth_event.dart';
 export 'auth_state.dart';
@@ -16,16 +17,13 @@ export 'auth_state.dart';
 /// Emits [AuthAuthenticated] on successful login/check, and
 /// [AuthUnauthenticated] after logout or when no stored session exists.
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc({required this.authRepository, VaultSessionStore? vaultSessionStore})
-    : _vaultSessionStore = vaultSessionStore,
-      super(const AuthInitial()) {
-    on<AuthLoginWithGoogle>(_onLoginWithGoogle);
+  AuthBloc({required this.authRepository, this._vaultSessionStore})
+    : super(const AuthInitial()) {
     on<AuthRefreshRequested>(_onRefreshRequested);
     on<AuthLogoutRequested>(_onLogout);
     on<AuthCheckRequested>(_onCheck);
     on<VaultUnlocked>(_onVaultUnlocked);
     on<VaultLockRequested>(_onVaultLockRequested);
-    on<OnboardingCompleted>(_onOnboardingCompleted);
     on<PasswordSessionEstablished>(_onPasswordSessionEstablished);
     on<AuthEmailVerified>(_onEmailVerified);
   }
@@ -35,39 +33,64 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   void _emitUnauthenticated(Emitter<AuthState> emit) {
     _vaultSessionStore?.clear();
+    final previous = state;
     emit(const AuthUnauthenticated());
+    _releaseKeys(previous);
   }
 
-  Future<void> _onLoginWithGoogle(
-    AuthLoginWithGoogle event,
-    Emitter<AuthState> emit,
-  ) async {
-    AppLogger.d('AuthBloc', 'LoginWithGoogle started');
-    emit(const AuthLoading());
-    try {
-      final result = await authRepository.loginWithGoogle();
-      final permissions = await authRepository.getPermissions();
-      final email = await authRepository.getEmail();
-      final emailVerified = await authRepository.isEmailVerified();
-      final authProvider = await authRepository.getAuthProvider();
-      AppLogger.i('AuthBloc', 'Authenticated: userId=${result.userId}');
-      emit(
-        AuthAuthenticated(
-          userId: result.userId,
-          isOnboarded: result.isOnboarded,
-          permissions: permissions,
-          email: email,
-          emailVerified: emailVerified,
-          authProvider: authProvider,
-        ),
-      );
-    } on AuthCancelledException {
-      AppLogger.i('AuthBloc', 'Sign-in cancelled, returning unauthenticated');
-      _emitUnauthenticated(emit);
-    } catch (e) {
-      AppLogger.w('AuthBloc', 'Auth error: ${e.runtimeType}');
-      emit(AuthError(e));
+  /// Drops the Rust-held Master Key and Member private key of [previous];
+  /// dropping zeroes them. Keys in [keep] stay owned by the new state.
+  void _releaseKeys(
+    AuthState previous, {
+    List<core.SecretKeyHandle> keep = const [],
+  }) {
+    if (previous is! AuthAuthenticated) return;
+    for (final key in [previous.masterKey, previous.privateKey]) {
+      if (key != null && !keep.any((kept) => identical(kept, key))) {
+        key.dispose();
+      }
     }
+  }
+
+  /// A keyless session replaced [previous]: the Vault sessions derived from
+  /// its keys end with them.
+  void _dropReplacedKeys(AuthState previous) {
+    if (previous is! AuthAuthenticated ||
+        (previous.masterKey == null && previous.privateKey == null)) {
+      return;
+    }
+    _vaultSessionStore?.clear();
+    _releaseKeys(previous);
+  }
+
+  /// Without an authenticated organization and Member key version the key
+  /// stays unbound, so no Vault key wrapper can be opened with it.
+  void _bindMemberKeyAuthority(
+    core.SecretKeyHandle privateKey, {
+    required String? organizationId,
+    required int? memberKeyVersion,
+  }) {
+    if (organizationId == null || memberKeyVersion == null) {
+      AppLogger.w('AuthBloc', 'Member key authority unavailable');
+      return;
+    }
+    MemberKeyAuthority.bind(
+      privateKey,
+      organizationId: organizationId,
+      keyVersion: memberKeyVersion,
+    );
+  }
+
+  @override
+  Future<void> close() {
+    if (state case AuthAuthenticated(
+      :final masterKey,
+      :final privateKey,
+    ) when masterKey != null || privateKey != null) {
+      _vaultSessionStore?.clear();
+      _releaseKeys(state);
+    }
+    return super.close();
   }
 
   Future<void> _onRefreshRequested(
@@ -89,6 +112,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         return;
       }
       AppLogger.i('AuthBloc', 'Refresh successful: userId=$userId');
+      final previous = state;
       emit(
         AuthAuthenticated(
           userId: userId,
@@ -99,6 +123,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           authProvider: authProvider,
         ),
       );
+      _dropReplacedKeys(previous);
     } catch (e) {
       AppLogger.w('AuthBloc', 'Refresh failed: ${e.runtimeType}');
       _emitUnauthenticated(emit);
@@ -118,12 +143,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       // Tokens are already revoked. Never resurrect the unlocked session just
       // because the platform could not confirm deletion of protected material.
       _vaultSessionStore?.clear();
-      if (stateBeforeLogout is AuthAuthenticated) {
-        final masterKey = stateBeforeLogout.masterKey;
-        final privateKey = stateBeforeLogout.privateKey;
-        masterKey?.fillRange(0, masterKey.length, 0);
-        privateKey?.fillRange(0, privateKey.length, 0);
-      }
+      _releaseKeys(stateBeforeLogout);
       emit(AuthError(e));
       return;
     } catch (e) {
@@ -137,6 +157,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     AppLogger.i('AuthBloc', 'Logout complete');
     _emitUnauthenticated(emit);
+    _releaseKeys(stateBeforeLogout);
   }
 
   Future<void> _onCheck(
@@ -161,6 +182,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
       if (userId != null) {
         AppLogger.i('AuthBloc', 'Restored session: userId=$userId');
+        final previous = state;
         emit(
           AuthAuthenticated(
             userId: userId,
@@ -171,6 +193,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             authProvider: authProvider,
           ),
         );
+        _dropReplacedKeys(previous);
       } else {
         AppLogger.w('AuthBloc', 'Token present but no userId, unauthenticated');
         _emitUnauthenticated(emit);
@@ -188,13 +211,30 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// carrying the derived keys into the existing [AuthAuthenticated]
   /// state. No-op if the user is no longer authenticated (e.g. logged
   /// out mid-unlock).
-  void _onVaultUnlocked(VaultUnlocked event, Emitter<AuthState> emit) {
+  Future<void> _onVaultUnlocked(
+    VaultUnlocked event,
+    Emitter<AuthState> emit,
+  ) async {
     final current = state;
     if (current is! AuthAuthenticated) {
       AppLogger.w('AuthBloc', 'VaultUnlocked ignored — not authenticated');
+      event.masterKey.dispose();
+      event.privateKey.dispose();
+      return;
+    }
+    final organizationId = await authRepository.getOrganizationId();
+    if (!identical(state, current)) {
+      AppLogger.w('AuthBloc', 'VaultUnlocked ignored — session changed');
+      event.masterKey.dispose();
+      event.privateKey.dispose();
       return;
     }
     AppLogger.i('AuthBloc', 'Vault unlocked for userId=${current.userId}');
+    _bindMemberKeyAuthority(
+      event.privateKey,
+      organizationId: organizationId,
+      memberKeyVersion: event.memberKeyVersion,
+    );
     _vaultSessionStore?.setMemberPrivateKey(event.privateKey);
     emit(
       current.copyWith(
@@ -203,6 +243,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         privateKey: event.privateKey,
       ),
     );
+    _releaseKeys(current, keep: [event.masterKey, event.privateKey]);
   }
 
   /// Locks the vault by clearing the in-memory key material. Keeps the
@@ -217,52 +258,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AppLogger.i('AuthBloc', 'Vault lock requested');
     _vaultSessionStore?.clear();
     emit(current.copyWith(isVaultLocked: true, clearKeys: true));
-  }
-
-  /// Called when the onboarding wizard finishes setup.
-  ///
-  /// When the event carries the freshly derived [masterKey] and
-  /// [privateKey] (fresh setup), the vault is marked unlocked and the
-  /// keys are carried into [AuthAuthenticated] — exactly the state a
-  /// successful unlock produces, so no need to re-enter the master
-  /// password that was just set. If the keys are absent (the "already
-  /// onboarded" 409 path), the vault stays locked so the router forwards
-  /// to `/unlock` — never leave an "unlocked" state with null keys.
-  Future<void> _onOnboardingCompleted(
-    OnboardingCompleted event,
-    Emitter<AuthState> emit,
-  ) async {
-    final userId = await authRepository.getUserId();
-    if (userId == null) {
-      AppLogger.w('AuthBloc', 'OnboardingCompleted — no userId in storage');
-      _emitUnauthenticated(emit);
-      return;
-    }
-    final permissions = await authRepository.getPermissions();
-    final email = await authRepository.getEmail();
-    final emailVerified = await authRepository.isEmailVerified();
-    final authProvider = await authRepository.getAuthProvider();
-    final hasKeys = event.masterKey != null && event.privateKey != null;
-    if (event.privateKey != null) {
-      _vaultSessionStore?.setMemberPrivateKey(event.privateKey!);
-    }
-    AppLogger.i(
-      'AuthBloc',
-      'Onboarding completed for userId=$userId (vaultUnlocked=$hasKeys)',
-    );
-    emit(
-      AuthAuthenticated(
-        userId: userId,
-        isOnboarded: true,
-        isVaultLocked: !hasKeys,
-        masterKey: event.masterKey,
-        privateKey: event.privateKey,
-        permissions: permissions,
-        email: email,
-        emailVerified: emailVerified,
-        authProvider: authProvider,
-      ),
-    );
+    _releaseKeys(current);
   }
 
   /// Handles a completed email + master-password authentication. The
@@ -278,6 +274,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final userId = await authRepository.getUserId();
     if (userId == null) {
       AppLogger.w('AuthBloc', 'PasswordSession — no userId in storage');
+      event.masterKey.dispose();
+      event.privateKey.dispose();
       _emitUnauthenticated(emit);
       return;
     }
@@ -285,12 +283,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final email = await authRepository.getEmail();
     final emailVerified = await authRepository.isEmailVerified();
     final authProvider = await authRepository.getAuthProvider();
+    final organizationId = await authRepository.getOrganizationId();
     AppLogger.i(
       'AuthBloc',
       'Password session established for userId=$userId '
           '(emailVerified=$emailVerified)',
     );
+    _bindMemberKeyAuthority(
+      event.privateKey,
+      organizationId: organizationId,
+      memberKeyVersion: event.memberKeyVersion,
+    );
     _vaultSessionStore?.setMemberPrivateKey(event.privateKey);
+    final previous = state;
     emit(
       AuthAuthenticated(
         userId: userId,
@@ -304,6 +309,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         authProvider: authProvider,
       ),
     );
+    _releaseKeys(previous, keep: [event.masterKey, event.privateKey]);
   }
 
   /// Flips the current session to verified after the user confirms their

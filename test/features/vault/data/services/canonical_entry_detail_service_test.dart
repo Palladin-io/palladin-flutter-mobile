@@ -1,16 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
+    show WrapperSuite;
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
 import 'package:mobile_palladin/features/grants/data/models/grant_model.dart';
-import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
@@ -18,6 +19,9 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
+import '../../../../support/vector_helpers.dart';
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
 
@@ -38,19 +42,14 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
       >[];
 
   @override
-  Future<Uint8List> randomKey() async => Uint8List.fromList(List.filled(32, 7));
-
-  @override
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
-  }) async => Uint8List.fromList(List.filled(80, 8));
+  Future<core.SecretKeyHandle> randomKey(String kind) async =>
+      testKeyFrom(kind, List.filled(32, 7));
 
   @override
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async => Uint8List.fromList(List<int>.filled(32, 9));
 
@@ -59,7 +58,7 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
   }) async {
     encrypted.add((
       profile: profile,
@@ -68,6 +67,28 @@ class _RecordingEnvelopes implements VaultEnvelopeCryptography {
     ));
     return {'nonce': _b64(24), 'ciphertext': _b64(32)};
   }
+
+  @override
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async => testKeyFrom(kind, List<int>.filled(32, 9));
+
+  @override
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
+  }) => encrypt(
+    profile: profile,
+    context: context,
+    plaintext: vectors.exportKeyBytes(key: wrapped),
+    key: key,
+  );
 }
 
 class _HistoryEnvelopes extends _RecordingEnvelopes {
@@ -75,7 +96,7 @@ class _HistoryEnvelopes extends _RecordingEnvelopes {
 
   final bool corruptSecret;
   Map<String, Object?>? wrapperUsed;
-  late final Uint8List dek = Uint8List.fromList(List<int>.filled(32, 9));
+  core.SecretKeyHandle? dek;
   late final Uint8List plaintext = VaultProtocolBytes.utf8Encode(
     canonicalizeVaultJson({
       'agentVisibilityPolicy': {
@@ -93,15 +114,23 @@ class _HistoryEnvelopes extends _RecordingEnvelopes {
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async {
-    if (profile == VaultAadProfile.entryKeyWrapper) {
-      wrapperUsed = envelope;
-      return dek;
-    }
     if (corruptSecret) throw const FormatException('corrupt ciphertext');
     return plaintext;
+  }
+
+  @override
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async {
+    wrapperUsed = envelope;
+    return dek = testKeyFrom(kind, List<int>.filled(32, 9));
   }
 }
 
@@ -216,6 +245,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(<String, dynamic>{});
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(WrapperSuite.xwingV1);
   });
 
   setUp(() {
@@ -250,8 +280,14 @@ void main() {
       () => vaults.getEncryptedVault(vaultId),
     ).thenAnswer((_) async => vault());
     when(
-      () => keys.openMemberVaultKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 1)));
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
+    ).thenAnswer((_) async => testVaultKey(1));
     when(
       () => keys.openMemberVaultKey(
         any(),
@@ -260,11 +296,12 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 1)));
+    ).thenAnswer((_) async => testVaultKey(1));
     when(
       () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 2)));
+    ).thenAnswer((_) async => testVaultDiscoveryKey(2));
   });
 
   group('historical MemberSecret reveal', () {
@@ -318,12 +355,15 @@ void main() {
       final result = await historyService(crypto).revealHistoryVersion(
         expected: entry,
         historyItem: historyItem(),
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       );
       expect(crypto.wrapperUsed?['keyVersion'], 1);
       expect((canonicalEntry()['entryKey'] as Map)['keyVersion'], 2);
       expect(result.payload['value'], 'historical-secret');
-      expect(crypto.dek, everyElement(0));
+      expect(crypto.dek?.isDisposed, isTrue);
       expect(crypto.plaintext, everyElement(0));
       result.clear();
     });
@@ -333,7 +373,10 @@ void main() {
         historyService(_HistoryEnvelopes()).revealHistoryVersion(
           expected: entry,
           historyItem: historyItem(includeKey: false),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         _isCorruptHistory,
       );
@@ -346,7 +389,10 @@ void main() {
           historyItem: historyItem(
             itemEntryId: '44444444-4444-4444-8444-444444444444',
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         _isCorruptHistory,
       );
@@ -358,105 +404,18 @@ void main() {
         historyService(crypto).revealHistoryVersion(
           expected: entry,
           historyItem: historyItem(),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
         ),
         _isCorruptHistory,
       );
-      expect(crypto.dek, everyElement(0));
+      expect(crypto.dek?.isDisposed, isTrue);
     });
   });
 
-  test(
-    'emits one atomic N+1 update with all consistent projection heads',
-    () async {
-      Map<String, dynamic>? request;
-      when(
-        () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-      ).thenAnswer((invocation) async {
-        request = invocation.positionalArguments[2] as Map<String, dynamic>;
-        return Response<Map<String, dynamic>>(
-          requestOptions: RequestOptions(path: '/entries'),
-          statusCode: 200,
-          data: {'currentRevision': '8'},
-        );
-      });
-
-      await service.update(
-        snapshot: snapshot(),
-        expected: entry,
-        label: 'New label',
-        description: 'Description',
-        icon: 'key',
-        type: EntryType.credential,
-        content: {
-          'type': 'CREDENTIAL',
-          'username': 'new@example.com',
-          'password': 'new-secret',
-          'url': 'https://Example.com/login',
-        },
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 7)),
-      );
-
-      expect(request?['baseRevision'], '7');
-      expect((request?['memberSecret'] as Map)['revision'], '8');
-      expect((request?['memberIndex'] as Map)['memberIndexRevision'], '4');
-      expect(
-        (request?['agentDiscovery'] as Map)['agentDiscoveryRevision'],
-        '6',
-      );
-      expect(request?['agentDiscoveryChanged'], isTrue);
-      expect(
-        ((request?['memberSecret'] as Map)['header']
-            as Map)['resourceRevision'],
-        '8',
-      );
-      expect(
-        ((request?['memberIndex'] as Map)['header'] as Map)['resourceRevision'],
-        '4',
-      );
-      expect(
-        ((request?['agentDiscovery'] as Map)['header']
-            as Map)['resourceRevision'],
-        '6',
-      );
-      expect(request?['grantEnvelopes'], isEmpty);
-      expect(
-        envelopes.encrypted.map((value) => value.profile),
-        containsAll({
-          VaultAadProfile.memberSecret,
-          VaultAadProfile.memberIndex,
-          VaultAadProfile.agentDiscovery,
-        }),
-      );
-      final discovery = envelopes.encrypted.singleWhere(
-        (value) => value.profile == VaultAadProfile.agentDiscovery,
-      );
-      final discoveryJson = jsonDecode(utf8.decode(discovery.plaintext)) as Map;
-      expect(discoveryJson['fields'], {
-        'agentLabel': 'Agent label',
-        'urlDomain': 'example.com',
-        'username': 'new@example.com',
-      });
-      verify(
-        () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-      ).called(1);
-      expect(autoFillActions, [
-        AutoFillMutationAction.invalidate,
-        AutoFillMutationAction.rebuild,
-      ]);
-    },
-  );
-
-  test('maps 409 to an explicit conflict without retrying', () async {
-    when(
-      () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-    ).thenAnswer(
-      (_) async => Response<Map<String, dynamic>>(
-        requestOptions: RequestOptions(path: '/entries'),
-        statusCode: 409,
-      ),
-    );
-
+  test('a pre-canonical Entry is read-only and is never rewritten', () async {
     await expectLater(
       service.update(
         snapshot: snapshot(),
@@ -470,302 +429,22 @@ void main() {
           'username': 'new@example.com',
           'password': 'new-secret',
         },
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 7)),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       ),
       throwsA(
         isA<CanonicalEntryDetailException>().having(
           (error) => error.kind,
           'kind',
-          CanonicalEntryDetailError.conflict,
+          CanonicalEntryDetailError.legacyFormat,
         ),
       ),
     );
-    verify(
-      () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-    ).called(1);
-    expect(autoFillActions, [
-      AutoFillMutationAction.invalidate,
-      AutoFillMutationAction.rebuild,
-    ]);
+    verifyNever(() => entries.updateCanonicalEntry(vaultId, entryId, any()));
   });
 
-  test('ambiguous update failure leaves AutoFill invalidated', () async {
-    when(() => entries.updateCanonicalEntry(vaultId, entryId, any())).thenThrow(
-      DioException(
-        requestOptions: RequestOptions(path: '/entries'),
-        type: DioExceptionType.connectionError,
-      ),
-    );
-
-    await expectLater(
-      service.update(
-        snapshot: snapshot(),
-        expected: entry,
-        label: 'New label',
-        description: '',
-        icon: '',
-        type: EntryType.credential,
-        content: {
-          'type': 'CREDENTIAL',
-          'username': 'new@example.com',
-          'password': 'new-secret',
-        },
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 7)),
-      ),
-      throwsA(
-        isA<CanonicalEntryDetailException>().having(
-          (error) => error.kind,
-          'kind',
-          CanonicalEntryDetailError.network,
-        ),
-      ),
-    );
-
-    expect(autoFillActions, [AutoFillMutationAction.invalidate]);
-  });
-
-  test(
-    'rewraps the DEK and binds projections after generation advances',
-    () async {
-      final stale = snapshot();
-      final wrapper = stale.entry['entryKey'] as Map<String, dynamic>;
-      wrapper['memberKeyGeneration'] = 2;
-      (wrapper['header'] as Map<String, dynamic>)['memberKeyGeneration'] = 2;
-      Map<String, dynamic>? request;
-      when(
-        () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-      ).thenAnswer((invocation) async {
-        request = invocation.positionalArguments[2] as Map<String, dynamic>;
-        return Response<Map<String, dynamic>>(
-          requestOptions: RequestOptions(path: '/entries'),
-          statusCode: 200,
-          data: {'currentRevision': '8'},
-        );
-      });
-
-      await service.update(
-        snapshot: stale,
-        expected: entry,
-        label: 'New label',
-        description: '',
-        icon: '',
-        type: EntryType.credential,
-        content: {
-          'type': 'CREDENTIAL',
-          'username': 'new@example.com',
-          'password': 'new-secret',
-        },
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 7)),
-      );
-
-      final newKey = request?['newEntryKey'] as Map;
-      expect(newKey['keyVersion'], 3);
-      expect(newKey['memberKeyGeneration'], 3);
-      expect(
-        ((request?['memberSecret'] as Map)['header'] as Map)['keyVersion'],
-        3,
-      );
-      expect(
-        envelopes.encrypted.map((value) => value.profile),
-        contains(VaultAadProfile.entryKeyWrapper),
-      );
-    },
-  );
-
-  test(
-    'refreshes every active grant to the exact N+1 revision atomically',
-    () async {
-      final activeGrant = GrantModel(
-        id: '44444444-4444-4444-8444-444444444444',
-        vaultId: vaultId,
-        agentId: '55555555-5555-4555-8555-555555555555',
-        status: 'active',
-        type: GrantScope.granular,
-        createdAt: '2026-07-01T00:00:00Z',
-        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
-        recipientAgentKeyVersion: 3,
-        methods: 'Exec',
-        queryLimit: 10,
-        queryCount: 2,
-        entryScopes: const [
-          GrantEntryScope(
-            entryId: entryId,
-            fieldIds: ['password'],
-            grantEnvelopeRevision: '4',
-            entryRevision: '7',
-            grantKeyVersion: 5,
-            memberKeyGeneration: 3,
-            recipientAgentKeyVersion: 3,
-            agentKeyFingerprint: 'ignored',
-          ),
-        ],
-      );
-      when(
-        () => grants.listGrants(
-          vaultId,
-          status: 'active',
-          cursor: any(named: 'cursor'),
-          pageSize: 100,
-        ),
-      ).thenAnswer((_) async => GrantPage(grants: [activeGrant]));
-      Map<String, dynamic>? request;
-      when(
-        () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-      ).thenAnswer((invocation) async {
-        request = invocation.positionalArguments[2] as Map<String, dynamic>;
-        return Response(
-          requestOptions: RequestOptions(path: '/entries'),
-          statusCode: 200,
-          data: {'currentRevision': '8'},
-        );
-      });
-
-      await service.update(
-        snapshot: snapshot(),
-        expected: entry,
-        label: 'New',
-        description: '',
-        icon: '',
-        type: EntryType.credential,
-        content: {
-          'username': 'old@example.com',
-          'password': 'new-secret',
-          'notes': 'new note',
-        },
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 3)),
-      );
-
-      final grantEnvelopes = request!['grantEnvelopes'] as List;
-      expect(grantEnvelopes, hasLength(1));
-      final envelope = grantEnvelopes.single as Map;
-      expect(envelope['entryRevision'], '8');
-      expect(envelope['grantEnvelopeRevision'], '5');
-      expect(envelope['grantKeyVersion'], 6);
-      expect(envelope['remainingUses'], 8);
-      expect(envelope['fieldIds'], ['credential.password']);
-      final encryptedGrant = envelopes.encrypted.singleWhere(
-        (value) => value.profile == VaultAadProfile.grantPayload,
-      );
-      final payload = jsonDecode(utf8.decode(encryptedGrant.plaintext)) as Map;
-      expect(payload, {
-        'schema': 'palladin.grant-payload.v3',
-        'entryType': 'credential',
-        'fields': [
-          {
-            'id': 'credential.password',
-            'kind': 'concealed',
-            'mode': 'value',
-            'value': 'new-secret',
-          },
-        ],
-      });
-    },
-  );
-
-  test(
-    'refreshes an active canonical Key URL grant through one projector',
-    () async {
-      final keyEntry = EntryEntity(
-        id: entryId,
-        vaultId: vaultId,
-        label: 'Old key',
-        type: EntryType.key,
-        createdAt: DateTime.utc(2026, 7, 1),
-        updatedAt: DateTime.utc(2026, 7, 2),
-      );
-      final activeGrant = GrantModel(
-        id: '44444444-4444-4444-8444-444444444444',
-        vaultId: vaultId,
-        agentId: '55555555-5555-4555-8555-555555555555',
-        status: 'active',
-        type: GrantScope.granular,
-        createdAt: '2026-07-01T00:00:00Z',
-        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
-        recipientAgentKeyVersion: 3,
-        methods: 'Inject',
-        entryScopes: const [
-          GrantEntryScope(
-            entryId: entryId,
-            fieldIds: ['key.url'],
-            grantEnvelopeRevision: '4',
-            entryRevision: '7',
-            grantKeyVersion: 5,
-            memberKeyGeneration: 3,
-            recipientAgentKeyVersion: 3,
-            agentKeyFingerprint: 'ignored',
-          ),
-        ],
-      );
-      when(
-        () => grants.listGrants(
-          vaultId,
-          status: 'active',
-          cursor: any(named: 'cursor'),
-          pageSize: 100,
-        ),
-      ).thenAnswer((_) async => GrantPage(grants: [activeGrant]));
-      Map<String, dynamic>? request;
-      when(
-        () => entries.updateCanonicalEntry(vaultId, entryId, any()),
-      ).thenAnswer((invocation) async {
-        request = invocation.positionalArguments[2] as Map<String, dynamic>;
-        return Response(
-          requestOptions: RequestOptions(path: '/entries'),
-          statusCode: 200,
-          data: {'currentRevision': '8'},
-        );
-      });
-
-      await service.update(
-        snapshot: CanonicalEntrySnapshot(
-          entry: canonicalEntry(),
-          payload: {
-            'type': 'KEY',
-            'value': 'old-secret',
-            'url': 'https://old.example.test',
-          },
-          secret: {
-            'schemaVersion': 1,
-            'agentLabel': 'Agent key',
-            'agentVisibilityPolicy': {
-              'discoverable': true,
-              'fields': {
-                'agentLabel': 'discovery',
-                'value': 'onGrantValue',
-                'url': 'onGrantValue',
-              },
-            },
-          },
-        ),
-        expected: keyEntry,
-        label: 'New key',
-        description: '',
-        icon: '',
-        type: EntryType.key,
-        content: {'value': 'new-secret', 'url': 'https://new.example.test'},
-        memberPrivateKey: Uint8List.fromList(List<int>.filled(32, 3)),
-      );
-
-      final envelope = (request!['grantEnvelopes'] as List).single as Map;
-      expect(envelope['fieldIds'], ['key.url']);
-      final encryptedGrant = envelopes.encrypted.singleWhere(
-        (value) => value.profile == VaultAadProfile.grantPayload,
-      );
-      final payload = jsonDecode(utf8.decode(encryptedGrant.plaintext)) as Map;
-      expect(payload, {
-        'schema': 'palladin.grant-payload.v3',
-        'entryType': 'key',
-        'fields': [
-          {
-            'id': 'key.url',
-            'kind': 'url',
-            'mode': 'value',
-            'value': 'https://new.example.test',
-          },
-        ],
-      });
-    },
-  );
   test(
     'canonical encoding preserves uppercase method policy identity and opaque neighbors',
     () {

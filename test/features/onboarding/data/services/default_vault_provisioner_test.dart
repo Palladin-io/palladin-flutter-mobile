@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -36,7 +37,9 @@ void main() {
   late DefaultVaultProvisioner provisioner;
   late int createdCallbacks;
 
-  final privateKey = Uint8List.fromList(List.filled(32, 7));
+  final privateKey = testMemberPrivateKeyFrom(
+    Uint8List.fromList(List.filled(32, 7)),
+  );
 
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
@@ -158,8 +161,8 @@ void main() {
       name: 'Personal',
     );
 
-    expect(bundle.vaultKey, everyElement(0));
-    expect(bundle.vaultDiscoveryKey, everyElement(0));
+    expect(bundle.vaultKey.isDisposed, isTrue);
+    expect(bundle.vaultDiscoveryKey.isDisposed, isTrue);
   });
 
   test('skips context, crypto and network when already provisioned', () async {
@@ -228,8 +231,8 @@ void main() {
       ),
       throwsA(isA<DioException>()),
     );
-    expect(bundle.vaultKey, everyElement(0));
-    expect(bundle.vaultDiscoveryKey, everyElement(0));
+    expect(bundle.vaultKey.isDisposed, isTrue);
+    expect(bundle.vaultDiscoveryKey.isDisposed, isTrue);
     verifyNever(() => tokenStorage.setDefaultVaultProvisioned(true));
   });
 }
@@ -284,21 +287,21 @@ CreatedVaultBundle _bundle(String vaultId) {
       vaultPrivateKeys: const [envelope, envelope],
       vaultAgentMessagePublicKey: const VaultPublicKeyContractModel(
         schemeId: 'palladin-x25519-v1',
-        keyKind: VaultPublicKeyKind.agentMessageX25519,
+        keyKind: VaultPublicKeyKind.agentMessage,
         keyVersion: 1,
         encodedPublicKey: 'public',
         fingerprint: 'fingerprint',
       ),
       vaultManifestSigningPublicKey: const VaultPublicKeyContractModel(
         schemeId: 'palladin-ed25519-v1',
-        keyKind: VaultPublicKeyKind.manifestSigningEd25519,
+        keyKind: VaultPublicKeyKind.manifestSigning,
         keyVersion: 1,
         encodedPublicKey: 'public',
         fingerprint: 'fingerprint',
       ),
     ),
-    vaultKey: Uint8List.fromList(List.filled(32, 4)),
-    vaultDiscoveryKey: Uint8List.fromList(List.filled(32, 5)),
+    vaultKey: testVaultKey(4),
+    vaultDiscoveryKey: testVaultDiscoveryKey(5),
     metadata: const MemberVaultMetadata(
       name: 'Personal',
       description: null,

@@ -1,10 +1,13 @@
 import '../../../../core/storage/biometric_key_store.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/router/app_router.dart';
+import '../../../secret_key/presentation/pages/secret_key_acquisition_page.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/auth_brand_layout.dart';
@@ -12,18 +15,16 @@ import '../../../../core/widgets/auth_legal_footer.dart';
 import '../../../../core/widgets/brand_hero.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
+import '../../../unlock/data/services/identity_kdf_service.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/password_auth_exceptions.dart';
 import '../bloc/auth_bloc.dart';
 import '../cubit/login_cubit.dart';
 import '../widgets/auth_brand_header.dart';
-import '../widgets/auth_provider_divider.dart';
-import '../widgets/oauth_button.dart';
-import '../widgets/oauth_provider_icons.dart';
 
 /// Sign-in screen — email + master password, with the in-flow
-/// TOTP challenge and the existing OAuth providers.
+/// TOTP challenge.
 ///
 /// The [LoginCubit] runs salt → authHash → login → master-key derivation;
 /// on success the page hands the derived keys to [AuthBloc] via
@@ -54,7 +55,6 @@ class _LoginViewState extends State<_LoginView> {
   final _codeController = TextEditingController();
   bool _passwordVisible = false;
   bool _useRecoveryCode = false;
-  bool _showEmailForm = false;
 
   @override
   void initState() {
@@ -63,7 +63,7 @@ class _LoginViewState extends State<_LoginView> {
       if (!mounted) return;
       final auth = context.read<AuthBloc>().state;
       if (auth is AuthError && auth.error is BiometricKeyCleanupException) {
-        _handleOAuthState(context, auth);
+        _handleAuthState(context, auth);
       }
     });
     _emailController.addListener(_onChanged);
@@ -86,7 +86,7 @@ class _LoginViewState extends State<_LoginView> {
     return MultiBlocListener(
       listeners: [
         BlocListener<LoginCubit, LoginState>(listener: _handleLoginState),
-        BlocListener<AuthBloc, AuthState>(listener: _handleOAuthState),
+        BlocListener<AuthBloc, AuthState>(listener: _handleAuthState),
       ],
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -112,7 +112,7 @@ class _LoginViewState extends State<_LoginView> {
                               ),
                               child: onTotp
                                   ? _buildTotpChallenge(context, state)
-                                  : _buildLoginScreen(context, state),
+                                  : _buildEmailLoginForm(context, state),
                             ),
                           );
                         },
@@ -139,56 +139,6 @@ class _LoginViewState extends State<_LoginView> {
   }
 
   // ─── login form ──────────────────────────────────────────────────────
-
-  Widget _buildLoginScreen(BuildContext context, LoginState state) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      layoutBuilder: (currentChild, previousChildren) {
-        return Stack(
-          alignment: Alignment.topCenter,
-          children: [...previousChildren, ?currentChild],
-        );
-      },
-      child: _showEmailForm
-          ? _buildEmailLoginForm(context, state)
-          : _buildLoginOptions(context, state),
-    );
-  }
-
-  Widget _buildLoginOptions(BuildContext context, LoginState state) {
-    final l10n = AppLocalizations.of(context)!;
-    final isLoading = state is LoginLoading;
-    return Column(
-      key: const ValueKey('login-options'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const AuthBrandHeader(),
-        const SizedBox(height: AuthBrandHeader.formTopSpacing),
-        AuthContentWidth(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PrimaryButton(
-                label: l10n.continueWithEmail,
-                leading: const Icon(
-                  Icons.mail_outline,
-                  color: AppColors.onBrandRed,
-                  size: 20,
-                ),
-                onPressed: isLoading
-                    ? null
-                    : () => setState(() => _showEmailForm = true),
-              ),
-              const SizedBox(height: AppSpacing.fieldGap),
-              const AuthProviderDivider(),
-              const SizedBox(height: AppSpacing.fieldGap),
-              ..._oauthButtons(context, l10n, isLoading),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildEmailLoginForm(BuildContext context, LoginState state) {
     final l10n = AppLocalizations.of(context)!;
@@ -246,21 +196,6 @@ class _LoginViewState extends State<_LoginView> {
                 isLoading: isLoading,
                 onPressed: canSubmit ? _submitLogin : null,
               ),
-              const SizedBox(height: AppSpacing.md),
-              OAuthButton(
-                label: l10n.authOtherSignInOptions,
-                icon: const Icon(
-                  Icons.more_horiz,
-                  color: AppColors.onBrandRed,
-                  size: 20,
-                ),
-                onPressed: isLoading
-                    ? null
-                    : () {
-                        FocusScope.of(context).unfocus();
-                        setState(() => _showEmailForm = false);
-                      },
-              ),
               const SizedBox(height: AppSpacing.lg),
               _signUpRow(context, l10n, brightness),
             ],
@@ -299,34 +234,6 @@ class _LoginViewState extends State<_LoginView> {
         ),
       ],
     );
-  }
-
-  List<Widget> _oauthButtons(
-    BuildContext context,
-    AppLocalizations l10n,
-    bool isLoading,
-  ) {
-    return [
-      OAuthButton(
-        label: l10n.continueWithGoogle,
-        icon: const GoogleProviderIcon(),
-        onPressed: isLoading
-            ? null
-            : () => context.read<AuthBloc>().add(const AuthLoginWithGoogle()),
-      ),
-      const SizedBox(height: AppSpacing.fieldGap),
-      OAuthButton(
-        label: l10n.continueWithApple,
-        icon: const AppleProviderIcon(),
-        onPressed: isLoading ? null : () => _comingSoon(context, 'Apple'),
-      ),
-      const SizedBox(height: AppSpacing.fieldGap),
-      OAuthButton(
-        label: l10n.continueWithX,
-        icon: const XProviderIcon(),
-        onPressed: isLoading ? null : () => _comingSoon(context, 'X'),
-      ),
-    ];
   }
 
   // ─── TOTP challenge ───────────────────────────────────────────────────
@@ -445,20 +352,37 @@ class _LoginViewState extends State<_LoginView> {
     context.read<LoginCubit>().submitTotp(_codeController.text.trim());
   }
 
-  void _handleLoginState(BuildContext context, LoginState state) {
+  Future<void> _handleLoginState(BuildContext context, LoginState state) async {
+    if (state is LoginSecretKeyRequired) {
+      final cubit = context.read<LoginCubit>();
+      final secret = await context.push<Uint8List>(
+        AppRoutes.secretKeyAcquire,
+        extra: SecretKeyAcquisitionArgs(
+          accountId: state.accountId,
+          email: state.email,
+        ),
+      );
+      if (secret == null) {
+        cubit.cancelSecretKeyRequest();
+      } else {
+        await cubit.continueWithSecretKey(secret);
+      }
+      return;
+    }
     if (state is LoginSuccess) {
       context.read<AuthBloc>().add(
         PasswordSessionEstablished(
           masterKey: state.masterKey,
           privateKey: state.privateKey,
+          memberKeyVersion: state.memberKeyVersion,
         ),
       );
     }
   }
 
-  void _handleOAuthState(BuildContext context, AuthState state) {
+  void _handleAuthState(BuildContext context, AuthState state) {
     if (state is AuthError) {
-      _showSnack(context, _oauthErrorMessage(context, state.error));
+      _showSnack(context, _authErrorMessage(context, state.error));
     }
   }
 
@@ -481,13 +405,16 @@ class _LoginViewState extends State<_LoginView> {
       return l10n.authInvalidCredentials;
     }
     if (error is LoginRateLimitedException) return l10n.authRateLimited;
+    if (error is AccountRecreationRequiredException) {
+      return l10n.accountRecreationRequired;
+    }
     if (error is PasswordAuthServerException) {
       return _serverErrorMessage(context, error.kind);
     }
     return l10n.errorConnectionFailed;
   }
 
-  String _oauthErrorMessage(BuildContext context, Object error) {
+  String _authErrorMessage(BuildContext context, Object error) {
     final l10n = AppLocalizations.of(context)!;
     if (error is BiometricKeyCleanupException) {
       return l10n.biometricCleanupFailed;
@@ -519,11 +446,6 @@ class _LoginViewState extends State<_LoginView> {
       PasswordAuthServerErrorKind.invalidResponse =>
         l10n.errorInvalidServerResponse,
     };
-  }
-
-  void _comingSoon(BuildContext context, String provider) {
-    final l10n = AppLocalizations.of(context)!;
-    _showSnack(context, l10n.providerComingSoon(provider));
   }
 
   void _showSnack(BuildContext context, String message) {

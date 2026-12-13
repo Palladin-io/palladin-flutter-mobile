@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/public_asset_catalog/domain/entities/public_asset.dart';
 import 'package:mobile_palladin/features/public_asset_catalog/domain/repositories/public_asset_repository.dart';
@@ -100,7 +99,7 @@ class PreviewSignInCandidates implements SignInCandidateService {
     required SignInProvider provider,
     required List<String> vaultIds,
     SignInEntryReference? exclude,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     return vaultPreview.records.values
         .where(

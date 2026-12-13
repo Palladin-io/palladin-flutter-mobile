@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -38,9 +37,9 @@ class CreateVaultCubit extends Cubit<CreateVaultState> {
     String? icon,
     String? color,
     required GrantMode grantMode,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
-    if (name.trim().isEmpty || privateKey.isEmpty) {
+    if (name.trim().isEmpty || privateKey.isDisposed) {
       AppLogger.w('Vault', 'createVault called with invalid input');
       emit(const CreateVaultError(VaultErrorKind.unknown));
       return;

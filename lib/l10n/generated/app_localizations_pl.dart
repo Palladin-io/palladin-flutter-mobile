@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -666,21 +667,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get loginRotatingEncrypted => 'Zawsze zaszyfrowane.';
 
   @override
-  String get continueWithGoogle => 'Kontynuuj z Google';
-
-  @override
-  String get continueWithApple => 'Kontynuuj z Apple';
-
-  @override
-  String get continueWithX => 'Zaloguj się przez X';
-
-  @override
-  String get continueWithEmail => 'Kontynuuj przez e-mail';
-
-  @override
-  String get authOtherSignInOptions => 'Inne opcje logowania';
-
-  @override
   String get legalFooterPrefix => 'Kontynuując, akceptujesz nasze ';
 
   @override
@@ -696,11 +682,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get legalLinkOpenError => 'Nie można otworzyć tego linku.';
 
   @override
-  String providerComingSoon(String provider) {
-    return 'Logowanie przez $provider już wkrótce';
-  }
-
-  @override
   String get errorServerNotResponding =>
       'Serwer nie odpowiada. Spróbuj ponownie.';
 
@@ -714,34 +695,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get errorInvalidServerResponse =>
       'Nieprawidłowa odpowiedź serwera. Spróbuj ponownie.';
-
-  @override
-  String get onboardingMasterPasswordTitle => 'Ustaw hasło główne';
-
-  @override
-  String get onboardingMasterPasswordSubtitle =>
-      'To hasło lokalnie szyfruje Twój sejf. Nigdy go nie widzimy.';
-
-  @override
-  String get onboardingMasterPasswordLabel => 'Hasło główne';
-
-  @override
-  String get onboardingConfirmPasswordLabel => 'Potwierdź hasło';
-
-  @override
-  String get onboardingPasswordRequirementsTitle => 'Wymagania';
-
-  @override
-  String get onboardingPasswordReqLength => 'Co najmniej 12 znaków';
-
-  @override
-  String get onboardingPasswordReqCase => 'Wielkie i małe litery';
-
-  @override
-  String get onboardingPasswordReqNumber => 'Co najmniej jedna cyfra';
-
-  @override
-  String get onboardingPasswordReqSymbol => 'Co najmniej jeden symbol';
 
   @override
   String get onboardingPasswordStrengthTooShort => 'Zbyt krótkie';
@@ -816,10 +769,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get onboardingConfirmVerify => 'Zweryfikuj i zakończ konfigurację';
-
-  @override
-  String get onboardingAlreadyCompleted =>
-      'To konto zostało już skonfigurowane. Zaloguj się ponownie.';
 
   @override
   String get unlockTitle => 'Wpisz hasło główne';
@@ -2798,11 +2747,34 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się bezpiecznie przygotować poświadczenia. Spróbuj ponownie.';
 
   @override
+  String get approvalErrorNoFields => 'Wybierz co najmniej jedno pole.';
+
+  @override
+  String get approvalErrorLegacyEntryFormat =>
+      'Ten wpis jest w starym formacie. Przenieś Vault, aby udostępnić go agentowi.';
+
+  @override
   String get approvalErrorVaultLocked =>
       'Najpierw odblokuj sejf, aby zatwierdzić tę prośbę.';
 
   @override
+  String get approvalErrorKeyMigrationPending =>
+      'Ten agent musi najpierw zaktualizować swój klucz szyfrujący, zanim otrzyma dostęp.';
+
+  @override
+  String get approvalErrorAgentSignature =>
+      'Nie udało się zweryfikować podpisu agenta pod tą prośbą. Nie można jej zatwierdzić.';
+
+  @override
   String get approvalErrorUnknown => 'Coś poszło nie tak. Spróbuj ponownie.';
+
+  @override
+  String get approvalErrorVaultSigningKeyMigrationTooLarge =>
+      'Sejf ma zbyt wielu agentów i dostępów, by zaktualizować jego klucz podpisu w jednym kroku.';
+
+  @override
+  String get approvalErrorVaultSigningKeyMigrationAgentKeyPending =>
+      'Agent z dostępem do skryptu w tym sejfie musi zaktualizować Palladin i połączyć się ponownie, zanim sejf zostanie zaktualizowany.';
 
   @override
   String get grantAccessTitleAgent => 'Dodaj agenta';
@@ -3796,9 +3768,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get authRegisterButton => 'Zarejestruj się';
 
   @override
-  String get authOrDivider => 'lub';
-
-  @override
   String get authRegisterTitle => 'Załóż konto';
 
   @override
@@ -4048,6 +4017,13 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get entryDeletedRecoverability =>
       'Ostatnio usunięty · możliwy do odzyskania w okresie retencji';
+
+  @override
+  String get entryUnreadable => 'Nieczytelny wpis';
+
+  @override
+  String get entryErrorLegacyFormat =>
+      'Ten wpis jest w starym formacie. Przenieś Vault, aby go zmienić.';
 
   @override
   String get entryCorruptProjection =>
@@ -5622,6 +5598,430 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get agentTestsExpectedExecFingerprint => 'Oczekiwany odcisk exec';
+
+  @override
+  String get emergencyKitTitle => 'Zapisz Emergency Kit';
+
+  @override
+  String get emergencyKitIntro =>
+      'Jeśli stracisz wszystkie zalogowane urządzenia, tylko Emergency Kit i hasło pozwolą wrócić do konta.';
+
+  @override
+  String get emergencyKitSecretKeyTitle => 'Secret Key';
+
+  @override
+  String get emergencyKitSecretKeyHint =>
+      'Jest w Emergency Kit. Razem z hasłem pozwala zalogować się na nowym urządzeniu.';
+
+  @override
+  String get emergencyKitRecoveryPhraseTitle => 'Fraza odzyskiwania';
+
+  @override
+  String get emergencyKitRecoveryPhraseHint =>
+      'Zapisane przed chwilą 24 słowa. Pozwalają zresetować zapomniane hasło.';
+
+  @override
+  String get emergencyKitPreviewAccount => 'Konto';
+
+  @override
+  String get emergencyKitPreviewPassword => 'Hasło główne';
+
+  @override
+  String get emergencyKitContents =>
+      'Zawartość: e-mail, Secret Key, kod QR i puste pole na hasło. Nigdy fraza odzyskiwania.';
+
+  @override
+  String get emergencyKitSave => 'Zapisz Emergency Kit (PDF)';
+
+  @override
+  String get emergencyKitStoreSeparatelyTitle => 'Przechowuj osobno';
+
+  @override
+  String get emergencyKitStoreSeparatelyMessage =>
+      'Trzymaj Emergency Kit z dala od frazy odzyskiwania, na przykład w Plikach lub wydrukowany.';
+
+  @override
+  String get emergencyKitSavedConfirm => 'Zapisałem Emergency Kit';
+
+  @override
+  String get emergencyKitContinue => 'Dalej';
+
+  @override
+  String get emergencyKitSaveFailed =>
+      'Nie udało się utworzyć Emergency Kit. Spróbuj ponownie.';
+
+  @override
+  String get emergencyKitPdfTitle => 'Palladin Emergency Kit';
+
+  @override
+  String get emergencyKitPdfIntro =>
+      'Użyj tego dokumentu razem z hasłem głównym, aby zalogować się na nowym urządzeniu, gdy nie masz innego zalogowanego urządzenia.';
+
+  @override
+  String get emergencyKitPdfAccount => 'E-mail konta';
+
+  @override
+  String get emergencyKitPdfSecretKey => 'Secret Key';
+
+  @override
+  String get emergencyKitPdfQr => 'Kod QR z Secret Key';
+
+  @override
+  String get emergencyKitPdfPassword => 'Hasło główne';
+
+  @override
+  String get emergencyKitPdfSignIn => 'Adres logowania';
+
+  @override
+  String get emergencyKitPdfGenerated => 'Utworzono';
+
+  @override
+  String get emergencyKitPdfFooter =>
+      'Utworzono na Twoim urządzeniu. Palladin nigdy nie otrzymuje kopii. Przechowuj ten dokument z dala od frazy odzyskiwania.';
+
+  @override
+  String get emergencyKitSettingsTitle => 'Emergency Kit';
+
+  @override
+  String get emergencyKitSettingsSubtitle => 'Secret Key';
+
+  @override
+  String get emergencyKitSettingsTileTitle => 'Zapisz Emergency Kit';
+
+  @override
+  String get emergencyKitSettingsTileHint =>
+      'Twój Secret Key do logowania na nowym urządzeniu';
+
+  @override
+  String get emergencyKitSettingsConfirmTitle => 'Potwierdź hasło';
+
+  @override
+  String get emergencyKitSettingsConfirmMessage =>
+      'Emergency Kit zawiera Twój Secret Key. Plik PDF powstaje na tym telefonie i nigdy nie jest wysyłany.';
+
+  @override
+  String get emergencyKitSettingsPasswordLabel => 'Hasło główne';
+
+  @override
+  String get emergencyKitSettingsCreate => 'Utwórz Emergency Kit';
+
+  @override
+  String get emergencyKitSettingsWrongPassword => 'Nieprawidłowe hasło główne.';
+
+  @override
+  String get emergencyKitSettingsMissing =>
+      'Ten telefon nie ma Twojego Secret Key. Zaloguj się ponownie z Emergency Kit albo zatwierdź ten telefon na innym zalogowanym urządzeniu.';
+
+  @override
+  String get emergencyKitSettingsLocked =>
+      'Odblokuj Palladin, aby zapisać Emergency Kit.';
+
+  @override
+  String get emergencyKitSettingsLoadFailed =>
+      'Nie udało się wczytać konta. Spróbuj ponownie.';
+
+  @override
+  String get emergencyKitSettingsRetry => 'Spróbuj ponownie';
+
+  @override
+  String get emergencyKitSettingsShared => 'Utworzono Emergency Kit.';
+
+  @override
+  String get deviceTransferSettingsTitle => 'Urządzenia';
+
+  @override
+  String get deviceTransferSettingsSubtitle =>
+      'Przekaż Secret Key nowemu telefonowi lub przeglądarce.';
+
+  @override
+  String get deviceTransferDevicesSubtitle =>
+      'Przekaż Secret Key nowemu telefonowi lub przeglądarce, skanując wyświetlany przez nie kod.';
+
+  @override
+  String get deviceTransferThisPhone => 'Ten telefon';
+
+  @override
+  String get deviceTransferSecretKeySaved =>
+      'Secret Key zapisany w bezpiecznym magazynie';
+
+  @override
+  String get deviceTransferSecretKeyMissing =>
+      'Ten telefon nie ma zapisanego Secret Key';
+
+  @override
+  String get deviceTransferCurrent => 'Bieżące';
+
+  @override
+  String get deviceTransferAddDevice => 'Dodaj urządzenie';
+
+  @override
+  String get deviceTransferAddDeviceHint =>
+      'Zeskanuj kod QR z przeglądarki albo nowego telefonu.';
+
+  @override
+  String get deviceTransferScanInstruction =>
+      'Skieruj aparat na kod QR w przeglądarce albo na nowym telefonie.';
+
+  @override
+  String get deviceTransferCompareTitle => 'Porównaj kody';
+
+  @override
+  String get deviceTransferCompareBody =>
+      'Zatwierdź tylko, jeśli drugie urządzenie pokazuje ten kod.';
+
+  @override
+  String get deviceTransferCodeOnThisPhone => 'Kod na tym telefonie';
+
+  @override
+  String get deviceTransferReject => 'Odrzuć';
+
+  @override
+  String get deviceTransferApprove => 'Zatwierdź';
+
+  @override
+  String get deviceTransferNotYou =>
+      'To nie Ty? Odrzuć prośbę i zmień hasło główne.';
+
+  @override
+  String get deviceTransferApprovedTitle => 'Urządzenie zatwierdzone';
+
+  @override
+  String get deviceTransferApprovedBody =>
+      'Nowe urządzenie otrzymało Secret Key i może teraz zalogować się Twoim hasłem.';
+
+  @override
+  String get deviceTransferDone => 'Gotowe';
+
+  @override
+  String get deviceTransferRejectedTitle => 'Prośba odrzucona';
+
+  @override
+  String get deviceTransferRejectedBody =>
+      'Nic nie zostało wysłane. Jeśli to nie Ty, zmień hasło główne.';
+
+  @override
+  String get deviceTransferExpiredTitle => 'Kod wygasł';
+
+  @override
+  String get deviceTransferExpiredBody => 'Kod wygasł.';
+
+  @override
+  String get deviceTransferScanAgain => 'Skanuj ponownie';
+
+  @override
+  String get deviceTransferTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get deviceTransferFailedTitle => 'Nie udało się dokończyć';
+
+  @override
+  String get deviceTransferErrorInvalidCode =>
+      'To nie jest kod urządzenia Palladin.';
+
+  @override
+  String get deviceTransferWrongCodeTitle => 'Nieodpowiedni kod';
+
+  @override
+  String get deviceTransferErrorCodeForSignedInDevice =>
+      'Ten kod jest dla telefonu, na którym już jesteś zalogowany. Otwórz na nim Ustawienia › Dodaj urządzenie i zeskanuj go tam.';
+
+  @override
+  String get deviceTransferErrorCodeForNewDevice =>
+      'Ten kod jest dla nowego telefonu. Zeskanuj go nowym telefonem na ekranie „Skonfiguruj ten telefon”.';
+
+  @override
+  String get deviceTransferErrorKeyMismatch =>
+      'Kod nie zgadza się z prośbą na serwerze. Nic nie zostało wysłane.';
+
+  @override
+  String get deviceTransferErrorAccountMismatch =>
+      'Ten kod należy do innego konta.';
+
+  @override
+  String get deviceTransferErrorDecrypt =>
+      'Nie udało się odebrać Secret Key. Zacznij od nowa na obu urządzeniach.';
+
+  @override
+  String get deviceTransferErrorSecretKeyMissing =>
+      'Ten telefon nie ma Twojego Secret Key, więc nie może zatwierdzać innych urządzeń.';
+
+  @override
+  String get deviceTransferErrorNetwork =>
+      'Nie udało się połączyć. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get deviceTransferErrorServer =>
+      'Coś poszło nie tak. Spróbuj ponownie.';
+
+  @override
+  String get deviceTransferCameraDenied =>
+      'Dostęp do aparatu jest wyłączony. Włącz go w ustawieniach systemu, aby zeskanować kod.';
+
+  @override
+  String get deviceTransferOpenSettings => 'Otwórz ustawienia';
+
+  @override
+  String deviceTransferExpiresIn(String time) {
+    return 'Wygasa za $time';
+  }
+
+  @override
+  String get secretKeyEntryTitle => 'Skonfiguruj ten telefon';
+
+  @override
+  String get secretKeyEntryIntro =>
+      'Ten telefon jeden raz potrzebuje Twojego Secret Key. Pobierz go z urządzenia, na którym jesteś już zalogowany, albo z Emergency Kit.';
+
+  @override
+  String get secretKeyEntryScanComputer => 'Zeskanuj kod z komputera';
+
+  @override
+  String get secretKeyEntryScanComputerHint =>
+      'W panelu webowym otwórz Ustawienia › Dodaj telefon.';
+
+  @override
+  String get secretKeyEntryScanComputerInstruction =>
+      'W panelu webowym otwórz Ustawienia › Dodaj telefon i skieruj aparat na kod.';
+
+  @override
+  String get secretKeyEntryShowCode => 'Pokaż kod innemu telefonowi';
+
+  @override
+  String get secretKeyEntryShowCodeHint =>
+      'Zeskanuj go w aplikacji Palladin na zalogowanym telefonie.';
+
+  @override
+  String get secretKeyEntryOr => 'lub';
+
+  @override
+  String get secretKeyEntryUseKit => 'Użyj Emergency Kit';
+
+  @override
+  String get secretKeyEntryUseKitHint =>
+      'Zeskanuj kod QR z Emergency Kit albo wpisz Secret Key.';
+
+  @override
+  String get secretKeyEntryCompareComputerBody =>
+      'Sprawdź kod na komputerze. Jeśli zgadza się z kodem poniżej, zatwierdź tam. Na tym telefonie nic nie musisz klikać.';
+
+  @override
+  String get secretKeyEntryApproveOnComputerTitle => 'Zatwierdź na komputerze';
+
+  @override
+  String get secretKeyEntryWaitingComputer =>
+      'Czekamy na zatwierdzenie na komputerze…';
+
+  @override
+  String get secretKeyEntryShowCodeTitle => 'Pokaż kod telefonowi';
+
+  @override
+  String get secretKeyEntryShowCodeBody =>
+      'Na zalogowanym telefonie otwórz Ustawienia › Dodaj urządzenie i zeskanuj ten kod.';
+
+  @override
+  String get secretKeyEntrySameCode =>
+      'Drugi telefon powinien pokazać ten sam kod';
+
+  @override
+  String get secretKeyEntryWaiting => 'Czekamy na zatwierdzenie…';
+
+  @override
+  String get secretKeyEntryReceivedTitle => 'Otrzymano Secret Key';
+
+  @override
+  String get secretKeyEntryReceivedBody =>
+      'Zapisujemy go na tym telefonie i logujemy Cię…';
+
+  @override
+  String get secretKeyEntryCancel => 'Anuluj';
+
+  @override
+  String get secretKeyEntryKitBody =>
+      'Zeskanuj kod QR z Emergency Kit albo wpisz wydrukowany obok Secret Key.';
+
+  @override
+  String get secretKeyEntryScanKit => 'Zeskanuj kod QR z Emergency Kit';
+
+  @override
+  String get secretKeyEntryScanKitInstruction =>
+      'Skieruj aparat na kod QR z Emergency Kit.';
+
+  @override
+  String get secretKeyEntryFieldLabel => 'Secret Key';
+
+  @override
+  String get secretKeyEntryFieldHint =>
+      'Zaczyna się od PSK2, potem 9 grup po 6 znaków. Myślniki i spacje są opcjonalne.';
+
+  @override
+  String get secretKeyEntryContinue => 'Dalej';
+
+  @override
+  String get secretKeyEntryErrorMalformed =>
+      'To nie wygląda na Secret Key. Sprawdź znaki i spróbuj ponownie.';
+
+  @override
+  String get secretKeyEntryErrorChecksum =>
+      'Ten Secret Key nie pasuje do tego konta. Sprawdź, czy nie ma literówek.';
+
+  @override
+  String get secretKeyEntryErrorKitAccount =>
+      'Ten Emergency Kit należy do innego konta.';
+
+  @override
+  String get secretKeyEntryErrorKitQr => 'To nie jest kod QR z Emergency Kit.';
+
+  @override
+  String get secretKeyEntryCantScan =>
+      'Nie możesz zeskanować? Użyj Emergency Kit';
+
+  @override
+  String get accountRecreationRequired => 'To konto trzeba utworzyć od nowa.';
+
+  @override
+  String get qrSignInTitle => 'Zatwierdź logowanie';
+
+  @override
+  String get qrSignInBrowser => 'Przeglądarka';
+
+  @override
+  String get qrSignInSystem => 'System operacyjny';
+
+  @override
+  String get qrSignInNetwork => 'Sieć';
+
+  @override
+  String get qrSignInTime => 'Czas';
+
+  @override
+  String get qrSignInUnknown => 'Nieznane';
+
+  @override
+  String get qrSignInWarningTitle => 'Ostrzeżenie';
+
+  @override
+  String get qrSignInWarning =>
+      'Zatwierdzaj tylko logowanie na urządzeniu, które masz przed sobą.';
+
+  @override
+  String get qrSignInVerifyReason => 'Zatwierdź logowanie na innym urządzeniu';
+
+  @override
+  String get qrSignInApprovedTitle => 'Logowanie zatwierdzone';
+
+  @override
+  String get qrSignInRejectedTitle => 'Logowanie odrzucone';
+
+  @override
+  String get qrSignInNothingSent => 'Nic nie zostało wysłane.';
+
+  @override
+  String get deviceTransferErrorStepUpRequired =>
+      'Zaloguj się ponownie na tym telefonie, a potem zatwierdź.';
+
+  @override
+  String get deviceTransferErrorVerificationUnavailable =>
+      'Nie udało się potwierdzić tożsamości biometrią ani kodem urządzenia. Nic nie zostało wysłane.';
 
   @override
   String get agentKeyProtectionLabel => 'Ochrona klucza';

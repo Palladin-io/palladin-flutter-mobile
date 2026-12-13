@@ -1,8 +1,6 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../data/services/agent_visibility_projector.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../domain/entities/agent_visibility_policy.dart';
 import '../../domain/entities/entry_entity.dart';
@@ -23,27 +21,23 @@ final class EntryAgentsLoaded extends EntryAgentsState {
   const EntryAgentsLoaded({
     required this.policy,
     required this.agentLabel,
-    required this.discoveryPreview,
     required this.allowedAccess,
     this.saving = false,
   });
 
   final AgentVisibilityPolicy policy;
   final String agentLabel;
-  final Map<String, dynamic> discoveryPreview;
   final Map<String, Set<AgentFieldAccess>> allowedAccess;
   final bool saving;
 
   EntryAgentsLoaded copyWith({
     AgentVisibilityPolicy? policy,
     String? agentLabel,
-    Map<String, dynamic>? discoveryPreview,
     Map<String, Set<AgentFieldAccess>>? allowedAccess,
     bool? saving,
   }) => EntryAgentsLoaded(
     policy: policy ?? this.policy,
     agentLabel: agentLabel ?? this.agentLabel,
-    discoveryPreview: discoveryPreview ?? this.discoveryPreview,
     allowedAccess: allowedAccess ?? this.allowedAccess,
     saving: saving ?? this.saving,
   );
@@ -73,7 +67,7 @@ class EntryAgentsCubit extends Cubit<EntryAgentsState> {
 
   Future<void> load({
     required EntryEntity entry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     emit(const EntryAgentsLoading());
     try {
@@ -97,8 +91,6 @@ class EntryAgentsCubit extends Cubit<EntryAgentsState> {
     } on FormatException {
       clearSensitiveState();
       emit(const EntryAgentsError(CanonicalEntryDetailError.corrupt));
-    } finally {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
     }
   }
 
@@ -141,16 +133,14 @@ class EntryAgentsCubit extends Cubit<EntryAgentsState> {
     emit(_loaded(snapshot, next, agentLabel: current.agentLabel));
   }
 
-  Future<void> save(Uint8List memberPrivateKey) async {
+  Future<void> save(core.SecretKeyHandle memberPrivateKey) async {
     final current = state;
     final snapshot = _snapshot;
     final entry = _entry;
     if (current is! EntryAgentsLoaded || snapshot == null || entry == null) {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
       return;
     }
     if (current.agentLabel.trim().isEmpty && current.policy.discoverable) {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
       emit(const EntryAgentsError(CanonicalEntryDetailError.corrupt));
       return;
     }
@@ -180,8 +170,6 @@ class EntryAgentsCubit extends Cubit<EntryAgentsState> {
       } else {
         emit(EntryAgentsError(error.kind));
       }
-    } finally {
-      memberPrivateKey.fillRange(0, memberPrivateKey.length, 0);
     }
   }
 
@@ -199,17 +187,9 @@ class EntryAgentsCubit extends Cubit<EntryAgentsState> {
     String? agentLabel,
   }) {
     final label = agentLabel ?? snapshot.secret['agentLabel'] as String? ?? '';
-    final description = snapshot.secret['description'] as String? ?? '';
     return EntryAgentsLoaded(
       policy: policy,
       agentLabel: label,
-      discoveryPreview: AgentVisibilityProjector.discovery(
-        type: _entry!.type,
-        agentLabel: label,
-        description: description,
-        content: snapshot.payload,
-        policy: policy,
-      ),
       allowedAccess: {
         for (final id in policy.fields.keys)
           id: AgentVisibilityPolicy.allowedFor(

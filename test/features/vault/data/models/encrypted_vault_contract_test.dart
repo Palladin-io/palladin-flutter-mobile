@@ -10,6 +10,7 @@ void main() {
     'memberSequence': '1',
     'discoverySequence': '2',
     'memberKeyGeneration': 1,
+    'metadataRevision': '1',
     'memberVaultMetadata': {'descriptor': {}},
     'memberVaultKey': {'wrappedVaultKey': {}},
     'currentKeyEpoch': {'vaultKeyVersion': 1},

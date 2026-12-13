@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -86,7 +85,7 @@ abstract class RegrantCubit extends Cubit<RegrantState> {
   final String agentId;
 
   Future<void> submit({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) async {
@@ -98,6 +97,7 @@ abstract class RegrantCubit extends Cubit<RegrantState> {
       final agent = await agentsRepository.getAgent(agentId);
       await _createGrant(
         agentPublicKey: agent.publicKey,
+        agentKeySuiteId: agent.keySuiteId,
         recipientKeyVersion: agent.recipientKeyVersion,
         agentAccessEpoch: agent.accessEpoch,
         privateKey: privateKey,
@@ -142,9 +142,10 @@ abstract class RegrantCubit extends Cubit<RegrantState> {
 
   Future<void> _createGrant({
     required String agentPublicKey,
+    required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   });
@@ -161,15 +162,17 @@ final class FullRegrantCubit extends RegrantCubit {
   @override
   Future<void> _createGrant({
     required String agentPublicKey,
+    required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) => repository.createFullGrant(
     vaultId: vaultId,
     agentId: agentId,
     agentPublicKey: agentPublicKey,
+    agentKeySuiteId: agentKeySuiteId,
     recipientKeyVersion: recipientKeyVersion,
     agentAccessEpoch: agentAccessEpoch,
     privateKey: privateKey,
@@ -191,12 +194,32 @@ final class GranularRegrantCubit extends RegrantCubit {
   final String entryId;
   final List<String>? selectedFieldIds;
 
+  /// A previous selection with no fields cannot form a field-set commitment.
+  @override
+  Future<void> submit({
+    required core.SecretKeyHandle privateKey,
+    required GrantLimit limit,
+    required List<GrantMethod> methods,
+  }) async {
+    if (selectedFieldIds?.isEmpty ?? false) {
+      emit(
+        state.copyWith(
+          status: RegrantStatus.error,
+          error: ApprovalErrorKind.noFields,
+        ),
+      );
+      return;
+    }
+    return super.submit(privateKey: privateKey, limit: limit, methods: methods);
+  }
+
   @override
   Future<void> _createGrant({
     required String agentPublicKey,
+    required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) => repository.createGranularGrant(
@@ -205,6 +228,7 @@ final class GranularRegrantCubit extends RegrantCubit {
     selectedFieldIds: selectedFieldIds,
     agentId: agentId,
     agentPublicKey: agentPublicKey,
+    agentKeySuiteId: agentKeySuiteId,
     recipientKeyVersion: recipientKeyVersion,
     agentAccessEpoch: agentAccessEpoch,
     privateKey: privateKey,
@@ -227,9 +251,10 @@ final class ScriptExecutionRegrantCubit extends RegrantCubit {
   @override
   Future<void> _createGrant({
     required String agentPublicKey,
+    required String agentKeySuiteId,
     required int recipientKeyVersion,
     required int agentAccessEpoch,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required GrantLimit limit,
     required List<GrantMethod> methods,
   }) {
@@ -241,6 +266,7 @@ final class ScriptExecutionRegrantCubit extends RegrantCubit {
       scriptEntryId: scriptEntryId,
       agentId: agentId,
       agentPublicKey: agentPublicKey,
+      agentKeySuiteId: agentKeySuiteId,
       recipientKeyVersion: recipientKeyVersion,
       agentAccessEpoch: agentAccessEpoch,
       privateKey: privateKey,

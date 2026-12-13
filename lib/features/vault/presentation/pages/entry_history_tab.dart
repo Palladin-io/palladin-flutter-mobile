@@ -1,7 +1,6 @@
 import '../../../../core/widgets/accent_button.dart';
 import '../../../../core/widgets/app_record_list.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -201,7 +200,7 @@ class _EntryHistoryTabState extends State<EntryHistoryTab>
     context.read<EntryHistoryCubit>().reveal(
       entry: widget.entry,
       version: version,
-      privateKey: Uint8List.fromList(auth.privateKey!),
+      privateKey: auth.privateKey!,
     );
   }
 
@@ -210,7 +209,7 @@ class _EntryHistoryTabState extends State<EntryHistoryTab>
     if (auth is! AuthAuthenticated || auth.privateKey == null) return;
     context.read<EntryHistoryCubit>().restore(
       entry: widget.entry,
-      privateKey: Uint8List.fromList(auth.privateKey!),
+      privateKey: auth.privateKey!,
     );
   }
 }

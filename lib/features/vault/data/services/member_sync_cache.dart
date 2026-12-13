@@ -79,14 +79,12 @@ final class SqliteMemberSyncCache
     implements MemberSyncCache, MemberSearchIndexCache {
   SqliteMemberSyncCache({
     Future<Database> Function()? databaseLoader,
-    MemberSyncMutationGuard? mutationGuard,
-    void Function() Function()? captureMutationSession,
+    this._mutationGuard,
+    this._captureMutationSession,
     this.readOnly = false,
     this.maximumProfileCacheBytes =
         VaultPerformanceBudget.maximumMemberSyncProfileCacheBytes,
-  }) : _databaseLoader = databaseLoader ?? _openDatabase,
-       _mutationGuard = mutationGuard,
-       _captureMutationSession = captureMutationSession;
+  }) : _databaseLoader = databaseLoader ?? _openDatabase;
 
   static const _active = 'active';
   static const _staging = 'staging';

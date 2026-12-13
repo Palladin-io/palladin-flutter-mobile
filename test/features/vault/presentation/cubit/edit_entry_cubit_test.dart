@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -38,7 +39,9 @@ void main() {
     'type': 'KEY',
     'value': 'sk_live_xxx',
   };
-  final privateKey = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+  final privateKey = testMemberPrivateKeyFrom(
+    Uint8List.fromList(List<int>.generate(32, (i) => i + 1)),
+  );
 
   CanonicalEntrySnapshot snapshot() => CanonicalEntrySnapshot(
     entry: <String, dynamic>{'currentRevision': '7'},
@@ -100,7 +103,6 @@ void main() {
           vaultId: any(named: 'vaultId'),
           entryId: any(named: 'entryId'),
           privateKey: any(named: 'privateKey'),
-          wrappedVK: any(named: 'wrappedVK'),
         ),
       ),
     );
@@ -135,7 +137,6 @@ void main() {
           vaultId: any(named: 'vaultId'),
           entryId: any(named: 'entryId'),
           privateKey: any(named: 'privateKey'),
-          wrappedVK: any(named: 'wrappedVK'),
         ),
       ),
     );
@@ -234,22 +235,6 @@ void main() {
       expect: () => [isA<EditEntryLoading>(), isA<EditEntrySuccess>()],
       verify: (cubit) {
         expect(cubit.hasCanonicalSnapshot, isFalse);
-        verifyNever(
-          () => repository.updateEntryEncrypted(
-            vaultId: any(named: 'vaultId'),
-            entryId: any(named: 'entryId'),
-            label: any(named: 'label'),
-            description: any(named: 'description'),
-            icon: any(named: 'icon'),
-            type: any(named: 'type'),
-            payload: any(named: 'payload'),
-            urlDomain: any(named: 'urlDomain'),
-            privateKey: any(named: 'privateKey'),
-            wrappedVK: any(named: 'wrappedVK'),
-            createdAt: any(named: 'createdAt'),
-            agentFields: any(named: 'agentFields'),
-          ),
-        );
       },
     );
 

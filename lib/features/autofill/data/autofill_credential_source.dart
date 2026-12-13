@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../../vault/data/models/member_sync_models.dart';
@@ -30,10 +30,9 @@ final class AutoFillCandidate {
     required this.revision,
     required this.keyVersion,
     required this.domains,
-    required Object owner,
-    required void Function() validateRequest,
-  }) : _validateRequest = validateRequest,
-       _owner = owner;
+    required this._owner,
+    required this._validateRequest,
+  });
   final String vaultId;
   final String entryId;
   final String label;
@@ -81,12 +80,10 @@ final class AutoFillUsernamePreview {
 
 class AutoFillCredentialSource {
   AutoFillCredentialSource({
-    required MemberIndexReader memberIndex,
-    required LocalCurrentEntryService localEntries,
+    required this._memberIndex,
+    required this._localEntries,
     DateTime Function()? now,
-  }) : _memberIndex = memberIndex,
-       _localEntries = localEntries,
-       _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
   final DateTime Function() _now;
   final MemberIndexReader _memberIndex;
   final LocalCurrentEntryService _localEntries;
@@ -216,7 +213,7 @@ class AutoFillCredentialSource {
   Future<AutoFillUsernamePreview> readUsernamePreview({
     required AutoFillCandidate candidate,
     required String selectedHost,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required void Function() validateRequest,
   }) async {
     late String username;
@@ -258,7 +255,7 @@ class AutoFillCredentialSource {
   Future<void> withCredential({
     required AutoFillCandidate candidate,
     required String selectedHost,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required void Function() validateRequest,
     required Future<void> Function(AutoFillSelectedCredential) complete,
   }) async {

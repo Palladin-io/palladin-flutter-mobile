@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/app_brand_background.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../secret_key/presentation/widgets/emergency_kit_step_screen.dart';
+
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/analytics/analytics_service.dart';
@@ -22,6 +26,7 @@ import '../../../auth/presentation/widgets/password_security_status.dart';
 import '../../../onboarding/domain/password_strength.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../unlock/data/services/identity_kdf_service.dart';
 import '../../domain/recovery_exceptions.dart';
 import '../cubit/recovery_cubit.dart';
 
@@ -36,6 +41,9 @@ enum _RecoveryStep {
 
   /// Step 2 — user picks a new master password.
   newPassword,
+
+  /// The new Secret Key's Emergency Kit, before the new phrase.
+  emergencyKit,
 
   /// Step 3 — user is shown the freshly generated recovery mnemonic
   /// and must confirm they saved it before leaving the flow.
@@ -97,9 +105,11 @@ class _RecoveryViewState extends State<_RecoveryView> {
 
   /// Step-3 gate: user must tick the checkbox before "Finish" enables.
   bool _newKeySaved = false;
+  String? _kitAccountId;
+  String? _kitEmail;
 
-  /// Freshly generated mnemonic captured from [RecoveryCompleted] so we
-  /// can render step 3 without depending on cubit state (which may
+  /// Freshly generated mnemonic captured from [RecoveryAwaitingConfirmation]
+  /// so we can render step 3 without depending on cubit state (which may
   /// rebuild back to Initial).
   List<String> _newMnemonic = const [];
 
@@ -145,6 +155,17 @@ class _RecoveryViewState extends State<_RecoveryView> {
 
   @override
   Widget build(BuildContext context) {
+    final secret = context.read<RecoveryCubit>().newAccountSecret;
+    if (_step == _RecoveryStep.emergencyKit &&
+        secret != null &&
+        _kitAccountId != null) {
+      return EmergencyKitStepScreen(
+        email: _kitEmail ?? '',
+        accountId: _kitAccountId!,
+        accountSecret: secret,
+        onContinue: () => setState(() => _step = _RecoveryStep.saveNewKey),
+      );
+    }
     return BlocBuilder<PasswordSecurityCubit, PasswordSecurityState>(
       bloc: _passwordSecurity,
       builder: (context, securityState) {
@@ -201,12 +222,14 @@ class _RecoveryViewState extends State<_RecoveryView> {
           onBack: _goBackToEnterKey,
           onSubmit: _submitNewPassword,
         );
+      case _RecoveryStep.emergencyKit:
       case _RecoveryStep.saveNewKey:
         return _SaveNewKeyStep(
           mnemonic: _newMnemonic,
           saved: _newKeySaved,
           onSavedChanged: (v) => setState(() => _newKeySaved = v ?? false),
-          onFinish: _finish,
+          onFinish: () => context.read<RecoveryCubit>().confirmRecovery(),
+          onRestart: _goBackToEnterKey,
         );
     }
   }
@@ -267,12 +290,16 @@ class _RecoveryViewState extends State<_RecoveryView> {
       setState(() {
         _step = _RecoveryStep.newPassword;
       });
-    } else if (state is RecoveryCompleted) {
+    } else if (state is RecoveryAwaitingConfirmation) {
       setState(() {
-        _step = _RecoveryStep.saveNewKey;
+        _kitAccountId = state.accountId;
+        _kitEmail = state.email;
+        _step = _RecoveryStep.emergencyKit;
         _newMnemonic = List<String>.from(state.newRecoveryMnemonic);
         _newKeySaved = false;
       });
+    } else if (state is RecoveryCompleted) {
+      _finish();
     } else if (state is RecoveryFailed) {
       AnalyticsService.instance.capture(
         'recovery',
@@ -286,6 +313,9 @@ class _RecoveryViewState extends State<_RecoveryView> {
     if (error is WrongRecoveryKeyException) return 'wrong_recovery_key';
     if (error is RecoveryMaterialMissingException) return 'material_missing';
     if (error is RecoveryServerException) return 'server_error';
+    if (error is AccountRecreationRequiredException) {
+      return 'account_recreation_required';
+    }
     return 'unknown';
   }
 
@@ -443,6 +473,9 @@ class _EnterKeyStep extends StatelessWidget {
     if (error is WrongRecoveryKeyException) return l10n.recoveryWrongKey;
     if (error is RecoveryMaterialMissingException) {
       return l10n.recoveryMaterialMissing;
+    }
+    if (error is AccountRecreationRequiredException) {
+      return l10n.accountRecreationRequired;
     }
     if (error is RecoveryServerException) {
       return switch (error.kind) {
@@ -653,7 +686,7 @@ class _NewPasswordStep extends StatelessWidget {
                       isAcceptable: strength.isAcceptable,
                       securityState: securityState,
                       message: hasServerError
-                          ? _errorMessage(context, state.error)
+                          ? _recoveryErrorMessage(context, state.error)
                           : passwordMismatch
                           ? l10n.recoveryPasswordMismatch
                           : null,
@@ -673,28 +706,29 @@ class _NewPasswordStep extends StatelessWidget {
       },
     );
   }
+}
 
-  String _errorMessage(BuildContext context, Object error) {
-    final l10n = AppLocalizations.of(context)!;
-    if (error is WrongRecoveryKeyException) return l10n.recoveryWrongKey;
-    if (error is RecoveryMaterialMissingException) {
-      return l10n.recoveryMaterialMissing;
-    }
-    if (error is RecoveryServerException) {
-      return switch (error.kind) {
-        RecoveryServerErrorKind.serverNotResponding =>
-          l10n.errorServerNotResponding,
-        RecoveryServerErrorKind.cannotConnect =>
-          l10n.errorCannotConnectToServer,
-        RecoveryServerErrorKind.connectionFailed => l10n.errorConnectionFailed,
-        RecoveryServerErrorKind.invalidResponse =>
-          l10n.errorInvalidServerResponse,
-        RecoveryServerErrorKind.recoveryProofInvalid =>
-          l10n.recoveryProofInvalid,
-      };
-    }
-    return l10n.recoveryServerError;
+String _recoveryErrorMessage(BuildContext context, Object error) {
+  final l10n = AppLocalizations.of(context)!;
+  if (error is WrongRecoveryKeyException) return l10n.recoveryWrongKey;
+  if (error is RecoveryMaterialMissingException) {
+    return l10n.recoveryMaterialMissing;
   }
+  if (error is AccountRecreationRequiredException) {
+    return l10n.accountRecreationRequired;
+  }
+  if (error is RecoveryServerException) {
+    return switch (error.kind) {
+      RecoveryServerErrorKind.serverNotResponding =>
+        l10n.errorServerNotResponding,
+      RecoveryServerErrorKind.cannotConnect => l10n.errorCannotConnectToServer,
+      RecoveryServerErrorKind.connectionFailed => l10n.errorConnectionFailed,
+      RecoveryServerErrorKind.invalidResponse =>
+        l10n.errorInvalidServerResponse,
+      RecoveryServerErrorKind.recoveryProofInvalid => l10n.recoveryProofInvalid,
+    };
+  }
+  return l10n.recoveryServerError;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -707,22 +741,33 @@ class _SaveNewKeyStep extends StatelessWidget {
     required this.saved,
     required this.onSavedChanged,
     required this.onFinish,
+    required this.onRestart,
   });
 
   final List<String> mnemonic;
   final bool saved;
   final ValueChanged<bool?> onSavedChanged;
+
+  /// Commits the recovery; nothing is stored or sent before this.
   final VoidCallback onFinish;
+  final VoidCallback onRestart;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      BlocBuilder<RecoveryCubit, RecoveryState>(
+        builder: (context, state) => _build(context, state),
+      );
+
+  Widget _build(BuildContext context, RecoveryState state) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
+    final isLoading = state is RecoveryLoading;
+    final failed = state is RecoveryFailed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Header(
-          onBack: null,
+          onBack: failed ? onRestart : null,
           title: l10n.recoverySaveKeyTitle,
           subtitle: l10n.onboardingRecoverySubtitle,
         ),
@@ -772,10 +817,18 @@ class _SaveNewKeyStep extends StatelessWidget {
             ),
           ),
         ),
+        if (state is RecoveryFailed) ...[
+          const SizedBox(height: AppSpacing.innerGap),
+          Text(
+            _recoveryErrorMessage(context, state.error),
+            style: const TextStyle(fontSize: 12, color: AppColors.brandRed),
+          ),
+        ],
         const SizedBox(height: AppSpacing.section),
         PrimaryButton(
           label: l10n.recoveryFinishButton,
-          onPressed: saved ? onFinish : null,
+          isLoading: isLoading,
+          onPressed: saved && !isLoading && !failed ? onFinish : null,
         ),
       ],
     );

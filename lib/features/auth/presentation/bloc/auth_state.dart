@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../domain/auth_provider_id.dart';
 
@@ -57,11 +57,11 @@ final class AuthAuthenticated extends AuthState {
   /// `true` only for an email + master-password account — the only kind
   /// that has an `authHash` / can enrol TOTP. A `null` provider (unknown /
   /// pre-marker session) reads as non-password so a broken action is never
-  /// shown to an OAuth user.
+  /// shown.
   bool get isPasswordAccount => authProvider == AuthProviderId.password;
 
   /// Whether the account's email is verified (JWT `email_verified` claim).
-  /// Defaults to `true` — OAuth sessions are always verified. A freshly
+  /// Defaults to `true` when the claim is missing. A freshly
   /// registered password account is `false`, which routes the user to the
   /// "verify your email" gate before the vault. Read-only on mobile.
   final bool emailVerified;
@@ -74,11 +74,11 @@ final class AuthAuthenticated extends AuthState {
 
   /// 32-byte master key derived from the user's master password via
   /// Argon2id. Held in memory only while the vault is unlocked.
-  final Uint8List? masterKey;
+  final core.SecretKeyHandle? masterKey;
 
-  /// 32-byte X25519 private key decrypted with [masterKey]. Held in
-  /// memory only while the vault is unlocked.
-  final Uint8List? privateKey;
+  /// Member private key decrypted with [masterKey], held in Rust only while
+  /// the vault is unlocked.
+  final core.SecretKeyHandle? privateKey;
 
   /// Returns a new [AuthAuthenticated] with selected fields replaced.
   ///
@@ -89,8 +89,8 @@ final class AuthAuthenticated extends AuthState {
     String? userId,
     bool? isOnboarded,
     bool? isVaultLocked,
-    Uint8List? masterKey,
-    Uint8List? privateKey,
+    core.SecretKeyHandle? masterKey,
+    core.SecretKeyHandle? privateKey,
     int? permissions,
     String? email,
     bool? emailVerified,

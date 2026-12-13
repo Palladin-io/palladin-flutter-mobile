@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_credential_source.dart';
@@ -45,7 +47,9 @@ void main() {
         localEntries: entries,
       ),
       vaultIds: ['vault'],
-      memberPrivateKey: Uint8List.fromList(List.filled(32, 7)),
+      memberPrivateKey: testMemberPrivateKeyFrom(
+        Uint8List.fromList(List.filled(32, 7)),
+      ),
       validateNative: () async {
         await validation?.call();
         return current;
@@ -113,11 +117,11 @@ void main() {
   );
 
   test(
-    'cancel during selected reveal clears key and prevents native completion',
+    'cancel during selected reveal releases the runtime and prevents native completion',
     () async {
       final choices = await session.candidates();
       final pending = Completer<void>();
-      Uint8List? borrowed;
+      core.SecretKeyHandle? borrowed;
       final reveal = syntheticAutoFillReveal();
       when(
         () => entries.revealCurrentWithAuthority(
@@ -126,7 +130,8 @@ void main() {
           memberPrivateKey: any(named: 'memberPrivateKey'),
         ),
       ).thenAnswer((call) async {
-        borrowed = call.namedArguments[#memberPrivateKey] as Uint8List;
+        borrowed =
+            call.namedArguments[#memberPrivateKey] as core.SecretKeyHandle;
         await pending.future;
         return reveal;
       });
@@ -141,7 +146,8 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
       session.close();
-      expect(borrowed, everyElement(0));
+      expect(borrowed?.isDisposed, isFalse);
+      expect(closed, 1);
       pending.complete();
       await rejected;
       expect(completions, 0);
@@ -215,7 +221,7 @@ void main() {
         localEntries: entries,
       ),
       vaultIds: ['vault'],
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       validateNative: () async => true,
       completeNative: (_) async {
         completions++;

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/services/canonical_entry_detail_service.dart';
@@ -135,7 +134,7 @@ class EntryHistoryCubit extends Cubit<EntryHistoryState> {
   Future<void> reveal({
     required EntryEntity entry,
     required EntryHistoryVersion version,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
     final epoch = ++_operationEpoch;
     _clearSelected();
@@ -177,14 +176,12 @@ class EntryHistoryCubit extends Cubit<EntryHistoryState> {
           failure: EntryHistoryFailure.reveal,
         ),
       );
-    } finally {
-      privateKey.fillRange(0, privateKey.length, 0);
     }
   }
 
   Future<void> restore({
     required EntryEntity entry,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
     final epoch = ++_operationEpoch;
     final selected = state.selected;
@@ -225,8 +222,6 @@ class EntryHistoryCubit extends Cubit<EntryHistoryState> {
           failure: EntryHistoryFailure.restore,
         ),
       );
-    } finally {
-      privateKey.fillRange(0, privateKey.length, 0);
     }
   }
 

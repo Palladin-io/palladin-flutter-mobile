@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'bootstrap.dart' show previewMasterKey, previewMemberPrivateKey;
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
@@ -521,8 +520,9 @@ class PreviewChangePassword extends Cubit<ChangePasswordState>
     previewSecurity.credentialRevision++;
     emit(
       ChangePasswordSuccess(
-        masterKey: Uint8List(32),
-        privateKey: Uint8List(32),
+        masterKey: previewMasterKey(),
+        privateKey: previewMemberPrivateKey(),
+        memberKeyVersion: 1,
       ),
     );
   }

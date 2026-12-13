@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
+import '../../../../core/crypto/key_wrapper/key_wrapper.dart' show WrapperSuite;
 import '../../../approval/data/services/script_execution_package_service.dart';
 
 import '../../../autofill/data/autofill_mutation_notifier.dart';
@@ -22,17 +24,23 @@ import '../../../grants/data/models/grant_model.dart';
 import '../../../grants/domain/entities/grant.dart';
 import '../datasources/entry_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
+import '../models/vault_signing_key_migration.dart';
 import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
 import 'vault_protocol/vault_protocol_envelope_service.dart';
 import 'vault_protocol/vault_protocol_kdf.dart';
-import 'vault_protocol/vault_protocol_fingerprint.dart';
 import 'vault_protocol/vault_protocol_signature_service.dart';
+import 'vault_protocol/vault_signing_key.dart';
+import 'vault_signing_key_migration_service.dart';
+import '../../../../core/crypto/signature/signature_suite.dart'
+    show SignatureSuiteIds;
 import 'vault_rotation_crypto_service.dart';
 import 'agent_visibility_projector.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
-import 'canonical_grant_projection.dart';
+import 'vault_plaintext_codec.dart';
+import '../../../../core/url/credential_host.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum CanonicalEntryDetailError {
   conflict,
@@ -40,24 +48,26 @@ enum CanonicalEntryDetailError {
   forbidden,
   notFound,
   network,
+
+  /// A read-only Entry in the pre-canonical envelope format.
+  legacyFormat,
 }
 
 /// Sequential canonical decrypt session used only by local export.
 class CanonicalEntryExportSession {
   CanonicalEntryExportSession._({
-    required CanonicalEntryDetailService owner,
+    required this._owner,
     required this.vaultId,
     required this.organizationId,
     required this.memberKeyGeneration,
-    required Uint8List vaultKey,
-  }) : _owner = owner,
-       _vaultKey = vaultKey;
+    required core.SecretKeyHandle this._vaultKey,
+  });
 
   final CanonicalEntryDetailService _owner;
   final String vaultId;
   final String organizationId;
   final int memberKeyGeneration;
-  Uint8List? _vaultKey;
+  core.SecretKeyHandle? _vaultKey;
 
   Future<CanonicalEntrySnapshot> revealCurrent(
     MemberIndexEntry expected,
@@ -137,8 +147,8 @@ class CanonicalEntryExportSession {
     required String revision,
   }) async {
     final vaultKey = _vaultKey!;
-    Uint8List? entryDek;
-    Uint8List? secretKey;
+    core.SecretKeyHandle? entryDek;
+    core.SecretKeyHandle? secretKey;
     Uint8List? plaintext;
     try {
       if (_owner._entryV2 != null && wrapper['descriptor'] is Map) {
@@ -153,24 +163,27 @@ class CanonicalEntryExportSession {
           entry['id'] as String,
           expectedRevision: revision,
         );
-        final adapted = _owner.adaptCanonicalSecret(
-          await _owner._entryV2.openMemberSecret(
-            entryKey: wrapper,
-            memberSecret: secret,
-            vaultKey: vaultKey,
-          ),
+        final canonical = await _owner._entryV2.openMemberSecret(
+          entryKey: wrapper,
+          memberSecret: secret,
+          vaultKey: vaultKey,
+          organizationId: entry['organizationId'] as String,
+          vaultId: entry['vaultId'] as String,
+          entryId: entry['id'] as String,
         );
+        final adapted = _owner.adaptCanonicalSecret(canonical);
         return CanonicalEntrySnapshot(
           entry: entry,
           secret: adapted,
           payload: Map<String, dynamic>.from(adapted['content'] as Map),
+          canonicalSecret: canonical,
         );
       }
       final wrapperGeneration = _owner._int(wrapper, 'memberKeyGeneration');
       if (wrapperGeneration > memberKeyGeneration) {
         throw const FormatException('Entry key generation is from the future');
       }
-      entryDek = await _owner._envelopes.decrypt(
+      entryDek = await _owner._envelopes.decryptKey(
         profile: VaultAadProfile.entryKeyWrapper,
         envelope: wrapper,
         key: vaultKey,
@@ -178,8 +191,8 @@ class CanonicalEntryExportSession {
           aadContext: wrapper,
           minimumMemberKeyGeneration: wrapperGeneration,
         ),
+        kind: 'entry-key',
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
       final header = _owner._map(secret, 'header');
       if (secret['revision'] != revision ||
           header['memberKeyGeneration'] != wrapperGeneration ||
@@ -222,12 +235,13 @@ class CanonicalEntryExportSession {
         payload: Map<String, dynamic>.from(payload),
       );
     } finally {
-      _owner._wipe([entryDek, secretKey, plaintext]);
+      _owner._dispose([entryDek, secretKey]);
+      _owner._wipe([plaintext]);
     }
   }
 
   void close() {
-    _vaultKey?.fillRange(0, _vaultKey!.length, 0);
+    _vaultKey?.dispose();
     _vaultKey = null;
   }
 }
@@ -242,35 +256,39 @@ final class CanonicalEntrySnapshot {
     required this.entry,
     required this.payload,
     required this.secret,
+    this.canonicalSecret,
   });
   final Map<String, dynamic> entry;
   final Map<String, dynamic> payload;
   final Map<String, dynamic> secret;
 
+  /// The authenticated Vault protocol 2 MemberSecret; `null` for a read-only
+  /// protocol 1 Entry, which cannot be granted to an Agent.
+  final Map<String, dynamic>? canonicalSecret;
+
   void clear() {
     entry.clear();
     payload.clear();
     secret.clear();
+    canonicalSecret?.clear();
   }
 }
 
-/// Minimal wipeable projection used while sealing Script reference packages.
-/// It never owns the complete referenced MemberSecret.
-final class CanonicalGrantFieldProjection {
-  CanonicalGrantFieldProjection({
+/// One Script reference target: its authenticated MemberSecret bytes, from
+/// which the shared core projects only the referenced fields.
+final class CanonicalScriptReference {
+  CanonicalScriptReference({
     required this.entryId,
     required this.entryRevision,
-    required this.fieldIds,
-    required this.encodedGrantPayload,
+    required this.encodedMemberSecret,
   });
 
   final String entryId;
   final String entryRevision;
-  final List<String> fieldIds;
-  final Uint8List encodedGrantPayload;
+  final Uint8List encodedMemberSecret;
 
   void clear() {
-    encodedGrantPayload.fillRange(0, encodedGrantPayload.length, 0);
+    encodedMemberSecret.fillRange(0, encodedMemberSecret.length, 0);
   }
 }
 
@@ -278,13 +296,13 @@ abstract interface class EntryArchiveRestorer {
   Future<void> restoreArchived({
     required String vaultId,
     required MemberIndexEntry archived,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 
   Future<void> restoreRecoverable({
     required String vaultId,
     required MemberIndexEntry entry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 
   Future<void> purgeDeleted({required String vaultId, required String entryId});
@@ -309,26 +327,20 @@ final class CanonicalEntryHistorySnapshot {
 /// in `finally` paths. The update is one optimistic backend transaction: a
 /// new immutable MemberSecret revision and the matching MemberIndex and
 /// AgentDiscovery heads either all advance or none do.
-class CanonicalEntryDetailService implements EntryArchiveRestorer {
+class CanonicalEntryDetailService
+    implements EntryArchiveRestorer, VaultScriptPackageRebuilder {
   CanonicalEntryDetailService({
-    required EntryRemoteDatasource entries,
-    required VaultRemoteDatasource vaults,
-    required VaultRotationCryptoService keys,
-    VaultCryptoService? vaultCrypto,
-    required VaultEnvelopeCryptography envelopes,
-    required GrantsRemoteDatasource grants,
-    EntryV2CryptoService? entryV2,
-    required AutoFillMutationNotifier autoFillMutationNotifier,
+    required this._entries,
+    required this._vaults,
+    required this._keys,
+    this._vaultCrypto,
+    required this._envelopes,
+    required this._grants,
+    this._entryV2,
+    required this._autoFillMutationNotifier,
     ScriptExecutionPackageService? scriptPackages,
-  }) : _entries = entries,
-       _vaults = vaults,
-       _keys = keys,
-       _vaultCrypto = vaultCrypto,
-       _envelopes = envelopes,
-       _grants = grants,
-       _entryV2 = entryV2,
-       _scriptPackages = scriptPackages ?? ScriptExecutionPackageService(),
-       _autoFillMutationNotifier = autoFillMutationNotifier;
+    this._signingKeyMigration,
+  }) : _scriptPackages = scriptPackages ?? ScriptExecutionPackageService();
 
   final EntryRemoteDatasource _entries;
   final VaultRemoteDatasource _vaults;
@@ -339,6 +351,10 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
   final EntryV2CryptoService? _entryV2;
   final ScriptExecutionPackageService _scriptPackages;
   final AutoFillMutationNotifier _autoFillMutationNotifier;
+
+  /// Required before re-signing Script packages; absent only where this
+  /// service never edits Entries.
+  final VaultSigningKeyMigrationService? _signingKeyMigration;
 
   /// Re-encodes an authenticated in-memory snapshot for inclusion in a
   /// Script execution package. The caller owns and must wipe the returned
@@ -367,25 +383,29 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       content: snapshot.payload,
       policy: policy,
     );
-    return canonicalVaultJson(secret.toJson());
+    return VaultPlaintextCodec.encode(
+      VaultPlaintextKind.memberSecret,
+      secret.toJson(),
+    );
   }
 
   /// Opens the Vault key once for a bounded export. The returned session owns
   /// that key and must be closed in `finally`.
   Future<CanonicalEntryExportSession> beginExportSession({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     try {
       final vault = await _vaults.getEncryptedVault(vaultId);
-      final organizationId = vault['organizationId'];
-      if (organizationId is! String) {
-        throw const FormatException('Missing Vault organization');
-      }
+      final member = MemberKeyAuthority.of(memberPrivateKey);
+      final organizationId = member.organizationId;
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: organizationId,
+        expectedVaultId: vaultId,
       );
       final session = CanonicalEntryExportSession._(
         owner: this,
@@ -407,7 +427,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
     }
   }
 
@@ -415,11 +435,11 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
   Future<CanonicalEntryHistorySnapshot> revealHistoryVersion({
     required EntryEntity expected,
     required Map<String, dynamic> historyItem,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
-    Uint8List? entryDek;
-    Uint8List? secretKey;
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? entryDek;
+    core.SecretKeyHandle? secretKey;
     Uint8List? plaintext;
     try {
       final vault = await _vaults.getEncryptedVault(expected.vaultId);
@@ -454,10 +474,12 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           expectedKeyVersion: historicalKeyVersion,
           expectedMemberKeyGeneration: wrapperGeneration,
         );
+        final member = MemberKeyAuthority.of(memberPrivateKey);
         vaultKey = await _keys.openMemberVaultKey(
           _map(vault, 'memberVaultKey'),
           memberPrivateKey,
-          expectedOrganizationId: authority.organizationId,
+          memberKeyVersion: member.keyVersion,
+          expectedOrganizationId: member.organizationId,
           expectedVaultId: expected.vaultId,
           expectedVaultKeyVersion: authority.vaultKeyVersion,
           expectedMemberKeyGeneration: authority.memberKeyGeneration,
@@ -467,6 +489,9 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
             entryKey: wrapper,
             memberSecret: secret,
             vaultKey: vaultKey,
+            organizationId: authority.organizationId,
+            vaultId: expected.vaultId,
+            entryId: expected.id,
           ),
         );
         return CanonicalEntryHistorySnapshot(
@@ -489,15 +514,17 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         throw const FormatException('Historical Entry key scope mismatch');
       }
       final wrapperGeneration = _int(wrapper, 'memberKeyGeneration');
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
-        expectedOrganizationId: authority.organizationId,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
         expectedVaultId: expected.vaultId,
         expectedVaultKeyVersion: authority.vaultKeyVersion,
         expectedMemberKeyGeneration: authority.memberKeyGeneration,
       );
-      entryDek = await _envelopes.decrypt(
+      entryDek = await _envelopes.decryptKey(
         profile: VaultAadProfile.entryKeyWrapper,
         envelope: wrapper,
         key: vaultKey,
@@ -505,8 +532,8 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           aadContext: wrapper,
           minimumMemberKeyGeneration: wrapperGeneration,
         ),
+        kind: 'entry-key',
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
       secretKey = deriveVaultProjectionKey(
         entryDek,
         VaultKdfContext(
@@ -552,17 +579,18 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, entryDek, secretKey, plaintext]);
+      _dispose([vaultKey, entryDek, secretKey]);
+      _wipe([plaintext]);
     }
   }
 
   Future<CanonicalEntrySnapshot> reveal({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
-    Uint8List? entryDek;
-    Uint8List? secretKey;
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? entryDek;
+    core.SecretKeyHandle? secretKey;
     Uint8List? plaintext;
     try {
       final vault = await _vaults.getEncryptedVault(expected.vaultId);
@@ -572,10 +600,12 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       );
       _validateScope(entry, expected);
       final authority = _validateCanonicalAuthority(vault, entry, expected);
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
-        expectedOrganizationId: authority.organizationId,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
         expectedVaultId: expected.vaultId,
         expectedVaultKeyVersion: authority.vaultKeyVersion,
         expectedMemberKeyGeneration: authority.memberKeyGeneration,
@@ -607,6 +637,9 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           entryKey: wrapper,
           memberSecret: _map(entry, 'memberSecret'),
           vaultKey: vaultKey,
+          organizationId: authority.organizationId,
+          vaultId: expected.vaultId,
+          entryId: expected.id,
         );
         final adapted = adaptCanonicalSecret(value);
         final payload = adapted['content'];
@@ -617,13 +650,14 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           entry: entry,
           secret: adapted,
           payload: Map<String, dynamic>.from(payload),
+          canonicalSecret: value,
         );
       }
       final wrapperGeneration = _int(wrapper, 'memberKeyGeneration');
       if (wrapperGeneration > authority.memberKeyGeneration) {
         throw const FormatException('Entry key generation is from the future');
       }
-      entryDek = await _envelopes.decrypt(
+      entryDek = await _envelopes.decryptKey(
         profile: VaultAadProfile.entryKeyWrapper,
         envelope: wrapper,
         key: vaultKey,
@@ -631,8 +665,8 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           aadContext: wrapper,
           minimumMemberKeyGeneration: wrapperGeneration,
         ),
+        kind: 'entry-key',
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
       final secret = _map(entry, 'memberSecret');
       final header = _map(secret, 'header');
       if (header['keyVersion'] != entry['currentKeyVersion'] ||
@@ -686,24 +720,20 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, entryDek, secretKey, plaintext]);
+      _dispose([vaultKey, entryDek, secretKey]);
+      _wipe([plaintext]);
     }
   }
 
-  /// Decrypts one canonical MemberSecret and projects only explicitly
-  /// referenced fields from its byte buffer. Unreferenced secret values are
-  /// never decoded into immutable Dart Strings.
-  Future<CanonicalGrantFieldProjection> projectGrantFields({
+  /// Decrypts one canonical MemberSecret of a Script reference target as
+  /// bytes; its values are never decoded into immutable Dart Strings.
+  Future<CanonicalScriptReference> openScriptReference({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
-    required Set<String> fieldIds,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     Uint8List? plaintext;
     try {
-      if (fieldIds.isEmpty || fieldIds.length > 64) {
-        throw const FormatException('Invalid grant projection field set');
-      }
       final vault = await _vaults.getEncryptedVault(expected.vaultId);
       final entry = await _entries.getCanonicalEntry(
         expected.vaultId,
@@ -725,22 +755,29 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         expected.id,
         expectedRevision: entry['currentRevision']?.toString(),
       );
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
+        expectedVaultId: expected.vaultId,
       );
       plaintext = await entryV2.openMemberSecretBytes(
         entryKey: wrapper,
         memberSecret: secret,
         vaultKey: vaultKey,
+        organizationId: entry['organizationId'] as String,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
       );
-      final fieldIdsSorted = fieldIds.toList()..sort();
-      return CanonicalGrantFieldProjection(
+      final reference = CanonicalScriptReference(
         entryId: expected.id,
         entryRevision: entry['currentRevision'] as String,
-        fieldIds: fieldIdsSorted,
-        encodedGrantPayload: projectCanonicalGrantPayload(plaintext, fieldIds),
+        encodedMemberSecret: plaintext,
       );
+      plaintext = null;
+      return reference;
     } on DioException catch (error) {
       throw CanonicalEntryDetailException(_classifyDio(error));
     } on FormatException {
@@ -748,7 +785,8 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, plaintext]);
+      vaultKey?.dispose();
+      _wipe([plaintext]);
     }
   }
 
@@ -767,14 +805,14 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       _ => throw const FormatException('Unknown canonical Entry type'),
     };
     final content = Map<String, dynamic>.from(value['content'] as Map);
+    final fieldAccess = value['agentFieldAccess'] as Map;
     final custom = content.remove('customFields');
     content['fields'] = custom is List
         ? custom
               .whereType<Map>()
               .map(
                 // Canonical fields use `custom:<uuid>` + `type`; entries written
-                // by older mobile builds use a bare id + `kind`. The member-index
-                // flag exists only in that legacy shape and is never inferred.
+                // by older mobile builds use a bare id + `kind`.
                 (field) => <String, dynamic>{
                   'id': switch (field['id']) {
                     final String id => VaultCustomField.bareId(id),
@@ -783,7 +821,12 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
                   'label': field['label'],
                   'type': VaultCustomField.wireType(field),
                   'value': field['value'],
-                  'agentVisible': field['includeInMemberIndex'] == true,
+                  'agentVisible':
+                      fieldAccess['custom:${switch (field['id']) {
+                        final String id => VaultCustomField.bareId(id),
+                        final other => other,
+                      }}'] ==
+                      AgentFieldAccess.discovery.name,
                 },
               )
               .toList(growable: false)
@@ -965,15 +1008,13 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     String? color,
     required EntryType type,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
   }) async {
-    Uint8List? vaultKey;
-    Uint8List? discoveryKey;
-    Uint8List? entryDek;
-    final derived = <Uint8List>[];
-    final plaintexts = <Uint8List>[];
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? discoveryKey;
+    core.SecretKeyHandle? entryDek;
     try {
       if (type == EntryType.creditCard) {
         CreditCardPayload.rejectRetiredDedicatedFields(content);
@@ -1006,7 +1047,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       final organizationId = authority.organizationId;
       final generation = authority.memberKeyGeneration;
       final epoch = _map(vault, 'currentKeyEpoch');
-      final vdkVersion = _int(epoch, 'vdkVersion');
       final wrapper = _map(snapshot.entry, 'entryKey');
       final wrapperGeneration = wrapper['descriptor'] is Map
           ? _int(_map(wrapper, 'descriptor'), 'memberKeyGeneration')
@@ -1031,6 +1071,11 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         final openedVault = await canonicalVaultCrypto.openVaultProjection(
           json: vault,
           memberPrivateKey: memberPrivateKey,
+          memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+          organizationId: MemberKeyAuthority.of(
+            memberPrivateKey,
+          ).organizationId,
+          vaultId: expected.vaultId,
         );
         vaultKey = openedVault.vaultKey;
         discoveryKey = openedVault.vaultDiscoveryKey;
@@ -1065,295 +1110,11 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           memberPrivateKey: memberPrivateKey,
         );
       }
-      vaultKey = await _keys.openMemberVaultKey(
-        _map(vault, 'memberVaultKey'),
-        memberPrivateKey,
-        expectedOrganizationId: organizationId,
-        expectedVaultId: expected.vaultId,
-        expectedVaultKeyVersion: authority.vaultKeyVersion,
-        expectedMemberKeyGeneration: generation,
-      );
-      discoveryKey = await _keys.openDiscoveryKey(
-        _map(vault, 'discoveryKey'),
-        vaultKey,
-      );
-      entryDek = await _envelopes.decrypt(
-        profile: VaultAadProfile.entryKeyWrapper,
-        envelope: wrapper,
-        key: vaultKey,
-        expected: VaultEnvelopeExpectations(
-          aadContext: wrapper,
-          minimumMemberKeyGeneration: wrapperGeneration,
-        ),
-      );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
-
-      final nextRevision = _increment(snapshot.entry, 'currentRevision');
-      final nextIndexRevision = _increment(
-        snapshot.entry,
-        'memberIndexRevision',
-      );
-      var keyVersion = _int(snapshot.entry, 'currentKeyVersion');
-      Map<String, dynamic>? newEntryKey;
-      if (wrapperGeneration != generation) {
-        if (keyVersion >= 0xffffffff) {
-          throw const FormatException('Entry key version overflow');
-        }
-        keyVersion += 1;
-        final wrappingKeyVersion = _int(epoch, 'vaultKeyVersion');
-        final wrapperContext = <String, Object?>{
-          'organizationId': organizationId,
-          'vaultId': expected.vaultId,
-          'entryId': expected.id,
-          'wrapperRevision': '1',
-          'keyVersion': keyVersion,
-          'memberKeyGeneration': generation,
-          'wrappingKeyVersion': wrappingKeyVersion,
-          'header': {
-            'protocolVersion': 2,
-            'algorithmSuite': 1,
-            'resourceKind': 2,
-            'projectionKind': 8,
-            'resourceRevision': '1',
-            'keyVersion': keyVersion,
-            'memberKeyGeneration': generation,
-            'nonce': '',
-          },
-        };
-        final encryptedWrapper = await _envelopes.encrypt(
-          profile: VaultAadProfile.entryKeyWrapper,
-          context: wrapperContext,
-          plaintext: entryDek,
-          key: vaultKey,
-        );
-        newEntryKey = {
-          ...wrapperContext,
-          'header': {
-            ...wrapperContext['header']! as Map,
-            'nonce': encryptedWrapper['nonce'],
-          },
-          'wrappedEntryDekByVk': encryptedWrapper['ciphertext'],
-        };
-      }
-      final wireType = type.toWire();
-      final canonicalContent = <String, dynamic>{...content, 'type': wireType};
-      final previousPolicy = snapshot.secret['agentVisibilityPolicy'];
-      if (previousPolicy is! Map || previousPolicy['fields'] is! Map) {
-        throw const FormatException('Missing Agent visibility policy');
-      }
-      final parsedPreviousPolicy = AgentVisibilityPolicy.fromJson(
-        type,
-        Map<String, dynamic>.from(previousPolicy),
-        content: snapshot.payload,
-      );
-      final policy = _policyForUpdatedContent(
-        type,
-        content,
-        agentVisibilityPolicy ?? parsedPreviousPolicy,
-        previousContent: snapshot.payload,
-      );
-      final policyJson = policy.toJson();
-      final nextColor = color ?? snapshot.secret['color'] as String?;
-      final memberSecret = <String, dynamic>{
-        'schemaVersion': 1,
-        'memberLabel': label,
-        'agentLabel':
-            agentLabel ??
-            (snapshot.secret['agentLabel'] is String
-                ? snapshot.secret['agentLabel']
-                : label),
-        if (description.isNotEmpty) 'description': description,
-        if (icon.isNotEmpty) 'iconReference': icon,
-        'color': ?nextColor,
-        'entryType': wireType,
-        'content': canonicalContent,
-        'agentVisibilityPolicy': policyJson,
-      };
-      final memberIndex = <String, dynamic>{
-        'memberLabel': label,
-        'entryType': wireType,
-        'searchFields': [
-          label,
-          if (description.isNotEmpty) description,
-          if (type == EntryType.credential && content['username'] is String)
-            content['username'],
-          if (type == EntryType.credential && content['url'] is String)
-            content['url'],
-        ],
-        if (type == EntryType.credential && content['url'] is String)
-          'autofillDomains': [content['url']],
-        if (icon.isNotEmpty) 'iconReference': icon,
-        'color': ?nextColor,
-      };
-      final discovery = AgentVisibilityProjector.discovery(
-        type: type,
-        agentLabel: memberSecret['agentLabel'] as String,
-        description: description,
-        content: canonicalContent,
-        policy: policy,
-      );
-      final previousDiscovery = AgentVisibilityProjector.discovery(
-        type: type,
-        agentLabel: snapshot.secret['agentLabel'] as String? ?? label,
-        description: snapshot.secret['description'] as String? ?? '',
-        content: snapshot.payload,
-        policy: parsedPreviousPolicy,
-      );
-      final discoveryChanged =
-          canonicalizeVaultJson(discovery) !=
-          canonicalizeVaultJson(previousDiscovery);
-      final common = <String, Object?>{
-        'organizationId': organizationId,
-        'vaultId': expected.vaultId,
-        'entryId': expected.id,
-      };
-      Map<String, dynamic> header(
-        int projection,
-        int projectionKeyVersion,
-        String resourceRevision,
-      ) => {
-        'protocolVersion': 2,
-        'algorithmSuite': 1,
-        'resourceKind': 2,
-        'projectionKind': projection,
-        'resourceRevision': resourceRevision,
-        'keyVersion': projectionKeyVersion,
-        'memberKeyGeneration': generation,
-        'nonce': '',
-      };
-      Future<Map<String, dynamic>> projection({
-        required VaultAadProfile profile,
-        required VaultKdfPurpose purpose,
-        required Map<String, dynamic> value,
-        required Uint8List baseKey,
-        required int projectionKind,
-        required int projectionKeyVersion,
-        required String revisionName,
-        required String revision,
-      }) async {
-        final key = deriveVaultProjectionKey(
-          baseKey,
-          VaultKdfContext(
-            purpose: purpose,
-            resourceKind: 2,
-            organizationId: organizationId,
-            vaultId: expected.vaultId,
-            entryId: expected.id,
-            keyVersion: projectionKeyVersion,
-            memberKeyGeneration: generation,
-          ),
-        );
-        derived.add(key);
-        final bytes = VaultProtocolBytes.utf8Encode(
-          canonicalizeVaultJson(value),
-        );
-        plaintexts.add(bytes);
-        final context = <String, Object?>{
-          ...common,
-          revisionName: revision,
-          if (profile == VaultAadProfile.memberSecret) 'operation': 2,
-          if (profile == VaultAadProfile.agentDiscovery)
-            'vdkVersion': vdkVersion,
-          'header': header(projectionKind, projectionKeyVersion, revision),
-        };
-        final encrypted = await _envelopes.encrypt(
-          profile: profile,
-          context: context,
-          plaintext: bytes,
-          key: key,
-        );
-        return {
-          ...context,
-          'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
-          'ciphertext': encrypted['ciphertext'],
-        };
-      }
-
-      final secretEnvelope = await projection(
-        profile: VaultAadProfile.memberSecret,
-        purpose: VaultKdfPurpose.memberSecret,
-        value: memberSecret,
-        baseKey: entryDek,
-        projectionKind: 3,
-        projectionKeyVersion: keyVersion,
-        revisionName: 'revision',
-        revision: nextRevision,
-      );
-      final indexEnvelope = await projection(
-        profile: VaultAadProfile.memberIndex,
-        purpose: VaultKdfPurpose.memberIndex,
-        value: memberIndex,
-        baseKey: entryDek,
-        projectionKind: 2,
-        projectionKeyVersion: keyVersion,
-        revisionName: 'memberIndexRevision',
-        revision: nextIndexRevision,
-      );
-      final discoveryEnvelope = discoveryChanged
-          ? await projection(
-              profile: VaultAadProfile.agentDiscovery,
-              purpose: VaultKdfPurpose.agentDiscovery,
-              value: discovery,
-              baseKey: discoveryKey,
-              projectionKind: 4,
-              projectionKeyVersion: vdkVersion,
-              revisionName: 'agentDiscoveryRevision',
-              revision: _increment(
-                snapshot.entry,
-                'agentDiscoveryRevisionHighWatermark',
-              ),
-            )
-          : null;
-      final grantEnvelopes = await _refreshActiveGrants(
-        organizationId: organizationId,
-        vaultId: expected.vaultId,
-        entryId: expected.id,
-        entryRevision: nextRevision,
-        memberKeyGeneration: generation,
-        type: type,
-        agentLabel: memberSecret['agentLabel'] as String,
-        description: description,
-        content: canonicalContent,
-        policy: policy,
-      );
-      final response = await _commitAutoFillAwareMutation(
-        () => _entries.updateCanonicalEntry(expected.vaultId, expected.id, {
-          'baseRevision': snapshot.entry['currentRevision'],
-          'newEntryKey': ?newEntryKey,
-          'memberSecret': secretEnvelope,
-          'memberIndex': indexEnvelope,
-          'agentDiscoveryChanged': discoveryChanged,
-          'agentDiscovery': ?discoveryEnvelope,
-          'deliveryPolicy': type.deliveryPolicyWire(),
-          'grantEnvelopes': grantEnvelopes,
-        }),
-        coordinate: AutoFillEntryCoordinate(
-          vaultId: expected.vaultId,
-          entryId: expected.id,
-        ),
-      );
-      if (response.statusCode == 409) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.conflict,
-        );
-      }
-      if (response.statusCode != 200) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.corrupt,
-        );
-      }
-      final now = DateTime.now().toUtc();
-      return EntryEntity(
-        id: expected.id,
-        vaultId: expected.vaultId,
-        label: label,
-        description: description.isEmpty ? null : description,
-        icon: icon.isEmpty ? null : icon,
-        type: type,
-        createdAt: expected.createdAt,
-        updatedAt: now,
-        currentRevision: nextRevision,
-        currentKeyVersion: keyVersion,
+      // Entries in the pre-canonical envelope format are read-only: they can
+      // be read and exported, and move to the canonical format by export and
+      // import into a new Vault.
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.legacyFormat,
       );
     } on CanonicalEntryDetailException {
       rethrow;
@@ -1364,7 +1125,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         CanonicalEntryDetailError.corrupt,
       );
     } finally {
-      _wipe([vaultKey, discoveryKey, entryDek, ...derived, ...plaintexts]);
+      _dispose([vaultKey, discoveryKey, entryDek]);
     }
   }
 
@@ -1382,12 +1143,12 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     required String organizationId,
     required int generation,
     required Map<String, dynamic> epoch,
-    required Uint8List vaultKey,
-    required Uint8List discoveryKey,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle discoveryKey,
     required Map<String, dynamic> wrapper,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    Uint8List? entryDek;
+    core.SecretKeyHandle? entryDek;
     try {
       final descriptor = _map(wrapper, 'descriptor');
       final wrapperGeneration = _int(descriptor, 'memberKeyGeneration');
@@ -1397,10 +1158,10 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       entryDek = await _entryV2!.openEntryDek(
         entryKey: wrapper,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
       );
-      if (entryDek.length != 32) {
-        throw const FormatException('Invalid Entry DEK');
-      }
       final previousPolicyValue = snapshot.secret['agentVisibilityPolicy'];
       if (previousPolicyValue is! Map) {
         throw const FormatException('Missing Agent visibility policy');
@@ -1443,21 +1204,12 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         content: content,
         policy: policy,
       );
-      final previousDiscovery = AgentVisibilityProjector.discovery(
-        type: previousType,
-        agentLabel: snapshot.secret['agentLabel'] as String? ?? label,
-        description: snapshot.secret['description'] as String? ?? '',
-        content: snapshot.payload,
-        policy: previousPolicy,
-      );
-      final nextDiscovery = VaultPlaintextProjector.agentDiscovery(
-        canonicalSecret,
-      );
+      final previous = snapshot.canonicalSecret;
+      final nextDiscovery = VaultPlaintextCodec.agentDiscovery(canonicalSecret);
       final discoveryChanged =
-          canonicalizeVaultJson(
-            nextDiscovery as Object? ?? const <String, Object?>{},
-          ) !=
-          canonicalizeVaultJson(previousDiscovery);
+          previous == null ||
+          jsonEncode(nextDiscovery) !=
+              jsonEncode(VaultPlaintextCodec.agentDiscoveryOfJson(previous));
       final nextRevision = int.parse(
         _increment(snapshot.entry, 'currentRevision'),
       );
@@ -1490,7 +1242,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         vaultDiscoveryKey: discoveryKey,
         existingEntryDek: entryDek,
       );
-      final grantEnvelopes = await _refreshActiveGrantsV2(
+      final grantEnvelopes = await _refreshActiveGrants(
         organizationId: organizationId,
         vaultId: expected.vaultId,
         entryId: expected.id,
@@ -1550,13 +1302,13 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         currentKeyVersion: keyVersion,
       );
     } finally {
-      entryDek?.fillRange(0, entryDek.length, 0);
+      entryDek?.dispose();
     }
   }
 
   Future<void> deleteEntry({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool Function() isSessionCurrent,
   }) async {
     CanonicalEntrySnapshot? snapshot;
@@ -1588,6 +1340,9 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       opened = await vaultCrypto.openVaultProjection(
         json: vault,
         memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: expected.vaultId,
       );
       _requireVaultKeyWrapperScope(
         organizationId: opened.organizationId,
@@ -1683,7 +1438,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       );
     } finally {
       snapshot?.clear();
-      _wipe([opened?.vaultKey, opened?.vaultDiscoveryKey]);
+      _dispose([opened?.vaultKey, opened?.vaultDiscoveryKey]);
     }
   }
 
@@ -1697,7 +1452,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
   Future<void> restoreArchived({
     required String vaultId,
     required MemberIndexEntry archived,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) => restoreRecoverable(
     vaultId: vaultId,
     entry: archived,
@@ -1708,7 +1463,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
   Future<void> restoreRecoverable({
     required String vaultId,
     required MemberIndexEntry entry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     if ((entry.state != MemberEntryState.archived &&
             entry.state != MemberEntryState.deleted) ||
@@ -1731,11 +1486,9 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       currentKeyVersion: archived.currentKeyVersion,
     );
     CanonicalEntrySnapshot? snapshot;
-    Uint8List? vaultKey;
-    Uint8List? discoveryKey;
-    Uint8List? entryDek;
-    final derived = <Uint8List>[];
-    final plaintexts = <Uint8List>[];
+    core.SecretKeyHandle? vaultKey;
+    core.SecretKeyHandle? discoveryKey;
+    core.SecretKeyHandle? entryDek;
     try {
       snapshot = await reveal(
         expected: expected,
@@ -1757,7 +1510,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       }
       final generation = _int(vault, 'memberKeyGeneration');
       final epoch = _map(vault, 'currentKeyEpoch');
-      final vdkVersion = _int(epoch, 'vdkVersion');
       final wrapper = _map(snapshot.entry, 'entryKey');
       final wrapperGeneration = wrapper['descriptor'] is Map
           ? _int(_map(wrapper, 'descriptor'), 'memberKeyGeneration')
@@ -1765,9 +1517,13 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       if (wrapperGeneration > generation) {
         throw const FormatException('Entry key generation is from the future');
       }
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         _map(vault, 'memberVaultKey'),
         memberPrivateKey,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
+        expectedVaultId: vaultId,
       );
       discoveryKey = await _keys.openDiscoveryKey(
         _map(vault, 'discoveryKey'),
@@ -1787,212 +1543,12 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         );
         return;
       }
-      entryDek = await _envelopes.decrypt(
-        profile: VaultAadProfile.entryKeyWrapper,
-        envelope: wrapper,
-        key: vaultKey,
-        expected: VaultEnvelopeExpectations(
-          aadContext: wrapper,
-          minimumMemberKeyGeneration: wrapperGeneration,
-        ),
+      // Entries in the pre-canonical envelope format are read-only: they can
+      // be read and exported, and move to the canonical format by export and
+      // import into a new Vault.
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.legacyFormat,
       );
-      if (entryDek.length != 32) throw const FormatException('Invalid DEK');
-
-      var keyVersion = _int(snapshot.entry, 'currentKeyVersion');
-      Map<String, dynamic>? newEntryKey;
-      if (wrapperGeneration != generation) {
-        if (keyVersion >= 0xffffffff) {
-          throw const FormatException('Entry key version overflow');
-        }
-        keyVersion += 1;
-        final wrapperContext = <String, Object?>{
-          'organizationId': organizationId,
-          'vaultId': vaultId,
-          'entryId': archived.entryId,
-          'wrapperRevision': '1',
-          'keyVersion': keyVersion,
-          'memberKeyGeneration': generation,
-          'wrappingKeyVersion': _int(epoch, 'vaultKeyVersion'),
-          'header': {
-            'protocolVersion': 2,
-            'algorithmSuite': 1,
-            'resourceKind': 2,
-            'projectionKind': 8,
-            'resourceRevision': '1',
-            'keyVersion': keyVersion,
-            'memberKeyGeneration': generation,
-            'nonce': '',
-          },
-        };
-        final encrypted = await _envelopes.encrypt(
-          profile: VaultAadProfile.entryKeyWrapper,
-          context: wrapperContext,
-          plaintext: entryDek,
-          key: vaultKey,
-        );
-        newEntryKey = {
-          ...wrapperContext,
-          'header': {
-            ...wrapperContext['header']! as Map,
-            'nonce': encrypted['nonce'],
-          },
-          'wrappedEntryDekByVk': encrypted['ciphertext'],
-        };
-      }
-
-      final nextRevision = _increment(snapshot.entry, 'currentRevision');
-      final nextIndexRevision = _increment(
-        snapshot.entry,
-        'memberIndexRevision',
-      );
-      final nextDiscoveryRevision = _increment(
-        snapshot.entry,
-        'agentDiscoveryRevisionHighWatermark',
-      );
-      final secret = Map<String, dynamic>.from(snapshot.secret);
-      final policyValue = secret['agentVisibilityPolicy'];
-      if (policyValue is! Map) {
-        throw const FormatException('Missing Agent visibility policy');
-      }
-      final type = EntryTypeExtension.fromWire(archived.entryType);
-      final policy = AgentVisibilityPolicy.fromJson(
-        type,
-        Map<String, dynamic>.from(policyValue),
-        content: snapshot.payload,
-      );
-      final description = secret['description'] as String? ?? '';
-      final agentLabel =
-          secret['agentLabel'] as String? ?? archived.memberLabel;
-      final discovery = AgentVisibilityProjector.discovery(
-        type: type,
-        agentLabel: agentLabel,
-        description: description,
-        content: snapshot.payload,
-        policy: policy,
-      );
-      final memberIndex = <String, dynamic>{
-        'memberLabel': archived.memberLabel,
-        'entryType': archived.entryType,
-        'searchFields': List<String>.from(archived.searchFields),
-        if (archived.autofillDomains.isNotEmpty)
-          'autofillDomains': List<String>.from(archived.autofillDomains),
-        'iconReference': ?archived.iconReference,
-      };
-      final common = <String, Object?>{
-        'organizationId': organizationId,
-        'vaultId': vaultId,
-        'entryId': archived.entryId,
-      };
-      Future<Map<String, dynamic>> projection({
-        required VaultAadProfile profile,
-        required VaultKdfPurpose purpose,
-        required Map<String, dynamic> value,
-        required Uint8List baseKey,
-        required int projectionKind,
-        required int projectionKeyVersion,
-        required String revisionName,
-        required String revision,
-      }) async {
-        final key = deriveVaultProjectionKey(
-          baseKey,
-          VaultKdfContext(
-            purpose: purpose,
-            resourceKind: 2,
-            organizationId: organizationId,
-            vaultId: vaultId,
-            entryId: archived.entryId,
-            keyVersion: projectionKeyVersion,
-            memberKeyGeneration: generation,
-          ),
-        );
-        derived.add(key);
-        final bytes = VaultProtocolBytes.utf8Encode(
-          canonicalizeVaultJson(value),
-        );
-        plaintexts.add(bytes);
-        final context = <String, Object?>{
-          ...common,
-          revisionName: revision,
-          if (profile == VaultAadProfile.memberSecret) 'operation': 4,
-          if (profile == VaultAadProfile.agentDiscovery)
-            'vdkVersion': vdkVersion,
-          'header': {
-            'protocolVersion': 2,
-            'algorithmSuite': 1,
-            'resourceKind': 2,
-            'projectionKind': projectionKind,
-            'resourceRevision': revision,
-            'keyVersion': projectionKeyVersion,
-            'memberKeyGeneration': generation,
-            'nonce': '',
-          },
-        };
-        final encrypted = await _envelopes.encrypt(
-          profile: profile,
-          context: context,
-          plaintext: bytes,
-          key: key,
-        );
-        return {
-          ...context,
-          'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
-          'ciphertext': encrypted['ciphertext'],
-        };
-      }
-
-      final request = <String, dynamic>{
-        'baseRevision': snapshot.entry['currentRevision'],
-        'newEntryKey': ?newEntryKey,
-        'memberSecret': await projection(
-          profile: VaultAadProfile.memberSecret,
-          purpose: VaultKdfPurpose.memberSecret,
-          value: secret,
-          baseKey: entryDek,
-          projectionKind: 3,
-          projectionKeyVersion: keyVersion,
-          revisionName: 'revision',
-          revision: nextRevision,
-        ),
-        'memberIndex': await projection(
-          profile: VaultAadProfile.memberIndex,
-          purpose: VaultKdfPurpose.memberIndex,
-          value: memberIndex,
-          baseKey: entryDek,
-          projectionKind: 2,
-          projectionKeyVersion: keyVersion,
-          revisionName: 'memberIndexRevision',
-          revision: nextIndexRevision,
-        ),
-        'agentDiscovery': await projection(
-          profile: VaultAadProfile.agentDiscovery,
-          purpose: VaultKdfPurpose.agentDiscovery,
-          value: discovery,
-          baseKey: discoveryKey,
-          projectionKind: 4,
-          projectionKeyVersion: vdkVersion,
-          revisionName: 'agentDiscoveryRevision',
-          revision: nextDiscoveryRevision,
-        ),
-      };
-      final response = await _commitAutoFillAwareMutation(
-        () =>
-            _entries.restoreCanonicalEntry(vaultId, archived.entryId, request),
-        attempts: 2,
-        coordinate: AutoFillEntryCoordinate(
-          vaultId: vaultId,
-          entryId: archived.entryId,
-        ),
-      );
-      if (response.statusCode == 409) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.conflict,
-        );
-      }
-      if (response.statusCode != 200) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.corrupt,
-        );
-      }
     } on CanonicalEntryDetailException {
       rethrow;
     } on DioException catch (error) {
@@ -2003,7 +1559,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       );
     } finally {
       snapshot?.clear();
-      _wipe([vaultKey, discoveryKey, entryDek, ...derived, ...plaintexts]);
+      _dispose([vaultKey, discoveryKey, entryDek]);
     }
   }
 
@@ -2014,11 +1570,11 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     required String organizationId,
     required int generation,
     required Map<String, dynamic> epoch,
-    required Uint8List vaultKey,
-    required Uint8List discoveryKey,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle discoveryKey,
     required Map<String, dynamic> wrapper,
   }) async {
-    Uint8List? entryDek;
+    core.SecretKeyHandle? entryDek;
     try {
       final descriptor = _map(wrapper, 'descriptor');
       final wrapperGeneration = _int(descriptor, 'memberKeyGeneration');
@@ -2028,10 +1584,10 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       entryDek = await _entryV2!.openEntryDek(
         entryKey: wrapper,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: archived.entryId,
       );
-      if (entryDek.length != 32) {
-        throw const FormatException('Invalid Entry DEK');
-      }
       final type = EntryTypeExtension.fromWire(archived.entryType);
       final policyValue = snapshot.secret['agentVisibilityPolicy'];
       if (policyValue is! Map) {
@@ -2086,7 +1642,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         vaultDiscoveryKey: discoveryKey,
         existingEntryDek: entryDek,
       );
-      final grants = await _refreshActiveGrantsV2(
+      final grants = await _refreshActiveGrants(
         organizationId: organizationId,
         vaultId: vaultId,
         entryId: archived.entryId,
@@ -2122,7 +1678,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         );
       }
     } finally {
-      entryDek?.fillRange(0, entryDek.length, 0);
+      entryDek?.dispose();
     }
   }
 
@@ -2149,70 +1705,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     } on DioException catch (error) {
       throw CanonicalEntryDetailException(_classifyDio(error));
     }
-  }
-
-  Future<List<Map<String, dynamic>>> _refreshActiveGrants({
-    required String organizationId,
-    required String vaultId,
-    required String entryId,
-    required String entryRevision,
-    required int memberKeyGeneration,
-    required EntryType type,
-    required String agentLabel,
-    required String description,
-    required Map<String, dynamic> content,
-    required AgentVisibilityPolicy policy,
-  }) async {
-    final active = <GrantModel>[];
-    final seenCursors = <String>{};
-    String? cursor;
-    do {
-      final page = await _grants.listGrants(
-        vaultId,
-        status: 'active',
-        cursor: cursor,
-        pageSize: 100,
-      );
-      active.addAll(page.grants);
-      if (active.length > 1000) {
-        throw const FormatException('Active grant refresh exceeds limit');
-      }
-      cursor = page.nextCursor;
-      if (cursor != null && !seenCursors.add(cursor)) {
-        throw const FormatException('Repeated active grant cursor');
-      }
-    } while (cursor != null);
-
-    final result = <Map<String, dynamic>>[];
-    for (final model in active) {
-      final grant = model.toEntity();
-      if (grant.scope != GrantScope.granular) continue;
-      final scopes = grant.entryScopes
-          .where((scope) => scope.entryId == entryId)
-          .toList(growable: false);
-      if (scopes.isEmpty) continue;
-      if (scopes.length != 1 ||
-          grant.agentPublicKey == null ||
-          grant.agentPublicKey!.isEmpty ||
-          grant.recipientAgentKeyVersion == null) {
-        throw const FormatException('Incomplete active grant metadata');
-      }
-      result.add(
-        await _refreshGrant(
-          organizationId: organizationId,
-          grant: grant,
-          scope: scopes.single,
-          entryRevision: entryRevision,
-          memberKeyGeneration: memberKeyGeneration,
-          type: type,
-          agentLabel: agentLabel,
-          description: description,
-          content: content,
-          policy: policy,
-        ),
-      );
-    }
-    return result;
   }
 
   MemberSecret _canonicalSecret({
@@ -2255,7 +1747,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
             label: field['label'] as String? ?? '',
             kind: field['type'] as String,
             value: field['value'],
-            includeInMemberIndex: field['agentVisible'] == true,
           ),
         )
         .toList(growable: false);
@@ -2273,12 +1764,13 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         urlDomain: _domain(content['url'] as String? ?? ''),
         totp: switch (content['totp']) {
           null => null,
-          final Map config => Map<String, Object?>.from(config),
-          final String uri =>
+          final Map config => CredentialSecretContent.canonicalTotp(config),
+          final String uri => CredentialSecretContent.canonicalTotp(
             TotpConfig.parseUri(uri)?.toJson() ??
                 (throw const FormatException(
                   'Invalid native TOTP configuration',
                 )),
+          ),
           _ => throw const FormatException('Invalid native TOTP configuration'),
         },
         notes: content['notes'] as String?,
@@ -2396,12 +1888,12 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     );
   }
 
-  String? _domain(String raw) {
-    final uri = Uri.tryParse(raw.contains('://') ? raw : 'https://$raw');
-    return uri == null || uri.host.isEmpty ? null : uri.host.toLowerCase();
-  }
+  String? _domain(String raw) => boundaryCredentialHost(raw);
 
-  Future<List<Map<String, dynamic>>> _refreshActiveGrantsV2({
+  /// Re-seals every active GRANULAR grant on this Entry to the published
+  /// suite of its Agent key; a recipient still on a read-only suite fails the
+  /// whole edit with [KeyMigrationPendingException] instead of being skipped.
+  Future<List<Map<String, dynamic>>> _refreshActiveGrants({
     required String organizationId,
     required String vaultId,
     required String entryId,
@@ -2429,6 +1921,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       }
     } while (cursor != null);
     final result = <Map<String, dynamic>>[];
+    final canonical = secret.toJson();
     for (final model in active) {
       final grant = model.toEntity();
       if (grant.scope != GrantScope.granular) continue;
@@ -2436,66 +1929,50 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           .where((scope) => scope.entryId == entryId)
           .toList();
       if (scopes.isEmpty) continue;
+      final agentId = grant.agentId;
+      final publicKey = grant.agentPublicKey;
+      final recipientKeyVersion = grant.recipientAgentKeyVersion;
       if (scopes.length != 1 ||
-          grant.agentPublicKey == null ||
-          grant.recipientAgentKeyVersion == null) {
+          agentId == null ||
+          publicKey == null ||
+          publicKey.isEmpty ||
+          recipientKeyVersion == null) {
         throw const FormatException('Incomplete active grant metadata');
       }
+      final entryV2 =
+          _entryV2 ??
+          (throw const FormatException('Missing canonical grant cryptography'));
       final scope = scopes.single;
-      final recipient = Uint8List.fromList(
-        base64.decode(grant.agentPublicKey!),
+      final entryType = secret.entryType;
+      final allowed = AgentVisibilityProjector.grantableFieldIds(
+        canonical,
+      ).map((id) => _canonicalGrantFieldId(entryType, id)).toSet();
+      final fields =
+          (scope.fieldSelectionMode == 'all'
+                  ? allowed
+                  : scope.fieldSelectionMode == 'selected'
+                  ? scope.selectedFieldIds ?? scope.fieldIds
+                  : scope.fieldIds)
+              .map((id) => _canonicalGrantFieldId(entryType, id))
+              .where(allowed.contains)
+              .toList()
+            ..sort();
+      if (fields.isEmpty) {
+        throw const FormatException('Entry has no grantable fields');
+      }
+      final remaining = grant.queryLimit == null
+          ? null
+          : grant.queryLimit! - (grant.queryCount ?? 0);
+      if (remaining != null && remaining <= 0) {
+        throw const FormatException('Active grant has no remaining uses');
+      }
+      final agentKeySuite = _agentKeySuite(grant.agentKeySuiteId);
+      final recipient = VaultProtocolBytes.base64Decode(
+        publicKey,
+        maximumBytes: agentKeySuite.publicKeyBytes,
       );
       try {
-        final projection = _grantProjection(secret);
-        final allowed = AgentVisibilityProjector.grantableFieldIds(
-          type: projection.type,
-          agentLabel: projection.agentLabel,
-          description: projection.description,
-          content: projection.content,
-          policy: projection.policy,
-        ).map((id) => _canonicalGrantFieldId(secret.entryType, id)).toSet();
-        final fields =
-            (scope.fieldSelectionMode == 'all'
-                    ? allowed
-                    : scope.fieldSelectionMode == 'selected'
-                    ? scope.selectedFieldIds ?? scope.fieldIds
-                    : scope.fieldIds)
-                .map((id) => _canonicalGrantFieldId(secret.entryType, id))
-                .where(allowed.contains)
-                .toList()
-              ..sort();
-        if (fields.isEmpty) {
-          throw const FormatException('Entry has no grantable fields');
-        }
-        final remaining = grant.queryLimit == null
-            ? null
-            : grant.queryLimit! - (grant.queryCount ?? 0);
-        if (remaining != null && remaining <= 0) {
-          throw const FormatException('Active grant has no remaining uses');
-        }
-        final agentId = grant.agentId;
-        if (agentId == null) {
-          throw const FormatException('Active grant has no Agent principal');
-        }
-        final payload = AgentVisibilityProjector.grantPayloadV3(
-          type: projection.type,
-          vaultId: vaultId,
-          agentLabel: projection.agentLabel,
-          description: projection.description,
-          content: projection.content,
-          policy: projection.policy,
-          approvedFieldIds: fields,
-        );
-        final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
-          payload,
-        );
-        if (envelopeFieldIds.length != fields.length ||
-            envelopeFieldIds.indexed.any(
-              (item) => item.$2 != fields[item.$1],
-            )) {
-          throw const FormatException('Grant field projection drift');
-        }
-        final envelope = await _entryV2!.sealGrant(
+        final envelope = entryV2.sealGrant(
           organizationId: organizationId,
           vaultId: vaultId,
           entryId: entryId,
@@ -2504,11 +1981,14 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           entryRevision: entryRevision,
           memberKeyGeneration: memberKeyGeneration,
           agentPublicKey: recipient,
-          recipientKeyVersion: grant.recipientAgentKeyVersion!,
+          agentKeySuite: agentKeySuite,
+          recipientKeyVersion: recipientKeyVersion,
           approvedMethods: _methodBits(grant.methods),
-          deliveryPolicy: 0,
-          fieldIds: envelopeFieldIds,
-          grantPayload: payload,
+          deliveryPolicy: EntryType.values
+              .byName(entryType.name)
+              .deliveryPolicyCode(),
+          secret: canonical,
+          approvedFieldIds: fields,
           grantEnvelopeRevision: int.parse(
             _incrementValue(
               scope.grantEnvelopeRevision,
@@ -2522,6 +2002,13 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
           expiresAt: grant.expiresAt,
           remainingUses: remaining,
         );
+        final envelopeFieldIds = (envelope['fieldIds']! as List).cast<String>();
+        if (envelopeFieldIds.length != fields.length ||
+            envelopeFieldIds.indexed.any(
+              (item) => item.$2 != fields[item.$1],
+            )) {
+          throw const FormatException('Grant field projection drift');
+        }
         result.add(Map<String, dynamic>.from(envelope));
       } finally {
         recipient.fillRange(0, recipient.length, 0);
@@ -2540,7 +2027,7 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     required MemberSecret updatedSecret,
     required Map<String, dynamic> updatedPayload,
     required Map<String, dynamic> updatedEntry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final active = <GrantModel>[];
     final seen = <String>{};
@@ -2596,14 +2083,38 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       );
     }
 
+    final loaded = await _vaults.getEncryptedVault(vaultId);
+    final migration = _signingKeyMigration;
+    final vault = migration == null
+        ? await _requireHybridWithoutMigration(loaded)
+        : await migration.requireHybridSigningKey(
+            organizationId: organizationId,
+            vaultId: vaultId,
+            memberPrivateKey: memberPrivateKey,
+            vault: loaded,
+          );
+    if (!identical(vault, loaded)) {
+      // The migration rebuilt every package under the new key; refresh from
+      // the migrated grants.
+      return _refreshActiveScriptGrants(
+        organizationId: organizationId,
+        vaultId: vaultId,
+        updatedEntryId: updatedEntryId,
+        updatedEntryRevision: updatedEntryRevision,
+        updatedEntryRemainsScript: updatedEntryRemainsScript,
+        updatedSecret: updatedSecret,
+        updatedPayload: updatedPayload,
+        updatedEntry: updatedEntry,
+        memberPrivateKey: memberPrivateKey,
+      );
+    }
     final opened = <String, CanonicalEntrySnapshot>{};
-    final projections = <CanonicalGrantFieldProjection>[];
+    final projections = <CanonicalScriptReference>[];
     final encoded = <Uint8List>[];
     final recipientKeys = <Uint8List>[];
-    Uint8List? vaultKey;
-    Uint8List? vaultSigningPrivateKey;
+    core.SecretKeyHandle? vaultKey;
+    VaultSigner? signer;
     try {
-      final vault = await _vaults.getEncryptedVault(vaultId);
       final vaultOrganizationId = vault['organizationId'];
       final memberKeyGeneration = vault['memberKeyGeneration'];
       final epochValue = vault['currentKeyEpoch'];
@@ -2614,34 +2125,20 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       }
       final epoch = Map<String, dynamic>.from(epochValue);
       final vaultKeyVersion = epoch['vaultKeyVersion'];
-      final vaultSigningKeyVersion = epoch['manifestSigningKeyVersion'];
-      if (vaultKeyVersion is! int || vaultSigningKeyVersion is! int) {
+      if (vaultKeyVersion is! int) {
         throw const FormatException('Malformed encrypted Vault key epoch');
       }
+      final member = MemberKeyAuthority.of(memberPrivateKey);
       vaultKey = await _keys.openMemberVaultKey(
         Map<String, dynamic>.from(vault['memberVaultKey'] as Map),
         memberPrivateKey,
-        expectedOrganizationId: organizationId,
+        memberKeyVersion: member.keyVersion,
+        expectedOrganizationId: member.organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: vaultKeyVersion,
         expectedMemberKeyGeneration: memberKeyGeneration,
       );
-      final signingEnvelope = (vault['vaultPrivateKeys'] as List)
-          .whereType<Map>()
-          .map((value) => Map<String, dynamic>.from(value))
-          .singleWhere(
-            (value) =>
-                EnvelopePurpose.parseWire(
-                  (value['descriptor'] as Map)['purpose'],
-                ) ==
-                EnvelopePurpose.manifestPrivateByVk,
-          );
-      vaultSigningPrivateKey = await _keys
-          .openCanonicalManifestSigningPrivateKey(
-            signingEnvelope,
-            vaultKey,
-            expectedKeyVersion: vaultSigningKeyVersion,
-          );
+      signer = await _keys.openVaultSigner(vault: vault, vaultKey: vaultKey);
       Future<CanonicalEntrySnapshot> revealEntry(String entryId) async {
         final cached = opened[entryId];
         if (cached != null) return cached;
@@ -2706,40 +2203,21 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
         }
         final referenceIds = fieldIdsByEntry.keys.toList()..sort();
         for (final referenceId in referenceIds) {
-          final fieldIds = fieldIdsByEntry[referenceId]!.toList()..sort();
           if (referenceId == updatedEntryId) {
-            final projection = _grantProjection(updatedSecret);
-            final payload = AgentVisibilityProjector.grantPayload(
-              type: projection.type,
-              vaultId: vaultId,
-              agentLabel: projection.agentLabel,
-              description: projection.description,
-              content: projection.content,
-              policy: projection.policy,
-              approvedFieldIds: fieldIds,
+            final bytes = VaultPlaintextCodec.encode(
+              VaultPlaintextKind.memberSecret,
+              updatedSecret.toJson(),
             );
-            final projectedFieldIds =
-                AgentVisibilityProjector.grantPayloadFieldIds(payload);
-            if (projectedFieldIds.length != fieldIds.length ||
-                projectedFieldIds.indexed.any(
-                  (item) => item.$2 != fieldIds[item.$1],
-                )) {
-              throw const FormatException(
-                'Script grant field projection drift',
-              );
-            }
-            final bytes = canonicalVaultJson(payload);
             encoded.add(bytes);
             referenceInputs.add(
               ScriptExecutionPackageEntryInput(
                 entryId: referenceId,
                 entryRevision: updatedEntryRevision,
-                fieldIds: fieldIds,
-                encodedGrantPayload: bytes,
+                encodedMemberSecret: bytes,
               ),
             );
           } else {
-            final projection = await projectGrantFields(
+            final reference = await openScriptReference(
               expected: EntryEntity(
                 id: referenceId,
                 vaultId: vaultId,
@@ -2749,26 +2227,22 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
                 updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
               ),
               memberPrivateKey: memberPrivateKey,
-              fieldIds: fieldIds.toSet(),
             );
-            projections.add(projection);
+            projections.add(reference);
             referenceInputs.add(
               ScriptExecutionPackageEntryInput(
                 entryId: referenceId,
-                entryRevision: projection.entryRevision,
-                fieldIds: fieldIds,
-                encodedGrantPayload: projection.encodedGrantPayload,
+                entryRevision: reference.entryRevision,
+                encodedMemberSecret: reference.encodedMemberSecret,
               ),
             );
           }
         }
+        final agentKeySuite = _agentKeySuite(grant.agentKeySuiteId);
         final recipientKey = VaultProtocolBytes.base64Decode(
           publicKey,
-          maximumBytes: 32,
+          maximumBytes: agentKeySuite.publicKeyBytes,
         );
-        if (recipientKey.length != 32) {
-          throw const FormatException('Invalid Agent public key');
-        }
         recipientKeys.add(recipientKey);
         result.add(
           await _scriptPackages.seal(
@@ -2777,9 +2251,9 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
             agentId: agentId,
             agentAccessEpoch: accessEpoch,
             agentPublicKey: recipientKey,
+            agentKeySuite: agentKeySuite,
             recipientAgentKeyVersion: recipientVersion,
-            vaultSigningKeyVersion: vaultSigningKeyVersion,
-            vaultSigningPrivateKey: vaultSigningPrivateKey,
+            signer: signer,
             scriptEntry: scriptEntry,
             scriptPayload: scriptPayload,
             referencedEntries: referenceInputs,
@@ -2788,8 +2262,8 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       }
       return (packages: result, revokedGrantIds: revokedGrantIds);
     } finally {
-      vaultKey?.fillRange(0, vaultKey.length, 0);
-      vaultSigningPrivateKey?.fillRange(0, vaultSigningPrivateKey.length, 0);
+      vaultKey?.dispose();
+      signer?.dispose();
       for (final snapshot in opened.values) {
         snapshot.clear();
       }
@@ -2805,34 +2279,139 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     }
   }
 
-  ({
-    EntryType type,
-    String agentLabel,
-    String description,
-    Map<String, dynamic> content,
-    AgentVisibilityPolicy policy,
-  })
-  _grantProjection(MemberSecret secret) {
-    final adapted = adaptCanonicalSecret(
-      Map<String, dynamic>.from(secret.toJson()),
+  /// Without the migration service an Ed25519 Vault is never re-signed.
+  Future<Map<String, dynamic>> _requireHybridWithoutMigration(
+    Map<String, dynamic> vault,
+  ) async {
+    final publication = vaultSigningPublication(
+      vault['vaultManifestSigningPublicKey'],
+      await _keys.signatureSuites(),
     );
-    final type = EntryTypeExtension.fromWire(adapted['entryType'] as int);
-    final content = Map<String, dynamic>.from(adapted['content'] as Map);
-    if (type == EntryType.script) {
-      content['script'] = content.remove('source');
+    if (publication.signatureSuiteId == SignatureSuiteIds.ed25519) {
+      throw StateError('Vault signing key migration is unavailable');
     }
-    final policy = AgentVisibilityPolicy.fromJson(
-      type,
-      Map<String, dynamic>.from(adapted['agentVisibilityPolicy'] as Map),
-      content: content,
-    );
-    return (
-      type: type,
-      agentLabel: adapted['agentLabel'] as String? ?? '',
-      description: adapted['description'] as String? ?? '',
-      content: content,
-      policy: policy,
-    );
+    return vault;
+  }
+
+  /// Rebuilds Script packages for a new Vault signing key as in-place
+  /// refreshes: the same grant, Agent recipient key, Script revision and
+  /// scope revisions as the current package, `packageRevision + 1` and a
+  /// fresh package DEK. A Script or referenced Entry whose current revision
+  /// differs from the package scope fails instead of widening the grant.
+  @override
+  Future<List<Map<String, Object?>>> rebuildScriptPackagesForSigningKey({
+    required String organizationId,
+    required String vaultId,
+    required List<VaultSigningKeyMigrationScriptGrant> grants,
+    required VaultSigner signer,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
+    final result = <Map<String, Object?>>[];
+    for (final grant in grants) {
+      final package = grant.scriptExecutionPackage;
+      final scriptEntryId = package['scriptEntryId'];
+      final scriptRevision = package['scriptRevision'];
+      final packageRevision = int.tryParse('${package['packageRevision']}');
+      final accessEpoch = package['agentAccessEpoch'];
+      final scopes = package['scopes'];
+      if (package['organizationId'] != organizationId ||
+          package['vaultId'] != vaultId ||
+          package['grantId'] != grant.grantId ||
+          package['agentId'] != grant.agentId ||
+          scriptEntryId is! String ||
+          scriptRevision is! String ||
+          packageRevision == null ||
+          accessEpoch is! int ||
+          scopes is! List) {
+        throw const FormatException('Malformed Script execution package');
+      }
+      final scopeRevisions = <String, Object?>{
+        for (final scope in scopes.whereType<Map>())
+          scope['entryId'] as String: scope['entryRevision'],
+      };
+      CanonicalEntrySnapshot? script;
+      final projections = <CanonicalScriptReference>[];
+      Uint8List? recipientKey;
+      try {
+        script = await reveal(
+          expected: EntryEntity(
+            id: scriptEntryId,
+            vaultId: vaultId,
+            label: '',
+            type: EntryType.script,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+            updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+          memberPrivateKey: memberPrivateKey,
+        );
+        if (script.secret['entryType'] != EntryType.script.toWire() ||
+            script.entry['currentRevision'] != scriptRevision ||
+            scopeRevisions[scriptEntryId] != scriptRevision) {
+          throw const FormatException('Script package is not current');
+        }
+        final fieldIdsByEntry = <String, Set<String>>{};
+        for (final reference in ScriptRef.listFromPayload(script.payload)) {
+          fieldIdsByEntry
+              .putIfAbsent(reference.entryId, () => <String>{})
+              .add(reference.field);
+        }
+        if (scopeRevisions.length != fieldIdsByEntry.length + 1) {
+          throw const FormatException('Script package is not current');
+        }
+        final inputs = <ScriptExecutionPackageEntryInput>[];
+        for (final entryId in fieldIdsByEntry.keys.toList()..sort()) {
+          final projection = await openScriptReference(
+            expected: EntryEntity(
+              id: entryId,
+              vaultId: vaultId,
+              label: '',
+              type: EntryType.key,
+              createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+              updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+            ),
+            memberPrivateKey: memberPrivateKey,
+          );
+          projections.add(projection);
+          if (scopeRevisions[entryId] != projection.entryRevision) {
+            throw const FormatException('Script package is not current');
+          }
+          inputs.add(
+            ScriptExecutionPackageEntryInput(
+              entryId: projection.entryId,
+              entryRevision: projection.entryRevision,
+              encodedMemberSecret: projection.encodedMemberSecret,
+            ),
+          );
+        }
+        final agentKeySuite = _agentKeySuite(grant.keySuiteId);
+        recipientKey = VaultProtocolBytes.base64Decode(
+          grant.publicKey,
+          maximumBytes: agentKeySuite.publicKeyBytes,
+        );
+        result.add(
+          await _scriptPackages.seal(
+            grantId: grant.grantId,
+            packageRevision: packageRevision + 1,
+            agentId: grant.agentId,
+            agentAccessEpoch: accessEpoch,
+            agentPublicKey: recipientKey,
+            agentKeySuite: agentKeySuite,
+            recipientAgentKeyVersion: grant.recipientKeyVersion,
+            signer: signer,
+            scriptEntry: script.entry,
+            scriptPayload: script.payload,
+            referencedEntries: inputs,
+          ),
+        );
+      } finally {
+        script?.clear();
+        for (final projection in projections) {
+          projection.clear();
+        }
+        recipientKey?.fillRange(0, recipientKey.length, 0);
+      }
+    }
+    return result;
   }
 
   String _canonicalGrantFieldId(VaultEntryType type, String id) => switch ((
@@ -2868,164 +2447,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     (_, final value) => value.startsWith('custom:') ? value : 'custom:$value',
   };
 
-  Future<Map<String, dynamic>> _refreshGrant({
-    required String organizationId,
-    required Grant grant,
-    required GrantEntryScope scope,
-    required String entryRevision,
-    required int memberKeyGeneration,
-    required EntryType type,
-    required String agentLabel,
-    required String description,
-    required Map<String, dynamic> content,
-    required AgentVisibilityPolicy policy,
-  }) async {
-    Uint8List? grantKey;
-    Uint8List? recipientKey;
-    Uint8List? fingerprint;
-    Uint8List? plaintext;
-    Uint8List? wrappedKey;
-    try {
-      final envelopeRevision = _incrementValue(
-        scope.grantEnvelopeRevision,
-        'grantEnvelopeRevision',
-      );
-      final grantKeyVersion = _incrementInt(
-        scope.grantKeyVersion,
-        'grantKeyVersion',
-      );
-      final recipientKeyVersion = grant.recipientAgentKeyVersion!;
-      try {
-        recipientKey = Uint8List.fromList(base64.decode(grant.agentPublicKey!));
-      } on FormatException {
-        throw const FormatException('Invalid Agent public key');
-      }
-      if (recipientKey.length != 32) {
-        throw const FormatException('Invalid Agent public key');
-      }
-      fingerprint = vaultPublicKeyFingerprint(
-        VaultPublicKeyKind.agentX25519,
-        recipientKey,
-      );
-      final fingerprintWire = VaultProtocolBytes.base64UrlEncode(fingerprint);
-      final approvedMethods = _methodBits(grant.methods);
-      final remainingUses = grant.queryLimit == null
-          ? null
-          : grant.queryLimit! - (grant.queryCount ?? 0);
-      if (remainingUses != null && remainingUses <= 0) {
-        throw const FormatException('Active grant has no remaining uses');
-      }
-      final expiresAt = grant.expiresAt == null
-          ? null
-          : _canonicalInstant(grant.expiresAt!);
-      final grantable =
-          AgentVisibilityProjector.grantableFieldIds(
-                type: type,
-                agentLabel: agentLabel,
-                description: description,
-                content: content,
-                policy: policy,
-              )
-              .map(
-                (id) => _canonicalGrantFieldId(
-                  VaultEntryType.values.byName(type.name),
-                  id,
-                ),
-              )
-              .toSet();
-      final approvedFieldIds =
-          (scope.fieldSelectionMode == 'all'
-                  ? grantable
-                  : scope.fieldSelectionMode == 'selected'
-                  ? scope.selectedFieldIds ?? scope.fieldIds
-                  : scope.fieldIds)
-              .map(
-                (id) => _canonicalGrantFieldId(
-                  VaultEntryType.values.byName(type.name),
-                  id,
-                ),
-              )
-              .where(grantable.contains)
-              .toList()
-            ..sort();
-      if (approvedFieldIds.isEmpty) {
-        throw const FormatException('Entry has no grantable fields');
-      }
-      final payload = AgentVisibilityProjector.grantPayloadV3(
-        type: type,
-        vaultId: grant.vaultId,
-        agentLabel: agentLabel,
-        description: description,
-        content: content,
-        policy: policy,
-        approvedFieldIds: approvedFieldIds,
-      );
-      final envelopeFieldIds = AgentVisibilityProjector.grantPayloadFieldIds(
-        payload,
-      );
-      plaintext = VaultProtocolBytes.utf8Encode(canonicalizeVaultJson(payload));
-      grantKey = await _envelopes.randomKey();
-      final context = <String, Object?>{
-        'organizationId': organizationId,
-        'vaultId': grant.vaultId,
-        'entryId': scope.entryId,
-        'grantId': grant.id,
-        'agentId': grant.agentId,
-        'grantEnvelopeRevision': envelopeRevision,
-        'entryRevision': entryRevision,
-        'grantKeyVersion': grantKeyVersion,
-        'approvedMethods': approvedMethods,
-        'expiresAt': ?expiresAt,
-        'useLimit': ?remainingUses,
-        'recipientAgentKeyVersion': recipientKeyVersion,
-        'recipientAgentKeyFingerprint': fingerprintWire,
-        'header': {
-          'protocolVersion': 2,
-          'algorithmSuite': 1,
-          'resourceKind': 4,
-          'projectionKind': 6,
-          'resourceRevision': envelopeRevision,
-          'keyVersion': grantKeyVersion,
-          'memberKeyGeneration': memberKeyGeneration,
-          'nonce': '',
-        },
-      };
-      final encrypted = await _envelopes.encrypt(
-        profile: VaultAadProfile.grantPayload,
-        context: context,
-        plaintext: plaintext,
-        key: grantKey,
-      );
-      wrappedKey = await _envelopes.sealPackage(
-        packageBytes: grantKey,
-        recipientPublicKey: recipientKey,
-      );
-      return {
-        'organizationId': organizationId,
-        'vaultId': grant.vaultId,
-        'grantId': grant.id,
-        'entryId': scope.entryId,
-        'grantEnvelopeRevision': envelopeRevision,
-        'entryRevision': entryRevision,
-        'protocolVersion': 2,
-        'algorithmSuite': 1,
-        'grantKeyVersion': grantKeyVersion,
-        'memberKeyGeneration': memberKeyGeneration,
-        'recipientAgentKeyVersion': recipientKeyVersion,
-        'ciphertext': encrypted['ciphertext'],
-        'nonce': encrypted['nonce'],
-        'agentWrappedGrantDek': VaultProtocolBytes.base64UrlEncode(wrappedKey),
-        'agentWrapperSuite': 1,
-        'agentKeyFingerprint': fingerprintWire,
-        'fieldIds': envelopeFieldIds,
-        'expiresAt': ?expiresAt,
-        'remainingUses': ?remainingUses,
-      };
-    } finally {
-      _wipe([grantKey, recipientKey, fingerprint, plaintext, wrappedKey]);
-    }
-  }
-
   int _methodBits(List<GrantMethod> methods) {
     var bits = 0;
     for (final method in methods) {
@@ -3055,12 +2476,6 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
       throw FormatException('$name invalid');
     }
     return raw + 1;
-  }
-
-  String _canonicalInstant(DateTime value) {
-    final wire = value.toUtc().toIso8601String();
-    final withoutZeros = wire.replaceFirst(RegExp(r'0+Z$'), 'Z');
-    return withoutZeros.replaceFirst('.Z', 'Z');
   }
 
   void _validateScope(Map<String, dynamic> value, EntryEntity expected) {
@@ -3262,9 +2677,22 @@ class CanonicalEntryDetailService implements EntryArchiveRestorer {
     throw StateError('Canonical mutation attempt budget exhausted');
   }
 
+  void _dispose(Iterable<core.SecretKeyHandle?> keys) {
+    for (final key in keys) {
+      key?.dispose();
+    }
+  }
+
   void _wipe(Iterable<Uint8List?> values) {
     for (final value in values) {
       value?.fillRange(0, value.length, 0);
     }
   }
 }
+
+/// A grant without `agentKeySuiteId` predates suite publication and is legacy;
+/// sealing to it then fails with `key-migration-pending`.
+WrapperSuite _agentKeySuite(String? keySuiteId) => keySuiteId == null
+    ? WrapperSuite.x25519SealedBoxV1
+    : WrapperSuite.tryParse(keySuiteId) ??
+          (throw const FormatException('Unknown Agent key suite'));

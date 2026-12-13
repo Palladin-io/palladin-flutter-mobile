@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
@@ -83,7 +84,7 @@ void main() {
   test('waits for the decrypted local index before searching', () {
     fakeAsync((async) {
       final prepared = Completer<void>();
-      final privateKey = Uint8List(32);
+      final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
       when(() => local.prepare(privateKey)).thenAnswer((_) => prepared.future);
       when(() => local.search('stripe', limit: 10)).thenReturn(const [_entry]);
       when(

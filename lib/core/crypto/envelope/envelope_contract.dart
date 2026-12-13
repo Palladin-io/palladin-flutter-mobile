@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
+import '../key_wrapper/key_wrapper.dart' show WrapperSuite;
 
 /// Protocol-level failures are deliberately non-sensitive and fail closed.
 class EnvelopeException implements Exception {
@@ -61,6 +63,23 @@ enum EnvelopePurpose {
   }
 }
 
+/// JSON of a descriptor envelope for the core, which binds the numeric
+/// purpose id; the API names purposes, which [EnvelopePurpose.parseWire]
+/// maps one to one.
+String coreEnvelopeJson(Map<Object?, Object?> envelope) {
+  final descriptor = envelope['descriptor'];
+  if (descriptor is! Map) {
+    throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
+  }
+  return jsonEncode({
+    ...envelope,
+    'descriptor': {
+      ...descriptor,
+      'purpose': EnvelopePurpose.parseWire(descriptor['purpose']).id,
+    },
+  });
+}
+
 /// The one allowlisted Vault suite at the protocol-v2 cutover.
 enum CryptoSuiteId {
   palladinVaultXChaChaV1('palladin-vault-xchacha-v1');
@@ -89,6 +108,13 @@ final class EnvelopeId {
       throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
     }
     return EnvelopeId._(bytes);
+  }
+
+  /// Lower-case hyphenated text of the parsed bytes.
+  String get canonical {
+    final hex = _bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 }
 
@@ -132,11 +158,14 @@ final class WrappingPurposeData extends EnvelopePurposeData {
 
 final class ReasonPurposeData extends EnvelopePurposeData {
   ReasonPurposeData({
+    required this.wrapperSuite,
     required this.agentMessageKeyVersion,
     required Uint8List recipientFingerprint,
     required this.methods,
   }) : _recipientFingerprint = Uint8List.fromList(recipientFingerprint);
 
+  /// Suite of the Vault Agent message key the reason DEK is sealed to.
+  final WrapperSuite wrapperSuite;
   final int agentMessageKeyVersion;
   final Uint8List _recipientFingerprint;
   Uint8List get recipientFingerprint =>
@@ -147,6 +176,7 @@ final class ReasonPurposeData extends EnvelopePurposeData {
 final class GrantPurposeData extends EnvelopePurposeData {
   GrantPurposeData({
     required this.entryRevision,
+    required this.wrapperSuite,
     required this.recipientKeyVersion,
     required Uint8List recipientFingerprint,
     required this.methods,
@@ -159,6 +189,9 @@ final class GrantPurposeData extends EnvelopePurposeData {
        _fieldSetCommitment = Uint8List.fromList(fieldSetCommitment);
 
   final int entryRevision;
+
+  /// Suite of the Agent encryption key the grant DEK is sealed to.
+  final WrapperSuite wrapperSuite;
   final int recipientKeyVersion;
   final Uint8List _recipientFingerprint;
   Uint8List get recipientFingerprint =>
@@ -309,82 +342,105 @@ final class EnvelopeDescriptor {
     }
   }
 
-  /// Canonical protocol-v2 AAD bytes.
+  /// Canonical protocol-v2 AAD bytes, encoded by the Rust core. A Grant
+  /// binds its delivery policy (the deployed canonical API).
   Uint8List encodeAad() {
-    final writer = _CanonicalWriter()..ascii('PLDNENV2');
-    _writeBase(writer, includeRevision: true);
-    _writePurposeData(writer);
-    return writer.takeBytes();
+    final extension = _coreExtension();
+    return _guard(
+      () => purpose == EnvelopePurpose.grant
+          ? core.encodeDeliveryBoundGrantAad(
+              descriptorJson: jsonEncode(_coreModel()),
+              extensionJson: jsonEncode(extension),
+            )
+          : core.encodeEnvelopeAad(
+              descriptorJson: jsonEncode(_coreModel()),
+              extensionJson: extension == null ? null : jsonEncode(extension),
+            ),
+    );
   }
 
-  /// HKDF info: same identity and key lifecycle, excluding resource revision.
-  Uint8List encodeKdfInfo() {
-    final writer = _CanonicalWriter()..ascii('PLDNKDF2');
-    _writeBase(writer, includeRevision: false);
-    return writer.takeBytes();
-  }
+  /// The core's descriptor model as JSON; with [coreExtensionJson] it is the
+  /// whole input of the core's descriptor-envelope pair, which derives the
+  /// subkey and AAD itself.
+  String get coreModelJson => jsonEncode(_coreModel());
 
-  void _writeBase(_CanonicalWriter writer, {required bool includeRevision}) {
-    final suite = ascii.encode(cryptoSuiteId.wireValue);
-    writer
-      ..u16(protocolVersion)
-      ..u16(suite.length)
-      ..bytes(suite)
-      ..u16(purpose.id);
-    writer.bytes(encodeEnvelopeScope(scope));
-    if (includeRevision) writer.u64(resourceRevision);
-    writer.u32(keyVersion);
-    final generation = memberKeyGeneration;
-    writer.u8(generation == null ? 0 : 1);
-    if (generation != null) writer.u32(generation);
-  }
+  String? get coreExtensionJson => switch (_coreExtension()) {
+    final extension? => jsonEncode(extension),
+    null => null,
+  };
 
-  void _writePurposeData(_CanonicalWriter writer) {
-    switch (purposeData) {
-      case NoPurposeData():
-        return;
-      case MemberSecretPurposeData(:final operation):
-        writer.u16(operation);
-      case WrappingPurposeData(:final wrappingVaultKeyVersion):
-        writer.u32(wrappingVaultKeyVersion);
-      case ReasonPurposeData(
-        :final agentMessageKeyVersion,
-        :final recipientFingerprint,
-        :final methods,
-      ):
-        writer
-          ..asciiWithU16Length('palladin-x25519-sealed-box-v1')
-          ..u32(agentMessageKeyVersion)
-          ..bytes(recipientFingerprint)
-          ..u16(methods);
-      case GrantPurposeData(
-        :final entryRevision,
-        :final recipientKeyVersion,
-        :final recipientFingerprint,
-        :final methods,
-        :final deliveryPolicy,
-        :final fieldSetCommitment,
-        :final expiresAtSeconds,
-        :final expiresAtNanoseconds,
-        :final remainingUses,
-      ):
-        writer
-          ..u64(entryRevision)
-          ..asciiWithU16Length('palladin-x25519-sealed-box-v1')
-          ..u32(recipientKeyVersion)
-          ..bytes(recipientFingerprint)
-          ..u16(methods)
-          ..u16(deliveryPolicy)
-          ..bytes(fieldSetCommitment)
-          ..u8(expiresAtSeconds == null ? 0 : 1);
-        if (expiresAtSeconds != null) {
-          writer
-            ..i64(expiresAtSeconds)
-            ..u32(expiresAtNanoseconds!);
-        }
-        writer.u8(remainingUses == null ? 0 : 1);
-        if (remainingUses != null) writer.u32(remainingUses);
-    }
+  /// The core's descriptor model; 64-bit values travel as decimal BigInts.
+  Map<String, Object?> _coreModel() => {
+    'protocolVersion': protocolVersion,
+    'cryptoSuiteId': cryptoSuiteId.wireValue,
+    'purpose': purpose.id,
+    'organizationId': scope.organizationId.canonical,
+    'vaultId': scope.vaultId.canonical,
+    if (scope.entryId case final id?) 'entryId': id.canonical,
+    if (scope.grantOrRequestId case final id?) 'grantOrRequestId': id.canonical,
+    if (scope.agentId case final id?) 'agentId': id.canonical,
+    if (scope.memberId case final id?) 'memberId': id.canonical,
+    'resourceRevision': _bigInt(resourceRevision),
+    'keyVersion': keyVersion,
+    'memberKeyGeneration': ?memberKeyGeneration,
+  };
+
+  Map<String, Object?>? _coreExtension() => switch (purposeData) {
+    NoPurposeData() => null,
+    MemberSecretPurposeData(:final operation) => {'operation': operation},
+    WrappingPurposeData(:final wrappingVaultKeyVersion) => {
+      'wrappingVkVersion': wrappingVaultKeyVersion,
+    },
+    ReasonPurposeData(
+      :final wrapperSuite,
+      :final agentMessageKeyVersion,
+      :final recipientFingerprint,
+      :final methods,
+    ) =>
+      {
+        'wrapperSuiteId': wrapperSuite.wireValue,
+        'recipientKeyVersion': agentMessageKeyVersion,
+        'recipientKeyFingerprint': recipientFingerprint,
+        'methods': methods,
+      },
+    GrantPurposeData(
+      :final entryRevision,
+      :final wrapperSuite,
+      :final recipientKeyVersion,
+      :final recipientFingerprint,
+      :final methods,
+      :final deliveryPolicy,
+      :final fieldSetCommitment,
+      :final expiresAtSeconds,
+      :final expiresAtNanoseconds,
+      :final remainingUses,
+    ) =>
+      {
+        'entryRevision': _bigInt(entryRevision),
+        'wrapperSuiteId': wrapperSuite.wireValue,
+        'recipientKeyVersion': recipientKeyVersion,
+        'recipientKeyFingerprint': recipientFingerprint,
+        'methods': methods,
+        'deliveryPolicy': deliveryPolicy,
+        'fieldSetCommitment': fieldSetCommitment,
+        if (expiresAtSeconds != null)
+          'expiresAt': {
+            'seconds': _bigInt(expiresAtSeconds),
+            'nanoseconds': expiresAtNanoseconds,
+          },
+        'remainingUses': ?remainingUses,
+      },
+  };
+}
+
+Map<String, String> _bigInt(int value) => {'__palladinBigInt': '$value'};
+
+/// The core rejects only what the typed descriptor already rules out.
+T _guard<T>(T Function() call) {
+  try {
+    return call();
+  } on core.PalladinCryptoException {
+    throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
   }
 }
 
@@ -412,22 +468,11 @@ Uint8List encodeEnvelopeScope(EnvelopeScope scope) {
 
 /// Computes the canonical commitment for a grant's exact field set.
 Uint8List computeFieldSetCommitment(Iterable<String> fieldIds) {
-  final pattern = RegExp(r'^[A-Za-z0-9._:-]{1,128}$');
-  final fields = fieldIds.toList()..sort((a, b) => a.compareTo(b));
-  if (fields.toSet().length != fields.length ||
-      fields.any((field) => !pattern.hasMatch(field))) {
+  final fields = fieldIds.toList();
+  if (fields.toSet().length != fields.length) {
     throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
   }
-  final writer = _CanonicalWriter()
-    ..ascii('PLDNV2FS')
-    ..u32(fields.length);
-  for (final field in fields) {
-    final encoded = ascii.encode(field);
-    writer
-      ..u16(encoded.length)
-      ..bytes(encoded);
-  }
-  return Uint8List.fromList(sha256.convert(writer.takeBytes()).bytes);
+  return _guard(() => core.computeFieldSetCommitment(fieldIds: fields));
 }
 
 final class _CanonicalWriter {

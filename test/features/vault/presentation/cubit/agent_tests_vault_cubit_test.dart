@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -29,39 +31,44 @@ class _Index extends Mock implements OnlineMemberEntryListLoader {}
 void main() {
   setUpAll(() => registerFallbackValue(Uint8List(0)));
 
-  test('failure is reported and the key copy is wiped', () async {
-    final creator = _Creator();
-    Uint8List? usedKey;
-    when(
-      () => creator.create(
-        name: any(named: 'name'),
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-      ),
-    ).thenAnswer((invocation) async {
-      usedKey = invocation.namedArguments[#memberPrivateKey] as Uint8List;
-      throw const FormatException('offline');
-    });
-    final cubit = AgentTestsVaultCubit(
-      seeder: AgentTestsVaultSeeder(
-        vaults: creator,
-        entries: KeyEntryCreationService(
-          sessions: VaultSessionStore(),
-          entries: _Entries(),
-          vaults: _Vaults(),
-          vaultCrypto: _VaultCrypto(),
-          entryCrypto: _EntryCrypto(),
-          autoFillMutationNotifier: AutoFillMutationNotifier(),
+  test(
+    'failure is reported and the borrowed key stays with its owner',
+    () async {
+      final creator = _Creator();
+      core.SecretKeyHandle? usedKey;
+      when(
+        () => creator.create(
+          name: any(named: 'name'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
         ),
-        index: _Index(),
-      ),
-    );
-    addTearDown(cubit.close);
-    final privateKey = Uint8List.fromList(List.filled(32, 7));
+      ).thenAnswer((invocation) async {
+        usedKey =
+            invocation.namedArguments[#memberPrivateKey]
+                as core.SecretKeyHandle;
+        throw const FormatException('offline');
+      });
+      final cubit = AgentTestsVaultCubit(
+        seeder: AgentTestsVaultSeeder(
+          vaults: creator,
+          entries: KeyEntryCreationService(
+            sessions: VaultSessionStore(),
+            entries: _Entries(),
+            vaults: _Vaults(),
+            vaultCrypto: _VaultCrypto(),
+            entryCrypto: _EntryCrypto(),
+            autoFillMutationNotifier: AutoFillMutationNotifier(),
+          ),
+          index: _Index(),
+        ),
+      );
+      addTearDown(cubit.close);
+      final privateKey = testMemberPrivateKey(7);
 
-    await cubit.ensure(privateKey: privateKey);
+      await cubit.ensure(privateKey: privateKey);
 
-    expect(cubit.state, isA<AgentTestsVaultFailed>());
-    expect(usedKey, everyElement(0));
-    expect(privateKey, everyElement(7));
-  });
+      expect(cubit.state, isA<AgentTestsVaultFailed>());
+      expect(usedKey, same(privateKey));
+      expect(privateKey.isDisposed, isFalse);
+    },
+  );
 }

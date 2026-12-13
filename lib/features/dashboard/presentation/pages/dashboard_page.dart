@@ -1,7 +1,6 @@
 import '../../../vault/presentation/widgets/entry_list_icon.dart';
 import '../../../unlock/presentation/widgets/biometric_setup_card.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -273,12 +272,11 @@ class _DashboardViewState extends State<_DashboardView> {
       return null;
     }
 
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
     try {
       final revealed = await getIt<EntryRepository>().revealEntry(
         vaultId: vaultId,
         entryId: result.entryId,
-        privateKey: keyCopy,
+        privateKey: auth.privateKey!,
       );
       final payload = revealed.payload;
       final secret = revealed.entry.type == EntryType.key
@@ -297,8 +295,6 @@ class _DashboardViewState extends State<_DashboardView> {
       AppLogger.e('Dashboard', 'reveal secret failed', error: e, stackTrace: s);
       errorSnack(l10n.entryErrorUnknown);
       return null;
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
   }
 
@@ -309,6 +305,7 @@ class _DashboardViewState extends State<_DashboardView> {
         EntryErrorKind.validation => l10n.entryErrorValidation,
         EntryErrorKind.cryptoFailure => l10n.entryErrorCrypto,
         EntryErrorKind.networkError => l10n.errorCannotConnectToServer,
+        EntryErrorKind.legacyFormat => l10n.entryErrorLegacyFormat,
         EntryErrorKind.unknown => l10n.entryErrorUnknown,
       };
 

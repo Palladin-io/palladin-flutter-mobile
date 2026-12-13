@@ -1,5 +1,5 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'autofill_credential_source.dart';
 import 'autofill_request_controller.dart';
@@ -9,19 +9,15 @@ import 'autofill_request_controller.dart';
 final class AutoFillExtensionSession {
   AutoFillExtensionSession({
     required this.request,
-    required AutoFillCredentialSource source,
+    required this._source,
     required Iterable<String> vaultIds,
-    required Uint8List memberPrivateKey,
-    required Future<bool> Function() validateNative,
-    required Future<void> Function(Map<String, Object?>) completeNative,
-    required void Function() clearRuntime,
-  }) : _source = source,
-       _vaultIds = List.unmodifiable(vaultIds),
-       _privateKey = Uint8List.fromList(memberPrivateKey),
-       _validateNative = validateNative,
-       _completeNative = completeNative,
-       _clearRuntime = clearRuntime {
-    if (memberPrivateKey.length != 32 ||
+    required core.SecretKeyHandle memberPrivateKey,
+    required this._validateNative,
+    required this._completeNative,
+    required this._clearRuntime,
+  }) : _vaultIds = List.unmodifiable(vaultIds),
+       _privateKey = memberPrivateKey {
+    if (memberPrivateKey.isDisposed ||
         request.mode == AutoFillRequestMode.manualWeb) {
       close();
       throw const AutoFillRequestInvalidated();
@@ -34,7 +30,7 @@ final class AutoFillExtensionSession {
   final AutoFillRequest request;
   final AutoFillCredentialSource _source;
   final List<String> _vaultIds;
-  final Uint8List _privateKey;
+  final core.SecretKeyHandle _privateKey;
   final Future<bool> Function() _validateNative;
   final Future<void> Function(Map<String, Object?>) _completeNative;
   final void Function() _clearRuntime;
@@ -151,7 +147,6 @@ final class AutoFillExtensionSession {
     _closed = true;
     _expiry?.cancel();
     _selections.clear();
-    _privateKey.fillRange(0, _privateKey.length, 0);
     _clearRuntime();
   }
 }

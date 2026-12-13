@@ -9,6 +9,8 @@ import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_
 import 'package:mobile_palladin/features/unlock/data/models/account_response.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 
+import '../../../../support/vector_helpers.dart';
+
 class Account extends Mock implements AccountRemoteDatasource {}
 
 class Remote extends Mock implements PasswordAuthRemoteDatasource {}
@@ -30,8 +32,10 @@ void main() {
         newAuthCredential: Uint8List(32),
         kdfSalt: Uint8List(16),
         encryptedPrivateKey: Uint8List(72),
-        masterKey: Uint8List.fromList(List.filled(32, 7)),
-        privateKey: Uint8List.fromList(List.filled(32, 8)),
+        masterKey: testMasterKey(),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List.filled(32, 8)),
+        ),
       );
       when(() => account.getAccount()).thenAnswer(
         (_) async => const AccountResponse(
@@ -80,8 +84,8 @@ void main() {
       );
       expect(cubit.state, isA<ChangePasswordFailure>());
       verifyZeroInteractions(remote);
-      expect(material.masterKey, everyElement(0));
-      expect(material.privateKey, everyElement(0));
+      expect(material.masterKey.isDisposed, isTrue);
+      expect(material.privateKey.isDisposed, isTrue);
       await cubit.close();
     },
   );

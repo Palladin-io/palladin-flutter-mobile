@@ -7,7 +7,8 @@ void main() {
       normalizeAutoFillDomain('https://WWW.Example.com/login'),
       'www.example.com',
     );
-    expect(normalizeAutoFillDomain('sub.example.com.'), 'sub.example.com');
+    // A trailing dot names another host, as in the shared core.
+    expect(normalizeAutoFillDomain('sub.example.com.'), isNull);
     expect(normalizeAutoFillDomain('localhost'), isNull);
     expect(normalizeAutoFillDomain('not a host'), isNull);
     expect(normalizeAutoFillDomain('https://user@example.com'), isNull);

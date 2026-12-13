@@ -7,7 +7,7 @@ defer { try? FileManager.default.removeItem(at:directory) }
 var durable:Data?
 let source = SharedMemberSourceFence(containerURL:directory,readState:{durable},writeState:{durable=$0})
 let claims = try SharedMemberSourceClaims(arguments:["principalId":"member","organizationId":"org","organizationMembershipGeneration":"1","offlinePolicy":"1h","offlinePolicyVersion":1])
-let snapshot = try source.beginSession(sessionID:"app",profileBinding:String(repeating:"a",count:64),claims:claims,accountUnlock:["accountId":"member","encryptedPrivateKey":"synthetic","kdf":["securityVersion":1,"minimumSecurityVersion":1,"profileId":"identity-argon2id-password-v1","kdfSalt":"synthetic","credentialRevision":1,"privateKeyWrapRevision":1]])
+let snapshot = try source.beginSession(sessionID:"app",profileBinding:String(repeating:"a",count:64),claims:claims,accountUnlock:["accountId":"member","encryptedPrivateKey":"synthetic", "memberKeyVersion": 1,"kdf":["securityVersion":1,"minimumSecurityVersion":1,"profileId":"identity-argon2id-password-v1","kdfSalt":"synthetic","credentialRevision":1,"privateKeyWrapRevision":1]])
 try source.activate(snapshot)
 func request(hosts:Set<String> = ["example.invalid"]) throws -> SharedMemberCredentialRequest {
     try SharedMemberCredentialRequest(source:source,snapshot:snapshot,verifiedHosts:hosts)

@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../models/member_sync_models.dart';
@@ -8,6 +8,7 @@ import 'entry_v2_crypto_service.dart';
 import 'member_sync_service.dart';
 import 'member_sync_session_authority_provider.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// A canonical plaintext snapshot paired with the independently authenticated
 /// finite access context that authorized its local ciphertext generation.
@@ -29,16 +30,12 @@ final class LocalCurrentEntryReveal {
 /// snapshot lifecycle and the `finally` block below.
 class LocalCurrentEntryService {
   const LocalCurrentEntryService({
-    required LocalMemberEntryReader reader,
-    required MemberSyncSessionAuthorityProvider authorityProvider,
-    required VaultRotationCryptoService vaultKeys,
-    required EntryV2CryptoService entryCrypto,
-    required CanonicalEntryDetailService canonicalAdapter,
-  }) : _reader = reader,
-       _authorityProvider = authorityProvider,
-       _vaultKeys = vaultKeys,
-       _entryCrypto = entryCrypto,
-       _canonicalAdapter = canonicalAdapter;
+    required this._reader,
+    required this._authorityProvider,
+    required this._vaultKeys,
+    required this._entryCrypto,
+    required this._canonicalAdapter,
+  });
 
   final LocalMemberEntryReader _reader;
   final MemberSyncSessionAuthorityProvider _authorityProvider;
@@ -48,7 +45,7 @@ class LocalCurrentEntryService {
 
   Future<CanonicalEntrySnapshot> reveal({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => (await _reveal(
     vaultId: expected.vaultId,
     entryId: expected.id,
@@ -60,7 +57,7 @@ class LocalCurrentEntryService {
   Future<CanonicalEntrySnapshot> revealCurrent({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => (await _reveal(
     vaultId: vaultId,
     entryId: entryId,
@@ -72,7 +69,7 @@ class LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> revealCurrentWithAuthority({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) => _reveal(
     vaultId: vaultId,
     entryId: entryId,
@@ -82,7 +79,7 @@ class LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> revealPreparedWithAuthority({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberPreparationAuthority authority,
   }) => _reveal(
     vaultId: vaultId,
@@ -94,11 +91,11 @@ class LocalCurrentEntryService {
   Future<LocalCurrentEntryReveal> _reveal({
     required String vaultId,
     required String entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     EntryEntity? expected,
     MemberPreparationAuthority? preparationAuthority,
   }) async {
-    Uint8List? vaultKey;
+    core.SecretKeyHandle? vaultKey;
     Map<String, dynamic>? canonical;
     Map<String, dynamic>? adaptedSecret;
     Map<String, dynamic>? adaptedPayload;
@@ -130,6 +127,7 @@ class LocalCurrentEntryService {
       vaultKey = await _vaultKeys.openMemberVaultKey(
         material.memberVaultKey,
         memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
         expectedOrganizationId: authority.organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: material.accessContext.vaultKeyVersion,
@@ -140,6 +138,9 @@ class LocalCurrentEntryService {
         entryKey: item.entryKey!,
         memberSecret: item.memberSecret!,
         vaultKey: vaultKey,
+        organizationId: authority.organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
       );
       preparationAuthority?.validateCurrent();
       adaptedSecret = _canonicalAdapter.adaptCanonicalSecret(canonical);
@@ -172,6 +173,7 @@ class LocalCurrentEntryService {
             'memberSecret': item.memberSecret,
           },
           secret: adaptedSecret,
+          canonicalSecret: canonical,
           payload: adaptedPayload,
         ),
         accessContext: material.accessContext,
@@ -194,9 +196,9 @@ class LocalCurrentEntryService {
       if (!returningSnapshot) {
         adaptedPayload?.clear();
         adaptedSecret?.clear();
+        canonical?.clear();
       }
-      canonical?.clear();
-      vaultKey?.fillRange(0, vaultKey.length, 0);
+      vaultKey?.dispose();
     }
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
@@ -82,7 +83,7 @@ void main() {
       userId: 'account',
       isOnboarded: true,
       isVaultLocked: false,
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       permissions: 8,
     );
     authState = owner;

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -42,6 +41,7 @@ import '../widgets/script_parameters_editor.dart';
 import '../widgets/script_refs_editor.dart';
 import '../widgets/totp_section.dart';
 import '../widgets/vault_visuals.dart';
+import '../../../../core/url/credential_host.dart';
 
 /// Full-screen Add Entry form.
 ///
@@ -198,16 +198,11 @@ class _AddEntryViewState extends State<_AddEntryView> {
             _ => [widget.vaultId],
           }
         : [widget.vaultId];
-    final key = Uint8List.fromList(auth.privateKey!);
-    try {
-      return await getIt<SignInCandidateService>().candidates(
-        provider: provider,
-        vaultIds: vaultIds,
-        memberPrivateKey: key,
-      );
-    } finally {
-      key.fillRange(0, key.length, 0);
-    }
+    return await getIt<SignInCandidateService>().candidates(
+      provider: provider,
+      vaultIds: vaultIds,
+      memberPrivateKey: auth.privateKey!,
+    );
   }
 
   Future<void> _editMethod(SignInMethodRecognized? current) async {
@@ -343,9 +338,10 @@ class _AddEntryViewState extends State<_AddEntryView> {
   Future<void> _generateCredentialPassword() async {
     final l10n = AppLocalizations.of(context)!;
     final uri = Uri.tryParse(_urlController.text.trim());
+    final domain = boundaryCredentialHost(_urlController.text);
     if (uri == null ||
+        domain == null ||
         uri.scheme != 'https' ||
-        uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasPort) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -380,7 +376,6 @@ class _AddEntryViewState extends State<_AddEntryView> {
       return;
     }
     final principalId = auth.userId;
-    final domain = uri.host.toLowerCase();
     final urlSnapshot = _urlController.text.trim();
     try {
       final password = await _generatedHistory.generateForEntry(
@@ -792,31 +787,24 @@ class _AddEntryViewState extends State<_AddEntryView> {
       return;
     }
 
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
     final hasCustomFile = _icon.startsWith('file://');
     // Send null while a local file is pending. After creation the client can
     // bind its encrypted asset to the server-issued Entry ID and patch only
     // the opaque encrypted-asset reference into the canonical projection.
     final iconForApi = hasCustomFile ? null : _icon;
-    try {
-      await context.read<CreateEntryCubit>().createEntry(
-        vaultId: widget.vaultId,
-        label: _labelController.text,
-        description: _descriptionController.text,
-        icon: iconForApi,
-        type: _type,
-        payload: payload,
-        privateKey: keyCopy,
-        wrappedVK: widget.wrappedVK,
-        agentFields: CustomField.agentFieldsFrom(_allCustomFields),
-        signInDiscovery: Map<String, bool>.of(_signInDiscovery),
-        exposeUsername: _exposeUsername,
-        exposeDomain: _exposeDomain,
-        discoverDescription: _discoverDescription,
-      );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
-    }
+    await context.read<CreateEntryCubit>().createEntry(
+      vaultId: widget.vaultId,
+      label: _labelController.text,
+      description: _descriptionController.text,
+      icon: iconForApi,
+      type: _type,
+      payload: payload,
+      privateKey: auth.privateKey!,
+      signInDiscovery: Map<String, bool>.of(_signInDiscovery),
+      exposeUsername: _exposeUsername,
+      exposeDomain: _exposeDomain,
+      discoverDescription: _discoverDescription,
+    );
 
     if (!mounted) return;
     final cubitState = context.read<CreateEntryCubit>().state;
@@ -825,7 +813,6 @@ class _AddEntryViewState extends State<_AddEntryView> {
     var entry = cubitState.entry;
     if (hasCustomFile) {
       setState(() => _uploadingIcon = true);
-      final assetKey = Uint8List.fromList(auth.privateKey!);
       try {
         final reference = await getIt<EncryptedPresentationAssetService>()
             .uploadFile(
@@ -833,12 +820,12 @@ class _AddEntryViewState extends State<_AddEntryView> {
               vaultId: widget.vaultId,
               entryId: entry.id,
               file: File(_icon.substring(7)),
-              memberPrivateKey: assetKey,
+              memberPrivateKey: auth.privateKey!,
             );
         final canonical = getIt<CanonicalEntryDetailService>();
         final snapshot = await canonical.reveal(
           expected: entry,
-          memberPrivateKey: assetKey,
+          memberPrivateKey: auth.privateKey!,
         );
         entry = await canonical.update(
           snapshot: snapshot,
@@ -848,7 +835,7 @@ class _AddEntryViewState extends State<_AddEntryView> {
           icon: reference,
           type: _type,
           content: payload,
-          memberPrivateKey: assetKey,
+          memberPrivateKey: auth.privateKey!,
         );
       } catch (_) {
         if (mounted) {
@@ -864,7 +851,6 @@ class _AddEntryViewState extends State<_AddEntryView> {
             );
         }
       } finally {
-        assetKey.fillRange(0, assetKey.length, 0);
         if (mounted) setState(() => _uploadingIcon = false);
       }
     }
@@ -1003,6 +989,9 @@ class _AddEntryViewState extends State<_AddEntryView> {
                       // 6. Additional fields (all types).
                       CustomFieldsEditor(
                         initial: _customFields,
+                        allowAgentVisibility:
+                            _type == EntryType.key ||
+                            _type == EntryType.credential,
                         onChanged: (fields, valid) => setState(() {
                           _customFields = fields;
                           _customFieldsValid = valid;

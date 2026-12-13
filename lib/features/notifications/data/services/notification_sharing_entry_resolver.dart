@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../vault/data/services/member_entry_list_service.dart';
 import '../../../vault/data/services/member_sync_service.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
@@ -18,7 +17,7 @@ final class NotificationSharingEntryResolver {
   Future<EntryEntity?> resolve({
     required EntrySharingNotificationTarget target,
     required String principalId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool Function() isCurrent,
   }) async {
     if (!isCurrent()) return null;

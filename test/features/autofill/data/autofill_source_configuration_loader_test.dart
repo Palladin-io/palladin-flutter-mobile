@@ -62,6 +62,7 @@ void main() {
       'userId': 'member',
       'email': 'excluded@example.invalid',
       'encryptedPrivateKey': 'synthetic-ciphertext',
+      'memberKeyVersion': 1,
       'kdf': kdf,
       'encryptedPrivateKeyByRecovery': 'excluded-recovery',
     };
@@ -124,6 +125,7 @@ void main() {
       expect(payload['accountUnlock'], {
         'accountId': 'member',
         'encryptedPrivateKey': 'synthetic-ciphertext',
+        'memberKeyVersion': 1,
         'kdf': kdf,
       });
       await datasource.getAccount();

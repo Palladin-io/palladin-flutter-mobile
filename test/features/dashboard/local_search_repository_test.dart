@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/dashboard/data/repositories/local_search_repository_impl.dart';
@@ -173,7 +174,7 @@ void main() {
   });
 
   test('prepare loads Vaults and decrypts every MemberIndex', () async {
-    final privateKey = Uint8List(32);
+    final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
     final secondVault = VaultEntity(
       id: 'v2',
       name: 'Personal',

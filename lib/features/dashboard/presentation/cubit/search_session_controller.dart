@@ -46,7 +46,7 @@ final class SearchSessionController {
     lock();
     invalidatePreparation();
     final key = current.privateKey;
-    if (current.isVaultLocked || key == null || key.isEmpty) return;
+    if (current.isVaultLocked || key == null || key.isDisposed) return;
     _principalId = current.userId;
     for (final cubit in List<SearchCubit>.of(_active)) {
       cubit.prepare(key, principalId: current.userId);

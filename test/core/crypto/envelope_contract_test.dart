@@ -4,11 +4,14 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile_palladin/core/crypto/asymmetric_keys.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
-import 'package:mobile_palladin/core/crypto/x25519_key_wrapper.dart';
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:mobile_palladin/core/crypto/key_wrapper/key_wrapper.dart'
+    show KeyWrapper;
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
+import '../../support/vector_helpers.dart';
 
 void main() {
   test(
@@ -56,7 +59,7 @@ void main() {
       '00000000000000070000000201000000030005',
     );
     expect(
-      _hex(memberSecret().encodeKdfInfo()),
+      _hex(_kdfInfo(memberSecret())),
       '504c444e4b4446320002001970616c6c6164696e2d7661756c742d786368616368612d7631'
       '00060007111111111111411181111111111111112222222222224222822222222222222233333333333343338333333333333333'
       '000000020100000003',
@@ -100,6 +103,7 @@ void main() {
       keyVersion: 3,
       memberKeyGeneration: 9,
       purposeData: GrantPurposeData(
+        wrapperSuite: WrapperSuite.x25519SealedBoxV1,
         entryRevision: 6,
         recipientKeyVersion: 4,
         recipientFingerprint: Uint8List.fromList(List.filled(32, 0x5a)),
@@ -141,6 +145,7 @@ void main() {
       keyVersion: 1,
       memberKeyGeneration: 1,
       purposeData: GrantPurposeData(
+        wrapperSuite: WrapperSuite.x25519SealedBoxV1,
         entryRevision: 1,
         recipientKeyVersion: 1,
         recipientFingerprint: Uint8List.fromList(List.filled(32, 0x5a)),
@@ -167,16 +172,18 @@ void main() {
     final expected = fixture['expected'] as Map<String, dynamic>;
     final descriptor = _fixtureGrantDescriptor();
     expect(_hex(descriptor.encodeAad()), expected['descriptorAadHex']);
-    expect(_hex(descriptor.encodeKdfInfo()), expected['kdfContextHex']);
-    final suite = XChaChaVaultEnvelopeSuite();
-    final key = suite.deriveSubkey(
-      rootKey: _fromHex(fixture['inputKeyMaterialHex'] as String),
-      descriptor: descriptor,
+    expect(_hex(_kdfInfo(descriptor)), expected['kdfContextHex']);
+    final key = vectors.deriveSuiteSubkey(
+      root: testKeyFrom(
+        'vault-key',
+        _fromHex(fixture['inputKeyMaterialHex'] as String),
+      ),
+      info: _kdfInfo(descriptor),
     );
     try {
-      expect(_hex(key), expected['derivedKeyHex']);
+      expect(_hex(vectors.exportKeyBytes(key: key)), expected['derivedKeyHex']);
     } finally {
-      key.fillRange(0, key.length, 0);
+      key.dispose();
     }
   });
 
@@ -191,13 +198,17 @@ void main() {
     final fixture =
         jsonDecode(utf8.decode(fixtureBytes)) as Map<String, dynamic>;
     expect(
-      _hex(_fixtureWrapperContext().encode()),
+      _hex(
+        const KeyWrapper().encodeContext(
+          _fixtureWrapperContext().toDescriptor(),
+        ),
+      ),
       fixture['expectedContextHex'],
     );
   });
 
   test(
-    'X25519 wrapper rejects a caller-supplied plain SHA-256 fingerprint',
+    'the read-only X25519 suite never seals, even with a forged fingerprint',
     () async {
       final publicKey = _fromHex(
         'ff2ee45601ec1b67310c7790404585ae697331eee1c1f8cf2419731c1fff3e6b',
@@ -207,6 +218,7 @@ void main() {
       );
       final valid = _fixtureWrapperContext();
       final invalid = WrapperContext(
+        suiteId: WrapperSuite.x25519SealedBoxV1,
         purpose: valid.purpose,
         scope: valid.scope,
         resourceRevision: valid.resourceRevision,
@@ -218,74 +230,86 @@ void main() {
         parentDescriptorHash: valid.parentDescriptorHash,
       );
       await expectLater(
-        X25519SealedBoxKeyWrapper().seal(
-          key: Uint8List(32),
+        RecipientKeyWrapper().seal(
+          key: testVaultKey(),
           context: invalid,
-          recipient: X25519PublicKey(publicKey),
-        ),
-        throwsA(isA<EnvelopeException>()),
-      );
-    },
-  );
-
-  test(
-    'canonical XChaCha and X25519 OPEN vectors run when sodium is available',
-    () async {
-      late SodiumSumo sodium;
-      try {
-        sodium = await SodiumSumoInit.init();
-      } catch (_) {
-        markTestSkipped('libsodium is unavailable in this Flutter test host');
-        return;
-      }
-      final envelopeFixture =
-          jsonDecode(
-                File(
-                  'test/fixtures/crypto/envelope-xchacha-hkdf.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      final envelopeExpected =
-          envelopeFixture['expected'] as Map<String, dynamic>;
-      final suite = XChaChaVaultEnvelopeSuite(sodiumLoader: () async => sodium);
-      final payload = await suite.seal(
-        descriptor: _fixtureGrantDescriptor(),
-        rootKey: _fromHex(envelopeFixture['inputKeyMaterialHex'] as String),
-        plaintext: _fromHex(envelopeFixture['plaintextHex'] as String),
-        nonce: _fromHex(envelopeFixture['nonceHex'] as String),
-      );
-      expect(_hex(payload.bytes), envelopeExpected['encodedSuitePayloadHex']);
-
-      final wrapperFixture =
-          jsonDecode(
-                File(
-                  'test/fixtures/crypto/x25519-sealed-box.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      final wrapper = X25519SealedBoxKeyWrapper(
-        sodiumLoader: () async => sodium,
-      );
-      final opened = await wrapper.open(
-        wrapped: _fromHex(wrapperFixture['sealedPackageHex'] as String),
-        context: _fixtureWrapperContext(),
-        recipientSecretKey: _fromHex(
-          wrapperFixture['recipientPrivateKeyHex'] as String,
-        ),
-      );
-      expect(_hex(opened), wrapperFixture['wrappedKeyHex']);
-      await expectLater(
-        wrapper.open(
-          wrapped: _fromHex(wrapperFixture['sealedPackageHex'] as String),
-          context: _fixtureWrapperContext(resourceRevision: 8),
-          recipientSecretKey: _fromHex(
-            wrapperFixture['recipientPrivateKeyHex'] as String,
+          recipient: RecipientPublicKey(
+            suite: invalid.suiteId,
+            keyKind: RecipientKeyKind.tryParse(invalid.recipientKeyKind)!,
+            keyVersion: invalid.recipientKeyVersion,
+            publicKey: publicKey,
           ),
         ),
-        throwsA(isA<EnvelopeException>()),
+        throwsA(isA<KeyMigrationPendingException>()),
       );
     },
   );
+
+  test('canonical XChaCha and X25519 OPEN vectors', () async {
+    final envelopeFixture =
+        jsonDecode(
+              File(
+                'test/fixtures/crypto/envelope-xchacha-hkdf.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, dynamic>;
+    final envelopeExpected =
+        envelopeFixture['expected'] as Map<String, dynamic>;
+    final suite = XChaChaVaultEnvelopeSuite();
+    final payload = await suite.seal(
+      descriptor: _fixtureGrantDescriptor(),
+      rootKey: testKeyFrom(
+        'vault-key',
+        _fromHex(envelopeFixture['inputKeyMaterialHex'] as String),
+      ),
+      plaintext: _fromHex(envelopeFixture['plaintextHex'] as String),
+      nonce: _fromHex(envelopeFixture['nonceHex'] as String),
+    );
+    expect(_hex(payload.bytes), envelopeExpected['encodedSuitePayloadHex']);
+
+    final wrapperFixture =
+        jsonDecode(
+              File(
+                'test/fixtures/crypto/x25519-sealed-box.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, dynamic>;
+    // A grant-DEK package is Agent-side material: production Member code has
+    // no handle role for it, so the vector opens it through the byte path.
+    final recipient = RecipientPublicKey(
+      suite: WrapperSuite.x25519SealedBoxV1,
+      keyKind: RecipientKeyKind.agentEncryption,
+      keyVersion: 4,
+      publicKey: _fromHex(wrapperFixture['recipientPublicKeyHex'] as String),
+    );
+    final privateKey = _fromHex(
+      wrapperFixture['recipientPrivateKeyHex'] as String,
+    );
+    String package([List<int>? bytes]) => base64Url
+        .encode(bytes ?? _fromHex(wrapperFixture['sealedPackageHex'] as String))
+        .replaceAll('=', '');
+    Uint8List open(WrapperContext context, String encoded) =>
+        const KeyWrapper().openForVectors(
+          descriptor: context.toDescriptor(),
+          encodedPackage: encoded,
+          recipient: recipient,
+          recipientPrivateKey: privateKey,
+        );
+    expect(
+      _hex(open(_fixtureWrapperContext(), package())),
+      wrapperFixture['wrappedKeyHex'],
+    );
+    expect(
+      () => open(_fixtureWrapperContext(resourceRevision: 8), package()),
+      throwsA(isA<KeyWrapperException>()),
+    );
+    final tampered = _fromHex(wrapperFixture['sealedPackageHex'] as String);
+    tampered[tampered.length - 1] ^= 1;
+    expect(
+      () => open(_fixtureWrapperContext(), package(tampered)),
+      throwsA(isA<KeyWrapperException>()),
+    );
+  });
 
   test('purpose-specific scope and extension mismatches fail closed', () {
     expect(
@@ -350,54 +374,47 @@ void main() {
         isNot(memberSecret().encodeAad()),
       );
       expect(
-        memberSecret(revision: 8).encodeKdfInfo(),
-        memberSecret().encodeKdfInfo(),
+        _kdfInfo(memberSecret(revision: 8)),
+        _kdfInfo(memberSecret()),
       );
     },
   );
 
-  test(
-    'XChaCha authenticates every descriptor field when sodium is available',
-    () async {
-      late SodiumSumo sodium;
-      try {
-        sodium = await SodiumSumoInit.init();
-      } catch (_) {
-        markTestSkipped('libsodium is unavailable in this Flutter test host');
-        return;
-      }
-      final suite = XChaChaVaultEnvelopeSuite(sodiumLoader: () async => sodium);
-      final key = Uint8List.fromList(List<int>.generate(32, (index) => index));
-      final nonce = Uint8List.fromList(
-        List<int>.generate(24, (index) => index + 32),
-      );
-      final plaintext = Uint8List.fromList(
-        utf8.encode('cross-client member secret'),
-      );
-      final encrypted = await suite.seal(
+  test('XChaCha authenticates every descriptor field', () async {
+    final suite = XChaChaVaultEnvelopeSuite();
+    final key = testKeyFrom(
+      'entry-key',
+      List<int>.generate(32, (index) => index),
+    );
+    final nonce = Uint8List.fromList(
+      List<int>.generate(24, (index) => index + 32),
+    );
+    final plaintext = Uint8List.fromList(
+      utf8.encode('cross-client member secret'),
+    );
+    final encrypted = await suite.seal(
+      descriptor: memberSecret(),
+      rootKey: key,
+      plaintext: plaintext,
+      nonce: nonce,
+    );
+    expect(
+      await suite.open(
         descriptor: memberSecret(),
         rootKey: key,
-        plaintext: plaintext,
-        nonce: nonce,
-      );
-      expect(
-        await suite.open(
-          descriptor: memberSecret(),
-          rootKey: key,
-          payload: encrypted,
-        ),
-        plaintext,
-      );
-      await expectLater(
-        suite.open(
-          descriptor: memberSecret(revision: 8),
-          rootKey: key,
-          payload: encrypted,
-        ),
-        throwsA(isA<EnvelopeException>()),
-      );
-    },
-  );
+        payload: encrypted,
+      ),
+      plaintext,
+    );
+    await expectLater(
+      suite.open(
+        descriptor: memberSecret(revision: 8),
+        rootKey: key,
+        payload: encrypted,
+      ),
+      throwsA(isA<EnvelopeException>()),
+    );
+  });
 
   test('wrapper context requires parent binding only for reason and grant', () {
     final reasonScope = EnvelopeScope(
@@ -411,6 +428,7 @@ void main() {
     );
     expect(
       () => WrapperContext(
+        suiteId: WrapperSuite.x25519SealedBoxV1,
         purpose: WrapperPurpose.reasonDek,
         scope: reasonScope,
         resourceRevision: 1,
@@ -423,6 +441,7 @@ void main() {
       throwsA(isA<EnvelopeException>()),
     );
     final context = WrapperContext(
+      suiteId: WrapperSuite.x25519SealedBoxV1,
       purpose: WrapperPurpose.reasonDek,
       scope: reasonScope,
       resourceRevision: 1,
@@ -433,7 +452,12 @@ void main() {
       recipientFingerprint: Uint8List.fromList(List.filled(32, 1)),
       parentDescriptorHash: WrapperContext.hashParent(memberSecret()),
     );
-    expect(ascii.decode(context.encode().sublist(0, 8)), 'PLDNX2W1');
+    expect(
+      ascii.decode(
+        const KeyWrapper().encodeContext(context.toDescriptor()).sublist(0, 8),
+      ),
+      'PLDNX2W1',
+    );
   });
 }
 
@@ -458,6 +482,7 @@ EnvelopeDescriptor _fixtureGrantDescriptor() => EnvelopeDescriptor(
   keyVersion: 3,
   memberKeyGeneration: 9,
   purposeData: GrantPurposeData(
+    wrapperSuite: WrapperSuite.x25519SealedBoxV1,
     entryRevision: 6,
     recipientKeyVersion: 4,
     recipientFingerprint: Uint8List.fromList(List.filled(32, 0x5a)),
@@ -473,6 +498,7 @@ EnvelopeDescriptor _fixtureGrantDescriptor() => EnvelopeDescriptor(
 WrapperContext _fixtureWrapperContext({
   int resourceRevision = 7,
 }) => WrapperContext(
+  suiteId: WrapperSuite.x25519SealedBoxV1,
   purpose: WrapperPurpose.grantDek,
   scope: EnvelopeScope(
     organizationId: EnvelopeId.parse('00112233-4455-6677-8899-aabbccddeeff'),
@@ -493,3 +519,8 @@ WrapperContext _fixtureWrapperContext({
     '4d15139ad8889449aa2d4d50fe916ed63397c16bbe20c2c06f3d74e4368ad374',
   ),
 );
+
+/// HKDF info of [descriptor]; production derives it inside the core's
+/// descriptor-envelope pair.
+Uint8List _kdfInfo(EnvelopeDescriptor descriptor) =>
+    vectors.encodeKdfContext(contextJson: descriptor.coreModelJson);

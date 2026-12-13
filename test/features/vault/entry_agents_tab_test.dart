@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +50,9 @@ void main() {
         userId: 'user',
         isOnboarded: true,
         isVaultLocked: false,
-        privateKey: Uint8List.fromList(List<int>.filled(32, 3)),
+        privateKey: testMemberPrivateKeyFrom(
+          Uint8List.fromList(List<int>.filled(32, 3)),
+        ),
       ),
     );
     when(() => auth.stream).thenAnswer((_) => const Stream.empty());

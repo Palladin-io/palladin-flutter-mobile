@@ -29,7 +29,7 @@ class AutoFillSourceFenceCodecTest {
     }
     @Test fun `authenticated encrypted configuration survives process state loss and rejects tampering`() {
         val profile = AutoFillSourceProfile("member", "org", "1", "24h", 1, "a".repeat(64))
-        val material = mapOf("accountId" to "member", "encryptedPrivateKey" to "synthetic-ciphertext",
+        val material = mapOf("accountId" to "member", "encryptedPrivateKey" to "synthetic-ciphertext", "memberKeyVersion" to 1,
             "kdf" to mapOf("securityVersion" to 2, "minimumSecurityVersion" to 1, "profileId" to "kdf",
                 "kdfSalt" to "salt", "credentialRevision" to 4, "privateKeyWrapRevision" to 3))
         val config = AutoFillSourceConfiguration.create(profile, material)!!

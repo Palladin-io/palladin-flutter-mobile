@@ -226,8 +226,9 @@ final class SharedMemberSourceFence {
         let required: Set<String> = ["securityVersion", "minimumSecurityVersion", "profileId", "kdfSalt", "credentialRevision", "privateKeyWrapRevision"]
         guard let accountID = account["accountId"] as? String, accountID == claims.principalId,
               let encrypted = account["encryptedPrivateKey"] as? String, !encrypted.isEmpty,
+              let memberKeyVersion = account["memberKeyVersion"] as? Int, memberKeyVersion >= 1,
               let kdf = account["kdf"] as? [String: Any],
-              Set(account.keys) == ["accountId", "encryptedPrivateKey", "kdf"],
+              Set(account.keys) == ["accountId", "encryptedPrivateKey", "memberKeyVersion", "kdf"],
               required.isSubset(of: Set(kdf.keys)),
               Set(kdf.keys).isSubset(of: required.union(["deviceWrapperMetadata"])),
               kdf["securityVersion"] is Int, kdf["minimumSecurityVersion"] is Int,

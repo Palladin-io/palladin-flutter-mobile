@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/member_index_entry.dart';
@@ -8,11 +7,12 @@ import 'member_sync_service.dart';
 import 'member_sync_session_authority_provider.dart';
 import 'member_vault_key_context_store.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 abstract interface class MemberEntryListLoader {
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 
   void lock();
@@ -23,7 +23,7 @@ abstract interface class MemberEntryListLoader {
 abstract interface class OnlineMemberEntryListLoader {
   Future<List<MemberIndexEntry>> loadOnline({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 }
 
@@ -31,16 +31,12 @@ abstract interface class OnlineMemberEntryListLoader {
 final class MemberEntryListService
     implements MemberEntryListLoader, OnlineMemberEntryListLoader {
   MemberEntryListService({
-    required VaultRemoteDatasource vaults,
-    required VaultRotationCryptoService keys,
-    required MemberSyncCoordinator sync,
-    required MemberSyncSessionAuthorityProvider authorityProvider,
+    required this._vaults,
+    required this._keys,
+    required this._sync,
+    required this._authorityProvider,
     MemberVaultKeyContextStore? keyContexts,
-  }) : _vaults = vaults,
-       _keys = keys,
-       _sync = sync,
-       _authorityProvider = authorityProvider,
-       _keyContexts = keyContexts ?? MemberVaultKeyContextStore();
+  }) : _keyContexts = keyContexts ?? MemberVaultKeyContextStore();
 
   final VaultRemoteDatasource _vaults;
   final VaultRotationCryptoService _keys;
@@ -53,9 +49,9 @@ final class MemberEntryListService
   @override
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       return Future.error(
         const FormatException('Member private key must be 32 bytes'),
       );
@@ -79,9 +75,9 @@ final class MemberEntryListService
   @override
   Future<List<MemberIndexEntry>> loadOnline({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       return Future.error(
         const FormatException('Member private key must be 32 bytes'),
       );
@@ -91,22 +87,26 @@ final class MemberEntryListService
 
   Future<List<MemberIndexEntry>> _load(
     String vaultId,
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     required bool allowCached,
   }) async {
     final generation = _lockGeneration;
-    final privateKeyCopy = Uint8List.fromList(memberPrivateKey);
     try {
       final authority = await _authorityProvider.current();
       var currentContext =
           _keyContexts.get(vaultId) ??
           await _refreshKeyContext(vaultId, generation);
       for (var attempt = 0; attempt < 2; attempt += 1) {
-        Uint8List? vaultKey;
+        core.SecretKeyHandle? vaultKey;
         try {
           vaultKey = await _keys.openMemberVaultKey(
             currentContext.memberVaultKey,
-            privateKeyCopy,
+            memberPrivateKey,
+            memberKeyVersion: MemberKeyAuthority.of(
+              memberPrivateKey,
+            ).keyVersion,
+            expectedOrganizationId: authority.organizationId,
+            expectedVaultId: vaultId,
           );
           _requireCurrent(generation);
           await _sync.synchronize(
@@ -128,7 +128,7 @@ final class MemberEntryListService
             rethrow;
           }
         } finally {
-          vaultKey?.fillRange(0, vaultKey.length, 0);
+          vaultKey?.dispose();
         }
       }
       throw StateError('Member key context retry exhausted');
@@ -141,13 +141,11 @@ final class MemberEntryListService
       final authority = await _authorityProvider.current();
       await _sync.unlockCached(
         vaultId: vaultId,
-        memberPrivateKey: privateKeyCopy,
+        memberPrivateKey: memberPrivateKey,
         authority: authority,
       );
       _requireCurrent(generation);
       return _sync.entries(vaultId);
-    } finally {
-      privateKeyCopy.fillRange(0, privateKeyCopy.length, 0);
     }
   }
 

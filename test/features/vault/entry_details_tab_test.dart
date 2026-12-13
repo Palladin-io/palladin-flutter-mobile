@@ -1,3 +1,4 @@
+import '../../support/vector_helpers.dart';
 import 'package:mobile_palladin/core/widgets/app_action_footer.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -43,7 +44,9 @@ void main() {
     userId: 'u1',
     isOnboarded: true,
     isVaultLocked: false,
-    privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+    privateKey: testMemberPrivateKeyFrom(
+      Uint8List.fromList(List<int>.filled(32, 7)),
+    ),
   );
 
   _MockAuthBloc authBloc(AuthState state) {
@@ -106,7 +109,9 @@ void main() {
     );
     await cubit.revealForEdit(
       entry: entry,
-      privateKey: Uint8List.fromList(List<int>.filled(32, 7)),
+      privateKey: testMemberPrivateKeyFrom(
+        Uint8List.fromList(List<int>.filled(32, 7)),
+      ),
     );
     addTearDown(cubit.close);
     final auth = authBloc(unlockedAuth());

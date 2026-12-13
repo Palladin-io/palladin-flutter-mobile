@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// Security boundary for revoking all native AutoFill credentials.
 abstract interface class AutoFillCacheInvalidator {
@@ -20,7 +20,7 @@ abstract interface class AutoFillCacheInvalidator {
 /// Authorizes provider access strictly from already committed local metadata.
 abstract interface class AutoFillPreparedCacheSynchronizer {
   Future<void> synchronizePrepared({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required Iterable<String> vaultIds,
   });
 }

@@ -44,10 +44,12 @@ internal object AutoFillAccountUnlockDigest {
     private val kdfFields = setOf("securityVersion", "minimumSecurityVersion", "profileId", "kdfSalt", "credentialRevision", "privateKeyWrapRevision")
     fun canonical(value: Any?, principal: String): Map<String, Any?>? = runCatching {
         val account = value as? Map<*, *> ?: return null
-        require(account.keys == setOf("accountId", "encryptedPrivateKey", "kdf"))
+        require(account.keys == setOf("accountId", "encryptedPrivateKey", "memberKeyVersion", "kdf"))
         require(account["accountId"] == principal && principal.isNotBlank())
         val encrypted = account["encryptedPrivateKey"] as? String ?: return null
         require(encrypted.isNotBlank())
+        val memberKeyVersion = account["memberKeyVersion"]
+        require((memberKeyVersion is Int || memberKeyVersion is Long) && (memberKeyVersion as Number).toLong() >= 1)
         val kdf = account["kdf"] as? Map<*, *> ?: return null
         require(kdf.keys.containsAll(kdfFields) && (kdf.keys - kdfFields).all { it == "deviceWrapperMetadata" })
         fun integer(key: String): Long {
@@ -63,14 +65,15 @@ internal object AutoFillAccountUnlockDigest {
             "kdfSalt" to string("kdfSalt"), "credentialRevision" to integer("credentialRevision"),
             "privateKeyWrapRevision" to integer("privateKeyWrapRevision"))
         if (metadata != null) canonicalKdf["deviceWrapperMetadata"] = metadata
-        mapOf("accountId" to principal, "encryptedPrivateKey" to encrypted, "kdf" to canonicalKdf)
+        mapOf("accountId" to principal, "encryptedPrivateKey" to encrypted,
+            "memberKeyVersion" to (memberKeyVersion as Number).toLong(), "kdf" to canonicalKdf)
     }.getOrNull()
 
     fun from(value: Any?, principal: String): String? {
         val account = canonical(value, principal) ?: return null
         val kdf = account["kdf"] as Map<*, *>
-        val bytes = JSONArray().put("palladin-account-unlock-v1").put(account["accountId"])
-            .put(account["encryptedPrivateKey"]).put(kdf["securityVersion"]).put(kdf["minimumSecurityVersion"])
+        val bytes = JSONArray().put("palladin-account-unlock-v2").put(account["accountId"])
+            .put(account["encryptedPrivateKey"]).put(account["memberKeyVersion"]).put(kdf["securityVersion"]).put(kdf["minimumSecurityVersion"])
             .put(kdf["profileId"]).put(kdf["kdfSalt"]).put(kdf["credentialRevision"])
             .put(kdf["privateKeyWrapRevision"]).put(kdf["deviceWrapperMetadata"] ?: JSONObject.NULL)
             .toString().toByteArray(Charsets.UTF_8)

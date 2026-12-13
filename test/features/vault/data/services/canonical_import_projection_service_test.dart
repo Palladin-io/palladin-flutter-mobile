@@ -1,8 +1,8 @@
-import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
@@ -14,33 +14,12 @@ import 'package:mobile_palladin/features/vault/data/services/vault_crypto_servic
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/import_draft.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:sodium_libs/sodium_libs_sumo.dart';
 
 class _Vaults extends Mock implements VaultRemoteDatasource {}
 
 class _VaultCrypto extends Mock implements VaultCryptoService {}
 
 class _EntryCrypto extends Mock implements EntryV2CryptoService {}
-
-Future<SodiumSumo?> _loadSodium() async {
-  try {
-    final configured = Platform.environment['PALLADIN_LIBSODIUM_PATH'];
-    if (configured != null) {
-      return await sodium_ffi.SodiumSumoInit.init(
-        () => DynamicLibrary.open(configured),
-      );
-    }
-    if (Platform.isLinux) {
-      return await sodium_ffi.SodiumSumoInit.init(
-        () => DynamicLibrary.open('libsodium.so'),
-      );
-    }
-    return await SodiumSumoInit.init();
-  } catch (_) {
-    return null;
-  }
-}
 
 void main() {
   const vaultId = '22222233-4455-4677-8899-aabbccddeeff';
@@ -68,12 +47,15 @@ void main() {
 
   test('preserves the imported password code points verbatim', () async {
     const decomposedPassword = 'synthetic-e\u0301-secret';
-    final vaultKey = Uint8List(32)..fillRange(0, 32, 1);
-    final discoveryKey = Uint8List(32)..fillRange(0, 32, 2);
+    final vaultKey = testVaultKey(1);
+    final discoveryKey = testVaultDiscoveryKey(2);
     when(
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => _openedVault(vaultKey: vaultKey, discoveryKey: discoveryKey),
@@ -119,31 +101,32 @@ void main() {
           payload: {'username': 'alice', 'password': decomposedPassword},
         ),
       ],
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+      ),
     );
 
     final content = capturedSecret.content as CredentialSecretContent;
     expect(content.password, decomposedPassword);
     expect(content.password, isNot('synthetic-é-secret'));
-    expect(vaultKey, everyElement(0));
-    expect(discoveryKey, everyElement(0));
+    expect(vaultKey.isDisposed, isTrue);
+    expect(discoveryKey.isDisposed, isTrue);
   });
 
   test(
     'uses the canonical create pipeline and emits ciphertext-only contracts',
     () async {
-      final sodium = await _loadSodium();
-      if (sodium == null) {
-        markTestSkipped('libsodium is unavailable in this Flutter test host');
-        return;
-      }
-      final retainedVaultKey = Uint8List(32)..fillRange(0, 32, 1);
-      final openedVaultKey = Uint8List.fromList(retainedVaultKey);
-      final openedDiscoveryKey = Uint8List(32)..fillRange(0, 32, 2);
+      final retainedVaultKey = testVaultKey(1);
+      final openedVaultKey = testVaultKey(1);
+      final openedDiscoveryKey = testVaultDiscoveryKey(2);
       when(
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
           memberPrivateKey: any(named: 'memberPrivateKey'),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
         ),
       ).thenAnswer(
         (_) async => _openedVault(
@@ -151,9 +134,7 @@ void main() {
           discoveryKey: openedDiscoveryKey,
         ),
       );
-      final entryCrypto = EntryV2CryptoService(
-        sodiumLoader: () async => sodium,
-      );
+      final entryCrypto = EntryV2CryptoService();
 
       const decomposedPassword = 'synthetic-e\u0301-secret';
       final result =
@@ -179,7 +160,10 @@ void main() {
                 urlDomain: 'example.invalid',
               ),
             ],
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+            ),
           );
 
       final wire = result.single.toString();
@@ -209,6 +193,9 @@ void main() {
           result.single['memberSecret']! as Map,
         ),
         vaultKey: retainedVaultKey,
+        organizationId: entryScope(entryKey).organizationId,
+        vaultId: entryScope(entryKey).vaultId,
+        entryId: entryScope(entryKey).entryId,
       );
       final content = Map<String, dynamic>.from(secret['content']! as Map);
       final policy = Map<String, dynamic>.from(
@@ -221,19 +208,22 @@ void main() {
       expect(policy['credential.username'], 'discovery');
       expect(policy['credential.urlDomain'], 'discovery');
       expect(policy['credential.totp'], 'onGrantDerived');
-      expect(openedVaultKey, everyElement(0));
-      expect(openedDiscoveryKey, everyElement(0));
-      retainedVaultKey.fillRange(0, retainedVaultKey.length, 0);
+      expect(openedVaultKey.isDisposed, isTrue);
+      expect(openedDiscoveryKey.isDisposed, isTrue);
+      retainedVaultKey.dispose();
     },
   );
 
   test('rejects a decrypted Vault wrapper bound to another Vault', () async {
-    final vaultKey = Uint8List(32)..fillRange(0, 32, 1);
-    final discoveryKey = Uint8List(32)..fillRange(0, 32, 2);
+    final vaultKey = testVaultKey(1);
+    final discoveryKey = testVaultDiscoveryKey(2);
     when(
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => _openedVault(
@@ -258,7 +248,10 @@ void main() {
             payload: {'username': 'user', 'password': 'password'},
           ),
         ],
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '00112233-4455-4677-8899-aabbccddeeff',
+        ),
       ),
       throwsA(
         isA<CanonicalImportPreparationException>().having(
@@ -268,20 +261,20 @@ void main() {
         ),
       ),
     );
-    expect(vaultKey, everyElement(0));
-    expect(discoveryKey, everyElement(0));
+    expect(vaultKey.isDisposed, isTrue);
+    expect(discoveryKey.isDisposed, isTrue);
   });
 }
 
 OpenedVaultProjection _openedVault({
   String vaultId = '22222233-4455-4677-8899-aabbccddeeff',
-  Uint8List? vaultKey,
-  Uint8List? discoveryKey,
+  core.SecretKeyHandle? vaultKey,
+  core.SecretKeyHandle? discoveryKey,
 }) => OpenedVaultProjection(
   organizationId: '00112233-4455-4677-8899-aabbccddeeff',
   vaultId: vaultId,
-  vaultKey: vaultKey ?? Uint8List(32),
-  vaultDiscoveryKey: discoveryKey ?? Uint8List(32),
+  vaultKey: vaultKey ?? testVaultKey(0),
+  vaultDiscoveryKey: discoveryKey ?? testVaultDiscoveryKey(0),
   metadata: const MemberVaultMetadata(
     name: 'Personal',
     description: null,

@@ -5,15 +5,14 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as image;
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/sodium_provider.dart';
 import '../datasources/entry_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
-import 'vault_protocol/vault_protocol_kdf.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 enum PresentationAssetTarget {
   vault(1),
@@ -57,27 +56,20 @@ final class PresentationAssetValue {
 /// One zero-knowledge pipeline for Vault and Entry presentation assets.
 class EncryptedPresentationAssetService {
   EncryptedPresentationAssetService({
-    required VaultRemoteDatasource remote,
-    required EntryRemoteDatasource entries,
-    required VaultRotationCryptoService keys,
-    required EntryV2CryptoService entryCrypto,
-    Future<SodiumSumo> Function()? sodiumLoader,
-  }) : _remote = remote,
-       _entries = entries,
-       _keys = keys,
-       _entryCrypto = entryCrypto,
-       _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+    required this._remote,
+    required this._entries,
+    required this._keys,
+    required this._entryCrypto,
+  });
 
   static const maximumPlaintextBytes = 2 * 1024 * 1024;
-  static const maximumCiphertextBytes = 5 * 1024 * 1024;
+  static const maximumCiphertextBytes = maximumPlaintextBytes + 100;
   static const maximumDimension = 2048;
   static const maximumPixels = 4 * 1024 * 1024;
-  static const _magic = 'PLDNV2AS';
   final VaultRemoteDatasource _remote;
   final EntryRemoteDatasource _entries;
   final VaultRotationCryptoService _keys;
   final EntryV2CryptoService _entryCrypto;
-  final Future<SodiumSumo> Function() _sodiumLoader;
   final Set<PresentationAssetValue> _liveValues = {};
 
   /// Releases an owned decoded byte buffer as soon as its widget is disposed.
@@ -99,7 +91,7 @@ class EncryptedPresentationAssetService {
     required String vaultId,
     String? entryId,
     required File file,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final length = await file.length();
     if (length < 1 || length > maximumPlaintextBytes) {
@@ -126,75 +118,30 @@ class EncryptedPresentationAssetService {
     required String vaultId,
     String? entryId,
     required Uint8List plaintext,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final mediaType = _inspect(plaintext);
     final context = await _context(target, vaultId, entryId, memberPrivateKey);
-    Uint8List? assetKey, nonce, aad, container, digest;
-    SecureKey? secureKey;
+    Uint8List? container, digest;
     try {
       final assetId = _uuidV4();
-      assetKey = deriveVaultProjectionKey(
-        context.baseKey,
-        VaultKdfContext(
-          purpose: VaultKdfPurpose.encryptedAsset,
-          resourceKind: target.id,
-          organizationId: context.organizationId,
-          vaultId: vaultId,
-          entryId: entryId,
-          keyVersion: context.keyVersion,
-          memberKeyGeneration: context.generation,
+      final sealed = _call(
+        () => core.sealPresentationAsset(
+          plaintext: plaintext,
+          mime: mediaType.wire,
+          scopeJson: _scope(context, vaultId, assetId, entryId),
+          baseKey: context.baseKey,
         ),
       );
-      final sodium = await _sodiumLoader();
-      nonce = sodium.randombytes.buf(
-        sodium.crypto.aeadXChaCha20Poly1305IETF.nonceBytes,
-      );
-      aad = _aad(
-        context.organizationId,
-        vaultId,
-        assetId,
-        target,
-        entryId,
-        mediaType,
-        context.keyVersion,
-        context.generation,
-      );
-      secureKey = SecureKey.fromList(sodium, assetKey);
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: plaintext,
-        nonce: nonce,
-        key: secureKey,
-        additionalData: aad,
-      );
-      container = VaultProtocolBytes.concat([
-        VaultProtocolBytes.utf8Encode(_magic),
-        VaultProtocolBytes.u16(1),
-        VaultProtocolBytes.u16(2),
-        VaultProtocolBytes.u16(1),
-        VaultProtocolBytes.u16(target.id),
-        VaultProtocolBytes.u16(mediaType.id),
-        VaultProtocolBytes.u16(0),
-        VaultProtocolBytes.u32(context.keyVersion),
-        VaultProtocolBytes.u32(context.generation),
-        VaultProtocolBytes.uuid(assetId),
-        entryId == null ? Uint8List(16) : VaultProtocolBytes.uuid(entryId),
-        nonce,
-        ciphertext,
-      ]);
-      if (container.length > maximumCiphertextBytes) {
-        throw const PresentationAssetException(
-          PresentationAssetErrorKind.tooLarge,
-        );
-      }
-      digest = Uint8List.fromList(sha256.convert(container).bytes);
+      container = sealed;
+      digest = Uint8List.fromList(sha256.convert(sealed).bytes);
       await _remote.uploadEncryptedAsset(vaultId, {
         'vaultId': vaultId,
         'assetId': assetId,
         'target': target.id,
         'entryId': entryId,
         'mediaType': mediaType.wire,
-        'ciphertext': VaultProtocolBytes.base64UrlEncode(container),
+        'ciphertext': VaultProtocolBytes.base64UrlEncode(sealed),
         'ciphertextSha256': VaultProtocolBytes.base64UrlEncode(digest),
       });
       return 'asset:$assetId';
@@ -209,11 +156,7 @@ class EncryptedPresentationAssetService {
         PresentationAssetErrorKind.network,
       );
     } finally {
-      secureKey?.dispose();
       context.clear();
-      assetKey?.fillRange(0, assetKey.length, 0);
-      nonce?.fillRange(0, nonce.length, 0);
-      aad?.fillRange(0, aad.length, 0);
       container?.fillRange(0, container.length, 0);
       digest?.fillRange(0, digest.length, 0);
     }
@@ -224,7 +167,7 @@ class EncryptedPresentationAssetService {
     required PresentationAssetTarget target,
     required String vaultId,
     String? entryId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final parts = reference.split(':');
     if (parts.length != 2 || parts[0] != 'asset') {
@@ -267,68 +210,32 @@ class EncryptedPresentationAssetService {
           PresentationAssetErrorKind.corrupt,
         );
       }
-      final parsed = _parse(
-        container,
-        assetId,
-        target,
-        entryId,
-        metadata.mediaType,
-      );
-      context = await _context(target, vaultId, entryId, memberPrivateKey);
-      if (parsed.keyVersion != context.keyVersion ||
-          parsed.generation != context.generation) {
+      final mediaType = PresentationAssetMediaType.values
+          .where((value) => value.wire == metadata.mediaType)
+          .firstOrNull;
+      if (mediaType == null) {
         throw const PresentationAssetException(
           PresentationAssetErrorKind.scope,
         );
       }
-      final key = deriveVaultProjectionKey(
-        context.baseKey,
-        VaultKdfContext(
-          purpose: VaultKdfPurpose.encryptedAsset,
-          resourceKind: target.id,
-          organizationId: context.organizationId,
-          vaultId: vaultId,
-          entryId: entryId,
-          keyVersion: parsed.keyVersion,
-          memberKeyGeneration: parsed.generation,
+      context = await _context(target, vaultId, entryId, memberPrivateKey);
+      // The scope comes from the requested resource and current REST heads,
+      // never from the container header.
+      final opened = _call(
+        () => core.openPresentationAsset(
+          container: container!,
+          scopeJson: _scope(context!, vaultId, assetId, entryId),
+          baseKey: context.baseKey,
+          expectedMime: mediaType.wire,
         ),
       );
-      SecureKey? secureKey;
-      Uint8List? aad;
-      try {
-        final sodium = await _sodiumLoader();
-        secureKey = SecureKey.fromList(sodium, key);
-        aad = _aad(
-          context.organizationId,
-          vaultId,
-          assetId,
-          target,
-          entryId,
-          parsed.mediaType,
-          parsed.keyVersion,
-          parsed.generation,
-        );
-        plaintext = sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-          cipherText: parsed.ciphertext,
-          nonce: parsed.nonce,
-          key: secureKey,
-          additionalData: aad,
-        );
-      } catch (_) {
-        throw const PresentationAssetException(
-          PresentationAssetErrorKind.corrupt,
-        );
-      } finally {
-        secureKey?.dispose();
-        key.fillRange(0, key.length, 0);
-        aad?.fillRange(0, aad.length, 0);
-      }
-      if (_inspect(plaintext) != parsed.mediaType) {
+      plaintext = opened.bytes;
+      if (_inspect(plaintext) != mediaType) {
         throw const PresentationAssetException(
           PresentationAssetErrorKind.corrupt,
         );
       }
-      final result = PresentationAssetValue(plaintext, parsed.mediaType);
+      final result = PresentationAssetValue(plaintext, mediaType);
       _liveValues.add(result);
       plaintext = null;
       return result;
@@ -360,20 +267,22 @@ class EncryptedPresentationAssetService {
     PresentationAssetTarget target,
     String vaultId,
     String? entryId,
-    Uint8List privateKey,
+    core.SecretKeyHandle privateKey,
   ) async {
-    if (privateKey.length != 32 ||
+    if (privateKey.isDisposed ||
         (target == PresentationAssetTarget.entry) != (entryId != null)) {
       throw const PresentationAssetException(PresentationAssetErrorKind.scope);
     }
     final vault = await _remote.getEncryptedVault(vaultId);
-    final organizationId = vault['organizationId'] as String;
+    final member = MemberKeyAuthority.of(privateKey);
+    final organizationId = member.organizationId;
     final generation = vault['memberKeyGeneration'] as int;
     final vaultKeyVersion =
         (vault['currentKeyEpoch'] as Map)['vaultKeyVersion'] as int;
     final vaultKey = await _keys.openMemberVaultKey(
       Map<String, dynamic>.from(vault['memberVaultKey'] as Map),
       privateKey,
+      memberKeyVersion: member.keyVersion,
       expectedOrganizationId: organizationId,
       expectedVaultId: vaultId,
       expectedVaultKeyVersion: vaultKeyVersion,
@@ -410,10 +319,13 @@ class EncryptedPresentationAssetService {
       final entryDek = await _entryCrypto.openEntryDek(
         entryKey: wrapper,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
       );
       return _AssetContext(organizationId, keyVersion, generation, entryDek);
     } finally {
-      vaultKey.fillRange(0, vaultKey.length, 0);
+      vaultKey.dispose();
     }
   }
 
@@ -423,29 +335,13 @@ class EncryptedPresentationAssetService {
         PresentationAssetErrorKind.tooLarge,
       );
     }
-    final type =
-        bytes.length >= 24 && _prefix(bytes, [137, 80, 78, 71, 13, 10, 26, 10])
-        ? PresentationAssetMediaType.png
-        : bytes.length >= 4 &&
-              bytes[0] == 0xff &&
-              bytes[1] == 0xd8 &&
-              bytes[bytes.length - 2] == 0xff &&
-              bytes.last == 0xd9
-        ? PresentationAssetMediaType.jpeg
-        : bytes.length >= 30 &&
-              ascii.decode(bytes.sublist(0, 4), allowInvalid: true) == 'RIFF' &&
-              ascii.decode(bytes.sublist(8, 12), allowInvalid: true) == 'WEBP'
-        ? PresentationAssetMediaType.webp
-        : throw const PresentationAssetException(
-            PresentationAssetErrorKind.unsupportedFormat,
-          );
-    if (type == PresentationAssetMediaType.png && !_pngEndsExactly(bytes) ||
-        type == PresentationAssetMediaType.webp &&
-            _u32le(bytes, 4) + 8 != bytes.length) {
-      throw const PresentationAssetException(
-        PresentationAssetErrorKind.corrupt,
-      );
-    }
+    final mime = _call(
+      () => core.detectPresentationAssetMediaType(bytes: bytes),
+    );
+    _call(() => core.validatePresentationAsset(bytes: bytes, mime: mime));
+    final type = PresentationAssetMediaType.values.firstWhere(
+      (value) => value.wire == mime,
+    );
     final decoder = switch (type) {
       PresentationAssetMediaType.png => image.PngDecoder(),
       PresentationAssetMediaType.jpeg => image.JpegDecoder(),
@@ -482,84 +378,35 @@ class EncryptedPresentationAssetService {
     return type;
   }
 
-  _ParsedAsset _parse(
-    Uint8List value,
+  /// The asset scope from the requested resource and authenticated heads.
+  String _scope(
+    _AssetContext context,
+    String vaultId,
     String assetId,
-    PresentationAssetTarget target,
     String? entryId,
-    String mediaWire,
-  ) {
-    const header = 84;
-    if (value.length <= header + 16 ||
-        ascii.decode(value.sublist(0, 8)) != _magic ||
-        _u16(value, 8) != 1 ||
-        _u16(value, 10) != 2 ||
-        _u16(value, 12) != 1 ||
-        _u16(value, 14) != target.id ||
-        _u16(value, 18) != 0 ||
-        VaultProtocolBytes.hexEncode(Uint8List.sublistView(value, 28, 44)) !=
-            assetId.replaceAll('-', '') ||
-        (entryId == null
-            ? value.sublist(44, 60).any((b) => b != 0)
-            : VaultProtocolBytes.hexEncode(
-                    Uint8List.sublistView(value, 44, 60),
-                  ) !=
-                  entryId.replaceAll('-', ''))) {
-      throw const PresentationAssetException(PresentationAssetErrorKind.scope);
+  ) => jsonEncode({
+    'organizationId': context.organizationId,
+    'vaultId': vaultId,
+    'assetId': assetId,
+    'target': entryId == null ? 1 : 2,
+    'entryId': entryId,
+    'keyVersion': context.keyVersion,
+    'memberKeyGeneration': context.generation,
+  });
+
+  T _call<T>(T Function() operation) {
+    try {
+      return operation();
+    } on core.PalladinCryptoException catch (error) {
+      throw PresentationAssetException(switch (error.message) {
+        'too-large' => PresentationAssetErrorKind.tooLarge,
+        'unsupported-format' => PresentationAssetErrorKind.unsupportedFormat,
+        'scope-mismatch' || 'invalid-scope' => PresentationAssetErrorKind.scope,
+        _ => PresentationAssetErrorKind.corrupt,
+      });
     }
-    final media = PresentationAssetMediaType.values
-        .where((v) => v.id == _u16(value, 16) && v.wire == mediaWire)
-        .firstOrNull;
-    if (media == null) {
-      throw const PresentationAssetException(PresentationAssetErrorKind.scope);
-    }
-    return _ParsedAsset(
-      media,
-      _u32(value, 20),
-      _u32(value, 24),
-      Uint8List.sublistView(value, 60, 84),
-      Uint8List.sublistView(value, 84),
-    );
   }
 
-  Uint8List _aad(
-    String org,
-    String vault,
-    String asset,
-    PresentationAssetTarget target,
-    String? entry,
-    PresentationAssetMediaType media,
-    int keyVersion,
-    int generation,
-  ) => VaultProtocolBytes.concat([
-    VaultProtocolBytes.utf8Encode('PLDNV2AA'),
-    VaultProtocolBytes.u16(1),
-    VaultProtocolBytes.uuid(org),
-    VaultProtocolBytes.uuid(vault),
-    VaultProtocolBytes.uuid(asset),
-    VaultProtocolBytes.u16(target.id),
-    entry == null ? Uint8List(16) : VaultProtocolBytes.uuid(entry),
-    VaultProtocolBytes.u16(media.id),
-    VaultProtocolBytes.u32(keyVersion),
-    VaultProtocolBytes.u32(generation),
-  ]);
-  bool _prefix(Uint8List b, List<int> p) {
-    for (var i = 0; i < p.length; i++) {
-      if (b[i] != p[i]) return false;
-    }
-    return true;
-  }
-
-  bool _pngEndsExactly(Uint8List b) =>
-      b.length >= 12 &&
-      ascii.decode(b.sublist(b.length - 8, b.length - 4), allowInvalid: true) ==
-          'IEND' &&
-      _u32(b, b.length - 12) == 0;
-  int _u16(Uint8List b, int o) => (b[o] << 8) | b[o + 1];
-  int _u32(Uint8List b, int o) =>
-      (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
-  int _u32le(Uint8List b, int o) =>
-      b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
   String _uuidV4() {
     final b = Uint8List.fromList(
       List.generate(16, (_) => Random.secure().nextInt(256)),
@@ -581,19 +428,6 @@ final class _AssetContext {
   );
   final String organizationId;
   final int keyVersion, generation;
-  final Uint8List baseKey;
-  void clear() => baseKey.fillRange(0, baseKey.length, 0);
-}
-
-final class _ParsedAsset {
-  const _ParsedAsset(
-    this.mediaType,
-    this.keyVersion,
-    this.generation,
-    this.nonce,
-    this.ciphertext,
-  );
-  final PresentationAssetMediaType mediaType;
-  final int keyVersion, generation;
-  final Uint8List nonce, ciphertext;
+  final core.SecretKeyHandle baseKey;
+  void clear() => baseKey.dispose();
 }

@@ -1,11 +1,11 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../domain/entities/vault_entity.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../datasources/vault_remote_datasource.dart';
 import '../models/encrypted_vault_summary_model.dart';
 import 'member_vault_key_context_store.dart';
 import 'vault_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 final class DecryptedVaultList {
   const DecryptedVaultList({required this.vaults, required this.corruptIds});
@@ -16,13 +16,11 @@ final class DecryptedVaultList {
 /// Decrypts Vault summaries only while an unlocked Member key is supplied.
 class VaultListCryptoService {
   VaultListCryptoService({
-    required VaultRemoteDatasource remote,
-    required VaultCryptoService crypto,
+    required this._remote,
+    required this._crypto,
     MemberVaultKeyContextStore? keyContexts,
     this.maximumVaults = 2000,
-  }) : _remote = remote,
-       _crypto = crypto,
-       _keyContexts = keyContexts ?? MemberVaultKeyContextStore();
+  }) : _keyContexts = keyContexts ?? MemberVaultKeyContextStore();
 
   final VaultRemoteDatasource _remote;
   final VaultCryptoService _crypto;
@@ -32,9 +30,9 @@ class VaultListCryptoService {
   /// Loads and opens one canonical encrypted Vault projection.
   Future<VaultEntity> loadOne(
     String vaultId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     final json = await _remote.getEncryptedVault(vaultId);
@@ -45,8 +43,8 @@ class VaultListCryptoService {
   }
 
   /// Downloads bounded ciphertext pages and isolates corrupt Vaults.
-  Future<DecryptedVaultList> load(Uint8List memberPrivateKey) async {
-    if (memberPrivateKey.length != 32) {
+  Future<DecryptedVaultList> load(core.SecretKeyHandle memberPrivateKey) async {
+    if (memberPrivateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     final vaults = <VaultEntity>[];
@@ -76,9 +74,8 @@ class VaultListCryptoService {
 
   Future<VaultEntity> _decrypt(
     EncryptedVaultSummaryModel summary,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
-    final privateKeyCopy = Uint8List.fromList(memberPrivateKey);
     OpenedVaultProjection? opened;
     try {
       opened = await _crypto.openVaultProjection(
@@ -86,12 +83,16 @@ class VaultListCryptoService {
           'id': summary.id,
           'protocolVersion': summary.protocolVersion,
           'memberKeyGeneration': summary.memberKeyGeneration,
+          'metadataRevision': summary.metadataRevision,
           'memberVaultMetadata': summary.memberVaultMetadata,
           'memberVaultKey': summary.memberVaultKey,
           'currentKeyEpoch': summary.currentKeyEpoch,
           'discoveryKey': summary.discoveryKey,
         },
-        memberPrivateKey: privateKeyCopy,
+        memberPrivateKey: memberPrivateKey,
+        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
+        vaultId: summary.id,
       );
       final metadata = opened.metadata;
       _keyContexts.install(
@@ -120,13 +121,7 @@ class VaultListCryptoService {
         memberCount: summary.memberCount,
       );
     } finally {
-      privateKeyCopy.fillRange(0, privateKeyCopy.length, 0);
-      opened?.vaultKey.fillRange(0, opened.vaultKey.length, 0);
-      opened?.vaultDiscoveryKey?.fillRange(
-        0,
-        opened.vaultDiscoveryKey!.length,
-        0,
-      );
+      opened?.dispose();
     }
   }
 

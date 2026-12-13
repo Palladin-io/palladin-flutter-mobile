@@ -13,6 +13,8 @@ import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile_palladin/features/unlock/presentation/widgets/biometric_setup_card.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
+import '../../../../support/vector_helpers.dart';
+
 class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
 class _Keys extends Mock implements BiometricKeyStore {}
@@ -41,7 +43,7 @@ void main() {
         userId: 'dummy',
         isOnboarded: true,
         isVaultLocked: false,
-        masterKey: Uint8List(32),
+        masterKey: testMasterKey(),
       );
       when(() => auth.state).thenReturn(session);
       when(() => keys.generation).thenReturn(0);
@@ -110,7 +112,7 @@ void main() {
             userId: 'dummy',
             isOnboarded: true,
             isVaultLocked: false,
-            masterKey: Uint8List(32),
+            masterKey: testMasterKey(),
           ),
         );
         when(() => keys.isEnrolled()).thenAnswer((_) async => enrolled);

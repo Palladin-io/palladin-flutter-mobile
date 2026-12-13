@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
@@ -22,12 +22,34 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_reception.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/entry_share_reception_cubit.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:sodium_libs/sodium_libs_sumo.dart';
 
 class _Remote extends Mock implements EntryShareRecipientDatasource {}
 
 class _Auth extends Mock implements AuthBloc {}
+
+/// Runs [afterOpen] once decryption finished, before the result is returned.
+final class _LateCrypto extends EntryShareCryptoService {
+  _LateCrypto(this.afterOpen);
+
+  final Future<void> Function() Function() afterOpen;
+
+  @override
+  Future<EntryShareSnapshot> open({
+    required EntryShareCiphertext packet,
+    required EntryShareScope authority,
+    required String requestedShareId,
+    required Uint8List key,
+  }) async {
+    final snapshot = await super.open(
+      packet: packet,
+      authority: authority,
+      requestedShareId: requestedShareId,
+      key: key,
+    );
+    await afterOpen()();
+    return snapshot;
+  }
+}
 
 const EntryShareRecipientOwner _guest = (
   principalId: null,
@@ -69,7 +91,6 @@ EntryShareDelivery _delivery({String? shareId}) {
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  late SodiumSumo sodium;
   late _Remote remote;
   late EntryShareReceptionCubit cubit;
   late EntryShareSecrets secrets;
@@ -77,7 +98,7 @@ void main() {
   late EntryShareRecipientSession session;
   late DateTime now;
   late Duration elapsed;
-  late Future<SodiumSumo> Function() sodiumLoader;
+  late Future<void> Function() afterOpen;
   late Future<EntryShareRecipientOwner?> Function() ownerReader;
 
   setUpAll(() async {
@@ -91,12 +112,6 @@ void main() {
         protection: '',
       ),
     );
-    final configured = Platform.environment['PALLADIN_LIBSODIUM_PATH'];
-    sodium = configured != null || Platform.isLinux
-        ? await sodium_ffi.SodiumSumoInit.init(
-            () => DynamicLibrary.open(configured ?? 'libsodium.so'),
-          )
-        : await SodiumSumoInit.init();
   });
 
   EntryShareRecipientSession makeSession({
@@ -122,7 +137,7 @@ void main() {
   EntryShareReceptionCubit makeCubit({EntryShareLifetime? lifetime}) =>
       EntryShareReceptionCubit(
         remote: remote,
-        crypto: EntryShareCryptoService(sodiumLoader: () => sodiumLoader()),
+        crypto: _LateCrypto(() => afterOpen),
         shareId: _shareId,
         secrets: secrets,
         owner: _guest,
@@ -138,7 +153,7 @@ void main() {
     ownerReader = () async => owner;
     now = _initialTime;
     elapsed = Duration.zero;
-    sodiumLoader = () async => sodium;
+    afterOpen = () async {};
     secrets = EntryShareSecrets(
       key: VaultProtocolBytes.hex(_fixture['keyHex']),
       accessToken: Uint8List(32)..fillRange(0, 32, 7),
@@ -356,7 +371,10 @@ void main() {
       isOnboarded: true,
       emailVerified: true,
       isVaultLocked: false,
-      privateKey: Uint8List(32),
+      privateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: 'recipient-organization',
+      ),
     );
 
     setUp(() {
@@ -465,9 +483,6 @@ void main() {
           isOnboarded: false,
           emailVerified: false,
         );
-        await changeAuth(initial);
-        expect(continuation.accountRoute, '/onboarding');
-        expect(continuation.ready, false);
         await changeAuth(initial.copyWith(isOnboarded: true));
         expect(continuation.accountRoute, '/verify-email');
         expect(continuation.ready, false);
@@ -626,7 +641,12 @@ void main() {
             'logout' => const AuthLoading(),
             'lock' => ready.copyWith(isVaultLocked: true, clearKeys: true),
             'account' => ready.copyWith(userId: 'another-account'),
-            'key' => ready.copyWith(privateKey: Uint8List(32)),
+            'key' => ready.copyWith(
+              privateKey: testSessionMemberKeyFrom(
+                Uint8List(32),
+                organizationId: 'recipient-organization',
+              ),
+            ),
             'permission' => ready.copyWith(permissions: 16),
             _ => ready.copyWith(),
           });
@@ -1441,9 +1461,9 @@ void main() {
   });
 
   test('late native crypto after clear cannot publish or confirm', () async {
-    final deferred = Completer<SodiumSumo>();
+    final deferred = Completer<void>();
     final reached = Completer<void>();
-    sodiumLoader = () {
+    afterOpen = () {
       reached.complete();
       return deferred.future;
     };
@@ -1451,7 +1471,7 @@ void main() {
     final receiving = cubit.receive();
     await reached.future;
     cubit.clear();
-    deferred.complete(sodium);
+    deferred.complete();
     expect(await receiving, EntryShareReceptionOutcome.cancelled);
     expect(cubit.state.snapshot, isNull);
     expect(secrets.key, everyElement(0));

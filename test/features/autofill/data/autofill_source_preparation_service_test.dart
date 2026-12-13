@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../support/vector_helpers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -100,7 +101,7 @@ void main() {
         return metadata;
       });
       final publication = service.synchronizePrepared(
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         vaultIds: const [],
       );
       final result = expectLater(
@@ -146,7 +147,7 @@ void main() {
     'prepared source activates metadata without credential publication',
     () async {
       await service.synchronizePrepared(
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         vaultIds: const [],
       );
       expect(calls, ['beginSourceSession', 'activateSource']);
@@ -159,7 +160,7 @@ void main() {
   test('warm preparation reuses only an activated current index', () async {
     expect(service.preparedVaultIds(), isNull);
     await service.synchronizePrepared(
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       vaultIds: const [],
     );
     expect(service.preparedVaultIds(), isEmpty);
@@ -175,7 +176,7 @@ void main() {
 
   test('source invalidation immediately forbids warm reuse', () async {
     await service.synchronizePrepared(
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       vaultIds: const [],
     );
     final pending = access.invalidate();
@@ -186,7 +187,7 @@ void main() {
 
   test('changed metadata or expired lease forbids warm reuse', () async {
     await service.synchronizePrepared(
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       vaultIds: const [],
     );
     when(
@@ -197,7 +198,7 @@ void main() {
 
   test('account or authority replacement prevents reuse', () async {
     await service.synchronizePrepared(
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       vaultIds: const [],
     );
     authorityRevision++;
@@ -206,7 +207,7 @@ void main() {
 
   test('new source session cannot inherit ready indexes', () async {
     await service.synchronizePrepared(
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       vaultIds: const [],
     );
     await access.begin(
@@ -219,7 +220,7 @@ void main() {
 
   test('native rejection removes previous ready state', () async {
     await service.synchronizePrepared(
-      privateKey: Uint8List(32),
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       vaultIds: const [],
     );
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -228,7 +229,7 @@ void main() {
     });
     await expectLater(
       service.synchronizePrepared(
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         vaultIds: const [],
       ),
       throwsStateError,
@@ -244,7 +245,7 @@ void main() {
       ).thenThrow(const LocalMemberEntryReadInvalidatedException());
       await expectLater(
         service.synchronizePrepared(
-          privateKey: Uint8List(32),
+          privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           vaultIds: const [],
         ),
         throwsA(isA<LocalMemberEntryReadInvalidatedException>()),

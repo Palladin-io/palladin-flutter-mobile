@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../../core/utils/app_logger.dart';
 import '../../../vault/data/services/member_entry_list_service.dart';
 import '../../../vault/domain/entities/member_index_entry.dart';
@@ -22,7 +21,7 @@ final class GrantEntryLabelResolver {
 
   final Future<List<MemberIndexEntry>> Function({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   })
   _load;
 
@@ -43,7 +42,7 @@ final class GrantEntryLabelResolver {
 
   Future<Map<GrantEntryLabelTarget, String>> resolve({
     required List<GrantModel> grants,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool Function() isSessionCurrent,
   }) async {
     final grantsByVault = <String, List<GrantModel>>{};

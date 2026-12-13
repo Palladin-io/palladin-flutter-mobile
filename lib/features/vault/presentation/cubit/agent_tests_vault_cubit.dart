@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -34,15 +33,14 @@ class AgentTestsVaultCubit extends Cubit<AgentTestsVaultState> {
   final AgentTestsVaultSeeder seeder;
 
   Future<void> ensure({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     String? existingVaultId,
   }) async {
     if (state is AgentTestsVaultCreating) return;
     emit(const AgentTestsVaultCreating());
-    final keyCopy = Uint8List.fromList(privateKey);
     try {
       final vaultId = await seeder.ensure(
-        memberPrivateKey: keyCopy,
+        memberPrivateKey: privateKey,
         existingVaultId: existingVaultId,
       );
       if (!isClosed) emit(AgentTestsVaultReady(vaultId));
@@ -52,8 +50,6 @@ class AgentTestsVaultCubit extends Cubit<AgentTestsVaultState> {
         'Agent Tests Vault creation failed: ${error.runtimeType}',
       );
       if (!isClosed) emit(const AgentTestsVaultFailed());
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
     }
   }
 }

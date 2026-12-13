@@ -1,10 +1,13 @@
 import 'dart:typed_data';
+
 import 'activity_adapters.dart';
 import 'vault_adapters.dart';
+
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 
 import 'package:dio/dio.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -90,6 +93,12 @@ class PreviewPreferences implements UserPreferences {
   }
 }
 
+core.SecretKeyHandle previewMasterKey() =>
+    core.SecretKeyHandle.importFromDeviceEnvelope(bytes: Uint8List(32));
+
+core.SecretKeyHandle previewMemberPrivateKey() =>
+    core.generateMemberKeyPair(suiteId: 'palladin-xwing-v1').takePrivateKey();
+
 AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   userId: 'demo-user',
   email: 'alex@example.com',
@@ -97,8 +106,8 @@ AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   isVaultLocked: locked,
   permissions: 0x7fffffff,
   authProvider: 'password',
-  masterKey: locked ? null : Uint8List(32),
-  privateKey: locked ? null : Uint8List(32),
+  masterKey: locked ? null : previewMasterKey(),
+  privateKey: locked ? null : previewMemberPrivateKey(),
 );
 
 class PreviewAuth extends Bloc<AuthEvent, AuthState> implements AuthBloc {
@@ -118,8 +127,7 @@ class PreviewAuth extends Bloc<AuthEvent, AuthState> implements AuthBloc {
       } else if (event is VaultLockRequested) {
         emit(demoSession(locked: true));
       } else if (event is VaultUnlocked ||
-          event is PasswordSessionEstablished ||
-          event is AuthLoginWithGoogle) {
+          event is PasswordSessionEstablished) {
         emit(demoSession());
       } else {
         throw UnsupportedError('Preview auth event: ${event.runtimeType}');
@@ -135,7 +143,13 @@ class PreviewLogin extends Cubit<LoginState> implements LoginCubit {
   @override
   Future<void> login({required String email, required String password}) async {
     if (email.trim().isEmpty || password.isEmpty) return;
-    emit(LoginSuccess(masterKey: Uint8List(32), privateKey: Uint8List(32)));
+    emit(
+      LoginSuccess(
+        masterKey: previewMasterKey(),
+        privateKey: previewMemberPrivateKey(),
+        memberKeyVersion: 1,
+      ),
+    );
   }
 
   @override
@@ -147,9 +161,19 @@ class PreviewUnlock extends Cubit<UnlockState> implements UnlockCubit {
   @override
   Future<bool> isBiometricAvailable() async => false;
   @override
-  Future<void> unlock(String password, {String? defaultVaultName}) async {
+  Future<void> unlock(
+    String password, {
+    String? defaultVaultName,
+    Uint8List? accountSecret,
+  }) async {
     if (password.isEmpty) return;
-    emit(UnlockSuccess(masterKey: Uint8List(32), privateKey: Uint8List(32)));
+    emit(
+      UnlockSuccess(
+        masterKey: previewMasterKey(),
+        privateKey: previewMemberPrivateKey(),
+        memberKeyVersion: 1,
+      ),
+    );
   }
 
   @override
@@ -201,7 +225,7 @@ class PreviewDashboard extends Cubit<DashboardState> implements DashboardCubit {
 class PreviewSearch extends Cubit<SearchState> implements SearchCubit {
   PreviewSearch() : super(const SearchIdle());
   @override
-  void prepare(Uint8List key, {required String principalId}) {}
+  void prepare(core.SecretKeyHandle key, {required String principalId}) {}
   @override
   void query(String query) {
     if (query.isEmpty) {
@@ -273,8 +297,6 @@ class PreviewEnvironment implements EnvConfig {
   String get posthogKey => '';
   @override
   String get posthogHost => '';
-  @override
-  String get googleServerClientId => '';
   @override
   bool get usesStagingBackend => false;
   @override

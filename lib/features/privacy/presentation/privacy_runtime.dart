@@ -46,7 +46,6 @@ class _PrivacyRuntimeState extends State<PrivacyRuntime>
           '/share',
           '/login',
           '/register',
-          '/onboarding',
           '/verify-email',
           '/unlock',
           '/recovery',

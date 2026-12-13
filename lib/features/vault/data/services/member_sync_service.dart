@@ -1,6 +1,6 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import '../../domain/entities/member_index_entry.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
@@ -13,6 +13,7 @@ import 'member_sync_cache.dart';
 import 'member_search_index_cache.dart';
 import 'member_search_index_codec.dart';
 import 'vault_rotation_crypto_service.dart';
+import '../../../../core/crypto/member_key_authority.dart';
 
 /// Authenticated session claims used as independent authority for cached
 /// access-context bindings. Values come from the current verified API token.
@@ -160,7 +161,7 @@ abstract interface class DurableMemberIndexUpdates {
 abstract interface class MemberSyncCoordinator implements MemberIndexReader {
   Future<MemberSyncResult> synchronize({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -168,12 +169,12 @@ abstract interface class MemberSyncCoordinator implements MemberIndexReader {
 
   Future<void> unlockCached({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   });
 
   Future<List<String>> unlockAllCached({
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   });
 
@@ -190,21 +191,17 @@ final class MemberSyncService
         MemberAutoFillMetadataReader,
         CurrentEntryCacheInvalidator {
   MemberSyncService({
-    required MemberSyncRemote remote,
-    required MemberSyncCache cache,
-    required EntryV2CryptoService entryCrypto,
-    required VaultRotationCryptoService vaultKeys,
+    required this._remote,
+    required this._cache,
+    required this._entryCrypto,
+    required this._vaultKeys,
     MemberSearchIndexCodec? searchIndexCodec,
     DateTime Function()? now,
     this.maximumIndexedEntries = VaultPerformanceBudget.maximumIndexedEntries,
     this.decryptConcurrency =
         VaultPerformanceBudget.memberIndexDecryptConcurrency,
     this.maximumSnapshotRestarts = 2,
-  }) : _remote = remote,
-       _cache = cache,
-       _entryCrypto = entryCrypto,
-       _vaultKeys = vaultKeys,
-       _searchIndexCodec = searchIndexCodec ?? MemberSearchIndexCodec(),
+  }) : _searchIndexCodec = searchIndexCodec ?? MemberSearchIndexCodec(),
        _now = now ?? DateTime.now {
     if (maximumIndexedEntries < 1 ||
         decryptConcurrency < 1 ||
@@ -255,7 +252,7 @@ final class MemberSyncService
   @override
   Future<MemberSyncResult> synchronize({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -264,15 +261,13 @@ final class MemberSyncService
     if (_profileQuarantined) {
       return Future.error(const MemberSyncProfileQuarantinedException());
     }
-    if (vaultKey.length != 32) {
-      return Future.error(
-        const FormatException('Vault key must be exactly 32 bytes'),
-      );
+    if (vaultKey.isDisposed) {
+      return Future.error(const FormatException('Vault key is disposed'));
     }
     final active = _running[vaultId];
     if (active != null) return active;
     final generation = _lockGeneration;
-    final core = _synchronizeWithBoundedSnapshots(
+    final work = _synchronizeWithBoundedSnapshots(
       vaultId: vaultId,
       vaultKey: vaultKey,
       minimumMemberKeyGeneration: minimumMemberKeyGeneration,
@@ -281,7 +276,7 @@ final class MemberSyncService
       generation: generation,
     );
     late final Future<MemberSyncResult> operation;
-    operation = core
+    operation = work
         .catchError((Object error, StackTrace stackTrace) {
           // An unsuccessful synchronization provides no proof that publication
           // authority remained unchanged, including a partially committed delta.
@@ -299,7 +294,7 @@ final class MemberSyncService
 
   Future<MemberSyncResult> _synchronizeWithBoundedSnapshots({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -346,7 +341,7 @@ final class MemberSyncService
 
   Future<MemberSyncResult> _synchronizeOnce({
     required String vaultId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -399,9 +394,11 @@ final class MemberSyncService
   @override
   Future<void> unlockCached({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   }) async {
+    // An unbound Member key must fail before the purge-on-failure path.
+    final memberKeyVersion = MemberKeyAuthority.of(memberPrivateKey).keyVersion;
     _knownVaults.add(vaultId);
     final generation = _lockGeneration;
     if (_profileQuarantined || _revokedVaults.contains(vaultId)) return;
@@ -426,6 +423,7 @@ final class MemberSyncService
       final vaultKey = await _vaultKeys.openMemberVaultKey(
         state.memberVaultKey,
         memberPrivateKey,
+        memberKeyVersion: memberKeyVersion,
         expectedOrganizationId: authority.organizationId,
         expectedVaultId: vaultId,
         expectedVaultKeyVersion: state.accessContext.vaultKeyVersion,
@@ -447,7 +445,7 @@ final class MemberSyncService
           generation: generation,
         );
       } finally {
-        vaultKey.fillRange(0, vaultKey.length, 0);
+        vaultKey.dispose();
       }
     } on _MemberSyncInvalidated {
       // lock() already revoked every runtime projection. Preserve this typed
@@ -466,10 +464,10 @@ final class MemberSyncService
   /// the authenticated [authority] before its local index becomes readable.
   @override
   Future<List<String>> unlockAllCached({
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required MemberSyncSessionAuthority authority,
   }) async {
-    if (memberPrivateKey.length != 32) {
+    if (memberPrivateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     final sessionEpoch = _sessionEpoch;
@@ -504,7 +502,7 @@ final class MemberSyncService
   Future<void> _unlockCached({
     required String vaultId,
     required String organizationId,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumMemberKeyGeneration,
     required int expectedVaultKeyVersion,
     required int generation,
@@ -588,7 +586,7 @@ final class MemberSyncService
 
   Future<void> _persistSearchIndex(
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int generation,
     MemberSyncCacheState state,
     Map<String, MemberIndexEntry> index, {
@@ -868,7 +866,7 @@ final class MemberSyncService
 
   Future<MemberSyncResult> _snapshot(
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     MemberSyncSessionAuthority authority,
     Map<String, dynamic> authoritativeMemberVaultKey,
@@ -959,7 +957,7 @@ final class MemberSyncService
   Future<String> _closeSnapshotDelta({
     required String vaultId,
     required String afterSequence,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required int minimumGeneration,
     required MemberSyncSessionAuthority authority,
     required Map<String, dynamic> authoritativeMemberVaultKey,
@@ -1059,7 +1057,7 @@ final class MemberSyncService
   Future<MemberSyncResult> _delta(
     String vaultId,
     String afterSequence,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     MemberSyncSessionAuthority authority,
     Map<String, dynamic> authoritativeMemberVaultKey,
@@ -1699,7 +1697,7 @@ final class MemberSyncService
     List<MemberSyncItemModel> items,
     String organizationId,
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     int expectedVaultKeyVersion,
   ) async {
@@ -1730,13 +1728,13 @@ final class MemberSyncService
     MemberSyncItemModel item,
     String organizationId,
     String vaultId,
-    Uint8List vaultKey,
+    core.SecretKeyHandle vaultKey,
     int minimumGeneration,
     int expectedVaultKeyVersion,
   ) async {
     final entryKey = item.entryKey!;
     final memberIndex = item.memberIndex!;
-    Uint8List? entryDek;
+    core.SecretKeyHandle? entryDek;
     try {
       _validateHeadCoordinates(
         item,
@@ -1757,17 +1755,23 @@ final class MemberSyncService
       entryDek = await _entryCrypto.openEntryDek(
         entryKey: entryKey,
         vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: item.entryId,
       );
-      if (entryDek.length != 32) {
-        throw const FormatException('Unwrapped Entry DEK must be 32 bytes');
+      try {
+        final decoded = await _entryCrypto.openMemberIndex(
+          envelope: memberIndex,
+          vaultKey: entryDek,
+        );
+        return _parseIndex(item, decoded);
+      } on VaultPlaintextFormatException {
+        // Authenticated plaintext that fails the shared contract is listed as
+        // unreadable; it must not hide the rest of the Vault.
+        return _unreadable(item);
       }
-      final decoded = await _entryCrypto.openMemberIndex(
-        envelope: memberIndex,
-        vaultKey: entryDek,
-      );
-      return _parseIndex(item, decoded);
     } finally {
-      entryDek?.fillRange(0, entryDek.length, 0);
+      entryDek?.dispose();
     }
   }
 
@@ -1851,9 +1855,6 @@ final class MemberSyncService
     MemberSyncItemModel item,
     Map<String, dynamic> json,
   ) {
-    if (!json.containsKey('schema')) {
-      return _parseCompactIndex(item, json);
-    }
     final index = MemberIndex.fromJson(Map<String, Object?>.from(json));
     final fields = <String>[
       index.memberLabel,
@@ -1881,100 +1882,16 @@ final class MemberSyncService
     );
   }
 
-  /// Parses the compact MemberIndex contract emitted by the active web Vault
-  /// v2 writer. This is a closed protocol variant, not a permissive legacy
-  /// fallback: unknown keys and values fail closed as corrupt projections.
-  MemberIndexEntry _parseCompactIndex(
-    MemberSyncItemModel item,
-    Map<String, dynamic> json,
-  ) {
-    const requiredKeys = {'memberLabel', 'entryType', 'searchFields'};
-    const allowedKeys = {...requiredKeys, 'iconReference', 'autofillDomains'};
-    if (!json.keys.toSet().containsAll(requiredKeys) ||
-        json.keys.any((key) => !allowedKeys.contains(key))) {
-      throw const VaultPlaintextFormatException(
-        'Invalid compact MemberIndex fields.',
-      );
-    }
-
-    final memberLabel = _boundedUtf8String(
-      json['memberLabel'],
-      maximumBytes: 256,
-      field: 'memberLabel',
-    );
-    final entryType = json['entryType'];
-    if (entryType is! int || entryType < 0 || entryType > 3) {
-      throw const VaultPlaintextFormatException('Invalid entryType.');
-    }
-    final rawSearchFields = json['searchFields'];
-    if (rawSearchFields is! List || rawSearchFields.length > 16) {
-      throw const VaultPlaintextFormatException('Invalid searchFields.');
-    }
-    final searchFields = rawSearchFields
-        .map(
-          (value) => _boundedUtf8String(
-            value,
-            maximumBytes: 8192,
-            field: 'searchFields',
-          ),
-        )
-        .toList(growable: false);
-    if (searchFields.fold<int>(
-          0,
-          (total, value) => total + utf8.encode(value).length,
-        ) >
-        8192) {
-      throw const VaultPlaintextFormatException(
-        'MemberIndex searchFields exceed protocol limit.',
-      );
-    }
-    final iconReference = json['iconReference'] == null
-        ? null
-        : _boundedUtf8String(
-            json['iconReference'],
-            maximumBytes: 1024,
-            field: 'iconReference',
-          );
-    final rawAutofillDomains = json['autofillDomains'];
-    if (rawAutofillDomains != null &&
-        (rawAutofillDomains is! List || rawAutofillDomains.length > 16)) {
-      throw const VaultPlaintextFormatException('Invalid autofillDomains.');
-    }
-    final List<String> autofillDomains = rawAutofillDomains == null
-        ? const <String>[]
-        : (rawAutofillDomains as List)
-              .map<String>(
-                (value) => _boundedUtf8String(
-                  value,
-                  maximumBytes: 2048,
-                  field: 'autofillDomains',
-                ),
-              )
-              .toList(growable: false);
-
-    return MemberIndexEntry(
-      entryId: item.entryId,
-      entryType: entryType,
-      memberLabel: memberLabel,
-      searchFields: searchFields,
-      revision: item.memberIndexRevision!,
-      currentKeyVersion: item.currentKeyVersion!,
-      state: _state(item.state),
-      autofillDomains: autofillDomains,
-      iconReference: iconReference,
-    );
-  }
-
-  String _boundedUtf8String(
-    Object? value, {
-    required int maximumBytes,
-    required String field,
-  }) {
-    if (value is! String || utf8.encode(value).length > maximumBytes) {
-      throw VaultPlaintextFormatException('Invalid $field.');
-    }
-    return value;
-  }
+  MemberIndexEntry _unreadable(MemberSyncItemModel item) => MemberIndexEntry(
+    entryId: item.entryId,
+    entryType: 0,
+    memberLabel: '',
+    searchFields: const [],
+    revision: item.memberIndexRevision!,
+    currentKeyVersion: item.currentKeyVersion!,
+    state: _state(item.state),
+    corrupt: true,
+  );
 
   MemberEntryState _state(Object? value) => switch (value) {
     'active' || 'Active' || 0 || 1 => MemberEntryState.active,

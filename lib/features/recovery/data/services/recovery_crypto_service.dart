@@ -1,16 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/sodium_provider.dart';
-import '../../../../core/crypto/envelope/envelope_contract.dart';
+import '../../../../core/crypto/identity/device_pairing.dart';
 import '../../../onboarding/domain/crypto_params.dart';
 import '../../../onboarding/domain/mnemonic.dart' as mnemonic;
 import '../../../unlock/data/services/identity_kdf_service.dart';
-import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../../domain/recovery_exceptions.dart';
 import '../models/recover_account_request.dart';
+import '../../../../core/crypto/account_private_key.dart';
 
 /// Bundle returned from [RecoveryCryptoService.recoverAccount].
 ///
@@ -21,10 +20,14 @@ class RecoveryResult {
   const RecoveryResult({
     required this.request,
     required this.newRecoveryMnemonic,
+    required this.newAccountSecret,
   });
 
   final RecoverAccountRequest request;
   final List<String> newRecoveryMnemonic;
+
+  /// New Secret Key; the caller owns and wipes it.
+  final Uint8List newAccountSecret;
 }
 
 /// Zero-knowledge crypto pipeline for the account-recovery flow.
@@ -43,14 +46,10 @@ class RecoveryResult {
 /// All derived keys and the raw private key are zeroed before returning
 /// so no secret material lingers past this method's stack frame.
 class RecoveryCryptoService {
-  RecoveryCryptoService({
-    IdentityKdfService? identityKdfService,
-    Future<SodiumSumo> Function()? sodiumLoader,
-  }) : _identityKdfService = identityKdfService ?? IdentityKdfService(),
-       _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  RecoveryCryptoService({IdentityKdfService? identityKdfService})
+    : _identityKdfService = identityKdfService ?? IdentityKdfService();
 
   final IdentityKdfService _identityKdfService;
-  final Future<SodiumSumo> Function() _sodiumLoader;
 
   /// Validates that [recoveryMnemonic] can unwrap the supplied
   /// `encryptedPrivateKeyByRecovery`. Used by the first wizard step
@@ -68,99 +67,32 @@ class RecoveryCryptoService {
     required String recoverySaltBase64,
     required String encryptedPrivateKeyByRecoveryBase64,
   }) async {
-    final sodium = await _sodiumLoader();
     final salt = base64.decode(recoverySaltBase64);
-    final recoveryKey = _deriveKey(sodium, recoveryMnemonic, salt);
+    final recoveryKey = await _deriveKey(recoveryMnemonic, salt);
     try {
-      final privateKey = _openPrivateKey(
-        sodium,
+      _openPrivateKey(
         recoveryKey,
         encryptedPrivateKeyByRecoveryBase64,
-      );
-      // Zeroize immediately — the caller never gets to see it, validation
-      // only cares that the MAC check passed.
-      privateKey.fillRange(0, privateKey.length, 0);
+      ).dispose();
     } finally {
       recoveryKey.dispose();
     }
   }
 
-  static const _challengeMagic = 'PLDNRCV1';
-  static const _challengePlaintextBytes = 8 + 16 + 32;
-  static const _challengeSealedBytes = _challengePlaintextBytes + 48;
-
-  /// Opens an `account-recovery-challenge-v1` sealed box with the account's
-  /// X25519 [privateKey] and returns the 32-byte `recoveryProof`.
-  ///
-  /// [sessionUserId] must come from the authenticated session, never from
-  /// the challenge response: the magic and user binding stop a server from
-  /// submitting another package sealed to the same key (for example a Vault
-  /// key wrapper) and harvesting its plaintext as "proof".
-  ///
-  /// Throws [RecoveryChallengeException] for every failure.
-  Future<Uint8List> openRecoveryChallenge({
+  Future<Uint8List> _openRecoveryChallenge({
     required String sealedChallenge,
     required String sessionUserId,
-    required Uint8List privateKey,
-  }) async => _openRecoveryChallenge(
-    await _sodiumLoader(),
-    sealedChallenge: sealedChallenge,
-    sessionUserId: sessionUserId,
-    privateKey: privateKey,
-  );
-
-  Uint8List _openRecoveryChallenge(
-    SodiumSumo sodium, {
-    required String sealedChallenge,
-    required String sessionUserId,
-    required Uint8List privateKey,
-  }) {
-    SecureKey? secret;
-    Uint8List? opened;
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
     try {
-      final expectedUserId = EnvelopeId.parse(sessionUserId).bytes;
-      final sealed = VaultProtocolBytes.base64UrlDecode(
-        sealedChallenge,
-        maximumBytes: _challengeSealedBytes,
+      return await RecoveryChallengeV2Crypto().open(
+        encodedPackage: sealedChallenge,
+        userId: sessionUserId,
+        memberPrivateKey: memberPrivateKey,
       );
-      if (sealed.length != _challengeSealedBytes || privateKey.length != 32) {
-        throw const RecoveryChallengeException();
-      }
-      secret = SecureKey.fromList(sodium, privateKey);
-      opened = sodium.crypto.box.sealOpen(
-        cipherText: sealed,
-        publicKey: sodium.crypto.scalarmult.base(n: secret),
-        secretKey: secret,
-      );
-      if (opened.length != _challengePlaintextBytes ||
-          !_constantTimeEqual(
-            Uint8List.sublistView(opened, 0, 8),
-            ascii.encode(_challengeMagic),
-          ) ||
-          !_constantTimeEqual(
-            Uint8List.sublistView(opened, 8, 24),
-            expectedUserId,
-          )) {
-        throw const RecoveryChallengeException();
-      }
-      return Uint8List.fromList(Uint8List.sublistView(opened, 24));
-    } on RecoveryChallengeException {
-      rethrow;
     } catch (_) {
       throw const RecoveryChallengeException();
-    } finally {
-      opened?.fillRange(0, opened.length, 0);
-      secret?.dispose();
     }
-  }
-
-  static bool _constantTimeEqual(Uint8List left, List<int> right) {
-    if (left.length != right.length) return false;
-    var difference = 0;
-    for (var i = 0; i < left.length; i++) {
-      difference |= left[i] ^ right[i];
-    }
-    return difference == 0;
   }
 
   /// Runs the end-to-end recovery pipeline.
@@ -184,61 +116,54 @@ class RecoveryCryptoService {
     required int baseCredentialRevision,
     required int basePrivateKeyWrapRevision,
   }) async {
-    final sodium = await _sodiumLoader();
     final recoverySalt = base64.decode(recoverySaltBase64);
+    Uint8List? newAccountSecret;
 
-    final recoveryKey = _deriveKey(sodium, recoveryMnemonic, recoverySalt);
-    Uint8List? privateKey;
+    final recoveryKey = await _deriveKey(recoveryMnemonic, recoverySalt);
+    core.SecretKeyHandle? privateKey;
     Uint8List? recoveryProof;
     IdentityKdfOutputs? outputs;
     var completed = false;
     try {
       // Step 1: unwrap the private key with the user-supplied mnemonic.
       privateKey = _openPrivateKey(
-        sodium,
         recoveryKey,
         encryptedPrivateKeyByRecoveryBase64,
       );
-      recoveryProof = _openRecoveryChallenge(
-        sodium,
+      recoveryProof = await _openRecoveryChallenge(
         sealedChallenge: sealedChallenge,
         sessionUserId: sessionUserId,
-        privateKey: privateKey,
+        memberPrivateKey: privateKey,
       );
 
       // Step 2: re-wrap under a fresh MK derived from the new password.
-      final newSalt = sodium.randombytes.buf(IdentityKdfProfile.saltBytes);
-      outputs = await _identityKdfService.derive(
+      final newSalt = core.randomBytes(length: IdentityKdfProfileV2.saltBytes);
+      newAccountSecret = core.randomBytes(
+        length: IdentityKdfProfileV2.accountSecretBytes,
+      );
+      outputs = await _identityKdfService.deriveV2(
         password: newPassword,
         accountId: accountId,
         kdfSalt: newSalt,
+        accountSecret: newAccountSecret,
       );
-      final newMasterKey = SecureKey.fromList(sodium, outputs.masterKey);
-      late final Uint8List newEncryptedPrivateKey;
-      try {
-        newEncryptedPrivateKey = _encryptWithKey(
-          sodium,
-          plaintext: privateKey,
-          key: newMasterKey,
-        );
-      } finally {
-        newMasterKey.dispose();
-      }
+      final newEncryptedPrivateKey = sealAccountPrivateKey(
+        privateKey,
+        outputs.masterKey,
+      );
 
       // Step 3: generate a new mnemonic and re-wrap under a fresh RK.
       final newMnemonic = mnemonic.generateRecoveryMnemonic();
-      final newRecoverySalt = sodium.randombytes.buf(CryptoParams.saltLength);
-      final newRecoveryKey = _deriveKey(
-        sodium,
+      final newRecoverySalt = core.randomBytes(length: CryptoParams.saltLength);
+      final newRecoveryKey = await _deriveKey(
         mnemonic.joinMnemonic(newMnemonic),
         newRecoverySalt,
       );
       late final Uint8List newEncryptedPrivateKeyByRecovery;
       try {
-        newEncryptedPrivateKeyByRecovery = _encryptWithKey(
-          sodium,
-          plaintext: privateKey,
-          key: newRecoveryKey,
+        newEncryptedPrivateKeyByRecovery = sealAccountPrivateKey(
+          privateKey,
+          newRecoveryKey,
         );
       } finally {
         newRecoveryKey.dispose();
@@ -260,15 +185,16 @@ class RecoveryCryptoService {
           recoveryProof: recoveryProof,
         ),
         newRecoveryMnemonic: newMnemonic,
+        newAccountSecret: newAccountSecret,
       );
     } finally {
-      // Zeroize the plaintext private key bytes in memory — the wrapped
-      // copies in the payload are the only thing that should survive.
-      if (privateKey != null) {
-        privateKey.fillRange(0, privateKey.length, 0);
-      }
+      // The wrapped copies in the payload are the only thing that survives.
+      privateKey?.dispose();
       // On success the proof is owned by the request and wiped after upload.
-      if (!completed) recoveryProof?.fillRange(0, recoveryProof.length, 0);
+      if (!completed) {
+        recoveryProof?.fillRange(0, recoveryProof.length, 0);
+        newAccountSecret?.fillRange(0, newAccountSecret.length, 0);
+      }
       outputs?.dispose();
       recoveryKey.dispose();
     }
@@ -277,67 +203,19 @@ class RecoveryCryptoService {
   /// Splits the base64-decoded blob into `nonce || ciphertext` and runs
   /// `crypto_secretbox_open_easy` against [key].
   ///
-  /// Throws [WrongRecoveryKeyException] on any failure — libsodium's
+  /// Throws [WrongRecoveryKeyException] on any failure — the Poly1305
   /// MAC check is constant-time, so callers cannot (and should not)
   /// distinguish between "wrong mnemonic" and "tampered ciphertext".
-  Uint8List _openPrivateKey(
-    SodiumSumo sodium,
-    SecureKey key,
+  core.SecretKeyHandle _openPrivateKey(
+    core.SecretKeyHandle recoveryKey,
     String encryptedBase64,
-  ) {
-    final combined = base64.decode(encryptedBase64);
-    final nonceBytes = sodium.crypto.secretBox.nonceBytes;
+  ) =>
+      openAccountPrivateKey(base64.decode(encryptedBase64), recoveryKey) ??
+      (throw const WrongRecoveryKeyException());
 
-    if (combined.length <= nonceBytes) {
-      throw const WrongRecoveryKeyException();
-    }
-
-    final nonce = Uint8List.sublistView(combined, 0, nonceBytes);
-    final cipher = Uint8List.sublistView(combined, nonceBytes);
-
-    try {
-      return sodium.crypto.secretBox.openEasy(
-        cipherText: cipher,
-        nonce: nonce,
-        key: key,
-      );
-    } on SodiumException {
-      throw const WrongRecoveryKeyException();
-    }
-  }
-
-  /// Runs `crypto_pwhash` (Argon2id) with the project-wide cost parameters
-  /// and returns a [SecureKey] backed by locked memory.
-  SecureKey _deriveKey(SodiumSumo sodium, String password, Uint8List salt) {
-    final utf8Bytes = utf8.encode(password);
-    return sodium.crypto.pwhash.call(
-      outLen: CryptoParams.derivedKeyLength,
-      password: Int8List.fromList(utf8Bytes),
-      salt: salt,
-      opsLimit: CryptoParams.argon2OpsLimit,
-      memLimit: CryptoParams.argon2MemLimit,
-      alg: CryptoPwhashAlgorithm.argon2id13,
-    );
-  }
-
-  /// Encrypts [plaintext] with `crypto_secretbox_easy` and returns a
-  /// single byte blob of the form `nonce || ciphertext`, matching the
-  /// format used by the web panel and onboarding.
-  Uint8List _encryptWithKey(
-    SodiumSumo sodium, {
-    required Uint8List plaintext,
-    required SecureKey key,
-  }) {
-    final nonce = sodium.randombytes.buf(sodium.crypto.secretBox.nonceBytes);
-    final cipher = sodium.crypto.secretBox.easy(
-      message: plaintext,
-      nonce: nonce,
-      key: key,
-    );
-
-    final combined = Uint8List(nonce.length + cipher.length);
-    combined.setRange(0, nonce.length, nonce);
-    combined.setRange(nonce.length, combined.length, cipher);
-    return combined;
-  }
+  /// Recovery Key from the mnemonic text, derived by the core on a worker.
+  Future<core.SecretKeyHandle> _deriveKey(
+    String mnemonicText,
+    Uint8List salt,
+  ) => core.deriveRecoveryKey(phrase: mnemonicText, salt: salt);
 }

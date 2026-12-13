@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -103,7 +102,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
     super.dispose();
   }
 
-  Uint8List? _privateKey() {
+  core.SecretKeyHandle? _privateKey() {
     final auth = _authBloc.state;
     if (auth is AuthAuthenticated && !auth.isVaultLocked) {
       return auth.privateKey;
@@ -134,7 +133,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
       _approvalCubit.reportVaultLocked();
       return;
     }
-    if (_methods.isEmpty || review == null || review.fields.isEmpty) {
+    if (_methods.isEmpty || review == null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(

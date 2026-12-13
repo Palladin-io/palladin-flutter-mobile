@@ -6,11 +6,12 @@ import 'dart:typed_data';
 
 import 'asset_adapters.dart';
 
+import 'bootstrap.dart' show previewMemberPrivateKey;
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
-import 'package:mobile_palladin/features/vault/domain/entities/custom_field.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/vault_repository.dart';
@@ -295,12 +296,12 @@ class VaultPreviewMemory
   @override
   Future<List<MemberIndexEntry>> load({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => entries(vaultId);
   @override
   Future<List<MemberIndexEntry>> loadOnline({
     required String vaultId,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => entries(vaultId);
   @override
   Future<void> waitForCurrent(String vaultId) async {}
@@ -327,33 +328,81 @@ class _EntryRepository with _Unsupported implements EntryRepository {
   Future<RevealedEntry> revealEntry({
     required String vaultId,
     required String entryId,
-    required Uint8List privateKey,
-    String? wrappedVK,
+    required core.SecretKeyHandle privateKey,
   }) async => RevealedEntry(
     entry: vaultPreview.records[entryId]!,
     payload: _copy(vaultPreview.payloads[entryId]!),
   );
-  @override
-  Future<EntryEntity> createEntryEncrypted({
-    required String vaultId,
-    required String label,
-    String? description,
-    String? icon,
-    required EntryType type,
-    required Map<String, dynamic> payload,
-    String? urlDomain,
-    required Uint8List privateKey,
-    String? wrappedVK,
-    List<AgentField>? agentFields,
-  }) async => vaultPreview.put(
+}
+
+/// Offline Add Entry writes keep the submitted label, description and icon.
+class _PreviewEntryCreator implements CanonicalEntryCreator {
+  EntryEntity _put(
+    String vaultId,
+    String label,
+    String description,
+    String icon,
+    EntryType type,
+    Map<String, dynamic> content,
+  ) => vaultPreview.put(
     id: 'entry-preview-${++vaultPreview.serial}',
     vaultId: vaultId,
     label: label,
     description: description,
-    icon: icon,
+    icon: icon.isEmpty ? null : icon,
     type: type,
-    payload: payload,
+    payload: content,
   );
+
+  @override
+  Future<EntryEntity> create({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  }) async => _put(vaultId, label, description, icon, EntryType.key, content);
+
+  @override
+  Future<EntryEntity> createCredential({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    required bool exposeUsername,
+    required bool exposeDomain,
+    bool discoverDescription = false,
+    Map<String, bool> signInDiscovery = const {},
+  }) async =>
+      _put(vaultId, label, description, icon, EntryType.credential, content);
+
+  @override
+  Future<EntryEntity> createScript({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  }) async =>
+      _put(vaultId, label, description, icon, EntryType.script, content);
+
+  @override
+  Future<EntryEntity> createCreditCard({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
+  }) async =>
+      _put(vaultId, label, description, icon, EntryType.creditCard, content);
 }
 
 class _VaultRepository with _Unsupported implements VaultRepository {
@@ -367,15 +416,16 @@ class _VaultRepository with _Unsupported implements VaultRepository {
 
 class _VaultList with _Unsupported implements VaultListCryptoService {
   @override
-  Future<DecryptedVaultList> load(Uint8List memberPrivateKey) async =>
-      DecryptedVaultList(
-        vaults: vaultPreview.vaults.values.toList(),
-        corruptIds: [],
-      );
+  Future<DecryptedVaultList> load(
+    core.SecretKeyHandle memberPrivateKey,
+  ) async => DecryptedVaultList(
+    vaults: vaultPreview.vaults.values.toList(),
+    corruptIds: [],
+  );
   @override
   Future<VaultEntity> loadOne(
     String vaultId,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async => vaultPreview.vaults[vaultId]!;
   @override
   void lock() {}
@@ -388,7 +438,7 @@ class _VaultCreator implements VaultCreator {
     String? description,
     String? icon,
     String? color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final e = VaultEntity(
       id: 'vault-preview-${++vaultPreview.serial}',
@@ -410,7 +460,7 @@ class _VaultCreator implements VaultCreator {
 
 /// In-memory Entry writes for the Agent Tests seeder; payloads are the exact
 /// plaintext the production seeder would encrypt.
-class _AgentTestsEntries implements CanonicalEntryCreator {
+class _AgentTestsEntries with _Unsupported implements CanonicalEntryCreator {
   @override
   Future<EntryEntity> create({
     required String vaultId,
@@ -418,7 +468,8 @@ class _AgentTestsEntries implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool discoverDescription = false,
   }) async => vaultPreview.put(
     id: 'entry-preview-${++vaultPreview.serial}',
     vaultId: vaultId,
@@ -435,9 +486,11 @@ class _AgentTestsEntries implements CanonicalEntryCreator {
     required String description,
     required String icon,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     required bool exposeUsername,
     required bool exposeDomain,
+    bool discoverDescription = false,
+    Map<String, bool> signInDiscovery = const {},
   }) async => vaultPreview.put(
     id: 'entry-preview-${++vaultPreview.serial}',
     vaultId: vaultId,
@@ -493,7 +546,9 @@ Future<void> _registerAgentTestsPreview(String? state) async {
     vaultPreview.vaults.values,
   );
   if (existing != null) return;
-  final vaultId = await seeder.ensure(memberPrivateKey: Uint8List(32));
+  final vaultId = await seeder.ensure(
+    memberPrivateKey: previewMemberPrivateKey(),
+  );
   if (state == 'partial') {
     final key = vaultPreview.records.values.firstWhere(
       (e) => e.vaultId == vaultId && e.label == AgentTestsVaultSeeder.keyLabel,
@@ -510,7 +565,7 @@ class _VaultSettings with _Unsupported implements VaultSettingsService {
     required String description,
     required String icon,
     required String color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     String? localIconPath,
   }) async {
     if (localIconPath != null) {
@@ -539,7 +594,7 @@ class _LocalEntries with _Unsupported implements LocalCurrentEntryService {
   @override
   Future<CanonicalEntrySnapshot> reveal({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => vaultPreview.snapshot(expected.id);
 }
 
@@ -547,7 +602,7 @@ class _Canonical with _Unsupported implements CanonicalEntryDetailService {
   @override
   Future<CanonicalEntrySnapshot> reveal({
     required EntryEntity expected,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => vaultPreview.snapshot(expected.id);
   @override
   Future<EntryEntity> update({
@@ -559,7 +614,7 @@ class _Canonical with _Unsupported implements CanonicalEntryDetailService {
     String? color,
     required EntryType type,
     required Map<String, dynamic> content,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
   }) async {
@@ -582,13 +637,13 @@ class _Canonical with _Unsupported implements CanonicalEntryDetailService {
   Future<void> restoreArchived({
     required String vaultId,
     required MemberIndexEntry archived,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => vaultPreview.lifecycle(archived.entryId, MemberEntryState.active);
   @override
   Future<void> restoreRecoverable({
     required String vaultId,
     required MemberIndexEntry entry,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async => vaultPreview.lifecycle(entry.entryId, MemberEntryState.active);
   @override
   Future<void> purgeDeleted({
@@ -629,7 +684,7 @@ class _History with _Unsupported implements EntryHistoryService {
   Future<CanonicalEntryHistorySnapshot> reveal({
     required EntryEntity entry,
     required EntryHistoryVersion version,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
     final s = vaultPreview.history[entry.id]!.firstWhere(
       (s) => s.entry['currentRevision'] == version.revision,
@@ -644,7 +699,7 @@ class _History with _Unsupported implements EntryHistoryService {
   Future<EntryEntity> restore({
     required EntryEntity entry,
     required CanonicalEntryHistorySnapshot selected,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async => vaultPreview.put(
     id: entry.id,
     vaultId: entry.vaultId,
@@ -714,7 +769,9 @@ Future<void> registerVaultPreview({String? agentTests}) async {
   await _registerAgentTestsPreview(
     agentTests ?? Uri.base.queryParameters['agentTests'],
   );
-  await factory<CreateEntryCubit>(() => CreateEntryCubit(repository: entries));
+  await factory<CreateEntryCubit>(
+    () => CreateEntryCubit(keyCreationService: _PreviewEntryCreator()),
+  );
   await factory<EditEntryCubit>(
     () => EditEntryCubit(
       repository: entries,

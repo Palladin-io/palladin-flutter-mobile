@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../vault/data/services/member_entry_list_service.dart';
 import '../../../vault/data/services/member_index_preparation_service.dart';
 import '../../../vault/data/services/member_sync_service.dart';
@@ -14,12 +13,11 @@ import '../../domain/repositories/local_search_repository.dart';
 final class LocalSearchRepositoryImpl implements LocalSearchRepository {
   LocalSearchRepositoryImpl({
     required VaultListCubit vaults,
-    required MemberIndexReader memberIndex,
+    required this._memberIndex,
     required MemberEntryListLoader entryLoader,
     MemberIndexPreparationService? preparation,
     this.maximumCandidates = VaultPerformanceBudget.maximumIndexedEntries,
   }) : _vaults = vaults,
-       _memberIndex = memberIndex,
        _preparation =
            preparation ??
            MemberIndexPreparationService(vaults: vaults, entries: entryLoader);
@@ -30,8 +28,8 @@ final class LocalSearchRepositoryImpl implements LocalSearchRepository {
   final int maximumCandidates;
 
   @override
-  Future<void> prepare(Uint8List memberPrivateKey) async {
-    if (memberPrivateKey.length != 32) {
+  Future<void> prepare(core.SecretKeyHandle memberPrivateKey) async {
+    if (memberPrivateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     await _preparation.prepare(memberPrivateKey);

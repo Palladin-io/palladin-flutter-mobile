@@ -1,9 +1,8 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:ffi';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
+
+import '../../../support/vector_helpers.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_search_index_codec.dart';
@@ -11,11 +10,15 @@ import 'package:mobile_palladin/features/vault/data/services/vault_rotation_cryp
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/models/member_sync_models.dart';
+
 import '../../../fixtures/autofill/ios_member_runtime_fixture.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/autofill/data/ios_member_source_runtime.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 class _CountingCrypto extends EntryV2CryptoService {
   var bodyOpens = 0;
@@ -23,18 +26,27 @@ class _CountingCrypto extends EntryV2CryptoService {
   var indexOpens = 0;
 
   @override
-  Future<Uint8List> openEntryDek({
+  Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     dekOpens++;
-    return super.openEntryDek(entryKey: entryKey, vaultKey: vaultKey);
+    return super.openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
   }
 
   @override
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
   }) {
     indexOpens++;
     return super.openMemberIndex(envelope: envelope, vaultKey: vaultKey);
@@ -44,13 +56,19 @@ class _CountingCrypto extends EntryV2CryptoService {
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) {
     bodyOpens++;
     return super.openMemberSecret(
       entryKey: entryKey,
       memberSecret: memberSecret,
       vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
     );
   }
 }
@@ -61,19 +79,10 @@ void main() {
       for (final password in [false, true]) (mode, password),
   ]) {
     test(
-      'real readonly SQLite ${usePassword ? 'password KDF' : 'biometric key with future-issued lease'} with $indexMode search index opens only selected body',
+      'real readonly SQLite ${usePassword ? 'Secret Key account password KDF' : 'biometric key with future-issued lease'} with $indexMode search index opens only selected body',
       () async {
         sqfliteFfiInit();
         databaseFactory = databaseFactoryFfi;
-        final sodium = await sodium_ffi.SodiumSumoInit.init(
-          () => DynamicLibrary.open(
-            Platform.environment['PALLADIN_LIBSODIUM_PATH'] ??
-                (Platform.isMacOS
-                    ? '/opt/homebrew/lib/libsodium.dylib'
-                    : 'libsodium.so'),
-          ),
-        );
-        SodiumProvider.debugOverride = sodium;
         final directory = await Directory.systemTemp.createTemp(
           'palladin-extension-real-',
         );
@@ -95,7 +104,7 @@ void main() {
         );
         IosMemberSourceRuntime? runtime;
         try {
-          final fixture = jsonDecode(syntheticFixture) as Map<String, dynamic>;
+          final fixture = await xwingSyntheticFixture();
           const vault = '22222222-2222-4222-8222-222222222222';
           const member = '44444444-4444-4444-8444-444444444444';
           const org = '11111111-1111-4111-8111-111111111111';
@@ -150,7 +159,8 @@ void main() {
             final vaultKey = await VaultRotationCryptoService()
                 .openMemberVaultKey(
                   wrapper,
-                  privateKey,
+                  testMemberPrivateKeyFrom(privateKey),
+                  memberKeyVersion: 1,
                   expectedOrganizationId: org,
                   expectedVaultId: vault,
                   expectedVaultKeyVersion: 1,
@@ -188,37 +198,42 @@ void main() {
               );
             } finally {
               privateKey.fillRange(0, privateKey.length, 0);
-              vaultKey.fillRange(0, vaultKey.length, 0);
+              vaultKey.dispose();
             }
           }
           // This connection observes writes committed by the extension's
           // independent readonly connection, including attempted cache repair.
           final dataVersion = await db.rawQuery('PRAGMA data_version');
           final kdfSalt = Uint8List.fromList(List.filled(16, 6));
-          final derived = await IdentityKdfService().derive(
+          final accountSecret = Uint8List.fromList(List.filled(32, 9));
+          final derived = await IdentityKdfService().deriveV2(
             password: 'synthetic-master-password',
             accountId: member,
             kdfSalt: kdfSalt,
+            accountSecret: accountSecret,
           );
-          final master = Uint8List.fromList(derived.masterKey);
+          final master = derived.masterKey.exportForDeviceEnvelope();
           derived.dispose();
-          final secureMaster = sodium_ffi.SecureKey.fromList(sodium, master);
-          final nonce = sodium.randombytes.buf(
-            sodium.crypto.secretBox.nonceBytes,
-          );
+          final nonce = core.randomBytes(length: 24);
           final private = base64Decode(fixture['privateKey'] as String);
           final encryptedPrivateKey = base64Encode([
             ...nonce,
-            ...sodium.crypto.secretBox.easy(
-              message: private,
+            ...vectors.secretboxSeal(
+              plaintext: private,
               nonce: nonce,
-              key: secureMaster,
+              key: master,
             ),
           ]);
           private.fillRange(0, private.length, 0);
-          secureMaster.dispose();
           final crypto = _CountingCrypto();
           var completions = 0;
+          final issuedSecrets = <Uint8List>[];
+          Future<Uint8List?> readAccountSecret() async {
+            final copy = Uint8List.fromList(accountSecret);
+            issuedSecrets.add(copy);
+            return copy;
+          }
+
           Map<String, Object?> arguments() => {
             'databasePath': databasePath,
             if (usePassword)
@@ -243,23 +258,65 @@ void main() {
               'accountId': member,
               'encryptedPrivateKey': encryptedPrivateKey,
               'kdf': {
-                'securityVersion': 1,
-                'minimumSecurityVersion': 1,
-                'profileId': IdentityKdfProfile.id,
+                'securityVersion': IdentityKdfProfileV2.securityVersion,
+                'minimumSecurityVersion': IdentityKdfProfileV2.securityVersion,
+                'profileId': IdentityKdfProfileV2.id,
                 'kdfSalt': base64UrlEncode(kdfSalt).replaceAll('=', ''),
                 'credentialRevision': 1,
                 'privateKeyWrapRevision': 1,
               },
+              'memberKeyVersion': 1,
             },
           };
+          if (!usePassword && indexMode == 'missing') {
+            final unbound = arguments()
+              ..['masterKey'] = Uint8List.fromList(master);
+            (unbound['accountUnlock']! as Map).remove('memberKeyVersion');
+            await expectLater(
+              IosMemberSourceRuntime.open(
+                arguments: unbound,
+                validateNative: () async => true,
+                readAccountSecret: () async => fail('must not read'),
+                entryCrypto: crypto,
+                completeNative: (_) async {
+                  fail('unbound Member key handoff');
+                },
+              ),
+              throwsA(
+                isA<IosMemberSourceException>().having(
+                  (error) => error.kind,
+                  'kind',
+                  IosMemberSourceFailure.unavailable,
+                ),
+              ),
+            );
+            expect(crypto.dekOpens, 0);
+            expect((await db.query('member_sync_heads')), hasLength(1));
+          }
           if (usePassword) {
             await expectLater(
               IosMemberSourceRuntime.open(
                 arguments: arguments()
                   ..['masterPassword'] = 'wrong-synthetic-password',
                 validateNative: () async => true,
+                readAccountSecret: readAccountSecret,
                 completeNative: (_) async {
                   fail('wrong password handoff');
+                },
+                entryCrypto: crypto,
+              ),
+              throwsA(isA<IosMemberSourceException>()),
+            );
+            expect(crypto.bodyOpens, 0);
+          }
+          if (usePassword) {
+            await expectLater(
+              IosMemberSourceRuntime.open(
+                arguments: arguments(),
+                validateNative: () async => true,
+                readAccountSecret: () async => null,
+                completeNative: (_) async {
+                  fail('missing Secret Key handoff');
                 },
                 entryCrypto: crypto,
               ),
@@ -270,6 +327,7 @@ void main() {
           runtime = await IosMemberSourceRuntime.open(
             arguments: arguments(),
             validateNative: () async => true,
+            readAccountSecret: readAccountSecret,
             entryCrypto: crypto,
             completeNative: (value) async {
               expect(value['username'], 'synthetic');
@@ -279,6 +337,10 @@ void main() {
           );
           if (usePassword) master.fillRange(0, master.length, 0);
           expect(master, everyElement(0));
+          expect(issuedSecrets, hasLength(usePassword ? 2 : 0));
+          for (final issued in issuedSecrets) {
+            expect(issued, everyElement(0));
+          }
           final rows = await runtime.session.candidates();
           expect(rows, hasLength(1));
           expect(rows.single['label'], 'Synthetic');
@@ -301,7 +363,6 @@ void main() {
           await runtime?.close();
           await db.close();
           await directory.delete(recursive: true);
-          SodiumProvider.debugOverride = null;
         }
       },
     );
@@ -341,6 +402,7 @@ void main() {
               'masterKey': key,
             },
             validateNative: () async => true,
+            readAccountSecret: () async => fail('must not read'),
             completeNative: (_) async {
               fail('must not complete');
             },
@@ -362,6 +424,7 @@ void main() {
         IosMemberSourceRuntime.open(
           arguments: {'masterKey': key},
           validateNative: () async => false,
+          readAccountSecret: () async => fail('must not read'),
           completeNative: (_) async {
             fail('must not complete');
           },

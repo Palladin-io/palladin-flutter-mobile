@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
 import 'package:mobile_palladin/features/grants/data/repositories/grants_repository_impl.dart';
@@ -11,6 +12,10 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_service
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart'
+    show WrapperSuite;
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:mocktail/mocktail.dart';
@@ -19,10 +24,10 @@ import 'package:mobile_palladin/features/approval/data/services/grant_history_re
 import 'package:mobile_palladin/features/approval/domain/entities/encrypted_reason.dart';
 import 'package:mobile_palladin/features/grants/data/models/grant_model.dart';
 import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
-import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
-import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
+
+import '../../support/vector_helpers.dart';
 
 class _Remote extends Mock implements GrantsRemoteDatasource {}
 
@@ -31,8 +36,6 @@ class _Index extends Mock implements MemberIndexReader {}
 class _Vaults extends Mock implements VaultRemoteDatasource {}
 
 class _Keys extends Mock implements VaultRotationCryptoService {}
-
-class _Discovery extends Mock implements AgentDiscoveryRemote {}
 
 class _ReasonCrypto extends Mock implements EncryptedReasonCrypto {}
 
@@ -54,8 +57,9 @@ void main() {
     test(
       'Inbox shares encrypted reads with independent key lifetime: $scenario',
       () async {
-        final messagePrivateKey = Uint8List.fromList(
-          List<int>.generate(32, (index) => index + 1),
+        final messagePrivateBytes = List<int>.generate(
+          32,
+          (index) => index + 1,
         );
         const fingerprint = 'authenticated-message-key-fingerprint';
 
@@ -90,7 +94,16 @@ void main() {
           'wrappedReasonDek': reason.wrappedReasonDek,
           'agentSignature': reason.agentSignature,
         };
+        final agentSigningKey = SigningKeyPublication(
+          signatureSuiteId: SignatureSuiteIds.ed25519,
+          keyKind: SigningKeyKinds.agentSigning,
+          keyVersion: 1,
+          publicKey: base64UrlEncode(
+            List<int>.filled(32, 9),
+          ).replaceAll('=', ''),
+        );
         registerFallbackValue(reason);
+        registerFallbackValue(agentSigningKey);
         final grants = List.generate(
           8,
           (i) => GrantModel(
@@ -102,6 +115,7 @@ void main() {
             createdAt: '2026-08-07T10:00:00Z',
             entryId: 'e-1',
             methods: 'get',
+            agentSigningKey: agentSigningKey,
             encryptedReason: {
               ...encryptedReason,
               'descriptor': {
@@ -121,26 +135,31 @@ void main() {
         );
         final vaults = _Vaults();
         final keys = _Keys();
-        final discovery = _Discovery();
         final reasonCrypto = _ReasonCrypto();
         final remote = _Remote();
         final index = _Index();
-        final session = VaultSessionStore()..setMemberPrivateKey(Uint8List(32));
+        final session = VaultSessionStore()
+          ..setMemberPrivateKey(
+            testSessionMemberKeyFrom(Uint8List(32), organizationId: 'org-1'),
+          );
         addTearDown(session.clear);
         final temporaryBuffers = <Uint8List>[];
         final decryptGate = Completer<void>();
+        final temporaryKeys = <core.SecretKeyHandle>[];
         Uint8List fresh(Uint8List value) {
           final copy = Uint8List.fromList(value);
           temporaryBuffers.add(copy);
           return copy;
         }
 
-        final vaultKey = Uint8List.fromList(List<int>.filled(32, 7));
-        final reasonKey = Uint8List.fromList(List<int>.filled(32, 8));
+        core.SecretKeyHandle freshKey(core.SecretKeyHandle key) {
+          temporaryKeys.add(key);
+          return key;
+        }
+
         final plaintext = Uint8List.fromList(
           utf8.encode('{"reason":"Deploy release"}'),
         );
-        final signingKey = Uint8List.fromList(List<int>.filled(32, 9));
 
         when(() => vaults.getEncryptedVault(any())).thenAnswer((call) async {
           if (scenario == 'timed-reads') {
@@ -153,6 +172,8 @@ void main() {
           return <String, dynamic>{
             'organizationId': 'org-1',
             'memberVaultKey': <String, dynamic>{'wrappedVaultKey': const {}},
+            'vaultAgentMessagePublicKey': {'keyVersion': 1},
+            'vaultAgentMessageKeySuiteId': 'palladin-xwing-v1',
             'vaultPrivateKeys': <Map<String, dynamic>>[
               {
                 'descriptor': {
@@ -164,42 +185,42 @@ void main() {
           };
         });
         when(
-          () => keys.openMemberVaultKey(any(), any()),
-        ).thenAnswer((_) async => fresh(vaultKey));
+          () => keys.openMemberVaultKey(
+            any(),
+            any(),
+            expectedOrganizationId: any(named: 'expectedOrganizationId'),
+            expectedVaultId: any(named: 'expectedVaultId'),
+            memberKeyVersion: any(named: 'memberKeyVersion'),
+          ),
+        ).thenAnswer((_) async => freshKey(testVaultKey(7)));
         when(
           () => keys.openCanonicalAgentMessagePrivateKey(
             any(),
             any(),
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
             expectedKeyVersion: 1,
           ),
-        ).thenAnswer((_) async => fresh(messagePrivateKey));
-        when(() => discovery.list(any())).thenAnswer((_) async {
-          if (scenario == 'timed-reads') {
-            await Future<void>.delayed(const Duration(milliseconds: 100));
-          }
-          return [
-            AgentDiscoveryProvisioning(
-              agentId: 'a-1',
-              recipientKeyVersion: 1,
-              status: 'current',
-              x25519PublicKey: base64Encode(List<int>.filled(32, 1)),
-              ed25519PublicKey: base64Encode(signingKey),
-            ),
-          ];
-        });
+        ).thenAnswer(
+          (_) async => freshKey(
+            testKeyFrom('vault-agent-message-private-key', messagePrivateBytes),
+          ),
+        );
         when(
           () => reasonCrypto.verifyAndOpenKey(
             reason: any(named: 'reason'),
-            signingPublicKey: any(named: 'signingPublicKey'),
+            messageKeySuite: WrapperSuite.xwingV1,
+            agentSigningKey: any(named: 'agentSigningKey'),
             recipientPrivateKey: any(named: 'recipientPrivateKey'),
           ),
         ).thenAnswer((_) async {
           if (scenario == 'lock-during-decrypt') await decryptGate.future;
-          return fresh(reasonKey);
+          return freshKey(testKeyFrom('reason-key', List.filled(32, 8)));
         });
         when(
           () => reasonCrypto.decrypt(
             reason: any(named: 'reason'),
+            messageKeySuite: WrapperSuite.xwingV1,
             reasonKey: any(named: 'reasonKey'),
           ),
         ).thenAnswer((_) async => fresh(plaintext));
@@ -220,7 +241,6 @@ void main() {
         final requests = <String, int>{};
         GrantsRemoteDatasource grantSource = remote;
         VaultRemoteDatasource vaultSource = vaults;
-        AgentDiscoveryRemote discoverySource = discovery;
         if (scenario == 'paged-http') {
           final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
           final dio = Dio(
@@ -240,19 +260,6 @@ void main() {
             Object? body;
             if (path == '/api/vaults/v-1') {
               body = await vaults.getEncryptedVault('v-1');
-            } else if (path == '/api/vaults/v-1/discovery/agents') {
-              body = {
-                'items': [
-                  {
-                    'agentId': page == null ? 'other-agent' : 'a-1',
-                    'recipientKeyVersion': 1,
-                    'status': 'current',
-                    'x25519PublicKey': base64Encode(List.filled(32, 1)),
-                    'ed25519PublicKey': base64Encode(signingKey),
-                  },
-                ],
-                'nextAfterId': page == null ? 'next' : null,
-              };
             } else if (path.startsWith('/api/vaults/v-1/grants/')) {
               final grant = grants.firstWhere(
                 (grant) => grant.id == request.uri.pathSegments.last,
@@ -267,6 +274,7 @@ void main() {
                 'entryId': grant.entryId,
                 'methods': grant.methods,
                 'encryptedReason': grant.encryptedReason,
+                'agentSigningKey': agentSigningKey.toJson(),
               };
             } else {
               request.response.statusCode = 404;
@@ -277,7 +285,6 @@ void main() {
           });
           grantSource = GrantsRemoteDatasource(dio);
           vaultSource = VaultRemoteDatasource(dio, opaqueAssetDio: dio);
-          discoverySource = AgentDiscoveryRemoteDatasource(dio);
         }
         final repository = GrantsRepositoryImpl(
           grantSource,
@@ -285,9 +292,8 @@ void main() {
           reasonResolver: LocalGrantReasonResolver(
             vaults: vaultSource,
             keys: keys,
-            discovery: discoverySource,
             reasonCrypto: reasonCrypto,
-            messageKeyFingerprint: (_) async => fingerprint,
+            messageKeyFingerprint: (_, _) async => fingerprint,
           ),
         );
         final published = <String, InboxNotification>{};
@@ -339,7 +345,7 @@ void main() {
               completedAt = clock.elapsed;
             });
             clock.elapse(const Duration(seconds: 1));
-            expect(completedAt, const Duration(milliseconds: 200));
+            expect(completedAt, const Duration(milliseconds: 100));
           });
         }
         final completed = timedResult;
@@ -394,20 +400,28 @@ void main() {
           );
           passes++;
         }
-        expect(temporaryBuffers, hasLength(opens * 4 * passes));
+        expect(
+          temporaryBuffers.length + temporaryKeys.length,
+          opens * 4 * passes,
+        );
         expect(
           temporaryBuffers.every((buffer) => buffer.every((byte) => byte == 0)),
           true,
         );
+        expect(temporaryKeys.every((key) => key.isDisposed), true);
         verify(
-          () => keys.openMemberVaultKey(any(), any()),
+          () => keys.openMemberVaultKey(
+            any(),
+            any(),
+            expectedOrganizationId: any(named: 'expectedOrganizationId'),
+            expectedVaultId: any(named: 'expectedVaultId'),
+            memberKeyVersion: any(named: 'memberKeyVersion'),
+          ),
         ).called(opens * passes);
         if (scenario == 'paged-http') {
           expect(requests, {
             for (var i = 0; i < 8; i++) '/api/vaults/v-1/grants/g-$i': 1,
             '/api/vaults/v-1': 1,
-            '/api/vaults/v-1/discovery/agents': 1,
-            '/api/vaults/v-1/discovery/agents?afterId=next': 1,
           });
         } else {
           verify(
@@ -416,7 +430,6 @@ void main() {
           verify(
             () => vaults.getEncryptedVault(any()),
           ).called(failedVault ? 2 : passes);
-          verify(() => discovery.list(any())).called(passes);
         }
       },
     );

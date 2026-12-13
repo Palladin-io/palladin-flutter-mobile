@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../support/vector_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mobile_palladin/core/widgets/card_action_footer.dart';
@@ -52,10 +53,10 @@ void main() {
         reviewService: PreviewApprovalReviewer(),
         grant: grant,
       );
-      await cubit.loadReview(Uint8List(32));
+      await cubit.loadReview(testMemberPrivateKeyFrom(Uint8List(32)));
       expect(cubit.state.status, GrantApprovalStatus.ready);
       await cubit.approve(
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         limit: const GrantUseLimit(3),
         methods: [GrantMethod.inject],
         fieldIds: cubit.state.review!.fields.map((f) => f.id).toList(),

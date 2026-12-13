@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
-import '../sodium_provider.dart';
 import 'envelope_contract.dart';
 
 /// Opaque, bounded suite-owned payload.
@@ -49,29 +49,26 @@ abstract interface class ClientEnvelopeSuite {
 
   Future<EncodedSuitePayload> seal({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required Uint8List plaintext,
-    Uint8List? nonce,
+    @visibleForTesting Uint8List? nonce,
   });
 
   Future<Uint8List> open({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required EncodedSuitePayload payload,
   });
 }
 
 /// XChaCha20-Poly1305-IETF with HKDF-SHA-256 purpose separation.
 final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
-  XChaChaVaultEnvelopeSuite({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  const XChaChaVaultEnvelopeSuite();
 
   static const int keyBytes = 32;
   static const int nonceBytes = 24;
   static const int tagBytes = 16;
   static const int minimumPayloadBytes = nonceBytes + tagBytes;
-
-  final Future<SodiumSumo> Function() _sodiumLoader;
 
   @override
   CryptoSuiteId get id => CryptoSuiteId.palladinVaultXChaChaV1;
@@ -79,61 +76,74 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
   @override
   Future<EncodedSuitePayload> seal({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required Uint8List plaintext,
-    Uint8List? nonce,
+    @visibleForTesting Uint8List? nonce,
   }) async {
     _validateDescriptor(descriptor);
     _validateRootKey(rootKey);
-    if (plaintext.length + minimumPayloadBytes > EncodedSuitePayload.maxBytes) {
+    if (plaintext.length + minimumPayloadBytes > EncodedSuitePayload.maxBytes ||
+        (nonce != null && nonce.length != nonceBytes)) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
-    final sodium = await _sodiumLoader();
-    final actualNonce = nonce == null
-        ? sodium.randombytes.buf(nonceBytes)
-        : Uint8List.fromList(nonce);
-    if (actualNonce.length != nonceBytes) {
-      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
-    }
-    final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
-    final key = SecureKey.fromList(sodium, derived);
     try {
-      final ciphertext = sodium.crypto.aeadXChaCha20Poly1305IETF.encrypt(
-        message: plaintext,
-        nonce: actualNonce,
-        key: key,
-        additionalData: descriptor.encodeAad(),
+      return EncodedSuitePayload.fromBytes(
+        nonce == null
+            ? core.sealDescriptorEnvelope(
+                descriptorJson: descriptor.coreModelJson,
+                extensionJson: descriptor.coreExtensionJson,
+                root: rootKey,
+                plaintext: plaintext,
+              )
+            : _sealForVectors(rootKey, descriptor, plaintext, nonce),
       );
-      return EncodedSuitePayload.fromBytes([...actualNonce, ...ciphertext]);
-    } finally {
-      derived.fillRange(0, derived.length, 0);
-      key.dispose();
+    } on core.PalladinCryptoException {
+      throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
     }
   }
 
   @override
   Future<Uint8List> open({
     required EnvelopeDescriptor descriptor,
-    required Uint8List rootKey,
+    required core.SecretKeyHandle rootKey,
     required EncodedSuitePayload payload,
   }) async {
     _validateDescriptor(descriptor);
     _validateRootKey(rootKey);
-    final sodium = await _sodiumLoader();
-    final derived = deriveSubkey(rootKey: rootKey, descriptor: descriptor);
-    final key = SecureKey.fromList(sodium, derived);
     try {
-      return sodium.crypto.aeadXChaCha20Poly1305IETF.decrypt(
-        cipherText: Uint8List.sublistView(payload.bytes, nonceBytes),
-        nonce: Uint8List.sublistView(payload.bytes, 0, nonceBytes),
-        key: key,
-        additionalData: descriptor.encodeAad(),
+      return core.openDescriptorEnvelope(
+        descriptorJson: descriptor.coreModelJson,
+        extensionJson: descriptor.coreExtensionJson,
+        root: rootKey,
+        payload: payload.bytes,
       );
-    } on SodiumException {
+    } on core.PalladinCryptoException {
       throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
+    }
+  }
+
+  /// Fixed-nonce seal reproducing shared vectors; test builds only.
+  static Uint8List _sealForVectors(
+    core.SecretKeyHandle rootKey,
+    EnvelopeDescriptor descriptor,
+    Uint8List plaintext,
+    Uint8List nonce,
+  ) {
+    final derived = vectors.deriveSuiteSubkey(
+      root: rootKey,
+      info: vectors.encodeKdfContext(contextJson: descriptor.coreModelJson),
+    );
+    final key = vectors.exportKeyBytes(key: derived);
+    derived.dispose();
+    try {
+      return vectors.vaultXchachaSealForVectors(
+        plaintext: plaintext,
+        key: key,
+        aad: descriptor.encodeAad(),
+        nonce: nonce,
+      );
     } finally {
-      derived.fillRange(0, derived.length, 0);
-      key.dispose();
+      key.fillRange(0, key.length, 0);
     }
   }
 
@@ -143,34 +153,9 @@ final class XChaChaVaultEnvelopeSuite implements ClientEnvelopeSuite {
     }
   }
 
-  void _validateRootKey(Uint8List rootKey) {
-    if (rootKey.length != keyBytes) {
+  void _validateRootKey(core.SecretKeyHandle rootKey) {
+    if (rootKey.isDisposed) {
       throw const EnvelopeException(EnvelopeErrorKind.invalidDescriptor);
-    }
-  }
-
-  /// Derives the 32-byte purpose/scope subkey from the typed descriptor.
-  /// The caller owns and must zero the returned bytes after use.
-  Uint8List deriveSubkey({
-    required Uint8List rootKey,
-    required EnvelopeDescriptor descriptor,
-  }) {
-    _validateDescriptor(descriptor);
-    _validateRootKey(rootKey);
-    return _hkdfSha256(rootKey, descriptor.encodeKdfInfo());
-  }
-
-  Uint8List _hkdfSha256(Uint8List ikm, Uint8List info) {
-    final zeroSalt = Uint8List(32);
-    final prk = Uint8List.fromList(Hmac(sha256, zeroSalt).convert(ikm).bytes);
-    Uint8List? block;
-    try {
-      block = Uint8List.fromList(Hmac(sha256, prk).convert([...info, 1]).bytes);
-      return Uint8List.fromList(block.sublist(0, keyBytes));
-    } finally {
-      zeroSalt.fillRange(0, zeroSalt.length, 0);
-      prk.fillRange(0, prk.length, 0);
-      block?.fillRange(0, block.length, 0);
     }
   }
 }

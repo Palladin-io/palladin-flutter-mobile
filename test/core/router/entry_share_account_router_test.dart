@@ -33,6 +33,8 @@ import 'package:mobile_palladin/features/vault/presentation/widgets/entry_share_
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_share_receiver_frame.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
+import '../../support/vector_helpers.dart';
+
 class _Login extends MockCubit<LoginState> implements LoginCubit {}
 
 class _Repository extends Mock implements AuthRepository {}
@@ -94,6 +96,9 @@ void main() {
     when(
       () => repository.getAuthProvider(),
     ).thenAnswer((_) async => 'password');
+    when(
+      () => repository.getOrganizationId(),
+    ).thenAnswer((_) async => 'recipient-org');
     keys = VaultSessionStore();
     auth = AuthBloc(authRepository: repository, vaultSessionStore: keys);
     auth.add(const AuthCheckRequested());
@@ -125,10 +130,7 @@ void main() {
     final guest = (await authority.read(null))!;
     reception = EntryShareReceptionCubit(
       remote: remote,
-      crypto: EntryShareCryptoService(
-        sodiumLoader: () async =>
-            throw StateError('No crypto needed before receive'),
-      ),
+      crypto: const EntryShareCryptoService(),
       shareId: '00112233-4455-4677-8899-aabbccddeeff',
       secrets: secrets,
       owner: guest,
@@ -194,7 +196,11 @@ void main() {
     token =
         'e30.${base64Url.encode(utf8.encode(jsonEncode({'sub': 'recipient', 'organization_id': 'recipient-org', 'authz_ver': '7'}))).replaceAll('=', '')}.synthetic';
     loginEvents.add(
-      LoginSuccess(masterKey: Uint8List(32), privateKey: Uint8List(32)),
+      LoginSuccess(
+        masterKey: testMasterKey(),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        memberKeyVersion: 1,
+      ),
     );
   }
 
@@ -248,8 +254,6 @@ void main() {
     'cancel confirmation preserves login input and does not revoke link or account',
     (tester) async {
       await mount(tester);
-      await tester.tap(find.text('Continue with Email'));
-      await tester.pumpAndSettle();
       final input = find.byType(EditableText).first;
       await tester.enterText(input, 'draft@example.invalid');
       final originalInput = tester.state(input);
@@ -348,9 +352,6 @@ void main() {
         await tester.tap(find.text(l10n.sharingKeepReception));
         await tester.pumpAndSettle();
         expect(continuation.active, true);
-        await tester.ensureVisible(find.text(l10n.continueWithEmail));
-        await tester.tap(find.text(l10n.continueWithEmail));
-        await tester.pumpAndSettle();
         final email = find.byType(EditableText).first;
         await tester.ensureVisible(email);
         await tester.enterText(email, 'recipient@example.invalid');

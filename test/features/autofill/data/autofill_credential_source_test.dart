@@ -1,4 +1,5 @@
 import '../support/credential_source_fixture.dart';
+import '../../../support/vector_helpers.dart';
 import 'package:mobile_palladin/features/autofill/presentation/autofill_username_previews.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -69,7 +70,7 @@ void main() {
           return source.readUsernamePreview(
             candidate: candidate,
             selectedHost: 'login.example.com',
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
             validateRequest: guard,
           );
         }
@@ -188,7 +189,7 @@ void main() {
         await source.readUsernamePreview(
           candidate: selected,
           selectedHost: 'login.example.com',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           validateRequest: guard,
         ),
         isA<AutoFillUsernamePreview>().having(
@@ -213,7 +214,7 @@ void main() {
         source.readUsernamePreview(
           candidate: selected,
           selectedHost: 'login.example.com',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           validateRequest: guard,
         ),
         throwsStateError,
@@ -240,7 +241,7 @@ void main() {
         final operation = source.withCredential(
           candidate: selected,
           selectedHost: 'login.example.com',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           validateRequest: guard,
           complete: (value) async {
             completed = true;
@@ -285,7 +286,7 @@ void main() {
     await source.withCredential(
       candidate: selected,
       selectedHost: 'login.example.com',
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       validateRequest: guard,
       complete: (value) async {
         retained = value;
@@ -334,7 +335,7 @@ void main() {
         source.withCredential(
           candidate: selected,
           selectedHost: 'login.example.com',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           validateRequest: guard,
           complete: (_) async {
             fail('Must not hand off');
@@ -374,7 +375,7 @@ void main() {
       await source.withCredential(
         candidate: selected,
         selectedHost: 'login.example.com',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         validateRequest: guard,
         complete: (value) async {
           expect(value.password, 'synthetic-password');
@@ -424,7 +425,7 @@ void main() {
       final filling = source.withCredential(
         candidate: selected,
         selectedHost: 'login.example.com',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         validateRequest: guard,
         complete: (value) async {
           if (scenario == 'rollback') {
@@ -474,7 +475,7 @@ void main() {
       other.withCredential(
         candidate: selected,
         selectedHost: 'login.example.com',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         validateRequest: guard,
         complete: (_) async {
           completed = true;
@@ -507,7 +508,7 @@ void main() {
         source.withCredential(
           candidate: selected,
           selectedHost: 'login.example.com',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           validateRequest: guard,
           complete: (_) async {
             completed = true;
@@ -534,7 +535,7 @@ void main() {
       source.withCredential(
         candidate: selected,
         selectedHost: 'login.example.com',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         validateRequest: guard,
         complete: (_) async {
           throw StateError('Cancelled');
@@ -563,7 +564,7 @@ void main() {
         final operation = source.withCredential(
           candidate: selected,
           selectedHost: 'login.example.com',
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
           validateRequest: guard,
           complete: (_) async {
             completed = true;

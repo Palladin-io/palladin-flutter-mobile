@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../unlock/data/services/identity_kdf_service.dart';
+
 /// DTO sent to `PUT /api/account/recovery` to complete the account
 /// recovery flow.
 ///
@@ -49,8 +51,8 @@ class RecoverAccountRequest {
 
   Map<String, dynamic> toJson() {
     return {
-      'securityVersion': 1,
-      'kdfProfileId': 'identity-argon2id-password-v1',
+      'securityVersion': IdentityKdfProfileV2.securityVersion,
+      'kdfProfileId': IdentityKdfProfileV2.id,
       'baseCredentialRevision': baseCredentialRevision,
       'basePrivateKeyWrapRevision': basePrivateKeyWrapRevision,
       'newKdfSalt': _encode(newKdfSalt),

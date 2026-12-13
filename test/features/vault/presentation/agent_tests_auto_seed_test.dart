@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
@@ -40,7 +41,9 @@ void main() {
     final auth = _AuthBloc();
     final vaults = _VaultListCubit();
     final creator = _Creator();
-    final privateKey = Uint8List.fromList(List.filled(32, 7));
+    final privateKey = testMemberPrivateKeyFrom(
+      Uint8List.fromList(List.filled(32, 7)),
+    );
     when(() => auth.state).thenReturn(
       AuthAuthenticated(
         userId: 'u1',

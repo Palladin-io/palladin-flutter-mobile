@@ -1,16 +1,16 @@
 import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
-import 'package:sodium_libs/sodium_libs_sumo.dart';
 
-import '../../../../core/crypto/sodium_provider.dart';
+import '../../../../core/crypto/key_wrapper/key_wrapper.dart';
+
 import '../../../../core/storage/secure_token_storage.dart';
 import '../../../../core/utils/jwt_claims.dart';
 import '../../../unlock/data/datasources/account_remote_datasource.dart';
 import '../../domain/entities/vault_entity.dart';
 import '../datasources/vault_remote_datasource.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
-import 'vault_protocol/vault_protocol_fingerprint.dart';
 import 'vault_crypto_service.dart';
 
 final class _PendingVaultCreation {
@@ -42,28 +42,22 @@ abstract interface class VaultCreator {
     String? description,
     String? icon,
     String? color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   });
 }
 
 class VaultCreationService implements VaultCreator {
   VaultCreationService({
-    required VaultRemoteDatasource remote,
-    required AccountRemoteDatasource accountRemote,
-    required SecureTokenStorage tokenStorage,
-    required VaultCryptoService crypto,
-    Future<SodiumSumo> Function()? sodiumLoader,
-  }) : _remote = remote,
-       _accountRemote = accountRemote,
-       _tokenStorage = tokenStorage,
-       _crypto = crypto,
-       _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+    required this._remote,
+    required this._accountRemote,
+    required this._tokenStorage,
+    required this._crypto,
+  });
 
   final VaultRemoteDatasource _remote;
   final AccountRemoteDatasource _accountRemote;
   final SecureTokenStorage _tokenStorage;
   final VaultCryptoService _crypto;
-  final Future<SodiumSumo> Function() _sodiumLoader;
   _PendingVaultCreation? _pending;
 
   /// Retries reuse the exact challenge-bound ciphertext payload.
@@ -73,7 +67,7 @@ class VaultCreationService implements VaultCreator {
     String? description,
     String? icon,
     String? color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
     final existing = _pending;
     if (existing != null &&
@@ -126,9 +120,9 @@ class VaultCreationService implements VaultCreator {
     String? description,
     String? icon,
     String? color,
-    required Uint8List memberPrivateKey,
+    required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    if (memberPrivateKey.length != 32 || name.isEmpty) {
+    if (memberPrivateKey.isDisposed || name.isEmpty) {
       throw const FormatException('Invalid Vault creation input');
     }
     final token = await _tokenStorage.accessToken;
@@ -176,31 +170,24 @@ class VaultCreationService implements VaultCreator {
         memberPublicKeyFingerprint: bundle.memberFingerprint,
       );
     } finally {
-      bundle?.vaultKey.fillRange(0, bundle.vaultKey.length, 0);
-      bundle?.vaultDiscoveryKey.fillRange(
-        0,
-        bundle.vaultDiscoveryKey.length,
-        0,
-      );
+      bundle?.dispose();
     }
   }
 
   Future<bool> _matchesMemberKey(
     _PendingVaultCreation pending,
-    Uint8List memberPrivateKey,
+    core.SecretKeyHandle memberPrivateKey,
   ) async {
-    if (memberPrivateKey.length != 32) return false;
+    if (memberPrivateKey.isDisposed) return false;
     Uint8List? publicKey;
     try {
-      final sodium = await _sodiumLoader();
-      final secret = SecureKey.fromList(sodium, memberPrivateKey);
-      try {
-        publicKey = sodium.crypto.scalarmult.base(n: secret);
-      } finally {
-        secret.dispose();
-      }
+      publicKey = memberPublicKeyFromPrivate(memberPrivateKey);
       final fingerprint = VaultProtocolBytes.base64UrlEncode(
-        vaultPublicKeyFingerprint(VaultPublicKeyKind.memberX25519, publicKey),
+        recipientFingerprint(
+          WrapperSuite.memberKeySuite,
+          RecipientKeyKind.memberEncryption.id,
+          publicKey,
+        ),
       );
       return fingerprint == pending.memberPublicKeyFingerprint;
     } finally {

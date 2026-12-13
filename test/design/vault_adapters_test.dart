@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
@@ -24,7 +25,7 @@ void main() {
   test(
     'real create/edit/delete/restore flows update the memory index',
     () async {
-      final key = Uint8List(32);
+      final key = testMemberPrivateKeyFrom(Uint8List(32));
       final create = getIt<CreateEntryCubit>();
       final edit = getIt<EditEntryCubit>();
       final global = getIt<GlobalEntriesCubit>();

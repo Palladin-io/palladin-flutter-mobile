@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -57,15 +55,10 @@ class _EntryArchivePageState extends State<EntryArchivePage> {
       context.read<EntryArchiveCubit>().lock();
       return;
     }
-    final key = Uint8List.fromList(auth.privateKey!);
-    try {
-      await context.read<EntryArchiveCubit>().restore(
-        entryId: entry.entryId,
-        memberPrivateKey: key,
-      );
-    } finally {
-      key.fillRange(0, key.length, 0);
-    }
+    await context.read<EntryArchiveCubit>().restore(
+      entryId: entry.entryId,
+      memberPrivateKey: auth.privateKey!,
+    );
   }
 
   @override
@@ -106,6 +99,8 @@ class _EntryArchivePageState extends State<EntryArchivePage> {
               CanonicalEntryDetailError.notFound => l10n.entryErrorNotFound,
               CanonicalEntryDetailError.network => l10n.entryErrorUnknown,
               CanonicalEntryDetailError.corrupt => l10n.entryCorruptProjection,
+              CanonicalEntryDetailError.legacyFormat =>
+                l10n.entryErrorLegacyFormat,
             };
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()

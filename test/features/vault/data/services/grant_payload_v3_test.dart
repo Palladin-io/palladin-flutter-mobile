@@ -6,9 +6,54 @@ import 'package:mobile_palladin/features/vault/data/services/agent_visibility_pr
 import 'package:mobile_palladin/features/vault/data/services/grant_totp_source.dart';
 import 'package:mobile_palladin/features/vault/data/services/totp_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
-import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
-import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/totp_config.dart';
+
+Map<String, dynamic> _credential({
+  required Map<String, Object?> totp,
+  required String customId,
+  required Map<String, Object?> customValue,
+  required String access,
+}) => {
+  'schema': 'palladin.member-secret.v1',
+  'entryType': 'credential',
+  'memberLabel': 'Synthetic',
+  'agentLabel': 'Synthetic',
+  'description': null,
+  'icon': null,
+  'color': null,
+  'discoverable': true,
+  'content': {
+    'username': 'synthetic-user',
+    'password': 'synthetic-secret',
+    'url': null,
+    'urlDomain': null,
+    'totp': {...totp, 'issuer': null, 'account': null},
+    'notes': null,
+    'customFields': [
+      {
+        'id': 'custom:$customId',
+        'label': 'TOTP',
+        'type': 'totp',
+        'value': customValue,
+      },
+    ],
+  },
+  'agentFieldAccess': {
+    'memberLabel': 'never',
+    'agentLabel': 'discovery',
+    'description': 'never',
+    'icon': 'never',
+    'color': 'never',
+    'entryType': 'discovery',
+    'credential.username': 'never',
+    'credential.password': 'never',
+    'credential.url': 'never',
+    'credential.urlDomain': 'never',
+    'credential.totp': access,
+    'notes': 'never',
+    'custom:$customId': access,
+  },
+};
 
 void main() {
   test(
@@ -43,30 +88,21 @@ void main() {
   );
   test('V3 cannot widen a private native or custom TOTP', () {
     const customId = '11111111-2222-4333-8444-555555555555';
-    final content = <String, dynamic>{
-      'totp': {'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'},
-      'fields': [
-        {
-          'id': customId,
-          'type': 'totp',
-          'value': {'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'},
-        },
-      ],
+    const seed = {
+      'secret': 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      'algorithm': 'SHA1',
+      'digits': 6,
+      'period': 30,
     };
+    final secret = _credential(
+      totp: seed,
+      customId: customId,
+      customValue: seed,
+      access: 'never',
+    );
     for (final id in ['totp', customId]) {
       expect(
-        () => AgentVisibilityProjector.grantPayloadV3(
-          type: EntryType.credential,
-          vaultId: '11112222-3333-4444-8555-666677778888',
-          agentLabel: '',
-          description: '',
-          content: content,
-          policy: AgentVisibilityPolicy(
-            discoverable: false,
-            fields: {id: AgentFieldAccess.never},
-          ),
-          approvedFieldIds: [id],
-        ),
+        () => AgentVisibilityProjector.grantPayloadV3(secret, [id]),
         throwsFormatException,
       );
     }
@@ -93,7 +129,7 @@ void main() {
               {
                 ...field as Map,
                 if ((field['id'] as String).startsWith('custom:'))
-                  'label': 'Backup TOTP',
+                  'label': 'TOTP',
               },
           ],
         };
@@ -101,32 +137,14 @@ void main() {
           expectedFields.first['value'] as Map,
         )..remove('source');
         final customId = (expectedFields.last['id'] as String).substring(7);
-        final content = <String, dynamic>{
-          'totp': source,
-          'fields': [
-            {
-              'id': customId,
-              'label': 'Backup TOTP',
-              'type': 'totp',
-              'value': source,
-            },
-          ],
-        };
-        final policy = AgentVisibilityPolicy(
-          discoverable: true,
-          fields: {
-            'totp': AgentFieldAccess.onGrantDerived,
-            customId: AgentFieldAccess.onGrantDerived,
-          },
-        );
         final payload = AgentVisibilityProjector.grantPayloadV3(
-          type: EntryType.credential,
-          vaultId: '11112222-3333-4444-8555-666677778888',
-          agentLabel: 'Synthetic',
-          description: '',
-          content: content,
-          policy: policy,
-          approvedFieldIds: [customId, 'totp'],
+          _credential(
+            totp: source,
+            customId: customId,
+            customValue: source,
+            access: 'onGrantDerived',
+          ),
+          [customId, 'totp'],
         );
         expect(
           canonicalizeVaultJson(payload),
@@ -173,7 +191,7 @@ void main() {
         (dynamic f) => (f['id'] as String).startsWith('custom:'),
       ))
         {
-          'id': (f['id'] as String).substring(7),
+          'id': f['id'],
           'label': f['label'] == 'auth_token'
               ? authTokenLabel ?? 'auth_token'
               : f['label'],
@@ -181,37 +199,49 @@ void main() {
           'value': f['kind'] == 'totp' ? totp : f['value'],
         },
     ];
-    return AgentVisibilityProjector.grantPayloadV3(
-      type: EntryType.credential,
-      vaultId: '11112222-3333-4444-8555-666677778888',
-      agentLabel: 'Synthetic',
-      description: '',
-      content: {
+    final secret = <String, dynamic>{
+      'schema': 'palladin.member-secret.v1',
+      'entryType': 'credential',
+      'memberLabel': 'Synthetic',
+      'agentLabel': null,
+      'description': null,
+      'icon': null,
+      'color': null,
+      'discoverable': false,
+      'content': {
         'username': field('credential.username')['value'],
         'password': 'not-granted',
         'url': field('credential.url')['value'],
-        'totp': totp,
-        'fields': custom,
+        'urlDomain': null,
+        'totp': {...totp, 'issuer': null, 'account': null},
+        'notes': null,
+        'customFields': custom,
       },
-      policy: AgentVisibilityPolicy(
-        discoverable: false,
-        fields: {
-          'username': AgentFieldAccess.onGrantValue,
-          'url': AgentFieldAccess.onGrantValue,
-          'totp': AgentFieldAccess.onGrantDerived,
-          for (final f in custom)
-            f['id'] as String: f['type'] == 'totp'
-                ? AgentFieldAccess.onGrantDerived
-                : AgentFieldAccess.onGrantValue,
-        },
-      ),
-      approvedFieldIds: [
-        'username',
-        'url',
-        'totp',
-        for (final f in custom) f['id'] as String,
-      ],
-    );
+      'agentFieldAccess': {
+        'memberLabel': 'never',
+        'agentLabel': 'never',
+        'description': 'never',
+        'icon': 'never',
+        'color': 'never',
+        'entryType': 'never',
+        'credential.username': 'onGrantValue',
+        'credential.password': 'never',
+        'credential.url': 'onGrantValue',
+        'credential.urlDomain': 'never',
+        'credential.totp': 'onGrantDerived',
+        'notes': 'never',
+        for (final f in custom)
+          f['id'] as String: f['type'] == 'totp'
+              ? 'onGrantDerived'
+              : 'onGrantValue',
+      },
+    };
+    return AgentVisibilityProjector.grantPayloadV3(secret, [
+      'credential.username',
+      'credential.url',
+      'credential.totp',
+      for (final f in custom) f['id'] as String,
+    ]);
   }
 
   test('V3 producer matches published labelled bytes', () {
@@ -222,13 +252,23 @@ void main() {
   });
 
   test('V3 producer rejects a label the Agent runtime would refuse', () {
-    for (final label in ['', 'e\u0301', 'a' * 129]) {
+    for (final label in ['', 'a' * 129]) {
       expect(
         () => labelledPayload(authTokenLabel: label),
         throwsFormatException,
         reason: label,
       );
     }
+  });
+
+  // The core normalizes MemberSecret labels to NFC before validating, so a
+  // decomposed label is delivered composed and the Agent opens it.
+  test('V3 producer delivers a decomposed label in NFC', () {
+    final payload = labelledPayload(authTokenLabel: 'e\u0301');
+    final labels = [
+      for (final field in payload['fields'] as List) (field as Map)['label'],
+    ];
+    expect(labels, contains('\u00e9'));
   });
 
   for (final vector in fixtures['invalidSources'] as List) {

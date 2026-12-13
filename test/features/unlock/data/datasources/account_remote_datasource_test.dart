@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/storage/protected_account_unlock_reader.dart';
 import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_datasource.dart';
 import 'package:mobile_palladin/features/unlock/data/models/account_response.dart';
 
@@ -165,6 +166,36 @@ void main() {
       await rejected;
       expect(fallbackReads, 1);
       expect(transport.calls.length, 1);
+    },
+  );
+
+  test(
+    'an unusable offline record surfaces the connection error, not the record',
+    () async {
+      final source = AccountRemoteDatasource(
+        dio,
+        sessionRevision: () => 1,
+        readProtectedUnlock: () async =>
+            throw const ProtectedAccountUnlockUnavailable(),
+      );
+      final rejected = expectLater(
+        source.getUnlockAccount(),
+        throwsA(
+          isA<DioException>().having(
+            (error) => error.type,
+            'type',
+            DioExceptionType.connectionError,
+          ),
+        ),
+      );
+      await transport.waitFor(1);
+      transport.calls.single.completeError(
+        DioException(
+          requestOptions: RequestOptions(path: '/api/account'),
+          type: DioExceptionType.connectionError,
+        ),
+      );
+      await rejected;
     },
   );
 

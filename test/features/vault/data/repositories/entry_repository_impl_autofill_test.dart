@@ -1,73 +1,76 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
-import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
-import 'package:mobile_palladin/features/vault/data/models/entry_model.dart';
-import 'package:mobile_palladin/features/vault/data/models/update_entry_request.dart';
+import 'package:mobile_palladin/features/vault/data/models/import_entries_request.dart';
 import 'package:mobile_palladin/features/vault/data/repositories/entry_repository_impl.dart';
-import 'package:mobile_palladin/features/vault/data/services/entry_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/canonical_import_projection_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/local_current_entry_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/import_draft.dart';
 
 class _MockEntryRemoteDatasource extends Mock
     implements EntryRemoteDatasource {}
 
-class _MockVaultRemoteDatasource extends Mock
-    implements VaultRemoteDatasource {}
+class _MockCanonicalImport extends Mock
+    implements CanonicalImportProjectionService {}
 
-class _MockEntryCryptoService extends Mock implements EntryCryptoService {}
+class _MockLocalCurrent extends Mock implements LocalCurrentEntryService {}
 
-class _FakeUpdateEntryRequest extends Fake implements UpdateEntryRequest {}
+class _FakeImportEntriesRequest extends Fake implements ImportEntriesRequest {}
+
+const _draft = ImportEntryDraft(
+  label: 'Example',
+  type: EntryType.credential,
+  payload: {'username': 'alice', 'password': 'new-password'},
+  urlDomain: 'example.com',
+);
+
+_MockCanonicalImport _canonical() {
+  final canonical = _MockCanonicalImport();
+  when(
+    () => canonical.prepareCredentialBatch(
+      vaultId: any(named: 'vaultId'),
+      entryIds: any(named: 'entryIds'),
+      drafts: any(named: 'drafts'),
+      memberPrivateKey: any(named: 'memberPrivateKey'),
+    ),
+  ).thenAnswer((invocation) async {
+    final ids = invocation.namedArguments[#entryIds]! as List<String>;
+    return [
+      for (final id in ids) {'entryId': id, 'ciphertext': 'opaque'},
+    ];
+  });
+  return canonical;
+}
 
 void main() {
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
-    registerFallbackValue(_FakeUpdateEntryRequest());
+    registerFallbackValue(<String>[]);
+    registerFallbackValue(<ImportEntryDraft>[]);
+    registerFallbackValue(_FakeImportEntriesRequest());
   });
 
   test(
     'import invalidates before its first write and rebuilds after completion',
     () async {
       final entryDatasource = _MockEntryRemoteDatasource();
-      final cryptoService = _MockEntryCryptoService();
       final notifier = AutoFillMutationNotifier();
-      final privateKey = Uint8List(32);
-      final overwrite = ImportEntryOverwrite(
-        entryId: 'entry-1',
-        label: 'Example',
-        type: EntryType.credential,
-        payload: const {'username': 'alice', 'password': 'new-password'},
-        urlDomain: 'example.com',
-        createdAt: DateTime.utc(2026),
-      );
       when(
-        () => cryptoService.unwrapVK(
-          wrappedVK: 'wrapped-vk',
-          privateKey: privateKey,
-        ),
-      ).thenAnswer((_) async => Uint8List(32));
+        () => entryDatasource.issueCreationChallenges('vault-1', count: 1),
+      ).thenAnswer((_) async => ['entry-1']);
       when(
-        () => cryptoService.encryptEntry(
-          payload: overwrite.payload,
-          vaultKey: any(named: 'vaultKey'),
-        ),
-      ).thenAnswer(
-        (_) async => const EntryContentModel(
-          encryptedBlob: 'ciphertext',
-          nonce: 'nonce',
-        ),
-      );
-      when(
-        () => entryDatasource.updateEntry('vault-1', 'entry-1', any()),
-      ).thenAnswer((_) async {});
+        () => entryDatasource.importEntries('vault-1', any()),
+      ).thenAnswer((_) async => 1);
       final repository = EntryRepositoryImpl(
         entryDatasource: entryDatasource,
-        vaultDatasource: _MockVaultRemoteDatasource(),
-        cryptoService: cryptoService,
+        canonicalImport: _canonical(),
+        localCurrentEntry: _MockLocalCurrent(),
         autoFillMutationNotifier: notifier,
       );
       final actions = <AutoFillMutationAction>[];
@@ -76,13 +79,12 @@ void main() {
       final result = await repository.importEntriesEncrypted(
         vaultId: 'vault-1',
         format: 'csv',
-        creates: const [],
-        overwrites: [overwrite],
-        privateKey: privateKey,
-        wrappedVK: 'wrapped-vk',
+        creates: const [_draft],
+        overwrites: const [],
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       );
 
-      expect(result.updatedCount, 1);
+      expect(result.createdCount, 1);
       expect(actions, [
         AutoFillMutationAction.invalidate,
         AutoFillMutationAction.rebuild,
@@ -93,29 +95,18 @@ void main() {
 
   test('overlapping imports rebuild only after both batches finish', () async {
     final entryDatasource = _MockEntryRemoteDatasource();
-    final cryptoService = _MockEntryCryptoService();
     final notifier = AutoFillMutationNotifier();
-    final firstWrite = Completer<void>();
-    final secondWrite = Completer<void>();
+    final firstWrite = Completer<int>();
+    final secondWrite = Completer<int>();
     final actions = <AutoFillMutationAction>[];
     final subscription = notifier.changes.listen(actions.add);
     addTearDown(subscription.cancel);
     when(
-      () => cryptoService.unwrapVK(
-        wrappedVK: any(named: 'wrappedVK'),
-        privateKey: any(named: 'privateKey'),
-      ),
-    ).thenAnswer((_) async => Uint8List(32));
-    when(
-      () => cryptoService.encryptEntry(
-        payload: any(named: 'payload'),
-        vaultKey: any(named: 'vaultKey'),
-      ),
+      () => entryDatasource.issueCreationChallenges(any(), count: 1),
     ).thenAnswer(
-      (_) async =>
-          const EntryContentModel(encryptedBlob: 'ciphertext', nonce: 'nonce'),
+      (invocation) async => ['${invocation.positionalArguments.first}-entry'],
     );
-    when(() => entryDatasource.updateEntry(any(), any(), any())).thenAnswer((
+    when(() => entryDatasource.importEntries(any(), any())).thenAnswer((
       invocation,
     ) {
       final vaultId = invocation.positionalArguments.first as String;
@@ -123,34 +114,24 @@ void main() {
     });
     final repository = EntryRepositoryImpl(
       entryDatasource: entryDatasource,
-      vaultDatasource: _MockVaultRemoteDatasource(),
-      cryptoService: cryptoService,
+      canonicalImport: _canonical(),
+      localCurrentEntry: _MockLocalCurrent(),
       autoFillMutationNotifier: notifier,
-    );
-    ImportEntryOverwrite overwrite(String entryId) => ImportEntryOverwrite(
-      entryId: entryId,
-      label: 'Example',
-      type: EntryType.credential,
-      payload: const {'username': 'alice', 'password': 'new-password'},
-      urlDomain: 'example.com',
-      createdAt: DateTime.utc(2026),
     );
 
     final first = repository.importEntriesEncrypted(
       vaultId: 'vault-1',
       format: 'csv',
-      creates: const [],
-      overwrites: [overwrite('entry-1')],
-      privateKey: Uint8List(32),
-      wrappedVK: 'wrapped-vk-1',
+      creates: const [_draft],
+      overwrites: const [],
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     final second = repository.importEntriesEncrypted(
       vaultId: 'vault-2',
       format: 'csv',
-      creates: const [],
-      overwrites: [overwrite('entry-2')],
-      privateKey: Uint8List(32),
-      wrappedVK: 'wrapped-vk-2',
+      creates: const [_draft],
+      overwrites: const [],
+      privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
     );
     await pumpEventQueue();
 
@@ -159,14 +140,14 @@ void main() {
       AutoFillMutationAction.invalidate,
     ]);
 
-    firstWrite.complete();
+    firstWrite.complete(1);
     await first;
     expect(actions, [
       AutoFillMutationAction.invalidate,
       AutoFillMutationAction.invalidate,
     ]);
 
-    secondWrite.complete();
+    secondWrite.complete(1);
     await second;
     expect(actions, [
       AutoFillMutationAction.invalidate,

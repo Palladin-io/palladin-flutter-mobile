@@ -6,8 +6,8 @@
 library;
 
 /// Thrown when the recovery mnemonic supplied by the user fails to
-/// decrypt `encryptedPrivateKeyByRecovery` (MAC check fails in
-/// libsodium). This is the "wrong recovery key" signal.
+/// decrypt `encryptedPrivateKeyByRecovery` (the Poly1305 MAC check
+/// fails). This is the "wrong recovery key" signal.
 class WrongRecoveryKeyException implements Exception {
   const WrongRecoveryKeyException();
 
@@ -27,7 +27,7 @@ class RecoveryMaterialMissingException implements Exception {
 }
 
 /// Thrown when the server's account-recovery challenge cannot be opened
-/// as an `account-recovery-challenge-v1` package bound to the session user.
+/// as an X-Wing recovery challenge v2 bound to the session user.
 /// Deliberately carries no detail about which check failed.
 class RecoveryChallengeException implements Exception {
   const RecoveryChallengeException();

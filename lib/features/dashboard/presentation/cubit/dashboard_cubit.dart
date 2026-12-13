@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -548,7 +548,7 @@ final class _EmptyLocalSearchRepository implements LocalSearchRepository {
   const _EmptyLocalSearchRepository();
 
   @override
-  Future<void> prepare(Uint8List memberPrivateKey) async {}
+  Future<void> prepare(core.SecretKeyHandle memberPrivateKey) async {}
 
   @override
   List<SearchResultEntity> search(String query, {int limit = 10}) => const [];

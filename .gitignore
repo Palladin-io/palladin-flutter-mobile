@@ -57,9 +57,8 @@ android/upload-keystore.jks
 .claude/settings.local.json
 .claude/worktrees/
 
-# Environment-specific public OAuth build inputs
+# Environment-specific build inputs
 /config/*.local.json
-/ios/Flutter/flavors/*.oauth.local.xcconfig
 
 # Explicit Firebase client files (preserve outside Git)
 /android/app/src/*/google-services.json
@@ -73,3 +72,4 @@ android/upload-keystore.jks
 
 # Flutter golden failure diagnostics
 test/**/failures/
+pubspec_overrides.yaml

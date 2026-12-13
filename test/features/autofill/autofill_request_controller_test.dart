@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../support/vector_helpers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -226,7 +227,7 @@ void main() {
       await source.withCredential(
         candidate: candidate,
         selectedHost: 'example.com',
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
         validateRequest: guard,
         complete: (credential) => controller.completeCredential(
           credential,

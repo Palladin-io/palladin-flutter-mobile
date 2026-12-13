@@ -67,22 +67,27 @@ class PermissionFields extends StatelessWidget {
                 ),
               )
             else
-              CheckboxListTile(
-                value: (mask & permissions[index].value) != 0,
-                activeColor: AppColors.brandRed,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: Text(
-                  _label(l10n, permissions[index].key),
-                  style: const TextStyle(fontSize: 14),
+              // Flutter 3.47 requires the tile's own Material inside the
+              // decorated card so ink stays visible.
+              Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                  value: (mask & permissions[index].value) != 0,
+                  activeColor: AppColors.brandRed,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    _label(l10n, permissions[index].key),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  onChanged: enabled && permissions[index].canAssign
+                      ? (selected) {
+                          final value = permissions[index].value;
+                          onChanged(
+                            selected ?? false ? mask | value : mask & ~value,
+                          );
+                        }
+                      : null,
                 ),
-                onChanged: enabled && permissions[index].canAssign
-                    ? (selected) {
-                        final value = permissions[index].value;
-                        onChanged(
-                          selected ?? false ? mask | value : mask & ~value,
-                        );
-                      }
-                    : null,
               ),
             if (index != permissions.length - 1)
               Divider(height: 1, color: AppColors.cardBorder(brightness)),

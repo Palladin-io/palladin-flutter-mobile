@@ -1,7 +1,4 @@
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/data/models/entry_v2_contracts.dart';
@@ -13,9 +10,12 @@ import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_ser
 import 'package:mobile_palladin/features/vault/data/services/new_entry_field_access.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_copy.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
+import '../../support/vector_helpers.dart';
 
 EntryShareSnapshot _snapshot(
   String type,
@@ -63,7 +63,7 @@ void _defaultCopyPolicy(MemberSecret secret) {
     secret.agentFieldAccess,
     newEntryFieldAccess(secret.entryType, secret.content),
   );
-  final discovery = VaultPlaintextProjector.agentDiscovery(secret)!;
+  final discovery = VaultPlaintextCodec.agentDiscovery(secret)!;
   final fieldIds = (discovery['fields'] as List).map(
     (field) => (field as Map)['id'],
   );
@@ -73,7 +73,10 @@ void _defaultCopyPolicy(MemberSecret secret) {
   expect(fieldIds, isNot(contains('script.source')));
   expect(fieldIds, isNot(contains('creditCard.cardNumber')));
   expect(fieldIds, isNot(contains('creditCard.cvv')));
-  expect(VaultPlaintextProjector.memberIndex(secret).customIndex, isEmpty);
+  expect(
+    MemberIndex.fromJson(VaultPlaintextCodec.memberIndex(secret)).customIndex,
+    isEmpty,
+  );
 }
 
 void main() {
@@ -186,11 +189,11 @@ void main() {
 
   test('a copy cannot create an index that its own reader rejects', () {
     for (final values in [
-      {'credential.username': 'x' * 8193, 'credential.password': 'pass'},
+      {'credential.username': 'user\ud800', 'credential.password': 'pass'},
       {
         'credential.username': 'user',
         'credential.password': 'pass',
-        'description': 'x' * 2049,
+        'description': '\udc00',
       },
     ]) {
       final source = _snapshot('credential', values);
@@ -240,7 +243,7 @@ void main() {
   test('card copies private exact values without synthesizing CVV or PIN', () {
     final source = _snapshot('creditCard', {
       'creditCard.cardholderName': '  Card holder  ',
-      'creditCard.cardNumber': 'synthetic-card-value',
+      'creditCard.cardNumber': '4111111111111111',
       'creditCard.expiryMonth': '09',
       'creditCard.expiryYear': '2030',
       'creditCard.billingAddress': '  Billing\nAddress  ',
@@ -248,7 +251,7 @@ void main() {
     final secret = service.project(snapshot: source);
     final content = secret.content as CreditCardSecretContent;
     expect(content.cardholderName, '  Card holder  ');
-    expect(content.cardNumber, 'synthetic-card-value');
+    expect(content.cardNumber, '4111111111111111');
     expect(content.expiryMonth, '09');
     expect(content.expiryYear, '2030');
     expect(content.billingAddress, '  Billing\nAddress  ');
@@ -314,7 +317,7 @@ void main() {
       final secret = service.project(
         snapshot: _snapshot('creditCard', {
           'creditCard.cardholderName': 'Synthetic holder',
-          'creditCard.cardNumber': 'synthetic-card-value',
+          'creditCard.cardNumber': '4111111111111111',
           'creditCard.cvv': '007',
           'creditCard.expiryMonth': '09',
           'creditCard.expiryYear': '2030',
@@ -386,7 +389,6 @@ void main() {
     expect(field.id, isNot(second.content.customFields.single.id));
     expect(field.label, '  Custom e\u0301  ');
     expect(field.value, '  e\u0301\u0000  ');
-    expect(field.includeInMemberIndex, isFalse);
     expect(first.agentFieldAccess.containsKey('custom:foreign-id'), isFalse);
     _defaultCopyPolicy(first);
   });
@@ -412,6 +414,7 @@ void main() {
         'algorithm': 'SHA256',
         'digits': 8,
         'period': 45,
+        'issuer': null,
         'account': 'Account',
       });
       expect(content.customFields.single.value, content.totp);
@@ -475,6 +478,8 @@ void main() {
         'algorithm': 'SHA1',
         'digits': 6,
         'period': 30,
+        'issuer': null,
+        'account': null,
       });
       expect(
         codec.decode('otpauth://totp/Issuer:Account?secret=JBSWY3DPEHPK3PXP'),
@@ -524,21 +529,17 @@ void main() {
   test(
     'discoverable copy encrypts with fresh Entry keys and independent Discovery projection',
     () async {
-      final configured = Platform.environment['PALLADIN_LIBSODIUM_PATH'];
-      final sodium = configured != null || Platform.isLinux
-          ? await sodium_ffi.SodiumSumoInit.init(
-              () => DynamicLibrary.open(configured ?? 'libsodium.so'),
-            )
-          : await SodiumSumoInit.init();
-      final crypto = EntryV2CryptoService(sodiumLoader: () async => sodium);
-      final vaultKey = sodium.randombytes.buf(32);
-      final discoveryKey = sodium.randombytes.buf(32);
+      final crypto = EntryV2CryptoService();
+      final vaultKey = core.SecretKeyHandle.generate(kindName: 'vault-key');
+      final discoveryKey = core.SecretKeyHandle.generate(
+        kindName: 'vault-discovery-key',
+      );
       final secret = service.project(
         snapshot: _snapshot('key', {
           'key.value': '  synthetic received copy e\u0301  ',
         }),
       );
-      Uint8List? firstKey, secondKey;
+      core.SecretKeyHandle? firstKey, secondKey;
       try {
         Future<EntryEnvelopeBundleModel> seal(String id) => crypto.seal(
           organizationId: '11111111-1111-4111-8111-111111111111',
@@ -560,24 +561,42 @@ void main() {
         firstKey = await crypto.openEntryDek(
           entryKey: Map<String, dynamic>.from(first.entryKey),
           vaultKey: vaultKey,
+          organizationId: entryScope(Map<String, dynamic>.from(first.entryKey)).organizationId,
+          vaultId: entryScope(Map<String, dynamic>.from(first.entryKey)).vaultId,
+          entryId: entryScope(Map<String, dynamic>.from(first.entryKey)).entryId,
         );
         secondKey = await crypto.openEntryDek(
           entryKey: Map<String, dynamic>.from(second.entryKey),
           vaultKey: vaultKey,
+          organizationId: entryScope(Map<String, dynamic>.from(second.entryKey)).organizationId,
+          vaultId: entryScope(Map<String, dynamic>.from(second.entryKey)).vaultId,
+          entryId: entryScope(Map<String, dynamic>.from(second.entryKey)).entryId,
         );
-        expect(firstKey, isNot(secondKey));
-        expect(firstKey, isNot(vaultKey));
+        expect(firstKey.kind, 'entry-key');
+        expect(firstKey.matches(other: secondKey), isFalse);
+        expect(
+          vectors.exportKeyBytes(key: firstKey),
+          isNot(vectors.exportKeyBytes(key: vaultKey)),
+        );
         final opened = await crypto.openMemberSecret(
           entryKey: Map<String, dynamic>.from(first.entryKey),
           memberSecret: Map<String, dynamic>.from(first.memberSecret),
           vaultKey: vaultKey,
+          organizationId: entryScope(Map<String, dynamic>.from(first.entryKey)).organizationId,
+          vaultId: entryScope(Map<String, dynamic>.from(first.entryKey)).vaultId,
+          entryId: entryScope(Map<String, dynamic>.from(first.entryKey)).entryId,
         );
-        expect(opened, secret.toJson());
+        // Writers normalize structural labels to NFC; values keep their bytes.
+        expect(opened, {
+          ...secret.toJson(),
+          'memberLabel': '  Received \u00e9 🔐  ',
+          'agentLabel': '  Received \u00e9 🔐  ',
+        });
       } finally {
-        firstKey?.fillRange(0, firstKey.length, 0);
-        secondKey?.fillRange(0, secondKey.length, 0);
-        vaultKey.fillRange(0, vaultKey.length, 0);
-        discoveryKey.fillRange(0, discoveryKey.length, 0);
+        firstKey?.dispose();
+        secondKey?.dispose();
+        vaultKey.dispose();
+        discoveryKey.dispose();
       }
     },
   );

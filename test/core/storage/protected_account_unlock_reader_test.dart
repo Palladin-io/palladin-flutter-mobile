@@ -43,6 +43,7 @@ void main() {
       'accountUnlock': {
         'accountId': 'member',
         'encryptedPrivateKey': 'synthetic-ciphertext',
+        'memberKeyVersion': 3,
         'kdf': {
           'securityVersion': 1,
           'minimumSecurityVersion': 1,
@@ -173,4 +174,30 @@ void main() {
       );
     },
   );
+
+  test('carries the stored Member key version', () async {
+    expect((await reader.read()).memberKeyVersion, 3);
+  });
+
+  for (final (name, version) in [
+    ('without', null),
+    ('with a zero', 0),
+    ('with a non-integer', '3'),
+  ]) {
+    test('a record $name Member key version fails closed', () async {
+      final material = Map<String, Object?>.from(
+        record['accountUnlock']! as Map,
+      );
+      if (version == null) {
+        material.remove('memberKeyVersion');
+      } else {
+        material['memberKeyVersion'] = version;
+      }
+      record['accountUnlock'] = material;
+      await expectLater(
+        reader.read(),
+        throwsA(isA<ProtectedAccountUnlockUnavailable>()),
+      );
+    });
+  }
 }

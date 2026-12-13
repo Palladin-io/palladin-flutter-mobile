@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -58,8 +59,14 @@ void main() {
       );
     when(authorityProvider.current).thenAnswer((_) async => authority);
     when(
-      () => keys.openMemberVaultKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List(32));
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
+    ).thenAnswer((_) async => testVaultKey());
     when(
       () => sync.synchronize(
         vaultId: any(named: 'vaultId'),
@@ -88,7 +95,13 @@ void main() {
   test(
     'passes independent session and Vault wrapper authority to sync',
     () async {
-      await service.load(vaultId: vaultId, memberPrivateKey: Uint8List(32));
+      await service.load(
+        vaultId: vaultId,
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
+      );
 
       verify(
         () => sync.synchronize(
@@ -105,11 +118,17 @@ void main() {
   test('concurrent consumers share one combined sync request', () async {
     final first = service.load(
       vaultId: vaultId,
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
     );
     final second = service.load(
       vaultId: vaultId,
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
     );
 
     await Future.wait([first, second]);
@@ -160,7 +179,13 @@ void main() {
     });
 
     test('load falls back to the cached index', () async {
-      await service.load(vaultId: vaultId, memberPrivateKey: Uint8List(32));
+      await service.load(
+        vaultId: vaultId,
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
+      );
 
       verify(
         () => sync.unlockCached(
@@ -173,7 +198,13 @@ void main() {
 
     test('loadOnline fails instead of using the cache', () async {
       await expectLater(
-        service.loadOnline(vaultId: vaultId, memberPrivateKey: Uint8List(32)),
+        service.loadOnline(
+          vaultId: vaultId,
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: '11111111-1111-4111-8111-111111111111',
+          ),
+        ),
         throwsA(isA<DioException>()),
       );
 

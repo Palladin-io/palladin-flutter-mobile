@@ -3,6 +3,11 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
+import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
+import '../../../../support/xwing.dart';
+import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
@@ -13,6 +18,7 @@ import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_dat
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/entry_v2_contracts.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_v2_contracts.dart';
+import 'package:mobile_palladin/features/vault/data/services/agent_visibility_projector.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
@@ -23,11 +29,16 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart'
     as visibility;
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/sign_in_method.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/edit_entry_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_utils.dart';
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
+import '../../../../support/vector_helpers.dart';
+import '../../../../support/agent_key_wrapper.dart';
 
 class _Entries extends Mock implements EntryRemoteDatasource {}
 
@@ -43,13 +54,20 @@ class _Grants extends Mock implements GrantsRemoteDatasource {}
 
 class _EntryV2 extends Mock implements EntryV2CryptoService {}
 
+bool _containsNull(Object? value) => switch (value) {
+  null => true,
+  Map() => value.values.any(_containsNull),
+  List() => value.any(_containsNull),
+  _ => false,
+};
+
 class _UnusedEnvelopes implements VaultEnvelopeCryptography {
   Never _unused() => throw StateError('legacy envelope path used');
   @override
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async => _unused();
   @override
@@ -57,14 +75,25 @@ class _UnusedEnvelopes implements VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
   }) async => _unused();
   @override
-  Future<Uint8List> randomKey() async => _unused();
+  Future<core.SecretKeyHandle> randomKey(String kind) async => _unused();
+
   @override
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async => _unused();
+  @override
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
   }) async => _unused();
 }
 
@@ -155,6 +184,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(WrapperSuite.xwingV1);
     registerFallbackValue(() => true);
     registerFallbackValue(
       MemberSecret(
@@ -214,13 +244,16 @@ void main() {
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
       ),
     ).thenAnswer(
       (_) async => OpenedVaultProjection(
         organizationId: orgId,
         vaultId: vaultId,
-        vaultKey: Uint8List(32),
-        vaultDiscoveryKey: Uint8List(32),
+        vaultKey: testVaultKey(),
+        vaultDiscoveryKey: testVaultDiscoveryKey(),
         metadata: const MemberVaultMetadata(
           name: 'Vault',
           description: null,
@@ -245,8 +278,14 @@ void main() {
       ),
     );
     when(
-      () => keys.openMemberVaultKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List(32));
+      () => keys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
+    ).thenAnswer((_) async => testVaultKey());
     when(
       () => keys.openMemberVaultKey(
         any(),
@@ -255,11 +294,12 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultKey());
     when(
       () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testVaultDiscoveryKey());
     when(
       () => grants.listGrants(
         vaultId,
@@ -272,15 +312,21 @@ void main() {
       () => crypto.openEntryDek(
         entryKey: any(named: 'entryKey'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
-    ).thenAnswer((_) async => Uint8List(32));
+    ).thenAnswer((_) async => testEntryKey());
     when(
       () => crypto.openMemberSecret(
         entryKey: any(named: 'entryKey'),
         memberSecret: any(named: 'memberSecret'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
-    ).thenAnswer((_) async => canonicalSecret);
+    ).thenAnswer((_) async => jsonDecode(jsonEncode(canonicalSecret)));
     when(
       () => crypto.seal(
         organizationId: any(named: 'organizationId'),
@@ -347,7 +393,10 @@ void main() {
       });
       await service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
         isSessionCurrent: () => true,
       );
       expect(requests, hasLength(2));
@@ -377,8 +426,8 @@ void main() {
         ),
       ).captured;
       expect((call[0] as MemberSecret).memberLabel, 'Key');
-      expect(call[1], everyElement(0));
-      expect(call[2], everyElement(0));
+      expect((call[1] as core.SecretKeyHandle).isDisposed, isTrue);
+      expect((call[2] as core.SecretKeyHandle).isDisposed, isTrue);
       expect(actions, [
         AutoFillMutationAction.invalidate,
         AutoFillMutationAction.rebuild,
@@ -405,6 +454,9 @@ void main() {
         entryKey: any(named: 'entryKey'),
         memberSecret: any(named: 'memberSecret'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
     ).thenAnswer((_) async => privateSecret);
     when(
@@ -422,7 +474,10 @@ void main() {
     );
     await service.deleteEntry(
       expected: deletionTarget(),
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: orgId,
+      ),
       isSessionCurrent: () => true,
     );
     final secret =
@@ -467,7 +522,10 @@ void main() {
       await expectLater(
         service.deleteEntry(
           expected: deletionTarget(),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
           isSessionCurrent: () => current,
         ),
         throwsA(isA<CanonicalEntryDetailException>()),
@@ -506,7 +564,10 @@ void main() {
     await expectLater(
       service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
         isSessionCurrent: () => true,
       ),
       throwsA(
@@ -540,7 +601,10 @@ void main() {
     await expectLater(
       service.deleteEntry(
         expected: deletionTarget(),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
         isSessionCurrent: () => true,
       ),
       throwsA(
@@ -565,7 +629,6 @@ void main() {
             'label': 'QA later field',
             'kind': 'concealed',
             'value': 'synthetic-later-field',
-            'includeInMemberIndex': false,
           },
         ],
       },
@@ -700,7 +763,10 @@ void main() {
         icon: '',
         type: EntryType.credential,
         content: edited,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
       final captured =
           verify(
@@ -747,12 +813,16 @@ void main() {
         'onGrantValue',
       );
       expect((written['content'] as Map)['password'], '');
-      // Mobile never adds fields to MemberIndex without its legacy local flag.
+      // MemberIndex lists text fields regardless of Agent visibility.
       expect(
-        VaultPlaintextProjector.memberIndex(captured).customIndex,
-        isEmpty,
+        MemberIndex.fromJson(
+          VaultPlaintextCodec.memberIndex(captured),
+        ).customIndex.map((field) => field.toJson()),
+        [
+          {'id': 'custom:$textId', 'label': 'Team', 'value': 'qa-edited'},
+        ],
       );
-      expect(VaultPlaintextProjector.agentDiscovery(captured)!['fields'], [
+      expect(VaultPlaintextCodec.agentDiscovery(captured)!['fields'], [
         {'id': 'credential.urlDomain', 'value': 'example.test'},
       ]);
     },
@@ -804,6 +874,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       ).thenAnswer((_) async => privateCredential);
       when(
@@ -829,7 +902,10 @@ void main() {
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
         ),
-        privateKey: Uint8List.fromList(List.filled(32, 7)),
+        privateKey: testSessionMemberKeyFrom(
+          Uint8List.fromList(List.filled(32, 7)),
+          organizationId: orgId,
+        ),
         binding: const SignInMethodBinding(provider: SignInProvider.google),
         fieldLabel: 'Sign-in method',
       );
@@ -862,7 +938,7 @@ void main() {
       final field = sealed.content.customFields.single;
       expect(field.kind, 'palladin.signin.v2');
       expect(sealed.agentFieldAccess[field.fieldId], AgentFieldAccess.never);
-      expect(VaultPlaintextProjector.agentDiscovery(sealed), isNull);
+      expect(VaultPlaintextCodec.agentDiscovery(sealed), isNull);
     },
   );
 
@@ -902,7 +978,10 @@ void main() {
       icon: '',
       type: EntryType.credential,
       content: {...payload, 'notes': 'edited'},
-      memberPrivateKey: Uint8List(32),
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: orgId,
+      ),
       agentLabel: adapted['agentLabel'] as String?,
     );
     final sealed =
@@ -939,30 +1018,24 @@ void main() {
         'value': 'synthetic-key',
         'notes': null,
         'customFields': [
-          {
-            'id': fieldId,
-            'label': 'Legacy',
-            'kind': 'text',
-            'value': 'legacy',
-            'includeInMemberIndex': true,
-          },
+          {'id': fieldId, 'label': 'Legacy', 'kind': 'text', 'value': 'legacy'},
         ],
       },
       'agentFieldAccess': {
         ...canonicalSecret['agentFieldAccess'] as Map,
-        'custom:$fieldId': 'onGrantValue',
+        'custom:$fieldId': 'discovery',
       },
     });
     final field = ((adapted['content'] as Map)['fields'] as List).single as Map;
     expect(field['id'], fieldId);
     expect(field['type'], 'text');
+    // The form's Agent visibility comes from agentFieldAccess only.
     expect(field['agentVisible'], isTrue);
     final rewritten = VaultCustomField(
       id: field['id'] as String,
       label: field['label'] as String,
       kind: field['type'] as String,
       value: field['value'],
-      includeInMemberIndex: true,
     );
     expect(rewritten.toJson(), {
       'id': 'custom:$fieldId',
@@ -1034,7 +1107,10 @@ void main() {
             icon: '',
             type: EntryType.credential,
             content: content,
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: orgId,
+            ),
           );
           final captured =
               verify(
@@ -1058,7 +1134,11 @@ void main() {
                     ),
                   ).captured.single
                   as MemberSecret;
-          expect((captured.content as CredentialSecretContent).totp, config);
+          expect((captured.content as CredentialSecretContent).totp, {
+            ...config,
+            'issuer': null,
+            'account': null,
+          });
           expect(captured.content.customFields, isEmpty);
           expect(
             captured.agentFieldAccess['credential.totp']?.name,
@@ -1093,6 +1173,7 @@ void main() {
                   type: GrantScope.granular,
                   createdAt: '2026-09-19T00:00:00Z',
                   agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+                  agentKeySuiteId: 'palladin-xwing-v1',
                   recipientAgentKeyVersion: 1,
                   methods: 'Inject',
                   entryScopes: [
@@ -1122,21 +1203,25 @@ void main() {
               entryRevision: any(named: 'entryRevision'),
               memberKeyGeneration: any(named: 'memberKeyGeneration'),
               agentPublicKey: any(named: 'agentPublicKey'),
+              agentKeySuite: any(named: 'agentKeySuite'),
               recipientKeyVersion: any(named: 'recipientKeyVersion'),
               approvedMethods: any(named: 'approvedMethods'),
               deliveryPolicy: any(named: 'deliveryPolicy'),
-              fieldIds: any(named: 'fieldIds'),
-              grantPayload: any(named: 'grantPayload'),
+              secret: any(named: 'secret'),
+              approvedFieldIds: any(named: 'approvedFieldIds'),
               grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
               grantKeyVersion: any(named: 'grantKeyVersion'),
               expiresAt: any(named: 'expiresAt'),
               remainingUses: any(named: 'remainingUses'),
             ),
-          ).thenAnswer((invocation) async {
-            delivered =
-                invocation.namedArguments[#grantPayload]
-                    as Map<String, Object?>;
-            return {'fieldIds': invocation.namedArguments[#fieldIds]};
+          ).thenAnswer((invocation) {
+            final fieldIds =
+                invocation.namedArguments[#approvedFieldIds]! as List<String>;
+            delivered = AgentVisibilityProjector.grantPayloadV3(
+              invocation.namedArguments[#secret]! as Map<String, Object?>,
+              fieldIds,
+            );
+            return {'fieldIds': fieldIds};
           });
           when(
             () => entries.updateCanonicalEntry(vaultId, entryId, any()),
@@ -1206,11 +1291,19 @@ void main() {
                 },
               ],
             },
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: orgId,
+            ),
           );
           expect(
             (delivered!['fields'] as List).map((field) => (field as Map)['id']),
-            mode == 'all' ? ['custom:$fieldId', 'key.value'] : ['key.value'],
+            // The policy-authorized empty notes field is grantable, as on web.
+            switch (mode) {
+              'all' => ['custom:$fieldId', 'key.notes', 'key.value'],
+              'never' => ['key.notes', 'key.value'],
+              _ => ['key.value'],
+            },
           );
           expect(delivered!['schema'], 'palladin.grant-payload.v3');
           if (mode == 'all') {
@@ -1289,7 +1382,10 @@ void main() {
         icon: '',
         type: EntryType.key,
         content: {'type': 'KEY', 'value': 'secret-2'},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
       verify(
         () => crypto.seal(
@@ -1361,7 +1457,10 @@ void main() {
           icon: '',
           type: EntryType.key,
           content: {'type': 'KEY', 'value': 'edited'},
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -1375,6 +1474,9 @@ void main() {
         () => crypto.openEntryDek(
           entryKey: any(named: 'entryKey'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
       verifyNever(
@@ -1429,17 +1531,23 @@ void main() {
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
           memberPrivateKey: any(named: 'memberPrivateKey'),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
         ),
       );
     });
 
     test('opened Vault key for another Vault is rejected and wiped', () async {
-      final openedKey = Uint8List.fromList(List.filled(32, 7));
-      final openedDiscoveryKey = Uint8List.fromList(List.filled(32, 9));
+      final openedKey = testVaultKey(7);
+      final openedDiscoveryKey = testVaultDiscoveryKey(9);
       when(
         () => vaultCrypto.openVaultProjection(
           json: any(named: 'json'),
           memberPrivateKey: any(named: 'memberPrivateKey'),
+          memberKeyVersion: any(named: 'memberKeyVersion'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
         ),
       ).thenAnswer(
         (_) async => OpenedVaultProjection(
@@ -1471,8 +1579,8 @@ void main() {
         ),
       );
       await expectRejectedBeforeSeal(head());
-      expect(openedKey, everyElement(0));
-      expect(openedDiscoveryKey, everyElement(0));
+      expect(openedKey.isDisposed, isTrue);
+      expect(openedDiscoveryKey.isDisposed, isTrue);
     });
   });
 
@@ -1558,7 +1666,10 @@ void main() {
         icon: '',
         type: EntryType.key,
         content: {'type': 'KEY', 'value': 'new-value', 'notes': null},
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
 
       final payload =
@@ -1670,7 +1781,10 @@ void main() {
             },
           ],
         },
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
 
       final captured =
@@ -1784,6 +1898,7 @@ void main() {
                     type: GrantScope.granular,
                     createdAt: '2026-07-01T00:00:00Z',
                     agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+                    agentKeySuiteId: 'palladin-xwing-v1',
                     recipientAgentKeyVersion: 3,
                     methods: 'Inject',
                     entryScopes: const [
@@ -1812,21 +1927,26 @@ void main() {
                 entryRevision: 8,
                 memberKeyGeneration: 3,
                 agentPublicKey: any(named: 'agentPublicKey'),
+                agentKeySuite: any(named: 'agentKeySuite'),
                 recipientKeyVersion: 3,
                 approvedMethods: any(named: 'approvedMethods'),
                 deliveryPolicy: 0,
-                fieldIds: ['custom:$id'],
-                grantPayload: any(named: 'grantPayload'),
+                secret: any(named: 'secret'),
+                approvedFieldIds: ['custom:$id'],
                 grantEnvelopeRevision: 5,
                 grantKeyVersion: 6,
                 expiresAt: null,
                 remainingUses: null,
               ),
-            ).thenAnswer((invocation) async {
-              refreshedPayload =
-                  invocation.namedArguments[#grantPayload]
-                      as Map<String, Object?>;
-              return {'fixture': true};
+            ).thenAnswer((invocation) {
+              refreshedPayload = AgentVisibilityProjector.grantPayloadV3(
+                invocation.namedArguments[#secret]! as Map<String, Object?>,
+                ['custom:$id'],
+              );
+              return {
+                'fixture': true,
+                'fieldIds': ['custom:$id'],
+              };
             });
           }
           final snapshot = CanonicalEntrySnapshot(
@@ -1884,7 +2004,10 @@ void main() {
               ...base,
               'fields': [field('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')],
             },
-            memberPrivateKey: Uint8List(32),
+            memberPrivateKey: testSessionMemberKeyFrom(
+              Uint8List(32),
+              organizationId: orgId,
+            ),
           );
           final captured =
               verify(
@@ -2019,7 +2142,10 @@ void main() {
               field(ct0Id, 'ct0', 'text'),
             ],
           },
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         );
 
         final captured =
@@ -2063,6 +2189,9 @@ void main() {
         entryKey: any(named: 'entryKey'),
         memberSecret: any(named: 'memberSecret'),
         vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
       ),
     ).thenAnswer(
       (_) async => <String, dynamic>{
@@ -2099,7 +2228,10 @@ void main() {
           createdAt: DateTime.utc(2026),
           updatedAt: DateTime.utc(2026),
         ),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       ),
       throwsA(
         isA<CanonicalEntryDetailException>().having(
@@ -2139,7 +2271,10 @@ void main() {
             createdAt: DateTime.utc(2026),
             updatedAt: DateTime.utc(2026),
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2154,6 +2289,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -2184,7 +2322,10 @@ void main() {
             createdAt: DateTime.utc(2026),
             updatedAt: DateTime.utc(2026),
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2199,6 +2340,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -2222,7 +2366,10 @@ void main() {
             currentRevision: '8',
             currentKeyVersion: 2,
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2237,6 +2384,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -2260,7 +2410,10 @@ void main() {
             currentRevision: '7',
             currentKeyVersion: 3,
           ),
-          memberPrivateKey: Uint8List(32),
+          memberPrivateKey: testSessionMemberKeyFrom(
+            Uint8List(32),
+            organizationId: orgId,
+          ),
         ),
         throwsA(
           isA<CanonicalEntryDetailException>().having(
@@ -2275,6 +2428,9 @@ void main() {
           entryKey: any(named: 'entryKey'),
           memberSecret: any(named: 'memberSecret'),
           vaultKey: any(named: 'vaultKey'),
+          organizationId: any(named: 'organizationId'),
+          vaultId: any(named: 'vaultId'),
+          entryId: any(named: 'entryId'),
         ),
       );
     },
@@ -2314,7 +2470,10 @@ void main() {
           currentKeyVersion: 2,
           state: MemberEntryState.archived,
         ),
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: orgId,
+        ),
       );
       expect(requests, hasLength(2));
       expect(identical(requests[0], requests[1]), isTrue);
@@ -2340,4 +2499,274 @@ void main() {
       ).called(1);
     },
   );
+
+  group('granular grant refresh on Entry edit', () {
+    const grantId = '77777777-7777-4777-8777-777777777777';
+    const agentId = '88888888-8888-4888-8888-888888888888';
+
+    GrantModel activeGrant({
+      required String agentPublicKey,
+      required String? agentKeySuiteId,
+    }) => GrantModel(
+      id: grantId,
+      vaultId: vaultId,
+      agentId: agentId,
+      status: 'active',
+      type: GrantScope.granular,
+      createdAt: '2026-11-01T00:00:00Z',
+      agentPublicKey: agentPublicKey,
+      agentKeySuiteId: agentKeySuiteId,
+      recipientAgentKeyVersion: 2,
+      methods: 'Get',
+      queryLimit: 5,
+      queryCount: 1,
+      entryScopes: [
+        GrantEntryScope(
+          entryId: entryId,
+          fieldIds: const ['key.value'],
+          grantEnvelopeRevision: '1',
+          grantKeyVersion: 1,
+        ),
+      ],
+    );
+
+    void stubGrants(GrantModel grant) => when(
+      () => grants.listGrants(
+        vaultId,
+        status: 'active',
+        cursor: any(named: 'cursor'),
+        pageSize: 100,
+      ),
+    ).thenAnswer((_) async => GrantPage(grants: [grant]));
+
+    void forwardSealGrant(EntryV2CryptoService real) =>
+        when(
+          () => crypto.sealGrant(
+            organizationId: any(named: 'organizationId'),
+            vaultId: any(named: 'vaultId'),
+            entryId: any(named: 'entryId'),
+            grantId: any(named: 'grantId'),
+            agentId: any(named: 'agentId'),
+            entryRevision: any(named: 'entryRevision'),
+            memberKeyGeneration: any(named: 'memberKeyGeneration'),
+            agentPublicKey: any(named: 'agentPublicKey'),
+            agentKeySuite: any(named: 'agentKeySuite'),
+            recipientKeyVersion: any(named: 'recipientKeyVersion'),
+            approvedMethods: any(named: 'approvedMethods'),
+            deliveryPolicy: any(named: 'deliveryPolicy'),
+            secret: any(named: 'secret'),
+            approvedFieldIds: any(named: 'approvedFieldIds'),
+            grantEnvelopeRevision: any(named: 'grantEnvelopeRevision'),
+            grantKeyVersion: any(named: 'grantKeyVersion'),
+            expiresAt: any(named: 'expiresAt'),
+            remainingUses: any(named: 'remainingUses'),
+          ),
+        ).thenAnswer(
+          (invocation) =>
+              Function.apply(
+                    real.sealGrant,
+                    const [],
+                    invocation.namedArguments,
+                  )
+                  as Map<String, Object?>,
+        );
+
+    Future<void> editKey() => service.update(
+      snapshot: CanonicalEntrySnapshot(
+        entry: head(),
+        secret: {
+          'agentLabel': 'Key',
+          'agentVisibilityPolicy': {
+            'discoverable': true,
+            'fields': {'agentLabel': 'discovery', 'value': 'onGrantValue'},
+          },
+        },
+        payload: {'value': 'synthetic-old'},
+      ),
+      expected: EntryEntity(
+        id: entryId,
+        vaultId: vaultId,
+        label: 'Key',
+        type: EntryType.key,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ),
+      label: 'Key',
+      description: '',
+      icon: '',
+      type: EntryType.key,
+      content: {'value': 'synthetic-new'},
+      memberPrivateKey: testSessionMemberKeyFrom(
+        Uint8List(32),
+        organizationId: orgId,
+      ),
+    );
+
+    test(
+      'seals the GrantDEK to an X-Wing Agent in the canonical key-wrapper shape',
+      () async {
+        final xwing = const XWing();
+        final agentSeed = xwing.generateSeed();
+        final agentPublicKey = xwing.publicKeyFromSeed(agentSeed);
+        addTearDown(() => agentSeed.fillRange(0, agentSeed.length, 0));
+        stubGrants(
+          activeGrant(
+            agentPublicKey: base64.encode(agentPublicKey),
+            agentKeySuiteId: 'palladin-xwing-v1',
+          ),
+        );
+        forwardSealGrant(EntryV2CryptoService());
+        Map<String, dynamic>? request;
+        when(
+          () => entries.updateCanonicalEntry(vaultId, entryId, any()),
+        ).thenAnswer((invocation) async {
+          request = invocation.positionalArguments[2] as Map<String, dynamic>;
+          return Response(
+            requestOptions: RequestOptions(path: '/update'),
+            statusCode: 200,
+          );
+        });
+
+        await editKey();
+
+        final envelope = Map<String, dynamic>.from(
+          (request!['grantEnvelopes'] as List).single as Map,
+        );
+        expect(envelope.keys.toSet(), {
+          'descriptor',
+          'encodedSuitePayload',
+          'wrappedGrantDek',
+          'fieldIds',
+        });
+        expect(envelope.values.any((value) => value == null), isFalse);
+        expect(envelope['fieldIds'], ['key.value']);
+        final descriptorJson = Map<String, dynamic>.from(
+          envelope['descriptor'] as Map,
+        );
+        final binding = Map<String, dynamic>.from(
+          descriptorJson['binding'] as Map,
+        );
+        expect(descriptorJson['resourceRevision'], '2');
+        expect(descriptorJson['keyVersion'], 2);
+        expect(descriptorJson['memberKeyGeneration'], 3);
+        expect(binding['entryRevision'], '8');
+        expect(binding['wrapperSuiteId'], 'palladin-xwing-v1');
+        expect(binding['recipientKeyVersion'], 2);
+        expect(binding['approvedMethods'], 1);
+        expect(binding['deliveryPolicy'], 0);
+        expect(binding['remainingUses'], 4);
+
+        final wrapped = Map<String, dynamic>.from(
+          envelope['wrappedGrantDek'] as Map,
+        );
+        final wrapperJson = Map<String, dynamic>.from(
+          wrapped['descriptor'] as Map,
+        );
+        expect(
+          _containsNull(wrapped),
+          isFalse,
+          reason: 'key-wrapper/v1 omits absent fields; null is malformed',
+        );
+        expect(wrapperJson['wrapperSuiteId'], 'palladin-xwing-v1');
+        expect(wrapperJson['purpose'], WrapperPurpose.grantDek.id);
+        expect((wrapperJson['scope'] as Map).keys.toSet(), {
+          'organizationId',
+          'vaultId',
+          'entryId',
+          'grantOrRequestId',
+          'agentId',
+        });
+
+        final fingerprint = recipientFingerprint(
+          WrapperSuite.xwingV1,
+          RecipientKeyKind.agentEncryption.id,
+          agentPublicKey,
+        );
+        final scope = EnvelopeScope(
+          organizationId: EnvelopeId.parse(orgId),
+          vaultId: EnvelopeId.parse(vaultId),
+          entryId: EnvelopeId.parse(entryId),
+          grantOrRequestId: EnvelopeId.parse(grantId),
+          agentId: EnvelopeId.parse(agentId),
+        );
+        final descriptor = EnvelopeDescriptor(
+          purpose: EnvelopePurpose.grant,
+          scope: scope,
+          resourceRevision: 2,
+          keyVersion: 2,
+          memberKeyGeneration: 3,
+          purposeData: GrantPurposeData(
+            entryRevision: 8,
+            wrapperSuite: WrapperSuite.xwingV1,
+            recipientKeyVersion: 2,
+            recipientFingerprint: fingerprint,
+            methods: 1,
+            deliveryPolicy: 0,
+            fieldSetCommitment: computeFieldSetCommitment(['key.value']),
+            remainingUses: 4,
+          ),
+        );
+        core.SecretKeyHandle? grantDek;
+        Uint8List? plaintext;
+        try {
+          grantDek = agentOpenWrappedKey(
+            wrapped: base64Url.decode(
+              base64Url.normalize(wrapped['encodedSealedKeyPackage'] as String),
+            ),
+            context: WrapperContext(
+              suiteId: WrapperSuite.xwingV1,
+              purpose: WrapperPurpose.grantDek,
+              scope: scope,
+              resourceRevision: 2,
+              wrappedKeyVersion: 2,
+              memberKeyGeneration: 3,
+              recipientKeyVersion: 2,
+              recipientFingerprint: fingerprint,
+              parentDescriptorHash: WrapperContext.hashParent(descriptor),
+            ),
+            agentSeed: agentSeed,
+          );
+          plaintext = await XChaChaVaultEnvelopeSuite().open(
+            descriptor: descriptor,
+            rootKey: grantDek,
+            payload: EncodedSuitePayload.fromBase64Url(
+              envelope['encodedSuitePayload'] as String,
+            ),
+          );
+          final payload = jsonDecode(utf8.decode(plaintext)) as Map;
+          expect(payload['schema'], 'palladin.grant-payload.v3');
+          expect(
+            (payload['fields'] as List).single,
+            containsPair('value', 'synthetic-new'),
+          );
+        } finally {
+          grantDek?.dispose();
+          plaintext?.fillRange(0, plaintext.length, 0);
+        }
+      },
+    );
+
+    for (final suiteId in [null, 'palladin-x25519-sealed-box-v1']) {
+      test(
+        'fails closed for an Agent publishing only a legacy key ($suiteId)',
+        () async {
+          stubGrants(
+            activeGrant(
+              agentPublicKey: base64.encode(vectors.boxKeypair().publicKey),
+              agentKeySuiteId: suiteId,
+            ),
+          );
+          forwardSealGrant(EntryV2CryptoService());
+
+          await expectLater(
+            editKey(),
+            throwsA(isA<KeyMigrationPendingException>()),
+          );
+          verifyNever(
+            () => entries.updateCanonicalEntry(vaultId, entryId, any()),
+          );
+        },
+      );
+    }
+  });
 }

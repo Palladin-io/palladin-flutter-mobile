@@ -260,7 +260,11 @@ class _ChangePasswordViewState extends State<_ChangePasswordView> {
       // Refresh the live session's in-memory master key (private key is
       // unchanged) so future re-locks derive against the new ciphertext.
       context.read<AuthBloc>().add(
-        VaultUnlocked(masterKey: state.masterKey, privateKey: state.privateKey),
+        VaultUnlocked(
+          masterKey: state.masterKey,
+          privateKey: state.privateKey,
+          memberKeyVersion: state.memberKeyVersion,
+        ),
       );
       final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context)

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/storage/secure_token_storage.dart';
@@ -38,7 +37,7 @@ class DefaultVaultProvisioner {
       await tokenStorage.defaultVaultProvisioned == false;
 
   Future<void> ensureFromPrivateKey({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required String name,
   }) async {
     if (await tokenStorage.defaultVaultProvisioned == true) return;
@@ -48,9 +47,9 @@ class DefaultVaultProvisioner {
 
   Future<void> _submit({
     required String name,
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
   }) async {
-    if (privateKey.length != 32) {
+    if (privateKey.isDisposed) {
       throw const FormatException('Member private key must be 32 bytes');
     }
     final accessToken = await tokenStorage.accessToken;
@@ -93,12 +92,7 @@ class DefaultVaultProvisioner {
         'Default vault already exists (409) - skipping',
       );
     } finally {
-      bundle?.vaultKey.fillRange(0, bundle.vaultKey.length, 0);
-      bundle?.vaultDiscoveryKey.fillRange(
-        0,
-        bundle.vaultDiscoveryKey.length,
-        0,
-      );
+      bundle?.dispose();
     }
 
     await tokenStorage.setDefaultVaultProvisioned(true);

@@ -1,3 +1,4 @@
+import '../../support/vector_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -43,7 +44,8 @@ void main() {
     getIt.registerFactory<KeyEntryCreationService>(() {
       createAttempts++;
       return KeyEntryCreationService(
-        sessions: VaultSessionStore()..setMemberPrivateKey(Uint8List(32)),
+        sessions: VaultSessionStore()
+          ..setMemberPrivateKey(testMemberPrivateKeyFrom(Uint8List(32))),
         entries: _Entries(),
         vaults: _VaultRemote(),
         vaultCrypto: _VaultCrypto(),
@@ -57,7 +59,7 @@ void main() {
         userId: 'account',
         isOnboarded: true,
         isVaultLocked: false,
-        privateKey: Uint8List(32),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
       ),
     );
     when(() => auth.stream).thenAnswer((_) => const Stream.empty());

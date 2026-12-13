@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/datasources/entry_remote_datasource.dart';
@@ -99,16 +98,12 @@ final class RecentlyDeletedLoaded extends RecentlyDeletedState {
 class RecentlyDeletedCubit extends Cubit<RecentlyDeletedState> {
   RecentlyDeletedCubit({
     required this.vaultId,
-    required EntryRemoteDatasource remote,
-    required MemberIndexReader index,
-    required MemberEntryListLoader sync,
-    required EntryArchiveRestorer lifecycle,
+    required this._remote,
+    required this._index,
+    required this._sync,
+    required this._lifecycle,
     this.maximumEntries = 10000,
-  }) : _remote = remote,
-       _index = index,
-       _sync = sync,
-       _lifecycle = lifecycle,
-       super(const RecentlyDeletedLoading());
+  }) : super(const RecentlyDeletedLoading());
 
   final String vaultId;
   final EntryRemoteDatasource _remote;
@@ -186,7 +181,7 @@ class RecentlyDeletedCubit extends Cubit<RecentlyDeletedState> {
     }
   }
 
-  Future<void> restore(String entryId, Uint8List privateKey) async {
+  Future<void> restore(String entryId, core.SecretKeyHandle privateKey) async {
     final current = state;
     if (current is! RecentlyDeletedLoaded ||
         current.pendingIds.contains(entryId)) {

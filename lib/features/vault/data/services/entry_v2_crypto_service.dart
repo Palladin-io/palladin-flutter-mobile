@@ -1,33 +1,32 @@
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
-import '../../../../core/crypto/asymmetric_keys.dart';
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
-import '../../../../core/crypto/sodium_provider.dart';
-import '../../../../core/crypto/x25519_key_wrapper.dart';
+import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../models/entry_v2_contracts.dart';
-import 'vault_protocol/vault_protocol_signature_service.dart';
-
-const _agentWrappedVaultKeySignatureDomain =
-    'PLDNV2SIG:AGENT-WRAPPED-VAULT-KEY:';
+import 'vault_plaintext_codec.dart';
+import 'vault_protocol/vault_signing_key.dart';
 
 /// Canonical protocol-v2 crypto pipeline for Entry projections and secrets.
 class EntryV2CryptoService {
-  EntryV2CryptoService({Future<SodiumSumo> Function()? sodiumLoader})
-    : _sodiumLoader = sodiumLoader ?? SodiumProvider.instance;
+  /// [generateKey] is a test seam for observing that fresh DEKs are disposed.
+  const EntryV2CryptoService({this.generateKey = _generateKey});
 
-  final Future<SodiumSumo> Function() _sodiumLoader;
+  final core.SecretKeyHandle Function(String kind) generateKey;
 
-  /// Seals the current 32-byte Vault key to one authoritative Agent identity.
+  static core.SecretKeyHandle _generateKey(String kind) =>
+      core.SecretKeyHandle.generate(kindName: kind);
+
+  /// Seals the borrowed Vault key to one authoritative Agent identity.
   /// The returned package is grant/Agent/access-epoch/VK-version bound and is
-  /// the only extra ciphertext stored for a FULL grant.
+  /// the only extra ciphertext stored for a FULL grant; [signer] is the
+  /// Vault's current signing key and selects the producer format.
   Future<Map<String, Object?>> sealAgentVaultKey({
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
     required String organizationId,
     required String vaultId,
     required String grantId,
@@ -35,88 +34,33 @@ class EntryV2CryptoService {
     required int agentAccessEpoch,
     required int vaultKeyVersion,
     required Uint8List agentPublicKey,
+    required WrapperSuite agentKeySuite,
     required int recipientKeyVersion,
-    required int vaultSigningKeyVersion,
-    required Uint8List vaultSigningPrivateKey,
-  }) async {
-    final sodium = await _sodiumLoader();
-    final signing = _normalizeSigningKey(sodium, vaultSigningPrivateKey);
-    final signingFingerprint = Uint8List.fromList(
-      sha256.convert([
-        ...ascii.encode('PLDNV2FP'),
-        0,
-        2,
-        0,
-        3,
-        ...signing.publicKey,
-      ]).bytes,
-    );
-    final signatures = VaultProtocolSignatureService(
-      sodiumLoader: _sodiumLoader,
-    );
-    try {
-      return await buildAgentWrappedVaultKeyContract(
-        vaultKey: vaultKey,
-        organizationId: organizationId,
-        vaultId: vaultId,
-        grantId: grantId,
-        agentId: agentId,
-        agentAccessEpoch: agentAccessEpoch,
-        vaultKeyVersion: vaultKeyVersion,
-        agentPublicKey: agentPublicKey,
-        recipientKeyVersion: recipientKeyVersion,
-        vaultSigningKeyVersion: vaultSigningKeyVersion,
-        vaultSigningKeyFingerprint: signingFingerprint,
-        signProducer: (unsigned) => signatures.sign(
-          domainPrefix: _agentWrappedVaultKeySignatureDomain,
-          unsignedObject: unsigned,
-          privateKey: signing.privateKey,
-        ),
-        sodiumLoader: _sodiumLoader,
-      );
-    } finally {
-      signing.publicKey.fillRange(0, signing.publicKey.length, 0);
-      signing.privateKey.fillRange(0, signing.privateKey.length, 0);
-      signingFingerprint.fillRange(0, signingFingerprint.length, 0);
-    }
-  }
+    required VaultSigner signer,
+  }) => buildAgentWrappedVaultKeyContract(
+    vaultKey: vaultKey,
+    organizationId: organizationId,
+    vaultId: vaultId,
+    grantId: grantId,
+    agentId: agentId,
+    agentAccessEpoch: agentAccessEpoch,
+    vaultKeyVersion: vaultKeyVersion,
+    agentPublicKey: agentPublicKey,
+    agentKeySuite: agentKeySuite,
+    recipientKeyVersion: recipientKeyVersion,
+    vaultSigningKeyVersion: signer.keyVersion,
+    vaultSigningKeyFingerprint: signer.fingerprint,
+    signatureSuiteId: signer.producerSignatureSuiteId,
+    signProducer: (unsigned) => signer.signProducer(
+      VaultSignatureContexts.agentWrappedVaultKey,
+      unsigned,
+    ),
+  );
 
-  ({Uint8List publicKey, Uint8List privateKey}) _normalizeSigningKey(
-    SodiumSumo sodium,
-    Uint8List value,
-  ) {
-    if (value.length == sodium.crypto.sign.seedBytes) {
-      final seed = SecureKey.fromList(sodium, value);
-      try {
-        final pair = sodium.crypto.sign.seedKeyPair(seed);
-        try {
-          return (
-            publicKey: Uint8List.fromList(pair.publicKey),
-            privateKey: Uint8List.fromList(pair.secretKey.extractBytes()),
-          );
-        } finally {
-          pair.secretKey.dispose();
-        }
-      } finally {
-        seed.dispose();
-      }
-    }
-    if (value.length != sodium.crypto.sign.secretKeyBytes) {
-      throw const FormatException('Vault signing key length is invalid');
-    }
-    final secretKey = SecureKey.fromList(sodium, value);
-    try {
-      return (
-        publicKey: Uint8List.fromList(sodium.crypto.sign.skToPk(secretKey)),
-        privateKey: Uint8List.fromList(value),
-      );
-    } finally {
-      secretKey.dispose();
-    }
-  }
-
-  /// Seals one canonical Grant payload and its DEK to an Agent recipient.
-  Future<Map<String, Object?>> sealGrant({
+  /// Seals the GrantPayload v3 projection of [secret]'s [approvedFieldIds]
+  /// to an Agent recipient. The core generates, uses and wraps the grant DEK,
+  /// so it never reaches Dart.
+  Map<String, Object?> sealGrant({
     required String organizationId,
     required String vaultId,
     required String entryId,
@@ -125,98 +69,54 @@ class EntryV2CryptoService {
     required int entryRevision,
     required int memberKeyGeneration,
     required Uint8List agentPublicKey,
+    required WrapperSuite agentKeySuite,
     required int recipientKeyVersion,
     required int approvedMethods,
     required int deliveryPolicy,
-    required List<String> fieldIds,
-    required Map<String, Object?> grantPayload,
+    required Map<String, Object?> secret,
+    required List<String> approvedFieldIds,
     int grantEnvelopeRevision = 1,
     int grantKeyVersion = 1,
     DateTime? expiresAt,
     int? remainingUses,
-  }) async {
-    final sodium = await _sodiumLoader();
-    final dek = sodium.randombytes.buf(32);
-    final fingerprint = Uint8List.fromList(
-      sha256.convert([
-        ...ascii.encode('PLDNV2FP'),
-        0,
-        2,
-        0,
-        1,
-        ...agentPublicKey,
-      ]).bytes,
-    );
-    final commitment = computeFieldSetCommitment(fieldIds);
-    final scope = EnvelopeScope(
-      organizationId: EnvelopeId.parse(organizationId),
-      vaultId: EnvelopeId.parse(vaultId),
-      entryId: EnvelopeId.parse(entryId),
-      grantOrRequestId: EnvelopeId.parse(grantId),
-      agentId: EnvelopeId.parse(agentId),
-    );
-    final instant = expiresAt?.toUtc();
-    final instantMicros = instant?.microsecondsSinceEpoch;
-    final descriptor = EnvelopeDescriptor(
-      purpose: EnvelopePurpose.grant,
-      scope: scope,
-      resourceRevision: grantEnvelopeRevision,
-      keyVersion: grantKeyVersion,
-      memberKeyGeneration: memberKeyGeneration,
-      purposeData: GrantPurposeData(
-        entryRevision: entryRevision,
-        recipientKeyVersion: recipientKeyVersion,
-        recipientFingerprint: fingerprint,
-        methods: approvedMethods,
-        deliveryPolicy: deliveryPolicy,
-        fieldSetCommitment: commitment,
-        expiresAtSeconds: instantMicros == null
-            ? null
-            : instantMicros ~/ Duration.microsecondsPerSecond,
-        expiresAtNanoseconds: instantMicros == null
-            ? null
-            : (instantMicros % Duration.microsecondsPerSecond) * 1000,
-        remainingUses: remainingUses,
-      ),
-    );
-    final plaintext = canonicalVaultJson(grantPayload);
+  }) {
+    if (!agentKeySuite.canSeal) throw const KeyMigrationPendingException();
+    final input = jsonEncode({
+      'organizationId': organizationId,
+      'vaultId': vaultId,
+      'entryId': entryId,
+      'grantId': grantId,
+      'agentId': agentId,
+      'entryRevision': entryRevision.toString(),
+      'memberKeyGeneration': memberKeyGeneration,
+      'agentPublicKey': base64Encode(agentPublicKey),
+      'agentKeySuiteId': agentKeySuite.wireValue,
+      'recipientKeyVersion': recipientKeyVersion,
+      'grantEnvelopeRevision': grantEnvelopeRevision.toString(),
+      'grantKeyVersion': grantKeyVersion,
+      'approvedFieldIds': approvedFieldIds,
+      'approvedMethods': approvedMethods,
+      'deliveryPolicy': deliveryPolicy,
+      'expiresAt': ?expiresAt?.toUtc().toIso8601String(),
+      'remainingUses': ?remainingUses,
+    });
+    final secretJson = jsonEncode(secret);
     try {
-      final envelope = await _sealEnvelope(
-        XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader),
-        descriptor,
-        dek,
-        plaintext,
-      );
-      final parentHash = WrapperContext.hashParent(descriptor);
-      final wrapper = WrapperContext(
-        purpose: WrapperPurpose.grantDek,
-        scope: scope,
-        resourceRevision: grantEnvelopeRevision,
-        wrappedKeyVersion: grantKeyVersion,
-        memberKeyGeneration: memberKeyGeneration,
-        recipientKeyVersion: recipientKeyVersion,
-        recipientFingerprint: fingerprint,
-        parentDescriptorHash: parentHash,
-      );
-      final sealed =
-          await X25519SealedBoxKeyWrapper(sodiumLoader: _sodiumLoader).seal(
-            key: dek,
-            context: wrapper,
-            recipient: X25519PublicKey(agentPublicKey),
-          );
-      return {
-        ...envelope,
-        'wrappedGrantDek': {
-          'descriptor': _wrapperJson(wrapper),
-          'encodedSealedKeyPackage': _b64(sealed),
-        },
-        'fieldIds': [...fieldIds]..sort(),
-      };
-    } finally {
-      dek.fillRange(0, dek.length, 0);
-      fingerprint.fillRange(0, fingerprint.length, 0);
-      commitment.fillRange(0, commitment.length, 0);
-      plaintext.fillRange(0, plaintext.length, 0);
+      return (jsonDecode(
+                core.buildGrantEnvelope(
+                  inputJson: input,
+                  secretJson: secretJson,
+                  version: 3,
+                  nowMs: 0,
+                ),
+              )
+              as Map)
+          .cast<String, Object?>();
+    } on core.PalladinCryptoException catch (error) {
+      if (error.kind == 'KeyWrapperError') {
+        throw const FormatException('Invalid Agent recipient key');
+      }
+      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
     }
   }
 
@@ -234,17 +134,14 @@ class EntryV2CryptoService {
     required int memberKeyGeneration,
     required int operation,
     required MemberSecret secret,
-    required Uint8List vaultKey,
-    required Uint8List vaultDiscoveryKey,
-    Uint8List? existingEntryDek,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle vaultDiscoveryKey,
+    core.SecretKeyHandle? existingEntryDek,
   }) async {
-    final sodium = await _sodiumLoader();
-    final entryDek = existingEntryDek == null
-        ? sodium.randombytes.buf(32)
-        : Uint8List.fromList(existingEntryDek);
+    final entryDek = existingEntryDek ?? generateKey('entry-key');
     Uint8List? secretBytes, indexBytes, discoveryBytes;
     try {
-      final suite = XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader);
+      final suite = XChaChaVaultEnvelopeSuite();
       final scope = EnvelopeScope(
         organizationId: EnvelopeId.parse(organizationId),
         vaultId: EnvelopeId.parse(vaultId),
@@ -282,19 +179,23 @@ class EntryV2CryptoService {
         keyVersion: vdkVersion,
         memberKeyGeneration: memberKeyGeneration,
       );
-      secretBytes = canonicalVaultJson(secret.toJson());
-      indexBytes = canonicalVaultJson(
-        VaultPlaintextProjector.memberIndex(secret).toJson(),
+      secretBytes = VaultPlaintextCodec.encode(
+        VaultPlaintextKind.memberSecret,
+        secret.toJson(),
       );
-      final discovery = VaultPlaintextProjector.agentDiscovery(secret);
-      discoveryBytes = discovery == null ? null : canonicalVaultJson(discovery);
+      indexBytes = VaultPlaintextCodec.encode(
+        VaultPlaintextKind.memberIndex,
+        VaultPlaintextCodec.memberIndex(secret),
+      );
+      final discovery = VaultPlaintextCodec.agentDiscovery(secret);
+      discoveryBytes = discovery == null
+          ? null
+          : VaultPlaintextCodec.encode(
+              VaultPlaintextKind.agentDiscovery,
+              discovery,
+            );
       return EntryEnvelopeBundleModel(
-        entryKey: await _sealEnvelope(
-          suite,
-          entryKeyDescriptor,
-          vaultKey,
-          entryDek,
-        ),
+        entryKey: _sealEntryKey(entryKeyDescriptor, vaultKey, entryDek),
         memberIndex: await _sealEnvelope(
           suite,
           indexDescriptor,
@@ -317,7 +218,7 @@ class EntryV2CryptoService {
               ),
       );
     } finally {
-      entryDek.fillRange(0, entryDek.length, 0);
+      if (existingEntryDek == null) entryDek.dispose();
       secretBytes?.fillRange(0, secretBytes.length, 0);
       indexBytes?.fillRange(0, indexBytes.length, 0);
       discoveryBytes?.fillRange(0, discoveryBytes.length, 0);
@@ -326,19 +227,40 @@ class EntryV2CryptoService {
 
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,
-    required Uint8List vaultKey,
-  }) => _openJson(envelope, vaultKey, EnvelopePurpose.memberIndex);
+    required core.SecretKeyHandle vaultKey,
+  }) => _openJson(
+    envelope,
+    vaultKey,
+    EnvelopePurpose.memberIndex,
+    VaultPlaintextKind.memberIndex,
+  );
 
+  /// [organizationId], [vaultId] and [entryId] come from authenticated
+  /// state, never from the envelopes being opened.
   Future<Map<String, dynamic>> openMemberSecret({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) async {
-    final dek = await _open(entryKey, vaultKey, EnvelopePurpose.entryDekByVk);
+    final dek = await openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
     try {
-      return await _openJson(memberSecret, dek, EnvelopePurpose.memberSecret);
+      return await _openJson(
+        memberSecret,
+        dek,
+        EnvelopePurpose.memberSecret,
+        VaultPlaintextKind.memberSecret,
+      );
     } finally {
-      dek.fillRange(0, dek.length, 0);
+      dek.dispose();
     }
   }
 
@@ -347,25 +269,75 @@ class EntryV2CryptoService {
   Future<Uint8List> openMemberSecretBytes({
     required Map<String, dynamic> entryKey,
     required Map<String, dynamic> memberSecret,
-    required Uint8List vaultKey,
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
   }) async {
-    final dek = await _open(entryKey, vaultKey, EnvelopePurpose.entryDekByVk);
+    final dek = await openEntryDek(
+      entryKey: entryKey,
+      vaultKey: vaultKey,
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+    );
     try {
       return await _open(memberSecret, dek, EnvelopePurpose.memberSecret);
     } finally {
-      dek.fillRange(0, dek.length, 0);
+      dek.dispose();
     }
   }
 
-  Future<Uint8List> openEntryDek({
+  /// Opens the Entry DEK under the borrowed Vault key into a handle the
+  /// caller owns. The core binds the envelope to [organizationId], [vaultId]
+  /// and [entryId] from authenticated state.
+  Future<core.SecretKeyHandle> openEntryDek({
     required Map<String, dynamic> entryKey,
-    required Uint8List vaultKey,
-  }) => _open(entryKey, vaultKey, EnvelopePurpose.entryDekByVk);
+    required core.SecretKeyHandle vaultKey,
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
+  }) async {
+    final envelopeJson = coreEnvelopeJson(entryKey);
+    try {
+      return core.openEntryKey(
+        entryKeyJson: envelopeJson,
+        vaultKey: vaultKey,
+        expectedJson: jsonEncode({
+          'organizationId': organizationId,
+          'vaultId': vaultId,
+          'entryId': entryId,
+        }),
+      );
+    } on core.PalladinCryptoException {
+      throw const EnvelopeException(EnvelopeErrorKind.authenticationFailed);
+    }
+  }
+
+  Map<String, Object?> _sealEntryKey(
+    EnvelopeDescriptor descriptor,
+    core.SecretKeyHandle vaultKey,
+    core.SecretKeyHandle entryDek,
+  ) {
+    try {
+      return (jsonDecode(
+                core.sealEntryKey(
+                  vaultKey: vaultKey,
+                  descriptorJson: jsonEncode(_descriptorJson(descriptor)),
+                  entryKey: entryDek,
+                ),
+              )
+              as Map)
+          .cast<String, Object?>();
+    } on core.PalladinCryptoException {
+      throw const EnvelopeException(EnvelopeErrorKind.invalidPayload);
+    }
+  }
 
   Future<Map<String, Object?>> _sealEnvelope(
     ClientEnvelopeSuite suite,
     EnvelopeDescriptor descriptor,
-    Uint8List rootKey,
+    core.SecretKeyHandle rootKey,
     Uint8List plaintext,
   ) async {
     final payload = await suite.seal(
@@ -381,18 +353,13 @@ class EntryV2CryptoService {
 
   Future<Map<String, dynamic>> _openJson(
     Map<String, dynamic> envelope,
-    Uint8List key,
+    core.SecretKeyHandle key,
     EnvelopePurpose purpose,
+    VaultPlaintextKind kind,
   ) async {
     final plaintext = await _open(envelope, key, purpose);
     try {
-      final value = jsonDecode(utf8.decode(plaintext));
-      if (value is! Map<String, dynamic>) {
-        throw const VaultPlaintextFormatException(
-          'Plaintext is not an object.',
-        );
-      }
-      return value;
+      return VaultPlaintextCodec.parse(kind, plaintext);
     } finally {
       plaintext.fillRange(0, plaintext.length, 0);
     }
@@ -400,19 +367,30 @@ class EntryV2CryptoService {
 
   Future<Uint8List> _open(
     Map<String, dynamic> envelope,
-    Uint8List key,
+    core.SecretKeyHandle key,
     EnvelopePurpose purpose,
   ) async {
-    final descriptorJson = envelope['descriptor'] as Map<String, dynamic>;
-    final descriptor = entryEnvelopeDescriptorFromJson(descriptorJson, purpose);
-    final suiteId = descriptorJson['cryptoSuiteId'];
-    if (suiteId != CryptoSuiteId.palladinVaultXChaChaV1.wireValue) {
-      throw const EnvelopeException(EnvelopeErrorKind.unsupportedSuite);
-    }
-    return XChaChaVaultEnvelopeSuite(sodiumLoader: _sodiumLoader).open(
+    final (descriptor, payload) = _parse(envelope, purpose);
+    return XChaChaVaultEnvelopeSuite().open(
       descriptor: descriptor,
       rootKey: key,
-      payload: EncodedSuitePayload.fromBase64Url(
+      payload: payload,
+    );
+  }
+
+  (EnvelopeDescriptor, EncodedSuitePayload) _parse(
+    Map<String, dynamic> envelope,
+    EnvelopePurpose purpose,
+  ) {
+    final descriptorJson = envelope['descriptor'] as Map<String, dynamic>;
+    final descriptor = entryEnvelopeDescriptorFromJson(descriptorJson, purpose);
+    if (descriptorJson['cryptoSuiteId'] !=
+        CryptoSuiteId.palladinVaultXChaChaV1.wireValue) {
+      throw const EnvelopeException(EnvelopeErrorKind.unsupportedSuite);
+    }
+    return (
+      descriptor,
+      EncodedSuitePayload.fromBase64Url(
         envelope['encodedSuitePayload'] as String,
       ),
     );
@@ -488,6 +466,7 @@ Map<String, Object?> _descriptorJson(EnvelopeDescriptor value) => {
     MemberSecretPurposeData(:final operation) => {'operation': operation},
     GrantPurposeData(
       :final entryRevision,
+      :final wrapperSuite,
       :final recipientKeyVersion,
       :final recipientFingerprint,
       :final methods,
@@ -499,7 +478,7 @@ Map<String, Object?> _descriptorJson(EnvelopeDescriptor value) => {
     ) =>
       {
         'entryRevision': entryRevision.toString(),
-        'wrapperSuiteId': 'palladin-x25519-sealed-box-v1',
+        'wrapperSuiteId': wrapperSuite.wireValue,
         'recipientKeyVersion': recipientKeyVersion,
         'recipientKeyFingerprint': _b64(recipientFingerprint),
         'approvedMethods': methods,
@@ -524,32 +503,5 @@ String _id(EnvelopeId value) {
       .join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
-
-Map<String, Object?> _wrapperJson(WrapperContext value) => {
-  'protocolVersion': value.protocolVersion,
-  'wrapperSuiteId': value.suiteId.wireValue,
-  'purpose': value.purpose.id,
-  'scope': {
-    'organizationId': _id(value.scope.organizationId),
-    'vaultId': _id(value.scope.vaultId),
-    'entryId': value.scope.entryId == null ? null : _id(value.scope.entryId!),
-    'grantOrRequestId': value.scope.grantOrRequestId == null
-        ? null
-        : _id(value.scope.grantOrRequestId!),
-    'agentId': value.scope.agentId == null ? null : _id(value.scope.agentId!),
-    'memberId': value.scope.memberId == null
-        ? null
-        : _id(value.scope.memberId!),
-  },
-  'resourceRevision': value.resourceRevision.toString(),
-  'wrappedKeyVersion': value.wrappedKeyVersion,
-  'memberKeyGeneration': value.memberKeyGeneration,
-  'recipientKeyKind': value.recipientKeyKind,
-  'recipientKeyVersion': value.recipientKeyVersion,
-  'recipientFingerprint': _b64(value.recipientFingerprint),
-  'parentDescriptorHash': value.parentDescriptorHash == null
-      ? null
-      : _b64(value.parentDescriptorHash!),
-};
 
 String _b64(List<int> value) => base64UrlEncode(value).replaceAll('=', '');

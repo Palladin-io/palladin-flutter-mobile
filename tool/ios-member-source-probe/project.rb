@@ -30,16 +30,15 @@ localizations = project.main_group.new_variant_group('Localizable.strings')
 end
 extension.resources_build_phase.add_file_reference(localizations)
 frameworks = Dir[File.join(products, 'CredentialProvider.appex/Frameworks/*.framework')] + [
-  File.join(products, 'sodium_libs/sodium_libs.framework'),
-  File.join(products, 'sqflite_darwin/sqflite_darwin.framework'),
-  File.join(products, 'XCFrameworkIntermediates/sodium_libs/libsodium.framework')
+  File.join(products, 'palladin_crypto/palladin_crypto.framework'),
+  File.join(products, 'sqflite_darwin/sqflite_darwin.framework')
 ]
 embed = extension.new_copy_files_build_phase('Embed runtime frameworks')
 embed.dst_subfolder_spec = '10'
 frameworks.each do |path|
   raise "Build production simulator artifacts first: #{path}" unless File.directory?(path)
   reference = project.main_group.new_file(path)
-  extension.frameworks_build_phase.add_file_reference(reference) if %w[Flutter.framework sodium_libs.framework sqflite_darwin.framework libsodium.framework].include?(File.basename(path))
+  extension.frameworks_build_phase.add_file_reference(reference) if %w[Flutter.framework palladin_crypto.framework sqflite_darwin.framework].include?(File.basename(path))
   embed.add_file_reference(reference, true).settings = {'ATTRIBUTES' => ['CodeSignOnCopy', 'RemoveHeadersOnCopy']}
 end
 [host, extension].each do |target|

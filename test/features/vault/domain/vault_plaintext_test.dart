@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
+import '../../../support/vector_helpers.dart';
 
 void main() {
   const icon = GlyphVaultIcon('key');
@@ -23,6 +25,8 @@ void main() {
         'algorithm': 'SHA1',
         'digits': 6,
         'period': 30,
+        'issuer': null,
+        'account': null,
       },
       notes: null,
       customFields: [
@@ -31,7 +35,6 @@ void main() {
           label: 'Tenant',
           kind: 'text',
           value: 'Acme',
-          includeInMemberIndex: true,
         ),
       ],
     ),
@@ -73,6 +76,37 @@ void main() {
     );
   });
 
+  test('names and labels written elsewhere up to 256 characters open', () {
+    final metadata = {
+      'schema': MemberVaultMetadata.schema,
+      'name': 'n' * 256,
+      'description': null,
+      'icon': null,
+      'color': null,
+      'grantMode': 'full',
+    };
+    expect(MemberVaultMetadata.fromJson(metadata).name.length, 256);
+    expect(
+      () => MemberVaultMetadata.fromJson({...metadata, 'name': 'n' * 257}),
+      throwsA(isA<VaultPlaintextFormatException>()),
+    );
+    final label = 'l' * 256;
+    expect(
+      MemberSecret(
+        entryType: credential.entryType,
+        memberLabel: label,
+        agentLabel: credential.agentLabel,
+        description: credential.description,
+        icon: credential.icon,
+        color: credential.color,
+        discoverable: credential.discoverable,
+        content: credential.content,
+        agentFieldAccess: credential.agentFieldAccess,
+      ).memberLabel,
+      label,
+    );
+  });
+
   test('unknown closed enum values fail closed', () {
     expect(
       () => VaultEntryType.parse('future'),
@@ -110,7 +144,9 @@ void main() {
         'public-asset:|1|https%3A%2F%2Fassets.example.com%2Ficon.png',
       );
       final roundTrip = MemberIndex.fromJson({
-        ...VaultPlaintextProjector.memberIndex(credential).toJson(),
+        ...MemberIndex.fromJson(
+          VaultPlaintextCodec.memberIndex(credential),
+        ).toJson(),
         'icon': icon?.toJson(),
       });
       expect(roundTrip.icon, isNull);
@@ -118,7 +154,9 @@ void main() {
   );
 
   test('MemberIndex contains only safe list projection fields', () {
-    final index = VaultPlaintextProjector.memberIndex(credential).toJson();
+    final index = MemberIndex.fromJson(
+      VaultPlaintextCodec.memberIndex(credential),
+    ).toJson();
     expect(index['username'], 'patryk@example.com');
     expect(index['urlDomain'], 'github.com');
     expect(jsonEncode(index), isNot(contains('secret')));
@@ -145,90 +183,13 @@ void main() {
   });
 
   test('Discovery contains only discovery fields in ASCII order', () {
-    final discovery = VaultPlaintextProjector.agentDiscovery(credential)!;
+    final discovery = VaultPlaintextCodec.agentDiscovery(credential)!;
     final fields = discovery['fields']! as List<Object?>;
     expect(fields, [
       {'id': 'credential.urlDomain', 'value': 'github.com'},
       {'id': 'credential.username', 'value': 'patryk@example.com'},
     ]);
     expect(jsonEncode(discovery), isNot(contains('password')));
-  });
-
-  test('Grant is sorted, filtered and carries exact result modes', () {
-    final grant = VaultPlaintextProjector.grantPayload(credential, {
-      'credential.totp',
-      'credential.password',
-    });
-    expect(grant.containsKey('capabilities'), isFalse);
-    expect(grant['fields'], [
-      {
-        'id': 'credential.password',
-        'kind': 'concealed',
-        'mode': 'value',
-        'value': 'secret',
-      },
-      {
-        'id': 'credential.totp',
-        'kind': 'totp',
-        'mode': 'derived',
-        'value': {
-          'secret': 'JBSWY3DPEHPK3PXP',
-          'algorithm': 'SHA1',
-          'digits': 6,
-          'period': 30,
-        },
-      },
-    ]);
-    expect(
-      () => VaultPlaintextProjector.grantPayload(credential, {
-        'credential.username',
-      }),
-      throwsA(isA<VaultPlaintextFormatException>()),
-    );
-  });
-
-  test(
-    'wire MemberSecret projection is byte-equivalent to typed projection',
-    () {
-      final typed = VaultPlaintextProjector.grantPayload(credential, {
-        'credential.password',
-        'credential.totp',
-      });
-      final wire = VaultPlaintextProjector.grantPayloadFromJson(
-        Map<String, dynamic>.from(credential.toJson()),
-        {'credential.password', 'credential.totp'},
-      );
-      expect(canonicalVaultJson(wire), canonicalVaultJson(typed));
-    },
-  );
-
-  test('canonical JSON sorts object keys recursively', () {
-    expect(
-      utf8.decode(
-        canonicalVaultJson({
-          'z': {'b': 2, 'a': 1},
-          'a': true,
-        }),
-      ),
-      '{"a":true,"z":{"a":1,"b":2}}',
-    );
-  });
-
-  test('canonical JSON preserves finite fractional numbers', () {
-    expect(
-      utf8.decode(
-        canonicalVaultJson({
-          'fractional': 1.5,
-          'negativeZero': -0.0,
-          'whole': 1.0,
-        }),
-      ),
-      '{"fractional":1.5,"negativeZero":0,"whole":1}',
-    );
-    expect(
-      () => canonicalVaultJson({'invalid': double.infinity}),
-      throwsA(isA<VaultPlaintextFormatException>()),
-    );
   });
 
   test('policy must exactly cover the typed content union', () {
@@ -327,15 +288,15 @@ void main() {
         'type': 'palladin.signin.v1',
         'value': {'provider': 'github', 'account': null},
       });
-      expect(VaultPlaintextProjector.memberIndex(secret).customIndex, isEmpty);
       expect(
-        jsonEncode(VaultPlaintextProjector.agentDiscovery(secret)),
-        isNot(contains('github')),
+        MemberIndex.fromJson(
+          VaultPlaintextCodec.memberIndex(secret),
+        ).customIndex,
+        isEmpty,
       );
       expect(
-        () =>
-            VaultPlaintextProjector.grantPayload(secret, {'custom:$unknownId'}),
-        throwsA(isA<VaultPlaintextFormatException>()),
+        jsonEncode(VaultPlaintextCodec.agentDiscovery(secret)),
+        isNot(contains('github')),
       );
     });
 
@@ -509,7 +470,7 @@ void main() {
           'custom:$teamId': AgentFieldAccess.discovery,
         },
       );
-      final discovery = VaultPlaintextProjector.agentDiscovery(secret)!;
+      final discovery = VaultPlaintextCodec.agentDiscovery(secret)!;
       const signInValue =
           '{"entry":{"entryId":"$entryId","vaultId":"$vaultId"},'
           '"provider":"google","schema":"palladin.signin.v1"}';
@@ -540,7 +501,7 @@ void main() {
         custom: {'custom:$signInId': AgentFieldAccess.never},
       );
       expect(
-        jsonEncode(VaultPlaintextProjector.agentDiscovery(hidden)),
+        jsonEncode(VaultPlaintextCodec.agentDiscovery(hidden)),
         isNot(contains('signIn')),
       );
       final unlinked = secretWith(
@@ -550,8 +511,7 @@ void main() {
         custom: {'custom:$signInId': AgentFieldAccess.discovery},
       );
       expect(
-        (VaultPlaintextProjector.agentDiscovery(unlinked)!['fields'] as List)
-            .last,
+        (VaultPlaintextCodec.agentDiscovery(unlinked)!['fields'] as List).last,
         {
           'id': 'signIn',
           'value':
@@ -576,7 +536,7 @@ void main() {
           'custom:$otherSignInId': AgentFieldAccess.discovery,
         },
       );
-      expect(VaultPlaintextProjector.agentDiscovery(secret)!['fields'], [
+      expect(VaultPlaintextCodec.agentDiscovery(secret)!['fields'], [
         {'id': 'credential.urlDomain', 'value': 'example.test'},
       ]);
     });

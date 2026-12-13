@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
@@ -52,7 +54,7 @@ class _RestoreCryptography implements VaultEnvelopeCryptography {
   Future<Uint8List> decrypt({
     required VaultAadProfile profile,
     required Map<String, Object?> envelope,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
     required VaultEnvelopeExpectations expected,
   }) async {
     final value = profile == VaultAadProfile.entryKeyWrapper
@@ -67,20 +69,37 @@ class _RestoreCryptography implements VaultEnvelopeCryptography {
     required VaultAadProfile profile,
     required Map<String, Object?> context,
     required Uint8List plaintext,
-    required Uint8List key,
+    required core.SecretKeyHandle key,
   }) async {
     encrypted.add((profile: profile, context: Map.from(context)));
     return {'nonce': _b64(24), 'ciphertext': _b64(32)};
   }
 
   @override
-  Future<Uint8List> randomKey() async => Uint8List(32);
+  Future<core.SecretKeyHandle> randomKey(String kind) async =>
+      testKeyFrom(kind, Uint8List(32));
 
   @override
-  Future<Uint8List> sealPackage({
-    required Uint8List packageBytes,
-    required Uint8List recipientPublicKey,
-  }) async => Uint8List(80);
+  Future<core.SecretKeyHandle> decryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> envelope,
+    required core.SecretKeyHandle key,
+    required VaultEnvelopeExpectations expected,
+    required String kind,
+  }) async => testKeyFrom(kind, List<int>.filled(32, 9));
+
+  @override
+  Future<Map<String, String>> encryptKey({
+    required VaultAadProfile profile,
+    required Map<String, Object?> context,
+    required core.SecretKeyHandle wrapped,
+    required core.SecretKeyHandle key,
+  }) => encrypt(
+    profile: profile,
+    context: context,
+    plaintext: Uint8List(0),
+    key: key,
+  );
 }
 
 String _b64(int length) => base64Url
@@ -100,16 +119,6 @@ void main() {
     currentKeyVersion: 2,
     state: MemberEntryState.archived,
   );
-  const deleted = MemberIndexEntry(
-    entryId: entryId,
-    entryType: 1,
-    memberLabel: 'Deleted login',
-    searchFields: ['member@example.test'],
-    revision: '7',
-    currentKeyVersion: 2,
-    state: MemberEntryState.deleted,
-  );
-
   late _Entries entries;
   late _Vaults vaults;
   late _Keys keys;
@@ -204,198 +213,34 @@ void main() {
         expectedVaultId: any(named: 'expectedVaultId'),
         expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 1)));
+    ).thenAnswer((_) async => testVaultKey(1));
     when(
       () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => Uint8List.fromList(List<int>.filled(32, 2)));
+    ).thenAnswer((_) async => testVaultDiscoveryKey(2));
   });
 
-  test('builds scoped Restored projections at the next revisions', () async {
-    Map<String, dynamic>? request;
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenAnswer((invocation) async {
-      request = invocation.positionalArguments[2] as Map<String, dynamic>;
-      return Response<Map<String, dynamic>>(
-        requestOptions: RequestOptions(path: '/restore'),
-        statusCode: 200,
-      );
-    });
-
-    await service.restoreArchived(
-      vaultId: vaultId,
-      archived: archived,
-      memberPrivateKey: Uint8List(32),
-    );
-
-    expect(request?['baseRevision'], '7');
-    final secret = request?['memberSecret'] as Map;
-    final index = request?['memberIndex'] as Map;
-    final discovery = request?['agentDiscovery'] as Map;
-    expect((secret['revision'], secret['operation']), ('8', 4));
-    expect(index['memberIndexRevision'], '4');
-    expect(discovery['agentDiscoveryRevision'], '6');
-    for (final envelope in [secret, index, discovery]) {
-      expect(
-        (envelope['organizationId'], envelope['vaultId'], envelope['entryId']),
-        (organizationId, vaultId, entryId),
-      );
-    }
-    expect(
-      cryptography.encrypted.map((item) => item.profile),
-      containsAllInOrder([
-        VaultAadProfile.memberSecret,
-        VaultAadProfile.memberIndex,
-        VaultAadProfile.agentDiscovery,
-      ]),
-    );
-    expect(cryptography.issuedPlaintexts, everyElement(everyElement(0)));
-    expect(autoFillActions, [
-      AutoFillMutationAction.invalidate,
-      AutoFillMutationAction.rebuild,
-    ]);
-  });
-
-  test('ambiguous transport retry reuses the exact prepared payload', () async {
-    final requests = <Map<String, dynamic>>[];
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenAnswer((invocation) async {
-      requests.add(invocation.positionalArguments[2] as Map<String, dynamic>);
-      if (requests.length == 1) {
-        throw DioException(
-          requestOptions: RequestOptions(path: '/restore'),
-          type: DioExceptionType.connectionError,
-        );
-      }
-      return Response<Map<String, dynamic>>(
-        requestOptions: RequestOptions(path: '/restore'),
-        statusCode: 200,
-      );
-    });
-
-    await service.restoreArchived(
-      vaultId: vaultId,
-      archived: archived,
-      memberPrivateKey: Uint8List(32),
-    );
-
-    expect(requests, hasLength(2));
-    expect(identical(requests.first, requests.last), isTrue);
-    expect(
-      canonicalizeVaultJson(requests.first),
-      canonicalizeVaultJson(requests.last),
-    );
-    expect(autoFillActions, [
-      AutoFillMutationAction.invalidate,
-      AutoFillMutationAction.rebuild,
-    ]);
-  });
-
-  test('409 is an explicit conflict and is not retried', () async {
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenAnswer(
-      (_) async => Response<Map<String, dynamic>>(
-        requestOptions: RequestOptions(path: '/restore'),
-        statusCode: 409,
-      ),
-    );
-
+  test('a pre-canonical Entry is read-only and is never restored', () async {
     await expectLater(
       service.restoreArchived(
         vaultId: vaultId,
         archived: archived,
-        memberPrivateKey: Uint8List(32),
+        memberPrivateKey: testSessionMemberKeyFrom(
+          Uint8List(32),
+          organizationId: '11111111-1111-4111-8111-111111111111',
+        ),
       ),
       throwsA(
         isA<CanonicalEntryDetailException>().having(
           (error) => error.kind,
           'kind',
-          CanonicalEntryDetailError.conflict,
+          CanonicalEntryDetailError.legacyFormat,
         ),
       ),
     );
-    verify(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).called(1);
-    expect(autoFillActions, [
-      AutoFillMutationAction.invalidate,
-      AutoFillMutationAction.rebuild,
-    ]);
+    verifyNever(() => entries.restoreCanonicalEntry(vaultId, entryId, any()));
   });
-
-  test('ambiguous restore failure leaves AutoFill invalidated', () async {
-    when(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).thenThrow(
-      DioException(
-        requestOptions: RequestOptions(path: '/restore'),
-        type: DioExceptionType.connectionError,
-      ),
-    );
-
-    await expectLater(
-      service.restoreArchived(
-        vaultId: vaultId,
-        archived: archived,
-        memberPrivateKey: Uint8List(32),
-      ),
-      throwsA(
-        isA<CanonicalEntryDetailException>().having(
-          (error) => error.kind,
-          'kind',
-          CanonicalEntryDetailError.network,
-        ),
-      ),
-    );
-
-    verify(
-      () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-    ).called(2);
-    expect(autoFillActions, [AutoFillMutationAction.invalidate]);
-  });
-
-  test(
-    'Deleted restore uses the same Restored pipeline and validates state',
-    () async {
-      when(
-        () => entries.getCanonicalEntry(vaultId, entryId),
-      ).thenAnswer((_) async => {...canonicalEntry(), 'state': 3});
-      when(
-        () => entries.restoreCanonicalEntry(vaultId, entryId, any()),
-      ).thenAnswer(
-        (_) async => Response<Map<String, dynamic>>(
-          requestOptions: RequestOptions(path: '/restore'),
-          statusCode: 200,
-        ),
-      );
-      await service.restoreRecoverable(
-        vaultId: vaultId,
-        entry: deleted,
-        memberPrivateKey: Uint8List(32),
-      );
-
-      when(
-        () => entries.getCanonicalEntry(vaultId, entryId),
-      ).thenAnswer((_) async => canonicalEntry());
-      await expectLater(
-        service.restoreRecoverable(
-          vaultId: vaultId,
-          entry: deleted,
-          memberPrivateKey: Uint8List(32),
-        ),
-        throwsA(
-          isA<CanonicalEntryDetailException>().having(
-            (error) => error.kind,
-            'kind',
-            CanonicalEntryDetailError.corrupt,
-          ),
-        ),
-      );
-    },
-  );
 
   test(
     'purge sends no secret, treats 404 as idempotent, and maps 409',

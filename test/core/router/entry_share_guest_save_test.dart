@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi' show DynamicLibrary;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -14,7 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/config/env_config.dart';
-import 'package:mobile_palladin/core/crypto/sodium_provider.dart';
+import 'package:mobile_palladin/core/storage/account_secret_store.dart';
+import 'package:mobile_palladin/features/secret_key/data/services/emergency_kit_pdf_service.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/permissions.dart';
@@ -26,8 +26,6 @@ import 'package:mobile_palladin/core/widgets/primary_button.dart';
 import 'package:mobile_palladin/core/widgets/skeleton_box.dart';
 import 'package:mobile_palladin/features/auth/domain/repositories/auth_repository.dart';
 import 'package:mobile_palladin/features/auth/data/datasources/password_auth_remote_datasource.dart';
-import 'package:mobile_palladin/features/auth/data/models/auth_result_model.dart';
-import 'package:mobile_palladin/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:mobile_palladin/features/auth/data/services/hibp_service.dart';
 import 'package:mobile_palladin/features/auth/data/services/password_auth_crypto_service.dart';
 import 'package:mobile_palladin/features/auth/domain/password_auth_exceptions.dart';
@@ -42,10 +40,6 @@ import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifie
 import 'package:mobile_palladin/features/onboarding/presentation/widgets/onboarding_text_field.dart';
 import 'package:mobile_palladin/features/onboarding/data/datasources/onboarding_remote_datasource.dart';
 import 'package:mobile_palladin/features/onboarding/data/services/default_vault_provisioner.dart';
-import 'package:mobile_palladin/features/onboarding/data/repositories/onboarding_repository_impl.dart';
-import 'package:mobile_palladin/features/onboarding/data/services/onboarding_crypto_service.dart';
-import 'package:mobile_palladin/features/onboarding/presentation/cubit/onboarding_cubit.dart';
-import 'package:mobile_palladin/features/onboarding/presentation/pages/onboarding_wizard_page.dart';
 import 'package:mobile_palladin/features/unlock/data/datasources/account_remote_datasource.dart';
 import 'package:mobile_palladin/features/unlock/data/services/identity_kdf_service.dart';
 import 'package:mobile_palladin/features/unlock/data/services/unlock_crypto_service.dart';
@@ -65,8 +59,10 @@ import 'package:mobile_palladin/features/vault/presentation/entry_share_account_
 import 'package:mobile_palladin/features/vault/presentation/entry_share_navigation.dart';
 import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_receiver_page.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
-import 'package:sodium/sodium_sumo.dart' as sodium_ffi;
-import 'package:sodium_libs/sodium_libs_sumo.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
+import '../../support/vector_helpers.dart';
 
 // This file talks only to its own loopback fixture; no backend or identity provider.
 class _LoopbackBinding extends AutomatedTestWidgetsFlutterBinding {
@@ -79,6 +75,10 @@ class _Config extends Mock implements EnvConfig {}
 class _Repository extends Mock implements AuthRepository {}
 
 class _Tokens extends Mock implements SecureTokenStorage {}
+
+class _Secrets extends Mock implements AccountSecretStore {}
+
+class _KitPdf extends Mock implements EmergencyKitPdfService {}
 
 class _Login extends MockCubit<LoginState> implements LoginCubit {}
 
@@ -95,7 +95,6 @@ const _channel = MethodChannel('io.palladin.mobile/entry-sharing');
 
 void main() {
   _LoopbackBinding();
-  late SodiumSumo sodium;
   late HttpServer server;
   late AuthBloc auth;
   late VaultSessionStore keys;
@@ -107,7 +106,6 @@ void main() {
   late Map<String, dynamic> fixture;
   late String shareId;
   late RegisterCubit registration;
-  late OnboardingCubit onboarding;
   late UnlockCubit unlock;
   late _Biometrics biometrics;
   late GlobalKey screenshot;
@@ -117,16 +115,12 @@ void main() {
       <({String path, String method, String body, String? auth})>[];
   final vaultPosts = <String>[];
   final entryPosts = <String>[];
-  final setupPosts = <String>[];
   Map<String, dynamic>? vaultJson;
   Map<String, Object?>? unlockAccount;
   Map<String, Object?>? nativeReply;
   String? token;
   String principal = _principal;
   bool verified = true;
-  bool onboarded = true;
-  Completer<void>? oauthGate;
-  int googleLogins = 0;
   bool? defaultProvisioned;
   int verificationChecks = 0;
   final registrations = <Map<String, dynamic>>[];
@@ -134,7 +128,21 @@ void main() {
   String scenario = 'happy';
 
   setUpAll(() async {
+    registerFallbackValue(Rect.zero);
     registerFallbackValue(Uint8List(0));
+    registerFallbackValue(
+      const EmergencyKitLabels(
+        title: '',
+        intro: '',
+        account: '',
+        secretKey: '',
+        secretKeyQr: '',
+        masterPassword: '',
+        signInAddress: '',
+        generated: '',
+        footer: '',
+      ),
+    );
     registerFallbackValue(
       const BiometricPromptCopy(
         promptTitle: 'fixture',
@@ -159,12 +167,6 @@ void main() {
         'MaterialIcons',
       )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     }
-    sodium = await sodium_ffi.SodiumSumoInit.init(
-      () => DynamicLibrary.open(
-        Platform.environment['PALLADIN_LIBSODIUM_PATH'] ?? 'libsodium.so',
-      ),
-    );
-    SodiumProvider.debugOverride = sodium;
     fixture =
         jsonDecode(
               File(
@@ -174,7 +176,6 @@ void main() {
             as Map<String, dynamic>;
     shareId = fixture['scope']['shareId'] as String;
   });
-  tearDownAll(() => SodiumProvider.debugOverride = null);
 
   String sessionToken() =>
       'e30.${base64UrlEncode(utf8.encode(jsonEncode({'sub': principal, 'org_id': _organization, 'authz_ver': 7, 'email_verified': verified})))}.synthetic';
@@ -243,12 +244,6 @@ void main() {
         'Bearer $token',
       );
       switch ((request.method, path)) {
-        case ('POST', '/api/account/setup'):
-          setupPosts.add(body);
-          request.response.statusCode =
-              scenario == 'oauth-setup-retry' && setupPosts.length == 1
-              ? 503
-              : 204;
         case ('GET', '/api/vaults'):
           response = {
             'vaults': [if (vaultJson != null) vaultJson!],
@@ -333,10 +328,6 @@ void main() {
     token = null;
     principal = _principal;
     verified = !scenario.startsWith('register');
-    onboarded = !scenario.startsWith('oauth');
-    oauthGate = null;
-    googleLogins = 0;
-    setupPosts.clear();
     defaultProvisioned = scenario.startsWith('unlock') ? false : null;
     unlockAccount = null;
     verificationChecks = 0;
@@ -364,26 +355,12 @@ void main() {
     final config = _Config();
     when(() => config.apiBaseUrl).thenReturn('http://127.0.0.1:${server.port}');
     when(() => config.certificatePins).thenReturn([]);
+    when(() => config.sharingWebOrigin).thenReturn('');
     final repository = _Repository();
     when(
       () => repository.isAuthenticated(),
     ).thenAnswer((_) async => scenario.startsWith('unlock'));
-    when(() => repository.isOnboarded()).thenAnswer((_) async => onboarded);
-    when(() => repository.loginWithGoogle()).thenAnswer((_) async {
-      googleLogins++;
-      await oauthGate?.future;
-      if (scenario == 'oauth-cancel-retry' && googleLogins == 1) {
-        throw AuthCancelledException();
-      }
-      token = sessionToken();
-      return AuthResultModel(
-        accessToken: token!,
-        refreshToken: 'fixture-refresh',
-        userId: principal,
-        isOnboarded: onboarded,
-        isNewUser: true,
-      );
-    });
+    when(() => repository.isOnboarded()).thenAnswer((_) async => true);
     when(() => repository.getUserId()).thenAnswer((_) async => principal);
     when(() => repository.getPermissions()).thenAnswer(
       (_) async => Permissions.vaultManage | Permissions.vaultCreate,
@@ -400,15 +377,15 @@ void main() {
       verified = scenario != 'register-pending' || verificationChecks > 1;
       token = sessionToken();
     });
-    when(() => repository.getAuthProvider()).thenAnswer(
-      (_) async => scenario.startsWith('oauth') ? 'google' : 'password',
-    );
+    when(
+      () => repository.getAuthProvider(),
+    ).thenAnswer((_) async => 'password');
+    when(
+      () => repository.getOrganizationId(),
+    ).thenAnswer((_) async => _organization);
     final tokens = _Tokens();
     when(() => tokens.accessToken).thenAnswer((_) async => token);
     when(() => tokens.userId).thenAnswer((_) async => principal);
-    when(() => tokens.setOnboarded(any())).thenAnswer((call) async {
-      onboarded = call.positionalArguments[0] as bool;
-    });
     when(
       () => tokens.defaultVaultProvisioned,
     ).thenAnswer((_) async => defaultProvisioned);
@@ -429,28 +406,35 @@ void main() {
       token = call.namedArguments[#accessToken] as String;
     });
     keys = VaultSessionStore();
-    privateKey = sodium.randombytes.buf(32);
+    final secrets = _Secrets();
+    when(() => secrets.write(any(), any())).thenAnswer((_) async {});
+    when(() => secrets.read(any())).thenAnswer((_) async => null);
+    privateKey = core.randomBytes(length: 32);
     if (scenario.startsWith('unlock')) {
       final material = await tester.runAsync(
-        () => PasswordAuthCryptoService(sodiumLoader: () async => sodium)
-            .buildRegistrationMaterial(
-              password: _unlockPassword,
-              recoveryMnemonic: List.filled(24, 'fixture'),
-            ),
+        () => PasswordAuthCryptoService().buildRegistrationMaterial(
+          password: _unlockPassword,
+          recoveryMnemonic: List.filled(24, 'fixture'),
+        ),
       );
       principal = material!.accountId;
       token = sessionToken();
       privateKey.fillRange(0, privateKey.length, 0);
-      privateKey = material.privateKey;
-      material.masterKey.fillRange(0, material.masterKey.length, 0);
+      privateKey = vectors.exportKeyBytes(key: material.privateKey);
+      material.privateKey.dispose();
+      material.masterKey.dispose();
+      final accountSecret = material.accountSecret;
+      when(
+        () => secrets.read(principal),
+      ).thenAnswer((_) async => Uint8List.fromList(accountSecret));
       unlockAccount = {
         'userId': principal,
         'memberKeyVersion': 1,
         'encryptedPrivateKey': base64Encode(material.encryptedPrivateKey),
         'kdf': {
-          'securityVersion': IdentityKdfProfile.securityVersion,
-          'minimumSecurityVersion': IdentityKdfProfile.securityVersion,
-          'profileId': IdentityKdfProfile.id,
+          'securityVersion': IdentityKdfProfileV2.securityVersion,
+          'minimumSecurityVersion': IdentityKdfProfileV2.securityVersion,
+          'profileId': IdentityKdfProfileV2.id,
           'kdfSalt': base64UrlEncode(material.kdfSalt).replaceAll('=', ''),
           'credentialRevision': 1,
           'privateKeyWrapRevision': 1,
@@ -462,10 +446,23 @@ void main() {
     await tester.pump();
     final authority = EntryShareRecipientAuthority(tokens, keys);
     getIt.registerSingleton<EnvConfig>(config);
+    final kitPdf = _KitPdf();
+    when(
+      () => kitPdf.build(
+        email: any(named: 'email'),
+        accountId: any(named: 'accountId'),
+        accountSecret: any(named: 'accountSecret'),
+        signInAddress: any(named: 'signInAddress'),
+        generatedDate: any(named: 'generatedDate'),
+        labels: any(named: 'labels'),
+      ),
+    ).thenAnswer((_) async => Uint8List(4));
+    when(
+      () => kitPdf.share(any(), origin: any(named: 'origin')),
+    ).thenAnswer((_) async {});
+    getIt.registerSingleton<EmergencyKitPdfService>(kitPdf);
     getIt.registerSingleton<EntryShareRecipientAuthority>(authority);
-    getIt.registerSingleton<EntryShareCryptoService>(
-      EntryShareCryptoService(sodiumLoader: () async => sodium),
-    );
+    getIt.registerSingleton<EntryShareCryptoService>(EntryShareCryptoService());
     final accountHttp = Dio(BaseOptions(baseUrl: config.apiBaseUrl));
     accountHttp.interceptors.add(
       InterceptorsWrapper(
@@ -478,25 +475,13 @@ void main() {
     final passwordRemote = PasswordAuthRemoteDatasource(accountHttp);
     final provisioner = DefaultVaultProvisioner(
       remoteDatasource: OnboardingRemoteDatasource(accountHttp),
-      vaultCryptoService: VaultCryptoService(sodiumLoader: () async => sodium),
+      vaultCryptoService: VaultCryptoService(),
       tokenStorage: tokens,
       accountRemoteDatasource: AccountRemoteDatasource(accountHttp),
     );
     final hibp = _Hibp();
     when(() => hibp.check(any())).thenAnswer((_) async => HibpResult.notFound);
     getIt.registerSingleton<HibpService>(hibp);
-    getIt.registerFactory<OnboardingCubit>(
-      () => onboarding = OnboardingCubit(
-        repository: OnboardingRepositoryImpl(
-          remoteDatasource: OnboardingRemoteDatasource(accountHttp),
-          cryptoService: OnboardingCryptoService(
-            sodiumLoader: () async => sodium,
-          ),
-          defaultVaultProvisioner: provisioner,
-          tokenStorage: tokens,
-        ),
-      ),
-    );
     biometrics = _Biometrics();
     when(() => biometrics.generation).thenReturn(0);
     when(() => biometrics.isEnrolled()).thenAnswer((_) async => false);
@@ -505,7 +490,9 @@ void main() {
     getIt.registerFactory<UnlockCubit>(
       () => unlock = UnlockCubit(
         datasource: AccountRemoteDatasource(accountHttp),
-        cryptoService: UnlockCryptoService(sodiumLoader: () async => sodium),
+        cryptoService: UnlockCryptoService(
+          identityKdfService: IdentityKdfService(accountSecrets: secrets),
+        ),
         keyStore: biometrics,
         defaultVaultProvisioner: provisioner,
       ),
@@ -513,10 +500,10 @@ void main() {
     getIt.registerFactory<RegisterCubit>(
       () => registration = RegisterCubit(
         datasource: passwordRemote,
-        cryptoService: PasswordAuthCryptoService(
-          sodiumLoader: () async => sodium,
-        ),
+        cryptoService: PasswordAuthCryptoService(),
         tokenStorage: tokens,
+        accountSecrets: secrets,
+        accountDatasource: AccountRemoteDatasource(accountHttp),
       ),
     );
     getIt.registerFactory<VerifyEmailCubit>(
@@ -529,8 +516,8 @@ void main() {
     getIt.registerFactory<EntryShareCopyService>(
       () => EntryShareCopyService(
         remote: EntryShareCopyDatasource(config, tokens, keys),
-        vaultCrypto: VaultCryptoService(sodiumLoader: () async => sodium),
-        entryCrypto: EntryV2CryptoService(sodiumLoader: () async => sodium),
+        vaultCrypto: VaultCryptoService(),
+        entryCrypto: EntryV2CryptoService(),
         autoFill: AutoFillMutationNotifier(),
       ),
     );
@@ -553,8 +540,9 @@ void main() {
         token = sessionToken();
         events.add(
           LoginSuccess(
-            masterKey: Uint8List(32),
-            privateKey: Uint8List.fromList(privateKey),
+            masterKey: testMasterKey(),
+            privateKey: testMemberPrivateKeyFrom(privateKey),
+            memberKeyVersion: 1,
           ),
         );
       });
@@ -681,7 +669,7 @@ void main() {
   }
 
   for (final polish in [false, true]) {
-    for (final accountFlow in ['register', 'unlock', 'oauth']) {
+    for (final accountFlow in ['register', 'unlock']) {
       testWidgets(
         'sharing $accountFlow remains editable with keyboard: pl=$polish',
         (tester) async {
@@ -693,24 +681,12 @@ void main() {
           await tap(tester, l10n.sharingOpen);
           await tap(tester, l10n.sharingReceive);
           final unlocking = accountFlow == 'unlock';
-          final oauth = accountFlow == 'oauth';
-          if (oauth) {
-            await tap(tester, l10n.sharingLoginAction);
-            await tap(tester, l10n.continueWithGoogle);
-          } else {
-            await tap(
-              tester,
-              unlocking ? l10n.sharingUnlockToSave : l10n.sharingRegisterAction,
-            );
-          }
+          await tap(
+            tester,
+            unlocking ? l10n.sharingUnlockToSave : l10n.sharingRegisterAction,
+          );
           expect(
-            find.byType(
-              oauth
-                  ? OnboardingWizardPage
-                  : unlocking
-                  ? UnlockPage
-                  : RegisterPage,
-            ),
+            find.byType(unlocking ? UnlockPage : RegisterPage),
             findsOneWidget,
           );
           expect(tester.takeException(), isNull);
@@ -774,12 +750,8 @@ void main() {
           await tester.pumpAndSettle();
           final label = unlocking
               ? l10n.unlockPasswordLabel
-              : oauth
-              ? l10n.onboardingMasterPasswordLabel
               : l10n.authEmailLabel;
-          final value = unlocking || oauth
-              ? _unlockPassword
-              : 'draft@example.invalid';
+          final value = unlocking ? _unlockPassword : 'draft@example.invalid';
           await enterField(tester, label, value);
           await tester.pumpAndSettle();
           final input = find.descendant(
@@ -807,7 +779,7 @@ void main() {
           expect((opens, deliveries, confirmations), (1, 1, 1));
           expect(
             router.routeInformationProvider.value.uri.path,
-            oauth ? '/onboarding' : '/$accountFlow',
+            '/$accountFlow',
           );
         },
       );
@@ -824,9 +796,6 @@ void main() {
     'unlock',
     'unlock-wrong-password',
     'unlock-provision-retry',
-    'oauth',
-    'oauth-cancel-retry',
-    'oauth-setup-retry',
   ]) {
     testWidgets(
       'receipt survives production account routing and first-vault save: $variant',
@@ -843,97 +812,11 @@ void main() {
             .lifetime;
         final registering = variant.startsWith('register');
         final unlocking = variant.startsWith('unlock');
-        final oauth = variant.startsWith('oauth');
-        if (oauth) {
-          await tap(tester, 'Sign in');
-          oauthGate = Completer<void>();
-          final google = find.text('Continue with Google').last;
-          await tester.ensureVisible(google);
-          await tester.tap(google);
-          await tester.pump();
-          expect(auth.state, isA<AuthLoading>());
-          for (final state in [
-            AppLifecycleState.inactive,
-            AppLifecycleState.hidden,
-            AppLifecycleState.paused,
-          ]) {
-            tester.binding.handleAppLifecycleStateChanged(state);
-          }
-          await tester.pump();
-          expect(continuation.active, true);
-          expect((opens, deliveries, confirmations), (1, 1, 1));
-          oauthGate!.complete();
-          await tester.pump();
-          for (final state in [
-            AppLifecycleState.hidden,
-            AppLifecycleState.inactive,
-            AppLifecycleState.resumed,
-          ]) {
-            tester.binding.handleAppLifecycleStateChanged(state);
-          }
-          await drain(tester);
-          if (variant == 'oauth-cancel-retry') {
-            expect(find.byType(LoginPage), findsOneWidget);
-            expect(continuation.active, true);
-            expect((opens, deliveries, confirmations), (1, 1, 1));
-            await tap(tester, 'Continue with Google');
-          }
-          expect(googleLogins, variant == 'oauth-cancel-retry' ? 2 : 1);
-          expect(find.byType(OnboardingWizardPage), findsOneWidget);
-          for (final label in ['Master Password', 'Confirm Password']) {
-            await enterField(tester, label, _unlockPassword);
-          }
-          await drain(tester);
-          await tap(tester, 'Continue');
-          expect(onboarding.state.step, OnboardingStep.recoveryKeyBackup);
-          final recoveryWords = List<String>.of(onboarding.state.mnemonic);
-          await tap(tester, "I've Saved My Recovery Key");
-          for (final input
-              in tester
-                  .widgetList<OnboardingTextField>(
-                    find.byType(OnboardingTextField),
-                  )
-                  .toList()) {
-            final label = input.label!;
-            final index = int.parse(label.split('#').last) - 1;
-            await enterField(tester, label, recoveryWords[index]);
-          }
-          await tap(tester, 'Verify & Complete Setup');
-          if (variant == 'oauth-setup-retry') {
-            expect(onboarding.state.step, OnboardingStep.recoveryKeyConfirm);
-            expect(find.byType(SnackBar), findsOneWidget);
-            expect(continuation.active, true);
-            expect((auth.state as AuthAuthenticated).isOnboarded, false);
-            expect(keys.copyMemberPrivateKey, throwsStateError);
-            expect(vaultPosts, isEmpty);
-            expect((opens, deliveries, confirmations), (1, 1, 1));
-            await tap(tester, 'Verify & Complete Setup');
-            expect(find.byType(SnackBar), findsNothing);
-            expect(tester.takeException(), isNull);
-          }
-          expect(setupPosts, hasLength(variant == 'oauth-setup-retry' ? 2 : 1));
-          expect(defaultProvisioned, true);
-          expect(onboarded, true);
-          privateKey.fillRange(0, privateKey.length, 0);
-          privateKey = Uint8List.fromList(
-            (auth.state as AuthAuthenticated).privateKey!,
-          );
-          for (final request in requests) {
-            expect(request.body, isNot(contains(recoveryWords.join(' '))));
-          }
-          verifyNever(
-            () => biometrics.enroll(
-              any(),
-              any(),
-              expectedGeneration: any(named: 'expectedGeneration'),
-            ),
-          );
-          verifyNever(() => biometrics.unlockKey(any()));
-        } else if (unlocking) {
+        if (unlocking) {
           await tap(tester, 'Unlock to save');
           expect(find.byType(UnlockPage), findsOneWidget);
           expect((auth.state as AuthAuthenticated).isVaultLocked, true);
-          expect(keys.copyMemberPrivateKey, throwsStateError);
+          expect(keys.memberPrivateKey, throwsStateError);
           await enterField(
             tester,
             'Master Password',
@@ -947,7 +830,7 @@ void main() {
             expect(unlock.state, isA<UnlockFailed>());
             expect(continuation.active, true);
             expect((auth.state as AuthAuthenticated).isVaultLocked, true);
-            expect(keys.copyMemberPrivateKey, throwsStateError);
+            expect(keys.memberPrivateKey, throwsStateError);
             expect(defaultProvisioned, false);
             expect(vaultJson, isNull);
             expect(entryPosts, isEmpty);
@@ -999,6 +882,20 @@ void main() {
             await enterField(tester, label, recoveryWords[index]);
           }
           await tap(tester, 'Verify & Complete Setup');
+          expect(registration.state.step, RegisterStep.emergencyKit);
+          await tester.scrollUntilVisible(
+            find.text('Save Emergency Kit (PDF)'),
+            200,
+            scrollable: find
+                .ancestor(
+                  of: find.text('Save your Emergency Kit').last,
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tap(tester, 'Save Emergency Kit (PDF)');
+          await tap(tester, 'I saved my Emergency Kit');
+          await tap(tester, 'Continue');
           expect(find.byType(VerifyEmailPage), findsOneWidget);
           expect(continuation.active, true);
           expect((opens, deliveries, confirmations), (1, 1, 1));
@@ -1009,8 +906,8 @@ void main() {
             isNot(contains(recoveryWords.join(' '))),
           );
           privateKey.fillRange(0, privateKey.length, 0);
-          privateKey = Uint8List.fromList(
-            (auth.state as AuthAuthenticated).privateKey!,
+          privateKey = vectors.exportKeyBytes(
+            key: (auth.state as AuthAuthenticated).privateKey!,
           );
           tester.binding.handleAppLifecycleStateChanged(
             AppLifecycleState.inactive,
@@ -1049,7 +946,6 @@ void main() {
         } else {
           await tap(tester, 'Sign in');
           expect(find.byType(LoginPage), findsOneWidget);
-          await tap(tester, 'Continue with Email');
           for (final (label, value) in [
             ('Email', 'recipient@example.invalid'),
             ('Master Password', 'synthetic-input-only'),
@@ -1084,10 +980,10 @@ void main() {
         final provisionAttempts = variant == 'unlock-provision-retry' ? 2 : 1;
         expect(
           vaultPosts,
-          hasLength(registering || unlocking || oauth ? provisionAttempts : 0),
+          hasLength(registering || unlocking ? provisionAttempts : 0),
         );
         expect(entryPosts, isEmpty);
-        if (!registering && !unlocking && !oauth) {
+        if (!registering && !unlocking) {
           await tap(tester, 'Create my personal vault');
         }
         expect(vaultPosts, hasLength(provisionAttempts));
@@ -1157,9 +1053,7 @@ void main() {
         expect(
           routes,
           everyElement(
-            oauth
-                ? anyOf('/login', '/onboarding', '/share')
-                : registering
+            registering
                 ? anyOf('/register', '/verify-email', '/share')
                 : unlocking
                 ? anyOf('/unlock', '/share')
@@ -1183,12 +1077,16 @@ void main() {
           );
           expect(request.body, isNot(contains(base64Encode(privateKey))));
           expect(request.body, isNot(contains(_unlockPassword)));
-          if (unlocking || oauth) {
+          if (unlocking) {
             expect(
               request.body,
               isNot(
                 contains(
-                  base64Encode((auth.state as AuthAuthenticated).masterKey!),
+                  base64Encode(
+                    vectors.exportKeyBytes(
+                      key: (auth.state as AuthAuthenticated).masterKey!,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -1201,19 +1099,23 @@ void main() {
           true,
         );
         await tester.runAsync(() async {
-          final opened = await VaultCryptoService(
-            sodiumLoader: () async => sodium,
-          ).openVaultProjection(json: vaultJson!, memberPrivateKey: privateKey);
+          final opened = await VaultCryptoService().openVaultProjection(
+            json: vaultJson!,
+            memberPrivateKey: testMemberPrivateKeyFrom(privateKey),
+            memberKeyVersion: 1,
+            organizationId: _organization,
+            vaultId: _vault,
+          );
           try {
             final entry = jsonDecode(entryPosts.first) as Map<String, dynamic>;
-            final secret =
-                await EntryV2CryptoService(
-                  sodiumLoader: () async => sodium,
-                ).openMemberSecret(
-                  entryKey: entry['entryKey'],
-                  memberSecret: entry['memberSecret'],
-                  vaultKey: opened.vaultKey,
-                );
+            final secret = await EntryV2CryptoService().openMemberSecret(
+              entryKey: entry['entryKey'],
+              memberSecret: entry['memberSecret'],
+              vaultKey: opened.vaultKey,
+              organizationId: entryScope(entry['entryKey']).organizationId,
+              vaultId: entryScope(entry['entryKey']).vaultId,
+              entryId: entryScope(entry['entryKey']).entryId,
+            );
             expect((secret['content'] as Map)['password'], 'fixture-only');
             expect(
               (secret['content'] as Map)['username'],
@@ -1221,12 +1123,7 @@ void main() {
             );
             expect(secret['discoverable'], true);
           } finally {
-            opened.vaultKey.fillRange(0, opened.vaultKey.length, 0);
-            opened.vaultDiscoveryKey?.fillRange(
-              0,
-              opened.vaultDiscoveryKey!.length,
-              0,
-            );
+            opened.dispose();
           }
         });
       },

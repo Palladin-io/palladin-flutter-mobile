@@ -1,5 +1,5 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
-import 'dart:typed_data';
 
 import '../../vault/data/services/member_sync_service.dart';
 import '../domain/autofill_cache_invalidator.dart';
@@ -16,7 +16,7 @@ final class AutoFillRepairSession {
 
   final String principalId;
   final Object identity;
-  final Uint8List privateKey;
+  final core.SecretKeyHandle privateKey;
 }
 
 typedef CurrentAutoFillRepairSession = AutoFillRepairSession? Function();
@@ -34,14 +34,12 @@ final class AutoFillRepairDeny {
 /// per-Entry requests while checking provider access.
 final class DurableAutoFillRepairCoordinator {
   DurableAutoFillRepairCoordinator({
-    required DurableMemberIndexUpdates memberIndexes,
-    required AutoFillPreparedCacheSynchronizer autoFill,
-    required CurrentAutoFillRepairSession currentSession,
+    required this._memberIndexes,
+    required this._autoFill,
+    required this._currentSession,
     this.retryDelay = const Duration(milliseconds: 250),
     this.onFailure,
-  }) : _memberIndexes = memberIndexes,
-       _autoFill = autoFill,
-       _currentSession = currentSession;
+  });
 
   final DurableMemberIndexUpdates _memberIndexes;
   final AutoFillPreparedCacheSynchronizer _autoFill;
@@ -79,7 +77,7 @@ final class DurableAutoFillRepairCoordinator {
 
   void _installKnownVaults(Iterable<String> vaultIds) {
     final session = _currentSession();
-    if (session == null || session.privateKey.isEmpty) return;
+    if (session == null || session.privateKey.isDisposed) return;
     _knownVaultIds
       ..clear()
       ..addAll(vaultIds);
@@ -112,7 +110,7 @@ final class DurableAutoFillRepairCoordinator {
   /// The guard and synchronizer invocation are synchronous until the returned
   /// future is obtained, so a deny cannot interleave between them.
   Future<bool> synchronizePreparedIfAllowed({
-    required Uint8List privateKey,
+    required core.SecretKeyHandle privateKey,
     required Iterable<String> vaultIds,
     Set<AutoFillRepairDeny> releasingDenies = const {},
   }) async {
@@ -180,7 +178,7 @@ final class DurableAutoFillRepairCoordinator {
           _repairDenies.isNotEmpty ||
           _pending.isNotEmpty ||
           current == null ||
-          current.privateKey.isEmpty ||
+          current.privateKey.isDisposed ||
           current.principalId != principalId ||
           !identical(current.identity, identity) ||
           !identical(_readySessionIdentity, identity)) {
@@ -272,7 +270,7 @@ final class DurableAutoFillRepairCoordinator {
     while (_pending.isNotEmpty && !_disposed && _repairDenies.isEmpty) {
       final initialEpoch = _epoch;
       final initialSession = _currentSession();
-      if (initialSession == null || initialSession.privateKey.isEmpty) {
+      if (initialSession == null || initialSession.privateKey.isDisposed) {
         if (_epoch == initialEpoch) _pending.clear();
         return;
       }
@@ -307,7 +305,7 @@ final class DurableAutoFillRepairCoordinator {
             _readyEpoch != initialEpoch ||
             currentSession.principalId != initialSession.principalId ||
             !identical(currentSession.identity, initialSession.identity) ||
-            currentSession.privateKey.isEmpty) {
+            currentSession.privateKey.isDisposed) {
           if (_epoch == initialEpoch) _pending.clear();
           return;
         }
@@ -413,7 +411,7 @@ final class DurableAutoFillRepairCoordinator {
         current.principalId != admitted.principalId ||
         !identical(current.identity, admitted.identity) ||
         !identical(current.privateKey, admitted.privateKey) ||
-        current.privateKey.isEmpty ||
+        current.privateKey.isDisposed ||
         _readyEpoch != epoch ||
         !identical(_readySessionIdentity, current.identity) ||
         vaultIds.length != _knownVaultIds.length ||

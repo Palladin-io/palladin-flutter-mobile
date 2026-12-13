@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -85,23 +83,18 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
       return;
     }
     final origin = _shareOrigin();
-    final keyCopy = Uint8List.fromList(auth.privateKey!);
-    try {
-      await context.read<ExportCubit>().export(
-        vaultId: widget.vaultId,
-        vaultName: widget.vaultName,
-        options: ExportOptions(
-          format: _format,
-          includeArchived: _includeArchived,
-          includeDeleted: _includeDeleted,
-          includeHistory: _includeHistory,
-        ),
-        privateKey: keyCopy,
-        sharePositionOrigin: origin,
-      );
-    } finally {
-      keyCopy.fillRange(0, keyCopy.length, 0);
-    }
+    await context.read<ExportCubit>().export(
+      vaultId: widget.vaultId,
+      vaultName: widget.vaultName,
+      options: ExportOptions(
+        format: _format,
+        includeArchived: _includeArchived,
+        includeDeleted: _includeDeleted,
+        includeHistory: _includeHistory,
+      ),
+      privateKey: auth.privateKey!,
+      sharePositionOrigin: origin,
+    );
   }
 
   void _snack(String message) {

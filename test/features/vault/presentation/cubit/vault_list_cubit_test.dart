@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -19,7 +20,7 @@ class _MockVaultListCryptoService extends Mock
 void main() {
   late _MockVaultRepository repository;
   late _MockVaultListCryptoService listService;
-  final privateKey = Uint8List(32);
+  final privateKey = testMemberPrivateKeyFrom(Uint8List(32));
 
   final sampleVaults = <VaultEntity>[
     VaultEntity(

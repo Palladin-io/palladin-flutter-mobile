@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/app_logger.dart';
@@ -33,7 +32,7 @@ class VaultListCubit extends Cubit<VaultListState>
   int _loadGeneration = 0;
   Future<void>? _loadIfNeededOperation;
 
-  Future<void> loadIfNeeded(Uint8List? privateKey) {
+  Future<void> loadIfNeeded(core.SecretKeyHandle? privateKey) {
     if (state is VaultListLoaded) return Future<void>.value();
     final active = _loadIfNeededOperation;
     if (active != null) return active;
@@ -49,7 +48,7 @@ class VaultListCubit extends Cubit<VaultListState>
 
   @override
   Future<List<VaultEntity>> loadForMemberIndex(
-    Uint8List memberPrivateKey, {
+    core.SecretKeyHandle memberPrivateKey, {
     bool ensureFresh = false,
   }) async {
     if (ensureFresh) {
@@ -89,7 +88,7 @@ class VaultListCubit extends Cubit<VaultListState>
     }
   }
 
-  Future<void> loadVaults(Uint8List? privateKey) async {
+  Future<void> loadVaults(core.SecretKeyHandle? privateKey) async {
     final generation = ++_loadGeneration;
     if (privateKey == null) {
       emit(const VaultListLocked());

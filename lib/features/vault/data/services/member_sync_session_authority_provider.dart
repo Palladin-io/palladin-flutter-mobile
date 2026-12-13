@@ -12,10 +12,9 @@ class MemberSyncSessionAuthorityProvider {
   /// Native credential providers supply protected session claims independently
   /// of the shared ciphertext database. The revision fences every async read.
   const MemberSyncSessionAuthorityProvider.independent({
-    required Future<MemberSyncSessionAuthority> Function() readClaims,
+    required Future<MemberSyncSessionAuthority> Function() this._readClaims,
     required int Function() sessionRevision,
   }) : _tokenStorage = null,
-       _readClaims = readClaims,
        _readRevision = sessionRevision;
 
   final SecureTokenStorage? _tokenStorage;
