@@ -24,6 +24,9 @@ enum PushNotificationType {
   /// An agent reported a credential no longer works (action-required).
   credentialStale('credential_stale'),
 
+  /// An Agent submitted a secret that awaits review (action-required).
+  submissionPending('submission_pending'),
+
   /// Unknown / future type — the app shows the notification but performs
   /// no deep-link navigation.
   unknown('unknown');
@@ -52,6 +55,8 @@ enum PushNotificationType {
         return PushNotificationType.grantRevoked;
       case 'credential_stale':
         return PushNotificationType.credentialStale;
+      case 'submission_pending':
+        return PushNotificationType.submissionPending;
       default:
         return PushNotificationType.unknown;
     }

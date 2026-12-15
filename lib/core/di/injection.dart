@@ -1,3 +1,4 @@
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
 
 import '../../features/autofill/data/autofill_token_authority_guard.dart';
@@ -41,6 +42,12 @@ import '../../features/vault/data/services/entry_sharing/entry_share_crypto_serv
 import '../../features/vault/data/services/entry_sharing/entry_share_recipient_authority.dart';
 import '../../config/env_config.dart';
 import '../crypto/vault_session_store.dart';
+import '../../features/submissions/data/datasources/submission_remote_datasource.dart';
+import '../../features/submissions/data/repositories/submission_review_repository_impl.dart';
+import '../../features/submissions/domain/repositories/submission_review_repository.dart';
+import '../../features/submissions/presentation/cubit/submission_review_cubit.dart';
+import '../../features/submissions/presentation/cubit/submissions_cubit.dart';
+import '../permissions.dart';
 import '../identity/organization_member_directory_service.dart';
 import '../../features/auth/data/datasources/auth_remote_datasource.dart';
 import '../../features/auth/data/datasources/password_auth_remote_datasource.dart';
@@ -1000,6 +1007,61 @@ void configureDependencies(EnvConfig config) {
       repository: getIt<NotificationCenterRepository>(),
     ),
   );
+
+  // Agent submissions: one repository with no plaintext cache, a singleton
+  // list behind the Inbox cards and a review cubit per screen.
+  getIt.registerLazySingleton<SubmissionReviewRepository>(
+    () => SubmissionReviewRepositoryImpl(
+      remote: SubmissionRemoteDatasource(getIt<Dio>()),
+      sessionAuthority: getIt<MemberSyncSessionAuthorityProvider>(),
+      keys: getIt<VaultSessionStore>(),
+      agents: getIt<AgentsRemoteDataSource>(),
+      grants: getIt<GrantsRemoteDatasource>(),
+      vaults: getIt<VaultRemoteDatasource>(),
+      entries: getIt<EntryRemoteDatasource>(),
+      vaultCrypto: getIt<VaultCryptoService>(),
+      entryCrypto: getIt<EntryV2CryptoService>(),
+      canonical: getIt<CanonicalEntryDetailService>(),
+      index: getIt<MemberSyncService>(),
+      autoFill: getIt<AutoFillMutationNotifier>(),
+    ),
+  );
+  getIt.registerLazySingleton<SubmissionsCubit>(
+    () => SubmissionsCubit(
+      repository: getIt<SubmissionReviewRepository>(),
+      icons: getIt<WebsiteIconService>(),
+    ),
+  );
+  getIt.registerFactoryParam<SubmissionReviewCubit, String, void>((
+    submissionId,
+    _,
+  ) {
+    final auth = getIt<AuthBloc>();
+    // The review belongs to the unlocked key and permission it opened with;
+    // any lock, key replacement or permission loss ends it.
+    core.SecretKeyHandle? currentKey() {
+      final state = auth.state;
+      return state is AuthAuthenticated &&
+              !state.isVaultLocked &&
+              (state.permissions & Permissions.grantManage) != 0
+          ? state.privateKey
+          : null;
+    }
+
+    final initial = currentKey();
+    core.SecretKeyHandle? sameKey() {
+      final key = currentKey();
+      return identical(key, initial) ? key : null;
+    }
+
+    return SubmissionReviewCubit(
+      submissionId: submissionId,
+      repository: getIt<SubmissionReviewRepository>(),
+      index: getIt<MemberSyncService>(),
+      memberKey: sameKey,
+      sessionEnded: auth.stream.where((_) => sameKey() == null),
+    );
+  });
 
   // Push service is a singleton: it owns long-lived FCM stream
   // subscriptions and the device's token lifecycle for the whole app

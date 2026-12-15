@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../support/vector_helpers.dart';
+import '../submissions/support/fake_submission_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
@@ -20,7 +21,9 @@ import 'package:mobile_palladin/features/notifications/data/services/notificatio
 import 'package:mobile_palladin/features/notifications/domain/repositories/notification_center_repository.dart';
 import 'package:mobile_palladin/features/notifications/presentation/cubit/notification_center_cubit.dart';
 import 'package:mobile_palladin/features/notifications/presentation/pages/notification_center_page.dart';
+import 'package:mobile_palladin/features/public_asset_catalog/domain/services/website_icon_service.dart';
 import 'package:mobile_palladin/features/shell/presentation/pages/app_shell.dart';
+import 'package:mobile_palladin/features/submissions/presentation/cubit/submissions_cubit.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_sharing_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_entry_list_service.dart';
@@ -167,6 +170,9 @@ void main() {
     getIt.registerSingleton<AgentsCubit>(agents);
     getIt.registerSingleton<PendingGrantsCubit>(pending);
     getIt.registerSingleton<NotificationCenterCubit>(inbox);
+    getIt.registerSingleton<SubmissionsCubit>(
+      SubmissionsCubit(repository: FakeSubmissionRepository(), icons: _Icons()),
+    );
     getIt.registerSingleton<NotificationSharingEntryResolver>(
       NotificationSharingEntryResolver(
         entries: index,
@@ -354,3 +360,5 @@ void main() {
     });
   }
 }
+
+class _Icons extends Mock implements WebsiteIconService {}

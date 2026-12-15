@@ -10816,6 +10816,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a name.'**
   String get submissionNameRequired;
+
+  /// No description provided for @submissionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get submissionRetry;
+
+  /// No description provided for @submissionFieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get submissionFieldValue;
+
+  /// No description provided for @submissionFieldNewName.
+  ///
+  /// In en, this message translates to:
+  /// **'New name'**
+  String get submissionFieldNewName;
+
+  /// No description provided for @submissionUnknownEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'An entry you cannot see'**
+  String get submissionUnknownEntry;
+
+  /// No description provided for @submissionUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'This submission failed verification and was not opened. Do not approve it.'**
+  String get submissionUnverified;
+
+  /// No description provided for @submissionLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open this submission.'**
+  String get submissionLoadFailed;
+
+  /// No description provided for @submissionApproverKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review key not ready'**
+  String get submissionApproverKeysTitle;
+
+  /// No description provided for @submissionApproverKeysUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account cannot open agent submissions yet. The review key is set up in the web panel. You can still deny this submission.'**
+  String get submissionApproverKeysUnavailable;
+
+  /// No description provided for @submissionStaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry changed'**
+  String get submissionStaleTitle;
+
+  /// No description provided for @submissionStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The entry was changed after the agent made this proposal, so it cannot be applied. Deny it and ask the agent to submit again.'**
+  String get submissionStale;
+
+  /// No description provided for @submissionTypeMismatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Different entry type'**
+  String get submissionTypeMismatchTitle;
+
+  /// No description provided for @submissionTypeMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The target entry has a different type than this proposal. Deny it and ask the agent to submit again.'**
+  String get submissionTypeMismatch;
+
+  /// No description provided for @submissionSecretNotNfc.
+  ///
+  /// In en, this message translates to:
+  /// **'This secret uses a Unicode form that Palladin cannot store without changing it, so it was not saved. Deny it and ask the agent to submit again.'**
+  String get submissionSecretNotNfc;
+
+  /// No description provided for @submissionDecidedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'This submission was already decided.'**
+  String get submissionDecidedElsewhere;
+
+  /// No description provided for @submissionAgentHasAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent already has access. Review the access setting and try again.'**
+  String get submissionAgentHasAccess;
+
+  /// No description provided for @submissionApproveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve the submission.'**
+  String get submissionApproveFailed;
+
+  /// No description provided for @submissionDenyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not deny the submission.'**
+  String get submissionDenyFailed;
+
+  /// No description provided for @submissionRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the submission.'**
+  String get submissionRestoreFailed;
+
+  /// No description provided for @submissionDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'A similar entry already exists: {label} in {vault}.'**
+  String submissionDuplicate(String label, String vault);
+
+  /// No description provided for @submissionAccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent access'**
+  String get submissionAccessTitle;
+
+  /// No description provided for @submissionAccessGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Give {agent} access'**
+  String submissionAccessGrant(String agent);
+
+  /// No description provided for @submissionAccessDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Inject only, this entry only, no expiry or use limit.'**
+  String get submissionAccessDefault;
+
+  /// No description provided for @submissionAccessNone.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} gets no access to this entry.'**
+  String submissionAccessNone(String agent);
+
+  /// No description provided for @submissionAccessFull.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} already has full access to this vault. Approving does not change it; revoke it in the vault\'s Agents tab.'**
+  String submissionAccessFull(String agent);
+
+  /// No description provided for @submissionAccessEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} already has access to this entry. Approving does not change it.'**
+  String submissionAccessEntry(String agent);
+
+  /// No description provided for @submissionAccessFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check the agent\'s current access.'**
+  String get submissionAccessFailed;
+
+  /// No description provided for @submissionOpenEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Open entry'**
+  String get submissionOpenEntry;
+
+  /// No description provided for @submissionCustomFieldsPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'New custom fields are not shared with agents.'**
+  String get submissionCustomFieldsPolicy;
 }
 
 class _AppLocalizationsDelegate

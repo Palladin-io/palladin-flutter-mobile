@@ -1,4 +1,5 @@
 import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/notifications/domain/entities/inbox_notification.dart';
 import 'package:mobile_palladin/features/public_asset_catalog/domain/entities/public_asset.dart';
 import 'package:mobile_palladin/features/public_asset_catalog/domain/services/website_icon_service.dart';
@@ -19,6 +20,8 @@ final previewSubmissions = <String, SubmissionReview>{
     agentIconColor: '#60A5FA',
     kind: SubmissionKind.newEntry,
     entryType: SubmissionEntryType.credential,
+    canCreate: true,
+    replacesSecret: false,
     createdAt: DateTime.now().subtract(const Duration(minutes: 4)),
     label: 'Figma',
     username: 'design@example.test',
@@ -34,6 +37,8 @@ final previewSubmissions = <String, SubmissionReview>{
     agentIconColor: '#A78BFA',
     kind: SubmissionKind.passwordUpdate,
     entryType: SubmissionEntryType.credential,
+    canCreate: true,
+    replacesSecret: true,
     createdAt: DateTime.now().subtract(const Duration(minutes: 35)),
     password: 'Preview-only-GitHub-rotated!',
     target: SubmissionTargetEntry(
@@ -49,6 +54,8 @@ final previewSubmissions = <String, SubmissionReview>{
     agentName: 'Release Runner',
     kind: SubmissionKind.newEntry,
     entryType: SubmissionEntryType.key,
+    canCreate: true,
+    replacesSecret: false,
     createdAt: DateTime.now().subtract(const Duration(hours: 26)),
     value: 'preview-only-release-token',
   ),
@@ -60,14 +67,22 @@ final _site = <String, String>{
 };
 
 void registerSubmissionPreview() {
-  getIt.registerSingleton<SubmissionReviewRepository>(
-    PreviewSubmissionReviewRepository(),
-  );
-  getIt.registerSingleton<WebsiteIconService>(_PreviewWebsiteIcons());
+  getIt
+    ..unregister<SubmissionReviewRepository>()
+    ..registerSingleton<SubmissionReviewRepository>(
+      PreviewSubmissionReviewRepository(),
+    )
+    ..unregister<WebsiteIconService>()
+    ..registerSingleton<WebsiteIconService>(_PreviewWebsiteIcons());
   _notifyPending('submission-update');
   _notifyPending('submission-new');
-  _notifyTrashed('submission-trashed');
+  _trashed.add('submission-trashed');
+  _notifyPending('submission-trashed');
+  activityPreview.notifications.first = activityPreview.notifications.first
+      .copyWith(actionState: NotificationActionState.resolved);
 }
+
+final _trashed = <String>{};
 
 void _notifyPending(String id) {
   final review = previewSubmissions[id]!;
@@ -86,79 +101,93 @@ void _notifyPending(String id) {
   );
 }
 
-void _notifyTrashed(String id) {
-  final review = previewSubmissions[id]!;
-  activityPreview.notifications.add(
-    InboxNotification(
-      id: 'resolved-$id-${DateTime.now().microsecondsSinceEpoch}',
-      subjectId: id,
-      type: 'submission_resolved',
-      titleKey: 'submission_resolved',
-      category: NotificationCategory.update,
-      actionState: NotificationActionState.none,
-      occurredAt: review.createdAt,
-      readAt: review.createdAt,
-      metadata: {..._metadata(review), 'trashed': true},
-    ),
-  );
-}
-
-/// Presentation the Inbox resolves on-device from the authorized submission
-/// list and the locally verified payload (host and its public website icon).
-Map<String, dynamic> _metadata(SubmissionReview review) {
-  final site = _site[review.submissionId];
-  final icon = site == null
-      ? null
-      : previewPublicAssets[site.replaceFirst('www.', '')]?.reference;
-  return {
-    'submissionId': review.submissionId,
-    'agentId': review.agentId,
-    'agentName': review.agentName,
-    'agentIconKey': ?review.agentIconKey,
-    'agentIconColor': ?review.agentIconColor,
-    'submissionKind': review.kind == SubmissionKind.newEntry ? 'new' : 'update',
-    'submissionEntryType': review.entryType == SubmissionEntryType.key
-        ? 'key'
-        : 'credential',
-    'submissionSite': ?site,
-    'submissionSiteIcon': ?icon,
-  };
-}
+/// The backend Inbox row carries only the opaque submission id; the Inbox
+/// resolves the rest from the submission lists.
+Map<String, dynamic> _metadata(SubmissionReview review) => {
+  'submissionId': review.submissionId,
+};
 
 class PreviewSubmissionReviewRepository implements SubmissionReviewRepository {
   @override
-  Future<SubmissionReview> open(String submissionId) async =>
-      previewSubmissions[submissionId]!;
+  Future<List<SubmissionListItem>> list(SubmissionListState state) async => [
+    for (final review in previewSubmissions.values)
+      if ((state == SubmissionListState.trashed) ==
+          _trashed.contains(review.submissionId))
+        SubmissionListItem(
+          submissionId: review.submissionId,
+          agentId: review.agentId,
+          agentName: review.agentName,
+          kind: review.kind,
+          entryType: review.entryType,
+          createdAt: review.createdAt,
+          suggestedVaultId: review.suggestedVaultId,
+        ),
+  ];
 
   @override
-  Future<void> approveNewEntry(
+  Future<SubmissionReview> open(
+    String submissionId, {
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async => previewSubmissions[submissionId]!;
+
+  @override
+  Future<Map<String, String>> sites(
+    List<String> submissionIds, {
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async => {
+    for (final id in submissionIds)
+      if (_site.containsKey(id)) id: _site[id]!,
+  };
+
+  @override
+  Future<SubmissionAgentAccess> agentAccess({
+    required String agentId,
+    required String vaultId,
+    String? entryId,
+  }) async => SubmissionAgentAccess.none;
+
+  @override
+  Future<SubmissionApproval> approveNewEntry(
     String submissionId, {
     required String label,
     required String vaultId,
-  }) async => _removePending(submissionId);
+    required bool grantAgent,
+    String? iconReference,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
+    _removePending(submissionId);
+    return SubmissionApproval(vaultId: vaultId, entryId: 'entry-figma');
+  }
 
   @override
-  Future<void> approvePasswordUpdate(String submissionId) async =>
-      _removePending(submissionId);
+  Future<SubmissionApproval> approveUpdate(
+    String submissionId, {
+    required bool grantAgent,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
+    _removePending(submissionId);
+    final target = previewSubmissions[submissionId]!.target!;
+    return SubmissionApproval(vaultId: target.vaultId, entryId: target.entryId);
+  }
 
   @override
   Future<void> deny(String submissionId) async {
     _removePending(submissionId);
-    _notifyTrashed(submissionId);
-    final i = activityPreview.notifications.lastIndexWhere(
-      (n) => n.subjectId == submissionId,
-    );
-    final moved = activityPreview.notifications.removeAt(i);
-    activityPreview.notifications.insert(0, moved);
+    _trashed.add(submissionId);
+    _notifyPending(submissionId);
+    activityPreview.notifications.first = activityPreview.notifications.first
+        .copyWith(actionState: NotificationActionState.resolved);
   }
 
   @override
   Future<void> restore(String submissionId) async {
-    activityPreview.notifications.removeWhere(
-      (n) => n.subjectId == submissionId && n.type == 'submission_resolved',
-    );
+    _trashed.remove(submissionId);
+    _removePending(submissionId);
     _notifyPending(submissionId);
   }
+
+  @override
+  void clear() {}
 
   void _removePending(String submissionId) =>
       activityPreview.notifications.removeWhere(
@@ -173,7 +202,9 @@ class _PreviewWebsiteIcons extends WebsiteIconService {
 
   @override
   Future<PublicAsset?> ensureOne(String? urlOrHostname) async {
-    final host = Uri.tryParse(urlOrHostname ?? '')?.host ?? '';
+    final value = urlOrHostname ?? '';
+    final parsed = Uri.tryParse(value)?.host ?? '';
+    final host = parsed.isEmpty ? value : parsed;
     return previewPublicAssets[host.replaceFirst('www.', '')];
   }
 }

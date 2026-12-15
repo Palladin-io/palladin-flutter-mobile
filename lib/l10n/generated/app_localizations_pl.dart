@@ -6248,4 +6248,108 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get submissionNameRequired => 'Podaj nazwę.';
+
+  @override
+  String get submissionRetry => 'Spróbuj ponownie';
+
+  @override
+  String get submissionFieldValue => 'Wartość';
+
+  @override
+  String get submissionFieldNewName => 'Nowa nazwa';
+
+  @override
+  String get submissionUnknownEntry => 'Wpis, którego nie widzisz';
+
+  @override
+  String get submissionUnverified =>
+      'To zgłoszenie nie przeszło weryfikacji i nie zostało otwarte. Nie zatwierdzaj go.';
+
+  @override
+  String get submissionLoadFailed => 'Nie udało się otworzyć zgłoszenia.';
+
+  @override
+  String get submissionApproverKeysTitle => 'Klucz przeglądu niegotowy';
+
+  @override
+  String get submissionApproverKeysUnavailable =>
+      'Twoje konto nie może jeszcze otwierać zgłoszeń agentów. Klucz przeglądu konfiguruje się w panelu webowym. Nadal możesz odrzucić to zgłoszenie.';
+
+  @override
+  String get submissionStaleTitle => 'Wpis się zmienił';
+
+  @override
+  String get submissionStale =>
+      'Wpis zmienił się po tym, jak agent złożył propozycję, więc nie można jej zastosować. Odrzuć ją i poproś agenta o ponowne zgłoszenie.';
+
+  @override
+  String get submissionTypeMismatchTitle => 'Inny typ wpisu';
+
+  @override
+  String get submissionTypeMismatch =>
+      'Docelowy wpis ma inny typ niż ta propozycja. Odrzuć ją i poproś agenta o ponowne zgłoszenie.';
+
+  @override
+  String get submissionSecretNotNfc =>
+      'Ten sekret używa formy Unicode, której Palladin nie zapisze bez zmiany, więc nie został zapisany. Odrzuć go i poproś agenta o ponowne zgłoszenie.';
+
+  @override
+  String get submissionDecidedElsewhere =>
+      'To zgłoszenie zostało już rozstrzygnięte.';
+
+  @override
+  String get submissionAgentHasAccess =>
+      'Agent ma już dostęp. Sprawdź ustawienie dostępu i spróbuj ponownie.';
+
+  @override
+  String get submissionApproveFailed => 'Nie udało się zatwierdzić zgłoszenia.';
+
+  @override
+  String get submissionDenyFailed => 'Nie udało się odrzucić zgłoszenia.';
+
+  @override
+  String get submissionRestoreFailed => 'Nie udało się przywrócić zgłoszenia.';
+
+  @override
+  String submissionDuplicate(String label, String vault) {
+    return 'Podobny wpis już istnieje: $label w sejfie $vault.';
+  }
+
+  @override
+  String get submissionAccessTitle => 'Dostęp agenta';
+
+  @override
+  String submissionAccessGrant(String agent) {
+    return 'Daj dostęp: $agent';
+  }
+
+  @override
+  String get submissionAccessDefault =>
+      'Tylko inject, tylko ten wpis, bez terminu i limitu użyć.';
+
+  @override
+  String submissionAccessNone(String agent) {
+    return '$agent nie dostanie dostępu do tego wpisu.';
+  }
+
+  @override
+  String submissionAccessFull(String agent) {
+    return '$agent ma już pełny dostęp do tego sejfu. Zatwierdzenie go nie zmienia; cofniesz go w zakładce Agenci sejfu.';
+  }
+
+  @override
+  String submissionAccessEntry(String agent) {
+    return '$agent ma już dostęp do tego wpisu. Zatwierdzenie go nie zmienia.';
+  }
+
+  @override
+  String get submissionAccessFailed =>
+      'Nie udało się sprawdzić obecnego dostępu agenta.';
+
+  @override
+  String get submissionOpenEntry => 'Otwórz wpis';
+
+  @override
+  String get submissionCustomFieldsPolicy =>
+      'Nowe pola własne nie są udostępniane agentom.';
 }

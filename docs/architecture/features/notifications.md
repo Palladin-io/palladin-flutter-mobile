@@ -48,6 +48,13 @@ Details. Tests cover mounted EN/PL Inbox-to-tab navigation without initializing
 the secret editor, substituted Member loading and delayed security transitions;
 these are not real backend/device delivery tests.
 
+## Agent submissions
+
+`submission_pending` rows are resolved and decided by the submissions feature;
+see [submissions.md](submissions.md). Review / Deny act on pending rows,
+Restore on trashed ones. A decision collapses the card and badge locally with
+`markResolvedLocally`; the authoritative refresh follows.
+
 ## Foreground repair and session fencing
 
 Initial Inbox loads and pagination results publish their sanitized structural rows

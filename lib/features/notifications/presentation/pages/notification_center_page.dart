@@ -1,5 +1,3 @@
-import '../../../submissions/domain/repositories/submission_review_repository.dart';
-import '../../../agents/domain/entities/agent_key_protection.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -27,7 +25,13 @@ import '../../../agents/presentation/widgets/deactivate_agent_sheet.dart';
 import '../../../approval/presentation/cubit/pending_grants_cubit.dart';
 import '../../../approval/presentation/widgets/approve_grant_sheet.dart';
 import '../../../approval/presentation/widgets/deny_grant_sheet.dart';
+import '../../../agents/domain/entities/agent_key_protection.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../submissions/domain/entities/submission_review.dart';
+import '../../../submissions/domain/repositories/submission_review_repository.dart';
+import '../../../submissions/presentation/cubit/submission_review_cubit.dart';
+import '../../../submissions/presentation/cubit/submissions_cubit.dart';
+import '../../../submissions/presentation/submission_inbox_presentation.dart';
 import '../../../vault/presentation/cubit/vault_list_cubit.dart';
 import '../../../vault/presentation/pages/entry_detail_page.dart';
 import '../../data/services/notification_presentation_resolver.dart';
@@ -67,6 +71,7 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
       getIt<NotificationCenterCubit>();
   late final PendingGrantsCubit _pendingGrants = getIt<PendingGrantsCubit>();
   late final AgentsCubit _agents = getIt<AgentsCubit>();
+  late final SubmissionsCubit _submissions = getIt<SubmissionsCubit>();
 
   bool _isCurrent(AuthState auth) =>
       mounted &&
@@ -91,7 +96,15 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
       await _notifications.refresh();
     }
     if (!_isCurrent(auth)) return;
-    if (_canManageGrants()) _pendingGrants.refresh();
+    if (_canManageGrants()) {
+      _pendingGrants.refresh();
+      await _submissions.refresh(
+        memberPrivateKey: auth is AuthAuthenticated && !auth.isVaultLocked
+            ? auth.privateKey
+            : null,
+      );
+      if (!_isCurrent(auth)) return;
+    }
     final focusId = widget.focusId;
     if (focusId != null) await _notifications.markRead(focusId);
   }
@@ -135,14 +148,18 @@ class _NotificationCenterPageState extends State<NotificationCenterPage> {
         BlocProvider<NotificationCenterCubit>.value(value: _notifications),
         BlocProvider<PendingGrantsCubit>.value(value: _pendingGrants),
         BlocProvider<AgentsCubit>.value(value: _agents),
+        BlocProvider<SubmissionsCubit>.value(value: _submissions),
       ],
-      child: const _NotificationCenterView(),
+      child: _NotificationCenterView(focusId: widget.focusId),
     );
   }
 }
 
 class _NotificationCenterView extends StatefulWidget {
-  const _NotificationCenterView();
+  const _NotificationCenterView({this.focusId});
+
+  /// A tapped push resolved to this authoritative Inbox row.
+  final String? focusId;
 
   @override
   State<_NotificationCenterView> createState() =>
@@ -188,41 +205,128 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
         return;
       }
     }
-    if (_isTrashedSubmission(item)) {
-      await _restoreSubmission(item);
-      return;
-    }
+    if (item.type.startsWith('submission_')) return;
     await _deepLink(item);
   }
 
+  /// Opens the review screen. The decision there closes the To-do card at
+  /// once; the authoritative refresh follows.
   Future<void> _reviewSubmission(InboxNotification item) async {
     final submissionId = item.submissionId;
-    if (submissionId == null) return;
+    if (submissionId == null || !_canManageGrants()) return;
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
     final notifications = context.read<NotificationCenterCubit>();
-    await context.push(AppRoutes.submissionReview(submissionId));
+    final result = await context.push<SubmissionReviewClosed>(
+      AppRoutes.submissionReview(submissionId),
+    );
+    if (!mounted) return;
+    switch (result?.outcome) {
+      case SubmissionReviewOutcome.approved:
+        _submissionDecided(item);
+        final approval = result!.approval!;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(l10n.submissionApproved),
+            action: SnackBarAction(
+              label: l10n.submissionOpenEntry,
+              onPressed: () =>
+                  _deepLinkEntry(approval.vaultId, approval.entryId),
+            ),
+          ),
+        );
+      case SubmissionReviewOutcome.denied:
+        _submissionDecided(item);
+        messenger.showSnackBar(SnackBar(content: Text(l10n.submissionDenied)));
+      case SubmissionReviewOutcome.decidedElsewhere:
+        _submissionDecided(item);
+      case SubmissionReviewOutcome.locked || null:
+        break;
+    }
     await notifications.refresh();
+    await _refreshSubmissions();
   }
 
   Future<void> _denySubmission(InboxNotification item) async {
     final submissionId = item.submissionId;
-    if (submissionId == null) return;
-    final notifications = context.read<NotificationCenterCubit>();
+    if (submissionId == null || !_canManageGrants()) return;
+    final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    final message = AppLocalizations.of(context)!.submissionDenied;
-    await getIt<SubmissionReviewRepository>().deny(submissionId);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    final notifications = context.read<NotificationCenterCubit>();
+    try {
+      await getIt<SubmissionReviewRepository>().deny(submissionId);
+      _submissionDecided(item);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.submissionDenied)));
+    } on SubmissionException catch (error) {
+      if (error.kind == SubmissionErrorKind.decided) {
+        _submissionDecided(item);
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.submissionDecidedElsewhere)),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.submissionDenyFailed)),
+        );
+      }
+    }
     await notifications.refresh();
+    await _refreshSubmissions();
   }
 
   Future<void> _restoreSubmission(InboxNotification item) async {
     final submissionId = item.submissionId;
-    if (submissionId == null) return;
-    final notifications = context.read<NotificationCenterCubit>();
+    if (submissionId == null || !_canManageGrants()) return;
+    final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    final message = AppLocalizations.of(context)!.submissionRestored;
-    await getIt<SubmissionReviewRepository>().restore(submissionId);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    final notifications = context.read<NotificationCenterCubit>();
+    try {
+      await getIt<SubmissionReviewRepository>().restore(submissionId);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.submissionRestored)));
+    } on SubmissionException {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.submissionRestoreFailed)),
+      );
+    }
     await notifications.refresh();
+    await _refreshSubmissions();
+  }
+
+  /// Collapses the To-do card and badge immediately; a later refresh cannot
+  /// reopen it (the Inbox keeps the resolved id for the session).
+  void _submissionDecided(InboxNotification item) {
+    context.read<NotificationCenterCubit>().markResolvedLocally(item.id);
+    final submissionId = item.submissionId;
+    if (submissionId != null) {
+      context.read<SubmissionsCubit>().removePending(submissionId);
+    }
+  }
+
+  Future<void> _refreshSubmissions() async {
+    if (!mounted || !_canManageGrants()) return;
+    final auth = context.read<AuthBloc>().state;
+    await context.read<SubmissionsCubit>().refresh(
+      memberPrivateKey: auth is AuthAuthenticated && !auth.isVaultLocked
+          ? auth.privateKey
+          : null,
+    );
+  }
+
+  bool _canManageGrants() {
+    final auth = context.read<AuthBloc>().state;
+    return auth is AuthAuthenticated &&
+        (auth.permissions & Permissions.grantManage) != 0;
+  }
+
+  Future<void> _deepLinkEntry(String vaultId, String entryId) async {
+    final auth = context.read<AuthBloc>().state;
+    if (!mounted || auth is! AuthAuthenticated) return;
+    if (!_canOpenEntry(vaultId, auth)) return;
+    final entry = await getIt<NotificationPresentationResolver>().resolveEntry(
+      vaultId,
+      entryId,
+    );
+    if (!mounted || entry == null || !_canOpenEntry(vaultId, auth)) return;
+    await EntryDetailPage.push(context, entry: entry);
   }
 
   Future<void> _openSharing(InboxNotification item, int generation) async {
@@ -476,6 +580,44 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
+    return MultiBlocListener(
+      listeners: [
+        // A new, restored or remotely decided submission changes the
+        // authoritative submission lists behind its cards.
+        BlocListener<NotificationCenterCubit, NotificationCenterState>(
+          listenWhen: (previous, current) =>
+              _submissionSignature(previous) != _submissionSignature(current),
+          listener: (_, _) => unawaited(_refreshSubmissions()),
+        ),
+        BlocListener<NotificationCenterCubit, NotificationCenterState>(
+          listenWhen: (_, current) =>
+              !_focusHandled &&
+              current.status == NotificationCenterStatus.loaded,
+          listener: (_, state) => _openFocusedSubmission(state),
+        ),
+      ],
+      child: _screen(l10n, brightness),
+    );
+  }
+
+  bool _focusHandled = false;
+
+  /// A tapped submission push lands on its review after the authoritative
+  /// Inbox row and the reviewer's permission were confirmed.
+  void _openFocusedSubmission(NotificationCenterState state) {
+    _focusHandled = true;
+    final focusId = widget.focusId;
+    if (focusId == null) return;
+    final item = state.items.where((item) => item.id == focusId).firstOrNull;
+    if (item != null &&
+        item.type == 'submission_pending' &&
+        item.isOpenAction &&
+        _canManageGrants()) {
+      unawaited(_reviewSubmission(item));
+    }
+  }
+
+  Widget _screen(AppLocalizations l10n, Brightness brightness) {
     return AppScreen.titled(
       title: l10n.inboxTitle,
       // Suppress any FAB leaking from a page we were navigated over.
@@ -524,6 +666,7 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
         query: _searchController.text,
         onTapItem: _onTap,
         onSecondary: _onSecondary,
+        onRestore: _restoreSubmission,
         header: _InboxControls(
           segment: _segment,
           searchController: _searchController,
@@ -597,6 +740,7 @@ class _Feed extends StatelessWidget {
     required this.query,
     required this.onTapItem,
     required this.onSecondary,
+    required this.onRestore,
     required this.header,
   });
 
@@ -604,6 +748,7 @@ class _Feed extends StatelessWidget {
   final String query;
   final Future<void> Function(InboxNotification) onTapItem;
   final Future<void> Function(InboxNotification) onSecondary;
+  final Future<void> Function(InboxNotification) onRestore;
 
   /// Scrolling header (segment row + search) rendered as the first sliver so it
   /// scrolls with the feed instead of being pinned above a separate scroll
@@ -619,6 +764,7 @@ class _Feed extends StatelessWidget {
       onRefresh: () => context.read<NotificationCenterCubit>().refresh(),
       child: BlocBuilder<NotificationCenterCubit, NotificationCenterState>(
         builder: (context, state) {
+          final submissions = context.watch<SubmissionsCubit>().state;
           final contentSlivers = switch (state.status) {
             NotificationCenterStatus.initial ||
             NotificationCenterStatus.loading => const [_SkeletonSliver()],
@@ -630,7 +776,10 @@ class _Feed extends StatelessWidget {
             ],
             NotificationCenterStatus.loaded => _listSlivers(
               context,
-              items: _filter(state.items),
+              items: _filter([
+                for (final item in state.items)
+                  withSubmissionPresentation(item, submissions),
+              ]),
               isLoadingMore: state.isLoadingMore,
             ),
           };
@@ -754,6 +903,7 @@ class _Feed extends StatelessWidget {
               item: items[index],
               onTap: () => onTapItem(items[index]),
               onSecondary: () => onSecondary(items[index]),
+              onRestore: () => onRestore(items[index]),
             );
           },
         ),
@@ -768,11 +918,13 @@ class _NotificationItemTile extends StatefulWidget {
     required this.item,
     required this.onTap,
     required this.onSecondary,
+    required this.onRestore,
   });
 
   final InboxNotification item;
   final Future<void> Function() onTap;
   final Future<void> Function() onSecondary;
+  final Future<void> Function() onRestore;
 
   @override
   State<_NotificationItemTile> createState() => _NotificationItemTileState();
@@ -844,11 +996,11 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
         isBusy: _busy,
       );
     }
-    if (_isTrashedSubmission(item)) {
+    if (item.isTrashedSubmission) {
       return NotificationCard(
         item: item,
         onTap: onTap,
-        onPrimary: onTap,
+        onPrimary: () => _run(widget.onRestore),
         primaryLabel: l10n.inboxRestoreAction,
         primaryIcon: Icons.restore,
         primaryTone: NotificationPrimaryTone.neutral,
@@ -1121,6 +1273,10 @@ class _ErrorSliver extends StatelessWidget {
   }
 }
 
-/// A denied submission that is still in the 30-day trash and can be restored.
-bool _isTrashedSubmission(InboxNotification item) =>
-    item.type == 'submission_resolved' && item.metadata['trashed'] == true;
+/// Signature of the submission rows in the feed; a change means the
+/// submission lists behind them must be refreshed.
+String _submissionSignature(NotificationCenterState state) => [
+  for (final item in state.items)
+    if (item.type.startsWith('submission_'))
+      '${item.id}:${item.actionState.name}',
+].join(',');

@@ -53,6 +53,32 @@ enum CanonicalEntryDetailError {
   legacyFormat,
 }
 
+/// A fully prepared canonical Entry update: the regular update body plus the
+/// plaintext and coordinates of the next revision, for a caller that commits
+/// it through another endpoint together with dependent material.
+final class CanonicalPreparedUpdate {
+  const CanonicalPreparedUpdate({
+    required this.body,
+    required this.secret,
+    required this.organizationId,
+    required this.revision,
+    required this.memberKeyGeneration,
+  });
+
+  final Map<String, dynamic> body;
+  final MemberSecret secret;
+  final String organizationId;
+  final int revision;
+  final int memberKeyGeneration;
+}
+
+/// Commits a [CanonicalPreparedUpdate]; accepted statuses match the regular
+/// Entry update (200, 400, 409).
+typedef CanonicalUpdateCommitter =
+    Future<Response<Map<String, dynamic>>> Function(
+      CanonicalPreparedUpdate update,
+    );
+
 /// Sequential canonical decrypt session used only by local export.
 class CanonicalEntryExportSession {
   CanonicalEntryExportSession._({
@@ -1011,6 +1037,7 @@ class CanonicalEntryDetailService
     required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
+    CanonicalUpdateCommitter? commit,
   }) async {
     core.SecretKeyHandle? vaultKey;
     core.SecretKeyHandle? discoveryKey;
@@ -1108,6 +1135,7 @@ class CanonicalEntryDetailService
           discoveryKey: discoveryKey,
           wrapper: wrapper,
           memberPrivateKey: memberPrivateKey,
+          commit: commit,
         );
       }
       // Entries in the pre-canonical envelope format are read-only: they can
@@ -1147,6 +1175,7 @@ class CanonicalEntryDetailService
     required core.SecretKeyHandle discoveryKey,
     required Map<String, dynamic> wrapper,
     required core.SecretKeyHandle memberPrivateKey,
+    CanonicalUpdateCommitter? commit,
   }) async {
     core.SecretKeyHandle? entryDek;
     try {
@@ -1261,19 +1290,30 @@ class CanonicalEntryDetailService
         updatedEntry: snapshot.entry,
         memberPrivateKey: memberPrivateKey,
       );
+      final body = <String, dynamic>{
+        'baseRevision': snapshot.entry['currentRevision'],
+        if (rewrap) 'newEntryKey': bundle.entryKey,
+        'memberSecret': bundle.memberSecret,
+        'memberIndex': bundle.memberIndex,
+        'agentDiscoveryChanged': discoveryChanged,
+        if (discoveryChanged) 'agentDiscovery': bundle.agentDiscovery,
+        'deliveryPolicy': type.deliveryPolicyWire(),
+        'grantEnvelopes': grantEnvelopes,
+        'scriptGrantPackages': scriptGrantRefresh.packages,
+        'revokedScriptGrantIds': scriptGrantRefresh.revokedGrantIds,
+      };
       final response = await _commitAutoFillAwareMutation(
-        () => _entries.updateCanonicalEntry(expected.vaultId, expected.id, {
-          'baseRevision': snapshot.entry['currentRevision'],
-          if (rewrap) 'newEntryKey': bundle.entryKey,
-          'memberSecret': bundle.memberSecret,
-          'memberIndex': bundle.memberIndex,
-          'agentDiscoveryChanged': discoveryChanged,
-          if (discoveryChanged) 'agentDiscovery': bundle.agentDiscovery,
-          'deliveryPolicy': type.deliveryPolicyWire(),
-          'grantEnvelopes': grantEnvelopes,
-          'scriptGrantPackages': scriptGrantRefresh.packages,
-          'revokedScriptGrantIds': scriptGrantRefresh.revokedGrantIds,
-        }),
+        () => commit == null
+            ? _entries.updateCanonicalEntry(expected.vaultId, expected.id, body)
+            : commit(
+                CanonicalPreparedUpdate(
+                  body: body,
+                  secret: canonicalSecret,
+                  organizationId: organizationId,
+                  revision: nextRevision,
+                  memberKeyGeneration: generation,
+                ),
+              ),
         coordinate: AutoFillEntryCoordinate(
           vaultId: expected.vaultId,
           entryId: expected.id,

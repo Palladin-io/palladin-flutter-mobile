@@ -110,9 +110,15 @@ class InboxNotification {
   /// defense-in-depth so a resolved "approve" card never lingers in History.
   bool get isCollapsedPending =>
       actionState == NotificationActionState.resolved &&
+      !isTrashedSubmission &&
       (type == 'grant_pending' ||
           type == 'agent_pending' ||
           type == 'submission_pending');
+
+  /// A denied submission still in the 30-day trash, marked locally from the
+  /// authorized trashed list; its card offers Restore.
+  bool get isTrashedSubmission =>
+      type.startsWith('submission_') && metadata['submissionTrashed'] == true;
 
   /// Convenience metadata accessors (null when absent / empty).
   String? get grantId => _str('grantId');
