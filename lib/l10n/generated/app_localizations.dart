@@ -10757,36 +10757,6 @@ abstract class AppLocalizations {
   /// **'Private key'**
   String get passkeyPrivateKeyLabel;
 
-  /// No description provided for @passkeyRevealTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Show private key'**
-  String get passkeyRevealTitle;
-
-  /// No description provided for @passkeyRevealAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Show'**
-  String get passkeyRevealAction;
-
-  /// No description provided for @passkeyCopyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy private key'**
-  String get passkeyCopyTitle;
-
-  /// No description provided for @passkeyCopyAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy'**
-  String get passkeyCopyAction;
-
-  /// No description provided for @passkeyUseBiometrics.
-  ///
-  /// In en, this message translates to:
-  /// **'Use biometrics'**
-  String get passkeyUseBiometrics;
-
   /// No description provided for @passkeyPrivateKeyDanger.
   ///
   /// In en, this message translates to:
@@ -10829,11 +10799,11 @@ abstract class AppLocalizations {
   /// **'Sign in with a passkey'**
   String get passkeySignInTitle;
 
-  /// No description provided for @passkeyInjectLabel.
+  /// No description provided for @passkeyInjectDesc.
   ///
   /// In en, this message translates to:
-  /// **'Inject - sign in on the website'**
-  String get passkeyInjectLabel;
+  /// **'Signs in on the website.'**
+  String get passkeyInjectDesc;
 }
 
 class _AppLocalizationsDelegate

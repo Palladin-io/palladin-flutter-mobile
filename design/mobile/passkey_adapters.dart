@@ -6,7 +6,6 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_service
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/passkey_payload.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
-import 'package:mobile_palladin/features/vault/domain/services/secret_reveal_authorizer.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/import_wizard_cubit.dart';
 
 import 'activity_adapters.dart';
@@ -17,14 +16,9 @@ import 'vault_adapters.dart';
 const passkeyPostQuantum = 'entry-passkey-nordlys';
 const unsupportedEntry = 'entry-unsupported';
 
-/// The only password the preview rejects, so `state=key-wrong` is reachable.
-const wrongPreviewPassword = 'wrong';
-
 final bool _polish = previewParams['lang'] == 'pl';
 
-Future<void> registerPasskeyPreview({
-  Future<bool> Function()? biometricPrompt,
-}) async {
+Future<void> registerPasskeyPreview() async {
   void passkey(
     String id,
     String vaultId,
@@ -91,9 +85,6 @@ Future<void> registerPasskeyPreview({
   );
   activityPreview.addPasskeyRequest();
   getIt.allowReassignment = true;
-  getIt.registerSingleton<SecretRevealAuthorizer>(
-    PreviewRevealAuthorizer(biometricPrompt),
-  );
   getIt.registerSingleton<MemberIndexReader>(vaultPreview);
   getIt.registerFactoryParam<ImportWizardCubit, String, void>(
     (vaultId, _) => PreviewImportWizard(
@@ -101,23 +92,6 @@ Future<void> registerPasskeyPreview({
       vaultId: vaultId,
     ),
   );
-}
-
-/// Accepts any password except [wrongPreviewPassword].
-class PreviewRevealAuthorizer implements SecretRevealAuthorizer {
-  PreviewRevealAuthorizer(this._biometricPrompt);
-
-  /// Null means the device has no enrolled biometrics.
-  final Future<bool> Function()? _biometricPrompt;
-
-  @override
-  Future<bool> biometricAvailable() async => _biometricPrompt != null;
-  @override
-  Future<bool> authorizeBiometric() async =>
-      await _biometricPrompt?.call() ?? false;
-  @override
-  Future<bool> authorizePassword(String password) async =>
-      password != wrongPreviewPassword;
 }
 
 /// Starts on the preview step, as if a Bitwarden JSON file was just parsed.

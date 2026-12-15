@@ -20,16 +20,15 @@ class GrantMethodsSelector extends StatelessWidget {
     required this.onChanged,
     this.requested = const [],
     this.enabled = true,
-    this.fixedLabel,
+    this.passkey = false,
   });
 
   final List<GrantMethod> value;
   final List<GrantMethod> requested;
   final bool enabled;
 
-  /// Set when the Entry type allows exactly [value]: shown instead of the
-  /// method names, with nothing to pick.
-  final String? fixedLabel;
+  /// A passkey can only be used, never read, so Inject is the only method.
+  final bool passkey;
   final ValueChanged<List<GrantMethod>> onChanged;
 
   static String _label(AppLocalizations l10n, GrantMethod m) =>
@@ -41,7 +40,11 @@ class GrantMethodsSelector extends StatelessWidget {
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _MethodsPickerSheet(initial: value, requested: requested),
+      builder: (_) => _MethodsPickerSheet(
+        initial: value,
+        requested: requested,
+        passkey: passkey,
+      ),
     );
     if (result != null) onChanged(result);
   }
@@ -50,15 +53,13 @@ class GrantMethodsSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final summary =
-        fixedLabel ??
-        GrantMethod.values
-            .where(value.contains)
-            .map((m) => _label(l10n, m))
-            .join(', ');
+    final summary = GrantMethod.values
+        .where(value.contains)
+        .map((m) => _label(l10n, m))
+        .join(', ');
 
     return InkWell(
-      onTap: enabled && fixedLabel == null ? () => _openPicker(context) : null,
+      onTap: enabled ? () => _openPicker(context) : null,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 44,
@@ -82,12 +83,11 @@ class GrantMethodsSelector extends StatelessWidget {
                 ),
               ),
             ),
-            if (fixedLabel == null)
-              Icon(
-                Icons.expand_more,
-                size: 18,
-                color: AppColors.onSurfaceSubtle(brightness),
-              ),
+            Icon(
+              Icons.expand_more,
+              size: 18,
+              color: AppColors.onSurfaceSubtle(brightness),
+            ),
           ],
         ),
       ),
@@ -98,10 +98,15 @@ class GrantMethodsSelector extends StatelessWidget {
 /// Bottom-sheet picker: one checkable row + description per method (mirrors the web dropdown's
 /// option list), plus the amber `get` warning. Returns the chosen list on "Done".
 class _MethodsPickerSheet extends StatefulWidget {
-  const _MethodsPickerSheet({required this.initial, required this.requested});
+  const _MethodsPickerSheet({
+    required this.initial,
+    required this.requested,
+    required this.passkey,
+  });
 
   final List<GrantMethod> initial;
   final List<GrantMethod> requested;
+  final bool passkey;
 
   @override
   State<_MethodsPickerSheet> createState() => _MethodsPickerSheetState();
@@ -126,7 +131,8 @@ class _MethodsPickerSheetState extends State<_MethodsPickerSheet> {
   String _desc(AppLocalizations l10n, GrantMethod m) => switch (m) {
     GrantMethod.get => l10n.approvalMethodGetDesc,
     GrantMethod.exec => l10n.approvalMethodExecDesc,
-    GrantMethod.inject => l10n.approvalMethodInjectDesc,
+    GrantMethod.inject =>
+      widget.passkey ? l10n.passkeyInjectDesc : l10n.approvalMethodInjectDesc,
   };
 
   @override
@@ -140,7 +146,10 @@ class _MethodsPickerSheetState extends State<_MethodsPickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final m in GrantMethod.values)
+          for (final m
+              in widget.passkey
+                  ? const [GrantMethod.inject]
+                  : GrantMethod.values)
             _MethodRow(
               label: _label(l10n, m),
               description: _desc(l10n, m),

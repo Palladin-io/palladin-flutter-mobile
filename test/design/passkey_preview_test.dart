@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:mobile_palladin/core/utils/secure_clipboard.dart';
 import 'package:mobile_palladin/features/approval/presentation/widgets/approve_grant_sheet.dart';
 import 'package:mobile_palladin/features/approval/presentation/widgets/grant_methods_selector.dart';
 import 'package:mobile_palladin/features/approval/presentation/widgets/regrant_sheet.dart';
@@ -14,7 +16,6 @@ import 'package:mobile_palladin/features/vault/presentation/pages/import_wizard_
 import 'package:mobile_palladin/features/vault/presentation/pages/unsupported_entry_page.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/export_sheet.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/passkey_danger_zone.dart';
-import 'package:mobile_palladin/features/vault/presentation/widgets/secret_reveal_sheet.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
 import '../../design/mobile/activity_adapters.dart';
@@ -26,11 +27,7 @@ import '../../design/mobile/vault_adapters.dart';
 const _danger = 'Anyone with this key can sign in to this account.';
 
 void main() {
-  Future<void> pump(
-    WidgetTester tester,
-    Widget Function() page, {
-    Future<bool> Function()? biometricPrompt,
-  }) async {
+  Future<void> pump(WidgetTester tester, Widget Function() page) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -38,7 +35,7 @@ void main() {
     await registerVaultPreview();
     registerActivityPreview();
     await registerSettingsPreview();
-    await registerPasskeyPreview(biometricPrompt: biometricPrompt);
+    await registerPasskeyPreview();
     addTearDown(getIt.reset);
     await tester.pumpWidget(
       BlocProvider<AuthBloc>.value(
@@ -56,7 +53,7 @@ void main() {
   EntryEntity record(String id) => vaultPreview.records[id]!;
   String keyOf(String id) => vaultPreview.payloads[id]!['privateKey'] as String;
 
-  testWidgets('private key stays masked until the password is accepted', (
+  testWidgets('private key reveals and hides with one tap like a password', (
     tester,
   ) async {
     await pump(
@@ -69,71 +66,29 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.visibility));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), wrongPreviewPassword);
-    await tester.pump();
-    await tester.tap(find.text('Show'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Incorrect master password. Please try again.'),
-      findsOneWidget,
-    );
-    expect(find.text(keyOf(passkeyRequestEntry)), findsNothing);
-
-    await tester.enterText(find.byType(TextField), 'accepted');
-    await tester.pump();
-    await tester.tap(find.text('Show'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SecretRevealSheet), findsNothing);
     expect(find.text(keyOf(passkeyRequestEntry)), findsOneWidget);
     expect(find.text(_danger), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.visibility_off));
     await tester.pumpAndSettle();
     expect(find.text(keyOf(passkeyRequestEntry)), findsNothing);
+    expect(find.text(_danger), findsNothing);
   });
 
-  testWidgets('biometrics start on their own and reveal the key', (
-    tester,
-  ) async {
-    var prompts = 0;
+  testWidgets('leaving the app hides a revealed private key', (tester) async {
     await pump(
       tester,
       () => EntryDetailPage(entry: record(passkeyRequestEntry)),
-      biometricPrompt: () async {
-        prompts++;
-        return true;
-      },
     );
     await tester.tap(find.byIcon(Icons.visibility));
     await tester.pumpAndSettle();
-    expect(prompts, 1);
-    expect(find.byType(SecretRevealSheet), findsNothing);
-    expect(find.text(keyOf(passkeyRequestEntry)), findsOneWidget);
-  });
-
-  testWidgets('dismissed biometrics fall back to the password', (tester) async {
-    var prompts = 0;
-    await pump(
-      tester,
-      () => EntryDetailPage(entry: record(passkeyRequestEntry)),
-      biometricPrompt: () async {
-        prompts++;
-        return false;
-      },
-    );
-    await tester.tap(find.byIcon(Icons.visibility));
-    await tester.pumpAndSettle();
-    expect(prompts, 1);
-    expect(
-      find.textContaining('Biometric authentication failed'),
-      findsNothing,
-    );
-    expect(find.text(keyOf(passkeyRequestEntry)), findsNothing);
-    await tester.enterText(find.byType(TextField), 'accepted');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
-    await tester.tap(find.text('Show'));
+    expect(find.text(keyOf(passkeyRequestEntry)), findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text(keyOf(passkeyRequestEntry)), findsOneWidget);
+    expect(find.text(keyOf(passkeyRequestEntry)), findsNothing);
+    expect(find.text('Standard (ES256)'), findsOneWidget);
   });
 
   testWidgets('granting a passkey again offers Inject only', (tester) async {
@@ -153,7 +108,7 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(find.text('Inject - sign in on the website'), findsOneWidget);
+    expect(find.text('Inject'), findsOneWidget);
     expect(
       tester
           .widget<GrantMethodsSelector>(find.byType(GrantMethodsSelector))
@@ -164,7 +119,25 @@ void main() {
     expect(find.byType(PasskeyDangerZone), findsOneWidget);
   });
 
-  testWidgets('copying a masked private key asks first', (tester) async {
+  testWidgets('copying a masked private key keeps it masked', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return call.method == 'Clipboard.getData'
+            ? <String, dynamic>{'text': copied}
+            : null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
     await pump(
       tester,
       () => EntryDetailPage(entry: record(passkeyPostQuantum)),
@@ -172,10 +145,10 @@ void main() {
     expect(find.text('Post-quantum (ML-DSA-65)'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.content_copy));
     await tester.pumpAndSettle();
-    expect(find.byType(SecretRevealSheet), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
+    expect(copied, keyOf(passkeyPostQuantum));
     expect(find.text(keyOf(passkeyPostQuantum)), findsNothing);
+    await tester.pump(SecureClipboard.defaultClearAfter);
+    expect(copied, '');
   });
 
   testWidgets('editing keeps the key and identity untouched', (tester) async {
@@ -229,7 +202,7 @@ void main() {
       find.byType(GrantMethodsSelector),
     );
     expect(selector.value, [GrantMethod.inject]);
-    expect(find.text('Inject - sign in on the website'), findsOneWidget);
+    expect(find.text('Inject'), findsOneWidget);
     expect(
       find.textContaining('Passkey · alice-dev', findRichText: true),
       findsOneWidget,
@@ -239,7 +212,9 @@ void main() {
     await tester.ensureVisible(find.byType(GrantMethodsSelector));
     await tester.tap(find.byType(GrantMethodsSelector));
     await tester.pumpAndSettle();
+    expect(find.text('Signs in on the website.'), findsOneWidget);
     expect(find.text('Exec'), findsNothing);
+    expect(find.text('Get (plaintext)'), findsNothing);
   });
 
   testWidgets('import shows an unsupported passkey as skipped', (tester) async {

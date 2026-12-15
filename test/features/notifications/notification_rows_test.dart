@@ -89,7 +89,7 @@ void main() {
       ),
     );
     expect(
-      rows.singleWhere((row) => row.label == l10n.passkeyAccountLabel).value,
+      rows.singleWhere((row) => row.label == l10n.entryUsernameLabel).value,
       'Passkey · alice-dev',
     );
   });

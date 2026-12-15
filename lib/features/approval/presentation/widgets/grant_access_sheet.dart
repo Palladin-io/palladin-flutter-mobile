@@ -354,7 +354,7 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
               GrantMethodsSelector(
                 value: _methods,
                 enabled: !state.isSubmitting && !_isScriptExecution,
-                fixedLabel: _isPasskey ? l10n.passkeyInjectLabel : null,
+                passkey: _isPasskey,
                 onChanged: (m) => setState(() => _methods = m),
               ),
               if (_isPasskey) ...[

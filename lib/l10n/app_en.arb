@@ -5210,11 +5210,6 @@
   },
   "passkeyCreatedLabel": "Created",
   "passkeyPrivateKeyLabel": "Private key",
-  "passkeyRevealTitle": "Show private key",
-  "passkeyRevealAction": "Show",
-  "passkeyCopyTitle": "Copy private key",
-  "passkeyCopyAction": "Copy",
-  "passkeyUseBiometrics": "Use biometrics",
   "passkeyPrivateKeyDanger": "Anyone with this key can sign in to this account.",
   "passkeyShareWarning": "The recipient gets a copy of the key. To remove their access, delete the passkey on the site.",
   "passkeyAgentWarning": "The agent can sign in without further prompts while access is valid.",
@@ -5232,5 +5227,5 @@
   },
   "passkeySaveTitle": "Save passkey in Palladin?",
   "passkeySignInTitle": "Sign in with a passkey",
-  "passkeyInjectLabel": "Inject - sign in on the website"
+  "passkeyInjectDesc": "Signs in on the website."
 }

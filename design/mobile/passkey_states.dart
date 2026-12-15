@@ -1,4 +1,5 @@
-import 'package:flutter/cupertino.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_palladin/core/router/app_router.dart';
@@ -21,7 +22,7 @@ import 'vault_adapters.dart';
 void openPasskeyState(GoRouter router, String? state) {
   if (state == null) return;
   router.go(switch (state) {
-    'inbox' || 'approve' => '/inbox',
+    'inbox' || 'approve' || 'approve-login' || 'methods' => '/inbox',
     'vault' || 'export' => AppRoutes.vaultDetail('vault-development'),
     _ => '/entries',
   });
@@ -55,31 +56,12 @@ Future<void> _open(GoRouter router, String state) async {
       await detail(passkeyRequestEntry);
     case 'detail-pq':
       await detail(passkeyPostQuantum);
-    case 'key-prompt' ||
-        'key-password' ||
-        'key-wrong' ||
-        'key-revealed' ||
-        'key-copied':
+    case 'key-revealed':
       await detail(passkeyRequestEntry);
-      await PreviewDriver.tapIcon(
-        state == 'key-copied' ? Icons.content_copy : Icons.visibility,
-        first: true,
-      );
-      if (state == 'key-prompt') return;
-      if (state == 'key-revealed') {
-        await PreviewDriver.tapIcon(CupertinoIcons.viewfinder);
-        return;
-      }
-      await PreviewDriver.tap((widget) => widget is CupertinoDialogAction);
-      if (state == 'key-password') return;
-      await PreviewDriver.type(
-        state == 'key-wrong' ? wrongPreviewPassword : 'preview',
-      );
-      await PreviewDriver.tapText(
-        state == 'key-copied'
-            ? l10n.passkeyCopyAction
-            : l10n.passkeyRevealAction,
-      );
+      await PreviewDriver.tapIcon(Icons.visibility);
+    case 'key-copied':
+      await detail(passkeyRequestEntry);
+      await PreviewDriver.tapIcon(Icons.content_copy, first: true);
     case 'edit':
       await detail(passkeyRequestEntry);
       await PreviewDriver.tapIcon(Icons.edit_outlined);
@@ -94,6 +76,23 @@ Future<void> _open(GoRouter router, String state) async {
       push(EntryShareCreationPage(entry: github, vault: development));
     case 'approve':
       await ApproveGrantSheet.show(root, activityPreview.pending.first);
+    // The same sheets for an ordinary login Entry, to compare side by side.
+    case 'approve-login':
+      await ApproveGrantSheet.show(root, activityPreview.pending[1]);
+    case 'grant-login':
+      await PreviewDriver.tapText('Notion');
+      await PreviewDriver.tapText(l10n.vaultTabAgents, first: true);
+      await PreviewDriver.tapIcon(Icons.add);
+    case 'regrant-login':
+      await RegrantSheet.show(
+        root,
+        activityPreview.grants.firstWhere(
+          (grant) => grant.id == 'grant-expired',
+        ),
+      );
+    case 'methods':
+      unawaited(ApproveGrantSheet.show(root, activityPreview.pending.first));
+      await PreviewDriver.tapText('Inject');
     case 'regrant':
       await RegrantSheet.show(
         root,

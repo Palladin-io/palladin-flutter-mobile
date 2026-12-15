@@ -6221,21 +6221,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get passkeyPrivateKeyLabel => 'Klucz prywatny';
 
   @override
-  String get passkeyRevealTitle => 'Pokaż klucz prywatny';
-
-  @override
-  String get passkeyRevealAction => 'Pokaż';
-
-  @override
-  String get passkeyCopyTitle => 'Kopiuj klucz prywatny';
-
-  @override
-  String get passkeyCopyAction => 'Kopiuj';
-
-  @override
-  String get passkeyUseBiometrics => 'Użyj biometrii';
-
-  @override
   String get passkeyPrivateKeyDanger =>
       'Kto ma ten klucz, może zalogować się na to konto.';
 
@@ -6272,5 +6257,5 @@ class AppLocalizationsPl extends AppLocalizations {
   String get passkeySignInTitle => 'Zaloguj passkeyem';
 
   @override
-  String get passkeyInjectLabel => 'Inject - zaloguj w przeglądarce';
+  String get passkeyInjectDesc => 'Loguje w przeglądarce.';
 }

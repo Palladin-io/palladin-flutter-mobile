@@ -247,7 +247,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
                 value: passkey ? const [GrantMethod.inject] : _methods,
                 requested: grant.requestedMethods,
                 enabled: !state.isSubmitting,
-                fixedLabel: passkey ? l10n.passkeyInjectLabel : null,
+                passkey: passkey,
                 onChanged: (m) => setState(() => _methods = m),
               ),
               if (passkey) ...[

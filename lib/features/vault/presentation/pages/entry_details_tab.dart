@@ -37,7 +37,6 @@ import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/passkey_payload.dart';
 import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
-import '../../domain/services/secret_reveal_authorizer.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
 import '../widgets/confirm_entry_delete.dart';
@@ -51,7 +50,6 @@ import '../widgets/passkey_danger_zone.dart';
 import '../widgets/script_editor_field.dart';
 import '../widgets/script_parameters_editor.dart';
 import '../widgets/script_refs_editor.dart';
-import '../widgets/secret_reveal_sheet.dart';
 import '../widgets/sign_in_method_sheet.dart';
 import '../widgets/sign_in_methods_section.dart';
 import '../widgets/totp_display.dart';
@@ -1160,49 +1158,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     ),
   );
 
-  /// Asks for the master password or biometrics. Without a registered
-  /// authorizer the key stays masked.
-  Future<bool> _authorizePrivateKey({
-    required String title,
-    required String confirmLabel,
-  }) async {
-    if (!getIt.isRegistered<SecretRevealAuthorizer>()) return false;
-    final epoch = _plaintextEpoch;
-    final authorized = await SecretRevealSheet.show(
-      context,
-      title: title,
-      confirmLabel: confirmLabel,
-      authorizer: getIt<SecretRevealAuthorizer>(),
-    );
-    return authorized && mounted && epoch == _plaintextEpoch;
-  }
-
-  Future<void> _togglePrivateKey(AppLocalizations l10n) async {
-    if (_secretRevealed) {
-      setState(() => _secretRevealed = false);
-      return;
-    }
-    if (await _authorizePrivateKey(
-      title: l10n.passkeyRevealTitle,
-      confirmLabel: l10n.passkeyRevealAction,
-    )) {
-      setState(() => _secretRevealed = true);
-    }
-  }
-
-  Future<void> _copyPrivateKey(String value, AppLocalizations l10n) async {
-    if (!_secretRevealed) {
-      if (!await _authorizePrivateKey(
-        title: l10n.passkeyCopyTitle,
-        confirmLabel: l10n.passkeyCopyAction,
-      )) {
-        return;
-      }
-      setState(() => _secretRevealed = true);
-    }
-    await _copy(value, l10n.passkeyPrivateKeyLabel);
-  }
-
   Widget _plainField(String label, String value, IconData icon) =>
       _ReadOnlyField(
         label: label,
@@ -1260,8 +1215,9 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
               isMasked: true,
               revealed: _secretRevealed,
               multiline: _secretRevealed,
-              onToggleReveal: () => _togglePrivateKey(l10n),
-              onCopy: () => _copyPrivateKey(key, l10n),
+              onToggleReveal: () =>
+                  setState(() => _secretRevealed = !_secretRevealed),
+              onCopy: () => _copy(key, l10n.passkeyPrivateKeyLabel),
             ),
           ),
           if (_secretRevealed)

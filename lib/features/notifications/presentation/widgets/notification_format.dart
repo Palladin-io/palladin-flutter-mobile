@@ -96,12 +96,12 @@ List<({String label, String value})> notificationRows(
   final dash = l10n.notifPlaceholder;
   String row(String key) => _str(n, key) ?? dash;
   final entry = _entryLabel(l10n, n);
-  final account = n.metadata['entryIsPasskey'] == true
-      ? (
-          label: l10n.passkeyAccountLabel,
-          value: passkeySubtitle(l10n, _str(n, 'entryUsername')),
-        )
-      : (label: l10n.entryUsernameLabel, value: row('entryUsername'));
+  final account = (
+    label: l10n.entryUsernameLabel,
+    value: n.metadata['entryIsPasskey'] == true
+        ? passkeySubtitle(l10n, _str(n, 'entryUsername'))
+        : row('entryUsername'),
+  );
 
   switch (n.type) {
     case 'entry_share_received':

@@ -65,19 +65,4 @@ abstract final class PreviewDriver {
 
   static Future<void> tapText(String text, {bool first = false}) =>
       tap((widget) => widget is Text && widget.data == text, first: first);
-
-  static Future<void> type(String text) async {
-    final element = await _wait(
-      (widget) => widget is EditableText && widget.obscureText,
-    );
-    if (element is! StatefulElement) return;
-    (element.state as EditableTextState).userUpdateTextEditingValue(
-      TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
-      ),
-      SelectionChangedCause.keyboard,
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-  }
 }

@@ -6163,21 +6163,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passkeyPrivateKeyLabel => 'Private key';
 
   @override
-  String get passkeyRevealTitle => 'Show private key';
-
-  @override
-  String get passkeyRevealAction => 'Show';
-
-  @override
-  String get passkeyCopyTitle => 'Copy private key';
-
-  @override
-  String get passkeyCopyAction => 'Copy';
-
-  @override
-  String get passkeyUseBiometrics => 'Use biometrics';
-
-  @override
   String get passkeyPrivateKeyDanger =>
       'Anyone with this key can sign in to this account.';
 
@@ -6212,5 +6197,5 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passkeySignInTitle => 'Sign in with a passkey';
 
   @override
-  String get passkeyInjectLabel => 'Inject - sign in on the website';
+  String get passkeyInjectDesc => 'Signs in on the website.';
 }
