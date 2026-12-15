@@ -12,6 +12,7 @@ import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_cr
 import 'package:mobile_palladin/features/vault/presentation/pages/import_wizard_page.dart';
 import 'package:mobile_palladin/features/vault/presentation/pages/unsupported_entry_page.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/export_sheet.dart';
+import 'package:mobile_palladin/features/vault/presentation/widgets/passkey_danger_zone.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/secret_reveal_sheet.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
@@ -129,6 +130,7 @@ void main() {
       () => EntryShareCreationPage(entry: record(passkeyWork)),
     );
     expect(find.textContaining('gets a copy of the key'), findsOneWidget);
+    expect(find.byType(PasskeyDangerZone), findsOneWidget);
   });
 
   testWidgets('an Agent request offers Inject only', (tester) async {
@@ -148,7 +150,11 @@ void main() {
       find.byType(GrantMethodsSelector),
     );
     expect(selector.value, [GrantMethod.inject]);
-    expect(selector.fixed, isTrue);
+    expect(find.text('Inject - sign in in the browser'), findsOneWidget);
+    expect(
+      find.textContaining('Passkey · alice-dev', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.textContaining('without further prompts'), findsOneWidget);
     await tester.ensureVisible(find.byType(GrantMethodsSelector));
     await tester.tap(find.byType(GrantMethodsSelector));

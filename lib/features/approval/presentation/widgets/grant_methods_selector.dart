@@ -20,15 +20,16 @@ class GrantMethodsSelector extends StatelessWidget {
     required this.onChanged,
     this.requested = const [],
     this.enabled = true,
-    this.fixed = false,
+    this.fixedLabel,
   });
 
   final List<GrantMethod> value;
   final List<GrantMethod> requested;
   final bool enabled;
 
-  /// The Entry type allows exactly [value]; there is nothing to pick.
-  final bool fixed;
+  /// Set when the Entry type allows exactly [value]: shown instead of the
+  /// method names, with nothing to pick.
+  final String? fixedLabel;
   final ValueChanged<List<GrantMethod>> onChanged;
 
   static String _label(AppLocalizations l10n, GrantMethod m) =>
@@ -49,13 +50,15 @@ class GrantMethodsSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final summary = GrantMethod.values
-        .where(value.contains)
-        .map((m) => _label(l10n, m))
-        .join(', ');
+    final summary =
+        fixedLabel ??
+        GrantMethod.values
+            .where(value.contains)
+            .map((m) => _label(l10n, m))
+            .join(', ');
 
     return InkWell(
-      onTap: enabled && !fixed ? () => _openPicker(context) : null,
+      onTap: enabled && fixedLabel == null ? () => _openPicker(context) : null,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 44,
@@ -79,7 +82,7 @@ class GrantMethodsSelector extends StatelessWidget {
                 ),
               ),
             ),
-            if (!fixed)
+            if (fixedLabel == null)
               Icon(
                 Icons.expand_more,
                 size: 18,

@@ -6210,4 +6210,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passkeySignInTitle => 'Sign in with a passkey';
+
+  @override
+  String get passkeyInjectLabel => 'Inject - sign in in the browser';
 }

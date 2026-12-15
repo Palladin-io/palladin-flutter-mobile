@@ -1168,6 +1168,7 @@ class PreviewApprovalReviewer implements GrantApprovalReviewer {
     entryType: grant.entryId == passkeyRequestEntry
         ? EntryType.passkey
         : EntryType.credential,
+    passkeyAccount: grant.entryId == passkeyRequestEntry ? 'alice-dev' : null,
     fields: [
       const GrantableApprovalField(
         id: 'credential.username',

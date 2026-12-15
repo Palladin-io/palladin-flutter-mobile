@@ -47,6 +47,7 @@ import '../widgets/entry_form_utils.dart';
 import '../widgets/entry_form_widgets.dart';
 import '../widgets/entry_icon_tile.dart';
 import '../widgets/entry_notes_section.dart';
+import '../widgets/passkey_danger_zone.dart';
 import '../widgets/script_editor_field.dart';
 import '../widgets/script_parameters_editor.dart';
 import '../widgets/script_refs_editor.dart';
@@ -1271,18 +1272,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                 AppSpacing.lg,
                 AppSpacing.lg,
               ),
-              child: ActionZone(
-                title: l10n.entryDangerZone,
-                semanticColor: AppColors.brandRed,
-                child: Text(
-                  l10n.passkeyPrivateKeyDanger,
-                  style: TextStyle(
-                    color: AppColors.onSurface(brightness),
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ),
+              child: PasskeyDangerZone(message: l10n.passkeyPrivateKeyDanger),
             ),
         ],
       ),

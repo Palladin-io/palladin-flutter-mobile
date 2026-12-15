@@ -10828,6 +10828,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in with a passkey'**
   String get passkeySignInTitle;
+
+  /// No description provided for @passkeyInjectLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Inject - sign in in the browser'**
+  String get passkeyInjectLabel;
 }
 
 class _AppLocalizationsDelegate

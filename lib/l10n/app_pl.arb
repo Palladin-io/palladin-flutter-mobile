@@ -1878,5 +1878,6 @@
   "importPasskeyUnsupportedAlgorithm": "Pominięto - nieobsługiwany algorytm ({algorithm})",
   "exportPasskeysOmitted": "{count, plural, =1{CSV pominie 1 passkey} few{CSV pominie {count} passkeye} many{CSV pominie {count} passkeyów} other{CSV pominie {count} passkeya}}",
   "passkeySaveTitle": "Zapisać passkey w Palladinie?",
-  "passkeySignInTitle": "Zaloguj passkeyem"
+  "passkeySignInTitle": "Zaloguj passkeyem",
+  "passkeyInjectLabel": "Inject - zaloguj w przeglądarce"
 }

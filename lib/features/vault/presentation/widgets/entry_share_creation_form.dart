@@ -7,13 +7,13 @@ import '../../../../core/widgets/app_dropdown_field.dart';
 import '../../../../core/widgets/app_form_section.dart';
 import '../../../../core/widgets/app_toggle.dart';
 import '../../../../core/widgets/primary_button.dart';
-import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../domain/entities/entry_share_creation.dart';
 import '../../domain/entities/entry_share_selection.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/vault_entity.dart';
+import 'passkey_danger_zone.dart';
 import 'vault_visuals.dart';
 
 class EntryShareCreationForm extends StatefulWidget {
@@ -459,10 +459,7 @@ class _EntryShareCreationFormState extends State<EntryShareCreationForm> {
               AppSpacing.screenH,
               AppSpacing.fieldGap,
             ),
-            child: WarningZone(
-              title: l10n.approvalMethodWarningZone,
-              message: l10n.passkeyShareWarning,
-            ),
+            child: PasskeyDangerZone(message: l10n.passkeyShareWarning),
           ),
         EntryShareActionFooter(
           label: l10n.sharingCreate,

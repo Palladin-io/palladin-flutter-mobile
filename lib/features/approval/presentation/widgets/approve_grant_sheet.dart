@@ -191,6 +191,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
             grant: grant,
             entryLabel: review?.entryLabel,
             agentName: review?.agentName,
+            passkeyAccount: review?.passkeyAccount,
           ),
           body: Column(
             mainAxisSize: MainAxisSize.min,
@@ -245,7 +246,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
                 value: passkey ? const [GrantMethod.inject] : _methods,
                 requested: grant.requestedMethods,
                 enabled: !state.isSubmitting,
-                fixed: passkey,
+                fixedLabel: passkey ? l10n.passkeyInjectLabel : null,
                 onChanged: (m) => setState(() => _methods = m),
               ),
               if (passkey) ...[
@@ -275,11 +276,19 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
 /// "Grant {agent} access to {entry} in {vault}." with the names emphasised,
 /// mirroring the web approve dialog's subtitle.
 class _Subtitle extends StatelessWidget {
-  const _Subtitle({required this.grant, this.entryLabel, this.agentName});
+  const _Subtitle({
+    required this.grant,
+    this.entryLabel,
+    this.agentName,
+    this.passkeyAccount,
+  });
 
   final PendingGrant grant;
   final String? entryLabel;
   final String? agentName;
+
+  /// Tells apart several passkeys stored for the same service.
+  final String? passkeyAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -309,6 +318,11 @@ class _Subtitle extends StatelessWidget {
             text: entryLabel ?? pendingEntryLabel(l10n, grant),
             style: strong,
           ),
+          if (passkeyAccount case final account?)
+            TextSpan(
+              text: ' (${l10n.entryTypePasskey} · $account)',
+              style: strong,
+            ),
           TextSpan(text: ' ${l10n.approvalApproveSubIn} ', style: base),
           TextSpan(
             text: grant.vaultName ?? l10n.approvalVaultUnknown,
