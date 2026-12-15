@@ -43,6 +43,7 @@ final class GrantApprovalReview {
     required this.entryRevision,
     required this.agentName,
     required this.fields,
+    this.entryType,
   });
 
   String reason;
@@ -50,6 +51,9 @@ final class GrantApprovalReview {
   final String entryRevision;
   final String? agentName;
   final List<GrantableApprovalField> fields;
+
+  /// Drives the allowed delivery methods, e.g. Inject only for a passkey.
+  final EntryType? entryType;
 
   void clear() {
     reason = '';
@@ -237,6 +241,9 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
         entryRevision: entry.entry['currentRevision'] as String,
         agentName: candidate.agentName,
         fields: fields,
+        entryType: EntryTypeExtension.fromWire(
+          entry.secret['entryType'] as int,
+        ),
       );
     } catch (error) {
       // Stage and exception class are safe operational metadata. Never log

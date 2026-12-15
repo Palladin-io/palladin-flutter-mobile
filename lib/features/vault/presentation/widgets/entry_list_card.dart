@@ -63,6 +63,9 @@ class EntryListCard extends StatelessWidget {
   final bool selected;
   final Future<String?> Function()? loadUsername;
 
+  bool get _showsUsername =>
+      entry.type == EntryType.credential || entry.type == EntryType.passkey;
+
   bool _labelRepeatsDomain(String domain) {
     final label = entry.label.trim().toLowerCase();
     final host = domain.toLowerCase();
@@ -91,9 +94,12 @@ class EntryListCard extends StatelessWidget {
         : entry.label;
     final meta = entry.corrupt
         ? l10n.entryCorruptProjection
+        : entry.unsupportedType &&
+              entry.lifecycleState == MemberEntryState.active
+        ? l10n.entryTypeUnsupported
         : switch (entry.lifecycleState) {
             MemberEntryState.active =>
-              (entry.type == EntryType.credential ? null : vaultName) ??
+              (_showsUsername ? null : vaultName) ??
                   entry.urlDomain ??
                   entry.description ??
                   '',
@@ -149,7 +155,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.xs),
-                            if (entry.type == EntryType.credential &&
+                            if (_showsUsername &&
                                 !entry.corrupt &&
                                 entry.lifecycleState == MemberEntryState.active)
                               EntryUsernameLabel(
@@ -224,7 +230,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.xxs),
-                            if (entry.type == EntryType.credential &&
+                            if (_showsUsername &&
                                 !entry.corrupt &&
                                 entry.lifecycleState == MemberEntryState.active)
                               EntryUsernameLabel(
@@ -250,7 +256,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             const SizedBox(height: AppSpacing.xxs),
                             Text(
-                              entry.type == EntryType.credential
+                              _showsUsername
                                   ? (meta.isEmpty || _labelRepeatsDomain(meta)
                                         ? '—'
                                         : meta)
@@ -269,7 +275,9 @@ class EntryListCard extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpacing.chipGap),
                       if (interactive || selectionOnly) ...[
-                        if (!selectionOnly && interactive)
+                        if (!selectionOnly &&
+                            interactive &&
+                            !entry.unsupportedType)
                           EntrySmallIconButton(
                             icon: isExpanded
                                 ? Icons.visibility_off

@@ -1798,6 +1798,9 @@ class CanonicalEntryDetailService
         notes: content['notes'] as String?,
         customFields: custom,
       ),
+      EntryType.passkey => throw const FormatException(
+        'Passkey content is not supported yet',
+      ),
     };
     String? canonicalId(String id) => switch ((type, id)) {
       (EntryType.key, 'value') => 'key.value',

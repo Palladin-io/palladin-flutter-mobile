@@ -20,11 +20,15 @@ class GrantMethodsSelector extends StatelessWidget {
     required this.onChanged,
     this.requested = const [],
     this.enabled = true,
+    this.fixed = false,
   });
 
   final List<GrantMethod> value;
   final List<GrantMethod> requested;
   final bool enabled;
+
+  /// The Entry type allows exactly [value]; there is nothing to pick.
+  final bool fixed;
   final ValueChanged<List<GrantMethod>> onChanged;
 
   static String _label(AppLocalizations l10n, GrantMethod m) =>
@@ -51,7 +55,7 @@ class GrantMethodsSelector extends StatelessWidget {
         .join(', ');
 
     return InkWell(
-      onTap: enabled ? () => _openPicker(context) : null,
+      onTap: enabled && !fixed ? () => _openPicker(context) : null,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 44,
@@ -75,11 +79,12 @@ class GrantMethodsSelector extends StatelessWidget {
                 ),
               ),
             ),
-            Icon(
-              Icons.expand_more,
-              size: 18,
-              color: AppColors.onSurfaceSubtle(brightness),
-            ),
+            if (!fixed)
+              Icon(
+                Icons.expand_more,
+                size: 18,
+                color: AppColors.onSurfaceSubtle(brightness),
+              ),
           ],
         ),
       ),

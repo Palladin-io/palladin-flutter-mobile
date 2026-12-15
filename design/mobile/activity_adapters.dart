@@ -23,6 +23,10 @@ import 'package:mobile_palladin/features/audit/domain/entities/audit_log_entry.d
 import 'package:mobile_palladin/features/audit/domain/repositories/audit_repository.dart';
 import 'package:mobile_palladin/features/audit/presentation/audit_presentation_resolver.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+
+/// Passkey Entry targeted by [ActivityPreviewStore.addPasskeyRequest].
+const passkeyRequestEntry = 'entry-passkey-github';
 
 final activityPreview = ActivityPreviewStore();
 
@@ -317,6 +321,7 @@ class ActivityPreviewStore
   static const vaultNames = {
     'vault-personal': 'Personal',
     'vault-work': 'Work',
+    'vault-development': 'Development',
   };
   static const _entryHosts = {
     'entry-github': 'github.com',
@@ -628,10 +633,8 @@ class ActivityPreviewStore
           'agentId': agentId,
           'agentName': _agentName(agentId),
           if (agentId == 'agent-reviewer') 'agentKeyProtection': 'convenience',
-          'vaultId': entryId == 'entry-google'
-              ? 'vault-personal'
-              : 'vault-work',
-          'vaultName': entryId == 'entry-google' ? 'Personal' : 'Work',
+          'vaultId': _vaultOf(entryId),
+          'vaultName': vaultNames[_vaultOf(entryId)],
           'grantId': subject,
           'grantType': grant?.scope.name ?? 'granular',
           if (grant != null)
@@ -639,11 +642,13 @@ class ActivityPreviewStore
                 .map((method) => method.wireName)
                 .join(', '),
           'entryId': ?entryId,
-          if (entryId != null) 'entryLabel': entryNames[entryId],
+          if (entryId != null) 'entryLabel': _labelOf(entryId),
           if (entryId != null && entryId != 'entry-api')
-            'entryUsername': entryId == 'entry-notion'
-                ? 'alex.work@example.test'
-                : 'alex@example.test',
+            'entryUsername': switch (entryId) {
+              'entry-notion' => 'alex.work@example.test',
+              passkeyRequestEntry => 'alice-dev',
+              _ => 'alex@example.test',
+            },
           'actorName': 'Alex Morgan',
           'reason': 'Sign in to complete the requested workspace task.',
           'host': 'studio-mac',
@@ -651,6 +656,52 @@ class ActivityPreviewStore
           'keyHint': 'DEMOREVW…C12345',
         },
       ),
+    );
+  }
+
+  static String _vaultOf(String? entryId) => switch (entryId) {
+    'entry-google' => 'vault-personal',
+    passkeyRequestEntry => 'vault-development',
+    _ => 'vault-work',
+  };
+  static String? _labelOf(String entryId) =>
+      entryId == passkeyRequestEntry ? 'GitHub' : entryNames[entryId];
+
+  /// `state=inbox|approve`: an Agent asks to use the GitHub passkey.
+  void addPasskeyRequest() {
+    const id = 'request-passkey';
+    pending.insert(
+      0,
+      PendingGrant(
+        grantId: id,
+        vaultId: 'vault-development',
+        agentId: 'agent-claude',
+        entryId: passkeyRequestEntry,
+        agentPublicKey: 'synthetic-public-key',
+        encryptedReason: null,
+        agentName: 'Claude Code',
+        vaultName: 'Development',
+        entryLabel: 'GitHub',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 2)),
+        requestedMethods: const [GrantMethod.inject],
+        recipientAgentKeyVersion: 1,
+        agentKeyProtection: AgentKeyProtection.hardened,
+      ),
+    );
+    _addGrant(
+      id: id,
+      vaultId: 'vault-development',
+      agentId: 'agent-claude',
+      entryId: passkeyRequestEntry,
+      scope: GrantScope.granular,
+      status: GrantStatus.pending,
+    );
+    _notify(
+      'grant_pending',
+      id,
+      agentId: 'agent-claude',
+      entryId: passkeyRequestEntry,
+      pending: true,
     );
   }
 
@@ -685,7 +736,7 @@ class ActivityPreviewStore
         agentName: _agentName(agentId),
         vaultName: vaultNames[vaultId],
         entryId: entryId,
-        entryLabel: entryNames[entryId],
+        entryLabel: entryId == null ? null : _labelOf(entryId),
         scope: scope,
         status: status,
         createdAt: DateTime.now(),
@@ -1114,6 +1165,9 @@ class PreviewApprovalReviewer implements GrantApprovalReviewer {
     entryLabel: grant.entryLabel ?? 'GitHub',
     entryRevision: '1',
     agentName: grant.agentName,
+    entryType: grant.entryId == passkeyRequestEntry
+        ? EntryType.passkey
+        : EntryType.credential,
     fields: [
       const GrantableApprovalField(
         id: 'credential.username',

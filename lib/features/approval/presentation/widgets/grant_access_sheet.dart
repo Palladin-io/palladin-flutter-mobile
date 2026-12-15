@@ -107,10 +107,15 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
       widget.mode is GrantForEntry &&
       (widget.mode as GrantForEntry).entryType == EntryType.script;
 
+  bool get _isPasskey =>
+      widget.mode is GrantForEntry &&
+      (widget.mode as GrantForEntry).entryType == EntryType.passkey;
+
   @override
   void initState() {
     super.initState();
     if (_isScriptExecution) _methods = const [GrantMethod.exec];
+    if (_isPasskey) _methods = const [GrantMethod.inject];
     _loadOptions();
   }
 
@@ -348,8 +353,16 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
               GrantMethodsSelector(
                 value: _methods,
                 enabled: !state.isSubmitting && !_isScriptExecution,
+                fixed: _isPasskey,
                 onChanged: (m) => setState(() => _methods = m),
               ),
+              if (_isPasskey) ...[
+                const SizedBox(height: AppSpacing.lg),
+                WarningZone(
+                  title: l10n.approvalMethodWarningZone,
+                  message: l10n.passkeyAgentWarning,
+                ),
+              ],
             ],
           ),
           footer: SheetActionButtons(

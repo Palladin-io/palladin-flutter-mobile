@@ -7,10 +7,12 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
+import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/presentation/widgets/agent_key_protection_row.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/domain/entities/grant_method.dart';
+import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../cubit/grant_approval_cubit.dart';
 import 'approval_format.dart';
@@ -133,7 +135,10 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
       _approvalCubit.reportVaultLocked();
       return;
     }
-    if (_methods.isEmpty || review == null) {
+    final methods = review?.entryType == EntryType.passkey
+        ? const [GrantMethod.inject]
+        : _methods;
+    if (methods.isEmpty || review == null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -148,7 +153,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
     _approvalCubit.approve(
       privateKey: key,
       limit: _limit,
-      methods: _methods,
+      methods: methods,
       fieldIds: review.fields.map((field) => field.id).toList(growable: false),
       reviewedEntryRevision: review.entryRevision,
     );
@@ -179,6 +184,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
       },
       builder: (context, state) {
         final review = state.review;
+        final passkey = review?.entryType == EntryType.passkey;
         return AppSheetFrame(
           title: l10n.approvalApproveTitle,
           subtitle: _Subtitle(
@@ -236,11 +242,19 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
               ),
               const SizedBox(height: AppSpacing.innerGap),
               GrantMethodsSelector(
-                value: _methods,
+                value: passkey ? const [GrantMethod.inject] : _methods,
                 requested: grant.requestedMethods,
                 enabled: !state.isSubmitting,
+                fixed: passkey,
                 onChanged: (m) => setState(() => _methods = m),
               ),
+              if (passkey) ...[
+                const SizedBox(height: AppSpacing.lg),
+                WarningZone(
+                  title: l10n.approvalMethodWarningZone,
+                  message: l10n.passkeyAgentWarning,
+                ),
+              ],
             ],
           ),
           footer: SheetActionButtons(

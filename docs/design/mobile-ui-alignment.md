@@ -92,6 +92,14 @@ Vault" runs the same idempotent ensure in memory. Seeded values replay the spec
 vectors, so Entry details show `wise-heron-82` and `dd13640e3e66`, for example
 `/?theme=light&agentTests=partial#/vaults`.
 
+Passkey proposal (CVT-362, awaiting owner acceptance): `/passkeys.html` lists
+every state side by side in dark and light. One state opens directly with
+`/?state=<name>&lang=pl|en&theme=dark|light`, for example `state=key-revealed`.
+`ios-save` and `ios-signin` stand in for UIKit screens of
+`ios/CredentialProvider`; they are drawn in `design/mobile` and never ship.
+The proposal has no crypto, API or system-provider integration: canonical
+create, update and share services reject the passkey type.
+
 ## Architecture
 
 `design/mobile/main.dart` runs the production router, shell, pages and shared
@@ -123,6 +131,11 @@ flutter pub get
 ```
 
 Open http://127.0.0.1:5461. The script refuses to start a duplicate listener.
+Since the Rust crypto core (CVT-690) has no browser loader, `serve.sh` builds
+through `design/mobile/build_web.sh`: a staging copy under `build/` overrides
+`palladin_crypto` with a web-safe entry file
+(`design/mobile/palladin_crypto_web.dart.txt`) that answers hostname helpers
+and fails every cryptographic call. The app and native builds are unchanged.
 Preview uses a 390×844 phone viewport with matching MediaQuery and safe insets.
 The whole phone scales down to fit smaller browser windows; navigation stays
 inside the visible phone. iOS presentation is selected for this browser preview. Use the

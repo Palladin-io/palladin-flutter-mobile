@@ -10666,6 +10666,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This pairing request has already been rejected.'**
   String get agentPairingRejected;
+
+  /// No description provided for @entryTypePasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get entryTypePasskey;
+
+  /// No description provided for @entryFilterCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Logins'**
+  String get entryFilterCredentials;
+
+  /// No description provided for @entryFilterPasskeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get entryFilterPasskeys;
+
+  /// No description provided for @entryFilterKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get entryFilterKeys;
+
+  /// No description provided for @entryFilterScripts.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripts'**
+  String get entryFilterScripts;
+
+  /// No description provided for @entryFilterCreditCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit cards'**
+  String get entryFilterCreditCards;
+
+  /// No description provided for @entryTypeUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported type'**
+  String get entryTypeUnsupported;
+
+  /// No description provided for @entryUnsupportedUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app to open this Entry.'**
+  String get entryUnsupportedUpdate;
+
+  /// No description provided for @passkeyServiceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get passkeyServiceLabel;
+
+  /// No description provided for @passkeyAccountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get passkeyAccountLabel;
+
+  /// No description provided for @passkeySignatureLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature'**
+  String get passkeySignatureLabel;
+
+  /// No description provided for @passkeySignaturePostQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Post-quantum ({algorithm})'**
+  String passkeySignaturePostQuantum(String algorithm);
+
+  /// No description provided for @passkeySignatureStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard ({algorithm})'**
+  String passkeySignatureStandard(String algorithm);
+
+  /// No description provided for @passkeyCreatedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get passkeyCreatedLabel;
+
+  /// No description provided for @passkeyPrivateKeyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Private key'**
+  String get passkeyPrivateKeyLabel;
+
+  /// No description provided for @passkeyRevealTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show private key'**
+  String get passkeyRevealTitle;
+
+  /// No description provided for @passkeyRevealAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get passkeyRevealAction;
+
+  /// No description provided for @passkeyCopyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy private key'**
+  String get passkeyCopyTitle;
+
+  /// No description provided for @passkeyCopyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get passkeyCopyAction;
+
+  /// No description provided for @passkeyUseBiometrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Use biometrics'**
+  String get passkeyUseBiometrics;
+
+  /// No description provided for @passkeyPrivateKeyDanger.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this key can sign in to this account.'**
+  String get passkeyPrivateKeyDanger;
+
+  /// No description provided for @passkeyShareWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient gets a copy of the key. To remove their access, delete the passkey on the site.'**
+  String get passkeyShareWarning;
+
+  /// No description provided for @passkeyAgentWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent can sign in without further prompts while access is valid.'**
+  String get passkeyAgentWarning;
+
+  /// No description provided for @importPasskeyUnsupportedAlgorithm.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped - unsupported algorithm ({algorithm})'**
+  String importPasskeyUnsupportedAlgorithm(String algorithm);
+
+  /// No description provided for @exportPasskeysOmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{CSV leaves out 1 passkey} other{CSV leaves out {count} passkeys}}'**
+  String exportPasskeysOmitted(int count);
+
+  /// No description provided for @passkeySaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save passkey in Palladin?'**
+  String get passkeySaveTitle;
+
+  /// No description provided for @passkeySignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a passkey'**
+  String get passkeySignInTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -62,7 +62,11 @@ class EntryListCubit extends Cubit<EntryListState> {
                   vaultId: vaultId,
                   label: entry.memberLabel,
                   icon: entry.iconReference,
-                  type: EntryTypeExtension.fromWire(entry.entryType),
+                  type:
+                      EntryTypeExtension.tryFromWire(entry.entryType) ??
+                      EntryType.key,
+                  unsupportedType:
+                      EntryTypeExtension.tryFromWire(entry.entryType) == null,
                   urlDomain: _hostname(entry.autofillDomains.firstOrNull),
                   username: entry.username,
                   createdAt: epoch,

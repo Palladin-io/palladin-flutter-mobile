@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/entity_icon_frame.dart';
 
 import '../../../public_asset_catalog/presentation/widgets/public_asset_image.dart';
@@ -17,6 +18,7 @@ class EntryListIcon extends StatelessWidget {
     this.framed = true,
   }) : icon = entry.icon,
        type = entry.type,
+       unsupportedType = entry.unsupportedType,
        vaultId = entry.vaultId,
        entryId = entry.id;
 
@@ -29,10 +31,11 @@ class EntryListIcon extends StatelessWidget {
     required this.entryId,
     this.size = 40,
     this.framed = true,
-  });
+  }) : unsupportedType = false;
 
   final String? icon;
   final EntryType type;
+  final bool unsupportedType;
   final String vaultId;
   final String entryId;
   final double size;
@@ -73,6 +76,20 @@ class EntryListIcon extends StatelessWidget {
       );
     }
 
+    if (unsupportedType && icon == null) {
+      final color = AppColors.onSurfaceSubtle(Theme.of(context).brightness);
+      return EntityIconFrame(
+        size: size,
+        color: color,
+        framed: framed,
+        child: Icon(
+          Icons.help_outline,
+          size: framed ? size / 2 : size,
+          color: color,
+        ),
+      );
+    }
+
     if (!EntryVisuals.isCustomUrl(icon)) {
       return _presetIcon(icon);
     }
@@ -87,6 +104,7 @@ class EntryListIcon extends StatelessWidget {
       EntryType.credential => 'lock',
       EntryType.script => 'terminal',
       EntryType.creditCard => 'credit_card',
+      EntryType.passkey => 'passkey',
     };
     final choice = choices.firstWhere(
       (c) => c.name == (name ?? fallbackName),

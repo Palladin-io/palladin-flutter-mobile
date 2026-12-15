@@ -27,6 +27,7 @@ import '../widgets/entry_list_icon.dart';
 import 'entry_details_tab.dart';
 import 'entry_history_tab.dart';
 import 'entry_sharing_tab.dart';
+import 'unsupported_entry_page.dart';
 
 /// Result of [EntryDetailPage.push].
 sealed class EntryDetailResult {}
@@ -84,12 +85,14 @@ class EntryDetailPage extends StatelessWidget {
     ).push<EntryDetailResult>(
       MaterialPageRoute(
         builder: (_) {
-          final page = EntryDetailPage(
-            entry: entry,
-            wrappedVK: wrappedVK,
-            openAgentsTab: openAgentsTab,
-            showSharing: showSharing,
-          );
+          final page = entry.unsupportedType
+              ? UnsupportedEntryPage(entry: entry)
+              : EntryDetailPage(
+                  entry: entry,
+                  wrappedVK: wrappedVK,
+                  openAgentsTab: openAgentsTab,
+                  showSharing: showSharing,
+                );
           return inShell
               ? Column(
                   children: [

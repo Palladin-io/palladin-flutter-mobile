@@ -233,7 +233,9 @@ class _DashboardViewState extends State<_DashboardView> {
         vaultId: vaultId,
         label: result.displayName,
         icon: result.iconReference,
-        type: EntryTypeExtension.fromWire(result.entryType),
+        type: EntryTypeExtension.tryFromWire(result.entryType) ?? EntryType.key,
+        unsupportedType:
+            EntryTypeExtension.tryFromWire(result.entryType) == null,
         createdAt: now,
         updatedAt: now,
         currentRevision: result.currentRevision,
@@ -412,7 +414,8 @@ class _DashboardViewState extends State<_DashboardView> {
       vaultId: recent.vaultId,
       label: recent.label,
       icon: recent.icon,
-      type: EntryTypeExtension.fromWire(recent.typeWire),
+      type: EntryTypeExtension.tryFromWire(recent.typeWire) ?? EntryType.key,
+      unsupportedType: EntryTypeExtension.tryFromWire(recent.typeWire) == null,
       createdAt: recent.createdAt,
       updatedAt: recent.updatedAt,
     );
@@ -1636,7 +1639,11 @@ class _SearchResultIcon extends StatelessWidget {
               vaultId: entry.vaultId,
               label: entry.displayName,
               icon: entry.iconReference,
-              type: EntryTypeExtension.fromWire(entry.entryType),
+              type:
+                  EntryTypeExtension.tryFromWire(entry.entryType) ??
+                  EntryType.key,
+              unsupportedType:
+                  EntryTypeExtension.tryFromWire(entry.entryType) == null,
               createdAt: DateTime(1970),
               updatedAt: DateTime(1970),
               currentRevision: entry.currentRevision,

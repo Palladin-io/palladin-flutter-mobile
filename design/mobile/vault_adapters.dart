@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'asset_adapters.dart';
 
 import 'bootstrap.dart' show previewMemberPrivateKey;
+import 'preview_params.dart';
+
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -43,6 +45,7 @@ import 'package:mobile_palladin/features/vault/data/services/member_sync_session
 import 'package:mobile_palladin/features/vault/data/services/entry_sharing/entry_share_selection_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_creation.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_share_list.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/entry_share_selection.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/entry_share_creation_cubit.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/recently_deleted_cubit.dart';
 
@@ -55,6 +58,9 @@ mixin _Unsupported {
     'Offline Vault preview does not support ${invocation.memberName}',
   );
 }
+
+/// Wire type that no released client knows.
+const unsupportedPreviewType = 99;
 
 final vaultPreview = VaultPreviewMemory();
 
@@ -77,15 +83,22 @@ class VaultPreviewMemory
     for (final item in [
       ('vault-personal', 'Personal', 'person'),
       ('vault-work', 'Work', 'work'),
+      ('vault-development', 'Development', 'code'),
     ]) {
       vaults[item.$1] = VaultEntity(
         id: item.$1,
         name: item.$2,
-        description: item.$2 == 'Personal'
-            ? 'Everyday accounts and private notes'
-            : 'Shared tools for the design team',
+        description: switch (item.$1) {
+          'vault-personal' => 'Everyday accounts and private notes',
+          'vault-work' => 'Shared tools for the design team',
+          _ => '',
+        },
         icon: item.$3,
-        color: item.$1 == 'vault-work' ? '#60A5FA' : null,
+        color: switch (item.$1) {
+          'vault-work' => '#60A5FA',
+          'vault-development' => '#10B981',
+          _ => null,
+        },
         grantMode: GrantMode.granular,
         createdAt: date,
         updatedAt: date,
@@ -193,6 +206,8 @@ class VaultPreviewMemory
     String? description,
     String? icon,
     MemberEntryState lifecycle = MemberEntryState.active,
+    DateTime? createdAt,
+    bool unsupportedType = false,
   }) {
     final previous = records[id];
     final entry = EntryEntity(
@@ -203,8 +218,12 @@ class VaultPreviewMemory
       icon: icon,
       type: type,
       username: payload['username'] as String?,
-      urlDomain: Uri.tryParse(payload['url'] as String? ?? '')?.host,
-      createdAt: previous?.createdAt ?? DateTime.utc(2026, 11, 12, 10),
+      urlDomain:
+          payload['rpId'] as String? ??
+          Uri.tryParse(payload['url'] as String? ?? '')?.host,
+      unsupportedType: unsupportedType || (previous?.unsupportedType ?? false),
+      createdAt:
+          createdAt ?? previous?.createdAt ?? DateTime.utc(2026, 11, 12, 10),
       updatedAt: DateTime.now(),
       currentRevision: '${int.parse(previous?.currentRevision ?? '0') + 1}',
       lifecycleState: lifecycle,
@@ -245,6 +264,7 @@ class VaultPreviewMemory
         'organizationId': 'demo-org',
         'currentRevision': e.currentRevision,
         'currentKeyVersion': 1,
+        'createdAt': e.createdAt.toIso8601String(),
         'updatedAt': e.updatedAt.toIso8601String(),
       },
       secret: {
@@ -282,7 +302,9 @@ class VaultPreviewMemory
       .map(
         (e) => MemberIndexEntry(
           entryId: e.id,
-          entryType: e.type.toWire(),
+          entryType: e.unsupportedType
+              ? unsupportedPreviewType
+              : e.type.toWire(),
           memberLabel: e.label,
           searchFields: [e.label, e.username ?? '', e.urlDomain ?? ''],
           revision: e.currentRevision,
@@ -766,9 +788,7 @@ Future<void> registerVaultPreview({String? agentTests}) async {
   await factory<CreateVaultCubit>(
     () => CreateVaultCubit(creationService: _VaultCreator()),
   );
-  await _registerAgentTestsPreview(
-    agentTests ?? Uri.base.queryParameters['agentTests'],
-  );
+  await _registerAgentTestsPreview(agentTests ?? previewParams['agentTests']);
   await factory<CreateEntryCubit>(
     () => CreateEntryCubit(keyCreationService: _PreviewEntryCreator()),
   );
@@ -939,13 +959,33 @@ class _ShareCreation extends Cubit<EntryShareCreationState>
       emit(
         EntryShareCreationState(
           phase: EntryShareCreationPhase.ready,
-          selection: const EntryShareSelectionService().project(snapshot),
+          selection: entry.type == EntryType.passkey
+              ? _wholePasskey(entry)
+              : const EntryShareSelectionService().project(snapshot),
         ),
       );
     } finally {
       snapshot.clear();
     }
   }
+
+  /// `palladin.entry-share.v1` has no passkey type yet; the form only needs a
+  /// complete, single-choice selection.
+  static EntryShareSelection _wholePasskey(EntryEntity entry) =>
+      EntryShareSelection(
+        title: entry.label,
+        entryType: 'passkey',
+        choices: const [
+          EntryShareFieldChoice(
+            id: 'passkey',
+            label: '',
+            type: 'concealed',
+            value: 'PREVIEW-ONLY',
+            selectedByDefault: true,
+          ),
+        ],
+        unsupported: const [],
+      );
 
   @override
   Future<void> create({required EntryShareCreationOptions options}) async {
