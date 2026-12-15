@@ -655,13 +655,19 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         listeners: [
           BlocListener<AuthBloc, AuthState>(
             listenWhen: SearchSessionController.replacesUnlockedSession,
-            listener: (_, state) => _searchSession.replaceUnlockedSession(
-              state as AuthAuthenticated,
-              invalidatePreparation: () {
-                _vaultList.lock();
-                _memberIndexPreparation.lock();
-              },
-            ),
+            listener: (_, state) {
+              final authenticated = state as AuthAuthenticated;
+              // A key swap without a lock in between must not keep hosts
+              // verified with the previous key or another account's lists.
+              getIt<SubmissionsCubit>().sessionReplaced(authenticated.userId);
+              _searchSession.replaceUnlockedSession(
+                authenticated,
+                invalidatePreparation: () {
+                  _vaultList.lock();
+                  _memberIndexPreparation.lock();
+                },
+              );
+            },
           ),
           // Auth-driven push token lifecycle: register on login, remove
           // on logout. Runs only on state class transitions so a key

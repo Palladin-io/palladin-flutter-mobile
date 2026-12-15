@@ -127,6 +127,54 @@ void main() {
       },
     );
 
+    test('a decision during the site read keeps the host away', () async {
+      final repository = FakeSubmissionRepository(
+        pending: [_item('s1'), _item('s2')],
+        siteHosts: {'s1': 'one.example', 's2': 'two.example'},
+      )..sitesGate = Completer<void>();
+      final icons = _Icons();
+      when(() => icons.ensureOne(any())).thenAnswer((_) async => null);
+      final cubit = SubmissionsCubit(repository: repository, icons: icons);
+      final refreshing = cubit.refresh(memberPrivateKey: key);
+      await Future<void>.delayed(Duration.zero);
+      cubit.removePending('s1');
+      repository.sitesGate!.complete();
+      await refreshing;
+      expect(cubit.state.sites, {'s2': 'two.example'});
+      verifyNever(() => icons.ensureOne('one.example'));
+      await cubit.close();
+    });
+
+    test('a key swap drops hosts and fences a late site read', () async {
+      final repository = FakeSubmissionRepository(
+        pending: [_item('s1')],
+        siteHosts: {'s1': 'one.example'},
+      );
+      final icons = _Icons();
+      when(() => icons.ensureOne(any())).thenAnswer((_) async => null);
+      final cubit = SubmissionsCubit(repository: repository, icons: icons);
+      cubit.sessionReplaced('account-a');
+      await cubit.refresh(memberPrivateKey: key);
+      expect(cubit.state.sites, isNotEmpty);
+
+      repository.sitesGate = Completer<void>();
+      repository.siteHosts = {'s1': 'one.example', 's2': 'two.example'};
+      repository.pending = [_item('s1'), _item('s2')];
+      final late = cubit.refresh(memberPrivateKey: key);
+      await Future<void>.delayed(Duration.zero);
+      cubit.sessionReplaced('account-a');
+      expect(cubit.state.sites, isEmpty);
+      expect(cubit.state.pending, isNotEmpty);
+      repository.sitesGate!.complete();
+      await late;
+      expect(cubit.state.sites, isEmpty);
+
+      cubit.sessionReplaced('account-b');
+      expect(cubit.state.pending, isEmpty);
+      expect(cubit.state.loaded, isFalse);
+      await cubit.close();
+    });
+
     test('lost permission removes every submission', () async {
       final repository = FakeSubmissionRepository(pending: [_item('s1')]);
       final cubit = SubmissionsCubit(repository: repository, icons: _Icons());

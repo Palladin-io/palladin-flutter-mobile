@@ -366,6 +366,17 @@ void main() {
     }
   });
 
+  test('a decision during the site read drops its host', () async {
+    remote.detailGate = Completer<void>();
+    final reading = repository.sites([
+      _submissionId,
+    ], memberPrivateKey: memberKey);
+    await Future<void>.delayed(Duration.zero);
+    await repository.deny(_submissionId);
+    remote.detailGate!.complete();
+    expect(await reading, isEmpty);
+  });
+
   test('one unreadable submission does not hide the other sites', () async {
     remote.pending.add({
       'submissionId': '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f',

@@ -148,6 +148,7 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
   }) async {
     if (submissionIds.isEmpty) return const {};
     final clears = _clears;
+    final versions = {for (final id in submissionIds) id: _version(id)};
     final authority = await _authority(memberPrivateKey);
     final pending = await _guard(
       () => _remote.list(SubmissionListState.pending),
@@ -174,6 +175,8 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
     if (clears != _clears) {
       throw const SubmissionException(SubmissionErrorKind.locked);
     }
+    // A submission decided while its site was read never gets it back.
+    sites.removeWhere((id, _) => _version(id) != versions[id]);
     return sites;
   }
 

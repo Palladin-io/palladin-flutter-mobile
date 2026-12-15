@@ -51,6 +51,7 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
   final SubmissionReviewRepository _repository;
   final WebsiteIconService _icons;
   int _generation = 0;
+  String? _accountId;
   Future<void>? _inFlight;
   bool _again = false;
 
@@ -112,11 +113,17 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
         if (!state.sites.containsKey(id)) id,
     ];
     if (missing.isEmpty) return;
-    final sites = await _repository.sites(
+    final resolved = await _repository.sites(
       missing,
       memberPrivateKey: memberPrivateKey,
     );
     if (generation != _generation || isClosed) return;
+    // A submission decided or dropped during the read keeps no host.
+    final sites = {
+      for (final entry in resolved.entries)
+        if (state.pending.containsKey(entry.key)) entry.key: entry.value,
+    };
+    if (sites.isEmpty) return;
     emit(state.copyWith(sites: {...state.sites, ...sites}));
     for (final host in sites.values.toSet()) {
       if (state.siteIcons.containsKey(host)) continue;
@@ -143,6 +150,19 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
     );
   }
 
+  /// The unlocked key was replaced without a lock in between: hosts verified
+  /// with the old key are dropped, and lists of another (or an unknown
+  /// previous) account too.
+  void sessionReplaced(String accountId) {
+    final sameAccount = _accountId == accountId;
+    _accountId = accountId;
+    if (sameAccount) {
+      lock();
+    } else {
+      _clearAll();
+    }
+  }
+
   /// Lock: removes plaintext-derived hosts and fences in-flight resolution.
   void lock() {
     _generation++;
@@ -154,6 +174,11 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
 
   /// Sign-out or permission loss: nothing of the account remains.
   void reset() {
+    _accountId = null;
+    _clearAll();
+  }
+
+  void _clearAll() {
     _generation++;
     _repository.clear();
     if (!isClosed) emit(const SubmissionsState());

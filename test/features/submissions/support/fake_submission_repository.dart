@@ -23,6 +23,7 @@ class FakeSubmissionRepository implements SubmissionReviewRepository {
   /// Thrown by the next open, approval or deny when set.
   SubmissionException? failure;
   Completer<void>? openGate;
+  Completer<void>? sitesGate;
   final calls = <String>[];
   int clears = 0;
 
@@ -45,10 +46,13 @@ class FakeSubmissionRepository implements SubmissionReviewRepository {
   Future<Map<String, String>> sites(
     List<String> submissionIds, {
     required core.SecretKeyHandle memberPrivateKey,
-  }) async => {
-    for (final id in submissionIds)
-      if (siteHosts.containsKey(id)) id: siteHosts[id]!,
-  };
+  }) async {
+    await sitesGate?.future;
+    return {
+      for (final id in submissionIds)
+        if (siteHosts.containsKey(id)) id: siteHosts[id]!,
+    };
+  }
 
   @override
   Future<SubmissionAgentAccess> agentAccess({
