@@ -19,12 +19,16 @@ import 'preview_binding.dart';
 import 'phone_frame.dart';
 import 'bootstrap.dart';
 import 'activity_adapters.dart';
+import 'biometric_prompt_preview.dart';
 import 'pairing_adapters.dart';
 import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
 import 'passkey_adapters.dart';
 import 'passkey_states.dart';
 import 'preview_params.dart';
 import 'vault_adapters.dart';
+
+/// Root navigator for system prompts the preview has to imitate.
+BuildContext? Function()? previewNavigatorContext;
 
 Future<void> main() async {
   PreviewBinding();
@@ -34,7 +38,12 @@ Future<void> main() async {
   registerActivityPreview();
   await registerSettingsPreview();
   registerPairingPreview();
-  await registerPasskeyPreview();
+  await registerPasskeyPreview(
+    biometricPrompt: () async {
+      final context = previewNavigatorContext?.call();
+      return context != null && await showBiometricPromptPreview(context);
+    },
+  );
   final auth = getIt<AuthBloc>().state;
   if (auth is AuthAuthenticated) {
     await getIt<VaultListCubit>().loadVaults(auth.privateKey);
@@ -58,6 +67,8 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
   @override
   void initState() {
     super.initState();
+    previewNavigatorContext = () =>
+        router.routerDelegate.navigatorKey.currentContext;
     // Simulates an opened approval link; with `screen=unlock` it resumes
     // after unlocking, like a native app link.
     final pairingId = previewPairingIds[previewParams['pairing']];

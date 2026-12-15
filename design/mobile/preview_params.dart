@@ -8,6 +8,7 @@ final Map<String, String> previewParams = {
 
 /// Same-origin fixture host on the web; native builds have no origin and
 /// every request is rejected offline anyway.
-final String previewOrigin = Uri.base.isScheme('http') || Uri.base.isScheme('https')
+final String previewOrigin =
+    Uri.base.isScheme('http') || Uri.base.isScheme('https')
     ? Uri.base.origin
     : 'http://127.0.0.1';

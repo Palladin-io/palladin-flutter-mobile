@@ -96,7 +96,8 @@ Passkey proposal (CVT-362, awaiting owner acceptance): `/passkeys.html` lists
 every state side by side in dark and light. One state opens directly with
 `/?state=<name>&lang=pl|en&theme=dark|light`, for example `state=key-revealed`.
 `ios-save` and `ios-signin` stand in for UIKit screens of
-`ios/CredentialProvider`; they are drawn in `design/mobile` and never ship.
+`ios/CredentialProvider`; they and the biometric prompt are drawn in
+`design/mobile` and never ship.
 The proposal has no crypto, API or system-provider integration: canonical
 create, update and share services reject the passkey type.
 

@@ -13,6 +13,8 @@ import '../../domain/entities/entry_share_creation.dart';
 import '../../domain/entities/entry_share_selection.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/vault_entity.dart';
+import '../passkey_subtitle.dart';
+import 'entry_list_icon.dart';
 import 'passkey_danger_zone.dart';
 import 'vault_visuals.dart';
 
@@ -178,25 +180,45 @@ class _EntryShareCreationFormState extends State<EntryShareCreationForm> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    EntryVisuals.iconFor(
-                      widget.entry.icon ??
-                          EntryVisuals.defaultIconForType(widget.entry.type),
+                  if (widget.entry.type == EntryType.passkey)
+                    EntryListIcon(entry: widget.entry, size: 28)
+                  else
+                    Icon(
+                      EntryVisuals.iconFor(
+                        widget.entry.icon ??
+                            EntryVisuals.defaultIconForType(widget.entry.type),
+                      ),
+                      size: 20,
+                      color: AppColors.onSurface(brightness),
                     ),
-                    size: 20,
-                    color: AppColors.onSurface(brightness),
-                  ),
                   const SizedBox(width: AppSpacing.innerGap),
                   Expanded(
-                    child: Text(
-                      widget.selection.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.onSurface(brightness),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.selection.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.onSurface(brightness),
+                          ),
+                        ),
+                        if (widget.entry.type == EntryType.passkey) ...[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            passkeySubtitle(l10n, widget.entry.username),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.onSurfaceSubtle(brightness),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   const SizedBox(width: AppSpacing.section),
@@ -228,7 +250,9 @@ class _EntryShareCreationFormState extends State<EntryShareCreationForm> {
                 ],
               ),
               gap,
-              note(l10n.sharingCreateNotice),
+              // The passkey danger zone already says that a copy leaves.
+              if (widget.entry.type != EntryType.passkey)
+                note(l10n.sharingCreateNotice),
               for (final field in widget.selection.unsupported)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.cardGap),

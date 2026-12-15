@@ -23,6 +23,7 @@ import '../cubit/edit_entry_cubit.dart';
 import '../cubit/entry_agents_cubit.dart';
 import '../cubit/entry_history_cubit.dart';
 import 'entry_agents_tab.dart';
+import '../passkey_subtitle.dart';
 import '../widgets/entry_list_icon.dart';
 import 'entry_details_tab.dart';
 import 'entry_history_tab.dart';
@@ -403,7 +404,14 @@ class _EntryDetailAppBar extends StatelessWidget
             child: FittedBox(child: EntryListIcon(entry: entry)),
           ),
           const SizedBox(width: AppSpacing.innerGap),
-          Expanded(child: AppBarTitle(title: entry.label)),
+          Expanded(
+            child: AppBarTitle(
+              title: entry.label,
+              subtitle: entry.type == EntryType.passkey
+                  ? passkeySubtitle(l10n, entry.username)
+                  : null,
+            ),
+          ),
         ],
       ),
       // Cancel sits beside the name at the very top — visible only while the

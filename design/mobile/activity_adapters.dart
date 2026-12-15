@@ -27,6 +27,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart
 
 /// Passkey Entry targeted by [ActivityPreviewStore.addPasskeyRequest].
 const passkeyRequestEntry = 'entry-passkey-github';
+const passkeyWork = 'entry-passkey-github-work';
 
 final activityPreview = ActivityPreviewStore();
 
@@ -644,6 +645,8 @@ class ActivityPreviewStore
           'entryId': ?entryId,
           if (entryId != null) 'entryLabel': _labelOf(entryId),
           if (entryId != null && entryId != 'entry-api')
+            'entryIsPasskey': entryId == passkeyRequestEntry,
+          if (entryId != null && entryId != 'entry-api')
             'entryUsername': switch (entryId) {
               'entry-notion' => 'alex.work@example.test',
               passkeyRequestEntry => 'alice-dev',
@@ -661,11 +664,11 @@ class ActivityPreviewStore
 
   static String _vaultOf(String? entryId) => switch (entryId) {
     'entry-google' => 'vault-personal',
-    passkeyRequestEntry => 'vault-development',
+    passkeyRequestEntry || passkeyWork => 'vault-development',
     _ => 'vault-work',
   };
   static String? _labelOf(String entryId) =>
-      entryId == passkeyRequestEntry ? 'GitHub' : entryNames[entryId];
+      entryNames[entryId] ?? vaultPreview.records[entryId]?.label;
 
   /// `state=inbox|approve`: an Agent asks to use the GitHub passkey.
   void addPasskeyRequest() {
@@ -695,6 +698,14 @@ class ActivityPreviewStore
       entryId: passkeyRequestEntry,
       scope: GrantScope.granular,
       status: GrantStatus.pending,
+    );
+    _addGrant(
+      id: 'grant-passkey-expired',
+      vaultId: 'vault-development',
+      agentId: 'agent-claude',
+      entryId: passkeyWork,
+      scope: GrantScope.granular,
+      status: GrantStatus.expired,
     );
     _notify(
       'grant_pending',

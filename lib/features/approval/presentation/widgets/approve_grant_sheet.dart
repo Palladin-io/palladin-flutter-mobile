@@ -13,6 +13,7 @@ import '../../../agents/presentation/widgets/agent_key_protection_row.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
+import '../../../vault/presentation/passkey_subtitle.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../cubit/grant_approval_cubit.dart';
 import 'approval_format.dart';
@@ -320,7 +321,7 @@ class _Subtitle extends StatelessWidget {
           ),
           if (passkeyAccount case final account?)
             TextSpan(
-              text: ' (${l10n.entryTypePasskey} · $account)',
+              text: ', ${passkeySubtitle(l10n, account)}',
               style: strong,
             ),
           TextSpan(text: ' ${l10n.approvalApproveSubIn} ', style: base),

@@ -1,11 +1,14 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_palladin/core/router/app_router.dart';
 import 'package:mobile_palladin/features/approval/presentation/widgets/approve_grant_sheet.dart';
+import 'package:mobile_palladin/features/approval/presentation/widgets/regrant_sheet.dart';
 import 'package:mobile_palladin/features/autofill/presentation/passkey_picker_page.dart';
 import 'package:mobile_palladin/features/autofill/presentation/passkey_save_page.dart';
 import 'package:mobile_palladin/features/vault/presentation/pages/entry_share_creation_page.dart';
 import 'package:mobile_palladin/features/vault/presentation/pages/import_wizard_page.dart';
+import 'package:mobile_palladin/features/vault/presentation/passkey_subtitle.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
 import 'activity_adapters.dart';
@@ -35,8 +38,8 @@ Future<void> _open(GoRouter router, String state) async {
       navigator.push(MaterialPageRoute<void>(builder: (_) => page));
   // Through the list, like a person would, so the shell navigation stays.
   Future<void> detail(String id) => PreviewDriver.tapText(
-    vaultPreview.records[id]!.label == 'GitHub'
-        ? 'alice-dev'
+    id == passkeyRequestEntry
+        ? passkeySubtitle(l10n, 'alice-dev')
         : vaultPreview.records[id]!.label,
   );
   final github = vaultPreview.records[passkeyRequestEntry]!;
@@ -52,13 +55,23 @@ Future<void> _open(GoRouter router, String state) async {
       await detail(passkeyRequestEntry);
     case 'detail-pq':
       await detail(passkeyPostQuantum);
-    case 'key-prompt' || 'key-wrong' || 'key-revealed' || 'key-copied':
+    case 'key-prompt' ||
+        'key-password' ||
+        'key-wrong' ||
+        'key-revealed' ||
+        'key-copied':
       await detail(passkeyRequestEntry);
       await PreviewDriver.tapIcon(
         state == 'key-copied' ? Icons.content_copy : Icons.visibility,
         first: true,
       );
       if (state == 'key-prompt') return;
+      if (state == 'key-revealed') {
+        await PreviewDriver.tapIcon(CupertinoIcons.viewfinder);
+        return;
+      }
+      await PreviewDriver.tap((widget) => widget is CupertinoDialogAction);
+      if (state == 'key-password') return;
       await PreviewDriver.type(
         state == 'key-wrong' ? wrongPreviewPassword : 'preview',
       );
@@ -77,6 +90,13 @@ Future<void> _open(GoRouter router, String state) async {
       push(EntryShareCreationPage(entry: github, vault: development));
     case 'approve':
       await ApproveGrantSheet.show(root, activityPreview.pending.first);
+    case 'regrant':
+      await RegrantSheet.show(
+        root,
+        activityPreview.grants.firstWhere(
+          (grant) => grant.id == 'grant-passkey-expired',
+        ),
+      );
     case 'import':
       push(
         ImportWizardPage(vaultId: development.id, vaultName: development.name),

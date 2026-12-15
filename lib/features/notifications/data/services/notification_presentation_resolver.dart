@@ -110,6 +110,8 @@ final class NotificationPresentationResolver {
               if (entry.username != null) {
                 metadata['entryUsername'] = entry.username;
               }
+              metadata['entryIsPasskey'] =
+                  entry.entryType == EntryType.passkey.toWire();
             }
           }
           if (grant != null) {
@@ -276,6 +278,7 @@ final class NotificationPresentationResolver {
       'vaultName',
       'entryLabel',
       'entryUsername',
+      'entryIsPasskey',
       'agentName',
       'actorName',
       'actionDeepLink',

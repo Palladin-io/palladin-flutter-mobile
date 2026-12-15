@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
+import '../passkey_subtitle.dart';
 import 'entry_field_row.dart';
 import 'entry_list_icon.dart';
 import 'entry_username_label.dart';
@@ -166,7 +167,9 @@ class EntryListCard extends StatelessWidget {
                                   entry.currentKeyVersion,
                                   entry.username,
                                 )),
-                                username: entry.username,
+                                username: entry.type == EntryType.passkey
+                                    ? passkeySubtitle(l10n, entry.username)
+                                    : entry.username,
                                 load: loadUsername,
                               )
                             else
@@ -241,7 +244,9 @@ class EntryListCard extends StatelessWidget {
                                   entry.currentKeyVersion,
                                   entry.username,
                                 )),
-                                username: entry.username,
+                                username: entry.type == EntryType.passkey
+                                    ? passkeySubtitle(l10n, entry.username)
+                                    : entry.username,
                                 load: loadUsername,
                               )
                             else

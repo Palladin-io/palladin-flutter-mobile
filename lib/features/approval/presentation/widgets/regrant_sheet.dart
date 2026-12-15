@@ -12,6 +12,9 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/domain/entities/grant.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
+import '../../../vault/data/services/member_sync_service.dart';
+import '../../../vault/domain/entities/entry_entity.dart';
+import '../../../vault/presentation/passkey_subtitle.dart';
 import '../cubit/regrant_cubit.dart';
 import 'approval_format.dart';
 import 'grant_limit_selector.dart';
@@ -22,9 +25,24 @@ import 'grant_methods_selector.dart';
 /// the approve sheet; on confirm it re-produces the zero-knowledge envelope(s)
 /// and POSTs a fresh grant. Resolves to `true` once granted.
 class RegrantSheet extends StatelessWidget {
-  const RegrantSheet({super.key, required this.grant});
+  const RegrantSheet({super.key, required this.grant, this.passkeyAccount});
 
   final Grant grant;
+
+  /// Account of a passkey Entry, which allows Inject only; null otherwise.
+  final String? passkeyAccount;
+
+  /// A grant carries no Entry type, so it comes from the unlocked local index.
+  static String? _passkeyAccount(Grant grant) {
+    if (!getIt.isRegistered<MemberIndexReader>()) return null;
+    final entry = getIt<MemberIndexReader>()
+        .entries(grant.vaultId)
+        .where((entry) => entry.entryId == grant.entryId)
+        .firstOrNull;
+    return entry?.entryType == EntryType.passkey.toWire()
+        ? entry!.username ?? ''
+        : null;
+  }
 
   static Future<bool?> show(BuildContext context, Grant grant) {
     final agentId = grant.agentId;
@@ -66,19 +84,24 @@ class RegrantSheet extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => BlocProvider<RegrantCubit>(
         create: (_) => getIt<RegrantCubit>(param1: args),
-        child: RegrantSheet(grant: grant),
+        child: RegrantSheet(
+          grant: grant,
+          passkeyAccount: _passkeyAccount(grant),
+        ),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => _RegrantSheetBody(grant: grant);
+  Widget build(BuildContext context) =>
+      _RegrantSheetBody(grant: grant, passkeyAccount: passkeyAccount);
 }
 
 class _RegrantSheetBody extends StatefulWidget {
-  const _RegrantSheetBody({required this.grant});
+  const _RegrantSheetBody({required this.grant, this.passkeyAccount});
 
   final Grant grant;
+  final String? passkeyAccount;
 
   @override
   State<_RegrantSheetBody> createState() => _RegrantSheetBodyState();
@@ -91,9 +114,13 @@ class _RegrantSheetBodyState extends State<_RegrantSheetBody> {
   // privacy-preserving default when the source grant predates the feature.
   late List<GrantMethod> _methods = _isScriptExecution
       ? const [GrantMethod.exec]
+      : _isPasskey
+      ? const [GrantMethod.inject]
       : widget.grant.methods.isNotEmpty
       ? List.of(widget.grant.methods)
       : List.of(kDefaultGrantMethods);
+
+  bool get _isPasskey => widget.passkeyAccount != null;
 
   bool get _isScriptExecution =>
       widget.grant.scope == GrantScope.scriptExecution;
@@ -155,7 +182,10 @@ class _RegrantSheetBodyState extends State<_RegrantSheetBody> {
       builder: (context, state) {
         return AppSheetFrame(
           title: l10n.approvalRegrantTitle,
-          subtitle: _Subtitle(grant: widget.grant),
+          subtitle: _Subtitle(
+            grant: widget.grant,
+            passkeyAccount: widget.passkeyAccount,
+          ),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,8 +231,16 @@ class _RegrantSheetBodyState extends State<_RegrantSheetBody> {
               GrantMethodsSelector(
                 value: _isScriptExecution ? const [GrantMethod.exec] : _methods,
                 enabled: !state.isSubmitting && !_isScriptExecution,
+                fixedLabel: _isPasskey ? l10n.passkeyInjectLabel : null,
                 onChanged: (m) => setState(() => _methods = m),
               ),
+              if (_isPasskey) ...[
+                const SizedBox(height: AppSpacing.lg),
+                WarningZone(
+                  title: l10n.approvalMethodWarningZone,
+                  message: l10n.passkeyAgentWarning,
+                ),
+              ],
             ],
           ),
           footer: SheetActionButtons(
@@ -221,9 +259,10 @@ class _RegrantSheetBodyState extends State<_RegrantSheetBody> {
 }
 
 class _Subtitle extends StatelessWidget {
-  const _Subtitle({required this.grant});
+  const _Subtitle({required this.grant, this.passkeyAccount});
 
   final Grant grant;
+  final String? passkeyAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -250,6 +289,11 @@ class _Subtitle extends StatelessWidget {
           TextSpan(text: grantAgentDisplayName(l10n, grant), style: strong),
           TextSpan(text: ' ${l10n.approvalApproveSubAccessTo} ', style: base),
           TextSpan(text: target, style: strong),
+          if (passkeyAccount case final account?)
+            TextSpan(
+              text: ', ${passkeySubtitle(l10n, account)}',
+              style: strong,
+            ),
           TextSpan(text: ' ${l10n.approvalApproveSubIn} ', style: base),
           TextSpan(
             text: grant.vaultName ?? l10n.approvalVaultUnknown,

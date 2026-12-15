@@ -52,6 +52,7 @@ class _SecretRevealSheetState extends State<SecretRevealSheet>
   bool _obscured = true;
   bool _biometric = false;
   bool _busy = false;
+  bool _passwordPending = false;
   String? _error;
 
   @override
@@ -63,7 +64,10 @@ class _SecretRevealSheetState extends State<SecretRevealSheet>
 
   Future<void> _loadBiometric() async {
     final available = await widget.authorizer.biometricAvailable();
-    if (mounted) setState(() => _biometric = available);
+    if (!mounted || !available) return;
+    setState(() => _biometric = true);
+    // Dismissing the automatic prompt is a choice of the password, not an error.
+    await _authorize(widget.authorizer.authorizeBiometric, null);
   }
 
   @override
@@ -85,11 +89,13 @@ class _SecretRevealSheetState extends State<SecretRevealSheet>
 
   Future<void> _authorize(
     Future<bool> Function() verify,
-    String failure,
-  ) async {
+    String? failure, {
+    bool verifiesPassword = false,
+  }) async {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _passwordPending = verifiesPassword;
       _error = null;
     });
     var accepted = false;
@@ -115,6 +121,7 @@ class _SecretRevealSheetState extends State<SecretRevealSheet>
     void submit() => _authorize(
       () => widget.authorizer.authorizePassword(_password.text),
       l10n.unlockWrongPassword,
+      verifiesPassword: true,
     );
     final canSubmit = !_busy && _password.text.isNotEmpty;
     return AppSheetFrame(
@@ -171,7 +178,7 @@ class _SecretRevealSheetState extends State<SecretRevealSheet>
         onConfirm: canSubmit ? submit : null,
         confirmLabel: widget.confirmLabel,
         confirmColor: AppColors.primaryAction,
-        busy: _busy,
+        busy: _busy && _passwordPending,
       ),
     );
   }
