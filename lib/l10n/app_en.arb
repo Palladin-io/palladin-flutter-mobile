@@ -5232,5 +5232,5 @@
   },
   "passkeySaveTitle": "Save passkey in Palladin?",
   "passkeySignInTitle": "Sign in with a passkey",
-  "passkeyInjectLabel": "Inject - sign in in the browser"
+  "passkeyInjectLabel": "Inject - sign in on the website"
 }

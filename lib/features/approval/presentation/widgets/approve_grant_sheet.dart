@@ -7,7 +7,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
-import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/presentation/widgets/agent_key_protection_row.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -15,6 +14,7 @@ import '../../../grants/domain/entities/grant_method.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/presentation/passkey_subtitle.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
+import '../../../vault/presentation/widgets/passkey_danger_zone.dart';
 import '../cubit/grant_approval_cubit.dart';
 import 'approval_format.dart';
 import 'grant_limit_selector.dart';
@@ -252,10 +252,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
               ),
               if (passkey) ...[
                 const SizedBox(height: AppSpacing.lg),
-                WarningZone(
-                  title: l10n.approvalMethodWarningZone,
-                  message: l10n.passkeyAgentWarning,
-                ),
+                PasskeyDangerZone(message: l10n.passkeyAgentWarning),
               ],
             ],
           ),

@@ -15,6 +15,7 @@ import '../../../grants/presentation/widgets/grant_format.dart';
 import '../../../vault/data/services/member_sync_service.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/presentation/passkey_subtitle.dart';
+import '../../../vault/presentation/widgets/passkey_danger_zone.dart';
 import '../cubit/regrant_cubit.dart';
 import 'approval_format.dart';
 import 'grant_limit_selector.dart';
@@ -236,10 +237,7 @@ class _RegrantSheetBodyState extends State<_RegrantSheetBody> {
               ),
               if (_isPasskey) ...[
                 const SizedBox(height: AppSpacing.lg),
-                WarningZone(
-                  title: l10n.approvalMethodWarningZone,
-                  message: l10n.passkeyAgentWarning,
-                ),
+                PasskeyDangerZone(message: l10n.passkeyAgentWarning),
               ],
             ],
           ),

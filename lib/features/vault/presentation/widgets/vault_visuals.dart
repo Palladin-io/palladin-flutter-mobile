@@ -272,7 +272,7 @@ abstract final class EntryVisuals {
     VaultIconChoice(
       name: 'passkey',
       icon: AppSymbols.passkey,
-      paletteColor: AppColors.vaultViolet,
+      paletteColor: AppColors.vaultBlue,
     ),
     VaultIconChoice(
       name: 'badge',

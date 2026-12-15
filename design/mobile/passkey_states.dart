@@ -86,6 +86,10 @@ Future<void> _open(GoRouter router, String state) async {
     case 'agents':
       await detail(passkeyRequestEntry);
       await PreviewDriver.tapText(l10n.vaultTabAgents, first: true);
+    case 'grant':
+      await detail(passkeyRequestEntry);
+      await PreviewDriver.tapText(l10n.vaultTabAgents, first: true);
+      await PreviewDriver.tapIcon(Icons.add);
     case 'share':
       push(EntryShareCreationPage(entry: github, vault: development));
     case 'approve':

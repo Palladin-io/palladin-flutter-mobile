@@ -153,7 +153,7 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(find.text('Inject - sign in in the browser'), findsOneWidget);
+    expect(find.text('Inject - sign in on the website'), findsOneWidget);
     expect(
       tester
           .widget<GrantMethodsSelector>(find.byType(GrantMethodsSelector))
@@ -161,6 +161,7 @@ void main() {
       [GrantMethod.inject],
     );
     expect(find.textContaining('without further prompts'), findsOneWidget);
+    expect(find.byType(PasskeyDangerZone), findsOneWidget);
   });
 
   testWidgets('copying a masked private key asks first', (tester) async {
@@ -228,12 +229,13 @@ void main() {
       find.byType(GrantMethodsSelector),
     );
     expect(selector.value, [GrantMethod.inject]);
-    expect(find.text('Inject - sign in in the browser'), findsOneWidget);
+    expect(find.text('Inject - sign in on the website'), findsOneWidget);
     expect(
       find.textContaining('Passkey · alice-dev', findRichText: true),
       findsOneWidget,
     );
     expect(find.textContaining('without further prompts'), findsOneWidget);
+    expect(find.byType(PasskeyDangerZone), findsOneWidget);
     await tester.ensureVisible(find.byType(GrantMethodsSelector));
     await tester.tap(find.byType(GrantMethodsSelector));
     await tester.pumpAndSettle();

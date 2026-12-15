@@ -10832,7 +10832,7 @@ abstract class AppLocalizations {
   /// No description provided for @passkeyInjectLabel.
   ///
   /// In en, this message translates to:
-  /// **'Inject - sign in in the browser'**
+  /// **'Inject - sign in on the website'**
   String get passkeyInjectLabel;
 }
 
