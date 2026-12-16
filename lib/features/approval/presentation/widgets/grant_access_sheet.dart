@@ -16,6 +16,7 @@ import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/presentation/cubit/vault_list_cubit.dart';
+import '../../../vault/presentation/widgets/passkey_danger_zone.dart';
 import '../cubit/grant_access_cubit.dart';
 import 'approval_format.dart';
 import 'grant_limit_selector.dart';
@@ -107,10 +108,15 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
       widget.mode is GrantForEntry &&
       (widget.mode as GrantForEntry).entryType == EntryType.script;
 
+  bool get _isPasskey =>
+      widget.mode is GrantForEntry &&
+      (widget.mode as GrantForEntry).entryType == EntryType.passkey;
+
   @override
   void initState() {
     super.initState();
     if (_isScriptExecution) _methods = const [GrantMethod.exec];
+    if (_isPasskey) _methods = const [GrantMethod.inject];
     _loadOptions();
   }
 
@@ -348,8 +354,13 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
               GrantMethodsSelector(
                 value: _methods,
                 enabled: !state.isSubmitting && !_isScriptExecution,
+                passkey: _isPasskey,
                 onChanged: (m) => setState(() => _methods = m),
               ),
+              if (_isPasskey) ...[
+                const SizedBox(height: AppSpacing.lg),
+                PasskeyDangerZone(message: l10n.passkeyAgentWarning),
+              ],
             ],
           ),
           footer: SheetActionButtons(

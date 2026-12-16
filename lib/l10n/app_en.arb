@@ -5184,5 +5184,48 @@
   "agentPairingSuccess": "Agent activated",
   "agentPairingExpired": "Pairing expired. Run the pairing command again to open a new approval request. This request can no longer be activated.",
   "agentPairingApproved": "This pairing request has already activated the Agent.",
-  "agentPairingRejected": "This pairing request has already been rejected."
+  "agentPairingRejected": "This pairing request has already been rejected.",
+  "entryTypePasskey": "Passkey",
+  "entryFilterCredentials": "Logins",
+  "entryFilterPasskeys": "Passkeys",
+  "entryFilterKeys": "Keys",
+  "entryFilterScripts": "Scripts",
+  "entryFilterCreditCards": "Credit cards",
+  "entryTypeUnsupported": "Unsupported type",
+  "entryUnsupportedUpdate": "Update the app to open this Entry.",
+  "passkeyServiceLabel": "Service",
+  "passkeyAccountLabel": "Account",
+  "passkeySignatureLabel": "Signature",
+  "passkeySignaturePostQuantum": "Post-quantum ({algorithm})",
+  "@passkeySignaturePostQuantum": {
+    "placeholders": {
+      "algorithm": { "type": "String" }
+    }
+  },
+  "passkeySignatureStandard": "Standard ({algorithm})",
+  "@passkeySignatureStandard": {
+    "placeholders": {
+      "algorithm": { "type": "String" }
+    }
+  },
+  "passkeyCreatedLabel": "Created",
+  "passkeyPrivateKeyLabel": "Private key",
+  "passkeyPrivateKeyDanger": "Anyone with this key can sign in to this account.",
+  "passkeyShareWarning": "The recipient gets a copy of the key. To remove their access, delete the passkey on the site.",
+  "passkeyAgentWarning": "The agent can sign in without further prompts while access is valid.",
+  "importPasskeyUnsupportedAlgorithm": "Skipped - unsupported algorithm ({algorithm})",
+  "@importPasskeyUnsupportedAlgorithm": {
+    "placeholders": {
+      "algorithm": { "type": "String" }
+    }
+  },
+  "exportPasskeysOmitted": "{count, plural, =1{CSV leaves out 1 passkey} other{CSV leaves out {count} passkeys}}",
+  "@exportPasskeysOmitted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "passkeySaveTitle": "Save passkey in Palladin?",
+  "passkeySignInTitle": "Sign in with a passkey",
+  "passkeyInjectDesc": "Signs in on the website."
 }

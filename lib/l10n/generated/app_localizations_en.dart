@@ -6112,4 +6112,90 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get agentPairingRejected =>
       'This pairing request has already been rejected.';
+
+  @override
+  String get entryTypePasskey => 'Passkey';
+
+  @override
+  String get entryFilterCredentials => 'Logins';
+
+  @override
+  String get entryFilterPasskeys => 'Passkeys';
+
+  @override
+  String get entryFilterKeys => 'Keys';
+
+  @override
+  String get entryFilterScripts => 'Scripts';
+
+  @override
+  String get entryFilterCreditCards => 'Credit cards';
+
+  @override
+  String get entryTypeUnsupported => 'Unsupported type';
+
+  @override
+  String get entryUnsupportedUpdate => 'Update the app to open this Entry.';
+
+  @override
+  String get passkeyServiceLabel => 'Service';
+
+  @override
+  String get passkeyAccountLabel => 'Account';
+
+  @override
+  String get passkeySignatureLabel => 'Signature';
+
+  @override
+  String passkeySignaturePostQuantum(String algorithm) {
+    return 'Post-quantum ($algorithm)';
+  }
+
+  @override
+  String passkeySignatureStandard(String algorithm) {
+    return 'Standard ($algorithm)';
+  }
+
+  @override
+  String get passkeyCreatedLabel => 'Created';
+
+  @override
+  String get passkeyPrivateKeyLabel => 'Private key';
+
+  @override
+  String get passkeyPrivateKeyDanger =>
+      'Anyone with this key can sign in to this account.';
+
+  @override
+  String get passkeyShareWarning =>
+      'The recipient gets a copy of the key. To remove their access, delete the passkey on the site.';
+
+  @override
+  String get passkeyAgentWarning =>
+      'The agent can sign in without further prompts while access is valid.';
+
+  @override
+  String importPasskeyUnsupportedAlgorithm(String algorithm) {
+    return 'Skipped - unsupported algorithm ($algorithm)';
+  }
+
+  @override
+  String exportPasskeysOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'CSV leaves out $count passkeys',
+      one: 'CSV leaves out 1 passkey',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passkeySaveTitle => 'Save passkey in Palladin?';
+
+  @override
+  String get passkeySignInTitle => 'Sign in with a passkey';
+
+  @override
+  String get passkeyInjectDesc => 'Signs in on the website.';
 }

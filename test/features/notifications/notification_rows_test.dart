@@ -80,6 +80,20 @@ void main() {
     );
   });
 
+  test('a passkey request names the type and the account', () {
+    final rows = notificationRows(
+      l10n,
+      make(
+        'grant_pending',
+        metadata: {'entryUsername': 'alice-dev', 'entryIsPasskey': true},
+      ),
+    );
+    expect(
+      rows.singleWhere((row) => row.label == l10n.entryUsernameLabel).value,
+      'Passkey · alice-dev',
+    );
+  });
+
   test('agent_approved shows Agent Id, Type, Host · Ip, By (web parity)', () {
     final rows = notificationRows(
       l10n,

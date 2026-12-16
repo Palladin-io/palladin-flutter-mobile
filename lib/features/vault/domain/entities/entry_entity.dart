@@ -21,6 +21,10 @@ enum EntryType {
 
   /// Payment card details stored only inside the encrypted Entry payload.
   creditCard,
+
+  /// Passkey (WebAuthn credential) for an external service. Arrives from a
+  /// site registration or an import, never from the Add Entry form.
+  passkey,
 }
 
 extension EntryTypeExtension on EntryType {
@@ -31,28 +35,35 @@ extension EntryTypeExtension on EntryType {
     EntryType.credential => 1,
     EntryType.script => 2,
     EntryType.creditCard => 3,
+    EntryType.passkey => 4,
   };
 
   /// Script source is never delivered through a regular Get grant. The
   /// runtime receives it only through the atomic Script execution package.
   String deliveryPolicyWire() => switch (this) {
     EntryType.script => 'execOnly',
-    EntryType.creditCard => 'injectOnly',
+    EntryType.creditCard || EntryType.passkey => 'injectOnly',
     _ => 'standard',
   };
 
   int deliveryPolicyCode() => switch (this) {
     EntryType.script => 1,
-    EntryType.creditCard => 2,
+    EntryType.creditCard || EntryType.passkey => 2,
     _ => 0,
   };
 
-  static EntryType fromWire(int value) => switch (value) {
+  static EntryType fromWire(int value) =>
+      tryFromWire(value) ??
+      (throw FormatException('Unsupported Entry type ordinal: $value'));
+
+  /// Null for a type introduced by a newer app version.
+  static EntryType? tryFromWire(int value) => switch (value) {
     0 => EntryType.key,
     1 => EntryType.credential,
     2 => EntryType.script,
     3 => EntryType.creditCard,
-    _ => throw FormatException('Unsupported Entry type ordinal: $value'),
+    4 => EntryType.passkey,
+    _ => null,
   };
 }
 
@@ -144,6 +155,7 @@ class EntryEntity {
     this.currentRevision = unspecifiedRevision,
     this.currentKeyVersion = 1,
     this.corrupt = false,
+    this.unsupportedType = false,
   });
 
   /// Stable, server-issued identifier.
@@ -184,6 +196,10 @@ class EntryEntity {
   final int currentKeyVersion;
   final bool corrupt;
 
+  /// The wire type is unknown to this app version. [type] is then only a
+  /// placeholder: list and delete the Entry, never open its secret.
+  final bool unsupportedType;
+
   EntryEntity copyWith({String? icon}) => EntryEntity(
     id: id,
     vaultId: vaultId,
@@ -201,6 +217,7 @@ class EntryEntity {
     currentRevision: currentRevision,
     currentKeyVersion: currentKeyVersion,
     corrupt: corrupt,
+    unsupportedType: unsupportedType,
   );
 }
 

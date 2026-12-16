@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_symbols.dart';
 import '../../domain/entities/entry_entity.dart';
 
 /// Mapping helpers between the string identifiers stored on the
@@ -229,6 +230,7 @@ abstract final class EntryVisuals {
     EntryType.credential => 'language',
     EntryType.script => 'terminal',
     EntryType.creditCard => 'credit_card',
+    EntryType.passkey => 'passkey',
   };
 
   static const List<VaultIconChoice> iconChoices = <VaultIconChoice>[
@@ -266,6 +268,11 @@ abstract final class EntryVisuals {
       name: 'credit_card',
       icon: Icons.credit_card,
       paletteColor: AppColors.vaultPeach,
+    ),
+    VaultIconChoice(
+      name: 'passkey',
+      icon: AppSymbols.passkey,
+      paletteColor: AppColors.vaultBlue,
     ),
     VaultIconChoice(
       name: 'badge',
@@ -354,6 +361,12 @@ abstract final class EntryVisuals {
     ),
   ];
 
+  /// Colour of the preset glyph [name], as the list icon paints it.
+  static Color paletteColorFor(String name) =>
+      (iconChoices.where((choice) => choice.name == name).firstOrNull ??
+              iconChoices.first)
+          .paletteColor;
+
   static bool isCustomUrl(String? icon) =>
       icon != null &&
       (icon.startsWith('https://') ||
@@ -391,6 +404,7 @@ abstract final class EntryVisuals {
       'api' => Icons.api,
       'token' => Icons.token,
       'terminal' => Icons.terminal,
+      'passkey' => AppSymbols.passkey,
       'work' => Icons.work,
       _ => Icons.vpn_key,
     };

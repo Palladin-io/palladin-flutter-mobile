@@ -7,11 +7,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/secure_clipboard.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_symbols.dart';
 import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/icon_color_browser_sheet.dart';
@@ -32,16 +34,19 @@ import '../../data/services/sign_in_candidate_service.dart';
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/agent_visibility_policy.dart';
 import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/passkey_payload.dart';
 import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
+import '../widgets/confirm_entry_delete.dart';
 import '../widgets/custom_fields_editor.dart';
 import '../widgets/entry_field_row.dart';
 import '../widgets/entry_form_utils.dart';
 import '../widgets/entry_form_widgets.dart';
 import '../widgets/entry_icon_tile.dart';
 import '../widgets/entry_notes_section.dart';
+import '../widgets/passkey_danger_zone.dart';
 import '../widgets/script_editor_field.dart';
 import '../widgets/script_parameters_editor.dart';
 import '../widgets/script_refs_editor.dart';
@@ -444,7 +449,9 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     _labelController.text = entry.label;
     _descriptionController.text = entry.description ?? '';
     _type = entry.type;
-    _icon = entry.icon ?? EntryVisuals.defaultIconName;
+    _icon = entry.type == EntryType.passkey && (entry.icon?.isEmpty ?? true)
+        ? EntryVisuals.defaultIconForType(entry.type)
+        : entry.icon ?? EntryVisuals.defaultIconName;
     // A persisted glyph, upload, or catalog choice is authoritative. Its
     // provenance is intentionally not leaked in plaintext, so Edit must never
     // guess that it was automatic and replace it during an unrelated save.
@@ -504,6 +511,9 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         _expiryYearController.text = (payload['expiryYear'] as String?) ?? '';
         _billingAddressController.text =
             (payload['billingAddress'] as String?) ?? '';
+      case EntryType.passkey:
+        // Service, account and key are read-only, so they need no controller.
+        break;
     }
   }
 
@@ -697,28 +707,30 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         expiryYear: _expiryYearController.text,
       );
 
-  Map<String, dynamic> _buildPayload() => EntryFormUtils.buildPayload(
-    type: _type,
-    value: _valueController.text,
-    username: _usernameController.text,
-    password: _passwordController.text,
-    url: _urlController.text,
-    notes: _notesController.text,
-    fields: _allCustomFields,
-    script: _scriptController.text,
-    interpreter: _interpreter,
-    refs: _refs,
-    scriptDescription: _descriptionController.text,
-    scriptParameters: _scriptParameters,
-    returnResultToAgent: _returnResultToAgent,
-    credentialTotp: _credentialTotp,
-    cardholderName: _cardholderController.text,
-    cardNumber: _cardNumberController.text,
-    cvv: _cvvController.text,
-    expiryMonth: _expiryMonthController.text,
-    expiryYear: _expiryYearController.text,
-    billingAddress: _billingAddressController.text,
-  );
+  Map<String, dynamic> _buildPayload() => _type == EntryType.passkey
+      ? PasskeyPayload.withNotes(_payload ?? const {}, _notesController.text)
+      : EntryFormUtils.buildPayload(
+          type: _type,
+          value: _valueController.text,
+          username: _usernameController.text,
+          password: _passwordController.text,
+          url: _urlController.text,
+          notes: _notesController.text,
+          fields: _allCustomFields,
+          script: _scriptController.text,
+          interpreter: _interpreter,
+          refs: _refs,
+          scriptDescription: _descriptionController.text,
+          scriptParameters: _scriptParameters,
+          returnResultToAgent: _returnResultToAgent,
+          credentialTotp: _credentialTotp,
+          cardholderName: _cardholderController.text,
+          cardNumber: _cardNumberController.text,
+          cvv: _cvvController.text,
+          expiryMonth: _expiryMonthController.text,
+          expiryYear: _expiryYearController.text,
+          billingAddress: _billingAddressController.text,
+        );
 
   bool _isDiscoverable(String fieldId) =>
       _agentPolicy?.fields[fieldId] == AgentFieldAccess.discovery;
@@ -1060,43 +1072,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
   }
 
   Future<void> _confirmDelete() async {
-    final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.modalBackground(brightness),
-        title: Text(
-          l10n.entryDeleteTitle,
-          style: TextStyle(color: AppColors.onSurface(brightness)),
-        ),
-        content: Text(
-          l10n.entryDeleteConfirm,
-          style: TextStyle(
-            color: AppColors.onSurfaceMuted(brightness),
-            fontSize: 13,
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(
-              l10n.vaultCancel,
-              style: TextStyle(color: AppColors.onSurfaceMuted(brightness)),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              l10n.entryDeleteAction,
-              style: const TextStyle(color: AppColors.brandRed),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmEntryDelete(context);
+    if (!confirmed || !mounted) return;
     // ignore: use_build_context_synchronously
     await context.read<EditEntryCubit>().deleteEntry(
       vaultId: widget.entry.vaultId,
@@ -1181,6 +1158,83 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     ),
   );
 
+  Widget _plainField(String label, String value, IconData icon) =>
+      _ReadOnlyField(
+        label: label,
+        row: EntryFieldRow(
+          icon: icon,
+          value: value,
+          isMasked: false,
+          revealed: true,
+          onToggleReveal: null,
+          onCopy: null,
+        ),
+      );
+
+  /// Fields shared by Details and the read-only part of the edit form.
+  List<Widget> _passkeyIdentity(AppLocalizations l10n, EntryEntity entry) {
+    final passkey = PasskeyPayload.fromJson(_payload ?? const {});
+    final signature = passkey.signature;
+    return [
+      _plainField(l10n.passkeyServiceLabel, passkey.rpId, Icons.language),
+      _plainField(l10n.passkeyAccountLabel, passkey.username, Icons.person),
+      _plainField(
+        l10n.passkeySignatureLabel,
+        signature == null
+            ? ''
+            : signature.postQuantum
+            ? l10n.passkeySignaturePostQuantum(signature.label)
+            : l10n.passkeySignatureStandard(signature.label),
+        Icons.verified_outlined,
+      ),
+      _plainField(
+        l10n.passkeyCreatedLabel,
+        DateFormat.yMMMd(l10n.localeName).format(entry.createdAt.toLocal()),
+        Icons.calendar_month,
+      ),
+    ];
+  }
+
+  void _addPasskeyFields(
+    void Function(Widget) addField,
+    EntryEntity entry,
+    AppLocalizations l10n,
+    Brightness brightness,
+  ) {
+    _passkeyIdentity(l10n, entry).forEach(addField);
+    final key = PasskeyPayload.fromJson(_payload ?? const {}).privateKey;
+    addField(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ReadOnlyField(
+            label: l10n.passkeyPrivateKeyLabel,
+            row: EntryFieldRow(
+              icon: AppSymbols.passkey,
+              value: key,
+              isMasked: true,
+              revealed: _secretRevealed,
+              multiline: _secretRevealed,
+              onToggleReveal: () =>
+                  setState(() => _secretRevealed = !_secretRevealed),
+              onCopy: () => _copy(key, l10n.passkeyPrivateKeyLabel),
+            ),
+          ),
+          if (_secretRevealed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: PasskeyDangerZone(message: l10n.passkeyPrivateKeyDanger),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildReadOnly(AppLocalizations l10n, Brightness brightness) {
     final entry = _revealedEntry ?? widget.entry;
     final payload = _payload ?? const <String, dynamic>{};
@@ -1201,7 +1255,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       fields.add(child);
     }
 
-    if (description.isNotEmpty) {
+    if (description.isNotEmpty && entry.type != EntryType.passkey) {
       addField(
         _ReadOnlyField(
           label: l10n.entryDescriptionLabel,
@@ -1217,28 +1271,30 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       );
     }
 
-    addField(
-      _ReadOnlyField(
-        label: l10n.entryUrlLabel,
-        row: EntryFieldRow(
-          icon: Icons.link,
-          value: url,
-          isMasked: false,
-          revealed: true,
-          onToggleReveal: null,
-          onCopy: () => _copy(url, l10n.entryUrlLabel),
-          extraTrailing: url.isEmpty
-              ? null
-              : EntrySmallIconButton(
-                  icon: Icons.open_in_new_rounded,
-                  size: 18,
-                  tooltip: l10n.vaultOpenLink,
-                  // This surface intentionally keeps its existing copy behavior.
-                  onPressed: () => _copy(url, l10n.entryUrlLabel),
-                ),
+    if (entry.type != EntryType.passkey) {
+      addField(
+        _ReadOnlyField(
+          label: l10n.entryUrlLabel,
+          row: EntryFieldRow(
+            icon: Icons.link,
+            value: url,
+            isMasked: false,
+            revealed: true,
+            onToggleReveal: null,
+            onCopy: () => _copy(url, l10n.entryUrlLabel),
+            extraTrailing: url.isEmpty
+                ? null
+                : EntrySmallIconButton(
+                    icon: Icons.open_in_new_rounded,
+                    size: 18,
+                    tooltip: l10n.vaultOpenLink,
+                    // This surface intentionally keeps its existing copy behavior.
+                    onPressed: () => _copy(url, l10n.entryUrlLabel),
+                  ),
+          ),
         ),
-      ),
-    );
+      );
+    }
 
     switch (entry.type) {
       case EntryType.key:
@@ -1305,6 +1361,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
 
       case EntryType.script:
         _addScriptFields(addField, payload, l10n, brightness);
+      case EntryType.passkey:
+        _addPasskeyFields(addField, entry, l10n, brightness);
       case EntryType.creditCard:
         for (final item in <(String, String, IconData, bool)>[
           (
@@ -1843,6 +1901,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
           textInputAction: TextInputAction.next,
         ),
       ],
+      EntryType.passkey => const [],
     };
   }
 
@@ -1851,7 +1910,9 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     Brightness brightness,
     EditEntryState state,
   ) {
-    final accentColor = VaultVisuals.colorFor(_colorHex);
+    final accentColor = _type == EntryType.passkey
+        ? EntryVisuals.paletteColorFor(_icon)
+        : VaultVisuals.colorFor(_colorHex);
     final isLoading =
         state is EditEntryLoading ||
         state is EditEntryRevealing ||
@@ -1873,23 +1934,25 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                EntryTypeDropdown(
-                  value: _type,
-                  enabled: _type != EntryType.creditCard,
-                  allowCreditCard: false,
-                  onChanged: (next) {
-                    if (next == null || next == _type) return;
-                    setState(() {
-                      _type = next;
-                      if (!EntryVisuals.isCustomUrl(_icon)) {
-                        _resolvedWebsiteIcon = null;
-                        _icon = EntryVisuals.defaultIconForType(next);
-                      }
-                    });
-                    if (next == EntryType.script) _ensureVaultEntriesLoaded();
-                  },
-                ),
-                const SizedBox(height: AppSpacing.fieldGap),
+                if (_type != EntryType.passkey) ...[
+                  EntryTypeDropdown(
+                    value: _type,
+                    enabled: _type != EntryType.creditCard,
+                    allowCreditCard: false,
+                    onChanged: (next) {
+                      if (next == null || next == _type) return;
+                      setState(() {
+                        _type = next;
+                        if (!EntryVisuals.isCustomUrl(_icon)) {
+                          _resolvedWebsiteIcon = null;
+                          _icon = EntryVisuals.defaultIconForType(next);
+                        }
+                      });
+                      if (next == EntryType.script) _ensureVaultEntriesLoaded();
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.fieldGap),
+                ],
                 EntryFieldCaption(label: l10n.entryLabelLabel),
                 const SizedBox(height: AppSpacing.innerGap),
                 Row(
@@ -1914,39 +1977,51 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                   ],
                 ),
                 const SizedBox(height: AppSpacing.fieldGap),
-                EntryFieldCaption(label: l10n.entryDescriptionLabel),
-                const SizedBox(height: AppSpacing.innerGap),
-                OnboardingTextField(
-                  controller: _descriptionController,
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.next,
-                  suffixIcon: _discoveryButton('description', l10n),
-                ),
-                const SizedBox(height: AppSpacing.fieldGap),
-                ..._typeFields(l10n),
-                const SizedBox(height: AppSpacing.section),
-                if (_type != EntryType.script) ...[
-                  TotpSection(
-                    onApplied: _submit,
-                    disabled: isBusy,
-                    initial: _totpFields,
-                    onChanged: (fields) => setState(() => _totpFields = fields),
+                if (_type != EntryType.passkey) ...[
+                  EntryFieldCaption(label: l10n.entryDescriptionLabel),
+                  const SizedBox(height: AppSpacing.innerGap),
+                  OnboardingTextField(
+                    controller: _descriptionController,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.next,
+                    suffixIcon: _discoveryButton('description', l10n),
+                  ),
+                  const SizedBox(height: AppSpacing.fieldGap),
+                  ..._typeFields(l10n),
+                  const SizedBox(height: AppSpacing.section),
+                  if (_type != EntryType.script) ...[
+                    TotpSection(
+                      onApplied: _submit,
+                      disabled: isBusy,
+                      initial: _totpFields,
+                      onChanged: (fields) =>
+                          setState(() => _totpFields = fields),
+                    ),
+                    const SizedBox(height: AppSpacing.section),
+                  ],
+                  CustomFieldsEditor(
+                    initial: _customFields,
+                    allowAgentVisibility:
+                        (_type == EntryType.key ||
+                            _type == EntryType.credential) &&
+                        (_agentPolicy?.discoverable ?? false),
+                    onChanged: _updateCustomFields,
                   ),
                   const SizedBox(height: AppSpacing.section),
                 ],
-                CustomFieldsEditor(
-                  initial: _customFields,
-                  allowAgentVisibility:
-                      (_type == EntryType.key ||
-                          _type == EntryType.credential) &&
-                      (_agentPolicy?.discoverable ?? false),
-                  onChanged: _updateCustomFields,
-                ),
-                const SizedBox(height: AppSpacing.section),
                 EntryNotesSection(
                   controller: _notesController,
                   initiallyVisible: _notesController.text.trim().isNotEmpty,
                 ),
+                if (_type == EntryType.passkey) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  _FieldCard(
+                    children: _passkeyIdentity(
+                      l10n,
+                      _revealedEntry ?? widget.entry,
+                    ),
+                  ),
+                ],
                 if (_type == EntryType.credential) ...[
                   const SizedBox(height: AppSpacing.section),
                   SignInMethodsSection(
@@ -2047,6 +2122,34 @@ class _FieldDivider extends StatelessWidget {
       height: 1,
       thickness: 1,
       color: AppColors.cardBorder(brightness),
+    );
+  }
+}
+
+/// Bordered surface with full-width separators between [children].
+class _FieldCard extends StatelessWidget {
+  const _FieldCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.cardFill(brightness),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.cardBorder(brightness)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) _FieldDivider(brightness: brightness),
+            child,
+          ],
+        ],
+      ),
     );
   }
 }

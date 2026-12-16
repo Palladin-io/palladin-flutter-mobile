@@ -29,7 +29,8 @@ final class GlobalEntryRow {
       vaultId: vault.id,
       label: entry.memberLabel,
       username: entry.username,
-      type: EntryType.values.elementAtOrNull(entry.entryType) ?? EntryType.key,
+      type: EntryTypeExtension.tryFromWire(entry.entryType) ?? EntryType.key,
+      unsupportedType: EntryTypeExtension.tryFromWire(entry.entryType) == null,
       icon: entry.iconReference,
       createdAt: epoch,
       updatedAt: epoch,
@@ -229,7 +230,7 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
     core.SecretKeyHandle privateKey,
   ) async {
     if (_locked || isClosed) return true;
-    if (EntryType.values.elementAtOrNull(row.entry.entryType) == null) {
+    if (EntryTypeExtension.tryFromWire(row.entry.entryType) == null) {
       return false;
     }
     final id = row.identity;

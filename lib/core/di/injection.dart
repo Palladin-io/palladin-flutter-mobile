@@ -1169,6 +1169,9 @@ void configureDependencies(EnvConfig config) {
       grant: grant,
     ),
   );
+  getIt.registerLazySingleton<MemberIndexReader>(
+    () => getIt<MemberSyncService>(),
+  );
   // RegrantCubit: factory per "Grant again" sheet; param1 = the re-grant args
   // derived from the terminal grant.
   getIt.registerFactoryParam<RegrantCubit, RegrantArgs, void>(

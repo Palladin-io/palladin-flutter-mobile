@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palladin mobile - passkeye</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 280px 1fr 1fr; background: #15171b; color: #e8eaed; font: 14px system-ui, sans-serif; }
+  nav { overflow: auto; padding: 16px; border-right: 1px solid #2d3138; }
+  h2 { font-size: 12px; margin: 16px 0 4px; color: #8a95a6; font-weight: 600; }
+  button, select { font: inherit; color: inherit; background: none; border: 0; padding: 6px 8px; width: 100%; text-align: left; border-radius: 8px; cursor: pointer; }
+  button[aria-current] { outline: 1px solid #e8eaed; }
+  select { border: 1px solid #2d3138; background: #191c20; }
+  iframe { width: 100%; height: 100%; border: 0; }
+</style>
+<nav>
+  <select id="lang" aria-label="Język"><option value="pl">Polski</option><option value="en">English</option></select>
+  <div id="states"></div>
+</nav>
+<iframe id="dark" title="Ciemny"></iframe>
+<iframe id="light" title="Jasny"></iframe>
+<script>
+const groups = {
+  'Lista': { list: 'Wszystkie wpisy', filter: 'Filtr Passkeye', vault: 'Wpisy sejfu' },
+  'Szczegóły': { detail: 'Standardowy', 'detail-pq': 'Postkwantowy', edit: 'Edycja', agents: 'Agenci' },
+  'Klucz prywatny': { 'key-hidden': 'Ukryty', 'key-revealed': 'Pokazany', 'key-copied': 'Skopiowany' },
+  'Udostępnianie': { share: 'Nowy link' },
+  'Agent': { inbox: 'Inbox', approve: 'Zatwierdzanie', methods: 'Wybór metody', grant: 'Przyznaj z wpisu', regrant: 'Przyznaj ponownie' },
+  'Agent - zwykły login do porównania': { 'approve-login': 'Zatwierdzanie', 'grant-login': 'Przyznaj z wpisu', 'regrant-login': 'Przyznaj ponownie' },
+  'Import i eksport': { import: 'Import z Bitwardena', export: 'Eksport CSV' },
+  'Nieznany typ': { unsupported: 'Lista', 'unsupported-detail': 'Szczegóły' },
+  'Android - ekrany systemowe': { 'android-save': 'Zapis passkeya', 'android-signin': 'Logowanie' },
+  'iOS - zastępują natywny UIKit': { 'ios-save': 'Zapis passkeya', 'ios-signin': 'Logowanie' },
+};
+const params = new URLSearchParams(location.hash.slice(1));
+let state = params.get('state') || 'list';
+lang.value = params.get('lang') || 'pl';
+function show() {
+  location.hash = `state=${state}&lang=${lang.value}`;
+  for (const theme of ['dark', 'light'])
+    document.getElementById(theme).src = `/?state=${state}&lang=${lang.value}&theme=${theme}`;
+  for (const b of document.querySelectorAll('button')) b.toggleAttribute('aria-current', b.dataset.state === state);
+}
+for (const [title, items] of Object.entries(groups)) {
+  states.append(Object.assign(document.createElement('h2'), { textContent: title }));
+  for (const [id, label] of Object.entries(items)) {
+    const b = Object.assign(document.createElement('button'), { textContent: label, onclick: () => { state = id; show(); } });
+    b.dataset.state = id;
+    states.append(b);
+  }
+}
+lang.onchange = show;
+show();
+</script>
+</html>

@@ -19,6 +19,7 @@ import '../../data/services/encrypted_presentation_asset_service.dart';
 import '../../data/services/entry_history_service.dart';
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/passkey_payload.dart';
 import '../../domain/entities/totp_config.dart';
 import '../cubit/entry_history_cubit.dart';
 import '../widgets/encrypted_asset_image.dart';
@@ -450,7 +451,9 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
       secret['description'],
       Icons.notes,
     );
-    _addText(add, l10n.entryUrlLabel, payload['url'], Icons.link);
+    if (type != EntryType.passkey) {
+      _addText(add, l10n.entryUrlLabel, payload['url'], Icons.link);
+    }
 
     switch (type) {
       case EntryType.key:
@@ -555,6 +558,11 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
           payload['billingAddress'],
           Icons.home,
         );
+      case EntryType.passkey:
+        // The private key is revealed only on Details, after confirmation.
+        final passkey = PasskeyPayload.fromJson(payload);
+        _addText(add, l10n.passkeyServiceLabel, passkey.rpId, Icons.language);
+        _addText(add, l10n.passkeyAccountLabel, passkey.username, Icons.person);
     }
 
     for (final field in CustomField.listFromPayload(payload)) {
@@ -847,6 +855,7 @@ String _typeLabel(AppLocalizations l10n, EntryType type) => switch (type) {
   EntryType.credential => l10n.entryTypeCredential,
   EntryType.script => l10n.entryTypeScript,
   EntryType.creditCard => l10n.entryTypeCreditCard,
+  EntryType.passkey => l10n.entryTypePasskey,
 };
 
 String _shortId(String value) {

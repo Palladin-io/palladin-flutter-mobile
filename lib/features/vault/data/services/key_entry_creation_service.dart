@@ -395,6 +395,9 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
         notes: raw['notes'] as String?,
         customFields: custom,
       ),
+      EntryType.passkey => throw const FormatException(
+        'Passkeys cannot be created by hand',
+      ),
     };
     final fields = newEntryFieldAccess(
       VaultEntryType.values[type.index],
@@ -442,6 +445,8 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
       EntryType.credential => const {1, 'CREDENTIAL'},
       EntryType.script => const {2, 'SCRIPT'},
       EntryType.creditCard => const {3, 'CREDIT_CARD'},
+      // A passkey arrives from a registration or an import, never from here.
+      EntryType.passkey => const <Object>{},
     };
     if (!acceptedType.contains(content['type'])) {
       throw const FormatException('Entry content type mismatch');

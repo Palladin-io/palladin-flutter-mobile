@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/app_toggle.dart';
+import '../../../../core/widgets/info_zone.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -23,22 +24,31 @@ class ExportSheet extends StatelessWidget {
     super.key,
     required this.vaultId,
     required this.vaultName,
+    this.passkeyCount = 0,
   });
 
   final String vaultId;
   final String vaultName;
 
+  /// Active passkeys of the Vault; CSV cannot carry them.
+  final int passkeyCount;
+
   static Future<bool?> show(
     BuildContext context, {
     required String vaultId,
     required String vaultName,
+    int passkeyCount = 0,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       useRootNavigator: true,
-      builder: (_) => ExportSheet(vaultId: vaultId, vaultName: vaultName),
+      builder: (_) => ExportSheet(
+        vaultId: vaultId,
+        vaultName: vaultName,
+        passkeyCount: passkeyCount,
+      ),
     );
   }
 
@@ -46,16 +56,25 @@ class ExportSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<ExportCubit>(
       create: (_) => getIt<ExportCubit>(),
-      child: _ExportSheetView(vaultId: vaultId, vaultName: vaultName),
+      child: _ExportSheetView(
+        vaultId: vaultId,
+        vaultName: vaultName,
+        passkeyCount: passkeyCount,
+      ),
     );
   }
 }
 
 class _ExportSheetView extends StatefulWidget {
-  const _ExportSheetView({required this.vaultId, required this.vaultName});
+  const _ExportSheetView({
+    required this.vaultId,
+    required this.vaultName,
+    required this.passkeyCount,
+  });
 
   final String vaultId;
   final String vaultName;
+  final int passkeyCount;
 
   @override
   State<_ExportSheetView> createState() => _ExportSheetViewState();
@@ -141,6 +160,12 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
                       ? null
                       : () => setState(() => _format = ExportFormat.json),
                 ),
+                if (_format == ExportFormat.csv && widget.passkeyCount > 0) ...[
+                  const SizedBox(height: AppSpacing.cardGap),
+                  InfoZone(
+                    heading: l10n.exportPasskeysOmitted(widget.passkeyCount),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.section),
                 _ScopeOption(
                   label: l10n.exportIncludeArchived,

@@ -49,6 +49,15 @@ enum ImportUnsupportedReason {
   unrecognised,
 }
 
+/// Non-secret summary of a passkey found in a source file.
+class ParsedPasskey {
+  const ParsedPasskey({required this.algorithm, required this.supported});
+
+  /// Display name such as `ES256`.
+  final String algorithm;
+  final bool supported;
+}
+
 /// A single login entry extracted and normalised from a source file.
 ///
 /// This is the intermediate representation between a manager-specific
@@ -66,6 +75,7 @@ class ParsedEntry {
     this.notes,
     this.totp,
     this.folder,
+    this.passkey,
   });
 
   /// Display label (maps to [EntryEntity.label]), or `null` when the source
@@ -92,6 +102,9 @@ class ParsedEntry {
   /// Source folder / group / collection name — surfaced in the preview
   /// but not yet mapped to a Palladin vault.
   final String? folder;
+
+  /// Set when the row is a passkey, which imports as its own Entry.
+  final ParsedPasskey? passkey;
 
   /// Builds the plaintext credential payload for on-device encryption.
   ///

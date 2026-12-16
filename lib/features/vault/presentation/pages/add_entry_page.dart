@@ -672,6 +672,8 @@ class _AddEntryViewState extends State<_AddEntryView> {
           controller: _billingAddressController,
         ),
       ],
+      // Not offered by the type dropdown.
+      EntryType.passkey => const [],
     };
   }
 

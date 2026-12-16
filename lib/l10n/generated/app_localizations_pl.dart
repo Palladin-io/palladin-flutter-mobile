@@ -6169,4 +6169,93 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get agentPairingRejected =>
       'Ta prośba o parowanie została już odrzucona.';
+
+  @override
+  String get entryTypePasskey => 'Passkey';
+
+  @override
+  String get entryFilterCredentials => 'Loginy';
+
+  @override
+  String get entryFilterPasskeys => 'Passkeye';
+
+  @override
+  String get entryFilterKeys => 'Klucze';
+
+  @override
+  String get entryFilterScripts => 'Skrypty';
+
+  @override
+  String get entryFilterCreditCards => 'Karty';
+
+  @override
+  String get entryTypeUnsupported => 'Nieobsługiwany typ';
+
+  @override
+  String get entryUnsupportedUpdate =>
+      'Zaktualizuj aplikację, aby otworzyć ten wpis.';
+
+  @override
+  String get passkeyServiceLabel => 'Serwis';
+
+  @override
+  String get passkeyAccountLabel => 'Konto';
+
+  @override
+  String get passkeySignatureLabel => 'Podpis';
+
+  @override
+  String passkeySignaturePostQuantum(String algorithm) {
+    return 'Postkwantowy ($algorithm)';
+  }
+
+  @override
+  String passkeySignatureStandard(String algorithm) {
+    return 'Standardowy ($algorithm)';
+  }
+
+  @override
+  String get passkeyCreatedLabel => 'Utworzono';
+
+  @override
+  String get passkeyPrivateKeyLabel => 'Klucz prywatny';
+
+  @override
+  String get passkeyPrivateKeyDanger =>
+      'Kto ma ten klucz, może zalogować się na to konto.';
+
+  @override
+  String get passkeyShareWarning =>
+      'Odbiorca dostanie kopię klucza. Aby odebrać mu dostęp, usuń passkey w serwisie.';
+
+  @override
+  String get passkeyAgentWarning =>
+      'Agent będzie mógł logować się bez kolejnych pytań, dopóki dostęp jest ważny.';
+
+  @override
+  String importPasskeyUnsupportedAlgorithm(String algorithm) {
+    return 'Pominięto - nieobsługiwany algorytm ($algorithm)';
+  }
+
+  @override
+  String exportPasskeysOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'CSV pominie $count passkeya',
+      many: 'CSV pominie $count passkeyów',
+      few: 'CSV pominie $count passkeye',
+      one: 'CSV pominie 1 passkey',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passkeySaveTitle => 'Zapisać passkey w Palladinie?';
+
+  @override
+  String get passkeySignInTitle => 'Zaloguj passkeyem';
+
+  @override
+  String get passkeyInjectDesc => 'Loguje w przeglądarce.';
 }

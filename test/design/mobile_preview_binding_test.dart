@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,6 +34,17 @@ void main() {
 
       expect(binding.lifecycleState, AppLifecycleState.resumed);
       expect(observer.states, isEmpty);
+    },
+  );
+
+  test(
+    'copied fixtures stay in memory instead of the browser clipboard',
+    () async {
+      await Clipboard.setData(const ClipboardData(text: 'PREVIEW-ONLY'));
+      expect(
+        (await Clipboard.getData(Clipboard.kTextPlain))?.text,
+        'PREVIEW-ONLY',
+      );
     },
   );
 }

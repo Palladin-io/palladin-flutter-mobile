@@ -2,6 +2,7 @@ import '../../../../core/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_symbols.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/widgets/primary_button.dart';
@@ -240,7 +241,8 @@ class _PreviewRow extends StatelessWidget {
     ].join(' · ');
 
     return Opacity(
-      opacity: active ? 1 : 0.45,
+      // An unsupported row dims everything except the reason.
+      opacity: active || item.unsupported ? 1 : 0.45,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.cardPadding),
         decoration: BoxDecoration(
@@ -254,71 +256,100 @@ class _PreviewRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          parsed.name ?? l10n.importUntitledFallback,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.onSurface(brightness),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (item.hasConflict) ...[
-                        const SizedBox(width: AppSpacing.chipGap),
-                        StatusBadge(
-                          label: l10n.importConflictBadge,
-                          color: AppColors.vaultPeach,
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.onSurfaceMuted(brightness),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                  if (parsed.totp != null || parsed.notes != null) ...[
-                    const SizedBox(height: AppSpacing.innerGap),
-                    Row(
+                  Opacity(
+                    opacity: item.unsupported ? 0.45 : 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (parsed.totp != null)
-                          _MetaChip(
-                            icon: Icons.shield_outlined,
-                            label: l10n.importTotpBadge,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                parsed.name ?? l10n.importUntitledFallback,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.onSurface(brightness),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (item.hasConflict) ...[
+                              const SizedBox(width: AppSpacing.chipGap),
+                              StatusBadge(
+                                label: l10n.importConflictBadge,
+                                color: AppColors.vaultPeach,
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.onSurfaceMuted(brightness),
+                              fontSize: 12,
+                            ),
                           ),
-                        if (parsed.totp != null && parsed.notes != null)
-                          const SizedBox(width: AppSpacing.chipGap),
-                        if (parsed.notes != null)
+                        ],
+                        if (parsed.passkey != null) ...[
+                          const SizedBox(height: AppSpacing.innerGap),
                           _MetaChip(
-                            icon: Icons.notes_outlined,
-                            label: l10n.importNotesBadge,
+                            icon: AppSymbols.passkey,
+                            label: l10n.entryTypePasskey,
                           ),
+                        ],
+                        if (parsed.totp != null || parsed.notes != null) ...[
+                          const SizedBox(height: AppSpacing.innerGap),
+                          Row(
+                            children: [
+                              if (parsed.totp != null)
+                                _MetaChip(
+                                  icon: Icons.shield_outlined,
+                                  label: l10n.importTotpBadge,
+                                ),
+                              if (parsed.totp != null && parsed.notes != null)
+                                const SizedBox(width: AppSpacing.chipGap),
+                              if (parsed.notes != null)
+                                _MetaChip(
+                                  icon: Icons.notes_outlined,
+                                  label: l10n.importNotesBadge,
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
-                  ],
+                  ),
+                  if (parsed.passkey case final passkey?)
+                    if (!passkey.supported) ...[
+                      const SizedBox(height: AppSpacing.innerGap),
+                      Text(
+                        l10n.importPasskeyUnsupportedAlgorithm(
+                          passkey.algorithm,
+                        ),
+                        style: TextStyle(
+                          color: AppColors.onSurface(brightness),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                 ],
               ),
             ),
             const SizedBox(width: AppSpacing.innerGap),
             // Passwords are never rendered — only a masked marker.
-            Checkbox(
-              value: item.included,
-              onChanged: (_) => onToggle(),
-              activeColor: AppColors.brandRed,
-              side: BorderSide(color: AppColors.cardBorder(brightness)),
-            ),
+            if (!item.unsupported)
+              Checkbox(
+                value: item.included,
+                onChanged: (_) => onToggle(),
+                activeColor: AppColors.brandRed,
+                side: BorderSide(color: AppColors.cardBorder(brightness)),
+              ),
           ],
         ),
       ),

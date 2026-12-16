@@ -4,6 +4,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../vault/presentation/passkey_subtitle.dart';
 import '../../domain/entities/inbox_notification.dart';
 import '../../domain/exceptions/notification_center_exceptions.dart';
 
@@ -95,13 +96,19 @@ List<({String label, String value})> notificationRows(
   final dash = l10n.notifPlaceholder;
   String row(String key) => _str(n, key) ?? dash;
   final entry = _entryLabel(l10n, n);
+  final account = (
+    label: l10n.entryUsernameLabel,
+    value: n.metadata['entryIsPasskey'] == true
+        ? passkeySubtitle(l10n, _str(n, 'entryUsername'))
+        : row('entryUsername'),
+  );
 
   switch (n.type) {
     case 'entry_share_received':
       final shareId = _str(n, 'shareId');
       return [
         (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
+        account,
         (
           label: l10n.notifRowShare,
           value: shareId == null ? dash : _shortId(shareId),
@@ -114,7 +121,7 @@ List<({String label, String value})> notificationRows(
     case 'grant_pending':
       return [
         (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
+        account,
         (label: l10n.notifRowMethods, value: row('methods')),
         (label: l10n.notifRowReason, value: row('reason')),
       ];
@@ -157,14 +164,14 @@ List<({String label, String value})> notificationRows(
     case 'grant_revoked':
       return [
         (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
+        account,
         (label: l10n.notifRowReason, value: row('reason')),
         (label: l10n.notifRowBy, value: row('actorName')),
       ];
     default:
       return [
         (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
+        account,
         (label: l10n.notifRowReason, value: row('reason')),
         (label: l10n.notifRowBy, value: row('actorName')),
       ];

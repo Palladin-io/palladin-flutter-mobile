@@ -358,6 +358,7 @@ class EditEntryCubit extends Cubit<EditEntryState> {
     final type = rawType is int
         ? EntryTypeExtension.fromWire(rawType)
         : fallback.type;
+    final createdAt = DateTime.tryParse(entry['createdAt']?.toString() ?? '');
     final updatedAt = DateTime.tryParse(entry['updatedAt']?.toString() ?? '');
     return EntryEntity(
       id: fallback.id,
@@ -367,7 +368,7 @@ class EditEntryCubit extends Cubit<EditEntryState> {
       icon: secret['iconReference'] as String? ?? fallback.icon,
       type: type,
       urlDomain: fallback.urlDomain,
-      createdAt: fallback.createdAt,
+      createdAt: createdAt ?? fallback.createdAt,
       updatedAt: updatedAt ?? fallback.updatedAt,
       lastAccessedAt: fallback.lastAccessedAt,
       accessCount: fallback.accessCount,

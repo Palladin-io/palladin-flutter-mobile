@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' show PalladinCrypto;
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/router/app_router.dart';
+import 'package:mobile_palladin/core/theme/app_colors.dart';
 import 'package:mobile_palladin/core/theme/app_theme.dart';
 import 'package:mobile_palladin/core/theme/theme_cubit.dart';
 import 'package:mobile_palladin/core/l10n/locale_cubit.dart';
@@ -19,15 +22,20 @@ import 'bootstrap.dart';
 import 'activity_adapters.dart';
 import 'pairing_adapters.dart';
 import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
+import 'passkey_adapters.dart';
+import 'passkey_states.dart';
+import 'preview_params.dart';
 import 'vault_adapters.dart';
 
 Future<void> main() async {
   PreviewBinding();
+  await PalladinCrypto.init();
   await registerPreviewBootstrap();
   await registerVaultPreview();
   registerActivityPreview();
   await registerSettingsPreview();
   registerPairingPreview();
+  await registerPasskeyPreview();
   final auth = getIt<AuthBloc>().state;
   if (auth is AuthAuthenticated) {
     await getIt<VaultListCubit>().loadVaults(auth.privateKey);
@@ -53,8 +61,9 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
     super.initState();
     // Simulates an opened approval link; with `screen=unlock` it resumes
     // after unlocking, like a native app link.
-    final pairingId = previewPairingIds[Uri.base.queryParameters['pairing']];
+    final pairingId = previewPairingIds[previewParams['pairing']];
     if (pairingId != null) router.go(AppRoutes.agentPairing(pairingId));
+    openPasskeyState(router, previewParams['state']);
   }
 
   @override
@@ -75,7 +84,7 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
       BlocProvider<AuthBloc>.value(value: getIt<AuthBloc>()),
       BlocProvider(create: (_) => LibraryViewCubit(prefs)),
       BlocProvider(create: (_) => ThemeCubit(prefs, initial: prefs.theme)),
-      BlocProvider(create: (_) => LocaleCubit(prefs)),
+      BlocProvider(create: (_) => LocaleCubit(prefs, initial: prefs.language)),
     ],
     child: Builder(
       builder: (context) => MaterialApp.router(
@@ -88,7 +97,29 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => PreviewPhoneFrame(child: child!),
+        // A simulator is already a phone; only the browser needs the frame.
+        builder: (context, child) => kIsWeb
+            ? PreviewPhoneFrame(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child!,
+                    ValueListenableBuilder(
+                      valueListenable: passkeyStateReady,
+                      builder: (context, ready, _) => ready
+                          ? const SizedBox.shrink()
+                          : IgnorePointer(
+                              child: ColoredBox(
+                                color: AppColors.cardFill(
+                                  Theme.of(context).brightness,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              )
+            : child!,
       ),
     ),
   );

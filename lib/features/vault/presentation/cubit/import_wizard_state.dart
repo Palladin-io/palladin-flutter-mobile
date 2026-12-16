@@ -33,6 +33,9 @@ class ImportPreviewItem {
 
   bool get hasConflict => conflict != null;
 
+  /// Shown with a reason, but can never be selected.
+  bool get unsupported => parsed.passkey?.supported == false;
+
   ImportPreviewItem copyWith({bool? included}) => ImportPreviewItem(
     parsed: parsed,
     conflict: conflict,
@@ -149,7 +152,7 @@ extension ImportPreviewItemResolution on ImportPreviewItem {
   /// [strategy] into account: a conflicting item set to "skip" is
   /// excluded even if the user left it toggled on.
   bool effectiveIncluded(ImportConflictStrategy strategy) {
-    if (!included) return false;
+    if (!included || unsupported) return false;
     if (hasConflict && strategy == ImportConflictStrategy.skip) return false;
     return true;
   }

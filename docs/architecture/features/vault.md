@@ -77,7 +77,8 @@ insets used by other screens. The remembered view is a
 device-local UI preference and persists no decrypted library content.
 
 Global Entries joins the accessible Vault list with active, non-corrupt runtime
-MemberIndex records. Search is the only exposed filter and alphabetical ordering
+MemberIndex records. Search and one Entry type
+filter (`EntryTypeFilter`, hidden behind `tune`) are exposed, and alphabetical ordering
 stays local. Sliver list
 rendering is lazy, while the full supported index remains searchable. Per-Vault
 sync failures are isolated; index invalidations re-read the authoritative runtime

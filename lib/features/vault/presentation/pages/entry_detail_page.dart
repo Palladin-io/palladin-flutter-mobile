@@ -23,10 +23,12 @@ import '../cubit/edit_entry_cubit.dart';
 import '../cubit/entry_agents_cubit.dart';
 import '../cubit/entry_history_cubit.dart';
 import 'entry_agents_tab.dart';
+import '../passkey_subtitle.dart';
 import '../widgets/entry_list_icon.dart';
 import 'entry_details_tab.dart';
 import 'entry_history_tab.dart';
 import 'entry_sharing_tab.dart';
+import 'unsupported_entry_page.dart';
 
 /// Result of [EntryDetailPage.push].
 sealed class EntryDetailResult {}
@@ -84,12 +86,14 @@ class EntryDetailPage extends StatelessWidget {
     ).push<EntryDetailResult>(
       MaterialPageRoute(
         builder: (_) {
-          final page = EntryDetailPage(
-            entry: entry,
-            wrappedVK: wrappedVK,
-            openAgentsTab: openAgentsTab,
-            showSharing: showSharing,
-          );
+          final page = entry.unsupportedType
+              ? UnsupportedEntryPage(entry: entry)
+              : EntryDetailPage(
+                  entry: entry,
+                  wrappedVK: wrappedVK,
+                  openAgentsTab: openAgentsTab,
+                  showSharing: showSharing,
+                );
           return inShell
               ? Column(
                   children: [
@@ -400,7 +404,14 @@ class _EntryDetailAppBar extends StatelessWidget
             child: FittedBox(child: EntryListIcon(entry: entry)),
           ),
           const SizedBox(width: AppSpacing.innerGap),
-          Expanded(child: AppBarTitle(title: entry.label)),
+          Expanded(
+            child: AppBarTitle(
+              title: entry.label,
+              subtitle: entry.type == EntryType.passkey
+                  ? passkeySubtitle(l10n, entry.username)
+                  : null,
+            ),
+          ),
         ],
       ),
       // Cancel sits beside the name at the very top — visible only while the
