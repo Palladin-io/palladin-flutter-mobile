@@ -6112,4 +6112,187 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get agentPairingRejected =>
       'This pairing request has already been rejected.';
+
+  @override
+  String get notifTitleSubmissionPending => 'Agent submission';
+
+  @override
+  String get notifTitleSubmissionResolved => 'Submission handled';
+
+  @override
+  String notifSubSubmissionPending(String agent) {
+    return '$agent proposed a secret';
+  }
+
+  @override
+  String get notifRowProposal => 'Proposal';
+
+  @override
+  String get notifRowWebsite => 'Website';
+
+  @override
+  String get submissionKindNew => 'New entry';
+
+  @override
+  String get submissionKindUpdate => 'Password update';
+
+  @override
+  String get submissionTypeCredential => 'Credential';
+
+  @override
+  String get submissionTypeKey => 'Key';
+
+  @override
+  String get inboxReviewAction => 'Review';
+
+  @override
+  String get inboxRestoreAction => 'Restore';
+
+  @override
+  String get submissionReviewTitle => 'Submission review';
+
+  @override
+  String get submissionHeadlineNew => 'Proposes a new entry';
+
+  @override
+  String get submissionHeadlineUpdate => 'Proposes a new password';
+
+  @override
+  String get submissionFieldEntry => 'Entry';
+
+  @override
+  String get submissionFieldName => 'Name';
+
+  @override
+  String get submissionFieldVault => 'Vault';
+
+  @override
+  String get submissionFieldNewPassword => 'New password';
+
+  @override
+  String get submissionFieldSubmitted => 'Submitted';
+
+  @override
+  String get submissionUpdateWarningTitle =>
+      'Password probably already changed';
+
+  @override
+  String get submissionUpdateWarning =>
+      'The agent has most likely already changed this password on the website. If you deny this update, the entry keeps the old password and you may be locked out of the account.';
+
+  @override
+  String get submissionDenied => 'Moved to trash';
+
+  @override
+  String get submissionApproved => 'Saved to the vault';
+
+  @override
+  String get submissionRestored => 'Submission restored';
+
+  @override
+  String get submissionNameRequired => 'Enter a name.';
+
+  @override
+  String get submissionRetry => 'Retry';
+
+  @override
+  String get submissionFieldValue => 'Value';
+
+  @override
+  String get submissionFieldNewName => 'New name';
+
+  @override
+  String get submissionUnknownEntry => 'An entry you cannot see';
+
+  @override
+  String get submissionUnverified =>
+      'This submission failed verification and was not opened. Do not approve it.';
+
+  @override
+  String get submissionLoadFailed => 'Could not open this submission.';
+
+  @override
+  String get submissionApproverKeysTitle => 'Review key not ready';
+
+  @override
+  String get submissionApproverKeysUnavailable =>
+      'Your account cannot open agent submissions yet. The review key is set up in the web panel. You can still deny this submission.';
+
+  @override
+  String get submissionStaleTitle => 'Entry changed';
+
+  @override
+  String get submissionStale =>
+      'The entry was changed after the agent made this proposal, so it cannot be applied. Deny it and ask the agent to submit again.';
+
+  @override
+  String get submissionTypeMismatchTitle => 'Different entry type';
+
+  @override
+  String get submissionTypeMismatch =>
+      'The target entry has a different type than this proposal. Deny it and ask the agent to submit again.';
+
+  @override
+  String get submissionSecretNotNfc =>
+      'This secret uses a Unicode form that Palladin cannot store without changing it, so it was not saved. Deny it and ask the agent to submit again.';
+
+  @override
+  String get submissionDecidedElsewhere =>
+      'This submission was already decided.';
+
+  @override
+  String get submissionAgentHasAccess =>
+      'The agent already has access. Review the access setting and try again.';
+
+  @override
+  String get submissionApproveFailed => 'Could not approve the submission.';
+
+  @override
+  String get submissionDenyFailed => 'Could not deny the submission.';
+
+  @override
+  String get submissionRestoreFailed => 'Could not restore the submission.';
+
+  @override
+  String submissionDuplicate(String label, String vault) {
+    return 'A similar entry already exists: $label in $vault.';
+  }
+
+  @override
+  String get submissionAccessTitle => 'Agent access';
+
+  @override
+  String submissionAccessGrant(String agent) {
+    return 'Give $agent access';
+  }
+
+  @override
+  String get submissionAccessDefault =>
+      'Inject only, this entry only, no expiry or use limit.';
+
+  @override
+  String submissionAccessNone(String agent) {
+    return '$agent gets no access to this entry.';
+  }
+
+  @override
+  String submissionAccessFull(String agent) {
+    return '$agent already has full access to this vault. Approving does not change it; revoke it in the vault\'s Agents tab.';
+  }
+
+  @override
+  String submissionAccessEntry(String agent) {
+    return '$agent already has access to this entry. Approving does not change it.';
+  }
+
+  @override
+  String get submissionAccessFailed =>
+      'Could not check the agent\'s current access.';
+
+  @override
+  String get submissionOpenEntry => 'Open entry';
+
+  @override
+  String get submissionCustomFieldsPolicy =>
+      'New custom fields are not shared with agents.';
 }

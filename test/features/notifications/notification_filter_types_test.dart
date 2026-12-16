@@ -4,6 +4,7 @@ import 'package:mobile_palladin/features/notifications/presentation/widgets/noti
 void main() {
   test('filter offers every MVP notification type, no duplicates', () {
     expect(notificationFilterTypes.toSet(), {
+      'submission_pending',
       'grant_pending',
       'agent_pending',
       'credential_stale',
@@ -21,8 +22,9 @@ void main() {
   });
 
   test('action-required types lead the filter order', () {
-    expect(notificationFilterTypes.first, 'grant_pending');
-    expect(notificationFilterTypes.take(3), [
+    expect(notificationFilterTypes.first, 'submission_pending');
+    expect(notificationFilterTypes.take(4), [
+      'submission_pending',
       'grant_pending',
       'agent_pending',
       'credential_stale',

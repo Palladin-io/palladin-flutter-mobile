@@ -46,6 +46,8 @@ import 'features/notifications/data/services/notification_signalr_service.dart';
 import 'features/notifications/data/services/push_notification_service.dart';
 import 'features/notifications/domain/entities/push_message.dart';
 import 'features/notifications/presentation/cubit/notification_center_cubit.dart';
+import 'core/permissions.dart';
+import 'features/submissions/presentation/cubit/submissions_cubit.dart';
 import 'features/notifications/presentation/notification_foreground_repair.dart';
 import 'features/notifications/presentation/cubit/push_navigation_cubit.dart';
 import 'features/dashboard/presentation/cubit/dashboard_cubit.dart';
@@ -435,6 +437,17 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     getIt<NotificationCenterCubit>().refresh();
   }
 
+  void _refreshSubmissions() {
+    final state = _authBloc.state;
+    if (state is! AuthAuthenticated ||
+        (state.permissions & Permissions.grantManage) == 0) {
+      return;
+    }
+    getIt<SubmissionsCubit>().refresh(
+      memberPrivateKey: state.isVaultLocked ? null : state.privateKey,
+    );
+  }
+
   /// A foreground push arrived — refresh the Inbox plus the source list it
   /// affects. Best-effort and auth-gated.
   void _onForegroundPush(PushMessage message) {
@@ -454,6 +467,8 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       case PushNotificationType.credentialStale:
         // Inbox already refreshed above; nothing else to sync.
         break;
+      case PushNotificationType.submissionPending:
+        _refreshSubmissions();
       case PushNotificationType.unknown:
         break;
     }
@@ -640,13 +655,19 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         listeners: [
           BlocListener<AuthBloc, AuthState>(
             listenWhen: SearchSessionController.replacesUnlockedSession,
-            listener: (_, state) => _searchSession.replaceUnlockedSession(
-              state as AuthAuthenticated,
-              invalidatePreparation: () {
-                _vaultList.lock();
-                _memberIndexPreparation.lock();
-              },
-            ),
+            listener: (_, state) {
+              final authenticated = state as AuthAuthenticated;
+              // A key swap without a lock in between must not keep hosts
+              // verified with the previous key or another account's lists.
+              getIt<SubmissionsCubit>().sessionReplaced(authenticated.userId);
+              _searchSession.replaceUnlockedSession(
+                authenticated,
+                invalidatePreparation: () {
+                  _vaultList.lock();
+                  _memberIndexPreparation.lock();
+                },
+              );
+            },
           ),
           // Auth-driven push token lifecycle: register on login, remove
           // on logout. Runs only on state class transitions so a key
@@ -707,6 +728,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               _dashboard.lock();
               _searchSession.lock();
               getIt<NotificationCenterCubit>().lock();
+              getIt<SubmissionsCubit>().lock();
               _vaultRotation.pause();
               _agentDiscovery.suspend();
               _exportService.cancel();
@@ -716,6 +738,16 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                 ..clearLiveImages();
               unawaited(_cleanupExportStaging());
             },
+          ),
+          // Losing access management ends every submission review and drops
+          // the submission presentation of the Inbox.
+          BlocListener<AuthBloc, AuthState>(
+            listenWhen: (previous, current) =>
+                previous is AuthAuthenticated &&
+                (previous.permissions & Permissions.grantManage) != 0 &&
+                current is AuthAuthenticated &&
+                (current.permissions & Permissions.grantManage) == 0,
+            listener: (_, _) => getIt<SubmissionsCubit>().reset(),
           ),
           // Deep-link: navigate when a tapped notification resolves to a
           // route, then clear the cubit so the next tap re-fires.
@@ -899,6 +931,7 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       _pushService.unregister();
       _signalR.disconnect();
       getIt<NotificationCenterCubit>().reset();
+      getIt<SubmissionsCubit>().reset();
       _pushNavigationCubit.reset();
       if (_supportsAutoFill) unawaited(_clearAutoFillAfterSessionLoss());
     }

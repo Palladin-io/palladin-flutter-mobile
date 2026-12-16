@@ -29,6 +29,7 @@ The **shared widget catalog lives in [`../../CLAUDE.md`](../../CLAUDE.md)** (sec
 | [features/approval.md](features/approval.md) | Zero-knowledge grant approval/denial sheets |
 | [features/grants.md](features/grants.md) | Org grant history feed + per-context grants tab |
 | [features/notifications.md](features/notifications.md) | Inbox, preferences, FCM/SignalR |
+| [features/submissions.md](features/submissions.md) | Agent submission review and decisions |
 | [features/audit.md](features/audit.md) | Audit log viewer (global page + embedded tabs) |
 | [features/settings.md](features/settings.md) | Org/user settings (hosts the `ApiKey` domain) |
 | [features/api_keys.md](features/api_keys.md) | API key list/detail/generate/revoke |

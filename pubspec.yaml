@@ -47,7 +47,7 @@ dependencies:
   palladin_crypto:
     git:
       url: https://github.com/Palladin-io/palladin-crypto.git
-      ref: feat/cvt-690-rust-core
+      ref: 147d71291a267c1ae8148dfa4768038b9f9ca4be
       path: dart/palladin_crypto
 
   # BIP-39 mnemonic for recovery key

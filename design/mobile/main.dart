@@ -19,6 +19,7 @@ import 'bootstrap.dart';
 import 'activity_adapters.dart';
 import 'pairing_adapters.dart';
 import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
+import 'submission_adapters.dart';
 import 'vault_adapters.dart';
 
 Future<void> main() async {
@@ -28,6 +29,7 @@ Future<void> main() async {
   registerActivityPreview();
   await registerSettingsPreview();
   registerPairingPreview();
+  registerSubmissionPreview();
   final auth = getIt<AuthBloc>().state;
   if (auth is AuthAuthenticated) {
     await getIt<VaultListCubit>().loadVaults(auth.privateKey);
@@ -55,6 +57,19 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
     // after unlocking, like a native app link.
     final pairingId = previewPairingIds[Uri.base.queryParameters['pairing']];
     if (pairingId != null) router.go(AppRoutes.agentPairing(pairingId));
+    // `inbox` opens the Inbox; `submission=new|update` simulates a push tap
+    // that lands on the review screen above the Inbox.
+    final params = Uri.base.queryParameters;
+    if (params.containsKey('inbox') || params.containsKey('submission')) {
+      router.go('/inbox');
+    }
+    final submission = params['submission'];
+    if (submission != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) =>
+            router.push(AppRoutes.submissionReview('submission-$submission')),
+      );
+    }
   }
 
   @override

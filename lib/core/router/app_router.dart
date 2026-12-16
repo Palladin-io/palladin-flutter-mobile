@@ -1,3 +1,4 @@
+import '../../features/submissions/presentation/pages/submission_review_page.dart';
 import '../../features/privacy/presentation/privacy_settings_page.dart';
 
 import 'dart:async';
@@ -91,6 +92,12 @@ abstract final class AppRoutes {
   static String settingsApiKey(String keyId) => '$settingsApiKeys/$keyId';
 
   static const String agents = '/agents';
+  static const String submissionReviewPrefix = '/submissions/';
+
+  /// Full-screen review of one pending Agent submission.
+  static String submissionReview(String submissionId) =>
+      '$submissionReviewPrefix$submissionId';
+
   static const String agentPairingPrefix = '/agent-pairing/';
 
   /// External browser-pairing approval link target.
@@ -356,6 +363,12 @@ GoRouter createRouter(
         // nav. Guarded by the unlock redirect above (needs a session).
         path: '/change-password',
         builder: (_, _) => const ChangePasswordPage(),
+      ),
+      GoRoute(
+        path: '${AppRoutes.submissionReviewPrefix}:submissionId',
+        builder: (_, state) => SubmissionReviewPage(
+          submissionId: state.pathParameters['submissionId']!,
+        ),
       ),
       GoRoute(
         // TOTP enrollment — pushed from Settings › Security.

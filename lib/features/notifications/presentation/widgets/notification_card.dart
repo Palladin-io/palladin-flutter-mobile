@@ -7,6 +7,8 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/presentation/widgets/agent_avatar.dart';
 import '../../../grants/presentation/widgets/org_grant_card.dart'
     show GrantDetailRow;
+import '../../../vault/domain/entities/entry_entity.dart';
+import '../../../vault/presentation/widgets/entry_list_icon.dart';
 import '../../domain/entities/inbox_notification.dart';
 import 'notification_format.dart';
 
@@ -34,6 +36,7 @@ class NotificationCard extends StatelessWidget {
     this.primaryLabel,
     this.secondaryLabel,
     this.primaryTone = NotificationPrimaryTone.positive,
+    this.primaryIcon = Icons.check,
     this.onView,
     this.viewLabel,
     this.isBusy = false,
@@ -49,6 +52,9 @@ class NotificationCard extends StatelessWidget {
 
   /// Background tone of the primary action (positive = teal, danger = red).
   final NotificationPrimaryTone primaryTone;
+
+  /// Glyph of the primary action (Approve ✓ by default).
+  final IconData primaryIcon;
 
   /// Secondary footer button (Deny).
   final VoidCallback? onSecondary;
@@ -67,6 +73,7 @@ class NotificationCard extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final glyphTint = notificationGlyphTint(item);
     final rows = notificationRows(l10n, item);
+    final siteIcon = notificationSubmissionSiteIcon(item);
     final hasFooter =
         onPrimary != null || onSecondary != null || onView != null;
 
@@ -120,6 +127,16 @@ class NotificationCard extends StatelessWidget {
                       GrantDetailRow(
                         label: rows[i].label,
                         value: rows[i].value,
+                        valueLeading: siteIcon != null && i == rows.length - 1
+                            ? EntryListIcon.reference(
+                                icon: siteIcon,
+                                type: EntryType.credential,
+                                vaultId: '',
+                                entryId: item.subjectId,
+                                size: 14,
+                                framed: false,
+                              )
+                            : null,
                         maxLines: item.type == 'entry_share_received'
                             ? null
                             : 1,
@@ -138,6 +155,7 @@ class NotificationCard extends StatelessWidget {
                 onView: onView,
                 viewLabel: viewLabel,
                 primaryTone: primaryTone,
+                primaryIcon: primaryIcon,
                 isBusy: isBusy,
               ),
           ],
@@ -241,7 +259,7 @@ class _Header extends StatelessWidget {
 }
 
 /// Tone of the primary footer action — drives its background color.
-enum NotificationPrimaryTone { positive, danger }
+enum NotificationPrimaryTone { positive, danger, neutral }
 
 class _Footer extends StatelessWidget {
   const _Footer({
@@ -252,6 +270,7 @@ class _Footer extends StatelessWidget {
     required this.onView,
     required this.viewLabel,
     required this.primaryTone,
+    required this.primaryIcon,
     required this.isBusy,
   });
 
@@ -262,6 +281,7 @@ class _Footer extends StatelessWidget {
   final VoidCallback? onView;
   final String? viewLabel;
   final NotificationPrimaryTone primaryTone;
+  final IconData primaryIcon;
   final bool isBusy;
 
   /// Fixed height for every footer slot so buttons line up across cards
@@ -288,7 +308,8 @@ class _Footer extends StatelessWidget {
                       ),
                     ),
                 ],
-                if (onPrimary != null) Expanded(child: _primaryButton()),
+                if (onPrimary != null)
+                  Expanded(child: _primaryButton(brightness)),
               ],
             )
           : _viewLink(brightness),
@@ -309,12 +330,14 @@ class _Footer extends StatelessWidget {
     onPressed: isBusy ? null : onSecondary,
   );
 
-  Widget _primaryButton() => _action(
+  Widget _primaryButton(Brightness brightness) => _action(
     label: primaryLabel ?? '',
-    icon: Icons.check,
-    color: primaryTone == NotificationPrimaryTone.positive
-        ? AppColors.positiveAccent
-        : AppColors.brandRed,
+    icon: primaryIcon,
+    color: switch (primaryTone) {
+      NotificationPrimaryTone.positive => AppColors.positiveAccent,
+      NotificationPrimaryTone.danger => AppColors.brandRed,
+      NotificationPrimaryTone.neutral => AppColors.onSurfaceMuted(brightness),
+    },
     onPressed: isBusy ? null : onPrimary,
     loading: isBusy,
   );
