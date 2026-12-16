@@ -25,7 +25,10 @@ class _PairingFixtures extends Interceptor {
   final _completed = <String>{};
 
   @override
-  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     final segments = Uri.parse(options.path).pathSegments;
     final id = segments.length > 2 ? segments[2] : '';
     final action = segments.skip(3).join('/');
@@ -54,6 +57,8 @@ class _PairingFixtures extends Interceptor {
       case 'display-name/reserve':
         handler.resolve(reply());
       case 'approve' || 'approve-with-new-key':
+        // Long enough to see the busy action.
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
         _completed.add(id);
         handler.resolve(reply({'agentId': _activate(fixture, body)}));
       case 'reject':

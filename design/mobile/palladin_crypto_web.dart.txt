@@ -1,0 +1,54 @@
+/// Browser-safe entry file of `palladin_crypto`, used only by the offline
+/// mobile preview build (`design/mobile/build_web.sh`). The original entry
+/// imports `dart:io` and native library loaders that do not exist on the web.
+library;
+
+import 'src/rust/frb_generated.dart';
+
+export 'src/rust/api/account.dart';
+export 'src/rust/api/asset.dart';
+export 'src/rust/api/entry_share.dart';
+export 'src/rust/api/error.dart';
+export 'src/rust/api/handle.dart';
+export 'src/rust/api/plaintext.dart';
+export 'src/rust/api/identity.dart';
+export 'src/rust/api/primitives.dart';
+export 'src/rust/api/protocol.dart';
+export 'src/rust/api/script.dart';
+export 'src/rust/api/search.dart';
+export 'src/rust/api/submission.dart';
+export 'src/rust/api/transfer.dart';
+export 'src/rust/api/vault.dart';
+
+/// The preview runs on fictional data: instead of the core, a stand-in
+/// answers the few pure helpers the UI uses (hostname matching) and fails
+/// loudly for every cryptographic operation.
+abstract final class PalladinCrypto {
+  static Future<void> init() async {
+    RustLib.initMock(api: _PreviewApi());
+  }
+}
+
+class _PreviewApi implements RustLibApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    final name = invocation.memberName;
+    final args = invocation.namedArguments;
+    if (name == #crateApiPlaintextCredentialHost) {
+      return _host(args[#urlOrHost] as String);
+    }
+    if (name == #crateApiPlaintextSameCredentialHost) {
+      final values = args.values.whereType<String>().map(_host).toList();
+      return values.length == 2 && values[0] != null && values[0] == values[1];
+    }
+    throw UnsupportedError('Preview has no crypto core: $name');
+  }
+
+  static String? _host(String value) {
+    final input = value.trim().toLowerCase();
+    if (input.isEmpty) return null;
+    final uri = Uri.tryParse(input.contains('://') ? input : 'https://$input');
+    final host = uri?.host ?? '';
+    return host.isEmpty ? null : host;
+  }
+}

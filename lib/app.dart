@@ -53,7 +53,6 @@ import 'features/notifications/presentation/cubit/push_navigation_cubit.dart';
 import 'features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import 'features/dashboard/presentation/cubit/search_session_controller.dart';
 import 'features/vault/data/services/agent_discovery_reconciler.dart';
-import 'features/vault/data/services/agent_tests_vault_seeder.dart';
 import 'features/vault/data/services/member_index_preparation_service.dart';
 import 'features/vault/data/services/member_sync_session_authority_provider.dart';
 import 'features/vault/data/services/member_sync_service.dart';
@@ -61,7 +60,6 @@ import 'features/vault/data/services/encrypted_presentation_asset_service.dart';
 import 'features/vault/data/export/canonical_export_service.dart';
 import 'features/vault/data/export/protected_export_staging.dart';
 import 'features/vault/domain/exceptions/vault_exceptions.dart';
-import 'features/vault/presentation/agent_tests_auto_seed.dart';
 import 'features/vault/presentation/cubit/vault_list_cubit.dart';
 import 'features/vault/data/services/entry_sharing/entry_share_ingress.dart';
 import 'features/vault/data/services/entry_sharing/entry_share_recipient_authority.dart';
@@ -149,14 +147,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       GeneratedPasswordHistoryBridge();
   final AutoFillSaveController _autoFillSave = AutoFillSaveController();
   StreamSubscription<AuthState>? _autoFillSaveAuth;
-  final AgentTestsVaultSeeder _agentTestsSeeder =
-      getIt<AgentTestsVaultSeeder>();
-  late final AgentTestsAutoSeed _agentTestsAutoSeed = AgentTestsAutoSeed(
-    seeder: _agentTestsSeeder,
-    auth: _authBloc,
-    vaults: _vaultList,
-  );
-  StreamSubscription<void>? _agentTestsRequests;
   Future<String?> _historyActivation = Future<String?>.value(null);
   final OrganizationMemberDirectoryService _memberDirectory =
       getIt<OrganizationMemberDirectoryService>();
@@ -224,9 +214,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       });
     };
     _autoFillSaveAuth = _authBloc.stream.listen(_synchronizeAutoFillSave);
-    _agentTestsRequests = _agentTestsSeeder.requests.listen(
-      (_) => unawaited(_agentTestsAutoSeed.run()),
-    );
     _synchronizeAutoFillSave(_authBloc.state);
     _inboxRepair =
         NotificationForegroundRepair(
@@ -328,7 +315,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       unawaited(_autoFillSource.endSession().catchError((Object _) {}));
     }
     unawaited(_autoFillSaveAuth?.cancel());
-    unawaited(_agentTestsRequests?.cancel());
     _autoFillSave.dispose();
     WidgetsBinding.instance.removeObserver(this);
     AppAuthPrompt.active.removeListener(_syncPrivacyCover);
@@ -694,7 +680,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                 _agentDiscovery.resume();
               }
               unawaited(_agentDiscovery.reconcile(authenticated.privateKey!));
-              unawaited(_agentTestsAutoSeed.run());
             },
           ),
           BlocListener<AuthBloc, AuthState>(

@@ -18,6 +18,7 @@ import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/domain/exceptions/agents_exceptions.dart';
 import '../../../agents/domain/repositories/agents_repository.dart';
+import '../../../agents/presentation/bloc/agents_cubit.dart';
 import '../../../agents/presentation/widgets/agent_format.dart';
 import '../../../agents/presentation/widgets/approve_agent_sheet.dart';
 import '../../../approval/presentation/widgets/approve_grant_sheet.dart';
@@ -338,6 +339,8 @@ class _DashboardViewState extends State<_DashboardView> {
 
     final details = await ApproveAgentSheet.show(
       context,
+      agentId: grant.agentId,
+      agent: getIt<AgentsCubit>().state.agentById(grant.agentId),
       initialName: grant.agentName,
       keyProtection: grant.agentKeyProtection,
     );
@@ -449,9 +452,8 @@ class _DashboardViewState extends State<_DashboardView> {
                   height: 1,
                   thickness: 1,
                   indent: AppSpacing.screenH + AppSpacing.innerGap + 32,
-                  color: AppColors.onSurface(
-                    brightness,
-                  ).withValues(alpha: 0.06),
+                  color: AppColors.onSurface(brightness)
+                      .withValues(alpha: 0.06),
                 ),
               _RecentEntryRow(
                 entry: entries[i],
@@ -764,9 +766,8 @@ class _DashboardViewState extends State<_DashboardView> {
             sliver: SliverList.list(
               children: [
                 _SectionHeader(
-                  title: AppLocalizations.of(
-                    context,
-                  )!.dashboardPendingApprovals,
+                  title: AppLocalizations.of(context)!
+                      .dashboardPendingApprovals,
                   // Reflect the true number of outstanding requests; hide the
                   // badge entirely if the count is somehow non-positive.
                   badge: pendingCount > 0 ? '$pendingCount' : null,

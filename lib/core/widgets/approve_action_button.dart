@@ -16,7 +16,9 @@ class ApproveActionButton extends StatelessWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData icon;
+
+  /// `null` shows the label alone.
+  final IconData? icon;
   final bool isLoading;
   final double height;
 
@@ -45,6 +47,8 @@ class ApproveActionButton extends StatelessWidget {
                   color: AppColors.positiveAccent,
                 ),
               )
+            : icon == null
+            ? null
             : Icon(
                 icon,
                 size: 16,

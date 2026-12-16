@@ -64,6 +64,8 @@ class _AgentDetailView extends StatelessWidget {
   Future<void> _onApprove(BuildContext context, Agent agent) async {
     final result = await ApproveAgentSheet.show(
       context,
+      agentId: agent.agentId,
+      agent: agent,
       initialName: agent.name,
       initialType: agent.type,
       keyProtection: agent.keyProtection,

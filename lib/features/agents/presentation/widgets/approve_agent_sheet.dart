@@ -6,9 +6,12 @@ import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
+import '../../domain/entities/agent.dart';
 import '../../domain/entities/agent_key_protection.dart';
+import 'agent_approval_summary.dart';
 import 'agent_format.dart';
 import 'agent_icon_picker.dart';
+import 'agent_metadata_card.dart';
 import 'agent_type_autocomplete.dart';
 import 'agent_key_protection_row.dart';
 
@@ -30,18 +33,25 @@ typedef ApproveAgentResult = ({
 /// Mirrors the web panel's `ApproveAgentDialog`: title + subtitle, name
 /// input, agent-type autocomplete combobox (built-in suggestions + free
 /// form), icon picker (15 presets + "more" tile that opens a browser
-/// with the full glyph catalogue plus a six-color picker) and a 1:2
-/// footer with a subtle Cancel and a green tinted Approve button.
+/// with the full glyph catalogue plus a six-color picker) and an
+/// equal-width Cancel / Connect footer.
 ///
 /// Resolves to an [ApproveAgentResult] when the admin confirms, or
 /// `null` when they cancel / dismiss without confirming.
 class ApproveAgentSheet extends StatefulWidget {
   const ApproveAgentSheet({
     super.key,
+    required this.agentId,
+    this.agent,
     this.initialName,
     this.initialType,
     this.keyProtection,
   });
+
+  final String agentId;
+
+  /// Loaded Agent whose last-seen data is shown; `null` shows identity only.
+  final Agent? agent;
 
   /// Pre-fills the name input — pass the agent's existing display name
   /// so re-opening the sheet does not lose the prior input.
@@ -59,6 +69,8 @@ class ApproveAgentSheet extends StatefulWidget {
   /// cancel / dismiss.
   static Future<ApproveAgentResult?> show(
     BuildContext context, {
+    required String agentId,
+    Agent? agent,
     String? initialName,
     String? initialType,
     AgentKeyProtection? keyProtection,
@@ -69,6 +81,8 @@ class ApproveAgentSheet extends StatefulWidget {
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (_) => ApproveAgentSheet(
+        agentId: agentId,
+        agent: agent,
         initialName: initialName,
         initialType: initialType,
         keyProtection: keyProtection,
@@ -109,7 +123,7 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
     super.dispose();
   }
 
-  void _confirm() {
+  void _connect() {
     final name = _nameController.text.trim();
     final typeText = _selectedTypeValue?.trim() ?? '';
     // file:// paths are local — agent icon upload requires the agent ID which
@@ -132,6 +146,8 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final agent = widget.agent;
+    final protection = widget.keyProtection ?? agent?.keyProtection;
 
     return AppSheetFrame(
       title: l10n.agentApproveTitle,
@@ -140,8 +156,36 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AgentApprovalSummary(
+            agentId: widget.agentId,
+            name: _nameController.text,
+            type: _selectedTypeValue,
+            iconKey: _selectedIcon ?? agent?.iconKey,
+            iconColor: _selectedIcon == null
+                ? agent?.iconColor
+                : agentColorHex(_selectedColor),
+            rows: [
+              if (agent != null) ...[
+                AgentMetadataRow(
+                  label: l10n.agentsDetailLastHostname,
+                  value: agent.lastHostname ?? '—',
+                ),
+                AgentMetadataRow(
+                  label: l10n.agentsDetailLastIp,
+                  value: agent.lastIp ?? '—',
+                ),
+                AgentMetadataRow(
+                  label: l10n.agentsDetailPublicKey,
+                  value: agent.publicKeyDisplay,
+                ),
+              ],
+              if (protection != null) AgentKeyProtectionRow(value: protection),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
           OnboardingTextField(
             controller: _nameController,
+            onChanged: (_) => setState(() {}),
             label: l10n.agentNameLabel,
             hintText: l10n.agentNamePlaceholder,
             textCapitalization: TextCapitalization.words,
@@ -150,7 +194,7 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
           const SizedBox(height: AppSpacing.lg),
           AgentTypeAutocomplete(
             initialType: _selectedTypeValue,
-            onChanged: (value) => _selectedTypeValue = value,
+            onChanged: (value) => setState(() => _selectedTypeValue = value),
           ),
           const SizedBox(height: AppSpacing.lg),
           AgentIconPicker(
@@ -161,7 +205,7 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
               _selectedColor = color;
             }),
           ),
-          if (widget.keyProtection case final protection?) ...[
+          if (protection != null) ...[
             const SizedBox(height: AppSpacing.xl),
             AgentKeyProtectionInfo(value: protection),
           ],
@@ -169,10 +213,12 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
       ),
       footer: SheetActionButtons(
         onCancel: _cancel,
-        onConfirm: _confirm,
+        onConfirm: _connect,
         cancelLabel: l10n.apiKeysCancel,
-        confirmLabel: l10n.agentsApprove,
+        confirmLabel: l10n.agentConnect,
         confirmColor: AppColors.positiveAccent,
+        confirmIcon: null,
+        equalActions: true,
       ),
     );
   }

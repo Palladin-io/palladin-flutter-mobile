@@ -87,6 +87,7 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: ApproveAgentSheet(
+                agentId: 'a1',
                 initialName: 'Grok Bot',
                 keyProtection: level,
               ),
@@ -122,7 +123,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(
-            body: ApproveAgentSheet(initialName: 'Grok Bot'),
+            body: ApproveAgentSheet(agentId: 'a1', initialName: 'Grok Bot'),
           ),
         ),
       );

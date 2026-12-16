@@ -11,6 +11,7 @@ import 'package:mobile_palladin/features/agents/data/repositories/agent_pairing_
 import 'package:mobile_palladin/features/agents/domain/agent_pairing_metadata.dart';
 import 'package:mobile_palladin/features/agents/presentation/bloc/agent_pairing_cubit.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/add_agent_sheet.dart';
+import 'package:mobile_palladin/features/agents/presentation/widgets/agent_avatar.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/agent_pairing_sheet.dart';
 import 'package:mobile_palladin/core/widgets/icon_picker_grid.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/agent_format.dart';
@@ -36,7 +37,9 @@ void main() {
     tester,
   ) async {
     _phone(tester);
-    await tester.pumpWidget(_app(const ApproveAgentSheet(initialName: 'Bot')));
+    await tester.pumpWidget(
+      _app(const ApproveAgentSheet(agentId: 'a1', initialName: 'Bot')),
+    );
     await tester.ensureVisible(find.byType(IconMoreTile));
     await tester.tap(find.byType(IconMoreTile));
     await tester.pumpAndSettle();
@@ -86,6 +89,13 @@ void main() {
         'palladin pair-agent --id build-assistant '
         '--host https://api.stage.palladin.io --setup-descriptor '
         '${AgentPairingMetadata.setupDescriptor('Build assistant')}',
+      ),
+    );
+    expect(
+      copied,
+      contains(
+        'type returned by Palladin. Confirm the connection with `status` for '
+        'this profile; do not request access to any Entry just to test it.',
       ),
     );
     expect(find.text('Agent message copied'), findsOneWidget);
@@ -169,23 +179,23 @@ void main() {
 
       expect(find.text('sandbox-runner'), findsOneWidget);
       expect(find.text('MCowBQYD…Ed3k='), findsOneWidget);
-      // Editable inputs come first, then read-only metadata, then the zone.
+      // Identity and read-only data come first, then inputs, then the zone.
       double top(Finder finder) => tester.getTopLeft(finder).dy;
       final order = [
+        find.byType(AgentAvatar).first,
+        find.text('sandbox-runner'),
+        find.text('MCowBQYD…Ed3k='),
         find.text('Display name'),
         find.text('Agent type'),
         find.text('Logical API key'),
         find.text('Icon'),
-        find.text('sandbox-runner'),
       ];
       for (var k = 1; k < order.length; k++) {
         expect(top(order[k - 1]), lessThan(top(order[k])));
       }
-      expect(
-        top(find.text('sandbox-runner')),
-        lessThan(top(find.byType(InfoZone))),
-      );
-      expect(find.text('Claude Code'), findsOneWidget);
+      expect(top(find.text('Icon')), lessThan(top(find.byType(InfoZone))));
+      // Identity card and the prefilled type field.
+      expect(find.text('Claude Code'), findsNWidgets(2));
       expect(find.text('CI · pl_••••ab12'), findsOneWidget);
       expect(find.byType(InfoZone), findsOneWidget);
 
@@ -200,8 +210,8 @@ void main() {
         'Bot key',
       );
       await tester.pump();
-      await tester.ensureVisible(find.text('Approve and activate'));
-      await tester.tap(find.text('Approve and activate'));
+      await tester.ensureVisible(find.text('Connect'));
+      await tester.tap(find.text('Connect'));
       await tester.pumpAndSettle();
 
       expect(requests.map((r) => r.path.split('/$_id/').last), [
@@ -315,7 +325,7 @@ void main() {
       await tester.tap(find.text('Choose'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Approve and activate'));
+      await tester.tap(find.text('Connect'));
       await tester.pumpAndSettle();
 
       final body = requests.last.data as Map;

@@ -35,7 +35,6 @@ void main() {
   late _MockTokenStorage tokenStorage;
   late _MockAccountRemoteDatasource accountRemoteDatasource;
   late DefaultVaultProvisioner provisioner;
-  late int createdCallbacks;
 
   final privateKey = testMemberPrivateKeyFrom(
     Uint8List.fromList(List.filled(32, 7)),
@@ -51,13 +50,11 @@ void main() {
     vaultCryptoService = _MockVaultCryptoService();
     tokenStorage = _MockTokenStorage();
     accountRemoteDatasource = _MockAccountRemoteDatasource();
-    createdCallbacks = 0;
     provisioner = DefaultVaultProvisioner(
       remoteDatasource: remoteDatasource,
       vaultCryptoService: vaultCryptoService,
       tokenStorage: tokenStorage,
       accountRemoteDatasource: accountRemoteDatasource,
-      onDefaultVaultCreated: () => createdCallbacks++,
     );
   });
 
@@ -65,15 +62,13 @@ void main() {
     final payload = base64Url.encode(
       utf8.encode(jsonEncode({'org_id': organizationId})),
     );
-    when(
-      () => tokenStorage.accessToken,
-    ).thenAnswer((_) async => 'header.$payload.signature');
+    when(() => tokenStorage.accessToken)
+        .thenAnswer((_) async => 'header.$payload.signature');
     when(() => accountRemoteDatasource.getAccount()).thenAnswer(
       (_) async => const AccountResponse(userId: userId, memberKeyVersion: 7),
     );
-    when(
-      () => remoteDatasource.issueVaultCreationChallenge(),
-    ).thenAnswer((_) async => {'vaultId': vaultId});
+    when(() => remoteDatasource.issueVaultCreationChallenge())
+        .thenAnswer((_) async => {'vaultId': vaultId});
     when(
       () => vaultCryptoService.createVaultBundle(
         organizationId: any(named: 'organizationId'),
@@ -90,9 +85,8 @@ void main() {
   test(
     'submits the complete canonical challenge-bound Vault request',
     () async {
-      when(
-        () => tokenStorage.defaultVaultProvisioned,
-      ).thenAnswer((_) async => false);
+      when(() => tokenStorage.defaultVaultProvisioned)
+          .thenAnswer((_) async => false);
       arrangeContext();
       when(() => remoteDatasource.createDefaultVault(any())).thenAnswer(
         (_) async => Response<dynamic>(
@@ -100,9 +94,8 @@ void main() {
           statusCode: 201,
         ),
       );
-      when(
-        () => tokenStorage.setDefaultVaultProvisioned(true),
-      ).thenAnswer((_) async {});
+      when(() => tokenStorage.setDefaultVaultProvisioned(true))
+          .thenAnswer((_) async {});
 
       await provisioner.ensureFromPrivateKey(
         privateKey: privateKey,
@@ -121,9 +114,9 @@ void main() {
         ),
       ).called(1);
       final request =
-          verify(
-                () => remoteDatasource.createDefaultVault(captureAny()),
-              ).captured.single
+          verify(() => remoteDatasource.createDefaultVault(captureAny()))
+                  .captured
+                  .single
               as Map<String, dynamic>;
       expect(request['vaultId'], vaultId);
       expect(request['memberVaultMetadata'], isA<Map>());
@@ -136,14 +129,12 @@ void main() {
       expect(request, isNot(contains('name')));
       expect(request, isNot(contains('wrappedVK')));
       verify(() => tokenStorage.setDefaultVaultProvisioned(true)).called(1);
-      expect(createdCallbacks, 1);
     },
   );
 
   test('zeroes generated Vault keys after submission', () async {
-    when(
-      () => tokenStorage.defaultVaultProvisioned,
-    ).thenAnswer((_) async => false);
+    when(() => tokenStorage.defaultVaultProvisioned)
+        .thenAnswer((_) async => false);
     final bundle = _bundle(vaultId);
     arrangeContext(bundle: bundle);
     when(() => remoteDatasource.createDefaultVault(any())).thenAnswer(
@@ -152,9 +143,8 @@ void main() {
         statusCode: 201,
       ),
     );
-    when(
-      () => tokenStorage.setDefaultVaultProvisioned(true),
-    ).thenAnswer((_) async {});
+    when(() => tokenStorage.setDefaultVaultProvisioned(true))
+        .thenAnswer((_) async {});
 
     await provisioner.ensureFromPrivateKey(
       privateKey: privateKey,
@@ -166,9 +156,8 @@ void main() {
   });
 
   test('skips context, crypto and network when already provisioned', () async {
-    when(
-      () => tokenStorage.defaultVaultProvisioned,
-    ).thenAnswer((_) async => true);
+    when(() => tokenStorage.defaultVaultProvisioned)
+        .thenAnswer((_) async => true);
 
     await provisioner.ensureFromPrivateKey(
       privateKey: privateKey,
@@ -178,13 +167,11 @@ void main() {
     verifyNever(() => accountRemoteDatasource.getAccount());
     verifyNever(() => remoteDatasource.issueVaultCreationChallenge());
     verifyNever(() => remoteDatasource.createDefaultVault(any()));
-    expect(createdCallbacks, 0);
   });
 
   test('treats an existing default vault response as success', () async {
-    when(
-      () => tokenStorage.defaultVaultProvisioned,
-    ).thenAnswer((_) async => null);
+    when(() => tokenStorage.defaultVaultProvisioned)
+        .thenAnswer((_) async => null);
     arrangeContext();
     when(() => remoteDatasource.createDefaultVault(any())).thenThrow(
       DioException(
@@ -195,9 +182,8 @@ void main() {
         ),
       ),
     );
-    when(
-      () => tokenStorage.setDefaultVaultProvisioned(true),
-    ).thenAnswer((_) async {});
+    when(() => tokenStorage.setDefaultVaultProvisioned(true))
+        .thenAnswer((_) async {});
 
     await provisioner.ensureFromPrivateKey(
       privateKey: privateKey,
@@ -205,13 +191,11 @@ void main() {
     );
 
     verify(() => tokenStorage.setDefaultVaultProvisioned(true)).called(1);
-    expect(createdCallbacks, 0);
   });
 
   test('keeps provisioning pending and zeroes keys on failure', () async {
-    when(
-      () => tokenStorage.defaultVaultProvisioned,
-    ).thenAnswer((_) async => false);
+    when(() => tokenStorage.defaultVaultProvisioned)
+        .thenAnswer((_) async => false);
     final bundle = _bundle(vaultId);
     arrangeContext(bundle: bundle);
     when(() => remoteDatasource.createDefaultVault(any())).thenThrow(

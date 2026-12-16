@@ -11,6 +11,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../domain/agent_pairing_metadata.dart';
 import '../bloc/agent_pairing_cubit.dart';
+import 'agent_approval_summary.dart';
 import 'agent_format.dart';
 import 'agent_icon_picker.dart';
 import 'agent_key_protection_row.dart';
@@ -224,6 +225,33 @@ class _PairingFormState extends State<_PairingForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AgentApprovalSummary(
+            agentId: claim.pairingId,
+            name: _name.text,
+            type: _typeValue,
+            iconKey: _iconKey,
+            rows: [
+              AgentMetadataRow(
+                label: l10n.agentPairingHostname,
+                value: _orDash(claim.hostname),
+              ),
+              AgentMetadataRow(
+                label: l10n.agentPairingIp,
+                value: _orDash(claim.ip),
+              ),
+              AgentMetadataRow(
+                label: l10n.agentPairingPublicKey,
+                value: claim.publicKeyHint,
+              ),
+              AgentMetadataRow(
+                label: l10n.agentPairingExpires,
+                value: formatAgentDateTime(claim.expiresAt, locale),
+              ),
+              if (claim.keyProtection case final protection?)
+                AgentKeyProtectionRow(value: protection),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.section),
           _feedbackField(
             controller: _name,
             label: l10n.agentPairingDisplayName,
@@ -240,7 +268,7 @@ class _PairingFormState extends State<_PairingForm> {
           const SizedBox(height: AppSpacing.fieldGap),
           AgentTypeAutocomplete(
             initialType: _initial.claim.type,
-            onChanged: (value) => _typeValue = value,
+            onChanged: (value) => setState(() => _typeValue = value),
           ),
           const SizedBox(height: AppSpacing.fieldGap),
           if (claim.apiKeys.isEmpty && !claim.canCreateApiKey)
@@ -311,29 +339,6 @@ class _PairingFormState extends State<_PairingForm> {
               style: const TextStyle(fontSize: 12, color: AppColors.brandRed),
             ),
           ],
-          const SizedBox(height: AppSpacing.section),
-          AgentMetadataCard(
-            rows: [
-              AgentMetadataRow(
-                label: l10n.agentPairingHostname,
-                value: _orDash(claim.hostname),
-              ),
-              AgentMetadataRow(
-                label: l10n.agentPairingIp,
-                value: _orDash(claim.ip),
-              ),
-              AgentMetadataRow(
-                label: l10n.agentPairingPublicKey,
-                value: claim.publicKeyHint,
-              ),
-              AgentMetadataRow(
-                label: l10n.agentPairingExpires,
-                value: formatAgentDateTime(claim.expiresAt, locale),
-              ),
-              if (claim.keyProtection case final protection?)
-                AgentKeyProtectionRow(value: protection),
-            ],
-          ),
           if (claim.keyProtection case final protection?) ...[
             const SizedBox(height: AppSpacing.section),
             AgentKeyProtectionInfo(value: protection),
@@ -344,9 +349,11 @@ class _PairingFormState extends State<_PairingForm> {
         onCancel: busy ? null : cubit.reject,
         onConfirm: canApprove ? () => _approve(cubit) : null,
         cancelLabel: l10n.agentPairingReject,
-        confirmLabel: l10n.agentPairingApprove,
+        confirmLabel: l10n.agentConnect,
         confirmColor: AppColors.positiveAccent,
-        busy: busy,
+        confirmIcon: null,
+        busy: ready.action == AgentPairingAction.approving,
+        equalActions: true,
       ),
     );
   }
