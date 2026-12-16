@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' show PalladinCrypto;
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/router/app_router.dart';
+import 'package:mobile_palladin/core/theme/app_colors.dart';
 import 'package:mobile_palladin/core/theme/app_theme.dart';
 import 'package:mobile_palladin/core/theme/theme_cubit.dart';
 import 'package:mobile_palladin/core/l10n/locale_cubit.dart';
@@ -97,8 +98,28 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
         // A simulator is already a phone; only the browser needs the frame.
-        builder: (context, child) =>
-            kIsWeb ? PreviewPhoneFrame(child: child!) : child!,
+        builder: (context, child) => kIsWeb
+            ? PreviewPhoneFrame(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child!,
+                    ValueListenableBuilder(
+                      valueListenable: passkeyStateReady,
+                      builder: (context, ready, _) => ready
+                          ? const SizedBox.shrink()
+                          : IgnorePointer(
+                              child: ColoredBox(
+                                color: AppColors.cardFill(
+                                  Theme.of(context).brightness,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              )
+            : child!,
       ),
     ),
   );

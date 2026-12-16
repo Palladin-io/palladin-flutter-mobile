@@ -21,6 +21,7 @@ class PreviewBinding extends WidgetsFlutterBinding {
 class _PreviewMessenger implements BinaryMessenger {
   _PreviewMessenger(this.delegate);
   final BinaryMessenger delegate;
+  String _clipboard = '';
 
   @override
   Future<ByteData?>? send(String channel, ByteData? message) {
@@ -32,6 +33,25 @@ class _PreviewMessenger implements BinaryMessenger {
         'getChromeAutofillStatus' => codec.encodeSuccessEnvelope('unavailable'),
         _ => codec.encodeErrorEnvelope(code: 'PREVIEW_DEVICE_UNAVAILABLE'),
       });
+    }
+    // Browsers refuse clipboard writes from a framed or scripted page; fixture
+    // copies stay in memory so the product confirmation still appears.
+    if (channel == SystemChannels.platform.name) {
+      const codec = JSONMethodCodec();
+      final call = codec.decodeMethodCall(message);
+      switch (call.method) {
+        case 'Clipboard.setData':
+          _clipboard = (call.arguments as Map)['text'] as String? ?? '';
+          return Future.value(codec.encodeSuccessEnvelope(null));
+        case 'Clipboard.getData':
+          return Future.value(
+            codec.encodeSuccessEnvelope({'text': _clipboard}),
+          );
+        case 'Clipboard.hasStrings':
+          return Future.value(
+            codec.encodeSuccessEnvelope({'value': _clipboard.isNotEmpty}),
+          );
+      }
     }
     return delegate.send(channel, message);
   }

@@ -18,6 +18,10 @@ import 'passkey_adapters.dart';
 import 'preview_driver.dart';
 import 'vault_adapters.dart';
 
+/// False while the driver walks to the requested state, so the frame does not
+/// show the screens in between.
+final passkeyStateReady = ValueNotifier<bool>(true);
+
 /// `?state=<name>` opens one passkey mockup state; see `passkeys.html`.
 void openPasskeyState(GoRouter router, String? state) {
   if (state == null) return;
@@ -26,7 +30,16 @@ void openPasskeyState(GoRouter router, String? state) {
     'vault' || 'export' => AppRoutes.vaultDetail('vault-development'),
     _ => '/entries',
   });
-  WidgetsBinding.instance.addPostFrameCallback((_) => _open(router, state));
+  passkeyStateReady.value = false;
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    try {
+      await _open(router, state);
+      // Let the last route or sheet transition settle.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    } finally {
+      passkeyStateReady.value = true;
+    }
+  });
 }
 
 Future<void> _open(GoRouter router, String state) async {
@@ -61,6 +74,8 @@ Future<void> _open(GoRouter router, String state) async {
       await PreviewDriver.tapIcon(Icons.visibility);
     case 'key-copied':
       await detail(passkeyRequestEntry);
+      // The confirmation is short; show the screen before copying.
+      passkeyStateReady.value = true;
       await PreviewDriver.tapIcon(Icons.content_copy, first: true);
     case 'edit':
       await detail(passkeyRequestEntry);
@@ -75,29 +90,33 @@ Future<void> _open(GoRouter router, String state) async {
     case 'share':
       push(EntryShareCreationPage(entry: github, vault: development));
     case 'approve':
-      await ApproveGrantSheet.show(root, activityPreview.pending.first);
+      unawaited(ApproveGrantSheet.show(root, activityPreview.pending.first));
     // The same sheets for an ordinary login Entry, to compare side by side.
     case 'approve-login':
-      await ApproveGrantSheet.show(root, activityPreview.pending[1]);
+      unawaited(ApproveGrantSheet.show(root, activityPreview.pending[1]));
     case 'grant-login':
       await PreviewDriver.tapText('Notion');
       await PreviewDriver.tapText(l10n.vaultTabAgents, first: true);
       await PreviewDriver.tapIcon(Icons.add);
     case 'regrant-login':
-      await RegrantSheet.show(
-        root,
-        activityPreview.grants.firstWhere(
-          (grant) => grant.id == 'grant-expired',
+      unawaited(
+        RegrantSheet.show(
+          root,
+          activityPreview.grants.firstWhere(
+            (grant) => grant.id == 'grant-expired',
+          ),
         ),
       );
     case 'methods':
       unawaited(ApproveGrantSheet.show(root, activityPreview.pending.first));
       await PreviewDriver.tapText('Inject');
     case 'regrant':
-      await RegrantSheet.show(
-        root,
-        activityPreview.grants.firstWhere(
-          (grant) => grant.id == 'grant-passkey-expired',
+      unawaited(
+        RegrantSheet.show(
+          root,
+          activityPreview.grants.firstWhere(
+            (grant) => grant.id == 'grant-passkey-expired',
+          ),
         ),
       );
     case 'import':
