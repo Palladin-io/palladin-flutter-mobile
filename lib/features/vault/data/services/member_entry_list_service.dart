@@ -18,18 +18,8 @@ abstract interface class MemberEntryListLoader {
   void lock();
 }
 
-/// Loads only after a successful authoritative sync; never from the offline
-/// cache. For decisions that would mutate based on what is absent.
-abstract interface class OnlineMemberEntryListLoader {
-  Future<List<MemberIndexEntry>> loadOnline({
-    required String vaultId,
-    required core.SecretKeyHandle memberPrivateKey,
-  });
-}
-
 /// Loads an Entry list exclusively from the locally decrypted MemberIndex.
-final class MemberEntryListService
-    implements MemberEntryListLoader, OnlineMemberEntryListLoader {
+final class MemberEntryListService implements MemberEntryListLoader {
   MemberEntryListService({
     required this._vaults,
     required this._keys,
@@ -59,7 +49,7 @@ final class MemberEntryListService
     final active = _running[vaultId];
     if (active != null) return active;
 
-    final core = _load(vaultId, memberPrivateKey, allowCached: true);
+    final core = _load(vaultId, memberPrivateKey);
     late final Future<List<MemberIndexEntry>> operation;
     operation = core.whenComplete(() {
       if (identical(_running[vaultId], operation)) {
@@ -70,26 +60,10 @@ final class MemberEntryListService
     return operation;
   }
 
-  /// Not joined with [load]: a shared run could resolve from the cache.
-  /// Per-Vault sync is single-flight in the coordinator.
-  @override
-  Future<List<MemberIndexEntry>> loadOnline({
-    required String vaultId,
-    required core.SecretKeyHandle memberPrivateKey,
-  }) {
-    if (memberPrivateKey.isDisposed) {
-      return Future.error(
-        const FormatException('Member private key must be 32 bytes'),
-      );
-    }
-    return _load(vaultId, memberPrivateKey, allowCached: false);
-  }
-
   Future<List<MemberIndexEntry>> _load(
     String vaultId,
-    core.SecretKeyHandle memberPrivateKey, {
-    required bool allowCached,
-  }) async {
+    core.SecretKeyHandle memberPrivateKey,
+  ) async {
     final generation = _lockGeneration;
     try {
       final authority = await _authorityProvider.current();
@@ -102,9 +76,8 @@ final class MemberEntryListService
           vaultKey = await _keys.openMemberVaultKey(
             currentContext.memberVaultKey,
             memberPrivateKey,
-            memberKeyVersion: MemberKeyAuthority.of(
-              memberPrivateKey,
-            ).keyVersion,
+            memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey)
+                .keyVersion,
             expectedOrganizationId: authority.organizationId,
             expectedVaultId: vaultId,
           );
@@ -137,7 +110,6 @@ final class MemberEntryListService
         await _sync.purgeVault(vaultId);
         rethrow;
       }
-      if (!allowCached) rethrow;
       final authority = await _authorityProvider.current();
       await _sync.unlockCached(
         vaultId: vaultId,

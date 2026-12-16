@@ -195,26 +195,5 @@ void main() {
         ),
       ).called(1);
     });
-
-    test('loadOnline fails instead of using the cache', () async {
-      await expectLater(
-        service.loadOnline(
-          vaultId: vaultId,
-          memberPrivateKey: testSessionMemberKeyFrom(
-            Uint8List(32),
-            organizationId: '11111111-1111-4111-8111-111111111111',
-          ),
-        ),
-        throwsA(isA<DioException>()),
-      );
-
-      verifyNever(
-        () => sync.unlockCached(
-          vaultId: any(named: 'vaultId'),
-          memberPrivateKey: any(named: 'memberPrivateKey'),
-          authority: any(named: 'authority'),
-        ),
-      );
-    });
   });
 }

@@ -21,6 +21,7 @@ class SheetActionButtons extends StatelessWidget {
     this.cancelLabel,
     this.busy = false,
     this.equalActions = false,
+    this.confirmIcon = Icons.check_circle_outline,
   });
 
   /// Tapped on the Cancel button. Pass `null` while [busy] to disable it.
@@ -41,6 +42,9 @@ class SheetActionButtons extends StatelessWidget {
   /// Equal widths and natural equal heights (at least 44) for scaled labels;
   /// Confirm retains its primary styling.
   final bool equalActions;
+
+  /// Icon of a positive Confirm; `null` shows the label alone.
+  final IconData? confirmIcon;
 
   static const double _height = 44;
 
@@ -96,6 +100,7 @@ class SheetActionButtons extends StatelessWidget {
                 ? ApproveActionButton(
                     label: confirmLabel,
                     onPressed: onConfirm,
+                    icon: confirmIcon,
                     isLoading: busy,
                     transparent: true,
                   )

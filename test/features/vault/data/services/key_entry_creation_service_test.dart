@@ -10,7 +10,6 @@ import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_dat
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/entry_v2_contracts.dart';
 import 'package:mobile_palladin/features/vault/data/models/vault_v2_contracts.dart';
-import 'package:mobile_palladin/features/vault/data/services/agent_test_derivations.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/key_entry_creation_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
@@ -91,9 +90,8 @@ void main() {
     addTearDown(subscription.cancel);
     vaultKey = testVaultKey(4);
     discoveryKey = testVaultDiscoveryKey(5);
-    when(
-      () => vaults.getEncryptedVault(vaultId),
-    ).thenAnswer((_) async => {'opaque': true});
+    when(() => vaults.getEncryptedVault(vaultId))
+        .thenAnswer((_) async => {'opaque': true});
     when(() => entries.issueCreationChallenge(vaultId)).thenAnswer((_) async {
       if (lockAt == 'challenge') sessions.clear();
       return entryId;
@@ -750,9 +748,8 @@ void main() {
       AgentFieldAccess.onGrantValue,
     );
     expect(
-      MemberIndex.fromJson(
-        VaultPlaintextCodec.memberIndex(secret),
-      ).customIndex.map((field) => field.id),
+      MemberIndex.fromJson(VaultPlaintextCodec.memberIndex(secret)).customIndex
+          .map((field) => field.id),
       ['custom:$visibleId', 'custom:$hiddenId'],
     );
     expect(
@@ -762,10 +759,7 @@ void main() {
   });
 
   group('TOTP field value', () {
-    // Derived at runtime so no seed literal is checked in.
-    final seed = AgentTestDerivations.totpSecret(
-      'owl-abcdefghjkmnpqrs2345-e00d',
-    );
+    final seed = 'A' * 32;
 
     Future<void> createWith(Object value) => service().createCredential(
       vaultId: vaultId,
