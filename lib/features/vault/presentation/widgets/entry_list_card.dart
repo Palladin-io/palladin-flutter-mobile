@@ -96,7 +96,10 @@ class EntryListCard extends StatelessWidget {
         ? l10n.entryTypeUnsupported
         : switch (entry.lifecycleState) {
             MemberEntryState.active =>
-              (entry.type == EntryType.credential ? null : vaultName) ??
+              // An MCP server is recognised by its host, as a login by its account.
+              (entry.type == EntryType.credential || entry.type == EntryType.mcp
+                      ? null
+                      : vaultName) ??
                   entry.urlDomain ??
                   entry.description ??
                   '',

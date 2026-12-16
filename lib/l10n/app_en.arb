@@ -5251,5 +5251,6 @@
   "@submissionAccessEntry": {"placeholders": {"agent": {"type": "String"}}},
   "submissionAccessFailed": "Could not check the agent's current access.",
   "submissionOpenEntry": "Open entry",
-  "submissionCustomFieldsPolicy": "New custom fields are not shared with agents."
+  "submissionCustomFieldsPolicy": "New custom fields are not shared with agents.",
+  "mcpType": "MCP server"
 }

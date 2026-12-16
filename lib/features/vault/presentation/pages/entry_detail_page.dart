@@ -85,7 +85,7 @@ class EntryDetailPage extends StatelessWidget {
     ).push<EntryDetailResult>(
       MaterialPageRoute(
         builder: (_) {
-          final page = entry.type == EntryType.unsupported
+          final page = !entry.type.isGeneric
               ? UnsupportedEntryPage(entry: entry)
               : EntryDetailPage(
                   entry: entry,

@@ -22,12 +22,20 @@ enum EntryType {
   /// Payment card details stored only inside the encrypted Entry payload.
   creditCard,
 
+  /// Connection to a remote MCP server. It has its own detail, update and
+  /// grant flows; see [EntryTypeExtension.isGeneric].
+  mcp,
+
   /// A type introduced by a newer Palladin release. The Entry can be listed
   /// and deleted; its secret is never opened.
   unsupported,
 }
 
 extension EntryTypeExtension on EntryType {
+  /// Whether the shared create, reveal, edit, export, import, share, Script
+  /// reference and grant flows may handle this type.
+  bool get isGeneric => this != EntryType.mcp && this != EntryType.unsupported;
+
   /// Wire format used by the .NET API (int ordinal: `Key = 0`,
   /// `Credential = 1`, `Script = 2`).
   int toWire() => switch (this) {
@@ -35,6 +43,7 @@ extension EntryTypeExtension on EntryType {
     EntryType.credential => 1,
     EntryType.script => 2,
     EntryType.creditCard => 3,
+    EntryType.mcp => 5,
     // Local only: a future ordinal here would become valid after an update.
     EntryType.unsupported => -1,
   };
@@ -44,6 +53,7 @@ extension EntryTypeExtension on EntryType {
   String deliveryPolicyWire() => switch (this) {
     EntryType.script => 'execOnly',
     EntryType.creditCard => 'injectOnly',
+    EntryType.mcp => 'callOnly',
     EntryType.key || EntryType.credential => 'standard',
     EntryType.unsupported => throw const FormatException(
       'Unsupported Entry type has no delivery policy',
@@ -53,6 +63,7 @@ extension EntryTypeExtension on EntryType {
   int deliveryPolicyCode() => switch (this) {
     EntryType.script => 1,
     EntryType.creditCard => 2,
+    EntryType.mcp => 3,
     EntryType.key || EntryType.credential => 0,
     EntryType.unsupported => throw const FormatException(
       'Unsupported Entry type has no delivery policy',
@@ -64,6 +75,7 @@ extension EntryTypeExtension on EntryType {
     1 => EntryType.credential,
     2 => EntryType.script,
     3 => EntryType.creditCard,
+    5 => EntryType.mcp,
     _ => EntryType.unsupported,
   };
 
@@ -77,6 +89,7 @@ extension EntryTypeExtension on EntryType {
     'creditCard' ||
     'CREDIT_CARD' ||
     '3' => EntryType.creditCard,
+    'Mcp' || 'mcp' || 'MCP' || '5' => EntryType.mcp,
     _ => EntryType.unsupported,
   };
 }

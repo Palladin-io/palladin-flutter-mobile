@@ -101,8 +101,8 @@ class LocalCurrentEntryService {
     Map<String, dynamic>? adaptedPayload;
     var returningSnapshot = false;
     try {
-      if (expected?.type == EntryType.unsupported) {
-        throw const FormatException('Unsupported Entry type');
+      if (expected?.type.isGeneric == false) {
+        throw const FormatException('Entry type has its own read flow');
       }
       preparationAuthority?.requireProvider(_authorityProvider);
       final authority =

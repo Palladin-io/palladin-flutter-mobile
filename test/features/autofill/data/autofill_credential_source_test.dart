@@ -41,9 +41,10 @@ void main() {
     validateRequest: guard,
   );
 
-  test('an unsupported type is never a candidate nor breaks others', () async {
+  test('an unsupported type or MCP server is never a candidate', () async {
     index.values = [
       syntheticAutoFillEntry('future', type: -1),
+      syntheticAutoFillEntry('mcp', type: 5),
       syntheticAutoFillEntry('chosen'),
     ];
     expect((await candidates()).map((c) => c.entryId), ['chosen']);

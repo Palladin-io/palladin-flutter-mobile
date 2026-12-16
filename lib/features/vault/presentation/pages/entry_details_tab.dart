@@ -504,6 +504,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         _expiryYearController.text = (payload['expiryYear'] as String?) ?? '';
         _billingAddressController.text =
             (payload['billingAddress'] as String?) ?? '';
+      case EntryType.mcp:
       case EntryType.unsupported:
         break;
     }
@@ -524,7 +525,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             .where(
               (e) =>
                   e.type != EntryType.script &&
-                  e.type != EntryType.unsupported &&
+                  e.type.isGeneric &&
                   e.id != widget.entry.id,
             )
             .toList(growable: false);
@@ -1294,6 +1295,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             ),
           );
         }
+      case EntryType.mcp:
       case EntryType.unsupported:
         break;
     }
@@ -1734,7 +1736,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             onChanged: (refs) => setState(() => _refs = refs),
           ),
       ],
-      EntryType.unsupported => const [],
+      EntryType.mcp || EntryType.unsupported => const [],
       EntryType.creditCard => [
         OnboardingTextField(
           label: l10n.entryCardholderNameLabel,

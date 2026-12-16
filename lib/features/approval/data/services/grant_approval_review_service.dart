@@ -101,7 +101,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     Uint8List? plaintext;
     CanonicalEntrySnapshot? entry;
     try {
-      if (_memberIndex?.isUnsupported(grant.vaultId, grant.entryId) ?? false) {
+      if (_memberIndex?.isNotGeneric(grant.vaultId, grant.entryId) ?? false) {
         throw const ApprovalException(ApprovalErrorKind.unsupportedEntryType);
       }
       final freshModel = await _approval.getGrant(grant.vaultId, grant.grantId);

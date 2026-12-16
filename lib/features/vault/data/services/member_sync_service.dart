@@ -151,10 +151,11 @@ abstract interface class MemberIndexReader {
   List<MemberIndexEntry> entries(String vaultId);
 }
 
-extension UnsupportedMemberIndexEntry on MemberIndexReader {
-  bool isUnsupported(String vaultId, String entryId) => entries(vaultId).any(
-    (entry) => entry.entryId == entryId && entry.type == EntryType.unsupported,
-  );
+extension NonGenericMemberIndexEntry on MemberIndexReader {
+  /// Whether the shared grant flows must refuse this Entry.
+  bool isNotGeneric(String vaultId, String entryId) => entries(
+    vaultId,
+  ).any((entry) => entry.entryId == entryId && !entry.type.isGeneric);
 }
 
 /// Signals complete local generations/deltas after both durable and runtime

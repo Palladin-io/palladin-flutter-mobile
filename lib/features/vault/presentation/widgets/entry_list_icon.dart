@@ -96,6 +96,7 @@ class EntryListIcon extends StatelessWidget {
       EntryType.credential => 'lock',
       EntryType.script => 'terminal',
       EntryType.creditCard => 'credit_card',
+      EntryType.mcp => 'dns',
       EntryType.unsupported => choices.first.name,
     };
     final choice = choices.firstWhere(

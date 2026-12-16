@@ -555,6 +555,7 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
           payload['billingAddress'],
           Icons.home,
         );
+      case EntryType.mcp:
       case EntryType.unsupported:
         break;
     }
@@ -849,6 +850,7 @@ String _typeLabel(AppLocalizations l10n, EntryType type) => switch (type) {
   EntryType.credential => l10n.entryTypeCredential,
   EntryType.script => l10n.entryTypeScript,
   EntryType.creditCard => l10n.entryTypeCreditCard,
+  EntryType.mcp => l10n.mcpType,
   EntryType.unsupported => l10n.entryTypeUnsupported,
 };
 

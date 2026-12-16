@@ -204,6 +204,7 @@ class _ArchiveFilters extends StatelessWidget {
             (EntryType.credential.toWire(), l10n.entryTypeCredential),
             (EntryType.script.toWire(), l10n.entryTypeScript),
             (EntryType.creditCard.toWire(), l10n.entryTypeCreditCard),
+            (EntryType.mcp.toWire(), l10n.mcpType),
           ])
             ChoiceChip(
               selected: state.typeFilter == option.$1,
@@ -255,6 +256,8 @@ class _ArchiveRow extends StatelessWidget {
             Icon(
               unsupported
                   ? EntryVisuals.unsupportedIcon
+                  : entry.type == EntryType.mcp
+                  ? EntryVisuals.mcpIcon
                   : EntryVisuals.iconFor(entry.iconReference),
               color: entry.corrupt || unsupported
                   ? AppColors.onSurfaceSubtle(brightness)

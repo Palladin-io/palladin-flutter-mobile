@@ -1,0 +1,10 @@
+# MCP access v1 conformance vectors
+
+Imported byte for byte from
+[`Palladin-io/palladin-protocol`](https://github.com/Palladin-io/palladin-protocol) at commit
+`837566e` (branch `feat/cvt-865-mcp-entry`, not merged yet): `fixture.json` from
+`contracts/mcp-access/v1`, `http-fixture.json` from `contracts/mcp-access/client`. Refresh both
+from `main` when that contract is merged.
+
+Every key, token and identifier is deterministic synthetic test data and must never be imported
+by production code. Do not edit values by hand.

@@ -6366,4 +6366,7 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get submissionCustomFieldsPolicy =>
       'Nowe pola własne nie są udostępniane agentom.';
+
+  @override
+  String get mcpType => 'Serwer MCP';
 }

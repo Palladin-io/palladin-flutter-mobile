@@ -229,7 +229,7 @@ final class GlobalEntriesCubit extends Cubit<GlobalEntriesState> {
     core.SecretKeyHandle privateKey,
   ) async {
     if (_locked || isClosed) return true;
-    if (row.entry.type == EntryType.unsupported) return false;
+    if (!row.entry.type.isGeneric) return false;
     final id = row.identity;
     if (_expanded.remove(id)) {
       _pendingKeys.remove(id);

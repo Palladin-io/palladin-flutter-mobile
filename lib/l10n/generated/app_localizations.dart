@@ -10990,6 +10990,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New custom fields are not shared with agents.'**
   String get submissionCustomFieldsPolicy;
+
+  /// No description provided for @mcpType.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get mcpType;
 }
 
 class _AppLocalizationsDelegate

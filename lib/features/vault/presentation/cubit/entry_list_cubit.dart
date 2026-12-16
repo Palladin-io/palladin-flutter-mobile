@@ -159,7 +159,7 @@ class EntryListCubit extends Cubit<EntryListState> {
       return;
     }
     if (current.entries.any(
-      (entry) => entry.id == entryId && entry.type == EntryType.unsupported,
+      (entry) => entry.id == entryId && !entry.type.isGeneric,
     )) {
       return;
     }

@@ -112,13 +112,14 @@ void main() {
   test('an unsupported type is counted and never opened', () async {
     final known = _entry('a', MemberEntryState.active);
     final unsupported = _entry('b', MemberEntryState.active, type: -1);
+    final mcp = _entry('d', MemberEntryState.active, type: 5);
     final archived = _entry('c', MemberEntryState.archived, type: -1);
     when(
       () => index.load(
         vaultId: 'v',
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
-    ).thenAnswer((_) async => [known, unsupported, archived]);
+    ).thenAnswer((_) async => [known, unsupported, mcp, archived]);
     when(
       () => session.revealCurrent(known),
     ).thenAnswer((_) async => _snapshot(known));
@@ -132,8 +133,9 @@ void main() {
     );
 
     expect(result.entryCount, 1);
-    expect(result.unsupportedCount, 1);
+    expect(result.unsupportedCount, 2);
     verifyNever(() => session.revealCurrent(unsupported));
+    verifyNever(() => session.revealCurrent(mcp));
   });
 
   for (final (name, loaded, count) in [

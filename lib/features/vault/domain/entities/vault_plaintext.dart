@@ -14,6 +14,7 @@ enum VaultEntryType {
   credential,
   script,
   creditCard,
+  mcp,
 
   /// Reported by the core for an unknown type in a MemberIndex only; no
   /// encoder accepts it.
@@ -24,6 +25,7 @@ enum VaultEntryType {
     'credential' => credential,
     'script' => script,
     'creditCard' => creditCard,
+    'mcp' => mcp,
     _ => throw VaultPlaintextFormatException('Unknown entryType.'),
   };
 }

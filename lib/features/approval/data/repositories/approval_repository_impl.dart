@@ -362,7 +362,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     if (recipientKeyVersion <= 0 || agentAccessEpoch <= 0) {
       throw const ApprovalException(ApprovalErrorKind.validation);
     }
-    if (_memberIndex?.isUnsupported(vaultId, entryId) ?? false) {
+    if (_memberIndex?.isNotGeneric(vaultId, entryId) ?? false) {
       throw const ApprovalException(ApprovalErrorKind.unsupportedEntryType);
     }
 

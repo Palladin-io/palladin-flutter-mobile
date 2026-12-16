@@ -1979,7 +1979,7 @@ class CanonicalEntryDetailService
         notes: content['notes'] as String?,
         customFields: custom,
       ),
-      EntryType.unsupported => throw const FormatException(
+      EntryType.mcp || EntryType.unsupported => throw const FormatException(
         'Unsupported Entry type',
       ),
     };
@@ -2666,7 +2666,7 @@ class CanonicalEntryDetailService
     if (value['vaultId'] != expected.vaultId || value['id'] != expected.id) {
       throw const FormatException('Entry scope mismatch');
     }
-    if (expected.type == EntryType.unsupported) {
+    if (!expected.type.isGeneric) {
       throw const FormatException('Unsupported Entry type');
     }
     _map(value, 'entryKey');

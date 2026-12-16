@@ -24,6 +24,6 @@ List<WellKnownField> wellKnownFieldsFor(EntryType type, AppLocalizations l10n) {
     EntryType.script => const [],
     // Card fields are not valid script references; grant methods are selected
     // independently from the Entry type.
-    EntryType.creditCard || EntryType.unsupported => const [],
+    EntryType.creditCard || EntryType.mcp || EntryType.unsupported => const [],
   };
 }

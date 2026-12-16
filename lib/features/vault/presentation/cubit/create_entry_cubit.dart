@@ -87,7 +87,7 @@ class CreateEntryCubit extends Cubit<CreateEntryState> {
           memberPrivateKey: privateKey,
           discoverDescription: discoverDescription,
         ),
-        EntryType.unsupported => throw const EntryException(
+        EntryType.mcp || EntryType.unsupported => throw const EntryException(
           EntryErrorKind.validation,
         ),
       };

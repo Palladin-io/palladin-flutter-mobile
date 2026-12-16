@@ -6306,4 +6306,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get submissionCustomFieldsPolicy =>
       'New custom fields are not shared with agents.';
+
+  @override
+  String get mcpType => 'MCP server';
 }
