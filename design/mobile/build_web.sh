@@ -10,7 +10,7 @@ root="$PWD"
 stage="$root/build/mobile-preview-src"
 crypto=$(python3 -c "import json;d=json.load(open('.dart_tool/package_config.json'));print([p['rootUri'] for p in d['packages'] if p['name']=='palladin_crypto'][0].removeprefix('file://'))")
 rm -rf "$stage"
-mkdir -p "$stage"
+mkdir -p "$stage/.preview"
 rsync -a --exclude build --exclude .dart_tool --exclude ios --exclude android \
   --exclude macos --exclude windows --exclude linux --exclude test --exclude .git \
   ./ "$stage/"
