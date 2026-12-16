@@ -22,6 +22,7 @@ import '../pages/entry_detail_page.dart';
 import '../pages/entry_archive_page.dart';
 import '../pages/entry_share_creation_page.dart';
 import 'entry_list_card.dart';
+import 'entry_type_filter.dart';
 
 /// Entries tab on the vault detail page.
 ///
@@ -56,10 +57,13 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
   final Set<String> _revealedFields = <String>{}; // composite "$entryId:$field"
   Timer? _searchDebounce;
   String _searchQuery = '';
+  EntryType? _typeFilter;
+  bool _filterOpen = false;
   int _renderLimit = _initialRenderLimit;
   int _filteredCount = 0;
   List<EntryEntity>? _filterSource;
   String? _filterQuery;
+  EntryType? _filteredType;
   List<EntryEntity> _filteredEntries = const [];
 
   @override
@@ -70,24 +74,29 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
   }
 
   List<EntryEntity> _filter(List<EntryEntity> entries) {
-    if (identical(entries, _filterSource) && _searchQuery == _filterQuery) {
+    if (identical(entries, _filterSource) &&
+        _searchQuery == _filterQuery &&
+        _typeFilter == _filteredType) {
       return _filteredEntries;
     }
     final query = _searchQuery;
     final filtered =
         entries
             .where((e) => e.lifecycleState == MemberEntryState.active)
+            .where((e) => _typeFilter == null || e.type == _typeFilter)
             .where(
               (e) =>
                   query.isEmpty ||
                   e.label.toLowerCase().contains(query) ||
                   (e.description?.toLowerCase().contains(query) ?? false) ||
-                  (e.urlDomain?.toLowerCase().contains(query) ?? false),
+                  (e.urlDomain?.toLowerCase().contains(query) ?? false) ||
+                  (e.username?.toLowerCase().contains(query) ?? false),
             )
             .toList(growable: false)
           ..sort((left, right) => left.label.compareTo(right.label));
     _filterSource = entries;
     _filterQuery = query;
+    _filteredType = _typeFilter;
     _filteredEntries = filtered;
     return filtered;
   }
@@ -311,6 +320,9 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
                           controller: _searchController,
                           hint: l10n.entrySearchHint,
                           onChanged: _onSearchChanged,
+                          filterActive: _filterOpen,
+                          onToggleFilter: () =>
+                              setState(() => _filterOpen = !_filterOpen),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.innerGap),
@@ -323,6 +335,19 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
                   ),
                 ),
               ),
+              if (_filterOpen)
+                SliverPadding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.fieldGap),
+                  sliver: SliverToBoxAdapter(
+                    child: EntryTypeFilter(
+                      selected: _typeFilter,
+                      onSelected: (type) => setState(() {
+                        _typeFilter = type;
+                        _renderLimit = _initialRenderLimit;
+                      }),
+                    ),
+                  ),
+                ),
               ...switch (state) {
                 EntryListInitial() ||
                 EntryListLoading() => const [_LoadingSliver()],

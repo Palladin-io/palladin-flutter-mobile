@@ -151,10 +151,10 @@ abstract interface class MemberIndexReader {
   List<MemberIndexEntry> entries(String vaultId);
 }
 
-extension UnsupportedMemberIndexEntry on MemberIndexReader {
-  bool isUnsupported(String vaultId, String entryId) => entries(vaultId).any(
-    (entry) => entry.entryId == entryId && entry.type == EntryType.unsupported,
-  );
+extension MemberIndexEntryTypes on MemberIndexReader {
+  EntryType? entryType(String vaultId, String entryId) => entries(
+    vaultId,
+  ).where((entry) => entry.entryId == entryId).firstOrNull?.type;
 }
 
 /// Signals complete local generations/deltas after both durable and runtime
