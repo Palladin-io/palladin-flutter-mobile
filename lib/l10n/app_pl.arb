@@ -1251,7 +1251,7 @@
   "vaultMemberBlockedLast": "Zablokowane — ostatni uprawniony członek",
   "vaultMemberRemove": "Usuń",
   "vaultMemberRemoveTitle": "Usunąć członka organizacji?",
-  "vaultMemberRemoveBody": "Usunięcie użytkownika {name} dotyczy wszystkich sejfów, do których ma dostęp. Dostęp pozostanie aktywny do zatwierdzenia wszystkich wymaganych rotacji kluczy.",
+  "vaultMemberRemoveBody": "Usunięcie użytkownika {name} dotyczy wszystkich sejfów, do których ma dostęp. Dostęp zostanie odebrany od razu. Klucze sejfów zrotujesz później w panelu webowym.",
   "vaultMemberRemovalStarted": "Rozpoczęto usuwanie. Sejf pozostaje dostępny podczas rotacji.",
   "vaultMembersLoadError": "Nie udało się wczytać stanu członków.",
   "vaultMemberForbidden": "Nie masz uprawnień do zarządzania członkami organizacji.",

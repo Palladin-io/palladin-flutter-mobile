@@ -4103,7 +4103,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String vaultMemberRemoveBody(String name) {
-    return 'Removing $name affects every Vault they can access. Access remains active until all required key rotations commit.';
+    return 'Removing $name affects every Vault they can access. Access is revoked immediately. You can rotate the vault keys later in the web panel.';
   }
 
   @override

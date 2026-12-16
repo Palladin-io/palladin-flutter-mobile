@@ -7325,7 +7325,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultMemberRemoveBody.
   ///
   /// In en, this message translates to:
-  /// **'Removing {name} affects every Vault they can access. Access remains active until all required key rotations commit.'**
+  /// **'Removing {name} affects every Vault they can access. Access is revoked immediately. You can rotate the vault keys later in the web panel.'**
   String vaultMemberRemoveBody(String name);
 
   /// No description provided for @vaultMemberRemovalStarted.
