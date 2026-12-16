@@ -1,3 +1,4 @@
+import '../../../grants/domain/entities/grant.dart';
 import '../entities/mcp_server.dart';
 
 /// MCP server Entries. Every method throws a typed `McpException`.
@@ -19,4 +20,17 @@ abstract interface class McpRepository {
     McpTool tool,
     McpToolClassification? classification,
   );
+
+  /// Gives the Agent a new package for exactly the [server] and [grant] the
+  /// member saw; it needs no new request.
+  Future<void> changeGrantScope(
+    McpServer server,
+    Grant grant,
+    McpGrantScope scope,
+  );
+
+  /// Renews access that stopped working, e.g. after a restore. Does nothing
+  /// for a member who may not manage both the Entry and access. Returns how
+  /// many grants work again.
+  Future<int> repairGrants(McpServer server);
 }

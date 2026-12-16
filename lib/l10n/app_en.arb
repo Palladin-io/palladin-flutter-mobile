@@ -5310,5 +5310,41 @@
         "type": "int"
       }
     }
-  }
+  },
+  "mcpToolsSelectAll": "Select all shown",
+  "mcpScopeAll": "All tools",
+  "mcpScopeReadOnly": "Read only",
+  "mcpScopeReadWrite": "Read & write",
+  "mcpScopeSelectedOption": "Selected tools",
+  "mcpScopeSelected": "{count} selected",
+  "@mcpScopeSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpScopeToolCount": "{count} of {total} tools",
+  "@mcpScopeToolCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpScopeToolsRequired": "Select at least one tool.",
+  "mcpGrantScopeLabel": "Scope",
+  "mcpGrantChangeScope": "Change scope",
+  "mcpUnmarkedTools": "{count, plural, =1{Includes 1 unmarked tool} other{Includes {count} unmarked tools}}",
+  "@mcpUnmarkedTools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "grantsErrorChanged": "This access changed. Check it and try again."
 }

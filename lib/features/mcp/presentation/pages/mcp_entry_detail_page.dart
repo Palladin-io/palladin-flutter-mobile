@@ -13,6 +13,7 @@ import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../audit/presentation/widgets/entry_logs_tab.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../grants/presentation/widgets/context_grants_tab.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/presentation/cubit/edit_entry_cubit.dart';
 import '../../../vault/presentation/pages/entry_detail_page.dart';
@@ -29,10 +30,15 @@ import '../widgets/mcp_tool_browser.dart';
 
 /// Detail of an MCP server Entry. Opened through [EntryDetailPage.push].
 class McpEntryDetailPage extends StatelessWidget {
-  const McpEntryDetailPage({super.key, required this.entry});
+  const McpEntryDetailPage({
+    super.key,
+    required this.entry,
+    this.openAgentsTab = false,
+  });
 
   /// Presentation from the list; the page reads the current head itself.
   final EntryEntity entry;
+  final bool openAgentsTab;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -78,7 +84,7 @@ class McpEntryDetailPage extends StatelessWidget {
           },
         ),
       ],
-      child: _McpEntryDetailView(entry: entry),
+      child: _McpEntryDetailView(entry: entry, openAgentsTab: openAgentsTab),
     ),
   );
 
@@ -93,9 +99,10 @@ class McpEntryDetailPage extends StatelessWidget {
 }
 
 class _McpEntryDetailView extends StatefulWidget {
-  const _McpEntryDetailView({required this.entry});
+  const _McpEntryDetailView({required this.entry, required this.openAgentsTab});
 
   final EntryEntity entry;
+  final bool openAgentsTab;
 
   @override
   State<_McpEntryDetailView> createState() => _McpEntryDetailViewState();
@@ -103,7 +110,8 @@ class _McpEntryDetailView extends StatefulWidget {
 
 class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     with SingleTickerProviderStateMixin {
-  static const _tabCount = 3;
+  static const _tabCount = 4;
+  static const _agentsTabIndex = 2;
   static const _padding = EdgeInsets.fromLTRB(
     AppSpacing.screenH,
     AppSpacing.section,
@@ -111,8 +119,11 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     AppSpacing.section,
   );
 
-  late final TabController _tabs = TabController(length: _tabCount, vsync: this)
-    ..addListener(() => setState(() {}));
+  late final TabController _tabs = TabController(
+    length: _tabCount,
+    vsync: this,
+    initialIndex: widget.openAgentsTab ? _agentsTabIndex : 0,
+  )..addListener(() => setState(() {}));
 
   @override
   void dispose() {
@@ -131,6 +142,7 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final state = context.watch<McpServerCubit>().state;
     final auth = context.watch<AuthBloc>().state;
     final permissions = auth is AuthAuthenticated ? auth.permissions : 0;
@@ -159,6 +171,15 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
             _loaded(
               state,
               (loaded) => _tools(loaded, canClassify: canManageAccess),
+            ),
+            ContextGrantsTab(
+              // Access was renewed: read the cards again.
+              key: ValueKey(state is McpServerLoaded ? state.accessTick : 0),
+              entryId: entry.id,
+              mcpVaultId: entry.vaultId,
+              emptyTitle: l10n.entryAgentsEmptyTitle,
+              emptyHint: l10n.entryAgentsEmptyHint,
+              contentPadding: _padding,
             ),
             EntryLogsTab(
               vaultId: entry.vaultId,
@@ -316,6 +337,7 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
             tabs: [
               Tab(text: l10n.entryTabDetails),
               Tab(text: l10n.mcpTabTools),
+              Tab(text: l10n.vaultTabAgents),
               Tab(text: l10n.vaultTabLogs),
             ],
           ),

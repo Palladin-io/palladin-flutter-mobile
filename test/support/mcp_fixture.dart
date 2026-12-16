@@ -2,13 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
+import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
 import 'package:mobile_palladin/features/mcp/data/datasources/mcp_remote_datasource.dart';
 import 'package:mobile_palladin/features/mcp/data/models/mcp_server_model.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_entry_reader.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_grant_service.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_server_material.dart';
+import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/local_current_entry_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mocktail/mocktail.dart';
@@ -146,6 +151,13 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
   };
   final policies = <Map<String, Object?>>[];
   final catalogs = <Map<String, Object?>>[];
+
+  /// Scope changes by grant id, in order.
+  final scopes = <(String, Map<String, dynamic>)>[];
+  List<Map<String, dynamic>> dependents = [];
+
+  /// Failures of scope changes by grant id.
+  final scopeFailures = <String, Object>{};
   Object? failure;
 
   /// Runs before a write is answered.
@@ -190,6 +202,26 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
     _write();
   }
 
+  @override
+  Future<void> changeGrantScope(
+    String vaultId,
+    String entryId,
+    String grantId,
+    Map<String, Object?> change,
+  ) async {
+    if (scopeFailures[grantId] case final error?) throw error;
+    scopes.add((grantId, _wire(change)));
+    _write();
+  }
+
+  @override
+  Future<List<McpDependentGrantModel>> dependentGrants(
+    String vaultId,
+    String entryId,
+  ) async => [
+    for (final grant in dependents) McpDependentGrantModel.fromJson(grant),
+  ];
+
   static Map<String, dynamic> _wire(Map<String, Object?> value) =>
       jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
 }
@@ -216,3 +248,163 @@ Map<String, dynamic> openMcpDocument(
       )
       as Map<String, dynamic>;
 }
+
+class MockGrantsRemote extends Mock implements GrantsRemoteDatasource {}
+
+class MockVaultsRemote extends Mock implements VaultRemoteDatasource {}
+
+class MockVaultKeys extends Mock implements VaultRotationCryptoService {}
+
+/// The Vault signing key and the Agent of the vectors.
+final mcpSigningPublication = SigningKeyPublication.fromJson(
+  ((mcpVectors['keys'] as Map)['vaultSigning'] as Map)['current']['publication']
+      as Map<String, dynamic>,
+);
+final _agentKey =
+    (mcpVectors['keys'] as Map)['agentEncryption'] as Map<String, dynamic>;
+
+/// A grant service that seals with the keys of the vectors.
+McpGrantService mcpGrantService(
+  McpReaderHarness harness,
+  FakeMcpRemote remote, {
+  GrantsRemoteDatasource? grants,
+}) {
+  registerFallbackValue(testVaultKey());
+  registerFallbackValue(<String, dynamic>{});
+  final vaults = MockVaultsRemote();
+  when(() => vaults.getEncryptedVault(mcpVaultId)).thenAnswer(
+    (_) async => {
+      'id': mcpVaultId,
+      'organizationId': mcpIds['organizationId'],
+      'memberVaultKey': <String, dynamic>{},
+    },
+  );
+  final keys = MockVaultKeys();
+  when(
+    () => keys.openMemberVaultKey(
+      any(),
+      any(),
+      memberKeyVersion: any(named: 'memberKeyVersion'),
+      expectedOrganizationId: any(named: 'expectedOrganizationId'),
+      expectedVaultId: any(named: 'expectedVaultId'),
+    ),
+  ).thenAnswer((_) async => testVaultKey());
+  when(
+    () => keys.openVaultSigner(
+      vault: any(named: 'vault'),
+      vaultKey: any(named: 'vaultKey'),
+    ),
+  ).thenAnswer(
+    (_) async => testVaultSigner(
+      mcpSigningPublication,
+      hexBytes(
+        ((mcpVectors['keys'] as Map)['vaultSigning']
+                as Map)['current']['privateKeyHex']
+            as String,
+      ),
+    ),
+  );
+  return McpGrantService(
+    remote: remote,
+    grants: grants ?? MockGrantsRemote(),
+    vaults: vaults,
+    keys: keys,
+    reader: harness.reader,
+  );
+}
+
+/// The Member copy of a scope at [packageRevision], for the server `oauth` or
+/// `header`.
+Map<String, dynamic> sealMcpScope(
+  Map<String, Object?> scope, {
+  required String grantId,
+  required String packageRevision,
+  String server = 'oauth',
+}) =>
+    jsonDecode(
+          core.mcpSealObject(
+            kind: 'mcpGrantScope',
+            key: mcpMaterial(server).policyKey,
+            contextJson: jsonEncode({
+              ...mcpScope,
+              'grantId': grantId,
+              'packageRevision': packageRevision,
+              'stateKeyVersion': 1,
+            }),
+            documentJson: jsonEncode({
+              'schema': 'palladin.mcp-grant-scope.v1',
+              ...scope,
+            }),
+          ),
+        )
+        as Map<String, dynamic>;
+
+/// One `mcpAccess` row of a grant list.
+Map<String, dynamic> mcpGrantJson({
+  String? id,
+  Map<String, Object?> scope = const {'kind': 'readOnly'},
+  String packageRevision = '1',
+  String server = 'oauth',
+}) {
+  final grantId = id ?? mcpIds['grantId']!;
+  return {
+    'id': grantId,
+    'vaultId': mcpVaultId,
+    'agentId': mcpIds['agentId'],
+    'agentName': 'Wise Owl',
+    'agentPublicKey': base64Encode(
+      b64urlBytes(_agentKey['publicKey'] as String),
+    ),
+    'agentKeySuiteId': 'palladin-xwing-v1',
+    'recipientAgentKeyVersion': 2,
+    'agentAccessEpoch': 2,
+    'type': 'mcpAccess',
+    'status': 'active',
+    'methods': 'call',
+    'entryId': mcpEntryId,
+    'createdAt': '2026-12-16T11:00:00Z',
+    'canRevoke': true,
+    'mcpEntryId': mcpEntryId,
+    'mcpScopeKind': scope['kind'],
+    'packageRevision': packageRevision,
+    'memberScope': sealMcpScope(
+      scope,
+      grantId: grantId,
+      packageRevision: packageRevision,
+      server: server,
+    ),
+  };
+}
+
+/// [mcpGrantJson] as a row of `mcp-dependents`.
+Map<String, dynamic> mcpDependentJson(
+  Map<String, dynamic> grant, {
+  bool needsRefresh = true,
+}) => {
+  'grantId': grant['id'],
+  'agentId': grant['agentId'],
+  'agentAccessEpoch': grant['agentAccessEpoch'],
+  'recipientKeyVersion': grant['recipientAgentKeyVersion'],
+  'recipientPublicKey': grant['agentPublicKey'],
+  'recipientKeySuiteId': grant['agentKeySuiteId'],
+  'mcpEntryId': mcpEntryId,
+  'packageRevision': grant['packageRevision'],
+  'needsRefresh': needsRefresh,
+  'memberScope': grant['memberScope'],
+};
+
+/// The automatic policy of the vectors, sealed with the keys of [server].
+Map<String, dynamic> sealMcpPolicyFor(String server) =>
+    jsonDecode(
+          core.mcpSealObject(
+            kind: 'mcpToolPolicy',
+            key: mcpMaterial(server).policyKey,
+            contextJson: jsonEncode({
+              ...mcpScope,
+              'policyRevision': '1',
+              'stateKeyVersion': 1,
+            }),
+            documentJson: jsonEncode(mcpObject('policy-automatic')['document']),
+          ),
+        )
+        as Map<String, dynamic>;

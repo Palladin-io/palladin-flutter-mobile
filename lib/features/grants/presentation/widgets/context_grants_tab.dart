@@ -3,12 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/permissions.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../approval/presentation/widgets/regrant_sheet.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../mcp/presentation/widgets/mcp_grant_scope_sheet.dart';
 import '../../../grants/presentation/widgets/revoke_grant_sheet.dart';
 import '../../domain/entities/grant.dart';
 import '../../domain/exceptions/grants_exceptions.dart';
@@ -30,6 +33,7 @@ class ContextGrantsTab extends StatelessWidget {
     this.agentId,
     this.vaultId,
     this.entryId,
+    this.mcpVaultId,
     required this.emptyTitle,
     required this.emptyHint,
     // Leading gap is owned by the host (AppScreen.appBar, a tab bar, or a
@@ -45,6 +49,10 @@ class ContextGrantsTab extends StatelessWidget {
   final String? agentId;
   final String? vaultId;
   final String? entryId;
+
+  /// Set for an MCP server [entryId]: its Vault, whose whole-Vault access also
+  /// covers the server.
+  final String? mcpVaultId;
   final String emptyTitle;
   final String emptyHint;
 
@@ -55,10 +63,15 @@ class ContextGrantsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<OrgGrantsCubit>(
-      create: (_) =>
-          getIt<OrgGrantsCubit>()
-            ..load(agentId: agentId, vaultId: vaultId, entryId: entryId),
+      create: (_) => getIt<OrgGrantsCubit>()
+        ..load(
+          agentId: agentId,
+          vaultId: vaultId,
+          entryId: entryId,
+          mcpVaultId: mcpVaultId,
+        ),
       child: _ContextGrantsView(
+        forMcpServer: mcpVaultId != null,
         emptyTitle: emptyTitle,
         emptyHint: emptyHint,
         contentPadding: contentPadding,
@@ -69,14 +82,32 @@ class ContextGrantsTab extends StatelessWidget {
 
 class _ContextGrantsView extends StatelessWidget {
   const _ContextGrantsView({
+    required this.forMcpServer,
     required this.emptyTitle,
     required this.emptyHint,
     required this.contentPadding,
   });
 
+  final bool forMcpServer;
   final String emptyTitle;
   final String emptyHint;
   final EdgeInsets contentPadding;
+
+  /// The server is opened first: the member chooses from its current tools,
+  /// and only that revision of it is sealed.
+  Future<void> _changeScope(BuildContext context, Grant grant) async {
+    final cubit = context.read<OrgGrantsCubit>();
+    final server = await cubit.openMcpServer(grant);
+    if (server == null || !context.mounted) return;
+    final scope = await McpGrantScopeSheet.show(
+      context,
+      agentName: grantAgentDisplayName(AppLocalizations.of(context)!, grant),
+      tools: server.tools!,
+      initial: grant.mcpScope!,
+    );
+    if (scope == null || cubit.isClosed) return;
+    await cubit.changeMcpScope(server, grant, scope);
+  }
 
   Future<void> _revoke(BuildContext context, Grant grant) async {
     final l10n = AppLocalizations.of(context)!;
@@ -154,6 +185,10 @@ class _ContextGrantsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
+    final auth = context.watch<AuthBloc?>()?.state;
+    final canManage =
+        auth is! AuthAuthenticated ||
+        (auth.permissions & Permissions.grantManage) != 0;
 
     return BlocConsumer<OrgGrantsCubit, OrgGrantsState>(
       listenWhen: (p, c) =>
@@ -204,6 +239,13 @@ class _ContextGrantsView extends StatelessWidget {
                       itemBuilder: (_, i) => OrgGrantCard(
                         grant: state.grants[i],
                         isRevoking: state.revokingGrantId == state.grants[i].id,
+                        isChangingScope:
+                            state.changingGrantId == state.grants[i].id,
+                        coversMcpServer: forMcpServer,
+                        canManage: canManage,
+                        onChangeScope: state.grants[i].mcpScope == null
+                            ? null
+                            : () => _changeScope(context, state.grants[i]),
                         onRevoke: () => _revoke(context, state.grants[i]),
                         onRegrant: () => _regrant(context, state.grants[i]),
                         onReviewPending: () => _reviewPending(context),

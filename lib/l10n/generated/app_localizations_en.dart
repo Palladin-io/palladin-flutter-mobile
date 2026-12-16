@@ -6429,4 +6429,53 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get mcpToolsSelectAll => 'Select all shown';
+
+  @override
+  String get mcpScopeAll => 'All tools';
+
+  @override
+  String get mcpScopeReadOnly => 'Read only';
+
+  @override
+  String get mcpScopeReadWrite => 'Read & write';
+
+  @override
+  String get mcpScopeSelectedOption => 'Selected tools';
+
+  @override
+  String mcpScopeSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String mcpScopeToolCount(int count, int total) {
+    return '$count of $total tools';
+  }
+
+  @override
+  String get mcpScopeToolsRequired => 'Select at least one tool.';
+
+  @override
+  String get mcpGrantScopeLabel => 'Scope';
+
+  @override
+  String get mcpGrantChangeScope => 'Change scope';
+
+  @override
+  String mcpUnmarkedTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Includes $count unmarked tools',
+      one: 'Includes 1 unmarked tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get grantsErrorChanged =>
+      'This access changed. Check it and try again.';
 }

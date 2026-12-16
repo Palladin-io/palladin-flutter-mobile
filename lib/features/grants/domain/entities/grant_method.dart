@@ -39,6 +39,12 @@ List<GrantMethod> parseGrantMethods(String? raw) {
   return GrantMethod.values.where((m) => tokens.contains(m.name)).toList();
 }
 
+/// Whether the combined-flags string contains `call`. It is no [GrantMethod]:
+/// no shared picker may offer it.
+bool allowsMcpCalls(String? raw) =>
+    raw != null &&
+    raw.split(',').any((token) => token.trim().toLowerCase() == 'call');
+
 /// Serialize to the backend wire form: PascalCase joined by ", " in canonical
 /// order (e.g. "Get, Exec").
 String serializeGrantMethods(List<GrantMethod> methods) {

@@ -33,6 +33,7 @@ import '../../features/vault/domain/entities/entry_entity.dart';
 import '../../features/mcp/data/datasources/mcp_remote_datasource.dart';
 import '../../features/mcp/data/repositories/mcp_repository_impl.dart';
 import '../../features/mcp/data/services/mcp_entry_reader.dart';
+import '../../features/mcp/data/services/mcp_grant_service.dart';
 import '../../features/mcp/domain/repositories/mcp_repository.dart';
 import '../../features/mcp/presentation/cubit/mcp_server_cubit.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -771,10 +772,28 @@ void configureDependencies(EnvConfig config) {
       indexUpdates: getIt<MemberSyncService>().indexUpdates,
     ),
   );
+  getIt.registerLazySingleton<McpRemoteDatasource>(
+    () => McpRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerLazySingleton<McpGrantService>(
+    () => McpGrantService(
+      remote: getIt<McpRemoteDatasource>(),
+      grants: getIt<GrantsRemoteDatasource>(),
+      vaults: getIt<VaultRemoteDatasource>(),
+      keys: getIt<VaultRotationCryptoService>(),
+      reader: getIt<McpEntryReader>(),
+    ),
+  );
   getIt.registerLazySingleton<McpRepository>(
     () => McpRepositoryImpl(
-      remote: McpRemoteDatasource(getIt<Dio>()),
+      remote: getIt<McpRemoteDatasource>(),
       reader: getIt<McpEntryReader>(),
+      grants: getIt<McpGrantService>(),
+      canRepairGrants: () async {
+        const needed = Permissions.vaultManage | Permissions.grantManage;
+        final permissions = await getIt<AuthRepository>().getPermissions();
+        return (permissions & needed) == needed;
+      },
     ),
   );
   getIt.registerFactoryParam<McpServerCubit, EntryEntity, void>(
@@ -851,6 +870,7 @@ void configureDependencies(EnvConfig config) {
       index: getIt<MemberSyncService>(),
       sync: getIt<MemberEntryListService>(),
       restorer: getIt<CanonicalEntryDetailService>(),
+      mcp: getIt<McpRepository>(),
     ),
   );
   getIt.registerFactoryParam<RecentlyDeletedCubit, String, void>(
@@ -1127,13 +1147,17 @@ void configureDependencies(EnvConfig config) {
       reasonResolver: getIt<GrantReasonResolver>(),
       entryLabelResolver: getIt<GrantEntryLabelResolver>(),
       vaultSessionStore: getIt<VaultSessionStore>(),
+      mcpGrants: getIt<McpGrantService>(),
     ),
   );
 
   // OrgGrantsCubit: factory per Approvals "history" segment mount so filter /
   // search state never leaks across visits.
   getIt.registerFactory<OrgGrantsCubit>(
-    () => OrgGrantsCubit(repository: getIt<GrantsRepository>()),
+    () => OrgGrantsCubit(
+      repository: getIt<GrantsRepository>(),
+      mcp: getIt<McpRepository>(),
+    ),
   );
 
   // Audit — data layer.

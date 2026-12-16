@@ -18,6 +18,7 @@ import 'preview_binding.dart';
 import 'phone_frame.dart';
 import 'bootstrap.dart';
 import 'activity_adapters.dart';
+import 'mcp_adapters.dart';
 import 'pairing_adapters.dart';
 import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
 import 'submission_adapters.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
   await registerPreviewBootstrap();
   await registerVaultPreview();
   registerActivityPreview();
+  registerMcpPreview();
   await registerSettingsPreview();
   registerPairingPreview();
   registerSubmissionPreview();

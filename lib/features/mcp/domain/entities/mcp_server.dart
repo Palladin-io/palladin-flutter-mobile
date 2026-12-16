@@ -31,6 +31,13 @@ class McpGrantScope {
   /// A scope of selected tools needs at least one.
   bool get isComplete => kind != McpScopeKind.selected || tools.isNotEmpty;
 
+  /// Whether saving [other] would change nothing.
+  bool sameAs(McpGrantScope other) =>
+      kind == other.kind &&
+      (kind != McpScopeKind.selected ||
+          (tools.length == other.tools.length &&
+              tools.toSet().containsAll(other.tools)));
+
   bool includes(McpTool tool) => kind == McpScopeKind.selected
       ? tools.contains(tool.name)
       : tool.includedIn.contains(kind);

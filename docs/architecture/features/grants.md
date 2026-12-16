@@ -8,7 +8,10 @@ Org-wide grant history feed + per-context grants tab (vault / entry / agent).
 - `CardActionFooter` and `CardRevokeButton` in `core/widgets` own the existing footer band and revoke styling; Entry sharing reuses them and `GrantDetailRow` without changing Grant behavior.
 - **Layering:** full data / domain / presentation split. Holds the grant domain entities consumed by `approval`.
 - **Scopes:** `Granular`, `Full`, and `ScriptExecution` are separate domain cases. Script grants expose only value-free structural `scriptScopes` and `scriptPackageRevision` to Member UI; ciphertext is never returned by list/detail endpoints. Grant cards and re-grant sheets label Script execution explicitly and lock its method to `Exec`.
-- **Authoritative grant discriminator:** management DTOs require the backend's explicit `type` (`full`, `granular`, or `scriptExecution`). The data boundary requires the discriminator and displays future values as unknown without selecting a known mutation producer. It never reconstructs access scope from `entryId`, payload shape, endpoint, `mode`, `scope`, or `grantMode`.
+- **MCP access:** `GrantScope.mcpAccess` carries `mcpScope`, opened from the sealed member
+  projection; an unreadable scope stays null and cannot be changed. Cards show expiry and
+  scope in separate rows. See [mcp.md](mcp.md).
+- **Authoritative grant discriminator:** management DTOs require the backend's explicit `type` (`full`, `granular`, `scriptExecution` or `mcpAccess`). The data boundary requires the discriminator and displays future values as unknown without selecting a known mutation producer. It never reconstructs access scope from `entryId`, payload shape, endpoint, `mode`, `scope`, or `grantMode`.
 - **Encrypted history reasons:** list/detail DTOs retain the backend's canonical
   `EncryptedReason` envelope only in the data layer. `GrantReasonResolver`
   authenticates the reason with the grant's `agentSigningKey` publication

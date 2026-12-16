@@ -87,7 +87,10 @@ class EntryDetailPage extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) {
           final page = switch (entry.type) {
-            EntryType.mcp => McpEntryDetailPage(entry: entry),
+            EntryType.mcp => McpEntryDetailPage(
+              entry: entry,
+              openAgentsTab: openAgentsTab,
+            ),
             EntryType.unsupported => UnsupportedEntryPage(entry: entry),
             _ => EntryDetailPage(
               entry: entry,

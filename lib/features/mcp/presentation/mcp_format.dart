@@ -44,3 +44,17 @@ Color mcpAccessColor(McpToolAccess access, Brightness brightness) =>
       McpToolAccess.destructive => AppColors.brandRed,
       McpToolAccess.unknown => AppColors.onSurfaceSubtle(brightness),
     };
+
+String mcpScopeKindLabel(AppLocalizations l10n, McpScopeKind kind) =>
+    switch (kind) {
+      McpScopeKind.all => l10n.mcpScopeAll,
+      McpScopeKind.readOnly => l10n.mcpScopeReadOnly,
+      McpScopeKind.readWrite => l10n.mcpScopeReadWrite,
+      McpScopeKind.selected => l10n.mcpScopeSelectedOption,
+    };
+
+/// "All tools", "Read only", "Read & write" or "2 selected · tool, tool".
+String mcpScopeSummary(AppLocalizations l10n, McpGrantScope scope) =>
+    scope.kind == McpScopeKind.selected
+    ? '${l10n.mcpScopeSelected(scope.tools.length)} · ${scope.tools.join(', ')}'
+    : mcpScopeKindLabel(l10n, scope.kind);

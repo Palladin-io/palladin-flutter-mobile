@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../models/mcp_server_model.dart';
 import 'mcp_server_material.dart';
@@ -51,6 +53,19 @@ final class McpShownDocuments implements McpShownRevision {
           if (access != null) {'tool': tool, 'access': access},
         ]..sort((a, b) => (a['tool'] as String).compareTo(b['tool'] as String)),
       };
+}
+
+/// An opened Entry of an access package. The caller wipes [bytes].
+final class McpPackageSecret {
+  const McpPackageSecret({
+    required this.entryId,
+    required this.revision,
+    required this.bytes,
+  });
+
+  final String entryId;
+  final String revision;
+  final Uint8List bytes;
 }
 
 /// Seals and opens MCP documents through the shared core. Expected revisions
@@ -183,6 +198,83 @@ class McpCryptoService {
         'removed': [for (final name in before.keys) toolRef(material, name)],
       },
     };
+  }
+
+  /// The scope of one grant; the grant and its revision are bound into the
+  /// envelope.
+  McpGrantScope openGrantScope(
+    McpServerMaterial material, {
+    required String grantId,
+    required String packageRevision,
+    required Map<String, dynamic> envelope,
+  }) {
+    final scope = _open('mcpGrantScope', material.policyKey, {
+      ...material.scope,
+      'grantId': grantId,
+      'packageRevision': packageRevision,
+      'stateKeyVersion': material.stateKeyVersion,
+    }, envelope);
+    return McpGrantScope(
+      McpScopeKind.values.byName(scope['kind'] as String),
+      tools: (scope['tools'] as List?)?.cast<String>() ?? const [],
+    );
+  }
+
+  /// The next package of a grant and the Member copy of its scope, both at
+  /// the revision after [packageRevision]. The previous package is never read.
+  ({Map<String, dynamic> package, Map<String, dynamic> memberScope})
+  sealNextPackage(
+    McpServerMaterial material, {
+    required McpPackageSecret server,
+    required McpPackageSecret? key,
+    required String grantId,
+    required String packageRevision,
+    required McpGrantScope scope,
+    required McpPackageRecipient recipient,
+    required VaultSigner signer,
+  }) {
+    final revision = nextRevision(packageRevision);
+    final scopeJson = {
+      'kind': scope.kind.name,
+      // Tool names are ASCII, so code unit order is the byte order the
+      // contract asks for.
+      if (scope.kind == McpScopeKind.selected)
+        'tools': scope.tools.toSet().toList()..sort(),
+    };
+    final package = core.mcpSealAccessPackage(
+      inputJson: jsonEncode({
+        ...material.scope,
+        'mcpRevision': server.revision,
+        'packageRevision': revision,
+        if (key != null)
+          'keyEntry': {'entryId': key.entryId, 'entryRevision': key.revision},
+        'grantId': grantId,
+        'agentId': recipient.agentId,
+        'agentAccessEpoch': recipient.accessEpoch,
+        'scope': scopeJson,
+        'recipientKeySuiteId': recipient.keySuiteId,
+        'recipientAgentKeyVersion': recipient.keyVersion,
+        'vaultSigningPublication': signer.publication.toJson(),
+      }),
+      memberSecret: server.bytes,
+      keyMemberSecret: key?.bytes,
+      recipientPublicKey: base64Decode(recipient.publicKey),
+      vaultSigningPrivateKey: signer.privateKey,
+    );
+    return (
+      package: jsonDecode(package) as Map<String, dynamic>,
+      memberScope: _seal(
+        'mcpGrantScope',
+        material.policyKey,
+        {
+          ...material.scope,
+          'grantId': grantId,
+          'packageRevision': revision,
+          'stateKeyVersion': material.stateKeyVersion,
+        },
+        {'schema': 'palladin.mcp-grant-scope.v1', ...scopeJson},
+      ),
+    );
   }
 
   /// With an equal digest a new mark reports a false shortened text. A

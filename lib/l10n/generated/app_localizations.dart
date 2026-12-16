@@ -11200,6 +11200,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 tool skipped} other{{count} tools skipped}}'**
   String mcpToolsSkipped(int count);
+
+  /// No description provided for @mcpToolsSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all shown'**
+  String get mcpToolsSelectAll;
+
+  /// No description provided for @mcpScopeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All tools'**
+  String get mcpScopeAll;
+
+  /// No description provided for @mcpScopeReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get mcpScopeReadOnly;
+
+  /// No description provided for @mcpScopeReadWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Read & write'**
+  String get mcpScopeReadWrite;
+
+  /// No description provided for @mcpScopeSelectedOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected tools'**
+  String get mcpScopeSelectedOption;
+
+  /// No description provided for @mcpScopeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String mcpScopeSelected(int count);
+
+  /// No description provided for @mcpScopeToolCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} tools'**
+  String mcpScopeToolCount(int count, int total);
+
+  /// No description provided for @mcpScopeToolsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one tool.'**
+  String get mcpScopeToolsRequired;
+
+  /// No description provided for @mcpGrantScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scope'**
+  String get mcpGrantScopeLabel;
+
+  /// No description provided for @mcpGrantChangeScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Change scope'**
+  String get mcpGrantChangeScope;
+
+  /// No description provided for @mcpUnmarkedTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Includes 1 unmarked tool} other{Includes {count} unmarked tools}}'**
+  String mcpUnmarkedTools(int count);
+
+  /// No description provided for @grantsErrorChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This access changed. Check it and try again.'**
+  String get grantsErrorChanged;
 }
 
 class _AppLocalizationsDelegate

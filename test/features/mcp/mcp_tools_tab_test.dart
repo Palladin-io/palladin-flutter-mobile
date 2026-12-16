@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
+import 'package:mobile_palladin/features/mcp/presentation/widgets/mcp_tool_browser.dart';
 import 'package:mobile_palladin/features/mcp/presentation/widgets/mcp_tool_row.dart';
+import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../support/mcp_page_harness.dart';
@@ -74,6 +76,39 @@ void main() {
       lessThan(tester.getTopLeft(find.text('query-run')).dy),
     );
     expect(find.text('Search tools'), findsNothing);
+  });
+
+  testWidgets('a checklist shows the class of a recent tool', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              McpToolBrowser(
+                selection: const [],
+                onSelectionChanged: (_) {},
+                tools: [
+                  queryRun,
+                  testMcpTool(
+                    'moved',
+                    access: McpToolAccess.destructive,
+                    recentChange: McpToolRecentChange.changed,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(inRow('moved', 'Destructive'), findsOneWidget);
+    expect(find.text('Changed'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('query-run')).dy,
+      lessThan(tester.getTopLeft(find.text('moved')).dy),
+    );
   });
 
   testWidgets('a class is chosen, saved and returned to the server label', (

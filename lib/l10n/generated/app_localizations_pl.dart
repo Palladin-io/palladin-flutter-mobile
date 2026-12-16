@@ -6487,4 +6487,47 @@ class AppLocalizationsPl extends AppLocalizations {
   String mcpToolsSkipped(int count) {
     return 'Pominięte narzędzia: $count';
   }
+
+  @override
+  String get mcpToolsSelectAll => 'Zaznacz wszystkie widoczne';
+
+  @override
+  String get mcpScopeAll => 'Wszystkie narzędzia';
+
+  @override
+  String get mcpScopeReadOnly => 'Tylko odczyt';
+
+  @override
+  String get mcpScopeReadWrite => 'Odczyt i zapis';
+
+  @override
+  String get mcpScopeSelectedOption => 'Wybrane narzędzia';
+
+  @override
+  String mcpScopeSelected(int count) {
+    return 'Wybrane: $count';
+  }
+
+  @override
+  String mcpScopeToolCount(int count, int total) {
+    return '$count z $total narzędzi';
+  }
+
+  @override
+  String get mcpScopeToolsRequired => 'Wybierz co najmniej jedno narzędzie.';
+
+  @override
+  String get mcpGrantScopeLabel => 'Zakres';
+
+  @override
+  String get mcpGrantChangeScope => 'Zmień zakres';
+
+  @override
+  String mcpUnmarkedTools(int count) {
+    return 'Obejmuje nieoznaczone narzędzia: $count';
+  }
+
+  @override
+  String get grantsErrorChanged =>
+      'Ten dostęp się zmienił. Sprawdź go i spróbuj ponownie.';
 }

@@ -17,8 +17,13 @@ void main() {
   late McpRepositoryImpl repository;
   var now = DateTime.utc(2026, 12, 17);
 
-  McpRepositoryImpl create() =>
-      McpRepositoryImpl(remote: remote, reader: harness.reader, now: () => now);
+  McpRepositoryImpl create() => McpRepositoryImpl(
+    remote: remote,
+    reader: harness.reader,
+    grants: mcpGrantService(harness, remote),
+    canRepairGrants: () async => true,
+    now: () => now,
+  );
 
   setUp(() {
     now = DateTime.utc(2026, 12, 17);

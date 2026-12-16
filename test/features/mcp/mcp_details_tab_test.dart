@@ -74,7 +74,7 @@ void main() {
     );
     await harness.open(tester);
     expect(find.text('3a5e0000…0000a0'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(find.byTooltip('View Entry'), findsNothing);
     // An API key is not renewed by signing in.
     expect(find.text('Agents can reconnect'), findsNothing);
     expect(find.text('Auto-approve tool changes'), findsOneWidget);

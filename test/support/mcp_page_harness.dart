@@ -8,6 +8,8 @@ import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/theme/app_theme.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:mobile_palladin/features/grants/domain/repositories/grants_repository.dart';
+import 'package:mobile_palladin/features/grants/presentation/cubit/org_grants_cubit.dart';
 import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
 import 'package:mobile_palladin/features/mcp/presentation/cubit/mcp_server_cubit.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -20,6 +22,8 @@ import 'mcp_server_fixture.dart';
 import 'vector_helpers.dart';
 
 class MockMcpRepository extends Mock implements McpRepository {}
+
+class MockGrantsRepository extends Mock implements GrantsRepository {}
 
 class MockEditEntryCubit extends MockCubit<EditEntryState>
     implements EditEntryCubit {}
@@ -44,8 +48,12 @@ class McpPageHarness {
       const Stream<EditEntryState>.empty(),
       initialState: const EditEntryInitial(),
     );
+    when(() => repository.repairGrants(any())).thenAnswer((_) async => 0);
     getIt
       ..registerFactory<EditEntryCubit>(() => edit)
+      ..registerFactory<OrgGrantsCubit>(
+        () => OrgGrantsCubit(repository: grants, mcp: repository),
+      )
       ..registerFactoryParam<McpServerCubit, EntryEntity, void>(
         (entry, _) => McpServerCubit(
           repository: repository,
@@ -59,6 +67,7 @@ class McpPageHarness {
 
   final AuthAuthenticated unlocked;
   final repository = MockMcpRepository();
+  final grants = MockGrantsRepository();
   final edit = MockEditEntryCubit();
   final auth = MockAuthBloc();
   final authStates = StreamController<AuthState>.broadcast();

@@ -138,6 +138,7 @@ class McpDetailsTab extends StatelessWidget {
   ) => _row(
     label,
     value,
+    wrap: true,
     trailing: Semantics(
       label: value,
       child: AppToggle(

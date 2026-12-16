@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../../../core/crypto/envelope/envelope_contract.dart';
+import '../../../grants/domain/entities/grant.dart';
+import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../../domain/exceptions/mcp_exceptions.dart';
@@ -10,18 +13,23 @@ import '../../domain/repositories/mcp_repository.dart';
 import '../datasources/mcp_remote_datasource.dart';
 import '../services/mcp_crypto_service.dart';
 import '../services/mcp_entry_reader.dart';
+import '../services/mcp_grant_service.dart';
 import '../services/mcp_server_material.dart';
 
 class McpRepositoryImpl implements McpRepository {
   McpRepositoryImpl({
     required this._remote,
     required this._reader,
+    required this._grants,
+    required this._canRepairGrants,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
   });
 
   final McpRemoteDatasource _remote;
   final McpEntryReader _reader;
+  final McpGrantService _grants;
+  final Future<bool> Function() _canRepairGrants;
   final McpCryptoService _crypto;
   final DateTime Function() _now;
 
@@ -186,6 +194,17 @@ class McpRepositoryImpl implements McpRepository {
     );
   }
 
+  @override
+  Future<void> changeGrantScope(
+    McpServer server,
+    Grant grant,
+    McpGrantScope scope,
+  ) => _guard(() => _grants.changeScope(server, grant, scope));
+
+  @override
+  Future<int> repairGrants(McpServer server) async =>
+      await _canRepairGrants() ? await _guard(() => _grants.repair(server)) : 0;
+
   Future<void> _updatePolicy(
     McpServer server,
     Map<String, dynamic> Function(
@@ -236,6 +255,10 @@ class McpRepositoryImpl implements McpRepository {
         _ => McpErrorKind.unknown,
       });
     } on core.PalladinCryptoException {
+      throw const McpException(McpErrorKind.unverified);
+    } on EnvelopeException {
+      throw const McpException(McpErrorKind.unverified);
+    } on ClientSigningKeyException {
       throw const McpException(McpErrorKind.unverified);
     } on FormatException {
       throw const McpException(McpErrorKind.unverified);

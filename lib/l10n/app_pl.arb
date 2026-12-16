@@ -1940,5 +1940,17 @@
   "mcpToolClassification": "Klasyfikacja",
   "mcpAccessServerLabel": "Etykieta serwera",
   "mcpToolTextReduced": "Skrócony opis, niezweryfikowany",
-  "mcpToolsSkipped": "Pominięte narzędzia: {count}"
+  "mcpToolsSkipped": "Pominięte narzędzia: {count}",
+  "mcpToolsSelectAll": "Zaznacz wszystkie widoczne",
+  "mcpScopeAll": "Wszystkie narzędzia",
+  "mcpScopeReadOnly": "Tylko odczyt",
+  "mcpScopeReadWrite": "Odczyt i zapis",
+  "mcpScopeSelectedOption": "Wybrane narzędzia",
+  "mcpScopeSelected": "Wybrane: {count}",
+  "mcpScopeToolCount": "{count} z {total} narzędzi",
+  "mcpScopeToolsRequired": "Wybierz co najmniej jedno narzędzie.",
+  "mcpGrantScopeLabel": "Zakres",
+  "mcpGrantChangeScope": "Zmień zakres",
+  "mcpUnmarkedTools": "Obejmuje nieoznaczone narzędzia: {count}",
+  "grantsErrorChanged": "Ten dostęp się zmienił. Sprawdź go i spróbuj ponownie."
 }

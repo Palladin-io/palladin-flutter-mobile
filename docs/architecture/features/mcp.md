@@ -12,8 +12,12 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 - **Tools:** `McpToolBrowser` is a sliver with lazy rows, because a catalog holds up to 1000
   tools with 8 KB descriptions. `McpClassificationSheet` returns the choice; the write names
   the server the sheet was opened from.
+- **Agents:** the shared `ContextGrantsTab` with `mcpVaultId`. `McpGrantScopeSheet` returns the
+  new scope; `OrgGrantsCubit.changeMcpScope` passes it on. An `McpAccess` card offers no
+  grant-again.
 - **Data:** `McpRepositoryImpl` → `McpEntryReader` (which Entry revision may be opened),
-  `McpCryptoService` (documents through the shared core), `McpRemoteDatasource`.
+  `McpCryptoService` (documents through the shared core), `McpRemoteDatasource`,
+  `McpGrantService` (opening, changing and repairing grant packages).
 
 ## Rules
 
@@ -30,6 +34,11 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    or is not the approved one, shows no tools.
 6. Tool classes and scopes are decided by the core only. `McpTool.includedIn` carries the
    result into widgets.
+7. A scope change compares the grant, the server and its Key with what the member saw, then
+   seals a fresh package at `packageRevision + 1`. Any difference fails as `changed`; nothing
+   is signed again by itself.
+8. Opening a server renews the packages the backend reports as outdated, once per shown
+   revision and only for a member who manages grants. It keeps the scope.
 
 ## Delete and restore
 

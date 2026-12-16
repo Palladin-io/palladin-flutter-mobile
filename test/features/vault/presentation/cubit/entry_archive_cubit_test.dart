@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../../../support/mcp_server_fixture.dart';
 import '../../../../support/vector_helpers.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_entry_list_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
@@ -25,6 +27,8 @@ class _Index extends Mock implements MemberIndexReader {}
 class _Sync extends Mock implements MemberEntryListLoader {}
 
 class _Restorer extends Mock implements EntryArchiveRestorer {}
+
+class _Mcp extends Mock implements McpRepository {}
 
 class _Repository extends Mock implements EntryRepository {}
 
@@ -100,6 +104,59 @@ void main() {
     when(
       () => index.entries('vault'),
     ).thenReturn([_active, _archivedA, _deleted, _archivedB]);
+  });
+
+  test('a restored MCP server renews the access of its Agents', () async {
+    const archived = MemberIndexEntry(
+      entryId: 'entry',
+      entryType: 5,
+      memberLabel: 'PostHog',
+      searchFields: [],
+      revision: '3',
+      state: MemberEntryState.archived,
+    );
+    final mcp = _Mcp();
+    final server = testMcpServer();
+    final calls = <String>[];
+    when(() => index.entries('vault')).thenReturn([_archivedA, archived]);
+    when(
+      () => restorer.restoreArchived(
+        vaultId: 'vault',
+        archived: any(named: 'archived'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((_) async => calls.add('restore'));
+    when(
+      () => sync.load(
+        vaultId: 'vault',
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((_) async {
+      calls.add('sync');
+      return [];
+    });
+    when(() => mcp.server('vault', 'entry')).thenAnswer((_) async => server);
+    when(() => mcp.repairGrants(server)).thenAnswer((_) async {
+      calls.add('renew');
+      return 1;
+    });
+    final cubit = EntryArchiveCubit(
+      vaultId: 'vault',
+      index: index,
+      sync: sync,
+      restorer: restorer,
+      mcp: mcp,
+    )..loadLocal();
+    final key = testMemberPrivateKeyFrom(privateKey);
+    await cubit.restore(entryId: 'entry', memberPrivateKey: key);
+    await pumpEventQueue();
+    expect(calls, ['restore', 'sync', 'renew']);
+
+    cubit.emit(const EntryArchiveLoaded(entries: [_archivedA]));
+    await cubit.restore(entryId: 'a', memberPrivateKey: key);
+    await pumpEventQueue();
+    expect(calls.where((call) => call == 'renew'), hasLength(1));
+    await cubit.close();
   });
 
   EntryArchiveCubit build({int maximumEntries = 20000}) => EntryArchiveCubit(

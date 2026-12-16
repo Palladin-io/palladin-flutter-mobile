@@ -4,6 +4,8 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
 import '../../../../core/crypto/vault_session_store.dart';
+import '../../../mcp/data/services/mcp_grant_service.dart';
+import '../../../mcp/domain/entities/mcp_server.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/grant.dart';
 import '../../domain/exceptions/grants_exceptions.dart';
@@ -24,12 +26,14 @@ class GrantsRepositoryImpl implements GrantsRepository {
     this._reasonResolver,
     this._entryLabelResolver,
     this._vaultSessionStore,
+    this._mcpGrants,
   });
 
   final GrantsRemoteDatasource _dataSource;
   final GrantReasonResolver? _reasonResolver;
   final GrantEntryLabelResolver? _entryLabelResolver;
   final VaultSessionStore? _vaultSessionStore;
+  final McpGrantService? _mcpGrants;
 
   @override
   Future<GrantListPage> listGrants(
@@ -185,6 +189,7 @@ class GrantsRepositoryImpl implements GrantsRepository {
     int? memberKeySessionGeneration;
     var resolvedReasons = const <String, String>{};
     var resolvedEntryLabels = const <GrantEntryLabelTarget, String>{};
+    var mcpScopes = const <String, McpGrantScope>{};
     try {
       memberKeySessionGeneration = session.memberKeySessionGeneration;
       memberPrivateKey = session.memberPrivateKey();
@@ -217,6 +222,8 @@ class GrantsRepositoryImpl implements GrantsRepository {
         } catch (_) {
           AppLogger.w('Grants', 'Grant Entry label projection unavailable');
         }
+        // After the labels, because they load the index the scopes need.
+        mcpScopes = await _mcpGrants?.openScopes(models) ?? const {};
       }
     } catch (_) {
       AppLogger.w('Grants', 'Local Grant presentation unavailable');
@@ -234,6 +241,7 @@ class GrantsRepositoryImpl implements GrantsRepository {
             resolvedEntryLabel: !projectionIsCurrent || entryTarget == null
                 ? null
                 : resolvedEntryLabels[entryTarget],
+            mcpScope: projectionIsCurrent ? mcpScopes[model.id] : null,
           );
         })
         .toList(growable: false);

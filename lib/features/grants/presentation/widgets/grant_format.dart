@@ -12,6 +12,7 @@ String grantsErrorMessage(AppLocalizations l10n, GrantsErrorKind kind) {
     GrantsErrorKind.notFound => l10n.grantsErrorNotFound,
     GrantsErrorKind.forbidden => l10n.grantsErrorForbidden,
     GrantsErrorKind.validation => l10n.grantsErrorValidation,
+    GrantsErrorKind.changed => l10n.grantsErrorChanged,
     GrantsErrorKind.networkError => l10n.grantsErrorNetwork,
     GrantsErrorKind.cryptoFailure => l10n.grantsErrorCrypto,
     GrantsErrorKind.unknown => l10n.grantsErrorUnknown,
@@ -53,6 +54,7 @@ String grantScopeLabel(AppLocalizations l10n, GrantScope scope) {
     GrantScope.full => l10n.grantScopeFull,
     GrantScope.granular => l10n.grantScopeGranular,
     GrantScope.scriptExecution => l10n.grantScopeScriptExecution,
+    GrantScope.mcpAccess => l10n.mcpType,
     GrantScope.unknown => l10n.responseUnknownValue,
   };
 }

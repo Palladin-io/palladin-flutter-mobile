@@ -18,6 +18,9 @@ enum GrantsErrorKind {
   /// or both of expiry/limit supplied, grant not pending, wrong mode).
   validation,
 
+  /// The access or its server is no longer the one the member saw.
+  changed,
+
   /// Connection / timeout / send-failure on the wire.
   networkError,
 
