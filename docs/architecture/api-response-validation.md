@@ -20,8 +20,8 @@ provider/consumer tests before release.
   category strings so the authoritative Inbox refresh still occurs. Its
   value-free four-field transport allowlist remains in place.
 - Vault member pages and administrative search do not repeat requested row
-  limits as response assertions. Rotation pending-list and Vault-list display
-  pages likewise accept the server's full response.
+  limits as response assertions. Vault-list display pages likewise accept the
+  server's full response.
 - Catalog batches retain usable icons when another item has no usable URL,
   omitted output or an unknown lifecycle. HTTP(S) delivery URL and public
   hostname checks remain independent network boundaries. Icon preparation retries
@@ -51,11 +51,8 @@ autofill, secret actions or export.
 The latter protect persisted ciphertext generations and bounded device work,
 not a duplicate authorization decision. Additional metadata is not persisted.
 
-Rotation's cryptographic plan, key epochs, fencing token and prepared material
-continue to be checked against the listed plan/current session; key/profile and
-source-page preparation budgets remain bounded. User input, file import,
-decrypted protocol payloads, Script parameter contracts and third-party/native
-messages remain independently validated.
+User input, file import, decrypted protocol payloads, Script parameter contracts
+and third-party/native messages remain independently validated.
 
 Individual Entry sharing accepts additive recipient metadata and preserves
 future mode/protection values for presentation; unknown gates never enable an

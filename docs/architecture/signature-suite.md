@@ -38,10 +38,10 @@ compares it in constant time with the publication before signing. Ed25519 keys
 are a 32-byte seed or libsodium's `seed || publicKey`; hybrid keys are
 `ML-DSA-65 seed || Ed25519 seed`. Signers are wiped by `dispose()`.
 
-- New Vaults and Manifest-signing rotations generate a fresh hybrid key.
-  Rotation sends `vaultManifestSigningKeyContinuitySignature`, signed by the
-  current key in its suite over the `PLDNV2SIG:VAULT-SIGNING-KEY-CONTINUITY:`
-  transcript; its authority is the fenced rotation source `public-keys`.
+- New Vaults generate a fresh hybrid key. The app does not rotate Vault keys
+  (`features/vault.md`). The signing-key migration below proves its successor
+  with a continuity signature by the current key in its suite over the
+  `PLDNV2SIG:VAULT-SIGNING-KEY-CONTINUITY:` transcript.
 - Hybrid manifests replace `agentEd25519Fingerprint` with the Agent's current
   `agentSigningKey` (suite, version, suite fingerprint) from the Discovery
   provisioning list; without that publication the manifest is refused.
@@ -65,8 +65,7 @@ are a 32-byte seed or libsodium's `seed || publicKey`; hybrid keys are
   descriptor fields and scope identifiers as JSON null
   (`frozenCanonicalization`); the wire object and the hybrid transcript omit
   them.
-- A rotation without Manifest signing keeps signing with the current key in its
-  suite, so an Ed25519 Vault keeps the frozen formats until its migration.
+- An Ed25519 Vault keeps the frozen formats until its migration.
 
 - `SignatureSuiteService` signs, verifies, derives public keys, generates
   64-byte seed keys and computes suite fingerprints. Verification selects the

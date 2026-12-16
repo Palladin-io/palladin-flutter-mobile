@@ -4141,7 +4141,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String vaultMemberRemoveBody(String name) {
-    return 'Usunięcie użytkownika $name dotyczy wszystkich sejfów, do których ma dostęp. Dostęp pozostanie aktywny do zatwierdzenia wszystkich wymaganych rotacji kluczy.';
+    return 'Usunięcie użytkownika $name dotyczy wszystkich sejfów, do których ma dostęp. Dostęp zostanie odebrany od razu. Klucze sejfów zrotujesz później w panelu webowym.';
   }
 
   @override

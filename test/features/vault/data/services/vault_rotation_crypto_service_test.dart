@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import '../../../../support/vector_helpers.dart';
@@ -10,7 +9,6 @@ import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import '../../../../support/xwing.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
-import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_aad.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
@@ -715,55 +713,5 @@ void main() {
         throwsA(isA<KeyMigrationPendingException>()),
       );
     });
-  });
-
-  test('rewraps a canonical Entry DEK into the target generation', () async {
-    final envelopeService = VaultProtocolEnvelopeService();
-    final service = VaultRotationCryptoService(envelopes: envelopeService);
-    final root =
-        jsonDecode(
-              File(
-                'test/fixtures/vault_protocol_2/vectors/envelopes.json',
-              ).readAsStringSync(),
-            )
-            as Map<String, dynamic>;
-    final vector = (root['aeadVectors'] as List)
-        .cast<Map<String, dynamic>>()
-        .singleWhere((item) => item['id'] == 'vault-entry-key');
-    final source = Map<String, dynamic>.from(vector['envelope'] as Map);
-    final targetKey = testKeyFrom(
-      'vault-key',
-      List<int>.generate(32, (i) => i + 1),
-    );
-    final currentKey = testKeyFrom(
-      'vault-key',
-      VaultProtocolBytes.hex(vector['decryptionKeyHex']! as String),
-    );
-
-    final rewrapped = await service.rewrapEntryKey(
-      source,
-      currentKey,
-      targetKey,
-      5,
-      4,
-    );
-    final opened = await envelopeService.decryptKey(
-      profile: VaultAadProfile.entryKeyWrapper,
-      envelope: rewrapped,
-      key: targetKey,
-      expected: VaultEnvelopeExpectations(
-        aadContext: rewrapped,
-        minimumMemberKeyGeneration: 5,
-      ),
-      kind: 'entry-key',
-    );
-
-    expect(
-      VaultProtocolBytes.hexEncode(vectors.exportKeyBytes(key: opened)),
-      vector['plaintextHex'],
-    );
-    opened.dispose();
-    targetKey.dispose();
-    currentKey.dispose();
   });
 }

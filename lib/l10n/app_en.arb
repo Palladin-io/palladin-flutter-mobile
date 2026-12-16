@@ -3870,7 +3870,7 @@
   "vaultMemberBlockedLast": "Blocked — last capable Member",
   "vaultMemberRemove": "Remove",
   "vaultMemberRemoveTitle": "Remove organization Member?",
-  "vaultMemberRemoveBody": "Removing {name} affects every Vault they can access. Access remains active until all required key rotations commit.",
+  "vaultMemberRemoveBody": "Removing {name} affects every Vault they can access. Access is revoked immediately. You can rotate the vault keys later in the web panel.",
   "@vaultMemberRemoveBody": {
     "placeholders": {
       "name": {

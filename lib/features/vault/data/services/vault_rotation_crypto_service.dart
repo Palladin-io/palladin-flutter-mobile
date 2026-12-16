@@ -14,38 +14,8 @@ import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
 import 'vault_protocol/vault_protocol_envelope_service.dart';
 import 'vault_protocol/vault_protocol_fingerprint.dart';
-import 'vault_protocol/vault_protocol_kdf.dart';
 import 'vault_protocol/vault_protocol_signature_service.dart';
 import 'vault_protocol/vault_signing_key.dart';
-
-final class VaultRotationKeys {
-  VaultRotationKeys({
-    required this.vaultKey,
-    required this.vdk,
-    required this.agentMessagePrivateKey,
-    required this.manifestSigningPrivateKey,
-  });
-
-  final core.SecretKeyHandle vaultKey;
-  final core.SecretKeyHandle vdk;
-  final core.SecretKeyHandle agentMessagePrivateKey;
-
-  /// A fresh hybrid Vault signing key.
-  final core.SecretKeyHandle manifestSigningPrivateKey;
-
-  /// Disposes every key except the handles in [adopted], whose ownership
-  /// moved to the caller.
-  void dispose({Iterable<core.SecretKeyHandle?> adopted = const []}) {
-    for (final key in [
-      vaultKey,
-      vdk,
-      agentMessagePrivateKey,
-      manifestSigningPrivateKey,
-    ]) {
-      if (!adopted.any((value) => identical(value, key))) key.dispose();
-    }
-  }
-}
 
 /// All cryptographic transformations used by the staged rotation engine.
 class VaultRotationCryptoService {
@@ -122,71 +92,6 @@ class VaultRotationCryptoService {
     return matches.single;
   }
 
-  /// Adopts a rotation's hybrid target signing key: a generation this device
-  /// generated or prepared earlier under the target Vault key. The returned
-  /// signer owns [privateKey]; on failure it is disposed.
-  Future<VaultSigner> openRotationTargetSigner(
-    core.SecretKeyHandle privateKey, {
-    required int keyVersion,
-  }) async {
-    final suites = await signatureSuites();
-    final Uint8List publicKey;
-    try {
-      publicKey = suites.derivePublicKey(
-        SignatureSuiteIds.ed25519MlDsa65,
-        privateKey,
-      );
-    } on Object {
-      privateKey.dispose();
-      throw const ClientSigningKeyException(
-        ClientSigningKeyErrorCode.signerMismatch,
-      );
-    }
-    return VaultSigner.adopt(
-      suites: suites,
-      publication: SigningKeyPublication(
-        signatureSuiteId: SignatureSuiteIds.ed25519MlDsa65,
-        keyKind: SigningKeyKinds.vaultSigning,
-        keyVersion: keyVersion,
-        publicKey: VaultProtocolBytes.base64UrlEncode(publicKey),
-      ),
-      privateKey: privateKey,
-    );
-  }
-
-  Future<Map<String, Map<String, Object>>> createPublicTrustAnchors({
-    required core.SecretKeyHandle agentMessagePrivateKey,
-    required VaultSigner manifestSigner,
-    required int agentMessageKeyVersion,
-  }) async {
-    if (agentMessageKeyVersion <= 0) {
-      throw const FormatException('Invalid Vault public-key version');
-    }
-    Uint8List? messagePublic;
-    try {
-      messagePublic = agentMessagePublicKey(agentMessagePrivateKey);
-      return {
-        'agentMessage': {
-          'protocolVersion': 2,
-          'schemeId': WrapperSuite.active.wireValue,
-          'keyKind': 1,
-          'keyVersion': agentMessageKeyVersion,
-          'encodedPublicKey': VaultProtocolBytes.base64UrlEncode(messagePublic),
-          'fingerprint': VaultProtocolBytes.base64UrlEncode(
-            recipientFingerprint(
-              WrapperSuite.active,
-              RecipientKeyKind.vaultAgentMessage.id,
-              messagePublic,
-            ),
-          ),
-        },
-        'manifestSigning': manifestSigner.publicKeyContract(),
-      };
-    } finally {
-      messagePublic?.fillRange(0, messagePublic.length, 0);
-    }
-  }
-
   /// Public half of a borrowed Vault Agent message key handle under [suite].
   static Uint8List agentMessagePublicKey(
     core.SecretKeyHandle privateKey, {
@@ -229,27 +134,6 @@ class VaultRotationCryptoService {
       throw const FormatException('Vault private key is unavailable');
     }
     return matches.single;
-  }
-
-  /// A rotated Vault Agent message key is always created on the active
-  /// suite.
-  Future<VaultRotationKeys> generateKeys() async {
-    final vaultKey = core.SecretKeyHandle.generate(kindName: 'vault-key');
-    final vdk = core.SecretKeyHandle.generate(kindName: 'vault-discovery-key');
-    final message = core
-        .generateAgentMessageKeyPair(suiteId: WrapperSuite.active.wireValue)
-        .takePrivateKey();
-    // Only the private key is kept: the target publication is rebuilt for the
-    // rotation's keyVersion by [openRotationTargetSigner].
-    final signing = core
-        .generateVaultSigningKey(keyVersion: 1)
-        .takePrivateKey();
-    return VaultRotationKeys(
-      vaultKey: vaultKey,
-      vdk: vdk,
-      agentMessagePrivateKey: message,
-      manifestSigningPrivateKey: signing,
-    );
   }
 
   Future<Map<String, Object?>> sealAgentVaultKey({
@@ -412,24 +296,6 @@ class VaultRotationCryptoService {
     kind: 'vault-discovery-key',
   );
 
-  /// Opens a rotation private-key projection into a handle the caller owns:
-  /// the Agent message key (`privateKeyKind` 1) or the Vault signing key
-  /// (`privateKeyKind` 2).
-  Future<core.SecretKeyHandle> openPrivateKey(
-    Map<String, dynamic> envelope,
-    core.SecretKeyHandle vaultKey,
-  ) => _envelopes.decryptKey(
-    profile: VaultAadProfile.vaultPrivateKey,
-    envelope: envelope,
-    key: vaultKey,
-    expected: _selfExpectations(envelope),
-    kind: switch (envelope['privateKeyKind']) {
-      1 => 'vault-agent-message-private-key',
-      2 => 'signing-private-key',
-      _ => throw const FormatException('Unknown Vault private key kind'),
-    },
-  );
-
   /// Opens the current descriptor-based Agent-message private-key envelope
   /// returned by `GET /api/vaults/{id}` into a handle the caller owns. The
   /// core binds it to [organizationId], [vaultId] and [expectedKeyVersion]
@@ -540,192 +406,6 @@ class VaultRotationCryptoService {
       throw const FormatException('Key directory fingerprint mismatch');
     }
     return fingerprint;
-  }
-
-  Future<Map<String, dynamic>> rewrapEntryKey(
-    Map<String, dynamic> source,
-    core.SecretKeyHandle currentVaultKey,
-    core.SecretKeyHandle targetVaultKey,
-    int generation,
-    int vaultKeyVersion,
-  ) async {
-    final dek = await _envelopes.decryptKey(
-      profile: VaultAadProfile.entryKeyWrapper,
-      envelope: source,
-      key: currentVaultKey,
-      expected: VaultEnvelopeExpectations(
-        aadContext: source,
-        minimumMemberKeyGeneration: source['memberKeyGeneration']! as int,
-      ),
-      kind: 'entry-key',
-    );
-    try {
-      final revision = _next(source['wrapperRevision']! as String);
-      final context = <String, Object?>{
-        'organizationId': source['organizationId'],
-        'vaultId': source['vaultId'],
-        'entryId': source['entryId'],
-        'wrapperRevision': revision,
-        'keyVersion': source['keyVersion'],
-        'memberKeyGeneration': generation,
-        'wrappingKeyVersion': vaultKeyVersion,
-        'header': _header(
-          2,
-          8,
-          revision,
-          source['keyVersion']! as int,
-          generation,
-        ),
-      };
-      final encrypted = await _envelopes.encryptKey(
-        profile: VaultAadProfile.entryKeyWrapper,
-        context: context,
-        wrapped: dek,
-        key: targetVaultKey,
-      );
-      return {
-        ...context,
-        'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
-        'wrappedEntryDekByVk': encrypted['ciphertext'],
-      };
-    } finally {
-      dek.dispose();
-    }
-  }
-
-  Future<Map<String, dynamic>> rotateProjection({
-    required VaultAadProfile profile,
-    required Map<String, dynamic> source,
-    required core.SecretKeyHandle currentBaseKey,
-    required core.SecretKeyHandle targetBaseKey,
-    required int targetKeyVersion,
-    required int targetGeneration,
-  }) async {
-    final isMetadata = profile == VaultAadProfile.memberVaultMetadata;
-    final revisionField = isMetadata
-        ? 'metadataRevision'
-        : 'agentDiscoveryRevision';
-    final purpose = isMetadata
-        ? VaultKdfPurpose.memberVaultMetadata
-        : VaultKdfPurpose.agentDiscovery;
-    final resourceKind = isMetadata ? 1 : 2;
-    final sourceHeader = Map<String, dynamic>.from(source['header']! as Map);
-    final currentKey = deriveVaultProjectionKey(
-      currentBaseKey,
-      VaultKdfContext(
-        purpose: purpose,
-        resourceKind: resourceKind,
-        organizationId: source['organizationId']! as String,
-        vaultId: source['vaultId']! as String,
-        entryId: source['entryId'] as String?,
-        keyVersion: sourceHeader['keyVersion']! as int,
-        memberKeyGeneration: sourceHeader['memberKeyGeneration']! as int,
-      ),
-    );
-    Uint8List? plaintext;
-    core.SecretKeyHandle? targetKey;
-    try {
-      plaintext = await _envelopes.decrypt(
-        profile: profile,
-        envelope: source,
-        key: currentKey,
-        expected: VaultEnvelopeExpectations(
-          aadContext: source,
-          minimumMemberKeyGeneration:
-              sourceHeader['memberKeyGeneration']! as int,
-        ),
-      );
-      targetKey = deriveVaultProjectionKey(
-        targetBaseKey,
-        VaultKdfContext(
-          purpose: purpose,
-          resourceKind: resourceKind,
-          organizationId: source['organizationId']! as String,
-          vaultId: source['vaultId']! as String,
-          entryId: source['entryId'] as String?,
-          keyVersion: targetKeyVersion,
-          memberKeyGeneration: targetGeneration,
-        ),
-      );
-      final revision = isMetadata
-          ? _next(source[revisionField]! as String)
-          : source[revisionField]! as String;
-      final context = <String, Object?>{
-        'organizationId': source['organizationId'],
-        'vaultId': source['vaultId'],
-        if (!isMetadata) 'entryId': source['entryId'],
-        revisionField: revision,
-        if (!isMetadata) 'vdkVersion': targetKeyVersion,
-        'header': _header(
-          resourceKind,
-          isMetadata ? 1 : 4,
-          revision,
-          targetKeyVersion,
-          targetGeneration,
-        ),
-      };
-      final encrypted = await _envelopes.encrypt(
-        profile: profile,
-        context: context,
-        plaintext: plaintext,
-        key: targetKey,
-      );
-      return {
-        ...context,
-        'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
-        'ciphertext': encrypted['ciphertext'],
-      };
-    } finally {
-      currentKey.dispose();
-      plaintext?.fillRange(0, plaintext.length, 0);
-      targetKey?.dispose();
-    }
-  }
-
-  Future<Map<String, dynamic>> encryptKeyMaterial({
-    required Map<String, dynamic> source,
-    required VaultAadProfile profile,
-    required core.SecretKeyHandle wrappedKey,
-    required core.SecretKeyHandle targetVaultKey,
-    required int targetVersion,
-    required int targetGeneration,
-    required int targetVaultKeyVersion,
-  }) async {
-    final isDiscovery = profile == VaultAadProfile.vaultDiscoveryKey;
-    final revisionField = isDiscovery
-        ? 'discoveryKeyRevision'
-        : 'privateKeyRevision';
-    final revision = _next(source[revisionField]! as String);
-    final context = <String, Object?>{
-      'organizationId': source['organizationId'],
-      'vaultId': source['vaultId'],
-      if (!isDiscovery) 'privateKeyKind': source['privateKeyKind'],
-      revisionField: revision,
-      if (isDiscovery)
-        'vdkVersion': targetVersion
-      else
-        'privateKeyVersion': targetVersion,
-      'memberKeyGeneration': targetGeneration,
-      'wrappingKeyVersion': targetVaultKeyVersion,
-      'header': _header(
-        1,
-        isDiscovery ? 12 : 7,
-        revision,
-        targetVersion,
-        targetGeneration,
-      ),
-    };
-    final encrypted = await _envelopes.encryptKey(
-      profile: profile,
-      context: context,
-      wrapped: wrappedKey,
-      key: targetVaultKey,
-    );
-    return {
-      ...context,
-      'header': {...context['header']! as Map, 'nonce': encrypted['nonce']},
-      'ciphertext': encrypted['ciphertext'],
-    };
   }
 
   /// Discovery material for one Agent after rotation; the new Vault Agent
@@ -1215,23 +895,6 @@ class VaultRotationCryptoService {
     }
     return decoded;
   }
-
-  Map<String, Object?> _header(
-    int resourceKind,
-    int projectionKind,
-    String revision,
-    int keyVersion,
-    int generation,
-  ) => {
-    'protocolVersion': 2,
-    'algorithmSuite': 1,
-    'resourceKind': resourceKind,
-    'projectionKind': projectionKind,
-    'resourceRevision': revision,
-    'keyVersion': keyVersion,
-    'memberKeyGeneration': generation,
-    'nonce': '',
-  };
 
   String _next(String value) => (BigInt.parse(value) + BigInt.one).toString();
 

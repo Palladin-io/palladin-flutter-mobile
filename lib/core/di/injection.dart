@@ -147,7 +147,6 @@ import '../../features/unlock/data/services/unlock_crypto_service.dart';
 import '../../features/unlock/presentation/cubit/unlock_cubit.dart';
 import '../../features/vault/data/datasources/entry_remote_datasource.dart';
 import '../../features/vault/data/datasources/member_sync_remote_datasource.dart';
-import '../../features/vault/data/datasources/vault_rotation_remote_datasource.dart';
 import '../../features/vault/data/datasources/vault_remote_datasource.dart';
 import '../../features/vault/data/datasources/vault_members_remote_datasource.dart';
 import '../../features/vault/data/datasources/agent_discovery_remote_datasource.dart';
@@ -170,7 +169,6 @@ import '../../features/vault/data/services/vault_crypto_service.dart';
 import '../../features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import '../../features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import '../../features/vault/data/services/vault_rotation_crypto_service.dart';
-import '../../features/vault/data/services/vault_rotation_service.dart';
 import '../../features/vault/data/services/vault_settings_service.dart';
 import '../../features/vault/domain/repositories/entry_repository.dart';
 import '../../features/vault/domain/repositories/vault_repository.dart';
@@ -586,9 +584,6 @@ void configureDependencies(EnvConfig config) {
       keyContexts: getIt<MemberVaultKeyContextStore>(),
     ),
   );
-  getIt.registerLazySingleton<VaultRotationRemoteDatasource>(
-    () => VaultRotationRemoteDatasource(getIt<Dio>()),
-  );
   getIt.registerLazySingleton<VaultRotationCryptoService>(
     () => VaultRotationCryptoService(
       envelopes: getIt<VaultProtocolEnvelopeService>(),
@@ -615,12 +610,6 @@ void configureDependencies(EnvConfig config) {
       crypto: getIt<VaultRotationCryptoService>(),
       signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
       organizationId: () => getIt<AuthRepository>().getOrganizationId(),
-    ),
-  );
-  getIt.registerLazySingleton<VaultRotationService>(
-    () => VaultRotationService(
-      remote: getIt<VaultRotationRemoteDatasource>(),
-      crypto: getIt<VaultRotationCryptoService>(),
     ),
   );
   getIt.registerLazySingleton<EncryptedPresentationAssetService>(
