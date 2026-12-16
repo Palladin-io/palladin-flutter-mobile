@@ -132,7 +132,7 @@ the library route and are cleared on lock even while the Vaults segment is activ
 ### Vault key rotation is never automatic
 
 - The app has no Vault key rotation flow. Unlock, foreground return, push and SignalR never list, claim, prepare or commit a rotation: it may start only from a deliberate user action (product-owner decision, CVT-98). Claiming takes over the same user's lease, so an automatic claim would interrupt a rotation the user runs in the web panel.
-- A pending rotation stays on the server until a Member with `VaultManage` completes it in the web panel. The current key generation stays authoritative until that commit; a Member being removed keeps the `waitingForRotation` status and access until then.
+- A pending rotation stays on the server until a Member with `VaultManage` completes it in the web panel. The backend rejects requests from a Member being removed as soon as removal starts; the current key generation stays authoritative, and the Member is listed as `waitingForRotation`, until that commit.
 - The previous unlock-triggered engine was removed because it spoke the flattened pre-descriptor envelope contract and could not complete against the current backend. A future user-triggered flow must use canonical descriptor envelopes, `entryMemberHeads`, encrypted presentation assets and the commit `preparedSetDigest`.
 - `VaultRotationCryptoService` remains the shared boundary that opens Member VK wrappers and Vault signing/message keys and builds Agent Discovery material and FULL-grant wrappers. `sealMemberVaultKey` and `createAgentMaterial` already emit the canonical X-Wing/hybrid contract for a future rotation; nothing in production calls them now.
 
