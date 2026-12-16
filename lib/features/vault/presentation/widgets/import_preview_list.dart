@@ -233,14 +233,16 @@ class _PreviewRow extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final active = item.effectiveIncluded(strategy);
     final parsed = item.parsed;
+    final unsupported = parsed.unsupportedType;
     final subtitle = [
+      if (unsupported) l10n.importUnsupportedType,
       if (parsed.username != null && parsed.username!.isNotEmpty)
         parsed.username!,
       if (parsed.urlDomain != null) parsed.urlDomain!,
     ].join(' · ');
 
     return Opacity(
-      opacity: active ? 1 : 0.45,
+      opacity: active || unsupported ? 1 : 0.45,
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.cardPadding),
         decoration: BoxDecoration(
@@ -313,12 +315,13 @@ class _PreviewRow extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.innerGap),
             // Passwords are never rendered — only a masked marker.
-            Checkbox(
-              value: item.included,
-              onChanged: (_) => onToggle(),
-              activeColor: AppColors.brandRed,
-              side: BorderSide(color: AppColors.cardBorder(brightness)),
-            ),
+            if (!unsupported)
+              Checkbox(
+                value: item.included,
+                onChanged: (_) => onToggle(),
+                activeColor: AppColors.brandRed,
+                side: BorderSide(color: AppColors.cardBorder(brightness)),
+              ),
           ],
         ),
       ),

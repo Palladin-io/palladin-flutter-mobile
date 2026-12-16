@@ -149,7 +149,7 @@ extension ImportPreviewItemResolution on ImportPreviewItem {
   /// [strategy] into account: a conflicting item set to "skip" is
   /// excluded even if the user left it toggled on.
   bool effectiveIncluded(ImportConflictStrategy strategy) {
-    if (!included) return false;
+    if (!included || parsed.unsupportedType) return false;
     if (hasConflict && strategy == ImportConflictStrategy.skip) return false;
     return true;
   }

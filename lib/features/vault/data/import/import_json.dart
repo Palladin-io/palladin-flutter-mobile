@@ -1,3 +1,4 @@
+import '../../domain/entities/entry_entity.dart';
 import 'import_models.dart';
 import 'import_normalizer.dart';
 
@@ -202,6 +203,18 @@ class ImportJsonParser {
       for (final entryRaw in _list(vault?['entries'])) {
         final e = _map(entryRaw);
         if (e == null) continue;
+        final type = e['type'];
+        if (type != null &&
+            EntryTypeExtension.parse(type) == EntryType.unsupported) {
+          entries.add(
+            ParsedEntry(
+              name: (e['name'] as String?)?.trim(),
+              folder: vaultName,
+              unsupportedType: true,
+            ),
+          );
+          continue;
+        }
         final entry = ImportNormalizer.build(
           name: e['name'] as String?,
           username: e['username'] as String?,

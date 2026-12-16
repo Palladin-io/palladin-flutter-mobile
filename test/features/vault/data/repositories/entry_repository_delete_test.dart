@@ -125,4 +125,45 @@ void main() {
       },
     );
   }
+
+  test('an unsupported Entry uses its own deletion path', () async {
+    final canonical = _Canonical();
+    final index = _Index();
+    final sessions = VaultSessionStore()
+      ..setMemberPrivateKey(testMemberPrivateKey(7));
+    addTearDown(sessions.clear);
+    when(() => index.entries('vault')).thenReturn([
+      const MemberIndexEntry(
+        entryId: 'entry',
+        entryType: -1,
+        memberLabel: 'VPN',
+        searchFields: [],
+        revision: '7',
+        state: MemberEntryState.active,
+      ),
+    ]);
+    when(
+      () => canonical.deleteUnsupportedEntry(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        isSessionCurrent: any(named: 'isSessionCurrent'),
+      ),
+    ).thenAnswer((_) async {});
+    await EntryRepositoryImpl(
+      entryDatasource: _Entries(),
+      canonicalImport: _Import(),
+      localCurrentEntry: _Local(),
+      canonicalDetails: canonical,
+      sessions: sessions,
+      memberIndex: index,
+    ).deleteEntry(vaultId: 'vault', entryId: 'entry');
+    verify(
+      () => canonical.deleteUnsupportedEntry(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        isSessionCurrent: any(named: 'isSessionCurrent'),
+      ),
+    ).called(1);
+    verifyNoMoreInteractions(canonical);
+  });
 }

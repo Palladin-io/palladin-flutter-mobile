@@ -1085,6 +1085,8 @@
   },
   "entryTypeCredential": "Credential",
   "entryTypeCreditCard": "Credit card",
+  "entryTypeUnsupported": "Unsupported type",
+  "entryUnsupportedUpdate": "Update the app to open this Entry.",
   "@entryTypeCredential": {
     "description": "Dropdown option for the Credential entry type — username + password"
   },
@@ -3186,6 +3188,7 @@
       }
     }
   },
+  "importUnsupportedType": "Skipped - unsupported type",
   "importSkippedNote": "{count, plural, =1{1 non-login item skipped} other{{count} non-login items skipped}}",
   "@importSkippedNote": {
     "description": "Count of skipped non-login items",
@@ -3433,6 +3436,14 @@
   "exportSuccess": "Exported {count} entries",
   "@exportSuccess": {
     "description": "Export success snackbar",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportUnsupportedSkipped": "{count, plural, =1{Skipped 1 entry of an unsupported type} other{Skipped {count} entries of an unsupported type}}",
+  "@exportUnsupportedSkipped": {
     "placeholders": {
       "count": {
         "type": "int"

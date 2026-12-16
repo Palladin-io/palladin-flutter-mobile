@@ -109,6 +109,70 @@ void main() {
     verify(() => session.close()).called(1);
   });
 
+  test('an unsupported type is counted and never opened', () async {
+    final known = _entry('a', MemberEntryState.active);
+    final unsupported = _entry('b', MemberEntryState.active, type: -1);
+    final archived = _entry('c', MemberEntryState.archived, type: -1);
+    when(
+      () => index.load(
+        vaultId: 'v',
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer((_) async => [known, unsupported, archived]);
+    when(
+      () => session.revealCurrent(known),
+    ).thenAnswer((_) async => _snapshot(known));
+    when(() => writer.write(any())).thenAnswer((_) async {});
+
+    final result = await service.export(
+      vaultId: 'v',
+      vaultName: 'Vault',
+      options: const ExportOptions(format: ExportFormat.json),
+      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+    );
+
+    expect(result.entryCount, 1);
+    expect(result.unsupportedCount, 1);
+    verifyNever(() => session.revealCurrent(unsupported));
+  });
+
+  for (final (name, loaded, count) in [
+    ('an empty Vault', <MemberIndexEntry>[], 0),
+    (
+      'only unsupported Entries',
+      [
+        _entry('a', MemberEntryState.active, type: -1),
+        _entry('b', MemberEntryState.active, type: -1),
+        _entry('c', MemberEntryState.archived, type: -1),
+      ],
+      2,
+    ),
+  ]) {
+    test('$name reports empty with $count skipped', () async {
+      when(
+        () => index.load(
+          vaultId: 'v',
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).thenAnswer((_) async => loaded);
+
+      await expectLater(
+        service.export(
+          vaultId: 'v',
+          vaultName: 'Vault',
+          options: const ExportOptions(format: ExportFormat.json),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        ),
+        throwsA(
+          isA<ExportException>()
+              .having((e) => e.kind, 'kind', ExportErrorKind.empty)
+              .having((e) => e.unsupportedCount, 'unsupportedCount', count),
+        ),
+      );
+      verifyZeroInteractions(session);
+    });
+  }
+
   test(
     'history is explicit, cursor bounded, and N+1 decrypt concurrency is one',
     () async {
@@ -277,14 +341,15 @@ void main() {
   });
 }
 
-MemberIndexEntry _entry(String id, MemberEntryState state) => MemberIndexEntry(
-  entryId: id,
-  entryType: 1,
-  memberLabel: 'Entry $id',
-  searchFields: const [],
-  revision: '1',
-  state: state,
-);
+MemberIndexEntry _entry(String id, MemberEntryState state, {int type = 1}) =>
+    MemberIndexEntry(
+      entryId: id,
+      entryType: type,
+      memberLabel: 'Entry $id',
+      searchFields: const [],
+      revision: '1',
+      state: state,
+    );
 
 CanonicalEntrySnapshot _snapshot(MemberIndexEntry entry, {String? revision}) =>
     CanonicalEntrySnapshot(

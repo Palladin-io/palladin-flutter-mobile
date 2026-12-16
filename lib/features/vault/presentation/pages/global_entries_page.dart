@@ -15,7 +15,6 @@ import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
-import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/vault_entity.dart';
 import '../cubit/global_entries_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
@@ -319,11 +318,6 @@ class _GlobalEntriesPageState extends State<GlobalEntriesPage>
                       final entry = row.toEntryEntity();
                       return EntryListCard(
                         compact: true,
-                        enabled:
-                            EntryType.values.elementAtOrNull(
-                              row.entry.entryType,
-                            ) !=
-                            null,
                         key: ValueKey((
                           row.identity,
                           row.entry.revision,

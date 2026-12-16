@@ -1468,6 +1468,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entryTypeCreditCard => 'Karta płatnicza';
 
   @override
+  String get entryTypeUnsupported => 'Nieobsługiwany typ';
+
+  @override
+  String get entryUnsupportedUpdate =>
+      'Zaktualizuj aplikację, aby otworzyć ten wpis.';
+
+  @override
   String get entryLabelLabel => 'Etykieta';
 
   @override
@@ -3494,6 +3501,9 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get importUnsupportedType => 'Pominięto - nieobsługiwany typ';
+
+  @override
   String importSkippedNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3700,6 +3710,19 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String exportSuccess(int count) {
     return 'Wyeksportowano $count wpisów';
+  }
+
+  @override
+  String exportUnsupportedSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pominięto $count wpisu nieobsługiwanego typu',
+      many: 'Pominięto $count wpisów nieobsługiwanego typu',
+      few: 'Pominięto $count wpisy nieobsługiwanego typu',
+      one: 'Pominięto 1 wpis nieobsługiwanego typu',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -86,11 +86,14 @@ class EntryListCard extends StatelessWidget {
         enabled &&
         entry.lifecycleState == MemberEntryState.active &&
         !entry.corrupt;
+    final unsupported = entry.type == EntryType.unsupported;
     final title = entry.corrupt && entry.label.isEmpty
         ? l10n.entryUnreadable
         : entry.label;
     final meta = entry.corrupt
         ? l10n.entryCorruptProjection
+        : unsupported && entry.lifecycleState == MemberEntryState.active
+        ? l10n.entryTypeUnsupported
         : switch (entry.lifecycleState) {
             MemberEntryState.active =>
               (entry.type == EntryType.credential ? null : vaultName) ??
@@ -269,7 +272,7 @@ class EntryListCard extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpacing.chipGap),
                       if (interactive || selectionOnly) ...[
-                        if (!selectionOnly && interactive)
+                        if (!selectionOnly && interactive && !unsupported)
                           EntrySmallIconButton(
                             icon: isExpanded
                                 ? Icons.visibility_off
@@ -277,7 +280,7 @@ class EntryListCard extends StatelessWidget {
                             tooltip: l10n.vaultRevealEntry,
                             onPressed: onToggleReveal!,
                           ),
-                        if (onShare != null) ...[
+                        if (onShare != null && !unsupported) ...[
                           const SizedBox(width: AppSpacing.chipGap),
                           EntrySmallIconButton(
                             icon: Icons.share_outlined,

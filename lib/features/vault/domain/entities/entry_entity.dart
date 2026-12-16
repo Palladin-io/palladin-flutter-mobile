@@ -21,6 +21,10 @@ enum EntryType {
 
   /// Payment card details stored only inside the encrypted Entry payload.
   creditCard,
+
+  /// A type introduced by a newer Palladin release. The Entry can be listed
+  /// and deleted; its secret is never opened.
+  unsupported,
 }
 
 extension EntryTypeExtension on EntryType {
@@ -31,6 +35,8 @@ extension EntryTypeExtension on EntryType {
     EntryType.credential => 1,
     EntryType.script => 2,
     EntryType.creditCard => 3,
+    // Local only: a future ordinal here would become valid after an update.
+    EntryType.unsupported => -1,
   };
 
   /// Script source is never delivered through a regular Get grant. The
@@ -38,13 +44,19 @@ extension EntryTypeExtension on EntryType {
   String deliveryPolicyWire() => switch (this) {
     EntryType.script => 'execOnly',
     EntryType.creditCard => 'injectOnly',
-    _ => 'standard',
+    EntryType.key || EntryType.credential => 'standard',
+    EntryType.unsupported => throw const FormatException(
+      'Unsupported Entry type has no delivery policy',
+    ),
   };
 
   int deliveryPolicyCode() => switch (this) {
     EntryType.script => 1,
     EntryType.creditCard => 2,
-    _ => 0,
+    EntryType.key || EntryType.credential => 0,
+    EntryType.unsupported => throw const FormatException(
+      'Unsupported Entry type has no delivery policy',
+    ),
   };
 
   static EntryType fromWire(int value) => switch (value) {
@@ -52,8 +64,25 @@ extension EntryTypeExtension on EntryType {
     1 => EntryType.credential,
     2 => EntryType.script,
     3 => EntryType.creditCard,
-    _ => throw FormatException('Unsupported Entry type ordinal: $value'),
+    _ => EntryType.unsupported,
   };
+
+  /// [raw] is an ordinal or a name from the API or an export file.
+  static EntryType parse(Object? raw) => switch (raw) {
+    final int value => fromWire(value),
+    'Key' || 'key' || 'KEY' || '0' => EntryType.key,
+    'Credential' || 'credential' || 'CREDENTIAL' || '1' => EntryType.credential,
+    'Script' || 'script' || 'SCRIPT' || '2' => EntryType.script,
+    'CreditCard' ||
+    'creditCard' ||
+    'CREDIT_CARD' ||
+    '3' => EntryType.creditCard,
+    _ => EntryType.unsupported,
+  };
+}
+
+extension MemberIndexEntryType on MemberIndexEntry {
+  EntryType get type => EntryTypeExtension.fromWire(entryType);
 }
 
 /// Plaintext payload for a credit-card Entry. All values remain encrypted.

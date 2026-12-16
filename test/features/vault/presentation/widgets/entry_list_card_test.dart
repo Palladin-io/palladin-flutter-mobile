@@ -57,6 +57,45 @@ void main() {
   });
 
   for (final compact in [false, true]) {
+    testWidgets('an unsupported Entry only opens, compact=$compact', (
+      tester,
+    ) async {
+      var opened = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: EntryListCard(
+              compact: compact,
+              entry: EntryEntity(
+                id: 'entry',
+                vaultId: 'vault',
+                label: 'Company VPN',
+                type: EntryType.unsupported,
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+              ),
+              isExpanded: false,
+              payload: null,
+              revealedFields: const {},
+              onToggleReveal: () {},
+              onToggleFieldReveal: (_, _) {},
+              onCopy: (_) {},
+              onShare: () {},
+              onEdit: () => opened++,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Unsupported type'), findsOneWidget);
+      expect(find.byIcon(Icons.help_outline), findsOneWidget);
+      expect(find.byIcon(Icons.visibility), findsNothing);
+      expect(find.byIcon(Icons.share_outlined), findsNothing);
+      await tester.tap(find.text('Company VPN'));
+      expect(opened, 1);
+    });
+
     testWidgets('an unreadable Entry is a closed row, compact=$compact', (
       tester,
     ) async {

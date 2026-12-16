@@ -1,5 +1,6 @@
 import 'package:csv/csv.dart';
 
+import '../../domain/entities/entry_entity.dart';
 import 'import_models.dart';
 import 'import_normalizer.dart';
 
@@ -20,6 +21,7 @@ class CsvProfile {
     this.folderKey,
     this.totpIsBareSecret = false,
     this.isSkippableRow,
+    this.isUnsupportedRow,
   });
 
   final ImportFormat format;
@@ -49,6 +51,9 @@ class CsvProfile {
   /// Optional predicate that flags a row as a non-login (LastPass secure
   /// notes have `url == http://sn`) so it is counted as skipped.
   final bool Function(Map<String, String> row)? isSkippableRow;
+
+  /// Flags a row whose Entry type this app does not know.
+  final bool Function(Map<String, String> row)? isUnsupportedRow;
 }
 
 /// CSV parsing engine — profile matching and row → [ParsedEntry] mapping.
@@ -158,7 +163,7 @@ class ImportCsvParser {
     ),
     // NordPass — one unified CSV for all item types; `cardholdername` is
     // the signature that separates it from a Palladin CSV (which also has
-    // a `folder` column but never `cardholdername`).
+    // `folder` and, in newer exports, `cardholdername` plus `historical`).
     CsvProfile(
       format: ImportFormat.nordpassCsv,
       matches: (h) =>
@@ -166,7 +171,8 @@ class ImportCsvParser {
           h.contains('url') &&
           h.contains('username') &&
           h.contains('password') &&
-          h.contains('cardholdername'),
+          h.contains('cardholdername') &&
+          !h.contains('historical'),
       nameKey: 'name',
       usernameKeys: const ['username'],
       passwordKey: 'password',
@@ -190,6 +196,14 @@ class ImportCsvParser {
       notesKey: 'note',
       totpKey: 'totp',
       folderKey: 'folder',
+      // Proton Pass CSV also matches here and has its own `type` values; only
+      // Palladin writes `historical`.
+      isUnsupportedRow: (row) {
+        final type = row['type']?.trim() ?? '';
+        return row.containsKey('historical') &&
+            type.isNotEmpty &&
+            EntryTypeExtension.parse(type) == EntryType.unsupported;
+      },
     ),
     // Generic / Chromium fallback — name,url,username,password[,note].
     CsvProfile(
@@ -246,6 +260,16 @@ class ImportCsvParser {
       final map = _rowMap(headerIndex, row);
       if (profile.isSkippableRow?.call(map) ?? false) {
         skipped++;
+        continue;
+      }
+      if (profile.isUnsupportedRow?.call(map) ?? false) {
+        entries.add(
+          ParsedEntry(
+            name: map[profile.nameKey]?.trim(),
+            folder: map[profile.folderKey],
+            unsupportedType: true,
+          ),
+        );
         continue;
       }
       final username = _firstNonEmpty(map, profile.usernameKeys);

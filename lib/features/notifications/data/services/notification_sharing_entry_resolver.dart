@@ -43,6 +43,7 @@ final class NotificationSharingEntryResolver {
       if (matches.length != 1) return null;
       final entry = matches.single;
       if (entry.corrupt ||
+          entry.type == EntryType.unsupported ||
           (entry.state != MemberEntryState.active &&
               entry.state != MemberEntryState.archived)) {
         return null;

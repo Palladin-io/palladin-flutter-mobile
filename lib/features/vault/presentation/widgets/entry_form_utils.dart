@@ -122,6 +122,9 @@ class EntryFormUtils {
         notes: notesOrNull,
         fields: fields,
       ).toJson(),
+      EntryType.unsupported => throw const FormatException(
+        'Unsupported Entry type',
+      ),
     };
   }
 
@@ -165,6 +168,7 @@ class EntryFormUtils {
             ).hasMatch(cardNumber.replaceAll(RegExp(r'[ -]'), '')) &&
             RegExp(r'^(0[1-9]|1[0-2])$').hasMatch(expiryMonth) &&
             RegExp(r'^\d{4}$').hasMatch(expiryYear),
+      EntryType.unsupported => false,
     };
   }
 

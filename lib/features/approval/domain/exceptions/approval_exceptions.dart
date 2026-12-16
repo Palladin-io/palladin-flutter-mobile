@@ -52,6 +52,9 @@ enum ApprovalErrorKind {
   /// The Entry is in the read-only Vault protocol 1 format.
   legacyEntryFormat,
 
+  /// This app version does not know the Entry type.
+  unsupportedEntryType,
+
   /// Any other unexpected failure.
   unknown,
 }

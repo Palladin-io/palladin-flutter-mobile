@@ -41,6 +41,19 @@ void main() {
     validateRequest: guard,
   );
 
+  test('an unsupported type is never a candidate nor breaks others', () async {
+    index.values = [
+      syntheticAutoFillEntry('future', type: -1),
+      syntheticAutoFillEntry('chosen'),
+    ];
+    expect((await candidates()).map((c) => c.entryId), ['chosen']);
+    final manual = await source.manualCandidates(
+      vaultIds: ['vault'],
+      validateRequest: guard,
+    );
+    expect(manual.map((c) => c.entryId), ['chosen']);
+  });
+
   for (final change in ['lease', 'entry', 'request']) {
     test(
       'memoized username revalidates $change without reopening a body',

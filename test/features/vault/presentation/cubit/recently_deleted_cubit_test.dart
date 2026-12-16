@@ -244,4 +244,35 @@ void main() {
     expect(cubit.state, isA<RecentlyDeletedLocked>());
     await cubit.close();
   });
+
+  test('an unsupported Entry is listed but cannot be restored', () async {
+    const future = MemberIndexEntry(
+      entryId: 'deleted-id',
+      entryType: -1,
+      memberLabel: 'Company VPN',
+      searchFields: [],
+      revision: '7',
+      state: MemberEntryState.deleted,
+    );
+    when(() => index.entries('vault')).thenReturn([future]);
+    final cubit = RecentlyDeletedCubit(
+      vaultId: 'vault',
+      remote: remote,
+      index: index,
+      sync: sync,
+      lifecycle: lifecycle,
+    );
+    addTearDown(cubit.close);
+    await cubit.load();
+    final state = cubit.state as RecentlyDeletedLoaded;
+    expect(state.items.first.presentation, same(future));
+    await cubit.restore('deleted-id', testMemberPrivateKeyFrom(Uint8List(32)));
+    verifyNever(
+      () => lifecycle.restoreRecoverable(
+        vaultId: any(named: 'vaultId'),
+        entry: any(named: 'entry'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    );
+  });
 }

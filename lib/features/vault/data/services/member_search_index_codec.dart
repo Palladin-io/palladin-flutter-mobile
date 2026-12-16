@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import 'member_sync_cache.dart';
 
@@ -106,7 +107,9 @@ base class MemberSearchIndexCodec {
     final accessContext = state.accessContext.toJson();
     final scope = Map<String, dynamic>.from(accessContext)
       ..remove('issuedAt')
-      ..remove('notAfter');
+      ..remove('notAfter')
+      // Rebuilds rows cached as unsupported once an update knows more types.
+      ..['entryTypes'] = EntryType.values.length;
     return core.MemberSearchIndexStream(
       scope: jsonEncode(scope),
       sequence: state.sequence,

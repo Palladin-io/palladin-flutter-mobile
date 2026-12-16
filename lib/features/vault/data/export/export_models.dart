@@ -50,10 +50,17 @@ final class ExportRecord {
 }
 
 final class ExportResult {
-  const ExportResult({required this.path, required this.entryCount});
+  const ExportResult({
+    required this.path,
+    required this.entryCount,
+    this.unsupportedCount = 0,
+  });
 
   final String path;
   final int entryCount;
+
+  /// Entries left out because this app does not know their type.
+  final int unsupportedCount;
 }
 
 enum ExportErrorKind {
@@ -67,6 +74,10 @@ enum ExportErrorKind {
 }
 
 final class ExportException implements Exception {
-  const ExportException(this.kind);
+  const ExportException(this.kind, {this.unsupportedCount = 0});
   final ExportErrorKind kind;
+
+  /// Set with [ExportErrorKind.empty] when only unsupported Entries are in
+  /// scope.
+  final int unsupportedCount;
 }

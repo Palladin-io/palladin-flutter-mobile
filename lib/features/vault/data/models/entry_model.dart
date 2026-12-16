@@ -55,28 +55,13 @@ class EntryModel {
       label: json['label'] as String,
       description: json['description'] as String?,
       icon: json['icon'] as String?,
-      type: _parseType(json['type']),
+      type: EntryTypeExtension.parse(json['type']).toWire(),
       urlDomain: json['urlDomain'] as String?,
       createdAt: json['createdAt'] as String,
       updatedAt: json['updatedAt'] as String,
       lastAccessedAt: json['lastAccessedAt'] as String?,
       accessCount: (json['accessCount'] as int?) ?? 0,
     );
-  }
-
-  static int _parseType(dynamic raw) {
-    if (raw is int) return raw;
-    // The .NET API serializes the type as a string ("key"/"credential"/
-    // "script"). Unknown values fall back to credential (ordinal 1) — the
-    // same safe default as [EntryTypeExtension.fromWire] — so a newer
-    // server type never breaks the list/detail parse on an older client.
-    return switch (raw) {
-      'Key' || 'key' => 0,
-      'Credential' || 'credential' => 1,
-      'Script' || 'script' => 2,
-      'CreditCard' || 'creditCard' || 'CREDIT_CARD' => 3,
-      _ => 1,
-    };
   }
 
   EntryEntity toEntity() {

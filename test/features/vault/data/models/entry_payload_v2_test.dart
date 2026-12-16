@@ -14,10 +14,6 @@ void main() {
       expect(EntryTypeExtension.fromWire(2), EntryType.script);
     });
 
-    test('unknown ordinals fail closed', () {
-      expect(() => EntryTypeExtension.fromWire(99), throwsFormatException);
-    });
-
     test('EntryModel parses the string type "script"', () {
       Map<String, dynamic> base(Object type) => {
         'id': 'e1',
@@ -35,10 +31,9 @@ void main() {
         EntryModel.fromJson(base('Script')).toEntity().type,
         EntryType.script,
       );
-      // Unknown string types fall back to credential instead of throwing.
       expect(
         EntryModel.fromJson(base('mystery')).toEntity().type,
-        EntryType.credential,
+        EntryType.unsupported,
       );
     });
   });

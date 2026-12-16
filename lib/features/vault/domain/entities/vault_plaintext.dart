@@ -13,7 +13,11 @@ enum VaultEntryType {
   key,
   credential,
   script,
-  creditCard;
+  creditCard,
+
+  /// Reported by the core for an unknown type in a MemberIndex only; no
+  /// encoder accepts it.
+  unsupported;
 
   static VaultEntryType parse(Object? value) => switch (value) {
     'key' => key,
@@ -303,7 +307,9 @@ final class MemberIndex {
         })
         .toList(growable: false);
     return MemberIndex(
-      entryType: VaultEntryType.parse(json['entryType']),
+      entryType: json['entryType'] == VaultEntryType.unsupported.name
+          ? VaultEntryType.unsupported
+          : VaultEntryType.parse(json['entryType']),
       memberLabel: _string(
         json['memberLabel'],
         'memberLabel',

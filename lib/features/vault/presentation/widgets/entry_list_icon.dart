@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/entity_icon_frame.dart';
 
 import '../../../public_asset_catalog/presentation/widgets/public_asset_image.dart';
@@ -81,12 +82,21 @@ class EntryListIcon extends StatelessWidget {
   }
 
   Widget _presetIcon(String? name) {
+    if (type == EntryType.unsupported) {
+      return Builder(
+        builder: (context) => _glyph(
+          EntryVisuals.unsupportedIcon,
+          AppColors.onSurfaceSubtle(Theme.of(context).brightness),
+        ),
+      );
+    }
     final choices = EntryVisuals.iconChoices;
     final fallbackName = switch (type) {
       EntryType.key => choices.first.name,
       EntryType.credential => 'lock',
       EntryType.script => 'terminal',
       EntryType.creditCard => 'credit_card',
+      EntryType.unsupported => choices.first.name,
     };
     final choice = choices.firstWhere(
       (c) => c.name == (name ?? fallbackName),
@@ -95,16 +105,13 @@ class EntryListIcon extends StatelessWidget {
         orElse: () => choices.first,
       ),
     );
-    final iconColor = choice.paletteColor;
-    return EntityIconFrame(
-      size: size,
-      color: iconColor,
-      framed: framed,
-      child: Icon(
-        choice.icon,
-        size: framed ? size / 2 : size,
-        color: iconColor,
-      ),
-    );
+    return _glyph(choice.icon, choice.paletteColor);
   }
+
+  Widget _glyph(IconData icon, Color color) => EntityIconFrame(
+    size: size,
+    color: color,
+    framed: framed,
+    child: Icon(icon, size: framed ? size / 2 : size, color: color),
+  );
 }

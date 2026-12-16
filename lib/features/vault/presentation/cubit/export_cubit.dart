@@ -50,11 +50,19 @@ class ExportCubit extends Cubit<ExportState> {
       );
       if (!isClosed) {
         emit(
-          ExportSuccess(entryCount: result.entryCount, format: options.format),
+          ExportSuccess(
+            entryCount: result.entryCount,
+            format: options.format,
+            unsupportedCount: result.unsupportedCount,
+          ),
         );
       }
     } on ExportException catch (error) {
-      if (!isClosed) emit(ExportFailure(error.kind));
+      if (!isClosed) {
+        emit(
+          ExportFailure(error.kind, unsupportedCount: error.unsupportedCount),
+        );
+      }
     } catch (_) {
       if (!isClosed) emit(const ExportFailure(ExportErrorKind.staging));
     } finally {

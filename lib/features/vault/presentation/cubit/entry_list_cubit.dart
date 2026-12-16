@@ -158,6 +158,11 @@ class EntryListCubit extends Cubit<EntryListState> {
       // Already revealed — no need to refetch.
       return;
     }
+    if (current.entries.any(
+      (entry) => entry.id == entryId && entry.type == EntryType.unsupported,
+    )) {
+      return;
+    }
     try {
       final revealed = await repository.revealEntry(
         vaultId: vaultId,

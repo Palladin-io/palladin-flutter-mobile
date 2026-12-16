@@ -1,6 +1,7 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:dio/dio.dart';
 
+import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../datasources/entry_remote_datasource.dart';
 import '../services/canonical_entry_detail_service.dart';
@@ -58,7 +59,7 @@ final class CanonicalExportService {
       if (all.length > maximumEntries) {
         throw const ExportException(ExportErrorKind.tooLarge);
       }
-      final selected =
+      final inScope =
           all
               .where((entry) {
                 if (entry.corrupt) return false;
@@ -71,8 +72,14 @@ final class CanonicalExportService {
               })
               .toList(growable: false)
             ..sort((left, right) => left.entryId.compareTo(right.entryId));
+      final selected = inScope
+          .where((entry) => entry.type != EntryType.unsupported)
+          .toList(growable: false);
       if (selected.isEmpty) {
-        throw const ExportException(ExportErrorKind.empty);
+        throw ExportException(
+          ExportErrorKind.empty,
+          unsupportedCount: inScope.length,
+        );
       }
       session = await _canonical.beginExportSession(
         vaultId: vaultId,
@@ -108,7 +115,11 @@ final class CanonicalExportService {
       _check(epoch);
       final path = await writer.finish();
       started = false;
-      return ExportResult(path: path, entryCount: count);
+      return ExportResult(
+        path: path,
+        entryCount: count,
+        unsupportedCount: inScope.length - selected.length,
+      );
     } on ExportException {
       rethrow;
     } on CanonicalEntryDetailException catch (error) {

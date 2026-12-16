@@ -111,9 +111,19 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
       listener: (context, state) {
         if (state is ExportSuccess) {
           Navigator.of(context).pop(true);
-          _snack(l10n.exportSuccess(state.entryCount));
+          _snack(
+            [
+              l10n.exportSuccess(state.entryCount),
+              if (state.unsupportedCount > 0)
+                l10n.exportUnsupportedSkipped(state.unsupportedCount),
+            ].join('. '),
+          );
         } else if (state is ExportFailure) {
-          _snack(_errorMessage(l10n, state.reason));
+          _snack(
+            state.unsupportedCount > 0
+                ? l10n.exportUnsupportedSkipped(state.unsupportedCount)
+                : _errorMessage(l10n, state.reason),
+          );
         }
       },
       child: BlocBuilder<ExportCubit, ExportState>(

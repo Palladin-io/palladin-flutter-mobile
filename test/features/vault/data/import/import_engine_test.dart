@@ -17,6 +17,61 @@ ParsedFile _parsed(String s) {
 }
 
 void main() {
+  test('Palladin JSON marks an unknown type and drops its secret', () {
+    final result = _parsed(
+      jsonEncode({
+        'vaults': [
+          {
+            'name': 'Dev',
+            'entries': [
+              {'type': '1', 'name': 'GitHub', 'password': 'p'},
+              {'type': 'passkey', 'name': 'VPN', 'password': 'p'},
+            ],
+          },
+        ],
+      }),
+    );
+    expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
+      ('GitHub', false),
+      ('VPN', true),
+    ]);
+    expect(result.entries.last.password, isNull);
+  });
+
+  test('Palladin CSV marks an unknown type and drops its secret', () {
+    final result = _parsed(
+      'name,url,username,password,note,totp,folder,state,revision,historical,'
+      'type,cardholderName,cardNumber\n'
+      'GitHub,,octocat,p,,,Dev,active,1,false,1,,\n'
+      'Untyped,,octocat,p,,,Dev,active,1,false,,,\n'
+      'VPN,,alice,p,,,Dev,active,1,false,4,,\n',
+    );
+    expect(result.format, ImportFormat.palladinCsv);
+    expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
+      ('GitHub', false),
+      ('Untyped', false),
+      ('VPN', true),
+    ]);
+    expect(result.entries.last.password, isNull);
+    expect(result.entries.last.username, isNull);
+  });
+
+  test('the type column of another manager keeps its rows importable', () {
+    final proton = _parsed(
+      'type,name,url,email,username,password,note,totp,createTime,modifyTime\n'
+      'login,GitHub,,,octocat,p,,,1,1\n',
+    );
+    final nordPass = _parsed(
+      'name,url,username,password,note,cardholdername,cardnumber,folder,type\n'
+      'GitHub,,octocat,p,,,,,password\n',
+    );
+    expect(nordPass.format, ImportFormat.nordpassCsv);
+    for (final entry in [...proton.entries, ...nordPass.entries]) {
+      expect(entry.unsupportedType, isFalse);
+      expect(entry.password, 'p');
+    }
+  });
+
   group('CSV detection + parsing', () {
     test('generic / chromium CSV', () {
       const csv = 'name,url,username,password,note\n'

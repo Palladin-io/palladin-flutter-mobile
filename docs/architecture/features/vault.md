@@ -89,8 +89,7 @@ list without changing its typography, spacing, icon or reveal-panel treatment.
 Global cards keep the Vault name as their secondary context. Both show the same
 actions ordered reveal → Share → details arrow, with Share available for an
 unlocked verified manager; the
-Share action opens the existing whole-Entry creation page. Unknown Entry types
-remain display-only. No-op URL-opening buttons are omitted; URL copy remains.
+Share action opens the existing whole-Entry creation page. No-op URL-opening buttons are omitted; URL copy remains.
 
 Global reveal is explicit and uses `LocalCurrentEntryService`, never another
 secret-fetch endpoint. Its Cubit owns scoped `(Vault, Entry)` snapshots and
@@ -106,6 +105,20 @@ subtitle in its header. The sheet dismisses on lock,
 shows list errors, and offers first-Vault creation when no Vault exists. Pushed
 creation/details return to the global list. Search/scroll controllers belong to
 the library route and are cleared on lock even while the Vaults segment is active.
+
+### Entry types from newer releases
+
+The core reports an Entry type this build does not know as `unsupported` in
+MemberIndex (`EntryType.unsupported`, local ordinal `-1`); signature, scope and
+binding failures still reject the Entry as before. Such an Entry is listed and
+searchable with a neutral icon, and `EntryDetailPage.push` opens
+`UnsupportedEntryPage`, whose only action is Delete. Its secret never parses, so
+reveal, edit, sharing, grants, restore and AutoFill fail closed; a pending Agent
+request can only be denied. `deleteUnsupportedEntry` seals the current
+MemberIndex and MemberSecret bytes unchanged under a fresh Entry DEK, so a newer
+client can restore them. Export skips and counts these Entries, and Palladin JSON
+import shows an unknown type as skipped. The encrypted search cache is bound to
+the number of known types and is rebuilt after an update adds one.
 
 ### Dashboard global search behavior
 

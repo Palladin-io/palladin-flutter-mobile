@@ -66,6 +66,7 @@ class ParsedEntry {
     this.notes,
     this.totp,
     this.folder,
+    this.unsupportedType = false,
   });
 
   /// Display label (maps to [EntryEntity.label]), or `null` when the source
@@ -92,6 +93,10 @@ class ParsedEntry {
   /// Source folder / group / collection name — surfaced in the preview
   /// but not yet mapped to a Palladin vault.
   final String? folder;
+
+  /// The source row has an Entry type this app does not know. It is shown in
+  /// the preview but never imported, and carries no secret.
+  final bool unsupportedType;
 
   /// Builds the plaintext credential payload for on-device encryption.
   ///

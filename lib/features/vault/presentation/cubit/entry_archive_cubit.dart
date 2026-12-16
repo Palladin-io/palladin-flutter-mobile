@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../data/services/member_entry_list_service.dart';
 import '../../data/services/member_sync_service.dart';
+import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import 'entry_archive_state.dart';
 
@@ -55,7 +56,9 @@ class EntryArchiveCubit extends Cubit<EntryArchiveState> {
       return;
     }
     final matches = current.entries.where((entry) => entry.entryId == entryId);
-    if (matches.length != 1 || matches.single.corrupt) {
+    if (matches.length != 1 ||
+        matches.single.corrupt ||
+        matches.single.type == EntryType.unsupported) {
       _emitTransient(CanonicalEntryDetailError.corrupt);
       return;
     }

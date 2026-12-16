@@ -2,6 +2,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
 import 'dart:convert';
 
+import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/entities/vault_performance_budget.dart';
@@ -148,6 +149,12 @@ abstract interface class MemberIndexReader {
   Future<void> waitForCurrent(String vaultId);
 
   List<MemberIndexEntry> entries(String vaultId);
+}
+
+extension UnsupportedMemberIndexEntry on MemberIndexReader {
+  bool isUnsupported(String vaultId, String entryId) => entries(vaultId).any(
+    (entry) => entry.entryId == entryId && entry.type == EntryType.unsupported,
+  );
 }
 
 /// Signals complete local generations/deltas after both durable and runtime
@@ -1865,7 +1872,7 @@ final class MemberSyncService
     ];
     return MemberIndexEntry(
       entryId: item.entryId,
-      entryType: index.entryType.index,
+      entryType: EntryType.values.byName(index.entryType.name).toWire(),
       memberLabel: index.memberLabel,
       username: index.username,
       searchFields: fields,

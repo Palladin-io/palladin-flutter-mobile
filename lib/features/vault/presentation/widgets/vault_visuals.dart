@@ -220,6 +220,7 @@ abstract final class VaultVisuals {
 abstract final class EntryVisuals {
   static const String defaultIconName = 'vpn_key';
   static const String defaultColorHex = '#10B981';
+  static const IconData unsupportedIcon = Icons.help_outline;
 
   /// Preset icon name that best represents an entry [type] — used as the
   /// default when the user hasn't picked a custom icon (globe for logins,
@@ -229,6 +230,7 @@ abstract final class EntryVisuals {
     EntryType.credential => 'language',
     EntryType.script => 'terminal',
     EntryType.creditCard => 'credit_card',
+    EntryType.unsupported => defaultIconName,
   };
 
   static const List<VaultIconChoice> iconChoices = <VaultIconChoice>[

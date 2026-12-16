@@ -35,6 +35,7 @@ import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
+import '../widgets/confirm_entry_delete.dart';
 import '../widgets/custom_fields_editor.dart';
 import '../widgets/entry_field_row.dart';
 import '../widgets/entry_form_utils.dart';
@@ -503,6 +504,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         _expiryYearController.text = (payload['expiryYear'] as String?) ?? '';
         _billingAddressController.text =
             (payload['billingAddress'] as String?) ?? '';
+      case EntryType.unsupported:
+        break;
     }
   }
 
@@ -518,7 +521,12 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       if (!mounted) return;
       setState(() {
         _vaultEntries = entries
-            .where((e) => e.type != EntryType.script && e.id != widget.entry.id)
+            .where(
+              (e) =>
+                  e.type != EntryType.script &&
+                  e.type != EntryType.unsupported &&
+                  e.id != widget.entry.id,
+            )
             .toList(growable: false);
       });
     } catch (_) {
@@ -1059,43 +1067,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
   }
 
   Future<void> _confirmDelete() async {
-    final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.modalBackground(brightness),
-        title: Text(
-          l10n.entryDeleteTitle,
-          style: TextStyle(color: AppColors.onSurface(brightness)),
-        ),
-        content: Text(
-          l10n.entryDeleteConfirm,
-          style: TextStyle(
-            color: AppColors.onSurfaceMuted(brightness),
-            fontSize: 13,
-            height: 1.4,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(
-              l10n.vaultCancel,
-              style: TextStyle(color: AppColors.onSurfaceMuted(brightness)),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              l10n.entryDeleteAction,
-              style: const TextStyle(color: AppColors.brandRed),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmEntryDelete(context);
+    if (!confirmed || !mounted) return;
     // ignore: use_build_context_synchronously
     await context.read<EditEntryCubit>().deleteEntry(
       vaultId: widget.entry.vaultId,
@@ -1321,6 +1294,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             ),
           );
         }
+      case EntryType.unsupported:
+        break;
     }
 
     _addCustomFields(addField, payload, l10n, brightness);
@@ -1759,6 +1734,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             onChanged: (refs) => setState(() => _refs = refs),
           ),
       ],
+      EntryType.unsupported => const [],
       EntryType.creditCard => [
         OnboardingTextField(
           label: l10n.entryCardholderNameLabel,

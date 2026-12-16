@@ -277,7 +277,9 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
         ImportWizardSuccess(
           createdCount: result.createdCount,
           updatedCount: result.updatedCount,
-          skippedCount: current.skippedCount,
+          skippedCount:
+              current.skippedCount +
+              current.items.where((item) => item.parsed.unsupportedType).length,
         ),
       );
     } on EntryException catch (e) {
@@ -340,7 +342,9 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
       for (final parsed in result.entries)
         ImportPreviewItem(
           parsed: parsed,
-          conflict: _existingByLabel[parsed.name?.trim().toLowerCase()],
+          conflict: parsed.unsupportedType
+              ? null
+              : _existingByLabel[parsed.name?.trim().toLowerCase()],
         ),
     ];
     emit(
