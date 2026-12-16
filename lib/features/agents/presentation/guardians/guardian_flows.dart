@@ -16,7 +16,7 @@ import 'guardian_rows.dart';
 import 'guardian_sheets.dart';
 
 /// Guardian actions: each collects the person's decision, applies it once and
-/// recommends rotation when active access was revoked.
+/// recommends rotation of the Vaults the Agent no longer sees.
 class GuardianFlows {
   const GuardianFlows(this.context, this.guardians, this.agent);
 
@@ -37,6 +37,7 @@ class GuardianFlows {
       title: _l10n.guardiansAdd,
       confirmLabel: _l10n.guardiansAddConfirm,
       multiple: true,
+      confirmsVaults: (_) => current.guardians.isEmpty,
       people: [
         for (final person in guardians.members)
           if (!taken.contains(person.id)) person,
@@ -50,9 +51,13 @@ class GuardianFlows {
     );
   }
 
+  /// The owner hands the Agent over and stays a guardian. An administrator
+  /// replaces the owner, who leaves together with the Vaults only they showed.
   Future<void> changeOwner() async {
     final current = guardians.of(agent.agentId);
     final owner = current.owner;
+    final handsOver = current.isOwner;
+    final guardianIds = {for (final person in current.guardians) person.id};
     await _choosePeople(
       current,
       title: owner == null
@@ -65,23 +70,45 @@ class GuardianFlows {
         for (final person in guardians.members)
           if (person.id != owner?.id) person,
       ],
-      details: owner == null ? null : (person) => _handover(owner, person),
-      apply: (people, hidden, dryRun) => guardians.changeOwner(
-        agent.agentId,
-        people.single.id,
-        hiddenVaultIds: hidden,
-        dryRun: dryRun,
-      ),
+      confirmsVaults: (chosen) =>
+          handsOver && !guardianIds.contains(chosen.single.id),
+      details: owner == null
+          ? null
+          : (person) => _handover(owner, person, handsOver: handsOver),
+      revokedBy: handsOver
+          ? null
+          : (person) =>
+                guardians.reassignOwner(agent.agentId, person.id, dryRun: true),
+      apply: (people, hidden, dryRun) => handsOver
+          ? guardians.handOver(
+              agent.agentId,
+              people.single.id,
+              hiddenVaultIds: hidden,
+              dryRun: dryRun,
+            )
+          : guardians.reassignOwner(
+              agent.agentId,
+              people.single.id,
+              dryRun: dryRun,
+            ),
     );
   }
 
-  Widget _handover(GuardianPerson owner, GuardianPerson next) {
-    final shown = guardians.vaultsShownBy(agent.agentId, next.id);
+  Widget _handover(
+    GuardianPerson owner,
+    GuardianPerson next, {
+    required bool handsOver,
+  }) {
+    final shown = guardians.nextOwnerVaultCount(agent.agentId, next.id);
     return AgentMetadataCard(
       rows: [
         AgentMetadataRow(
-          label: _l10n.guardiansPreviousOwner,
-          value: '${owner.name} · ${_l10n.guardiansGuardian}',
+          label: handsOver
+              ? _l10n.guardiansPreviousOwner
+              : _l10n.guardiansLosesCare,
+          value: handsOver
+              ? '${owner.name} · ${_l10n.guardiansGuardian}'
+              : owner.name,
         ),
         AgentMetadataRow(
           label: _l10n.guardiansNewOwnerVaults,
@@ -146,13 +173,14 @@ class GuardianFlows {
     await _finish(change);
   }
 
-  /// Picks people and, while one person looks after the Agent, confirms the
-  /// visible Vaults, because the next person can learn Entry names through it.
+  /// Picks people and, when [confirmsVaults], lets the owner confirm the
+  /// visible Vaults, because a newcomer can learn Entry names through the Agent.
   Future<void> _choosePeople(
     AgentGuardianship current, {
     required String title,
     required String confirmLabel,
     required List<GuardianPerson> people,
+    required bool Function(List<GuardianPerson> chosen) confirmsVaults,
     required RevokedAccess Function(
       List<GuardianPerson> people,
       Set<String> hidden,
@@ -161,32 +189,66 @@ class GuardianFlows {
     apply,
     bool multiple = false,
     Widget Function(GuardianPerson person)? details,
+    RevokedAccess Function(GuardianPerson person)? revokedBy,
   }) async {
-    final confirmsVaults =
-        current.owner != null &&
-        current.guardians.isEmpty &&
-        current.hasVisibleVaults;
+    final anyVisible =
+        current.otherVaults.isNotEmpty ||
+        current.vaults.any((item) => item.isVisible);
+    bool needsVaults(List<GuardianPerson> chosen) =>
+        anyVisible && confirmsVaults(chosen);
     final chosen = await showGuardianSheet<List<GuardianPerson>>(
       context,
       MemberPickerSheet(
         title: title,
-        confirmLabel: confirmsVaults ? _l10n.guardiansNext : confirmLabel,
+        confirmLabel: (chosen) => chosen.isNotEmpty && needsVaults(chosen)
+            ? _l10n.guardiansNext
+            : confirmLabel,
         people: people,
         multiple: multiple,
         details: details,
+        revokedBy: revokedBy,
       ),
     );
     if (chosen == null || !context.mounted) return;
     var hidden = const <String>{};
-    if (confirmsVaults) {
+    if (needsVaults(chosen)) {
+      String names(GuardedVault item) =>
+          item.shownByOthers.map((person) => person.name).join(', ');
       final confirmed = await showGuardianSheet<Set<String>>(
         context,
         VisibleVaultsSheet(
           vaults: [
             for (final item in current.vaults)
-              if (item.isVisible) item.vault,
+              if (item.shownByMe) item.vault,
           ],
-          foreign: current.otherVaults.firstOrNull,
+          subtitles: {
+            for (final item in current.vaults)
+              if (item.shownByMe && item.shownByOthers.isNotEmpty)
+                item.vault.id: _l10n.guardiansShownAlsoBy(
+                  item.shownByOthers.length,
+                  names(item),
+                ),
+          },
+          lockedRows: [
+            for (final item in current.vaults)
+              if (!item.shownByMe && item.isVisible)
+                VaultVisibilityRow(
+                  vault: item.vault,
+                  shown: true,
+                  subtitle: _l10n.guardiansShownBy(
+                    item.shownByOthers.length,
+                    names(item),
+                  ),
+                ),
+          ],
+          othersRows: [
+            for (final item in current.otherVaults)
+              GuardianRow(
+                leading: GuardianAvatar(person: item.person),
+                title: item.person.name,
+                subtitle: _l10n.guardiansVaultCount(item.count),
+              ),
+          ],
           newcomers: chosen,
           revokedBy: (hidden) => apply(chosen, hidden, true),
           confirmLabel: confirmLabel,
@@ -211,10 +273,10 @@ class GuardianFlows {
     if (agents.state.agentById(agent.agentId) == null) {
       router?.go(AppRoutes.agents);
     }
-    if (revoked.ownVaults.isEmpty || !root.mounted) return;
+    if (revoked.hiddenVaults.isEmpty || !root.mounted) return;
     await showGuardianSheet<void>(
       root.context,
-      RotationAdviceSheet(agentName: name, vaults: revoked.ownVaults),
+      RotationAdviceSheet(agentName: name, vaults: revoked.hiddenVaults),
     );
   }
 }

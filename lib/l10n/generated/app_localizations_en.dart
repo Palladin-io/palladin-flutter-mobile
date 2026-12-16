@@ -6479,9 +6479,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guardiansRotationTitle => 'Key rotation recommended';
 
   @override
-  String guardiansRotationBody(String agent) {
-    return '$agent lost access, but may have kept the old keys. Rotate them in the web panel.';
+  String guardiansRotationBody(int count, String agent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$agent no longer sees these vaults, but may have kept their keys. Rotate them in the web panel.',
+      one:
+          '$agent no longer sees this vault, but may have kept its keys. Rotate them in the web panel.',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get guardiansLosesCare => 'No longer looks after the agent';
 
   @override
   String guardiansRotationSubtitle(String agent) {

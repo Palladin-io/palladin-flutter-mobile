@@ -375,11 +375,18 @@ class GuardiansPreview extends AgentGuardians {
       guards[agentId]?.people.contains(viewerId) ?? false;
 
   @override
-  int vaultsShownBy(String agentId, String userId) => guards[agentId]!
-      .shown
-      .values
-      .where((showing) => showing.contains(userId))
-      .length;
+  int nextOwnerVaultCount(String agentId, String userId) {
+    final guard = guards[agentId]!;
+    return guard.shown.entries
+        .where(
+          (entry) =>
+              entry.value.contains(userId) ||
+              (guard.owner != viewerId &&
+                  entry.value.contains(guard.owner) &&
+                  vaultMembers[entry.key]!.contains(userId)),
+        )
+        .length;
+  }
 
   @override
   int soleVaultCount(String userId) => vaultMembers.values
@@ -453,7 +460,14 @@ class GuardiansPreview extends AgentGuardians {
     notifyListeners();
   }
 
-  /// Applies [change] and revokes access in Vaults nobody shows any more.
+  Set<(String agentId, String vaultId)> get _visible => {
+    for (final MapEntry(key: agentId, value: guard) in guards.entries)
+      for (final vaultId in guard.shown.keys)
+        if (isVaultVisible(agentId, vaultId)) (agentId, vaultId),
+  };
+
+  /// Applies [change], revokes access in Vaults nobody shows any more and
+  /// recommends their rotation: seeing a Vault already gave the Agent its keys.
   RevokedAccess _apply(void Function() change, {required bool dryRun}) {
     final before = {
       for (final entry in guards.entries) entry.key: entry.value.copy(),
@@ -461,6 +475,7 @@ class GuardiansPreview extends AgentGuardians {
     final members = {
       for (final entry in vaultMembers.entries) entry.key: {...entry.value},
     };
+    final visible = _visible;
     change();
     for (final guard in guards.values) {
       guard.shown.updateAll(
@@ -470,6 +485,7 @@ class GuardiansPreview extends AgentGuardians {
       );
     }
     final cut = activity.uncovered();
+    final lost = visible.difference(_visible);
     final own = [
       for (final grant in cut)
         if (members[grant.vaultId]!.contains(viewerId)) grant,
@@ -477,9 +493,9 @@ class GuardiansPreview extends AgentGuardians {
     final result = (
       names: [for (final grant in own) entryName(grant.entryId)],
       foreign: cut.length - own.length,
-      ownVaults: [
-        for (final id in {for (final grant in own) grant.vaultId})
-          _allVaults[id]!,
+      hiddenVaults: [
+        for (final id in {for (final (_, vaultId) in lost) vaultId})
+          if (members[id]!.contains(viewerId)) _allVaults[id]!,
       ],
     );
     if (dryRun) {
@@ -490,7 +506,9 @@ class GuardiansPreview extends AgentGuardians {
         ..clear()
         ..addAll(members);
     } else {
-      activity.revokeUncovered(cut);
+      activity
+        ..revokeUncovered(cut)
+        ..recommendRotation(lost);
       notifyListeners();
     }
     return result;
@@ -498,7 +516,7 @@ class GuardiansPreview extends AgentGuardians {
 
   void _hide(PreviewGuard guard, Set<String> vaultIds) {
     for (final id in vaultIds) {
-      guard.shown[id]?.clear();
+      guard.shown[id]?.remove(viewerId);
     }
   }
 
@@ -533,7 +551,7 @@ class GuardiansPreview extends AgentGuardians {
   }) => _apply(() => guards[agentId]!.guardians.remove(userId), dryRun: dryRun);
 
   @override
-  RevokedAccess changeOwner(
+  RevokedAccess handOver(
     String agentId,
     String userId, {
     Set<String> hiddenVaultIds = const {},
@@ -548,6 +566,31 @@ class GuardiansPreview extends AgentGuardians {
   }, dryRun: dryRun);
 
   @override
+  RevokedAccess reassignOwner(
+    String agentId,
+    String userId, {
+    bool dryRun = false,
+  }) => _apply(() => _replaceOwner(guards[agentId]!, userId), dryRun: dryRun);
+
+  void _replaceOwner(PreviewGuard guard, String userId) {
+    for (final MapEntry(key: vaultId, value: showing) in guard.shown.entries) {
+      if (showing.contains(guard.owner) &&
+          vaultMembers[vaultId]!.contains(userId)) {
+        showing.add(userId);
+      }
+    }
+    guard
+      ..guardians.remove(userId)
+      ..owner = userId;
+  }
+
+  void deactivate(String agentId) {
+    _apply(() => _deactivating.add(agentId), dryRun: false);
+    _deactivating.clear();
+    activity.markDeactivated(agentId);
+  }
+
+  @override
   RevokedAccess removeMember(
     String userId,
     Map<String, String> successors, {
@@ -558,13 +601,14 @@ class GuardiansPreview extends AgentGuardians {
       for (final entry in guards.entries) {
         final guard = entry.value;
         if (guard.owner == userId) {
-          guard.owner = successors[entry.key];
-          // Without an owner the Agent is deactivated and loses all access.
-          if (guard.owner == null) _deactivating.add(entry.key);
+          if (successors[entry.key] case final successor?) {
+            _replaceOwner(guard, successor);
+          } else {
+            guard.owner = null;
+            _deactivating.add(entry.key);
+          }
         }
-        guard.guardians
-          ..remove(userId)
-          ..remove(guard.owner);
+        guard.guardians.remove(userId);
       }
       for (final members in vaultMembers.values) {
         members.remove(userId);
@@ -573,7 +617,7 @@ class GuardiansPreview extends AgentGuardians {
     _deactivating.clear();
     if (dryRun) return result;
     for (final agentId in owned) {
-      if (successors[agentId] == null) activity.deactivateNow(agentId);
+      if (successors[agentId] == null) activity.markDeactivated(agentId);
     }
     people.removeWhere((person) => person.id == userId);
     _syncSettings();
@@ -780,6 +824,13 @@ class GuardiansActivity extends ActivityPreviewStore {
   final _requests = <_Request>[];
   final _updates = <String, List<InboxNotification>>{};
   final _read = <String, Set<String>>{};
+
+  /// One open recommendation per person and Agent.
+  final _rotations =
+      <
+        (String userId, String agentId),
+        ({Set<String> vaultIds, DateTime at})
+      >{};
   var _sequence = 0;
 
   Set<String> get _readByMe => _read.putIfAbsent(guardians.viewerId, () => {});
@@ -804,8 +855,7 @@ class GuardiansActivity extends ActivityPreviewStore {
         grant,
   ];
 
-  /// Revokes [cut], drops requests nobody can decide and recommends rotation
-  /// to the actor, or to the Vault's members when the actor is not in it.
+  /// Revokes [cut] and drops requests nobody can decide.
   void revokeUncovered(List<Grant> cut) {
     for (final grant in cut) {
       _setStatus(grant, GrantStatus.revoked);
@@ -814,31 +864,25 @@ class GuardiansActivity extends ActivityPreviewStore {
       (request) =>
           guardians.recipients(request.agentId, request.vaultId).isEmpty,
     );
-    final vaultIds = <(String agentId, String userId), Set<String>>{};
-    for (final grant in cut) {
-      final members = guardians.vaultMembers[grant.vaultId]!;
+  }
+
+  static String _rotationId(String userId, String agentId) =>
+      'rotation-$userId-$agentId';
+
+  /// Goes to the actor, or to the Vault's members when the actor is not in it.
+  void recommendRotation(Set<(String agentId, String vaultId)> lost) {
+    for (final (agentId, vaultId) in lost) {
+      final members = guardians.vaultMembers[vaultId]!;
       for (final userId
           in members.contains(guardians.viewerId)
               ? [guardians.viewerId]
               : members) {
-        vaultIds
-            .putIfAbsent((grant.agentId!, userId), () => {})
-            .add(grant.vaultId);
-      }
-    }
-    for (final MapEntry(key: (agentId, userId), value: ids)
-        in vaultIds.entries) {
-      _notify(
-        userId,
-        (id) => _item(
-          id: id,
-          type: 'key_rotation_required',
-          subjectId: agentId,
-          agentId: agentId,
+        _rotations[(userId, agentId)] = (
+          vaultIds: {...?_rotations[(userId, agentId)]?.vaultIds, vaultId},
           at: DateTime.now(),
-          rotationVaults: ids.map(guardians.vaultName).join(', '),
-        ),
-      );
+        );
+        _read[userId]?.remove(_rotationId(userId, agentId));
+      }
     }
   }
 
@@ -847,11 +891,10 @@ class GuardiansActivity extends ActivityPreviewStore {
           .putIfAbsent(userId, () => [])
           .insert(0, build('update-${++_sequence}'));
 
-  void deactivateNow(String agentId) {
-    final index = agents.indexWhere((agent) => agent.agentId == agentId);
-    _replaceAgent(index, AgentStatus.deactivated);
-    revokeUncovered(uncovered());
-  }
+  void markDeactivated(String agentId) => _replaceAgent(
+    agents.indexWhere((agent) => agent.agentId == agentId),
+    AgentStatus.deactivated,
+  );
 
   void _replaceAgent(
     int index,
@@ -1017,7 +1060,7 @@ class GuardiansActivity extends ActivityPreviewStore {
     if (_agent(agentId)!.isPending) {
       agents.removeWhere((agent) => agent.agentId == agentId);
     } else {
-      deactivateNow(agentId);
+      guardians.deactivate(agentId);
     }
   }
 
@@ -1227,6 +1270,17 @@ class GuardiansActivity extends ActivityPreviewStore {
         at: request.at,
         open: true,
       ),
+    for (final MapEntry(key: (userId, agentId), value: rotation)
+        in _rotations.entries)
+      if (userId == guardians.viewerId)
+        _item(
+          id: _rotationId(userId, agentId),
+          type: 'key_rotation_required',
+          subjectId: agentId,
+          agentId: agentId,
+          at: rotation.at,
+          rotationVaults: rotation.vaultIds.map(guardians.vaultName).join(', '),
+        ),
     ...?_updates[guardians.viewerId],
   ];
 

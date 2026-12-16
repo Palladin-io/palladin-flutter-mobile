@@ -11252,8 +11252,14 @@ abstract class AppLocalizations {
   /// No description provided for @guardiansRotationBody.
   ///
   /// In en, this message translates to:
-  /// **'{agent} lost access, but may have kept the old keys. Rotate them in the web panel.'**
-  String guardiansRotationBody(String agent);
+  /// **'{count, plural, =1{{agent} no longer sees this vault, but may have kept its keys. Rotate them in the web panel.} other{{agent} no longer sees these vaults, but may have kept their keys. Rotate them in the web panel.}}'**
+  String guardiansRotationBody(int count, String agent);
+
+  /// No description provided for @guardiansLosesCare.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer looks after the agent'**
+  String get guardiansLosesCare;
 
   /// No description provided for @guardiansRotationSubtitle.
   ///

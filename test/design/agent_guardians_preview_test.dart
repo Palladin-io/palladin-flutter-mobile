@@ -119,6 +119,64 @@ void main() {
     await tap(tester, 'Done');
   });
 
+  testWidgets('hiding a Vault without access still recommends rotation', (
+    tester,
+  ) async {
+    await open(tester, 'patryk', '/agents/$_personal');
+    await tap(tester, 'Vaults');
+    for (final name in ['Kadry', 'Umowy']) {
+      await tap(tester, name);
+      expect(find.textContaining('Accesses to revoke'), findsNothing);
+      expect(find.text('Key rotation recommended'), findsOneWidget);
+      await tap(tester, 'Done');
+    }
+    final cards = (await activityPreview.list()).items.where(
+      (item) => item.type == 'key_rotation_required',
+    );
+    expect(cards.single.metadata['rotationVaults'], 'Kadry, Umowy');
+  });
+
+  testWidgets('an administrator cannot add guardians and replaces the owner', (
+    tester,
+  ) async {
+    await open(tester, 'patryk', '/agents/$_shared');
+    expect(find.text('Add guardian'), findsNothing);
+    expect(find.text('Remove'), findsOneWidget);
+    await tap(tester, 'Hand over');
+    await tap(tester, 'Marta Zielińska');
+    expect(find.text('No longer looks after the agent'), findsOneWidget);
+    expect(find.text('1 vault'), findsOneWidget);
+    expect(find.text('in vaults you are not in: 1'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    await tap(tester, 'Hand over', index: 1);
+    final data = preview.of(_shared);
+    expect(data.owner?.name, 'Marta Zielińska');
+    expect(data.guardians.single.name, 'Piotr Nowak');
+    expect(preview.isVaultVisible(_shared, 'demo-vault-a'), isFalse);
+    expect(preview.guards[_shared]!.shown['demo-vault-b'], {
+      'demo-marta',
+      'demo-piotr',
+    });
+  });
+
+  testWidgets('the owner confirms Vaults only for a person who is new', (
+    tester,
+  ) async {
+    await open(tester, 'ania', '/agents/$_shared');
+    await tap(tester, 'Hand over');
+    await tap(tester, 'Piotr Nowak', index: 1);
+    expect(find.text('Next'), findsNothing);
+    await tap(tester, 'Marta Zielińska');
+    expect(find.text('Ania Kowalska · Guardian'), findsOneWidget);
+    await tap(tester, 'Next');
+    expect(find.text('Also shown by Piotr Nowak'), findsOneWidget);
+    await tap(tester, 'Hand over', index: 1);
+    final data = preview.of(_shared);
+    expect(data.owner?.name, 'Marta Zielińska');
+    expect(data.isGuardian, isTrue);
+    expect(preview.isVaultVisible(_shared, 'demo-vault-a'), isTrue);
+  });
+
   testWidgets('the first decision closes a request for everyone', (
     tester,
   ) async {
@@ -182,6 +240,11 @@ void main() {
     expect(find.text('in vaults you are not in: 1'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     await tap(tester, 'Owner: Piotr Nowak');
+    expect(
+      find.textContaining('Accesses to revoke'),
+      findsNothing,
+      reason: 'Piotr is in the shared Vault and keeps showing it',
+    );
     await tap(tester, 'Remove');
     expect(preview.of('demo-agent-reports').owner?.name, 'Piotr Nowak');
     expect(preview.of('demo-agent-marta').owner, isNull);

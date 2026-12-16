@@ -6554,9 +6554,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String get guardiansRotationTitle => 'Zalecana rotacja kluczy';
 
   @override
-  String guardiansRotationBody(String agent) {
-    return '$agent stracił dostęp, ale mógł zachować stare klucze. Zrotujesz je w panelu webowym.';
+  String guardiansRotationBody(int count, String agent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$agent nie widzi już tych sejfów, ale mógł zachować ich klucze. Zrotujesz je w panelu webowym.',
+      one:
+          '$agent nie widzi już tego sejfu, ale mógł zachować jego klucze. Zrotujesz je w panelu webowym.',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get guardiansLosesCare => 'Przestaje być opiekunem';
 
   @override
   String guardiansRotationSubtitle(String agent) {

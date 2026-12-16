@@ -75,9 +75,7 @@ class GuardiansSection extends StatelessWidget {
                       )
                     : null,
               ),
-            if (data.canManage &&
-                owner != null &&
-                everyone.length < guardians.members.length)
+            if (data.isOwner && everyone.length < guardians.members.length)
               GuardianRow(
                 leading: Icon(
                   Icons.person_add_alt_outlined,

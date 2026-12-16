@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_menu_sheet.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
@@ -79,31 +78,29 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
               rows: [for (final agent in _agents) _agentRow(l10n, agent)],
             ),
           ],
-          if (sole > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.section),
-              child: GuardianRiskZone(
-                title: l10n.guardiansSoleTitle(sole),
-                text: l10n.guardiansSoleBody,
-              ),
-            )
-          else
-            RevokedAccessZone(revoked: _remove(dryRun: true)),
         ],
       ),
-      footer: SheetActionButtons(
-        onCancel: () => Navigator.of(context).pop(false),
-        onConfirm: sole > 0
-            ? null
-            : () {
-                _remove();
-                getIt<AgentsCubit>().refresh(ensureFresh: true);
-                Navigator.of(context).pop(true);
-              },
-        cancelLabel: l10n.vaultCancel,
-        confirmLabel: l10n.guardiansRemove,
-        confirmColor: AppColors.primaryAction,
-        equalActions: true,
+      footer: GuardianSheetFooter(
+        zone: sole > 0
+            ? GuardianRiskZone(
+                title: l10n.guardiansSoleTitle(sole),
+                text: l10n.guardiansSoleBody,
+              )
+            : GuardianSheetFooter.revokedZone(l10n, _remove(dryRun: true)),
+        actions: SheetActionButtons(
+          onCancel: () => Navigator.of(context).pop(false),
+          onConfirm: sole > 0
+              ? null
+              : () {
+                  _remove();
+                  getIt<AgentsCubit>().refresh(ensureFresh: true);
+                  Navigator.of(context).pop(true);
+                },
+          cancelLabel: l10n.vaultCancel,
+          confirmLabel: l10n.guardiansRemove,
+          confirmColor: AppColors.primaryAction,
+          equalActions: true,
+        ),
       ),
     );
   }

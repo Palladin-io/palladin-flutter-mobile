@@ -7,12 +7,13 @@ import 'entities/agent.dart';
 /// Organization member as named by guardianship screens.
 typedef GuardianPerson = ({String id, String name});
 
-/// Active access that a change revokes: names from the caller's Vaults, a
-/// count for other Vaults, and the caller's Vaults worth a key rotation.
+/// Active access that a change revokes: names from the caller's Vaults and a
+/// count for other Vaults. [hiddenVaults] are the caller's Vaults the Agent no
+/// longer sees; it held their keys, so they need rotation even without access.
 typedef RevokedAccess = ({
   List<String> names,
   int foreign,
-  List<VaultEntity> ownVaults,
+  List<VaultEntity> hiddenVaults,
 });
 
 /// One of the caller's Vaults and its visibility to an Agent.
@@ -54,10 +55,11 @@ class AgentGuardianship {
   final bool isAdministrator;
 
   bool get isMine => isOwner || isGuardian;
+
+  /// Removes guardians, changes the owner, edits and reactivates. Only the
+  /// owner adds guardians.
   bool get canManage => isOwner || isAdministrator;
   bool get canDeactivate => isMine || isAdministrator;
-  bool get hasVisibleVaults =>
-      otherVaults.isNotEmpty || vaults.any((item) => item.isVisible);
 }
 
 /// Agent guardians (CVT-940). Design preview only: production registers no
@@ -83,7 +85,9 @@ abstract class AgentGuardians extends ChangeNotifier {
 
   /// Guardians grant access up front, only in Vaults visible to the Agent.
   bool canGrant(String agentId, {String? vaultId});
-  int vaultsShownBy(String agentId, String userId);
+
+  /// Vaults the next owner will show right after the change.
+  int nextOwnerVaultCount(String agentId, String userId);
   List<Agent> ownedBy(String userId);
 
   /// Vaults that would lose their last member.
@@ -109,15 +113,25 @@ abstract class AgentGuardians extends ChangeNotifier {
     String userId, {
     bool dryRun = false,
   });
-  RevokedAccess changeOwner(
+
+  /// The owner passes the Agent on and stays its guardian.
+  RevokedAccess handOver(
     String agentId,
     String userId, {
     Set<String> hiddenVaultIds = const {},
     bool dryRun = false,
   });
 
-  /// Removes a member. [successors] maps owned Agents to a new owner; an Agent
-  /// without one is deactivated.
+  /// An administrator changes the owner, who then leaves the Agent. Of their
+  /// Vaults the new owner keeps showing those they are in themselves.
+  RevokedAccess reassignOwner(
+    String agentId,
+    String userId, {
+    bool dryRun = false,
+  });
+
+  /// Removes a member. [successors] maps owned Agents to a new owner, as in
+  /// [reassignOwner]; an Agent without one is deactivated.
   RevokedAccess removeMember(
     String userId,
     Map<String, String> successors, {
