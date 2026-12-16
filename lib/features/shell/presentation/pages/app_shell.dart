@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/permissions.dart';
 import '../../../../core/router/shell_tab_page.dart';
+import '../../../agents/domain/agent_guardians.dart';
 import '../../../agents/presentation/bloc/agents_cubit.dart';
 import '../../../approval/presentation/cubit/pending_grants_cubit.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -180,7 +181,9 @@ class _AppShellState extends State<AppShell> {
                       currentIndex: currentIndex,
                       onTap: (i) => _onTap(context, i),
                       agentsBadgeCount: agentsState.pendingCount,
-                      inboxBadgeCount: notificationState.unreadCount,
+                      inboxBadgeCount: AgentGuardians.maybeInstance == null
+                          ? notificationState.unreadCount
+                          : notificationState.pendingActionCount,
                     ),
                   ),
             ),

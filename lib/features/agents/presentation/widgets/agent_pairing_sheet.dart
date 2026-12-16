@@ -11,6 +11,8 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../domain/agent_pairing_metadata.dart';
 import '../bloc/agent_pairing_cubit.dart';
+import '../../domain/agent_guardians.dart';
+import '../guardians/guardian_sections.dart';
 import 'agent_approval_summary.dart';
 import 'agent_format.dart';
 import 'agent_icon_picker.dart';
@@ -251,6 +253,10 @@ class _PairingFormState extends State<_PairingForm> {
                 AgentKeyProtectionRow(value: protection),
             ],
           ),
+          if (AgentGuardians.maybeInstance case final guardians?) ...[
+            const SizedBox(height: AppSpacing.section),
+            ApprovalOwnershipCard(guardians: guardians),
+          ],
           const SizedBox(height: AppSpacing.section),
           _feedbackField(
             controller: _name,

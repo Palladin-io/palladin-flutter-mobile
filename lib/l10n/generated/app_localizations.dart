@@ -10990,6 +10990,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New custom fields are not shared with agents.'**
   String get submissionCustomFieldsPolicy;
+
+  /// No description provided for @guardiansTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardians'**
+  String get guardiansTitle;
+
+  /// No description provided for @guardiansVaultsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get guardiansVaultsTab;
+
+  /// No description provided for @guardiansOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get guardiansOwner;
+
+  /// No description provided for @guardiansGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian'**
+  String get guardiansGuardian;
+
+  /// No description provided for @guardiansOwnerNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner: {name}'**
+  String guardiansOwnerNamed(String name);
+
+  /// No description provided for @guardiansNoOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'No owner'**
+  String get guardiansNoOwner;
+
+  /// No description provided for @guardiansYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · You'**
+  String guardiansYou(String name);
+
+  /// No description provided for @guardiansMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Mine'**
+  String get guardiansMine;
+
+  /// No description provided for @guardiansAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone\'s'**
+  String get guardiansAll;
+
+  /// No description provided for @guardiansNoneMine.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no agents'**
+  String get guardiansNoneMine;
+
+  /// No description provided for @guardiansAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add guardian'**
+  String get guardiansAdd;
+
+  /// No description provided for @guardiansNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get guardiansNext;
+
+  /// No description provided for @guardiansAddConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get guardiansAddConfirm;
+
+  /// No description provided for @guardiansTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over'**
+  String get guardiansTransfer;
+
+  /// No description provided for @guardiansChangeOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Change owner'**
+  String get guardiansChangeOwner;
+
+  /// No description provided for @guardiansSetOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose owner'**
+  String get guardiansSetOwner;
+
+  /// No description provided for @guardiansPreviousOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous owner'**
+  String get guardiansPreviousOwner;
+
+  /// No description provided for @guardiansNewOwnerVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'New owner\'s vaults'**
+  String get guardiansNewOwnerVaults;
+
+  /// No description provided for @guardiansVaultsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get guardiansVaultsHidden;
+
+  /// No description provided for @guardiansRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get guardiansRemove;
+
+  /// No description provided for @guardiansResign.
+  ///
+  /// In en, this message translates to:
+  /// **'Step down'**
+  String get guardiansResign;
+
+  /// No description provided for @guardiansRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove guardian'**
+  String get guardiansRemoveTitle;
+
+  /// No description provided for @guardiansResignTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Step down as guardian'**
+  String get guardiansResignTitle;
+
+  /// No description provided for @guardiansSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search people…'**
+  String get guardiansSearch;
+
+  /// No description provided for @guardiansNoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'No people to choose'**
+  String get guardiansNoPeople;
+
+  /// No description provided for @guardiansVaultCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vault} other{{count} vaults}}'**
+  String guardiansVaultCount(int count);
+
+  /// No description provided for @guardiansAccessCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 access} other{{count} accesses}}'**
+  String guardiansAccessCount(int count);
+
+  /// No description provided for @guardiansVisibleVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible vaults'**
+  String get guardiansVisibleVaults;
+
+  /// No description provided for @guardiansVaultsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String guardiansVaultsAll(int count);
+
+  /// No description provided for @guardiansVaultsSome.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String guardiansVaultsSome(int shown, int total);
+
+  /// No description provided for @guardiansVaultsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get guardiansVaultsNone;
+
+  /// No description provided for @guardiansShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get guardiansShowAll;
+
+  /// No description provided for @guardiansHideAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide all'**
+  String get guardiansHideAll;
+
+  /// No description provided for @guardiansShownBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown by {names}'**
+  String guardiansShownBy(int count, String names);
+
+  /// No description provided for @guardiansShownAlsoBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Also shown by {names}'**
+  String guardiansShownAlsoBy(int count, String names);
+
+  /// No description provided for @guardiansOtherVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Other people\'s vaults'**
+  String get guardiansOtherVaults;
+
+  /// No description provided for @guardiansNoVisibleVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'No visible vaults'**
+  String get guardiansNoVisibleVaults;
+
+  /// No description provided for @guardiansHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide vault'**
+  String get guardiansHide;
+
+  /// No description provided for @guardiansRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Accesses to revoke: {count}'**
+  String guardiansRevoked(int count);
+
+  /// No description provided for @guardiansRevokedForeign.
+  ///
+  /// In en, this message translates to:
+  /// **'in vaults you are not in: {count}'**
+  String guardiansRevokedForeign(int count);
+
+  /// No description provided for @guardiansNamesRiskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry names'**
+  String get guardiansNamesRiskTitle;
+
+  /// No description provided for @guardiansNamesRisk.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{names} can learn the names of entries in the visible vaults through the agent.} other{{names} can learn the names of entries in the visible vaults through the agent.}}'**
+  String guardiansNamesRisk(int count, String names);
+
+  /// No description provided for @guardiansRotationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key rotation recommended'**
+  String get guardiansRotationTitle;
+
+  /// No description provided for @guardiansRotationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} lost access, but may have kept the old keys. Rotate them in the web panel.'**
+  String guardiansRotationBody(String agent);
+
+  /// No description provided for @guardiansRotationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} lost access'**
+  String guardiansRotationSubtitle(String agent);
+
+  /// No description provided for @guardiansRotationWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotation'**
+  String get guardiansRotationWhere;
+
+  /// No description provided for @guardiansRotationWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'In the web panel'**
+  String get guardiansRotationWeb;
+
+  /// No description provided for @guardiansForeignVault.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault you have no access to'**
+  String get guardiansForeignVault;
+
+  /// No description provided for @guardiansMemberAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get guardiansMemberAgents;
+
+  /// No description provided for @guardiansDeactivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivate'**
+  String get guardiansDeactivate;
+
+  /// No description provided for @guardiansRemoveMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from organization'**
+  String get guardiansRemoveMember;
+
+  /// No description provided for @guardiansSoleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Only person in vaults: {count}'**
+  String guardiansSoleTitle(int count);
+
+  /// No description provided for @guardiansSoleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else must be added to them first.'**
+  String get guardiansSoleBody;
 }
 
 class _AppLocalizationsDelegate

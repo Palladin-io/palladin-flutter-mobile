@@ -18,20 +18,28 @@ import 'preview_binding.dart';
 import 'phone_frame.dart';
 import 'bootstrap.dart';
 import 'activity_adapters.dart';
+import 'guardians_adapters.dart';
 import 'pairing_adapters.dart';
 import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
 import 'submission_adapters.dart';
 import 'vault_adapters.dart';
 
+/// Set when the Agent guardians fixtures (`?as=`) are active.
+GuardiansPreview? guardiansPreview;
+
 Future<void> main() async {
   PreviewBinding();
   // The browser build loads a stand-in core (design/mobile/build_web.sh).
   await PalladinCrypto.init();
+  guardiansPreview = prepareGuardiansPreview(Uri.base.queryParameters);
   await registerPreviewBootstrap();
   await registerVaultPreview();
   registerActivityPreview();
   await registerSettingsPreview();
   registerPairingPreview();
+  if (guardiansPreview case final preview?) {
+    await registerGuardiansPreview(preview);
+  }
   registerSubmissionPreview();
   final auth = getIt<AuthBloc>().state;
   if (auth is AuthAuthenticated) {
@@ -41,7 +49,10 @@ Future<void> main() async {
 }
 
 class MobilePreviewApp extends StatefulWidget {
-  const MobilePreviewApp({super.key});
+  const MobilePreviewApp({super.key, this.initialRoute});
+
+  /// Opens a screen directly; `?route=` in the browser.
+  final String? initialRoute;
   @override
   State<MobilePreviewApp> createState() => _MobilePreviewAppState();
 }
@@ -60,7 +71,8 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
     // after unlocking, like a native app link.
     final pairingId = previewPairingIds[Uri.base.queryParameters['pairing']];
     if (pairingId != null) router.go(AppRoutes.agentPairing(pairingId));
-    if (Uri.base.queryParameters['route'] case final route?) router.go(route);
+    final route = widget.initialRoute ?? Uri.base.queryParameters['route'];
+    if (route != null) router.go(route);
     // `inbox` opens the Inbox; `submission=new|update` simulates a push tap
     // that lands on the review screen above the Inbox.
     final params = Uri.base.queryParameters;
@@ -74,6 +86,12 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
             router.push(AppRoutes.submissionReview('submission-$submission')),
       );
     }
+  }
+
+  /// Detail pages may not exist for the next person; tabs always do.
+  void _onViewerSwitched() {
+    final path = router.routerDelegate.currentConfiguration.uri.path;
+    router.go(path.startsWith('/agents') ? AppRoutes.agents : path);
   }
 
   @override
@@ -107,8 +125,50 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => PreviewPhoneFrame(child: child!),
+        builder: (context, child) =>
+            _PreviewHost(onViewerSwitched: _onViewerSwitched, child: child!),
       ),
     ),
   );
+}
+
+/// Phone frame sized by `phone=small|large` and `scale=`, with the guardian
+/// fixtures' person switch beside it.
+class _PreviewHost extends StatelessWidget {
+  const _PreviewHost({required this.onViewerSwitched, required this.child});
+
+  final VoidCallback onViewerSwitched;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final params = Uri.base.queryParameters;
+    final frame = PreviewPhoneFrame(
+      size: switch (params['phone']) {
+        'small' => const Size(320, 568),
+        'large' => const Size(430, 932),
+        _ => PreviewPhoneFrame.screenSize,
+      },
+      textScale: double.tryParse(params['scale'] ?? '') ?? 1,
+      child: child,
+    );
+    final preview = guardiansPreview;
+    if (preview == null) return frame;
+    return Stack(
+      children: [
+        Positioned.fill(child: frame),
+        Positioned(
+          left: 16,
+          top: 16,
+          // Keeps browser focus inside the phone before its first layout.
+          child: ExcludeFocus(
+            child: GuardiansViewerSwitch(
+              preview: preview,
+              onSwitched: onViewerSwitched,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

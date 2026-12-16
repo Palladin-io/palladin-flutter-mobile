@@ -16,9 +16,13 @@ class AgentCard extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.compact = false,
+    this.ownerName,
   });
 
   final bool compact;
+
+  /// Follows the type when someone else owns the Agent.
+  final String? ownerName;
   final Agent agent;
   final VoidCallback onTap;
 
@@ -30,7 +34,10 @@ class AgentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final typeLabel = agentTypeLabel(l10n, agent.type);
+    final typeLabel = [
+      agentTypeLabel(l10n, agent.type) ?? l10n.agentsTypeUnknown,
+      ?ownerName,
+    ].join(' · ');
 
     if (compact) {
       return Material(

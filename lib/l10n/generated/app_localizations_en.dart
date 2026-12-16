@@ -6306,4 +6306,211 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get submissionCustomFieldsPolicy =>
       'New custom fields are not shared with agents.';
+
+  @override
+  String get guardiansTitle => 'Guardians';
+
+  @override
+  String get guardiansVaultsTab => 'Vaults';
+
+  @override
+  String get guardiansOwner => 'Owner';
+
+  @override
+  String get guardiansGuardian => 'Guardian';
+
+  @override
+  String guardiansOwnerNamed(String name) {
+    return 'Owner: $name';
+  }
+
+  @override
+  String get guardiansNoOwner => 'No owner';
+
+  @override
+  String guardiansYou(String name) {
+    return '$name · You';
+  }
+
+  @override
+  String get guardiansMine => 'Mine';
+
+  @override
+  String get guardiansAll => 'Everyone\'s';
+
+  @override
+  String get guardiansNoneMine => 'You have no agents';
+
+  @override
+  String get guardiansAdd => 'Add guardian';
+
+  @override
+  String get guardiansNext => 'Next';
+
+  @override
+  String get guardiansAddConfirm => 'Add';
+
+  @override
+  String get guardiansTransfer => 'Hand over';
+
+  @override
+  String get guardiansChangeOwner => 'Change owner';
+
+  @override
+  String get guardiansSetOwner => 'Choose owner';
+
+  @override
+  String get guardiansPreviousOwner => 'Previous owner';
+
+  @override
+  String get guardiansNewOwnerVaults => 'New owner\'s vaults';
+
+  @override
+  String get guardiansVaultsHidden => 'Hidden';
+
+  @override
+  String get guardiansRemove => 'Remove';
+
+  @override
+  String get guardiansResign => 'Step down';
+
+  @override
+  String get guardiansRemoveTitle => 'Remove guardian';
+
+  @override
+  String get guardiansResignTitle => 'Step down as guardian';
+
+  @override
+  String get guardiansSearch => 'Search people…';
+
+  @override
+  String get guardiansNoPeople => 'No people to choose';
+
+  @override
+  String guardiansVaultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vaults',
+      one: '1 vault',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansAccessCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accesses',
+      one: '1 access',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansVisibleVaults => 'Visible vaults';
+
+  @override
+  String guardiansVaultsAll(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String guardiansVaultsSome(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get guardiansVaultsNone => 'None';
+
+  @override
+  String get guardiansShowAll => 'Show all';
+
+  @override
+  String get guardiansHideAll => 'Hide all';
+
+  @override
+  String guardiansShownBy(int count, String names) {
+    return 'Shown by $names';
+  }
+
+  @override
+  String guardiansShownAlsoBy(int count, String names) {
+    return 'Also shown by $names';
+  }
+
+  @override
+  String get guardiansOtherVaults => 'Other people\'s vaults';
+
+  @override
+  String get guardiansNoVisibleVaults => 'No visible vaults';
+
+  @override
+  String get guardiansHide => 'Hide vault';
+
+  @override
+  String guardiansRevoked(int count) {
+    return 'Accesses to revoke: $count';
+  }
+
+  @override
+  String guardiansRevokedForeign(int count) {
+    return 'in vaults you are not in: $count';
+  }
+
+  @override
+  String get guardiansNamesRiskTitle => 'Entry names';
+
+  @override
+  String guardiansNamesRisk(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$names can learn the names of entries in the visible vaults through the agent.',
+      one:
+          '$names can learn the names of entries in the visible vaults through the agent.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansRotationTitle => 'Key rotation recommended';
+
+  @override
+  String guardiansRotationBody(String agent) {
+    return '$agent lost access, but may have kept the old keys. Rotate them in the web panel.';
+  }
+
+  @override
+  String guardiansRotationSubtitle(String agent) {
+    return '$agent lost access';
+  }
+
+  @override
+  String get guardiansRotationWhere => 'Rotation';
+
+  @override
+  String get guardiansRotationWeb => 'In the web panel';
+
+  @override
+  String get guardiansForeignVault => 'A vault you have no access to';
+
+  @override
+  String get guardiansMemberAgents => 'Agents';
+
+  @override
+  String get guardiansDeactivate => 'Deactivate';
+
+  @override
+  String get guardiansRemoveMember => 'Remove from organization';
+
+  @override
+  String guardiansSoleTitle(int count) {
+    return 'Only person in vaults: $count';
+  }
+
+  @override
+  String get guardiansSoleBody => 'Someone else must be added to them first.';
 }

@@ -1,0 +1,237 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:mobile_palladin/features/agents/presentation/widgets/agent_card.dart';
+import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:mobile_palladin/features/notifications/presentation/widgets/notification_card.dart';
+import 'package:mobile_palladin/features/shell/presentation/widgets/app_bottom_nav.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
+import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
+
+import '../../design/mobile/activity_adapters.dart';
+import '../../design/mobile/bootstrap.dart';
+import '../../design/mobile/guardians_adapters.dart';
+import '../../design/mobile/main.dart';
+import '../../design/mobile/pairing_adapters.dart';
+import '../../design/mobile/settings_adapters.dart';
+import '../../design/mobile/submission_adapters.dart';
+import '../../design/mobile/vault_adapters.dart';
+
+const _shared = 'demo-agent-shared';
+const _personal = 'demo-agent-personal';
+
+void main() {
+  late GuardiansPreview preview;
+
+  Future<void> open(
+    WidgetTester tester,
+    String viewer,
+    String route, {
+    String? scenario,
+  }) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(700, 844);
+    addTearDown(tester.view.reset);
+    addTearDown(() async {
+      guardiansPreview = null;
+      await getIt.reset();
+    });
+    preview = guardiansPreview = prepareGuardiansPreview({
+      'as': viewer,
+      'scenario': ?scenario,
+    })!;
+    await registerPreviewBootstrap();
+    await registerVaultPreview();
+    registerActivityPreview();
+    await registerSettingsPreview();
+    registerPairingPreview();
+    await registerGuardiansPreview(preview);
+    registerSubmissionPreview();
+    final auth = getIt<AuthBloc>().state as AuthAuthenticated;
+    await getIt<VaultListCubit>().loadVaults(auth.privateKey);
+    await tester.pumpWidget(MobilePreviewApp(initialRoute: route));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String text, {int index = 0}) async {
+    final target = find.text(text).at(index);
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  int? inboxBadge(WidgetTester tester) =>
+      tester.widget<AppBottomNav>(find.byType(AppBottomNav)).inboxBadgeCount;
+
+  testWidgets('administrator starts with own Agents and can show all', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, 'patryk', '/agents');
+    expect(find.byType(AgentCard), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Everyone\'s');
+    expect(find.byType(AgentCard), findsNWidgets(6));
+    expect(find.textContaining('· Ania Kowalska'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('first guardian confirms the visible Vaults', (tester) async {
+    await open(tester, 'patryk', '/agents/$_personal');
+    await tap(tester, 'Add guardian');
+    await tap(tester, 'Ania Kowalska');
+    await tap(tester, 'Next');
+    expect(
+      find.textContaining('Ania Kowalska can learn the names'),
+      findsOneWidget,
+    );
+    await tap(tester, 'Zarząd');
+    expect(
+      find.textContaining('Accesses to revoke: 1 (Bank firmowy)'),
+      findsOneWidget,
+    );
+    await tap(tester, 'Add');
+    expect(find.text('Key rotation recommended'), findsOneWidget);
+    await tap(tester, 'Done');
+    expect(preview.of(_personal).guardians.single.name, 'Ania Kowalska');
+    expect(preview.isVaultVisible(_personal, 'demo-vault-board'), isFalse);
+    expect(preview.isVaultVisible(_personal, 'demo-vault-finance'), isTrue);
+  });
+
+  testWidgets('a Vault stays visible while another person shows it', (
+    tester,
+  ) async {
+    await open(tester, 'ania', '/agents/$_shared');
+    await tap(tester, 'Vaults', index: 0);
+    await tap(tester, 'Produkcja');
+    expect(find.textContaining('Shown by Piotr Nowak'), findsOneWidget);
+    expect(preview.isVaultVisible(_shared, 'demo-vault-b'), isTrue);
+
+    await tap(tester, 'Marketing');
+    expect(find.text('Accesses to revoke: 1'), findsOneWidget);
+    await tap(tester, 'Hide vault', index: 1);
+    expect(find.text('Key rotation recommended'), findsOneWidget);
+    expect(preview.isVaultVisible(_shared, 'demo-vault-a'), isFalse);
+    await tap(tester, 'Done');
+  });
+
+  testWidgets('the first decision closes a request for everyone', (
+    tester,
+  ) async {
+    await open(tester, 'piotr', '/inbox');
+    expect(find.byType(NotificationCard), findsNWidgets(2));
+    expect(inboxBadge(tester), 2);
+    await tap(tester, 'Ania');
+    expect(find.byType(NotificationCard), findsNWidgets(2));
+    final request = (await activityPreview.listPendingGrants()).singleWhere(
+      (grant) => grant.vaultId == 'demo-vault-b',
+    );
+    await activityPreview.denyGrant(grant: request);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(inboxBadge(tester), 1);
+    await tap(tester, 'Piotr');
+    expect(inboxBadge(tester), 1);
+    expect(
+      (await activityPreview.listPendingGrants()).single.vaultId,
+      'demo-vault-c',
+    );
+    await tap(tester, 'Patryk');
+    expect(
+      find.text('Access request'),
+      findsNothing,
+      reason: 'an administrator does not get requests of other people',
+    );
+  });
+
+  testWidgets('access in a foreign Vault has no name and no action', (
+    tester,
+  ) async {
+    await open(tester, 'ania', '/agents/$_shared');
+    await tap(tester, 'Grants');
+    expect(find.text('A vault you have no access to'), findsOneWidget);
+    expect(find.textContaining('Grafana'), findsNothing);
+    expect(find.text('Revoke grant'), findsNWidgets(2));
+  });
+
+  testWidgets('approval makes the approver the owner', (tester) async {
+    await open(tester, 'patryk', '/agents/demo-agent-pending');
+    await tap(tester, 'Approve Agent');
+    expect(find.text('All (5)'), findsOneWidget);
+    await tap(tester, 'All (5)');
+    await tap(tester, 'Zarząd');
+    await tap(tester, 'Done');
+    expect(find.text('4 of 5'), findsOneWidget);
+    await tap(tester, 'Connect');
+    final data = preview.of('demo-agent-pending');
+    expect(data.isOwner, isTrue);
+    expect(data.vaults.where((item) => item.shownByMe), hasLength(4));
+  });
+
+  testWidgets('removing a member deactivates or hands over their Agents', (
+    tester,
+  ) async {
+    await open(tester, 'patryk', '/settings/team/demo-marta');
+    await tester.tap(find.byIcon(Icons.person_remove_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Deactivate'), findsNWidgets(2));
+    expect(find.text('in vaults you are not in: 1'), findsOneWidget);
+    await tap(tester, 'Raporty tygodniowe');
+    await tap(tester, 'Owner: Piotr Nowak');
+    await tap(tester, 'Remove');
+    expect(preview.of('demo-agent-reports').owner?.name, 'Piotr Nowak');
+    expect(preview.of('demo-agent-marta').owner, isNull);
+    expect(preview.activity.isActive('demo-agent-marta'), isFalse);
+  });
+
+  testWidgets('the only member of a Vault cannot be removed', (tester) async {
+    await open(tester, 'patryk', '/settings/team/demo-ania');
+    await tester.tap(find.byIcon(Icons.person_remove_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Only person in vaults: 1'), findsOneWidget);
+    await tap(tester, 'Remove');
+    expect(preview.members, hasLength(4));
+  });
+
+  testWidgets('stepping down hides own Vaults and leaves the Agent', (
+    tester,
+  ) async {
+    await open(tester, 'piotr', '/agents/$_shared');
+    await tap(tester, 'Step down');
+    await tap(tester, 'Step down', index: 1);
+    expect(find.text('Key rotation recommended'), findsOneWidget);
+    await tap(tester, 'Done');
+    expect(preview.of(_shared).guardians, isEmpty);
+    expect(preview.isVaultVisible(_shared, 'demo-vault-c'), isFalse);
+    expect(find.byType(AgentCard), findsOneWidget);
+  });
+
+  testWidgets('a new Vault is visible only to Agents of a sole guardian', (
+    tester,
+  ) async {
+    await open(tester, 'ania', '/agents/$_shared');
+    for (final (agentId, visible) in [(_shared, false), (_personal, true)]) {
+      final viewer = visible ? 'demo-user' : 'demo-ania';
+      await preview.switchTo(viewer);
+      final old = vaultPreview.vaults.values.first;
+      final vaultId = 'vault-new-$viewer';
+      vaultPreview.vaults[vaultId] = VaultEntity(
+        id: vaultId,
+        name: 'New',
+        grantMode: old.grantMode,
+        createdAt: old.createdAt,
+        updatedAt: old.updatedAt,
+        entryCount: 0,
+        activeGrantCount: 0,
+        memberCount: 1,
+      );
+      expect(preview.myVaults.map((vault) => vault.id), contains(vaultId));
+      expect(preview.isVaultVisible(agentId, vaultId), visible);
+    }
+    await tester.pumpAndSettle();
+  });
+}

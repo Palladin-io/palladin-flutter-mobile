@@ -6,8 +6,10 @@ import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
+import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
 import '../../domain/entities/agent_key_protection.dart';
+import '../guardians/guardian_sections.dart';
 import 'agent_approval_summary.dart';
 import 'agent_format.dart';
 import 'agent_icon_picker.dart';
@@ -151,7 +153,9 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
 
     return AppSheetFrame(
       title: l10n.agentApproveTitle,
-      subtitle: Text(l10n.agentApproveSetupHint),
+      subtitle: AgentGuardians.maybeInstance == null
+          ? Text(l10n.agentApproveSetupHint)
+          : null,
       body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -182,6 +186,10 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
               if (protection != null) AgentKeyProtectionRow(value: protection),
             ],
           ),
+          if (AgentGuardians.maybeInstance case final guardians?) ...[
+            const SizedBox(height: AppSpacing.section),
+            ApprovalOwnershipCard(guardians: guardians),
+          ],
           const SizedBox(height: AppSpacing.lg),
           OnboardingTextField(
             controller: _nameController,

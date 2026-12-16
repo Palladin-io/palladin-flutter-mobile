@@ -12,6 +12,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/permissions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_dropdown_field.dart';
@@ -19,6 +20,8 @@ import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/domain/agent_guardians.dart';
+import '../../../agents/presentation/guardians/remove_member_sheet.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../domain/entities/organization_management.dart';
@@ -84,6 +87,17 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
       ),
     );
     if (mounted) setState(() => _editorOpen = false);
+  }
+
+  Future<void> _removeMember(
+    AgentGuardians guardians,
+    OrganizationMember member,
+  ) async {
+    final removed = await RemoveMemberSheet.show(context, guardians, (
+      id: member.userId,
+      name: member.displayName,
+    ));
+    if (removed && mounted) Navigator.of(context).pop();
   }
 
   void _syncRoles(OrganizationMember member) {
@@ -240,6 +254,16 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
                   ],
                 ],
               ),
+              if (AgentGuardians.maybeInstance case final guardians?
+                  when canEdit && member.userId != guardians.me.id) ...[
+                const SizedBox(height: AppSpacing.section),
+                CompactDangerZone(
+                  title: l10n.entryDangerZone,
+                  heading: l10n.guardiansRemoveMember,
+                  icon: Icons.person_remove_outlined,
+                  onPressed: () => _removeMember(guardians, member),
+                ),
+              ],
               if (!canEdit) ...[
                 const SizedBox(height: AppSpacing.section),
                 Text(

@@ -6366,4 +6366,226 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get submissionCustomFieldsPolicy =>
       'Nowe pola własne nie są udostępniane agentom.';
+
+  @override
+  String get guardiansTitle => 'Opiekunowie';
+
+  @override
+  String get guardiansVaultsTab => 'Sejfy';
+
+  @override
+  String get guardiansOwner => 'Właściciel';
+
+  @override
+  String get guardiansGuardian => 'Opiekun';
+
+  @override
+  String guardiansOwnerNamed(String name) {
+    return 'Właściciel: $name';
+  }
+
+  @override
+  String get guardiansNoOwner => 'Brak właściciela';
+
+  @override
+  String guardiansYou(String name) {
+    return '$name · Ty';
+  }
+
+  @override
+  String get guardiansMine => 'Moi';
+
+  @override
+  String get guardiansAll => 'Wszyscy';
+
+  @override
+  String get guardiansNoneMine => 'Nie masz swoich agentów';
+
+  @override
+  String get guardiansAdd => 'Dodaj opiekuna';
+
+  @override
+  String get guardiansNext => 'Dalej';
+
+  @override
+  String get guardiansAddConfirm => 'Dodaj';
+
+  @override
+  String get guardiansTransfer => 'Przekaż';
+
+  @override
+  String get guardiansChangeOwner => 'Zmień właściciela';
+
+  @override
+  String get guardiansSetOwner => 'Wskaż właściciela';
+
+  @override
+  String get guardiansPreviousOwner => 'Dotychczasowy właściciel';
+
+  @override
+  String get guardiansNewOwnerVaults => 'Sejfy nowego właściciela';
+
+  @override
+  String get guardiansVaultsHidden => 'Ukryte';
+
+  @override
+  String get guardiansRemove => 'Usuń';
+
+  @override
+  String get guardiansResign => 'Zrezygnuj';
+
+  @override
+  String get guardiansRemoveTitle => 'Usuń opiekuna';
+
+  @override
+  String get guardiansResignTitle => 'Zrezygnuj z opieki nad agentem';
+
+  @override
+  String get guardiansSearch => 'Szukaj osób…';
+
+  @override
+  String get guardiansNoPeople => 'Brak osób do wyboru';
+
+  @override
+  String guardiansVaultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sejfów',
+      many: '$count sejfów',
+      few: '$count sejfy',
+      one: '1 sejf',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansAccessCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dostępów',
+      many: '$count dostępów',
+      few: '$count dostępy',
+      one: '1 dostęp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansVisibleVaults => 'Widoczne sejfy';
+
+  @override
+  String guardiansVaultsAll(int count) {
+    return 'Wszystkie ($count)';
+  }
+
+  @override
+  String guardiansVaultsSome(int shown, int total) {
+    return '$shown z $total';
+  }
+
+  @override
+  String get guardiansVaultsNone => 'Żaden';
+
+  @override
+  String get guardiansShowAll => 'Pokaż wszystkie';
+
+  @override
+  String get guardiansHideAll => 'Ukryj wszystkie';
+
+  @override
+  String guardiansShownBy(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pokazują $names',
+      one: 'Pokazuje $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansShownAlsoBy(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pokazują też $names',
+      one: 'Pokazuje też $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansOtherVaults => 'Sejfy innych osób';
+
+  @override
+  String get guardiansNoVisibleVaults => 'Brak widocznych sejfów';
+
+  @override
+  String get guardiansHide => 'Ukryj sejf';
+
+  @override
+  String guardiansRevoked(int count) {
+    return 'Cofane dostępy: $count';
+  }
+
+  @override
+  String guardiansRevokedForeign(int count) {
+    return 'w sejfach, do których nie masz dostępu: $count';
+  }
+
+  @override
+  String get guardiansNamesRiskTitle => 'Nazwy wpisów';
+
+  @override
+  String guardiansNamesRisk(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$names mogą przez agenta poznać nazwy wpisów z widocznych sejfów.',
+      one: '$names może przez agenta poznać nazwy wpisów z widocznych sejfów.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansRotationTitle => 'Zalecana rotacja kluczy';
+
+  @override
+  String guardiansRotationBody(String agent) {
+    return '$agent stracił dostęp, ale mógł zachować stare klucze. Zrotujesz je w panelu webowym.';
+  }
+
+  @override
+  String guardiansRotationSubtitle(String agent) {
+    return '$agent stracił dostęp';
+  }
+
+  @override
+  String get guardiansRotationWhere => 'Rotacja';
+
+  @override
+  String get guardiansRotationWeb => 'W panelu webowym';
+
+  @override
+  String get guardiansForeignVault => 'Sejf, do którego nie masz dostępu';
+
+  @override
+  String get guardiansMemberAgents => 'Agenci';
+
+  @override
+  String get guardiansDeactivate => 'Dezaktywuj';
+
+  @override
+  String get guardiansRemoveMember => 'Usuń z organizacji';
+
+  @override
+  String guardiansSoleTitle(int count) {
+    return 'Jedyna osoba w sejfach: $count';
+  }
+
+  @override
+  String get guardiansSoleBody => 'Najpierw trzeba dodać do nich kogoś innego.';
 }
