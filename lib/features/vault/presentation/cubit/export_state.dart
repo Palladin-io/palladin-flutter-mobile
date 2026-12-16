@@ -24,6 +24,7 @@ final class ExportSuccess extends ExportState {
 }
 
 final class ExportFailure extends ExportState {
-  const ExportFailure(this.reason);
+  const ExportFailure(this.reason, {this.unsupportedCount = 0});
   final ExportErrorKind reason;
+  final int unsupportedCount;
 }

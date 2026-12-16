@@ -76,7 +76,10 @@ final class CanonicalExportService {
           .where((entry) => entry.type != EntryType.unsupported)
           .toList(growable: false);
       if (selected.isEmpty) {
-        throw const ExportException(ExportErrorKind.empty);
+        throw ExportException(
+          ExportErrorKind.empty,
+          unsupportedCount: inScope.length,
+        );
       }
       session = await _canonical.beginExportSession(
         vaultId: vaultId,

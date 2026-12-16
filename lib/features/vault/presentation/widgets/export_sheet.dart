@@ -119,7 +119,11 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
             ].join('. '),
           );
         } else if (state is ExportFailure) {
-          _snack(_errorMessage(l10n, state.reason));
+          _snack(
+            state.unsupportedCount > 0
+                ? l10n.exportUnsupportedSkipped(state.unsupportedCount)
+                : _errorMessage(l10n, state.reason),
+          );
         }
       },
       child: BlocBuilder<ExportCubit, ExportState>(
