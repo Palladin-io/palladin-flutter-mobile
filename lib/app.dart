@@ -56,7 +56,6 @@ import 'features/vault/data/services/member_index_preparation_service.dart';
 import 'features/vault/data/services/member_sync_session_authority_provider.dart';
 import 'features/vault/data/services/member_sync_service.dart';
 import 'features/vault/data/services/encrypted_presentation_asset_service.dart';
-import 'features/vault/data/services/vault_rotation_service.dart';
 import 'features/vault/data/export/canonical_export_service.dart';
 import 'features/vault/data/export/protected_export_staging.dart';
 import 'features/vault/domain/exceptions/vault_exceptions.dart';
@@ -166,7 +165,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
       getIt<MemberSyncSessionAuthorityProvider>();
   final VaultListCubit _vaultList = getIt<VaultListCubit>();
   final DashboardCubit _dashboard = getIt<DashboardCubit>();
-  final VaultRotationService _vaultRotation = getIt<VaultRotationService>();
   final AgentDiscoveryReconciler _agentDiscovery =
       getIt<AgentDiscoveryReconciler>();
   final CanonicalExportService _exportService = getIt<CanonicalExportService>();
@@ -373,7 +371,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         // app-switcher. No FLAG_SECURE by design — it would also block the
         // user's own screenshots.
         WidgetsBinding.instance.scheduleWarmUpFrame();
-        _vaultRotation.pause();
         _agentDiscovery.suspend();
         _searchSession.lock();
       } else {
@@ -405,12 +402,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         void repair() {
           unawaited(
             _prepareLocalSearch(authenticated.privateKey!, ensureFresh: true),
-          );
-          unawaited(
-            _resumeVaultRotations(
-              memberId: authenticated.userId,
-              privateKey: authenticated.privateKey!,
-            ),
           );
           unawaited(_agentDiscovery.reconcile(authenticated.privateKey!));
         }
@@ -677,12 +668,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               unawaited(
                 _startAutoFillSession(privateKey: authenticated.privateKey!),
               );
-              unawaited(
-                _resumeVaultRotations(
-                  memberId: authenticated.userId,
-                  privateKey: authenticated.privateKey!,
-                ),
-              );
               if (WidgetsBinding.instance.lifecycleState ==
                   AppLifecycleState.resumed) {
                 _agentDiscovery.resume();
@@ -707,7 +692,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               _dashboard.lock();
               _searchSession.lock();
               getIt<NotificationCenterCubit>().lock();
-              _vaultRotation.pause();
               _agentDiscovery.suspend();
               _exportService.cancel();
               _presentationAssets.lock();
@@ -926,29 +910,6 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   }) async {
     // Ordinary Vault unlock reuses the account's protected source session.
     await _prepareLocalSearch(privateKey);
-  }
-
-  Future<void> _resumeVaultRotations({
-    required String memberId,
-    required core.SecretKeyHandle privateKey,
-  }) async {
-    try {
-      await _vaultRotation.resumeAfterUnlock(
-        memberId: memberId,
-        memberPrivateKey: privateKey,
-      );
-    } on DioException catch (error) {
-      if (CancelToken.isCancel(error)) return;
-      AppLogger.w(
-        'VaultRotation',
-        'Rotation paused after network failure: ${error.type}',
-      );
-    } catch (error) {
-      AppLogger.w(
-        'VaultRotation',
-        'Rotation requires retry: ${error.runtimeType}',
-      );
-    }
   }
 
   Future<void> _clearAutoFillAfterSessionLoss() async {

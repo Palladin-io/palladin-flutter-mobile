@@ -129,12 +129,12 @@ the library route and are cleared on lock even while the Vaults segment is activ
   query intent/results. Corrupt, Archived and Deleted MemberIndex rows fail
   closed.
 
-### Resumable staged key rotation
+### Vault key rotation is never automatic
 
-- `VaultRotationService` starts after unlock, lists only server-owned pending work, claims a fenced lease, verifies that the claimed plan matches the listed immutable generations/epochs, and uploads pages of at most 100 prepared envelopes. It retries a dirty atomic commit at most three times.
-- Lease renewal receives a new fencing token and reopens the claimant's pending VK, VDK, and private-key envelopes. Every pending secret must match the process-local seed in constant time; a reset, changed plan, missing seed, or stale client fails closed instead of mixing generations.
-- `VaultRotationCryptoService` is the sole rotation crypto boundary: it opens/seals scoped Member VK packages, rotates VK/VDK projections, rewraps Entry DEKs, generates Agent manifests, signs them with the rotation's `VaultSigner` (a fresh hybrid key with a continuity proof when Manifest signing rotates, otherwise the current key), and creates one replacement `AgentWrappedVaultKey` for every retained active FULL grant. All generated and opened keys are process memory only and are wiped on success, failure, cancellation, lock, or app background pause; progress persistence remains ciphertext-only on the backend.
-- `PalladinApp` resumes pending work when an authenticated Vault unlocks and cancels the active Dio token whenever that session locks or disappears. The current generation remains authoritative until the backend's atomic commit succeeds.
+- The app has no Vault key rotation flow. Unlock, foreground return, push and SignalR never list, claim, prepare or commit a rotation: it may start only from a deliberate user action (product-owner decision, CVT-98). Claiming takes over the same user's lease, so an automatic claim would interrupt a rotation the user runs in the web panel.
+- A pending rotation stays on the server until a Member with `VaultManage` completes it in the web panel. The current key generation stays authoritative until that commit; a Member being removed keeps the `waitingForRotation` status and access until then.
+- The previous unlock-triggered engine was removed because it spoke the flattened pre-descriptor envelope contract and could not complete against the current backend. A future user-triggered flow must use canonical descriptor envelopes, `entryMemberHeads`, encrypted presentation assets and the commit `preparedSetDigest`.
+- `VaultRotationCryptoService` remains the shared boundary that opens Member VK wrappers and Vault signing/message keys and builds Agent Discovery material and FULL-grant wrappers. `sealMemberVaultKey` and `createAgentMaterial` already emit the canonical X-Wing/hybrid contract for a future rotation; nothing in production calls them now.
 
 ### Canonical Entry detail and versioned edit
 
