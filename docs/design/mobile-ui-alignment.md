@@ -85,12 +85,10 @@ After running `./design/mobile/serve.sh 5461`, open `/startup-compare.html` for
 light/dark startup side by side. `/?screen=startup&theme=light` (or `dark`)
 freezes the real startup cover; omit `screen` for the interactive application.
 `screen=login` and `screen=unlock` preview authentication with synthetic data.
-`agentTests=partial` (Agent Tests Vault without `Test API key`) or
-`agentTests=complete` pre-seeds the Agent Tests Vault through the production
-seeder; omit it to start without the Vault. Vaults → "⋯" → "Create Agent Tests
-Vault" runs the same idempotent ensure in memory. Seeded values replay the spec
-vectors, so Entry details show `wise-heron-82` and `dd13640e3e66`, for example
-`/?theme=light&agentTests=partial#/vaults`.
+`lang=pl` starts in Polish and `route=<path>` opens a screen directly (a URL hash
+is ignored at startup), for example `/?theme=light&route=/vaults`.
+`?pairing=hardened` opens the pairing approval sheet; for an Agent already pending
+open `?route=/agents/agent-reviewer` and tap Approve Agent.
 
 ## Architecture
 
@@ -123,6 +121,11 @@ flutter pub get
 ```
 
 Open http://127.0.0.1:5461. The script refuses to start a duplicate listener.
+Since the Rust crypto core (CVT-690) has no browser loader, `serve.sh` builds
+through `design/mobile/build_web.sh`: a staging copy under `build/` overrides
+`palladin_crypto` with a web-safe entry file
+(`design/mobile/palladin_crypto_web.dart.txt`) that answers hostname helpers
+and fails every cryptographic call. The app and native builds are unchanged.
 Preview uses a 390×844 phone viewport with matching MediaQuery and safe insets.
 The whole phone scales down to fit smaller browser windows; navigation stays
 inside the visible phone. iOS presentation is selected for this browser preview. Use the

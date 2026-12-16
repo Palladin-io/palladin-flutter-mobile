@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:palladin_crypto/palladin_crypto.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
@@ -24,6 +25,8 @@ import 'vault_adapters.dart';
 
 Future<void> main() async {
   PreviewBinding();
+  // The browser build loads a stand-in core (design/mobile/build_web.sh).
+  await PalladinCrypto.init();
   await registerPreviewBootstrap();
   await registerVaultPreview();
   registerActivityPreview();
@@ -57,6 +60,7 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
     // after unlocking, like a native app link.
     final pairingId = previewPairingIds[Uri.base.queryParameters['pairing']];
     if (pairingId != null) router.go(AppRoutes.agentPairing(pairingId));
+    if (Uri.base.queryParameters['route'] case final route?) router.go(route);
     // `inbox` opens the Inbox; `submission=new|update` simulates a push tap
     // that lands on the review screen above the Inbox.
     final params = Uri.base.queryParameters;
@@ -90,7 +94,7 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
       BlocProvider<AuthBloc>.value(value: getIt<AuthBloc>()),
       BlocProvider(create: (_) => LibraryViewCubit(prefs)),
       BlocProvider(create: (_) => ThemeCubit(prefs, initial: prefs.theme)),
-      BlocProvider(create: (_) => LocaleCubit(prefs)),
+      BlocProvider(create: (_) => LocaleCubit(prefs, initial: prefs.language)),
     ],
     child: Builder(
       builder: (context) => MaterialApp.router(

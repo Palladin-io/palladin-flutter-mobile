@@ -27,7 +27,8 @@ acknowledged by the underlying page cannot turn a failed save into success.
 Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
 
 - Agent details show `keyProtection` (Hardened/Convenience) declared at pairing via `AgentKeyProtectionHint`; a tap explains the level and that it depends on the Agent's system. Unknown values are ignored.
-- Agent approval (`ApproveAgentSheet`) uses the shared `SheetActionButtons` footer and `SheetDragHandle`, and shows `AgentKeyProtectionInfo` (an `InfoZone`) for the Agent's own declared level only.
+- Agent approval (`ApproveAgentSheet`) opens with `AgentApprovalSummary` (identity card, then last-seen host, IP and public key when the Agent is loaded) and shows `AgentKeyProtectionInfo` (an `InfoZone`) for the Agent's own declared level only.
+- Both approval sheets end with the shared `SheetActionButtons` footer: equal-width Cancel/Reject and Connect, text only.
 
 ## Browser pairing (Add Agent)
 
@@ -50,15 +51,15 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
   the pairing UUID before interpolating it into a request path. Members without
   ReadApiKey use the new-key-only claim. A missing runtime name reserves a
   suggested friendly name first (409 retries the next one).
-- The sheet lists editable inputs first: display name, Agent type (shared
+- The sheet opens with `AgentApprovalSummary` (identity card, then read-only
+  host, IP, public-key hint (backend `prefix…suffix`), expiry and key-protection
+  rows), then the editable inputs: display name, Agent type (shared
   `AgentTypeAutocomplete`, a thin adapter over `AppAutocompleteField`, defaulting to the
   runtime-declared type), API key choice, then the icon picker. Its first tile
   is the default initials `AgentAvatar` for the current name (web parity); while
   it is selected no `iconKey` is sent. Presets stay selectable in their own
   colour (approve persists no colour, as on web, so the icon browser is
-  icon-only); there is no custom upload because no Agent id exists yet. Then read-only
-  host, IP, public-key hint (backend `prefix…suffix`), expiry and key-protection
-  row; then `AgentKeyProtectionInfo`. Reject/Approve stay pinned. A 404 from reserve, approve or reject before the deadline (completed elsewhere) ends the flow as unavailable, like a 404 on claim. The optional
+  icon-only); there is no custom upload because no Agent id exists yet. `AgentKeyProtectionInfo` comes last. The action footer stays pinned. A 404 from reserve, approve or reject before the deadline (completed elsewhere) ends the flow as unavailable, like a 404 on claim. The optional
   `type` is sent with either approve request only when it is non-empty and
   differs from the declared type (null keeps the declared type). Expiry, 404 and terminal results replace the form. After
   approval the Agents list refreshes and Agent details open.

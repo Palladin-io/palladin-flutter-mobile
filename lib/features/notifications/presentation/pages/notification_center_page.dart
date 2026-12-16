@@ -399,6 +399,8 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
     final notifications = context.read<NotificationCenterCubit>();
     final result = await ApproveAgentSheet.show(
       context,
+      agentId: agentId,
+      agent: agents.state.agentById(agentId),
       initialName: item.metadata['agentName'] as String?,
       initialType: item.metadata['agentType'] as String?,
       keyProtection: AgentKeyProtection.fromWire(
@@ -556,9 +558,8 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
   }
 
   void _showEntryNavigationError(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Secondary footer action (Deny) for the two action-required pending types.

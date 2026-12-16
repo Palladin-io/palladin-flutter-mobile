@@ -8,6 +8,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/member_index_entr
 
 import 'package:dio/dio.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -70,7 +71,9 @@ class PreviewPreferences implements UserPreferences {
   ThemeMode theme = Uri.base.queryParameters['theme'] == 'light'
       ? ThemeMode.light
       : ThemeMode.dark;
-  Locale language = const Locale('en');
+  Locale language = Uri.base.queryParameters['lang'] == 'pl'
+      ? const Locale('pl')
+      : const Locale('en');
   @override
   Future<bool> get libraryEntries async => entries;
   @override
@@ -93,11 +96,36 @@ class PreviewPreferences implements UserPreferences {
   }
 }
 
-core.SecretKeyHandle previewMasterKey() =>
-    core.SecretKeyHandle.importFromDeviceEnvelope(bytes: Uint8List(32));
+core.SecretKeyHandle previewMasterKey() => kIsWeb
+    ? _PreviewWebKey('master-key')
+    : core.SecretKeyHandle.importFromDeviceEnvelope(bytes: Uint8List(32));
 
-core.SecretKeyHandle previewMemberPrivateKey() =>
-    core.generateMemberKeyPair(suiteId: 'palladin-xwing-v1').takePrivateKey();
+core.SecretKeyHandle previewMemberPrivateKey() => kIsWeb
+    ? _PreviewWebKey('member-private-key')
+    : core.generateMemberKeyPair(suiteId: 'palladin-xwing-v1').takePrivateKey();
+
+/// Stand-in key handle for the browser build, which has no crypto core.
+/// Fixture adapters only pass handles around; any key use fails loudly.
+class _PreviewWebKey implements core.SecretKeyHandle {
+  _PreviewWebKey(this.kind);
+
+  @override
+  final String kind;
+  bool _disposed = false;
+
+  @override
+  Uint8List exportForDeviceEnvelope() =>
+      throw UnsupportedError('Preview key has no bytes');
+
+  @override
+  bool matches({required core.SecretKeyHandle other}) => identical(this, other);
+
+  @override
+  void dispose() => _disposed = true;
+
+  @override
+  bool get isDisposed => _disposed;
+}
 
 AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
   userId: 'demo-user',
