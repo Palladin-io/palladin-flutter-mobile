@@ -78,9 +78,9 @@ class EntryRepositoryImpl implements EntryRepository {
         throw const EntryException(EntryErrorKind.cryptoFailure);
       }
       final entry = matches.single;
-      final delete = entry.type == EntryType.unsupported
-          ? canonical.deleteUnsupportedEntry
-          : canonical.deleteEntry;
+      final delete = entry.type.isGeneric
+          ? canonical.deleteEntry
+          : canonical.deleteOpaqueEntry;
       await delete(
         expected: EntryEntity(
           id: entryId,

@@ -10996,6 +10996,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MCP server'**
   String get mcpType;
+
+  /// No description provided for @mcpTabTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get mcpTabTools;
+
+  /// No description provided for @mcpFieldHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get mcpFieldHost;
+
+  /// No description provided for @mcpFieldAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication'**
+  String get mcpFieldAuth;
+
+  /// No description provided for @mcpAuthOauth.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth'**
+  String get mcpAuthOauth;
+
+  /// No description provided for @mcpAuthApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get mcpAuthApiKey;
+
+  /// No description provided for @mcpFieldKeyEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Key entry'**
+  String get mcpFieldKeyEntry;
+
+  /// No description provided for @mcpFieldSignInCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in credential'**
+  String get mcpFieldSignInCredential;
+
+  /// No description provided for @mcpFieldReconnectByAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get mcpFieldReconnectByAgents;
+
+  /// No description provided for @mcpAgentsCanReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents can reconnect'**
+  String get mcpAgentsCanReconnect;
+
+  /// No description provided for @mcpFieldToolChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool changes'**
+  String get mcpFieldToolChanges;
+
+  /// No description provided for @mcpAutoApproveToolChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-approve tool changes'**
+  String get mcpAutoApproveToolChanges;
+
+  /// No description provided for @mcpFieldStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get mcpFieldStatus;
+
+  /// No description provided for @mcpStatusConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get mcpStatusConnected;
+
+  /// No description provided for @mcpStatusReconnectRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect recommended'**
+  String get mcpStatusReconnectRecommended;
+
+  /// No description provided for @mcpStatusReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get mcpStatusReconnectRequired;
+
+  /// No description provided for @mcpFieldLastRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Last refresh'**
+  String get mcpFieldLastRefresh;
+
+  /// No description provided for @mcpFieldRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get mcpFieldRefresh;
+
+  /// No description provided for @mcpRefreshManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get mcpRefreshManual;
+
+  /// No description provided for @mcpToolCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool} other{{count} tools}}'**
+  String mcpToolCount(int count);
+
+  /// No description provided for @mcpErrorChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This server changed. Check it and try again.'**
+  String get mcpErrorChanged;
+
+  /// No description provided for @mcpErrorUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'This server could not be verified.'**
+  String get mcpErrorUnverified;
 }
 
 class _AppLocalizationsDelegate

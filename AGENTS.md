@@ -37,6 +37,7 @@ Before UI changes read `docs/design/mobile-ui-alignment.md` → "Current approve
 | recovery | `docs/architecture/features/recovery.md` |
 | shell | `docs/architecture/features/shell.md` |
 | vault | `docs/architecture/features/vault.md` |
+| mcp | `docs/architecture/features/mcp.md` |
 | agents | `docs/architecture/features/agents.md` |
 | approval | `docs/architecture/features/approval.md` |
 | grants | `docs/architecture/features/grants.md` |

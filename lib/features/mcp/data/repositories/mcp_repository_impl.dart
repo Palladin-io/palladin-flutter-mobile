@@ -1,0 +1,244 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
+import '../../../vault/domain/entities/entry_entity.dart';
+import '../../domain/entities/mcp_server.dart';
+import '../../domain/exceptions/mcp_exceptions.dart';
+import '../../domain/repositories/mcp_repository.dart';
+import '../datasources/mcp_remote_datasource.dart';
+import '../services/mcp_crypto_service.dart';
+import '../services/mcp_entry_reader.dart';
+import '../services/mcp_server_material.dart';
+
+class McpRepositoryImpl implements McpRepository {
+  McpRepositoryImpl({
+    required this._remote,
+    required this._reader,
+    this._crypto = const McpCryptoService(),
+    this._now = DateTime.now,
+  });
+
+  final McpRemoteDatasource _remote;
+  final McpEntryReader _reader;
+  final McpCryptoService _crypto;
+  final DateTime Function() _now;
+
+  @override
+  Future<McpServer> server(String vaultId, String entryId) => _guard(() async {
+    final session = _reader.session();
+    final entry = _reader.find(vaultId, entryId);
+    if (entry == null || entry.type != EntryType.mcp) {
+      throw const McpException(McpErrorKind.notFound);
+    }
+    final model = await _remote.server(vaultId, entryId);
+    _reader.requireFreshState(entry, model.stateRevision);
+    final server = await _reader.withServer(session, entry, (material) {
+      final shown = _crypto.openDocuments(material, model);
+      return McpServer(
+        entry: entry,
+        description: material.description ?? '',
+        authKind: material.keyEntryId == null
+            ? McpAuthKind.oauth
+            : McpAuthKind.apiKey,
+        keyEntry: _linked(vaultId, material.keyEntryId),
+        signInEntry: _linked(vaultId, material.signInEntryId),
+        status: McpConnectionStatus.values.byName(model.connectionState),
+        lastRefreshedAt: switch (model.lastRefreshedAt) {
+          null => null,
+          final at => DateTime.parse(at).toLocal(),
+        },
+        autoRefresh: _crypto.hasRefreshToken(material, model),
+        // The stricter of the server's and the sealed value applies, as in the
+        // Agent runtime.
+        agentsCanReconnect:
+            model.agentsCanReconnect &&
+            shown.policy['agentsCanReconnect'] == true,
+        autoApproveToolChanges:
+            model.autoApproveToolChanges &&
+            shown.policy['autoApproveToolChanges'] == true,
+        tools: _tools(shown),
+        skippedToolCount: shown.catalog?['skippedToolCount'] as int? ?? 0,
+        shown: shown,
+      );
+    });
+    session.requireCurrent();
+    return server;
+  });
+
+  List<McpTool>? _tools(McpShownDocuments shown) {
+    final catalog = shown.catalog;
+    if (catalog == null) return null;
+    try {
+      return _crypto.tools(catalog, shown.policy, now: _now());
+    } on core.PalladinCryptoException {
+      return null;
+    }
+  }
+
+  McpLinkedEntry? _linked(String vaultId, String? entryId) => entryId == null
+      ? null
+      : McpLinkedEntry(entryId: entryId, entry: _reader.find(vaultId, entryId));
+
+  @override
+  Future<void> setAgentsCanReconnect(
+    McpServer server, {
+    required bool enabled,
+  }) => _updatePolicy(
+    server,
+    (_, shown) => shown.policyWithAgentReconnect(enabled),
+  );
+
+  @override
+  Future<void> setAutoApproveToolChanges(
+    McpServer server, {
+    required bool enabled,
+  }) {
+    if (!enabled) {
+      return _updatePolicy(
+        server,
+        (_, shown) {
+          final catalog = shown.catalog;
+          if (catalog == null || server.tools == null) {
+            throw const McpException(McpErrorKind.unverified);
+          }
+          return shown.policyWithApproval(
+            approvedToolsDigest: _crypto.approvedToolsDigest(catalog),
+          );
+        },
+        extra: (_, shown) => {'expectedCatalogRevision': shown.catalogRevision},
+      );
+    }
+    return _guard(() async {
+      final session = _reader.session();
+      final shown = server.shown as McpShownDocuments;
+      final (:update, :publication) = await _reader.withServer(
+        session,
+        server.entry,
+        (material) {
+          final catalog = shown.catalog;
+          final proposal = shown.proposal;
+          return (
+            update: _policyUpdate(material, shown, shown.policyWithApproval()),
+            // Sealed first, because saving the policy deletes the proposal. One
+            // made for another catalog is left to the Agent runtime.
+            publication:
+                catalog != null &&
+                    proposal != null &&
+                    proposal.baseCatalogRevision == shown.catalogRevision
+                ? _proposalAsCatalog(material, catalog, shown)
+                : null,
+          );
+        },
+      );
+      session.requireCurrent();
+      await _remote.updatePolicy(server.entry.vaultId, server.entry.id, update);
+      if (publication == null) return;
+      session.requireCurrent();
+      try {
+        await _remote.publishCatalog(
+          server.entry.vaultId,
+          server.entry.id,
+          publication,
+        );
+      } on DioException {
+        // The setting is saved. An Agent may have been faster, and otherwise
+        // the Agent runtime publishes the same tools.
+      }
+    });
+  }
+
+  /// Null when the proposal does not verify; it must not block the setting.
+  Map<String, Object?>? _proposalAsCatalog(
+    McpServerMaterial material,
+    Map<String, dynamic> catalog,
+    McpShownDocuments shown,
+  ) {
+    try {
+      return _crypto.sealProposalAsCatalog(material, catalog, shown.proposal!);
+    } on core.PalladinCryptoException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> classifyTool(
+    McpServer server,
+    McpTool tool,
+    McpToolClassification? classification,
+  ) {
+    final to = classification?.access ?? tool.serverAccess;
+    return _updatePolicy(
+      server,
+      (_, shown) =>
+          shown.policyWithClassification(tool.name, classification?.name),
+      // The same class set by hand changes nothing the audit log compares.
+      extra: (material, _) => to == tool.access
+          ? const {}
+          : {
+              'classificationChange': {
+                'toolRef': _crypto.toolRef(material, tool.name),
+                'from': tool.access.name,
+                'to': to.name,
+              },
+            },
+    );
+  }
+
+  Future<void> _updatePolicy(
+    McpServer server,
+    Map<String, dynamic> Function(
+      McpServerMaterial material,
+      McpShownDocuments shown,
+    )
+    next, {
+    Map<String, Object?> Function(
+      McpServerMaterial material,
+      McpShownDocuments shown,
+    )?
+    extra,
+  }) => _guard(() async {
+    final session = _reader.session();
+    final shown = server.shown as McpShownDocuments;
+    final update = await _reader.withServer(
+      session,
+      server.entry,
+      (material) => {
+        ..._policyUpdate(material, shown, next(material, shown)),
+        ...?extra?.call(material, shown),
+      },
+    );
+    session.requireCurrent();
+    await _remote.updatePolicy(server.entry.vaultId, server.entry.id, update);
+  });
+
+  Map<String, Object?> _policyUpdate(
+    McpServerMaterial material,
+    McpShownDocuments shown,
+    Map<String, dynamic> policy,
+  ) => {
+    'expectedPolicyRevision': shown.policyRevision,
+    'policy': _crypto.sealNextPolicy(material, shown.policyRevision, policy),
+    'autoApproveToolChanges': policy['autoApproveToolChanges'],
+    'agentsCanReconnect': policy['agentsCanReconnect'],
+  };
+
+  Future<T> _guard<T>(Future<T> Function() operation) async {
+    try {
+      return await operation();
+    } on DioException catch (error) {
+      throw McpException(switch (error.response?.statusCode) {
+        null => McpErrorKind.networkError,
+        403 => McpErrorKind.forbidden,
+        404 => McpErrorKind.notFound,
+        409 => McpErrorKind.changed,
+        _ => McpErrorKind.unknown,
+      });
+    } on core.PalladinCryptoException {
+      throw const McpException(McpErrorKind.unverified);
+    } on FormatException {
+      throw const McpException(McpErrorKind.unverified);
+    }
+  }
+}

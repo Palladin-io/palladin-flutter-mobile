@@ -1,3 +1,4 @@
+import '../../../../core/url/credential_host.dart';
 import 'custom_field.dart';
 import 'member_index_entry.dart';
 
@@ -96,6 +97,27 @@ extension EntryTypeExtension on EntryType {
 
 extension MemberIndexEntryType on MemberIndexEntry {
   EntryType get type => EntryTypeExtension.fromWire(entryType);
+
+  /// The index knows no timestamps, so both are the epoch.
+  EntryEntity toEntity(String vaultId) {
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final domain = autofillDomains.firstOrNull;
+    return EntryEntity(
+      id: entryId,
+      vaultId: vaultId,
+      label: memberLabel,
+      username: username,
+      type: type,
+      icon: iconReference,
+      createdAt: epoch,
+      updatedAt: epoch,
+      urlDomain: domain == null ? null : credentialHost(domain),
+      currentRevision: revision,
+      currentKeyVersion: currentKeyVersion,
+      lifecycleState: state,
+      corrupt: corrupt,
+    );
+  }
 }
 
 /// Plaintext payload for a credit-card Entry. All values remain encrypted.

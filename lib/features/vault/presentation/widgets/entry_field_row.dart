@@ -24,6 +24,7 @@ class EntryFieldRow extends StatelessWidget {
     this.beforeActions,
     this.label,
     this.multiline = false,
+    this.wrap = false,
     this.valueFontSize = 12,
     this.actionIconSize = 14,
   });
@@ -40,6 +41,7 @@ class EntryFieldRow extends StatelessWidget {
     extraTrailing: extraTrailing,
     beforeActions: beforeActions,
     multiline: multiline,
+    wrap: wrap,
     label: text,
     valueFontSize: 14,
     actionIconSize: 18,
@@ -60,6 +62,10 @@ class EntryFieldRow extends StatelessWidget {
   final Widget? extraTrailing;
   final Widget? beforeActions;
   final bool multiline;
+
+  /// Shows the whole value on as many lines as it needs, e.g. a host that a
+  /// decision depends on.
+  final bool wrap;
 
   /// Font size of the value text. Defaults to 12 (entry detail); the
   /// denser entries-tab reveal panel passes 10.
@@ -115,8 +121,8 @@ class EntryFieldRow extends StatelessWidget {
                 else
                   Text(
                     displayed,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: wrap ? null : 1,
+                    overflow: wrap ? null : TextOverflow.ellipsis,
                     style: TextStyle(
                       color: AppColors.onSurface(brightness),
                       fontSize: valueFontSize,

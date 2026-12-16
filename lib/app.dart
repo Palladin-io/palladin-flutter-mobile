@@ -1,4 +1,5 @@
 import 'core/analytics/analytics_service.dart';
+import 'features/mcp/data/services/mcp_entry_reader.dart';
 import 'features/privacy/data/consent_remote_datasource.dart';
 import 'features/privacy/presentation/consent_cubit.dart';
 import 'features/privacy/presentation/privacy_runtime.dart';
@@ -190,6 +191,8 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     AppAuthPrompt.active.addListener(_syncPrivacyCover);
+    // Created now, so it knows the Entry revisions of every sync from the first.
+    getIt<McpEntryReader>();
     _autoFillSave.biometricPrompt = () {
       final context = _navigatorKey.currentContext;
       return context == null

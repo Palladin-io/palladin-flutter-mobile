@@ -1,0 +1,63 @@
+/// `GET /api/vaults/{vaultId}/mcp-servers/{entryId}`. The backend cannot read
+/// the name, host, tools or classifications in the envelopes.
+class McpServerModel {
+  const McpServerModel({
+    required this.connectionState,
+    required this.lastRefreshedAt,
+    required this.autoApproveToolChanges,
+    required this.agentsCanReconnect,
+    required this.policyRevision,
+    required this.policy,
+    required this.catalogRevision,
+    required this.catalog,
+    required this.proposal,
+    required this.stateRevision,
+    required this.tokenState,
+  });
+
+  factory McpServerModel.fromJson(Map<String, dynamic> json) {
+    final proposal = json['proposal'] as Map<String, dynamic>?;
+    return McpServerModel(
+      connectionState: json['connectionState'] as String,
+      lastRefreshedAt: json['lastRefreshedAt'] as String?,
+      autoApproveToolChanges: json['autoApproveToolChanges'] as bool,
+      agentsCanReconnect: json['agentsCanReconnect'] as bool,
+      policyRevision: json['policyRevision'] as String,
+      policy: json['policy'] as Map<String, dynamic>,
+      catalogRevision: json['catalogRevision'] as String,
+      catalog: json['catalog'] as Map<String, dynamic>,
+      proposal: proposal == null ? null : McpProposalModel.fromJson(proposal),
+      stateRevision: json['stateRevision'] as String?,
+      tokenState: json['tokenState'] as Map<String, dynamic>?,
+    );
+  }
+
+  final String connectionState;
+  final String? lastRefreshedAt;
+  final bool autoApproveToolChanges;
+  final bool agentsCanReconnect;
+  final String policyRevision;
+  final Map<String, dynamic> policy;
+  final String catalogRevision;
+  final Map<String, dynamic> catalog;
+  final McpProposalModel? proposal;
+  final String? stateRevision;
+  final Map<String, dynamic>? tokenState;
+}
+
+/// A tool change an Agent detected and a member has not decided about.
+class McpProposalModel {
+  const McpProposalModel({
+    required this.baseCatalogRevision,
+    required this.proposal,
+  });
+
+  factory McpProposalModel.fromJson(Map<String, dynamic> json) =>
+      McpProposalModel(
+        baseCatalogRevision: json['baseCatalogRevision'] as String,
+        proposal: json['proposal'] as Map<String, dynamic>,
+      );
+
+  final String baseCatalogRevision;
+  final Map<String, dynamic> proposal;
+}

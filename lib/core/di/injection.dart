@@ -29,6 +29,12 @@ import '../../features/secret_key/presentation/cubit/device_transfer_sender_cubi
 import '../../features/secret_key/presentation/cubit/secret_key_acquisition_cubit.dart';
 import '../../features/secret_key/data/services/emergency_kit_pdf_service.dart';
 
+import '../../features/vault/domain/entities/entry_entity.dart';
+import '../../features/mcp/data/datasources/mcp_remote_datasource.dart';
+import '../../features/mcp/data/repositories/mcp_repository_impl.dart';
+import '../../features/mcp/data/services/mcp_entry_reader.dart';
+import '../../features/mcp/domain/repositories/mcp_repository.dart';
+import '../../features/mcp/presentation/cubit/mcp_server_cubit.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -755,6 +761,28 @@ void configureDependencies(EnvConfig config) {
       vaultKeys: getIt<VaultRotationCryptoService>(),
       entryCrypto: getIt<EntryV2CryptoService>(),
       canonicalAdapter: getIt<CanonicalEntryDetailService>(),
+    ),
+  );
+  getIt.registerLazySingleton<McpEntryReader>(
+    () => McpEntryReader(
+      index: getIt<MemberSyncService>(),
+      entries: getIt<LocalCurrentEntryService>(),
+      sessions: getIt<VaultSessionStore>(),
+      indexUpdates: getIt<MemberSyncService>().indexUpdates,
+    ),
+  );
+  getIt.registerLazySingleton<McpRepository>(
+    () => McpRepositoryImpl(
+      remote: McpRemoteDatasource(getIt<Dio>()),
+      reader: getIt<McpEntryReader>(),
+    ),
+  );
+  getIt.registerFactoryParam<McpServerCubit, EntryEntity, void>(
+    (entry, _) => McpServerCubit(
+      repository: getIt<McpRepository>(),
+      vaultId: entry.vaultId,
+      entryId: entry.id,
+      indexUpdates: getIt<MemberSyncService>().indexUpdates,
     ),
   );
   getIt.registerLazySingleton<SignInCandidateService>(

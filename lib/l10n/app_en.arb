@@ -5252,5 +5252,33 @@
   "submissionAccessFailed": "Could not check the agent's current access.",
   "submissionOpenEntry": "Open entry",
   "submissionCustomFieldsPolicy": "New custom fields are not shared with agents.",
-  "mcpType": "MCP server"
+  "mcpType": "MCP server",
+  "mcpTabTools": "Tools",
+  "mcpFieldHost": "Host",
+  "mcpFieldAuth": "Authentication",
+  "mcpAuthOauth": "OAuth",
+  "mcpAuthApiKey": "API key",
+  "mcpFieldKeyEntry": "Key entry",
+  "mcpFieldSignInCredential": "Sign-in credential",
+  "mcpFieldReconnectByAgents": "Reconnect",
+  "mcpAgentsCanReconnect": "Agents can reconnect",
+  "mcpFieldToolChanges": "Tool changes",
+  "mcpAutoApproveToolChanges": "Auto-approve tool changes",
+  "mcpFieldStatus": "Status",
+  "mcpStatusConnected": "Connected",
+  "mcpStatusReconnectRecommended": "Reconnect recommended",
+  "mcpStatusReconnectRequired": "Reconnect required",
+  "mcpFieldLastRefresh": "Last refresh",
+  "mcpFieldRefresh": "Refresh",
+  "mcpRefreshManual": "Manual",
+  "mcpToolCount": "{count, plural, =1{1 tool} other{{count} tools}}",
+  "@mcpToolCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpErrorChanged": "This server changed. Check it and try again.",
+  "mcpErrorUnverified": "This server could not be verified."
 }

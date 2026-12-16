@@ -1,0 +1,141 @@
+import '../../../vault/domain/entities/entry_entity.dart';
+
+/// Effective access class of one MCP tool, as the shared core decides it.
+enum McpToolAccess { read, write, destructive, unknown }
+
+/// Classification a member may set by hand; it overrides the server's hints.
+enum McpToolClassification {
+  read(McpToolAccess.read),
+  write(McpToolAccess.write),
+  destructive(McpToolAccess.destructive);
+
+  const McpToolClassification(this.access);
+
+  final McpToolAccess access;
+}
+
+enum McpScopeKind { all, readOnly, readWrite, selected }
+
+/// Tool scope of an `McpAccess` grant.
+class McpGrantScope {
+  const McpGrantScope(this.kind, {this.tools = const []});
+
+  const McpGrantScope.selected(List<String> tools)
+    : this(McpScopeKind.selected, tools: tools);
+
+  final McpScopeKind kind;
+
+  /// Tool names; meaningful only for [McpScopeKind.selected].
+  final List<String> tools;
+
+  /// A scope of selected tools needs at least one.
+  bool get isComplete => kind != McpScopeKind.selected || tools.isNotEmpty;
+
+  bool includes(McpTool tool) => kind == McpScopeKind.selected
+      ? tools.contains(tool.name)
+      : tool.includedIn.contains(kind);
+}
+
+enum McpToolRecentChange { added, changed }
+
+/// One tool of the verified catalog.
+class McpTool {
+  const McpTool({
+    required this.name,
+    required this.description,
+    required this.access,
+    required this.serverAccess,
+    required this.includedIn,
+    this.classified = false,
+    this.descriptionReduced = false,
+    this.recentChange,
+  });
+
+  final String name;
+  final String description;
+  final McpToolAccess access;
+
+  /// What the server's own hints say; [access] differs only after a member's
+  /// choice.
+  final McpToolAccess serverAccess;
+
+  /// The scopes, other than [McpScopeKind.selected], that cover this tool.
+  final Set<McpScopeKind> includedIn;
+
+  /// A member set [access].
+  final bool classified;
+
+  /// The description was shortened, so nothing proves the shown text.
+  final bool descriptionReduced;
+
+  /// Set for seven days after an automatic catalog update touched the tool.
+  final McpToolRecentChange? recentChange;
+}
+
+enum McpAuthKind { oauth, apiKey }
+
+/// `reconnectRecommended`: still working, but a former Agent or member may
+/// hold a token, so a fresh sign-in is advised.
+enum McpConnectionStatus { connected, reconnectRecommended, reconnectRequired }
+
+/// The exact policy, catalog and proposal a member sees, which the next write
+/// replaces. Implemented by the data layer; it never holds a key or token.
+abstract interface class McpShownRevision {}
+
+/// One opened MCP server Entry. It holds no key, token, header value or full
+/// address.
+class McpServer {
+  const McpServer({
+    required this.entry,
+    required this.description,
+    required this.authKind,
+    required this.keyEntry,
+    required this.signInEntry,
+    required this.status,
+    required this.lastRefreshedAt,
+    required this.autoRefresh,
+    required this.agentsCanReconnect,
+    required this.autoApproveToolChanges,
+    required this.tools,
+    required this.skippedToolCount,
+    required this.shown,
+  });
+
+  /// The Entry revision this server was opened from. Access is only ever
+  /// granted to exactly this revision.
+  final EntryEntity entry;
+  final String description;
+  final McpAuthKind authKind;
+
+  /// The Key Entry that holds the API key, when [authKind] is
+  /// [McpAuthKind.apiKey].
+  final McpLinkedEntry? keyEntry;
+
+  /// Credential an Agent may use to sign in again.
+  final McpLinkedEntry? signInEntry;
+  final McpConnectionStatus status;
+  final DateTime? lastRefreshedAt;
+
+  /// Null for an API key and when the stored session cannot be read.
+  final bool? autoRefresh;
+  final bool agentsCanReconnect;
+  final bool autoApproveToolChanges;
+
+  /// Null when the catalog does not open or is not the one a member approved.
+  final List<McpTool>? tools;
+
+  /// Invalid tools the server offers; nobody can use them. Their names are
+  /// unverified server text and are never shown.
+  final int skippedToolCount;
+  final McpShownRevision shown;
+}
+
+/// An Entry of the same Vault named inside the encrypted server Entry.
+class McpLinkedEntry {
+  const McpLinkedEntry({required this.entryId, this.entry});
+
+  final String entryId;
+
+  /// Null when the Entry is missing, deleted or unreadable.
+  final EntryEntity? entry;
+}

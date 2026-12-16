@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/permissions.dart';
+import 'package:mobile_palladin/core/widgets/app_toggle.dart';
+import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
+import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../support/mcp_page_harness.dart';
+import '../../support/mcp_server_fixture.dart';
+
+void main() {
+  void serve(McpPageHarness harness, McpServer server) => when(
+    () => harness.repository.server('vault', 'entry'),
+  ).thenAnswer((_) async => server);
+
+  Finder toggle(String label) => find.descendant(
+    of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first,
+    matching: find.byType(AppToggle),
+  );
+
+  testWidgets('shows host, sign-in, state and linked entry', (tester) async {
+    final harness = McpPageHarness();
+    serve(
+      harness,
+      testMcpServer(
+        status: McpConnectionStatus.reconnectRequired,
+        autoRefresh: false,
+        tools: [testMcpTool('query-run')],
+        signInEntry: McpLinkedEntry(
+          entryId: 'login',
+          entry: testMcpEntry(
+            id: 'login',
+            label: 'PostHog login',
+            type: EntryType.credential,
+          ),
+        ),
+      ),
+    );
+    await harness.open(tester);
+
+    for (final text in [
+      'PostHog',
+      'OAuth',
+      'PostHog login',
+      'Reconnect required',
+      'Manual',
+      '1 tool',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    // App bar and the Host row.
+    expect(find.text('mcp.posthog.example'), findsNWidgets(2));
+    expect(find.text('Sharing'), findsNothing);
+    expect(find.byIcon(Icons.share_outlined), findsNothing);
+  });
+
+  testWidgets('a key that cannot be opened is named by its short id', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    serve(
+      harness,
+      testMcpServer(
+        authKind: McpAuthKind.apiKey,
+        autoRefresh: null,
+        tools: null,
+        keyEntry: const McpLinkedEntry(
+          entryId: '3a5e0000-0000-4000-8000-0000000000a0',
+        ),
+      ),
+    );
+    await harness.open(tester);
+    expect(find.text('3a5e0000…0000a0'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    // An API key is not renewed by signing in.
+    expect(find.text('Agents can reconnect'), findsNothing);
+    expect(find.text('Auto-approve tool changes'), findsOneWidget);
+  });
+
+  testWidgets('a failed setting returns and says why', (tester) async {
+    final harness = McpPageHarness();
+    serve(harness, testMcpServer());
+    when(
+      () => harness.repository.setAutoApproveToolChanges(
+        any(),
+        enabled: any(named: 'enabled'),
+      ),
+    ).thenThrow(const McpException(McpErrorKind.changed));
+    await harness.open(tester);
+
+    await tester.tap(toggle('Auto-approve tool changes'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<AppToggle>(toggle('Auto-approve tool changes')).value,
+      isTrue,
+    );
+    expect(
+      find.text('This server changed. Check it and try again.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('settings and Delete follow the permissions', (tester) async {
+    final harness = McpPageHarness(permissions: Permissions.vaultManage);
+    serve(harness, testMcpServer());
+    await harness.open(tester);
+    expect(
+      tester.widget<AppToggle>(toggle('Agents can reconnect')).onChanged,
+      isNull,
+    );
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+  });
+
+  testWidgets('Delete asks first', (tester) async {
+    final harness = McpPageHarness();
+    serve(harness, testMcpServer());
+    when(
+      () => harness.edit.deleteEntry(vaultId: 'vault', entryId: 'entry'),
+    ).thenAnswer((_) async {});
+    await harness.open(tester);
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    verifyNever(
+      () => harness.edit.deleteEntry(vaultId: 'vault', entryId: 'entry'),
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextButton).last,
+      ),
+    );
+    await tester.pumpAndSettle();
+    verify(
+      () => harness.edit.deleteEntry(vaultId: 'vault', entryId: 'entry'),
+    ).called(1);
+  });
+
+  testWidgets('a lock removes the server and an unlock opens it again', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    serve(harness, testMcpServer(description: 'Product analytics'));
+    await harness.open(tester);
+    expect(find.text('Product analytics'), findsOneWidget);
+
+    harness.authStates.add(
+      const AuthAuthenticated(userId: 'user', isOnboarded: true),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Product analytics'), findsNothing);
+
+    harness.authStates.add(harness.unlocked);
+    await tester.pumpAndSettle();
+    expect(find.text('Product analytics'), findsOneWidget);
+  });
+
+  testWidgets('a server that does not open offers Retry in Polish', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    when(
+      () => harness.repository.server('vault', 'entry'),
+    ).thenThrow(const McpException(McpErrorKind.unverified));
+    await harness.open(tester, locale: const Locale('pl'));
+    expect(
+      find.text('Nie udało się zweryfikować tego serwera.'),
+      findsOneWidget,
+    );
+    serve(harness, testMcpServer());
+    await tester.tap(find.byType(TextButton).last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Automatycznie zatwierdzaj zmiany narzędzi'),
+      findsOneWidget,
+    );
+  });
+}

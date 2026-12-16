@@ -1372,11 +1372,9 @@ class CanonicalEntryDetailService
       );
       final entryCrypto = _entryV2;
       if (entryCrypto == null) {
-        throw const FormatException(
-          'Canonical deletion requires current crypto',
-        );
+        throw const FormatException('Entry lifecycle requires current crypto');
       }
-      opened = await _openVaultForDeletion(
+      opened = await _openVaultForLifecycle(
         vault: vault,
         authority: authority,
         vaultId: expected.vaultId,
@@ -1441,9 +1439,10 @@ class CanonicalEntryDetailService
     }
   }
 
-  /// Moves an Entry of a type this app does not know to Recently Deleted
-  /// without reading its secret, so a newer client can restore it unchanged.
-  Future<void> deleteUnsupportedEntry({
+  /// Moves an MCP server, or an Entry of a type this app does not know, to
+  /// Recently Deleted without reading its secret, so it can be restored
+  /// unchanged.
+  Future<void> deleteOpaqueEntry({
     required EntryEntity expected,
     required core.SecretKeyHandle memberPrivateKey,
     required bool Function() isSessionCurrent,
@@ -1455,64 +1454,23 @@ class CanonicalEntryDetailService
           CanonicalEntryDetailError.forbidden,
         );
       }
-      final vault = await _vaults.getEncryptedVault(expected.vaultId);
-      final entry = await _entries.getCanonicalEntry(
-        expected.vaultId,
-        expected.id,
-      );
-      final authority = _validateCanonicalAuthority(vault, entry, expected);
-      final entryCrypto = _entryV2;
-      if (entryCrypto == null) {
-        throw const FormatException(
-          'Canonical deletion requires current crypto',
-        );
-      }
-      final entryKey = _map(entry, 'entryKey');
-      final memberIndex = _map(entry, 'memberIndex');
-      final memberSecret = _map(entry, 'memberSecret');
-      final keyVersion = _int(entry, 'currentKeyVersion');
-      _validateCanonicalEnvelope(
-        entryKey,
-        entry,
-        expected.id,
-        expectedKeyVersion: keyVersion,
-        maximumMemberKeyGeneration: authority.memberKeyGeneration,
-        expectedWrappingVaultKeyVersion: authority.vaultKeyVersion,
-      );
-      final wrapperGeneration = _int(
-        _map(entryKey, 'descriptor'),
-        'memberKeyGeneration',
-      );
-      for (final (envelope, revision) in [
-        (memberIndex, entry['memberIndexRevision']),
-        (memberSecret, entry['currentRevision']),
-      ]) {
-        _validateCanonicalEnvelope(
-          envelope,
-          entry,
-          expected.id,
-          expectedRevision: '$revision',
-          expectedKeyVersion: keyVersion,
-          expectedMemberKeyGeneration: wrapperGeneration,
-        );
-      }
-      opened = await _openVaultForDeletion(
-        vault: vault,
-        authority: authority,
-        vaultId: expected.vaultId,
-        memberPrivateKey: memberPrivateKey,
-      );
-      final bundle = await entryCrypto.resealUnsupportedForDeletion(
+      final head = await _openOpaqueHead(expected, memberPrivateKey);
+      opened = head.vault;
+      final entry = head.entry;
+      final bundle = await head.crypto.resealOpaqueForDeletion(
         organizationId: opened.organizationId,
         vaultId: expected.vaultId,
         entryId: expected.id,
         revision: int.parse(_increment(entry, 'currentRevision')),
-        entryKeyVersion: _incrementInt(keyVersion, 'entryKeyVersion'),
+        entryKeyVersion: _incrementInt(
+          _int(entry, 'currentKeyVersion'),
+          'entryKeyVersion',
+        ),
         vaultKeyVersion: opened.epoch.vaultKeyVersion,
         memberKeyGeneration: opened.memberKeyGeneration,
-        entryKey: entryKey,
-        memberIndex: memberIndex,
-        memberSecret: memberSecret,
+        entryKey: _map(entry, 'entryKey'),
+        memberIndex: _map(entry, 'memberIndex'),
+        memberSecret: _map(entry, 'memberSecret'),
         vaultKey: opened.vaultKey,
       );
       await _commitDeletion(
@@ -1536,8 +1494,70 @@ class CanonicalEntryDetailService
     }
   }
 
+  /// The authoritative head of [expected] with every envelope bound to it, and
+  /// the opened Vault, whose keys the caller disposes. The secret stays sealed.
+  Future<
+    ({
+      Map<String, dynamic> entry,
+      OpenedVaultProjection vault,
+      EntryV2CryptoService crypto,
+    })
+  >
+  _openOpaqueHead(
+    EntryEntity expected,
+    core.SecretKeyHandle memberPrivateKey,
+  ) async {
+    final vault = await _vaults.getEncryptedVault(expected.vaultId);
+    final entry = await _entries.getCanonicalEntry(
+      expected.vaultId,
+      expected.id,
+    );
+    final authority = _validateCanonicalAuthority(vault, entry, expected);
+    final crypto = _entryV2;
+    if (crypto == null) {
+      throw const FormatException('Entry lifecycle requires current crypto');
+    }
+    final entryKey = _map(entry, 'entryKey');
+    final keyVersion = _int(entry, 'currentKeyVersion');
+    _validateCanonicalEnvelope(
+      entryKey,
+      entry,
+      expected.id,
+      expectedKeyVersion: keyVersion,
+      maximumMemberKeyGeneration: authority.memberKeyGeneration,
+      expectedWrappingVaultKeyVersion: authority.vaultKeyVersion,
+    );
+    final wrapperGeneration = _int(
+      _map(entryKey, 'descriptor'),
+      'memberKeyGeneration',
+    );
+    for (final (envelope, revision) in [
+      (_map(entry, 'memberIndex'), entry['memberIndexRevision']),
+      (_map(entry, 'memberSecret'), entry['currentRevision']),
+    ]) {
+      _validateCanonicalEnvelope(
+        envelope,
+        entry,
+        expected.id,
+        expectedRevision: '$revision',
+        expectedKeyVersion: keyVersion,
+        expectedMemberKeyGeneration: wrapperGeneration,
+      );
+    }
+    return (
+      entry: entry,
+      crypto: crypto,
+      vault: await _openVaultForLifecycle(
+        vault: vault,
+        authority: authority,
+        vaultId: expected.vaultId,
+        memberPrivateKey: memberPrivateKey,
+      ),
+    );
+  }
+
   /// The caller owns and must dispose the opened keys.
-  Future<OpenedVaultProjection> _openVaultForDeletion({
+  Future<OpenedVaultProjection> _openVaultForLifecycle({
     required Map<String, dynamic> vault,
     required ({
       String organizationId,
@@ -1550,7 +1570,7 @@ class CanonicalEntryDetailService
   }) async {
     final vaultCrypto = _vaultCrypto;
     if (vaultCrypto == null) {
-      throw const FormatException('Canonical deletion requires current crypto');
+      throw const FormatException('Entry lifecycle requires current crypto');
     }
     _requireVaultKeyWrapperDescriptor(vault, authority, vaultId);
     final member = MemberKeyAuthority.of(memberPrivateKey);
@@ -1666,6 +1686,9 @@ class CanonicalEntryDetailService
       currentRevision: archived.revision,
       currentKeyVersion: archived.currentKeyVersion,
     );
+    if (expected.type == EntryType.mcp) {
+      return _restoreMcp(expected, archived.state, memberPrivateKey);
+    }
     CanonicalEntrySnapshot? snapshot;
     core.SecretKeyHandle? vaultKey;
     core.SecretKeyHandle? discoveryKey;
@@ -1675,14 +1698,7 @@ class CanonicalEntryDetailService
         expected: expected,
         memberPrivateKey: memberPrivateKey,
       );
-      final expectedState = entry.state == MemberEntryState.archived ? 2 : 3;
-      final state = snapshot.entry['state'];
-      if (state != expectedState &&
-          state != entry.state.name &&
-          state !=
-              '${entry.state.name[0].toUpperCase()}${entry.state.name.substring(1)}') {
-        throw const FormatException('Entry lifecycle state mismatch');
-      }
+      _requireLifecycleState(snapshot.entry, entry.state);
       final vault = await _vaults.getEncryptedVault(vaultId);
       final organizationId = snapshot.entry['organizationId'];
       if (organizationId is! String ||
@@ -1741,6 +1757,88 @@ class CanonicalEntryDetailService
     } finally {
       snapshot?.clear();
       _dispose([vaultKey, discoveryKey, entryDek]);
+    }
+  }
+
+  void _requireLifecycleState(
+    Map<String, dynamic> entry,
+    MemberEntryState expected,
+  ) {
+    final name = expected.name;
+    final code = expected == MemberEntryState.archived ? 2 : 3;
+    final state = entry['state'];
+    if (state != code &&
+        state != name &&
+        state != '${name[0].toUpperCase()}${name.substring(1)}') {
+      throw const FormatException('Entry lifecycle state mismatch');
+    }
+  }
+
+  /// Restores an MCP server from exactly the revision the Member sees in the
+  /// local index, with its MCP keys unchanged.
+  Future<void> _restoreMcp(
+    EntryEntity expected,
+    MemberEntryState state,
+    core.SecretKeyHandle memberPrivateKey,
+  ) async {
+    OpenedVaultProjection? opened;
+    try {
+      final head = await _openOpaqueHead(expected, memberPrivateKey);
+      opened = head.vault;
+      final entry = head.entry;
+      _requireLifecycleState(entry, state);
+      final descriptor = _map(_map(entry, 'entryKey'), 'descriptor');
+      final rewrap =
+          _int(descriptor, 'memberKeyGeneration') != opened.memberKeyGeneration;
+      final keyVersion = _int(entry, 'currentKeyVersion');
+      final bundle = await head.crypto.resealMcpForRestore(
+        organizationId: opened.organizationId,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
+        revision: int.parse(_increment(entry, 'currentRevision')),
+        entryKeyRevision:
+            int.parse(descriptor['resourceRevision'] as String) +
+            (rewrap ? 1 : 0),
+        memberIndexRevision: int.parse(
+          _increment(entry, 'memberIndexRevision'),
+        ),
+        agentDiscoveryRevision: int.parse(
+          _increment(entry, 'agentDiscoveryRevisionHighWatermark'),
+        ),
+        entryKeyVersion: rewrap
+            ? _incrementInt(keyVersion, 'entryKeyVersion')
+            : keyVersion,
+        vaultKeyVersion: opened.epoch.vaultKeyVersion,
+        vdkVersion: opened.epoch.vdkVersion,
+        memberKeyGeneration: opened.memberKeyGeneration,
+        entryKey: _map(entry, 'entryKey'),
+        memberIndex: _map(entry, 'memberIndex'),
+        memberSecret: _map(entry, 'memberSecret'),
+        vaultKey: opened.vaultKey,
+        vaultDiscoveryKey:
+            opened.vaultDiscoveryKey ??
+            (throw const FormatException('Missing Discovery key')),
+      );
+      await _commitRestore(expected.vaultId, expected.id, {
+        'baseRevision': entry['currentRevision'],
+        if (rewrap) 'newEntryKey': bundle.entryKey,
+        'memberSecret': bundle.memberSecret,
+        'memberIndex': bundle.memberIndex,
+        'agentDiscovery': bundle.agentDiscovery,
+        'grantEnvelopes': const <Object>[],
+      });
+    } on DioException catch (error) {
+      throw CanonicalEntryDetailException(_classifyDio(error));
+    } on EnvelopeException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } on FormatException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } finally {
+      _dispose([opened?.vaultKey, opened?.vaultDiscoveryKey]);
     }
   }
 
@@ -1831,35 +1929,38 @@ class CanonicalEntryDetailService
         memberKeyGeneration: generation,
         secret: secret,
       );
-      final request = <String, dynamic>{
+      await _commitRestore(vaultId, archived.entryId, {
         'baseRevision': snapshot.entry['currentRevision'],
         if (rewrap) 'newEntryKey': bundle.entryKey,
         'memberSecret': bundle.memberSecret,
         'memberIndex': bundle.memberIndex,
         'agentDiscovery': bundle.agentDiscovery,
         'grantEnvelopes': grants,
-      };
-      final response = await _commitAutoFillAwareMutation(
-        () =>
-            _entries.restoreCanonicalEntry(vaultId, archived.entryId, request),
-        attempts: 2,
-        coordinate: AutoFillEntryCoordinate(
-          vaultId: vaultId,
-          entryId: archived.entryId,
-        ),
-      );
-      if (response.statusCode == 409) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.conflict,
-        );
-      }
-      if (response.statusCode != 200) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.corrupt,
-        );
-      }
+      });
     } finally {
       entryDek?.dispose();
+    }
+  }
+
+  Future<void> _commitRestore(
+    String vaultId,
+    String entryId,
+    Map<String, dynamic> request,
+  ) async {
+    final response = await _commitAutoFillAwareMutation(
+      () => _entries.restoreCanonicalEntry(vaultId, entryId, request),
+      attempts: 2,
+      coordinate: AutoFillEntryCoordinate(vaultId: vaultId, entryId: entryId),
+    );
+    if (response.statusCode == 409) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.conflict,
+      );
+    }
+    if (response.statusCode != 200) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
     }
   }
 

@@ -10,7 +10,6 @@ import '../../domain/entities/entry_entity.dart';
 import '../../data/services/member_sync_service.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../../domain/entities/vault_entity.dart';
-import '../../../../core/url/credential_host.dart';
 
 /// A presentation-only join. Secrets and unwrapped keys never enter this row.
 final class GlobalEntryRow {
@@ -21,25 +20,7 @@ final class GlobalEntryRow {
 
   (String, String) get identity => (vault.id, entry.entryId);
 
-  EntryEntity toEntryEntity() {
-    final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
-    final domain = entry.autofillDomains.firstOrNull;
-    return EntryEntity(
-      id: entry.entryId,
-      vaultId: vault.id,
-      label: entry.memberLabel,
-      username: entry.username,
-      type: entry.type,
-      icon: entry.iconReference,
-      createdAt: epoch,
-      updatedAt: epoch,
-      urlDomain: domain == null ? null : credentialHost(domain),
-      currentRevision: entry.revision,
-      currentKeyVersion: entry.currentKeyVersion,
-      lifecycleState: entry.state,
-      corrupt: entry.corrupt,
-    );
-  }
+  EntryEntity toEntryEntity() => entry.toEntity(vault.id);
 }
 
 final class GlobalEntriesState {

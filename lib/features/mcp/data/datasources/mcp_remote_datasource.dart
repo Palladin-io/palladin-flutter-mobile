@@ -1,0 +1,32 @@
+import 'package:dio/dio.dart';
+
+import '../models/mcp_server_model.dart';
+
+/// Member endpoints of MCP servers. DioExceptions surface raw.
+class McpRemoteDatasource {
+  const McpRemoteDatasource(this._dio);
+
+  final Dio _dio;
+
+  static String _path(String vaultId, String entryId) =>
+      '/api/vaults/$vaultId/mcp-servers/$entryId';
+
+  Future<McpServerModel> server(String vaultId, String entryId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      _path(vaultId, entryId),
+    );
+    return McpServerModel.fromJson(response.data!);
+  }
+
+  Future<void> updatePolicy(
+    String vaultId,
+    String entryId,
+    Map<String, Object?> update,
+  ) => _dio.put<void>('${_path(vaultId, entryId)}/policy', data: update);
+
+  Future<void> publishCatalog(
+    String vaultId,
+    String entryId,
+    Map<String, Object?> publication,
+  ) => _dio.put<void>('${_path(vaultId, entryId)}/catalog', data: publication);
+}

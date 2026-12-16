@@ -6309,4 +6309,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpType => 'MCP server';
+
+  @override
+  String get mcpTabTools => 'Tools';
+
+  @override
+  String get mcpFieldHost => 'Host';
+
+  @override
+  String get mcpFieldAuth => 'Authentication';
+
+  @override
+  String get mcpAuthOauth => 'OAuth';
+
+  @override
+  String get mcpAuthApiKey => 'API key';
+
+  @override
+  String get mcpFieldKeyEntry => 'Key entry';
+
+  @override
+  String get mcpFieldSignInCredential => 'Sign-in credential';
+
+  @override
+  String get mcpFieldReconnectByAgents => 'Reconnect';
+
+  @override
+  String get mcpAgentsCanReconnect => 'Agents can reconnect';
+
+  @override
+  String get mcpFieldToolChanges => 'Tool changes';
+
+  @override
+  String get mcpAutoApproveToolChanges => 'Auto-approve tool changes';
+
+  @override
+  String get mcpFieldStatus => 'Status';
+
+  @override
+  String get mcpStatusConnected => 'Connected';
+
+  @override
+  String get mcpStatusReconnectRecommended => 'Reconnect recommended';
+
+  @override
+  String get mcpStatusReconnectRequired => 'Reconnect required';
+
+  @override
+  String get mcpFieldLastRefresh => 'Last refresh';
+
+  @override
+  String get mcpFieldRefresh => 'Refresh';
+
+  @override
+  String get mcpRefreshManual => 'Manual';
+
+  @override
+  String mcpToolCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpErrorChanged => 'This server changed. Check it and try again.';
+
+  @override
+  String get mcpErrorUnverified => 'This server could not be verified.';
 }

@@ -195,11 +195,11 @@ class EntryV2CryptoService {
     }
   }
 
-  /// The `deleted` revision of an Entry whose type this app does not know: the
+  /// The `deleted` revision of an Entry without a generic plaintext flow: the
   /// current MemberIndex and MemberSecret sealed again byte for byte under a
-  /// fresh Entry DEK, so a newer client can restore them unchanged. The secret
-  /// is never parsed and a known type is refused.
-  Future<EntryEnvelopeBundleModel> resealUnsupportedForDeletion({
+  /// fresh Entry DEK, so a restore brings back the same document. The secret is
+  /// never parsed and a generic type is refused.
+  Future<EntryEnvelopeBundleModel> resealOpaqueForDeletion({
     required String organizationId,
     required String vaultId,
     required String entryId,
@@ -222,18 +222,10 @@ class EntryV2CryptoService {
         vaultId: vaultId,
         entryId: entryId,
       );
-      indexBytes = await _open(
-        memberIndex,
-        currentDek,
-        EnvelopePurpose.memberIndex,
-      );
-      final index = VaultPlaintextCodec.parse(
-        VaultPlaintextKind.memberIndex,
-        indexBytes,
-      );
-      if (index['entryType'] != VaultEntryType.unsupported.name) {
-        throw const FormatException('Entry type is supported');
-      }
+      indexBytes = await _openOpaqueIndex(memberIndex, currentDek, const {
+        VaultEntryType.mcp,
+        VaultEntryType.unsupported,
+      });
       secretBytes = await _open(
         memberSecret,
         currentDek,
@@ -261,6 +253,123 @@ class EntryV2CryptoService {
       entryDek?.dispose();
       secretBytes?.fillRange(0, secretBytes.length, 0);
       indexBytes?.fillRange(0, indexBytes.length, 0);
+    }
+  }
+
+  /// The `restored` revision of an MCP server. Its MemberSecret is sealed again
+  /// byte for byte, so the state, catalog and policy keys stay the ones the
+  /// stored token state, catalog and policy are encrypted with.
+  Future<EntryEnvelopeBundleModel> resealMcpForRestore({
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
+    required int revision,
+    required int entryKeyRevision,
+    required int memberIndexRevision,
+    required int agentDiscoveryRevision,
+    required int entryKeyVersion,
+    required int vaultKeyVersion,
+    required int vdkVersion,
+    required int memberKeyGeneration,
+    required Map<String, dynamic> entryKey,
+    required Map<String, dynamic> memberIndex,
+    required Map<String, dynamic> memberSecret,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle vaultDiscoveryKey,
+  }) async {
+    core.SecretKeyHandle? entryDek;
+    Uint8List? secretBytes, indexBytes, discoveryBytes;
+    Map<String, dynamic>? secret;
+    try {
+      entryDek = await openEntryDek(
+        entryKey: entryKey,
+        vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
+      );
+      indexBytes = await _openOpaqueIndex(memberIndex, entryDek, const {
+        VaultEntryType.mcp,
+      });
+      secretBytes = await _open(
+        memberSecret,
+        entryDek,
+        EnvelopePurpose.memberSecret,
+      );
+      secret = VaultPlaintextCodec.parse(
+        VaultPlaintextKind.memberSecret,
+        secretBytes,
+      );
+      final discovery = VaultPlaintextCodec.agentDiscoveryOfJson(secret);
+      discoveryBytes = discovery == null
+          ? null
+          : VaultPlaintextCodec.encode(
+              VaultPlaintextKind.agentDiscovery,
+              discovery,
+            );
+      return await _sealPlaintexts(
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
+        revision: revision,
+        entryKeyRevision: entryKeyRevision,
+        memberIndexRevision: memberIndexRevision,
+        entryKeyVersion: entryKeyVersion,
+        vaultKeyVersion: vaultKeyVersion,
+        memberKeyGeneration: memberKeyGeneration,
+        operation: 4,
+        indexBytes: indexBytes,
+        secretBytes: secretBytes,
+        vaultKey: vaultKey,
+        entryDek: entryDek,
+        agentDiscovery: discoveryBytes == null
+            ? null
+            : await _sealEnvelope(
+                const XChaChaVaultEnvelopeSuite(),
+                EnvelopeDescriptor(
+                  purpose: EnvelopePurpose.agentDiscovery,
+                  scope: _scope(organizationId, vaultId, entryId),
+                  resourceRevision: agentDiscoveryRevision,
+                  keyVersion: vdkVersion,
+                  memberKeyGeneration: memberKeyGeneration,
+                ),
+                vaultDiscoveryKey,
+                discoveryBytes,
+              ),
+      );
+    } finally {
+      entryDek?.dispose();
+      secret?.clear();
+      secretBytes?.fillRange(0, secretBytes.length, 0);
+      indexBytes?.fillRange(0, indexBytes.length, 0);
+      discoveryBytes?.fillRange(0, discoveryBytes.length, 0);
+    }
+  }
+
+  /// MemberIndex bytes of an Entry whose type is one of [types]. The caller
+  /// wipes them.
+  Future<Uint8List> _openOpaqueIndex(
+    Map<String, dynamic> memberIndex,
+    core.SecretKeyHandle entryDek,
+    Set<VaultEntryType> types,
+  ) async {
+    final bytes = await _open(
+      memberIndex,
+      entryDek,
+      EnvelopePurpose.memberIndex,
+    );
+    try {
+      final index = VaultPlaintextCodec.parse(
+        VaultPlaintextKind.memberIndex,
+        bytes,
+      );
+      if (!types.any((type) => type.name == index['entryType'])) {
+        throw const FormatException('Entry type has its own lifecycle flow');
+      }
+      return bytes;
+    } catch (_) {
+      bytes.fillRange(0, bytes.length, 0);
+      rethrow;
     }
   }
 

@@ -26,6 +26,7 @@ The **shared widget catalog lives in [`../../CLAUDE.md`](../../CLAUDE.md)** (sec
 | [features/shell.md](features/shell.md) | Navigation shell, bottom nav, FAB ownership, settings drawer |
 | [features/vault.md](features/vault.md) | Vaults and entries (list, detail, create, edit) |
 | [features/agents.md](features/agents.md) | Agent lifecycle (approve, deactivate, reactivate) |
+| [features/mcp.md](features/mcp.md) | MCP servers: details, tools, settings and Agent access |
 | [features/approval.md](features/approval.md) | Zero-knowledge grant approval/denial sheets |
 | [features/grants.md](features/grants.md) | Org grant history feed + per-context grants tab |
 | [features/notifications.md](features/notifications.md) | Inbox, preferences, FCM/SignalR |
