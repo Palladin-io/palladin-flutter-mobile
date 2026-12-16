@@ -617,6 +617,7 @@ class _Canonical with _Unsupported implements CanonicalEntryDetailService {
     required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
+    CanonicalUpdateCommitter? commit,
   }) async {
     if (agentVisibilityPolicy != null) {
       vaultPreview.policies[expected.id] = agentVisibilityPolicy.toJson();

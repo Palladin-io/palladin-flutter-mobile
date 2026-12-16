@@ -17,6 +17,7 @@ import '../../domain/exceptions/notification_center_exceptions.dart';
 /// substituting names from [metadata]. Falls back to a humanized type.
 /// The notification types offered in the multi-select filter, in display order.
 const notificationFilterTypes = <String>[
+  'submission_pending',
   'grant_pending',
   'agent_pending',
   'credential_stale',
@@ -47,6 +48,10 @@ String notificationTypeName(AppLocalizations l10n, String type) {
       return l10n.notifTitleCredentialStale;
     case 'entry_share_received':
       return l10n.notifTitleEntryShareReceived;
+    case 'submission_pending':
+      return l10n.notifTitleSubmissionPending;
+    case 'submission_resolved':
+      return l10n.notifTitleSubmissionResolved;
     default:
       return _humanize(type);
   }
@@ -74,6 +79,10 @@ String notificationSubtitle(AppLocalizations l10n, InboxNotification n) {
       return l10n.notifSubAgentApproved(agentOrUnknown);
     case 'credential_stale':
       return l10n.notifSubCredentialStale(agent);
+    case 'submission_pending':
+      return l10n.notifSubSubmissionPending(agent);
+    case 'submission_resolved':
+      return agent;
     case 'grant_revoked':
     case 'grant_approved':
     case 'grant_denied':
@@ -120,6 +129,27 @@ List<({String label, String value})> notificationRows(
       ];
     case 'agent_pending':
       return _agentRows(l10n, n);
+    case 'submission_pending':
+    case 'submission_resolved':
+      return [
+        (
+          label: l10n.notifRowProposal,
+          value: switch (_str(n, 'submissionKind')) {
+            'update' => l10n.submissionKindUpdate,
+            'new' => l10n.submissionKindNew,
+            _ => dash,
+          },
+        ),
+        (
+          label: l10n.notifRowType,
+          value: switch (_str(n, 'submissionEntryType')) {
+            'key' => l10n.submissionTypeKey,
+            'credential' => l10n.submissionTypeCredential,
+            _ => dash,
+          },
+        ),
+        (label: l10n.notifRowWebsite, value: row('submissionSite')),
+      ];
     case 'agent_approved':
       // Approved record (web parity): Agent Id first, no public key, type,
       // host·ip, approver ("By") last.
@@ -219,6 +249,11 @@ String? _keyHint(InboxNotification n) {
 String notificationRelativeTime(AppLocalizations l10n, InboxNotification n) =>
     grantRelativeTime(l10n, n.occurredAt);
 
+/// Website icon reference (`public-asset:`) shown before the submission host;
+/// resolved on-device from the verified payload's public hostname.
+String? notificationSubmissionSiteIcon(InboxNotification n) =>
+    n.type.startsWith('submission_') ? _str(n, 'submissionSiteIcon') : null;
+
 /// Leading glyph for a notification type.
 IconData notificationIcon(InboxNotification n) {
   switch (n.type) {
@@ -262,6 +297,8 @@ bool notificationUsesAgentAvatar(InboxNotification n) {
     case 'grant_denied':
     case 'agent_pending':
     case 'agent_approved':
+    case 'submission_pending':
+    case 'submission_resolved':
       return true;
     default:
       return false;

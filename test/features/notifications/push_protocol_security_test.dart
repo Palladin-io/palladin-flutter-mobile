@@ -510,6 +510,38 @@ void main() {
     await cubit.close();
   });
 
+  test('a submission tap resolves only its authoritative Inbox row', () async {
+    final repository = _Repository();
+    final row = InboxNotification(
+      id: 'submission-row',
+      subjectId: 'submission',
+      type: 'submission_pending',
+      category: NotificationCategory.actionRequired,
+      titleKey: 'notification.submission_pending.title',
+      metadata: const {'submissionId': 'submission'},
+      actionState: NotificationActionState.pending,
+      occurredAt: _occurredAt,
+    );
+    when(
+      () => repository.list(cursor: any(named: 'cursor')),
+    ).thenAnswer((_) async => NotificationPage(items: [row]));
+    final cubit = PushNavigationCubit(
+      analytics: AnalyticsService.instance,
+      repository: repository,
+    );
+    await cubit.sessionReady();
+    final tap = PushMessage.fromData({
+      'type': 'submission_pending',
+      'category': 'actionRequired',
+      'subjectId': 'submission',
+      'occurredAt': _occurredAt.toIso8601String(),
+    })!;
+    expect(tap.type, PushNotificationType.submissionPending);
+    await cubit.onNotificationTapped(tap);
+    expect(cubit.state, '/inbox?focus=submission-row');
+    await cubit.close();
+  });
+
   test('tap on a locked app opens the Inbox item after unlock', () async {
     final repository = _Repository();
     when(

@@ -41,6 +41,7 @@ Before UI changes read `docs/design/mobile-ui-alignment.md` → "Current approve
 | approval | `docs/architecture/features/approval.md` |
 | grants | `docs/architecture/features/grants.md` |
 | notifications | `docs/architecture/features/notifications.md` |
+| submissions | `docs/architecture/features/submissions.md` |
 | audit | `docs/architecture/features/audit.md` |
 | settings | `docs/architecture/features/settings.md` |
 | api_keys | `docs/architecture/features/api_keys.md` |
