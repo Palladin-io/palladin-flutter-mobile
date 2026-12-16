@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_search_field.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
+import '../../domain/entities/entry_entity.dart';
 import '../cubit/recently_deleted_cubit.dart';
 
 class RecentlyDeletedPage extends StatefulWidget {
@@ -196,6 +197,7 @@ class _DeletedRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final local = item.presentation;
     final safe = local != null && !local.corrupt;
+    final unsupported = safe && local.type == EntryType.unsupported;
     final label = safe ? local.memberLabel : _shortId(item.entryId);
     final deadline = MaterialLocalizations.of(
       context,
@@ -214,6 +216,13 @@ class _DeletedRow extends StatelessWidget {
           children: [
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             const SizedBox(height: AppSpacing.xs),
+            if (unsupported) ...[
+              Text(
+                l10n.entryTypeUnsupported,
+                style: TextStyle(color: AppColors.onSurfaceSubtle(brightness)),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+            ],
             Text(
               l10n.entryDeletedPurgeAt(deadline),
               style: TextStyle(color: AppColors.onSurfaceSubtle(brightness)),
@@ -222,7 +231,9 @@ class _DeletedRow extends StatelessWidget {
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: safe && !pending ? onRestore : null,
+                  onPressed: safe && !unsupported && !pending
+                      ? onRestore
+                      : null,
                   icon: const Icon(Icons.restore),
                   label: Text(l10n.entryDeletedRestore),
                 ),

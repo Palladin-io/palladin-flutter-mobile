@@ -141,40 +141,9 @@ class EntryV2CryptoService {
     final entryDek = existingEntryDek ?? generateKey('entry-key');
     Uint8List? secretBytes, indexBytes, discoveryBytes;
     try {
-      final suite = XChaChaVaultEnvelopeSuite();
-      final scope = EnvelopeScope(
-        organizationId: EnvelopeId.parse(organizationId),
-        vaultId: EnvelopeId.parse(vaultId),
-        entryId: EnvelopeId.parse(entryId),
-      );
-      final entryKeyDescriptor = EnvelopeDescriptor(
-        purpose: EnvelopePurpose.entryDekByVk,
-        scope: scope,
-        resourceRevision: entryKeyRevision ?? revision,
-        keyVersion: entryKeyVersion,
-        memberKeyGeneration: memberKeyGeneration,
-        purposeData: WrappingPurposeData(
-          wrappingVaultKeyVersion: vaultKeyVersion,
-        ),
-      );
-      final indexDescriptor = EnvelopeDescriptor(
-        purpose: EnvelopePurpose.memberIndex,
-        scope: scope,
-        resourceRevision: memberIndexRevision ?? revision,
-        keyVersion: entryKeyVersion,
-        memberKeyGeneration: memberKeyGeneration,
-      );
-      final secretDescriptor = EnvelopeDescriptor(
-        purpose: EnvelopePurpose.memberSecret,
-        scope: scope,
-        resourceRevision: revision,
-        keyVersion: entryKeyVersion,
-        memberKeyGeneration: memberKeyGeneration,
-        purposeData: MemberSecretPurposeData(operation: operation),
-      );
       final discoveryDescriptor = EnvelopeDescriptor(
         purpose: EnvelopePurpose.agentDiscovery,
-        scope: scope,
+        scope: _scope(organizationId, vaultId, entryId),
         resourceRevision: agentDiscoveryRevision ?? revision,
         keyVersion: vdkVersion,
         memberKeyGeneration: memberKeyGeneration,
@@ -194,24 +163,25 @@ class EntryV2CryptoService {
               VaultPlaintextKind.agentDiscovery,
               discovery,
             );
-      return EntryEnvelopeBundleModel(
-        entryKey: _sealEntryKey(entryKeyDescriptor, vaultKey, entryDek),
-        memberIndex: await _sealEnvelope(
-          suite,
-          indexDescriptor,
-          entryDek,
-          indexBytes,
-        ),
-        memberSecret: await _sealEnvelope(
-          suite,
-          secretDescriptor,
-          entryDek,
-          secretBytes,
-        ),
+      return await _sealPlaintexts(
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
+        revision: revision,
+        entryKeyRevision: entryKeyRevision ?? revision,
+        memberIndexRevision: memberIndexRevision ?? revision,
+        entryKeyVersion: entryKeyVersion,
+        vaultKeyVersion: vaultKeyVersion,
+        memberKeyGeneration: memberKeyGeneration,
+        operation: operation,
+        indexBytes: indexBytes,
+        secretBytes: secretBytes,
+        vaultKey: vaultKey,
+        entryDek: entryDek,
         agentDiscovery: discoveryBytes == null
             ? null
             : await _sealEnvelope(
-                suite,
+                const XChaChaVaultEnvelopeSuite(),
                 discoveryDescriptor,
                 vaultDiscoveryKey,
                 discoveryBytes,
@@ -224,6 +194,147 @@ class EntryV2CryptoService {
       discoveryBytes?.fillRange(0, discoveryBytes.length, 0);
     }
   }
+
+  /// The `deleted` revision of an Entry whose type this app does not know: the
+  /// current MemberIndex and MemberSecret sealed again byte for byte under a
+  /// fresh Entry DEK, so a newer client can restore them unchanged. The secret
+  /// is never parsed and a known type is refused.
+  Future<EntryEnvelopeBundleModel> resealUnsupportedForDeletion({
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
+    required int revision,
+    required int entryKeyVersion,
+    required int vaultKeyVersion,
+    required int memberKeyGeneration,
+    required Map<String, dynamic> entryKey,
+    required Map<String, dynamic> memberIndex,
+    required Map<String, dynamic> memberSecret,
+    required core.SecretKeyHandle vaultKey,
+  }) async {
+    core.SecretKeyHandle? currentDek, entryDek;
+    Uint8List? secretBytes, indexBytes;
+    try {
+      currentDek = await openEntryDek(
+        entryKey: entryKey,
+        vaultKey: vaultKey,
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
+      );
+      indexBytes = await _open(
+        memberIndex,
+        currentDek,
+        EnvelopePurpose.memberIndex,
+      );
+      final index = VaultPlaintextCodec.parse(
+        VaultPlaintextKind.memberIndex,
+        indexBytes,
+      );
+      if (index['entryType'] != VaultEntryType.unsupported.name) {
+        throw const FormatException('Entry type is supported');
+      }
+      secretBytes = await _open(
+        memberSecret,
+        currentDek,
+        EnvelopePurpose.memberSecret,
+      );
+      entryDek = generateKey('entry-key');
+      return await _sealPlaintexts(
+        organizationId: organizationId,
+        vaultId: vaultId,
+        entryId: entryId,
+        revision: revision,
+        entryKeyRevision: 1,
+        memberIndexRevision: revision,
+        entryKeyVersion: entryKeyVersion,
+        vaultKeyVersion: vaultKeyVersion,
+        memberKeyGeneration: memberKeyGeneration,
+        operation: 5,
+        indexBytes: indexBytes,
+        secretBytes: secretBytes,
+        vaultKey: vaultKey,
+        entryDek: entryDek,
+      );
+    } finally {
+      currentDek?.dispose();
+      entryDek?.dispose();
+      secretBytes?.fillRange(0, secretBytes.length, 0);
+      indexBytes?.fillRange(0, indexBytes.length, 0);
+    }
+  }
+
+  Future<EntryEnvelopeBundleModel> _sealPlaintexts({
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
+    required int revision,
+    required int entryKeyRevision,
+    required int memberIndexRevision,
+    required int entryKeyVersion,
+    required int vaultKeyVersion,
+    required int memberKeyGeneration,
+    required int operation,
+    required Uint8List indexBytes,
+    required Uint8List secretBytes,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle entryDek,
+    Map<String, Object?>? agentDiscovery,
+  }) async {
+    const suite = XChaChaVaultEnvelopeSuite();
+    final scope = _scope(organizationId, vaultId, entryId);
+    final entryKeyDescriptor = EnvelopeDescriptor(
+      purpose: EnvelopePurpose.entryDekByVk,
+      scope: scope,
+      resourceRevision: entryKeyRevision,
+      keyVersion: entryKeyVersion,
+      memberKeyGeneration: memberKeyGeneration,
+      purposeData: WrappingPurposeData(
+        wrappingVaultKeyVersion: vaultKeyVersion,
+      ),
+    );
+    final indexDescriptor = EnvelopeDescriptor(
+      purpose: EnvelopePurpose.memberIndex,
+      scope: scope,
+      resourceRevision: memberIndexRevision,
+      keyVersion: entryKeyVersion,
+      memberKeyGeneration: memberKeyGeneration,
+    );
+    final secretDescriptor = EnvelopeDescriptor(
+      purpose: EnvelopePurpose.memberSecret,
+      scope: scope,
+      resourceRevision: revision,
+      keyVersion: entryKeyVersion,
+      memberKeyGeneration: memberKeyGeneration,
+      purposeData: MemberSecretPurposeData(operation: operation),
+    );
+    return EntryEnvelopeBundleModel(
+      entryKey: _sealEntryKey(entryKeyDescriptor, vaultKey, entryDek),
+      memberIndex: await _sealEnvelope(
+        suite,
+        indexDescriptor,
+        entryDek,
+        indexBytes,
+      ),
+      memberSecret: await _sealEnvelope(
+        suite,
+        secretDescriptor,
+        entryDek,
+        secretBytes,
+      ),
+      agentDiscovery: agentDiscovery,
+    );
+  }
+
+  static EnvelopeScope _scope(
+    String organizationId,
+    String vaultId,
+    String entryId,
+  ) => EnvelopeScope(
+    organizationId: EnvelopeId.parse(organizationId),
+    vaultId: EnvelopeId.parse(vaultId),
+    entryId: EnvelopeId.parse(entryId),
+  );
 
   Future<Map<String, dynamic>> openMemberIndex({
     required Map<String, dynamic> envelope,

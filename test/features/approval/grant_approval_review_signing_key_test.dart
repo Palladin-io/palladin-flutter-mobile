@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
+import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
@@ -21,6 +23,23 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mocktail/mocktail.dart';
+
+class _UnsupportedIndex extends Fake implements MemberIndexReader {
+  _UnsupportedIndex(this.entryId);
+  final String entryId;
+
+  @override
+  List<MemberIndexEntry> entries(String vaultId) => [
+    MemberIndexEntry(
+      entryId: entryId,
+      entryType: -1,
+      memberLabel: 'VPN',
+      searchFields: const [],
+      revision: '1',
+      state: MemberEntryState.active,
+    ),
+  ];
+}
 
 class _Approval extends Mock implements ApprovalRemoteDatasource {}
 
@@ -152,6 +171,7 @@ void main() {
     Map<String, Object>? agentSigningKey,
     bool hybridReason = false,
     AgentStructureSignatureErrorCode? rejection,
+    MemberIndexReader? memberIndex,
   }) async {
     final wire = grantWire(
       agentSigningKey: agentSigningKey,
@@ -220,6 +240,7 @@ void main() {
       signatures: VaultProtocolSignatureService(),
       discovery: discovery,
       approval: approval,
+      memberIndex: memberIndex,
       reasonCrypto: crypto,
     );
     final grant = PendingGrantModel.fromJson(wire).toEntity();
@@ -256,6 +277,25 @@ void main() {
     );
     expect(result.error, isA<_Verified>());
     expect(result.crypto.usedKey?.toJson(), _hybridKey);
+  });
+
+  test('an unsupported Entry is refused before any key is opened', () async {
+    final result = await review(
+      agentSigningKey: _hybridKey,
+      memberIndex: _UnsupportedIndex(
+        PendingGrantModel.fromJson(grantWire()).toEntity().entryId,
+      ),
+    );
+    expect(
+      result.error,
+      isA<ApprovalException>().having(
+        (error) => error.kind,
+        'kind',
+        ApprovalErrorKind.unsupportedEntryType,
+      ),
+    );
+    verifyZeroInteractions(result.keys);
+    verifyZeroInteractions(result.entries);
   });
 
   test('no publication refuses before any key is opened', () async {

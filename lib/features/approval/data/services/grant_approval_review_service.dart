@@ -9,6 +9,7 @@ import '../../../vault/data/datasources/agent_discovery_remote_datasource.dart';
 import '../../../vault/data/datasources/vault_remote_datasource.dart';
 import '../../../vault/data/services/agent_visibility_projector.dart';
 import '../../../vault/data/services/canonical_entry_detail_service.dart';
+import '../../../vault/data/services/member_sync_service.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_bytes.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import '../../../vault/data/services/vault_protocol/vault_protocol_signature_service.dart';
@@ -76,6 +77,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     required VaultProtocolSignatureService signatures,
     required this._discovery,
     required this._approval,
+    this._memberIndex,
     EncryptedReasonCrypto? reasonCrypto,
   }) : _reasonCrypto = reasonCrypto ?? EncryptedReasonCryptoService();
 
@@ -85,6 +87,7 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
   final AgentDiscoveryRemote _discovery;
   final ApprovalRemoteDatasource _approval;
   final EncryptedReasonCrypto _reasonCrypto;
+  final MemberIndexReader? _memberIndex;
 
   @override
   Future<GrantApprovalReview> open({
@@ -98,6 +101,9 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     Uint8List? plaintext;
     CanonicalEntrySnapshot? entry;
     try {
+      if (_memberIndex?.isUnsupported(grant.vaultId, grant.entryId) ?? false) {
+        throw const ApprovalException(ApprovalErrorKind.unsupportedEntryType);
+      }
       final freshModel = await _approval.getGrant(grant.vaultId, grant.grantId);
       stage = 'grant-parse';
       final fresh = freshModel.toEntity();

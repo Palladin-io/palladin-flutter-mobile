@@ -50,10 +50,17 @@ final class ExportRecord {
 }
 
 final class ExportResult {
-  const ExportResult({required this.path, required this.entryCount});
+  const ExportResult({
+    required this.path,
+    required this.entryCount,
+    this.unsupportedCount = 0,
+  });
 
   final String path;
   final int entryCount;
+
+  /// Entries left out because this app does not know their type.
+  final int unsupportedCount;
 }
 
 enum ExportErrorKind {

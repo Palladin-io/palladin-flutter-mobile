@@ -120,6 +120,25 @@ void main() {
       await cubit.close();
     });
 
+    test('an unsupported type is shown but never imported', () async {
+      when(
+        () => repository.listEntries(any()),
+      ).thenAnswer((_) async => [existing('VPN')]);
+      final cubit = build();
+      await cubit.parseBytes(
+        _bytes(
+          '{"vaults":[{"name":"Dev","entries":['
+          '{"type":"1","name":"GitHub","password":"p"},'
+          '{"type":"passkey","name":"VPN","password":"p"}]}]}',
+        ),
+      );
+      final preview = cubit.state as ImportWizardPreview;
+      expect(preview.items, hasLength(2));
+      expect(preview.includedCount, 1);
+      expect(preview.conflictCount, 0);
+      await cubit.close();
+    });
+
     test('lock clears state and suppresses a late parse result', () async {
       final entries = Completer<List<EntryEntity>>();
       when(

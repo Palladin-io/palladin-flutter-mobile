@@ -241,6 +241,7 @@ class _ArchiveRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final l10n = AppLocalizations.of(context)!;
+    final unsupported = entry.type == EntryType.unsupported;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.cardFill(brightness),
@@ -252,8 +253,10 @@ class _ArchiveRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              EntryVisuals.iconFor(entry.iconReference),
-              color: entry.corrupt
+              unsupported
+                  ? EntryVisuals.unsupportedIcon
+                  : EntryVisuals.iconFor(entry.iconReference),
+              color: entry.corrupt || unsupported
                   ? AppColors.onSurfaceSubtle(brightness)
                   : AppColors.positiveAccent,
             ),
@@ -275,6 +278,8 @@ class _ArchiveRow extends StatelessWidget {
                   Text(
                     entry.corrupt
                         ? l10n.entryCorruptProjection
+                        : unsupported
+                        ? l10n.entryTypeUnsupported
                         : l10n.entryArchivedRecoverability,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -287,7 +292,9 @@ class _ArchiveRow extends StatelessWidget {
               ),
             ),
             TextButton.icon(
-              onPressed: entry.corrupt || restoring ? null : onRestore,
+              onPressed: entry.corrupt || unsupported || restoring
+                  ? null
+                  : onRestore,
               icon: restoring
                   ? const SizedBox.square(
                       dimension: 16,

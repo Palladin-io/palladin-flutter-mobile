@@ -9,6 +9,7 @@ import 'package:mobile_palladin/features/vault/data/services/local_current_entry
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_entry_list_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/global_entries_cubit.dart';
@@ -252,6 +253,17 @@ void main() {
       );
     },
   );
+
+  test('an unsupported type is listed but never revealed', () async {
+    index.values['A'] = [entry('future', 'VPN', type: -1), entry('a', 'Key')];
+    final key = testMemberPrivateKeyFrom(Uint8List(32));
+    await cubit.load([vault('A')], key);
+    final row = cubit.state.rows.first;
+    expect(cubit.state.rows, hasLength(2));
+    expect(row.toEntryEntity().type, EntryType.unsupported);
+    expect(await cubit.toggleReveal(row, key), isFalse);
+    expect(cubit.state.expandedEntries, isEmpty);
+  });
 
   test('a failed Vault does not stop later Vault synchronization', () async {
     loader.onLoad = (id, _) async {

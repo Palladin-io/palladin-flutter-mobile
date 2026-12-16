@@ -1448,6 +1448,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryTypeCreditCard => 'Credit card';
 
   @override
+  String get entryTypeUnsupported => 'Unsupported type';
+
+  @override
+  String get entryUnsupportedUpdate => 'Update the app to open this Entry.';
+
+  @override
   String get entryLabelLabel => 'Label';
 
   @override
@@ -3465,6 +3471,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get importUnsupportedType => 'Skipped - unsupported type';
+
+  @override
   String importSkippedNote(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3664,6 +3673,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String exportSuccess(int count) {
     return 'Exported $count entries';
+  }
+
+  @override
+  String exportUnsupportedSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count entries of an unsupported type',
+      one: 'Skipped 1 entry of an unsupported type',
+    );
+    return '$_temp0';
   }
 
   @override

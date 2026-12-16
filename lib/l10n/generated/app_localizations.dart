@@ -2516,6 +2516,18 @@ abstract class AppLocalizations {
   /// **'Credit card'**
   String get entryTypeCreditCard;
 
+  /// No description provided for @entryTypeUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported type'**
+  String get entryTypeUnsupported;
+
+  /// No description provided for @entryUnsupportedUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app to open this Entry.'**
+  String get entryUnsupportedUpdate;
+
   /// Label for the entry name input field
   ///
   /// In en, this message translates to:
@@ -6224,6 +6236,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
   String importEntriesCount(int count);
 
+  /// No description provided for @importUnsupportedType.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped - unsupported type'**
+  String get importUnsupportedType;
+
   /// Count of skipped non-login items
   ///
   /// In en, this message translates to:
@@ -6529,6 +6547,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exported {count} entries'**
   String exportSuccess(int count);
+
+  /// No description provided for @exportUnsupportedSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Skipped 1 entry of an unsupported type} other{Skipped {count} entries of an unsupported type}}'**
+  String exportUnsupportedSkipped(int count);
 
   /// Export error — empty vault
   ///

@@ -24,6 +24,7 @@ import '../../../grants/data/models/grant_model.dart';
 import '../../../grants/domain/entities/grant.dart';
 import '../datasources/entry_remote_datasource.dart';
 import '../datasources/vault_remote_datasource.dart';
+import '../models/entry_v2_contracts.dart';
 import '../models/vault_signing_key_migration.dart';
 import 'vault_protocol/vault_protocol_aad.dart';
 import 'vault_protocol/vault_protocol_bytes.dart';
@@ -1369,28 +1370,17 @@ class CanonicalEntryDetailService
         snapshot.entry,
         expected,
       );
-      final vaultCrypto = _vaultCrypto;
       final entryCrypto = _entryV2;
-      if (vaultCrypto == null || entryCrypto == null) {
+      if (entryCrypto == null) {
         throw const FormatException(
           'Canonical deletion requires current crypto',
         );
       }
-      _requireVaultKeyWrapperDescriptor(vault, authority, expected.vaultId);
-      opened = await vaultCrypto.openVaultProjection(
-        json: vault,
-        memberPrivateKey: memberPrivateKey,
-        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
-        organizationId: MemberKeyAuthority.of(memberPrivateKey).organizationId,
-        vaultId: expected.vaultId,
-      );
-      _requireVaultKeyWrapperScope(
-        organizationId: opened.organizationId,
-        vaultId: opened.vaultId,
-        wrappedKeyVersion: opened.wrapper.wrappedKeyVersion,
-        memberKeyGeneration: opened.wrapper.memberKeyGeneration,
+      opened = await _openVaultForDeletion(
+        vault: vault,
         authority: authority,
-        expectedVaultId: expected.vaultId,
+        vaultId: expected.vaultId,
+        memberPrivateKey: memberPrivateKey,
       );
       final policy = AgentVisibilityPolicy.fromJson(
         expected.type,
@@ -1433,43 +1423,12 @@ class CanonicalEntryDetailService
             opened.vaultDiscoveryKey ??
             (throw const FormatException('Missing Discovery key')),
       );
-      final request = <String, dynamic>{
-        'baseRevision': snapshot.entry['currentRevision'],
-        'newEntryKey': bundle.entryKey,
-        'memberSecret': bundle.memberSecret,
-        'memberIndex': bundle.memberIndex,
-      };
-      final response = await _commitAutoFillAwareMutation(
-        () {
-          // Check after native cache invalidation and before every transport retry.
-          if (!isSessionCurrent()) {
-            throw const CanonicalEntryDetailException(
-              CanonicalEntryDetailError.forbidden,
-            );
-          }
-          return _entries.deleteEntry(
-            expected.vaultId,
-            expected.id,
-            request,
-            isSessionCurrent: isSessionCurrent,
-          );
-        },
-        attempts: 2,
-        coordinate: AutoFillEntryCoordinate(
-          vaultId: expected.vaultId,
-          entryId: expected.id,
-        ),
+      await _commitDeletion(
+        expected: expected,
+        baseRevision: snapshot.entry['currentRevision'],
+        bundle: bundle,
+        isSessionCurrent: isSessionCurrent,
       );
-      if (response.statusCode == 409) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.conflict,
-        );
-      }
-      if (response.statusCode != 200) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.corrupt,
-        );
-      }
     } on DioException catch (error) {
       throw CanonicalEntryDetailException(_classifyDio(error));
     } on FormatException {
@@ -1479,6 +1438,187 @@ class CanonicalEntryDetailService
     } finally {
       snapshot?.clear();
       _dispose([opened?.vaultKey, opened?.vaultDiscoveryKey]);
+    }
+  }
+
+  /// Moves an Entry of a type this app does not know to Recently Deleted
+  /// without reading its secret, so a newer client can restore it unchanged.
+  Future<void> deleteUnsupportedEntry({
+    required EntryEntity expected,
+    required core.SecretKeyHandle memberPrivateKey,
+    required bool Function() isSessionCurrent,
+  }) async {
+    OpenedVaultProjection? opened;
+    try {
+      if (!isSessionCurrent()) {
+        throw const CanonicalEntryDetailException(
+          CanonicalEntryDetailError.forbidden,
+        );
+      }
+      final vault = await _vaults.getEncryptedVault(expected.vaultId);
+      final entry = await _entries.getCanonicalEntry(
+        expected.vaultId,
+        expected.id,
+      );
+      final authority = _validateCanonicalAuthority(vault, entry, expected);
+      final entryCrypto = _entryV2;
+      if (entryCrypto == null) {
+        throw const FormatException(
+          'Canonical deletion requires current crypto',
+        );
+      }
+      final entryKey = _map(entry, 'entryKey');
+      final memberIndex = _map(entry, 'memberIndex');
+      final memberSecret = _map(entry, 'memberSecret');
+      final keyVersion = _int(entry, 'currentKeyVersion');
+      _validateCanonicalEnvelope(
+        entryKey,
+        entry,
+        expected.id,
+        expectedKeyVersion: keyVersion,
+        maximumMemberKeyGeneration: authority.memberKeyGeneration,
+        expectedWrappingVaultKeyVersion: authority.vaultKeyVersion,
+      );
+      final wrapperGeneration = _int(
+        _map(entryKey, 'descriptor'),
+        'memberKeyGeneration',
+      );
+      for (final (envelope, revision) in [
+        (memberIndex, entry['memberIndexRevision']),
+        (memberSecret, entry['currentRevision']),
+      ]) {
+        _validateCanonicalEnvelope(
+          envelope,
+          entry,
+          expected.id,
+          expectedRevision: '$revision',
+          expectedKeyVersion: keyVersion,
+          expectedMemberKeyGeneration: wrapperGeneration,
+        );
+      }
+      opened = await _openVaultForDeletion(
+        vault: vault,
+        authority: authority,
+        vaultId: expected.vaultId,
+        memberPrivateKey: memberPrivateKey,
+      );
+      final bundle = await entryCrypto.resealUnsupportedForDeletion(
+        organizationId: opened.organizationId,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
+        revision: int.parse(_increment(entry, 'currentRevision')),
+        entryKeyVersion: _incrementInt(keyVersion, 'entryKeyVersion'),
+        vaultKeyVersion: opened.epoch.vaultKeyVersion,
+        memberKeyGeneration: opened.memberKeyGeneration,
+        entryKey: entryKey,
+        memberIndex: memberIndex,
+        memberSecret: memberSecret,
+        vaultKey: opened.vaultKey,
+      );
+      await _commitDeletion(
+        expected: expected,
+        baseRevision: entry['currentRevision'],
+        bundle: bundle,
+        isSessionCurrent: isSessionCurrent,
+      );
+    } on DioException catch (error) {
+      throw CanonicalEntryDetailException(_classifyDio(error));
+    } on EnvelopeException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } on FormatException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } finally {
+      _dispose([opened?.vaultKey, opened?.vaultDiscoveryKey]);
+    }
+  }
+
+  /// The caller owns and must dispose the opened keys.
+  Future<OpenedVaultProjection> _openVaultForDeletion({
+    required Map<String, dynamic> vault,
+    required ({
+      String organizationId,
+      int memberKeyGeneration,
+      int vaultKeyVersion,
+    })
+    authority,
+    required String vaultId,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
+    final vaultCrypto = _vaultCrypto;
+    if (vaultCrypto == null) {
+      throw const FormatException('Canonical deletion requires current crypto');
+    }
+    _requireVaultKeyWrapperDescriptor(vault, authority, vaultId);
+    final member = MemberKeyAuthority.of(memberPrivateKey);
+    final opened = await vaultCrypto.openVaultProjection(
+      json: vault,
+      memberPrivateKey: memberPrivateKey,
+      memberKeyVersion: member.keyVersion,
+      organizationId: member.organizationId,
+      vaultId: vaultId,
+    );
+    try {
+      _requireVaultKeyWrapperScope(
+        organizationId: opened.organizationId,
+        vaultId: opened.vaultId,
+        wrappedKeyVersion: opened.wrapper.wrappedKeyVersion,
+        memberKeyGeneration: opened.wrapper.memberKeyGeneration,
+        authority: authority,
+        expectedVaultId: vaultId,
+      );
+      return opened;
+    } catch (_) {
+      _dispose([opened.vaultKey, opened.vaultDiscoveryKey]);
+      rethrow;
+    }
+  }
+
+  Future<void> _commitDeletion({
+    required EntryEntity expected,
+    required Object? baseRevision,
+    required EntryEnvelopeBundleModel bundle,
+    required bool Function() isSessionCurrent,
+  }) async {
+    final request = <String, dynamic>{
+      'baseRevision': baseRevision,
+      'newEntryKey': bundle.entryKey,
+      'memberSecret': bundle.memberSecret,
+      'memberIndex': bundle.memberIndex,
+    };
+    final response = await _commitAutoFillAwareMutation(
+      () {
+        // Check after native cache invalidation and before every transport retry.
+        if (!isSessionCurrent()) {
+          throw const CanonicalEntryDetailException(
+            CanonicalEntryDetailError.forbidden,
+          );
+        }
+        return _entries.deleteEntry(
+          expected.vaultId,
+          expected.id,
+          request,
+          isSessionCurrent: isSessionCurrent,
+        );
+      },
+      attempts: 2,
+      coordinate: AutoFillEntryCoordinate(
+        vaultId: expected.vaultId,
+        entryId: expected.id,
+      ),
+    );
+    if (response.statusCode == 409) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.conflict,
+      );
+    }
+    if (response.statusCode != 200) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
     }
   }
 
@@ -1507,7 +1647,8 @@ class CanonicalEntryDetailService
   }) async {
     if ((entry.state != MemberEntryState.archived &&
             entry.state != MemberEntryState.deleted) ||
-        entry.corrupt) {
+        entry.corrupt ||
+        entry.type == EntryType.unsupported) {
       throw const CanonicalEntryDetailException(
         CanonicalEntryDetailError.corrupt,
       );
@@ -1837,6 +1978,9 @@ class CanonicalEntryDetailService
         billingAddress: content['billingAddress'] as String?,
         notes: content['notes'] as String?,
         customFields: custom,
+      ),
+      EntryType.unsupported => throw const FormatException(
+        'Unsupported Entry type',
       ),
     };
     String? canonicalId(String id) => switch ((type, id)) {
@@ -2521,6 +2665,9 @@ class CanonicalEntryDetailService
   void _validateScope(Map<String, dynamic> value, EntryEntity expected) {
     if (value['vaultId'] != expected.vaultId || value['id'] != expected.id) {
       throw const FormatException('Entry scope mismatch');
+    }
+    if (expected.type == EntryType.unsupported) {
+      throw const FormatException('Unsupported Entry type');
     }
     _map(value, 'entryKey');
     _map(value, 'memberSecret');

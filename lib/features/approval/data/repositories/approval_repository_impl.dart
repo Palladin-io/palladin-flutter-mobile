@@ -13,6 +13,7 @@ import '../../../vault/data/datasources/vault_remote_datasource.dart';
 import '../../../vault/data/services/canonical_entry_detail_service.dart';
 import '../../../vault/data/services/agent_visibility_projector.dart';
 import '../../../vault/data/services/entry_v2_crypto_service.dart';
+import '../../../vault/data/services/member_sync_service.dart';
 import '../../../vault/data/services/vault_rotation_crypto_service.dart';
 import '../../../vault/data/datasources/vault_signing_key_remote_datasource.dart';
 import '../../../vault/data/services/vault_signing_key_migration_service.dart';
@@ -50,6 +51,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     required this._canonicalEntries,
     required this._discovery,
     required this._signingKeyMigration,
+    this._memberIndex,
     ScriptExecutionPackageService? scriptPackages,
   }) : _approval = approvalDatasource,
        _entries = entryDatasource,
@@ -66,6 +68,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
   final AgentDiscoveryRemote _discovery;
   final VaultSigningKeyMigrationService _signingKeyMigration;
   final ScriptExecutionPackageService _scriptPackages;
+  final MemberIndexReader? _memberIndex;
 
   @override
   Future<List<PendingGrant>> listPendingGrants() async {
@@ -358,6 +361,9 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
   }) async {
     if (recipientKeyVersion <= 0 || agentAccessEpoch <= 0) {
       throw const ApprovalException(ApprovalErrorKind.validation);
+    }
+    if (_memberIndex?.isUnsupported(vaultId, entryId) ?? false) {
+      throw const ApprovalException(ApprovalErrorKind.unsupportedEntryType);
     }
 
     final agentKeySuite = _sealingSuite(agentKeySuiteId);

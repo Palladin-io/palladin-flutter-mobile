@@ -17,6 +17,27 @@ ParsedFile _parsed(String s) {
 }
 
 void main() {
+  test('Palladin JSON marks an unknown type and drops its secret', () {
+    final result = _parsed(
+      jsonEncode({
+        'vaults': [
+          {
+            'name': 'Dev',
+            'entries': [
+              {'type': '1', 'name': 'GitHub', 'password': 'p'},
+              {'type': 'passkey', 'name': 'VPN', 'password': 'p'},
+            ],
+          },
+        ],
+      }),
+    );
+    expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
+      ('GitHub', false),
+      ('VPN', true),
+    ]);
+    expect(result.entries.last.password, isNull);
+  });
+
   group('CSV detection + parsing', () {
     test('generic / chromium CSV', () {
       const csv = 'name,url,username,password,note\n'

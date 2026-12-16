@@ -1186,6 +1186,7 @@ void configureDependencies(EnvConfig config) {
       signatures: getIt<VaultProtocolSignatureService>(),
       discovery: getIt<AgentDiscoveryRemoteDatasource>(),
       approval: getIt<ApprovalRemoteDatasource>(),
+      memberIndex: getIt<MemberSyncService>(),
     ),
   );
   getIt.registerLazySingleton<ApprovalRepository>(
@@ -1198,6 +1199,7 @@ void configureDependencies(EnvConfig config) {
       canonicalEntries: getIt<CanonicalEntryDetailService>(),
       discovery: getIt<AgentDiscoveryRemoteDatasource>(),
       signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
+      memberIndex: getIt<MemberSyncService>(),
       scriptPackages: getIt<ScriptExecutionPackageService>(),
     ),
   );

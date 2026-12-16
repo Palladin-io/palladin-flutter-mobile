@@ -555,6 +555,8 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
           payload['billingAddress'],
           Icons.home,
         );
+      case EntryType.unsupported:
+        break;
     }
 
     for (final field in CustomField.listFromPayload(payload)) {
@@ -847,6 +849,7 @@ String _typeLabel(AppLocalizations l10n, EntryType type) => switch (type) {
   EntryType.credential => l10n.entryTypeCredential,
   EntryType.script => l10n.entryTypeScript,
   EntryType.creditCard => l10n.entryTypeCreditCard,
+  EntryType.unsupported => l10n.entryTypeUnsupported,
 };
 
 String _shortId(String value) {

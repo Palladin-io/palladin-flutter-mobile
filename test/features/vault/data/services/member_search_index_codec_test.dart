@@ -58,6 +58,27 @@ void main() {
   setUp(() {
     key = testKeyFrom('vault-key', List.generate(32, (i) => i));
   });
+  test('a cache written with another set of Entry types is rebuilt', () {
+    final context = state().accessContext.toJson();
+    final olderApp = core.sealMemberSearchIndex(
+      rowsJson: '[]',
+      stream: core.MemberSearchIndexStream(
+        scope: jsonEncode(
+          Map.of(context)
+            ..remove('issuedAt')
+            ..remove('notAfter'),
+        ),
+        sequence: '1',
+        accessContext: jsonEncode(context),
+      ),
+      vaultKey: key,
+    );
+    expect(
+      codec.open(encoded: olderApp.encoded, state: state(), vaultKey: key),
+      throwsA(isA<MemberSearchIndexException>()),
+    );
+  });
+
   test('roundtrips all metadata without plaintext in storage', () async {
     final sealed = await codec.seal(
       entries: [entry('entry-a')],

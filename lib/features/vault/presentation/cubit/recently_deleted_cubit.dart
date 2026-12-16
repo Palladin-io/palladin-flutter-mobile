@@ -5,6 +5,7 @@ import '../../data/datasources/entry_remote_datasource.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../data/services/member_entry_list_service.dart';
 import '../../data/services/member_sync_service.dart';
+import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 
 sealed class RecentlyDeletedState {
@@ -189,7 +190,7 @@ class RecentlyDeletedCubit extends Cubit<RecentlyDeletedState> {
     }
     final matches = current.items.where((item) => item.entryId == entryId);
     final local = matches.length == 1 ? matches.single.presentation : null;
-    if (local == null || local.corrupt) {
+    if (local == null || local.corrupt || local.type == EntryType.unsupported) {
       _error(CanonicalEntryDetailError.notFound);
       return;
     }

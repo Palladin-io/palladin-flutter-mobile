@@ -1,3 +1,4 @@
+import '../../../vault/domain/entities/entry_entity.dart';
 import '../../domain/entities/recent_entry_entity.dart';
 
 /// DTO for one item in `GET /api/entries?sort=recent` response.
@@ -32,22 +33,13 @@ class RecentEntryModel {
       label: json['label'] as String,
       vaultId: json['vaultId'] as String,
       vaultName: json['vaultName'] as String,
-      type: _parseType(json['type']),
+      type: EntryTypeExtension.parse(json['type']).toWire(),
       currentRevision: json['currentRevision'] as String,
       currentKeyVersion: json['currentKeyVersion'] as int,
       icon: json['icon'] as String?,
       updatedAt: json['updatedAt'] as String,
       createdAt: json['createdAt'] as String,
     );
-  }
-
-  static int _parseType(dynamic raw) {
-    if (raw is int) return raw;
-    return switch (raw as String) {
-      'Key' || 'key' => 0,
-      'Credential' || 'credential' => 1,
-      _ => 0,
-    };
   }
 
   RecentEntryEntity toEntity() => RecentEntryEntity(

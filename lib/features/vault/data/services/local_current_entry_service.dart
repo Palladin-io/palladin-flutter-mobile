@@ -101,6 +101,9 @@ class LocalCurrentEntryService {
     Map<String, dynamic>? adaptedPayload;
     var returningSnapshot = false;
     try {
+      if (expected?.type == EntryType.unsupported) {
+        throw const FormatException('Unsupported Entry type');
+      }
       preparationAuthority?.requireProvider(_authorityProvider);
       final authority =
           preparationAuthority?.claims ?? await _authorityProvider.current();

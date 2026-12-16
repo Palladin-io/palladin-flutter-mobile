@@ -100,11 +100,15 @@ void main() {
       expect(EntryType.credential.deliveryPolicyCode(), 0);
     });
 
-    test('fromWire fails closed on an unknown ordinal', () {
-      // Unknown wire values default to credential — surfaces the safer
-      // two-field reveal panel rather than the single-secret panel.
-      expect(() => EntryTypeExtension.fromWire(99), throwsFormatException);
-      expect(() => EntryTypeExtension.fromWire(-1), throwsFormatException);
+    test('an unknown type is explicitly unsupported', () {
+      expect(EntryTypeExtension.fromWire(99), EntryType.unsupported);
+      expect(EntryTypeExtension.parse('passkey'), EntryType.unsupported);
+      expect(
+        EntryTypeExtension.fromWire(EntryType.unsupported.toWire()),
+        EntryType.unsupported,
+      );
+      expect(EntryType.unsupported.deliveryPolicyWire, throwsFormatException);
+      expect(EntryType.unsupported.deliveryPolicyCode, throwsFormatException);
     });
   });
 

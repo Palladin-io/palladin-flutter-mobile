@@ -417,7 +417,10 @@ class _AddEntryViewState extends State<_AddEntryView> {
       if (!mounted) return;
       setState(() {
         _vaultEntries = entries
-            .where((e) => e.type != EntryType.script)
+            .where(
+              (e) =>
+                  e.type != EntryType.script && e.type != EntryType.unsupported,
+            )
             .toList(growable: false);
       });
     } catch (_) {
@@ -672,6 +675,7 @@ class _AddEntryViewState extends State<_AddEntryView> {
           controller: _billingAddressController,
         ),
       ],
+      EntryType.unsupported => const [],
     };
   }
 
