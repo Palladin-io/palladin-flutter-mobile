@@ -19,10 +19,13 @@ import '../../../vault/presentation/pages/entry_detail_page.dart';
 import '../../../vault/presentation/widgets/confirm_entry_delete.dart';
 import '../../../vault/presentation/widgets/entry_form_utils.dart';
 import '../../../vault/presentation/widgets/entry_list_icon.dart';
+import '../../domain/entities/mcp_server.dart';
 import '../../domain/exceptions/mcp_exceptions.dart';
 import '../cubit/mcp_server_cubit.dart';
 import '../mcp_format.dart';
+import '../widgets/mcp_classification_sheet.dart';
 import '../widgets/mcp_details_tab.dart';
+import '../widgets/mcp_tool_browser.dart';
 
 /// Detail of an MCP server Entry. Opened through [EntryDetailPage.push].
 class McpEntryDetailPage extends StatelessWidget {
@@ -100,7 +103,7 @@ class _McpEntryDetailView extends StatefulWidget {
 
 class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     with SingleTickerProviderStateMixin {
-  static const _tabCount = 2;
+  static const _tabCount = 3;
   static const _padding = EdgeInsets.fromLTRB(
     AppSpacing.screenH,
     AppSpacing.section,
@@ -153,6 +156,10 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
                 padding: _padding,
               ),
             ),
+            _loaded(
+              state,
+              (loaded) => _tools(loaded, canClassify: canManageAccess),
+            ),
             EntryLogsTab(
               vaultId: entry.vaultId,
               entryId: entry.id,
@@ -163,6 +170,38 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
         ),
       ),
     );
+  }
+
+  Widget _tools(McpServerLoaded state, {required bool canClassify}) {
+    final server = state.server;
+    final tools = server.tools;
+    if (tools == null) {
+      return McpLoadError(
+        kind: McpErrorKind.unverified,
+        onRetry: context.read<McpServerCubit>().load,
+      );
+    }
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: _padding,
+          sliver: McpToolBrowser(
+            tools: tools,
+            skippedToolCount: server.skippedToolCount,
+            onOpen: canClassify && !state.busy
+                ? (tool) => _classify(server, tool)
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _classify(McpServer server, McpTool tool) async {
+    final cubit = context.read<McpServerCubit>();
+    final choice = await McpClassificationSheet.show(context, tool);
+    if (choice == null || cubit.isClosed) return;
+    await cubit.classifyTool(server, tool, choice.value);
   }
 
   Widget _loaded(
@@ -276,6 +315,7 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
             controller: tabs,
             tabs: [
               Tab(text: l10n.entryTabDetails),
+              Tab(text: l10n.mcpTabTools),
               Tab(text: l10n.vaultTabLogs),
             ],
           ),

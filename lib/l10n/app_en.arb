@@ -5280,5 +5280,35 @@
     }
   },
   "mcpErrorChanged": "This server changed. Check it and try again.",
-  "mcpErrorUnverified": "This server could not be verified."
+  "mcpErrorUnverified": "This server could not be verified.",
+  "mcpAccessRead": "Read",
+  "mcpAccessWrite": "Write",
+  "mcpAccessDestructive": "Destructive",
+  "mcpAccessUnknown": "Unknown",
+  "mcpToolsSearch": "Search tools",
+  "mcpToolsShown": "{shown} of {total}",
+  "@mcpToolsShown": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsNoMatches": "No matching tools",
+  "mcpCatalogChanged": "Changed",
+  "mcpRecentNew": "New",
+  "mcpToolClassification": "Classification",
+  "mcpAccessServerLabel": "Server label",
+  "mcpToolTextReduced": "Shortened description, not verified",
+  "mcpToolsSkipped": "{count, plural, =1{1 tool skipped} other{{count} tools skipped}}",
+  "@mcpToolsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

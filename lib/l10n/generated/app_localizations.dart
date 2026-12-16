@@ -11122,6 +11122,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This server could not be verified.'**
   String get mcpErrorUnverified;
+
+  /// No description provided for @mcpAccessRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get mcpAccessRead;
+
+  /// No description provided for @mcpAccessWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get mcpAccessWrite;
+
+  /// No description provided for @mcpAccessDestructive.
+  ///
+  /// In en, this message translates to:
+  /// **'Destructive'**
+  String get mcpAccessDestructive;
+
+  /// No description provided for @mcpAccessUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get mcpAccessUnknown;
+
+  /// No description provided for @mcpToolsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tools'**
+  String get mcpToolsSearch;
+
+  /// No description provided for @mcpToolsShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String mcpToolsShown(int shown, int total);
+
+  /// No description provided for @mcpToolsNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching tools'**
+  String get mcpToolsNoMatches;
+
+  /// No description provided for @mcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get mcpCatalogChanged;
+
+  /// No description provided for @mcpRecentNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get mcpRecentNew;
+
+  /// No description provided for @mcpToolClassification.
+  ///
+  /// In en, this message translates to:
+  /// **'Classification'**
+  String get mcpToolClassification;
+
+  /// No description provided for @mcpAccessServerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server label'**
+  String get mcpAccessServerLabel;
+
+  /// No description provided for @mcpToolTextReduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortened description, not verified'**
+  String get mcpToolTextReduced;
+
+  /// No description provided for @mcpToolsSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool skipped} other{{count} tools skipped}}'**
+  String mcpToolsSkipped(int count);
 }
 
 class _AppLocalizationsDelegate

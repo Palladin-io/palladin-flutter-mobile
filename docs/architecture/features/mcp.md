@@ -9,6 +9,9 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
   credentials only.
 - **Page:** `McpEntryDetailPage`, opened by `EntryDetailPage.push`. `McpServerCubit` follows
   the local index, keeps the server a member sees during a write, and forgets it on lock.
+- **Tools:** `McpToolBrowser` is a sliver with lazy rows, because a catalog holds up to 1000
+  tools with 8 KB descriptions. `McpClassificationSheet` returns the choice; the write names
+  the server the sheet was opened from.
 - **Data:** `McpRepositoryImpl` → `McpEntryReader` (which Entry revision may be opened),
   `McpCryptoService` (documents through the shared core), `McpRemoteDatasource`.
 

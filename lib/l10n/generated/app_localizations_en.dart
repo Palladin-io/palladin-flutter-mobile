@@ -6380,4 +6380,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpErrorUnverified => 'This server could not be verified.';
+
+  @override
+  String get mcpAccessRead => 'Read';
+
+  @override
+  String get mcpAccessWrite => 'Write';
+
+  @override
+  String get mcpAccessDestructive => 'Destructive';
+
+  @override
+  String get mcpAccessUnknown => 'Unknown';
+
+  @override
+  String get mcpToolsSearch => 'Search tools';
+
+  @override
+  String mcpToolsShown(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get mcpToolsNoMatches => 'No matching tools';
+
+  @override
+  String get mcpCatalogChanged => 'Changed';
+
+  @override
+  String get mcpRecentNew => 'New';
+
+  @override
+  String get mcpToolClassification => 'Classification';
+
+  @override
+  String get mcpAccessServerLabel => 'Server label';
+
+  @override
+  String get mcpToolTextReduced => 'Shortened description, not verified';
+
+  @override
+  String mcpToolsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools skipped',
+      one: '1 tool skipped',
+    );
+    return '$_temp0';
+  }
 }

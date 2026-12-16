@@ -1,3 +1,6 @@
+import 'dart:ui';
+
+import '../../../core/theme/app_colors.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/entities/mcp_server.dart';
 import '../domain/exceptions/mcp_exceptions.dart';
@@ -23,4 +26,21 @@ String mcpStatusLabel(AppLocalizations l10n, McpConnectionStatus status) =>
       McpConnectionStatus.reconnectRecommended =>
         l10n.mcpStatusReconnectRecommended,
       McpConnectionStatus.reconnectRequired => l10n.mcpStatusReconnectRequired,
+    };
+
+String mcpAccessLabel(AppLocalizations l10n, McpToolAccess access) =>
+    switch (access) {
+      McpToolAccess.read => l10n.mcpAccessRead,
+      McpToolAccess.write => l10n.mcpAccessWrite,
+      McpToolAccess.destructive => l10n.mcpAccessDestructive,
+      McpToolAccess.unknown => l10n.mcpAccessUnknown,
+    };
+
+/// Read and Unknown stay neutral; Unknown is told apart by its label.
+Color mcpAccessColor(McpToolAccess access, Brightness brightness) =>
+    switch (access) {
+      McpToolAccess.read => AppColors.onSurfaceMuted(brightness),
+      McpToolAccess.write => AppColors.change(brightness),
+      McpToolAccess.destructive => AppColors.brandRed,
+      McpToolAccess.unknown => AppColors.onSurfaceSubtle(brightness),
     };

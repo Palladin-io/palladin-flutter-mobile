@@ -1927,5 +1927,18 @@
   "mcpRefreshManual": "Ręczne",
   "mcpToolCount": "{count, plural, =1{1 narzędzie} few{{count} narzędzia} many{{count} narzędzi} other{{count} narzędzia}}",
   "mcpErrorChanged": "Ten serwer się zmienił. Sprawdź go i spróbuj ponownie.",
-  "mcpErrorUnverified": "Nie udało się zweryfikować tego serwera."
+  "mcpErrorUnverified": "Nie udało się zweryfikować tego serwera.",
+  "mcpAccessRead": "Odczyt",
+  "mcpAccessWrite": "Zapis",
+  "mcpAccessDestructive": "Destrukcyjne",
+  "mcpAccessUnknown": "Nieznany",
+  "mcpToolsSearch": "Szukaj narzędzi",
+  "mcpToolsShown": "{shown} z {total}",
+  "mcpToolsNoMatches": "Brak pasujących narzędzi",
+  "mcpCatalogChanged": "Zmienione",
+  "mcpRecentNew": "Nowe",
+  "mcpToolClassification": "Klasyfikacja",
+  "mcpAccessServerLabel": "Etykieta serwera",
+  "mcpToolTextReduced": "Skrócony opis, niezweryfikowany",
+  "mcpToolsSkipped": "Pominięte narzędzia: {count}"
 }

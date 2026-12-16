@@ -135,6 +135,14 @@ class McpServerCubit extends Cubit<McpServerState> {
     );
   }
 
+  /// [shown] is the server the member chose from; a newer one refuses the
+  /// write. A null [value] restores the server's own label.
+  Future<void> classifyTool(
+    McpServer shown,
+    McpTool tool,
+    McpToolClassification? value,
+  ) => _write((_) => repository.classifyTool(shown, tool, value));
+
   Future<void> _write(
     Future<void> Function(McpServer server) action, {
     (McpSetting, bool)? pendingSetting,

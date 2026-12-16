@@ -6444,4 +6444,47 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpErrorUnverified => 'Nie udało się zweryfikować tego serwera.';
+
+  @override
+  String get mcpAccessRead => 'Odczyt';
+
+  @override
+  String get mcpAccessWrite => 'Zapis';
+
+  @override
+  String get mcpAccessDestructive => 'Destrukcyjne';
+
+  @override
+  String get mcpAccessUnknown => 'Nieznany';
+
+  @override
+  String get mcpToolsSearch => 'Szukaj narzędzi';
+
+  @override
+  String mcpToolsShown(int shown, int total) {
+    return '$shown z $total';
+  }
+
+  @override
+  String get mcpToolsNoMatches => 'Brak pasujących narzędzi';
+
+  @override
+  String get mcpCatalogChanged => 'Zmienione';
+
+  @override
+  String get mcpRecentNew => 'Nowe';
+
+  @override
+  String get mcpToolClassification => 'Klasyfikacja';
+
+  @override
+  String get mcpAccessServerLabel => 'Etykieta serwera';
+
+  @override
+  String get mcpToolTextReduced => 'Skrócony opis, niezweryfikowany';
+
+  @override
+  String mcpToolsSkipped(int count) {
+    return 'Pominięte narzędzia: $count';
+  }
 }
