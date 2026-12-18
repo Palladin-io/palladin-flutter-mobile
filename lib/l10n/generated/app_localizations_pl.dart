@@ -6584,7 +6584,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get guardiansForeignVault => 'Sejf, do którego nie masz dostępu';
 
   @override
-  String get guardiansMemberAgents => 'Agenci';
+  String guardiansMemberOwned(int count) {
+    return 'Agenci tej osoby: $count';
+  }
+
+  @override
+  String get guardiansAllChoice => 'Wszyscy';
 
   @override
   String get guardiansDeactivate => 'Dezaktywuj';
@@ -6599,11 +6604,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansSoleBody => 'Najpierw trzeba dodać do nich kogoś innego.';
-
-  @override
-  String guardiansAllAgents(int count) {
-    return 'Agenci: $count';
-  }
 
   @override
   String get guardiansOneByOne => 'Każdy agent osobno';

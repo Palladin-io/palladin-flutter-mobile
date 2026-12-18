@@ -92,37 +92,41 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
             ],
           ),
           if (_agents.isNotEmpty) ...[
-            GuardianSectionLabel(l10n.guardiansMemberAgents, gapAbove: true),
+            GuardianSectionLabel(
+              l10n.guardiansMemberOwned(_agents.length),
+              gapAbove: true,
+            ),
             if (_agents.length <= _collapseAbove)
               AgentMetadataCard(rows: rows)
             else ...[
-              AgentMetadataCard(
-                rows: [
-                  GuardianRow(
-                    leading: const Icon(Icons.smart_toy_outlined, size: 22),
-                    title: l10n.guardiansAllAgents(_agents.length),
-                    subtitle: _commonChoice(l10n),
-                    subtitleColor: _owners.isEmpty ? AppColors.brandRed : null,
-                    trailing: _chevron(context),
-                    onTap: () => _choose(
-                      l10n,
-                      l10n.guardiansAllAgents(_agents.length),
-                      (choice) => setState(() {
-                        _owners.clear();
-                        if (choice != null) {
-                          for (final agent in _agents) {
-                            _owners[agent.agentId] = choice;
-                          }
-                        }
-                      }),
-                    ),
-                  ),
-                ],
+              _ChoiceRow(
+                label: l10n.guardiansAllChoice,
+                value: _commonChoice(l10n),
+                valueColor: _owners.isEmpty ? AppColors.brandRed : null,
+                icon: Icons.expand_more,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                onTap: () => _choose(
+                  l10n,
+                  l10n.guardiansMemberOwned(_agents.length),
+                  (choice) => setState(() {
+                    _owners.clear();
+                    if (choice != null) {
+                      for (final agent in _agents) {
+                        _owners[agent.agentId] = choice;
+                      }
+                    }
+                  }),
+                ),
               ),
-              _EachAgentHeader(
+              _ChoiceRow(
                 label: l10n.guardiansOneByOne,
-                summary: _distribution(l10n),
+                value: _distribution(l10n),
+                icon: _eachOpen ? Icons.expand_less : Icons.expand_more,
                 expanded: _eachOpen,
+                padding: EdgeInsets.only(
+                  top: AppSpacing.xs,
+                  bottom: _eachOpen ? AppSpacing.innerGap : AppSpacing.xs,
+                ),
                 onTap: () => setState(() => _eachOpen = !_eachOpen),
               ),
               if (_eachOpen) AgentMetadataCard(rows: rows),
@@ -259,20 +263,28 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   }
 }
 
-/// Collapsible "each Agent" row with the section label rhythm and no band
-/// below it while collapsed.
-class _EachAgentHeader extends StatelessWidget {
-  const _EachAgentHeader({
+/// Compact choice row in the section label rhythm: label, chevron and the
+/// current value; no band below it.
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
     required this.label,
-    required this.summary,
-    required this.expanded,
+    required this.value,
+    required this.icon,
+    required this.padding,
     required this.onTap,
+    this.valueColor,
+    this.expanded,
   });
 
   final String label;
-  final String summary;
-  final bool expanded;
+  final String value;
+  final Color? valueColor;
+  final IconData icon;
+  final EdgeInsets padding;
   final VoidCallback onTap;
+
+  /// Set for a row that expands content below it.
+  final bool? expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -280,19 +292,16 @@ class _EachAgentHeader extends StatelessWidget {
     return Semantics(
       button: true,
       expanded: expanded,
-      label: '$label: $summary',
+      label: '$label: $value',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: EdgeInsets.only(
-            top: AppSpacing.md,
-            bottom: expanded ? AppSpacing.innerGap : AppSpacing.xs,
-          ),
+          padding: padding,
           child: Row(
             children: [
-              // The label stays on one line; a long summary shortens instead.
+              // The label stays on one line; a long value shortens instead.
               Flexible(
                 flex: 0,
                 child: Text(
@@ -307,20 +316,20 @@ class _EachAgentHeader extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xs),
               Icon(
-                expanded ? Icons.expand_less : Icons.expand_more,
+                icon,
                 size: 16,
                 color: AppColors.onSurfaceSubtle(brightness),
               ),
               const SizedBox(width: AppSpacing.innerGap),
               Expanded(
                 child: Text(
-                  summary,
+                  value,
                   textAlign: TextAlign.end,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.onSurfaceMuted(brightness),
+                    color: valueColor ?? AppColors.onSurfaceMuted(brightness),
                   ),
                 ),
               ),

@@ -6509,7 +6509,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guardiansForeignVault => 'A vault you have no access to';
 
   @override
-  String get guardiansMemberAgents => 'Agents';
+  String guardiansMemberOwned(int count) {
+    return 'Agents owned: $count';
+  }
+
+  @override
+  String get guardiansAllChoice => 'All';
 
   @override
   String get guardiansDeactivate => 'Deactivate';
@@ -6524,11 +6529,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guardiansSoleBody => 'Someone else must be added to them first.';
-
-  @override
-  String guardiansAllAgents(int count) {
-    return 'Agents: $count';
-  }
 
   @override
   String get guardiansOneByOne => 'Each agent';

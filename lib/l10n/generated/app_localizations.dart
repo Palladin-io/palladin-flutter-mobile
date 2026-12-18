@@ -11285,11 +11285,17 @@ abstract class AppLocalizations {
   /// **'A vault you have no access to'**
   String get guardiansForeignVault;
 
-  /// No description provided for @guardiansMemberAgents.
+  /// No description provided for @guardiansMemberOwned.
   ///
   /// In en, this message translates to:
-  /// **'Agents'**
-  String get guardiansMemberAgents;
+  /// **'Agents owned: {count}'**
+  String guardiansMemberOwned(int count);
+
+  /// No description provided for @guardiansAllChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get guardiansAllChoice;
 
   /// No description provided for @guardiansDeactivate.
   ///
@@ -11314,12 +11320,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Someone else must be added to them first.'**
   String get guardiansSoleBody;
-
-  /// No description provided for @guardiansAllAgents.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents: {count}'**
-  String guardiansAllAgents(int count);
 
   /// No description provided for @guardiansOneByOne.
   ///
