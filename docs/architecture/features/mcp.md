@@ -27,9 +27,10 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 2. MemberSecrets come from the verified local cache, never from an endpoint, at exactly the
    revision on the screen. A changed revision fails as `McpErrorKind.changed`.
 3. `EntryRevisionFloors` keeps the highest revision this device opened per MCP and Key Entry,
-   next to the ciphertext cache. It is raised from decrypted index rows and opened secrets,
-   never from a response field; it survives lock and restart and is deleted only with the
-   account's local data. Below it a server is shown with a warning, and every seal, setting,
+   per Palladin origin and account, in its own database outside the account data a sign-out
+   deletes, because a server can force a sign-out. It holds only Entry ids and revisions, is
+   raised from decrypted index rows and opened secrets, never from a response field, and
+   survives lock, restart and sign-out. The app has no flow yet that removes it. Below it a server is shown with a warning, and every seal, setting,
    classification, scope change, delete and restore fails as `behind`. Token state, policy
    and catalog revisions may not go back within one session.
 4. Expected document revisions come from the response fields beside an envelope and key

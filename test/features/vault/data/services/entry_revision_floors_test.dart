@@ -1,59 +1,79 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/vault/data/services/entry_revision_floors.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_cache.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
-  late String path;
+  late Directory directory;
 
   setUpAll(sqfliteFfiInit);
 
   setUp(() async {
-    final directory = await Directory.systemTemp.createTemp('floors');
+    directory = await Directory.systemTemp.createTemp('floors');
     addTearDown(() => directory.delete(recursive: true));
-    path = '${directory.path}/db';
   });
 
-  Future<SqliteMemberSyncCache> open() async => SqliteMemberSyncCache(
-    databaseLoader: () =>
-        SqliteMemberSyncCache.openAt(path, factory: databaseFactoryFfi),
+  SqliteEntryRevisionFloors open({
+    String origin = 'https://api.palladin.io',
+    String? account = 'member',
+  }) => SqliteEntryRevisionFloors(
+    apiBaseUrl: origin,
+    accountId: () async => account,
+    databaseLoader: () => SqliteEntryRevisionFloors.openAt(
+      '${directory.path}/floors.db',
+      factory: databaseFactoryFfi,
+    ),
   );
 
   test('a floor survives a restart and is never lowered', () async {
-    final cache = await open();
-    expect(await cache.floorOf('vault', 'entry'), isNull);
-    await cache.raise('vault', {'entry': '7', 'key': '12'});
-    await cache.raise('vault', {'entry': '3', 'key': '13'});
+    final floors = open();
+    expect(await floors.floorOf('vault', 'entry'), isNull);
+    await floors.raise('vault', {'entry': '7', 'key': '12'});
+    await floors.raise('vault', {'entry': '3', 'key': '13'});
 
-    final restarted = await open();
+    final restarted = open();
     expect(await restarted.floorOf('vault', 'entry'), BigInt.from(7));
     expect(await restarted.floorOf('vault', 'key'), BigInt.from(13));
     expect(await restarted.floorOf('other', 'entry'), isNull);
   });
 
-  test('a new snapshot or a cleared Vault keeps it', () async {
-    final cache = await open();
-    await cache.raise('vault', {'entry': '7'});
-    await cache.beginSnapshot('vault', invalidateActive: true);
-    await cache.clearVault('vault');
-    expect(await cache.floorOf('vault', 'entry'), BigInt.from(7));
-  });
-
-  test("only the account's local data takes it along", () async {
-    final cache = await open();
-    await cache.raise('vault', {'entry': '7'});
-    await cache.clearQuarantinedProfile(await cache.quarantineProfile());
-    expect(await cache.floorOf('vault', 'entry'), isNull);
-  });
-
-  test('a read-only cache never writes one', () async {
-    final cache = SqliteMemberSyncCache(
-      databaseLoader: () =>
-          SqliteMemberSyncCache.openAt(path, factory: databaseFactoryFfi),
-      readOnly: true,
+  test('it belongs to one account at one Palladin origin', () async {
+    await open().raise('vault', {'entry': '7'});
+    expect(await open(account: 'other').floorOf('vault', 'entry'), isNull);
+    expect(
+      await open(
+        origin: 'https://api.stage.palladin.io/',
+      ).floorOf('vault', 'entry'),
+      isNull,
     );
-    await cache.raise('vault', {'entry': '7'});
-    expect(await cache.floorOf('vault', 'entry'), isNull);
+    expect(
+      await open(
+        origin: 'https://api.palladin.io/api',
+      ).floorOf('vault', 'entry'),
+      BigInt.from(7),
+    );
+  });
+
+  test('a signed-out device neither reads nor writes one', () async {
+    await open().raise('vault', {'entry': '7'});
+    final signedOut = open(account: null);
+    await signedOut.raise('vault', {'entry': '9'});
+    expect(await signedOut.floorOf('vault', 'entry'), isNull);
+    expect(await open().floorOf('vault', 'entry'), BigInt.from(7));
+  });
+
+  test('deleting the account data at sign-out keeps it', () async {
+    final floors = open();
+    await floors.raise('vault', {'entry': '7'});
+    final cache = SqliteMemberSyncCache(
+      databaseLoader: () => SqliteMemberSyncCache.openAt(
+        '${directory.path}/cache.db',
+        factory: databaseFactoryFfi,
+      ),
+    );
+    await cache.clearQuarantinedProfile(await cache.quarantineProfile());
+    expect(await open().floorOf('vault', 'entry'), BigInt.from(7));
   });
 }

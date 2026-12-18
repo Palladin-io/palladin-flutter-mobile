@@ -548,7 +548,7 @@ void configureDependencies(EnvConfig config) {
   getIt.registerLazySingleton<SharedMemberDatabase>(
     () => SharedMemberDatabase(source: getIt<AutoFillSourceAccessService>()),
   );
-  getIt.registerLazySingleton<SqliteMemberSyncCache>(
+  getIt.registerLazySingleton<MemberSyncCache>(
     () => SqliteMemberSyncCache(
       databaseLoader: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
           ? getIt<SharedMemberDatabase>().open
@@ -561,11 +561,11 @@ void configureDependencies(EnvConfig config) {
           : null,
     ),
   );
-  getIt.registerLazySingleton<MemberSyncCache>(
-    () => getIt<SqliteMemberSyncCache>(),
-  );
   getIt.registerLazySingleton<EntryRevisionFloors>(
-    () => getIt<SqliteMemberSyncCache>(),
+    () => SqliteEntryRevisionFloors(
+      apiBaseUrl: config.apiBaseUrl,
+      accountId: () => getIt<SecureTokenStorage>().userId,
+    ),
   );
   getIt.registerLazySingleton<MemberSyncSessionAuthorityProvider>(
     () => MemberSyncSessionAuthorityProvider(getIt<SecureTokenStorage>()),
