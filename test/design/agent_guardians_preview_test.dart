@@ -371,7 +371,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Cost Explorer, Rola wdrożeniowa, Konto główne AWS +1'),
+        find.text('Cost Explorer, Rola wdrożeniowa, Konto główne AWS\u00A0+1'),
         findsOneWidget,
       );
       await tester.tap(find.byIcon(Icons.info_outline).last);

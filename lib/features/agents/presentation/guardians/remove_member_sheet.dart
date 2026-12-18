@@ -192,7 +192,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   ) => [
     names.take(3).join(separator),
     if (names.length > 3) l10n.guardiansMoreCount(names.length - 3),
-  ].join(' ');
+  ].join('\u00A0'); // "+N" never wraps away from the last name.
 
   /// Access revoked from other people's Vaults, then the Vaults that go with
   /// this person.
@@ -249,7 +249,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
             padding: _rowPadding,
             child: Row(
               children: [
-                Flexible(
+                Expanded(
                   child: title(l10n.guardiansPersonOnlyVaults(solo), solo),
                 ),
                 Tooltip(
