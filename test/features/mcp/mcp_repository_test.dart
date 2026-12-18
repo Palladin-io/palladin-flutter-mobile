@@ -217,6 +217,56 @@ void main() {
       });
     });
 
+    group('the catalog opened on the core thread', () {
+      Future<Object?> openAfter(void Function() interruption) async {
+        final model = await remote.server(mcpVaultId, mcpEntryId);
+        final session = harness.reader.session();
+        final pending = hostMcpCrypto.openDocuments(
+          session,
+          mcpMaterial(),
+          model,
+        );
+        interruption();
+        try {
+          return await pending;
+        } on McpException catch (error) {
+          return error.kind;
+        }
+      }
+
+      test('is opened while the session lasts', () async {
+        final opened = await openAfter(() {});
+        expect(
+          (opened! as ({Map<String, dynamic> policy, String? catalog})).catalog,
+          isNotNull,
+        );
+      });
+
+      test('is dropped when a lock comes first', () async {
+        expect(await openAfter(harness.sessions.clear), McpErrorKind.locked);
+      });
+
+      test('is dropped after an account switch', () async {
+        expect(
+          await openAfter(() {
+            harness.sessions.clear();
+            harness.unlock();
+          }),
+          McpErrorKind.locked,
+        );
+      });
+
+      test('is never started without a session', () async {
+        final model = await remote.server(mcpVaultId, mcpEntryId);
+        final session = harness.reader.session();
+        harness.sessions.clear();
+        expect(
+          () => hostMcpCrypto.openDocuments(session, mcpMaterial(), model),
+          throwsA(isA<McpException>()),
+        );
+      });
+    });
+
     test('drops a server opened before a lock', () async {
       final pending = load();
       harness.sessions.clear();

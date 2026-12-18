@@ -7,6 +7,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../models/mcp_server_model.dart';
+import 'mcp_entry_reader.dart';
 import 'mcp_server_material.dart';
 
 /// The opened documents a member sees, with the revisions they came from.
@@ -88,16 +89,20 @@ class McpCryptoService {
 
   /// Opens the policy and the catalog with the server's keys. The catalog
   /// stays text: [shownDocuments] decodes it away from the UI isolate.
-  ({Map<String, dynamic> policy, String? catalog}) openDocuments(
+  Future<({Map<String, dynamic> policy, String? catalog})> openDocuments(
+    McpSession session,
     McpServerMaterial material,
     McpServerModel server,
-  ) {
+  ) async {
     final policy = _open('mcpToolPolicy', material.policyKey, {
       ...material.scope,
       'policyRevision': server.policyRevision,
       'stateKeyVersion': material.stateKeyVersion,
     }, server.policy);
-    return (policy: policy, catalog: _openCatalog(material, server, policy));
+    return (
+      policy: policy,
+      catalog: await _openCatalog(session, material, server, policy),
+    );
   }
 
   /// Decodes an opened catalog of up to 1000 tools and classifies each tool
@@ -137,38 +142,46 @@ class McpCryptoService {
     );
   }
 
-  String? _openCatalog(
+  /// The catalog is the one large object, so the core opens it on its own
+  /// thread. Nothing starts after a lock, and a result that arrives after one
+  /// is dropped.
+  Future<String?> _openCatalog(
+    McpSession session,
     McpServerMaterial material,
     McpServerModel server,
     Map<String, dynamic> policy,
-  ) {
+  ) async {
     final context = {
       ...material.scope,
       'catalogRevision': server.catalogRevision,
     };
+    session.requireCurrent();
+    String? opened;
     try {
       // The server's column alone cannot switch the approval check off.
-      if (server.autoApproveToolChanges &&
-          policy['autoApproveToolChanges'] == true) {
-        return core.mcpOpenObject(
-          kind: 'mcpCatalog',
-          key: material.catalogKey,
-          contextJson: jsonEncode(context),
-          envelopeJson: jsonEncode(server.catalog),
-        );
-      }
-      return core.mcpOpenApprovedCatalog(
-        key: material.catalogKey,
-        contextJson: jsonEncode({
-          ...context,
-          'approvedCatalogRef': policy['approvedCatalogRef'],
-          'approvedToolsDigest': policy['approvedToolsDigest'],
-        }),
-        envelopeJson: jsonEncode(server.catalog),
-      );
+      opened =
+          server.autoApproveToolChanges &&
+              policy['autoApproveToolChanges'] == true
+          ? await core.mcpOpenObjectAsync(
+              kind: 'mcpCatalog',
+              key: material.catalogKey,
+              contextJson: jsonEncode(context),
+              envelopeJson: jsonEncode(server.catalog),
+            )
+          : await core.mcpOpenApprovedCatalogAsync(
+              key: material.catalogKey,
+              contextJson: jsonEncode({
+                ...context,
+                'approvedCatalogRef': policy['approvedCatalogRef'],
+                'approvedToolsDigest': policy['approvedToolsDigest'],
+              }),
+              envelopeJson: jsonEncode(server.catalog),
+            );
     } on core.PalladinCryptoException {
-      return null;
+      opened = null;
     }
+    session.requireCurrent();
+    return opened;
   }
 
   /// Host of [url] as the core reads it; Dart's `Uri` writes international

@@ -51,8 +51,8 @@ class McpRepositoryImpl implements McpRepository {
       session,
       entry,
       readOnly: true,
-      (material) => (
-        opened: _crypto.openDocuments(material, model),
+      (material) async => (
+        opened: await _crypto.openDocuments(session, material, model),
         details: _details(vaultId, material, model),
       ),
     );
