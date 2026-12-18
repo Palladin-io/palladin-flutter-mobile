@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_edit_sign_in.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_session_revoker.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_server_editing.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
@@ -234,6 +235,30 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
     leases.add(reconnect);
     if (leaseFailure case final failure?) throw failure;
     return _lease();
+  }
+
+  /// Token states stored with `PUT …/reconnection`; [reconnectionFailure]
+  /// is thrown instead.
+  final reconnections = <Map<String, dynamic>>[];
+  Object? reconnectionFailure;
+
+  @override
+  Future<void> storeReconnection(
+    String vaultId,
+    String entryId, {
+    required String leaseToken,
+    required String? expectedStateRevision,
+    required Map<String, Object?> tokenState,
+  }) async {
+    if (reconnectionFailure case final failure?) throw failure;
+    reconnections.add(
+      _wire({
+        'leaseToken': leaseToken,
+        'expectedStateRevision': expectedStateRevision,
+        'tokenState': tokenState,
+      }),
+    );
+    events.add('reconnection');
   }
 
   Map<String, dynamic> _lease() => _wire({
@@ -700,6 +725,8 @@ class MockCanonical extends Mock implements CanonicalEntryDetailService {}
 
 class MockRevoker extends Mock implements McpSessionRevoker {}
 
+class MockEditSignIn extends Mock implements McpEditSignIn {}
+
 /// Server editing with the keys of the vectors.
 McpServerEditing mcpEditing(
   McpReaderHarness harness,
@@ -707,6 +734,7 @@ McpServerEditing mcpEditing(
   CanonicalEntryDetailService? canonical,
   McpSessionRevoker? revoker,
   MemoryRevisionFloors? revoked,
+  McpEditSignIn? signIn,
 }) {
   final floors = revoked ?? MemoryRevisionFloors();
   return McpServerEditing(
@@ -717,6 +745,7 @@ McpServerEditing mcpEditing(
     floors: harness.floors,
     revoked: floors,
     revoker: revoker ?? MockRevoker(),
+    signIn: signIn ?? MockEditSignIn(),
     crypto: hostMcpCrypto,
   );
 }

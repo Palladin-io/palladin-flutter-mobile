@@ -43,6 +43,7 @@ void main() {
     when(
       () => harness.repository.updateServer(any(), any()),
     ).thenAnswer((_) async => McpPreviousSession.none);
+    when(() => harness.repository.cancelEditSignIn()).thenReturn(null);
     return harness;
   }
 
@@ -141,5 +142,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(saved(harness).keyConnection!.keyEntryId, 'key');
     expect(find.textContaining('End the previous session'), findsOneWidget);
+  });
+
+  testWidgets('a new OAuth address saves only after its own sign-in', (
+    tester,
+  ) async {
+    final harness = serve(auth: McpAuthKind.oauth, headers: const []);
+    when(() => harness.repository.signInForEdit(any(), any())).thenAnswer(
+      (_) async => const McpSignInAccount(
+        signInHost: 'auth.eu.posthog.example',
+        account: 'synthetic@example.invalid',
+      ),
+    );
+    await openEdit(tester, harness);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'https://mcp.posthog.example/mcp'),
+      'https://eu.posthog.example/mcp',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    verifyNever(() => harness.repository.updateServer(any(), any()));
+
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    verify(
+      () => harness.repository.signInForEdit(
+        any(),
+        'https://eu.posthog.example/mcp',
+      ),
+    ).called(1);
+    expect(find.text('auth.eu.posthog.example'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final edit = saved(harness);
+    expect(edit.oauthUrl, 'https://eu.posthog.example/mcp');
+    expect(edit.keyConnection, isNull);
+  });
+
+  testWidgets('changing the address again needs another sign-in', (
+    tester,
+  ) async {
+    final harness = serve(auth: McpAuthKind.oauth, headers: const []);
+    when(() => harness.repository.signInForEdit(any(), any())).thenAnswer(
+      (_) async => const McpSignInAccount(
+        signInHost: 'auth.eu.posthog.example',
+        account: null,
+      ),
+    );
+    await openEdit(tester, harness);
+    final url = find.widgetWithText(
+      TextField,
+      'https://mcp.posthog.example/mcp',
+    );
+    await tester.enterText(url, 'https://eu.posthog.example/mcp');
+    await tester.pump();
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'https://eu.posthog.example/mcp'),
+      'https://us.posthog.example/mcp',
+    );
+    await tester.pump();
+    expect(find.text('Sign in'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    verifyNever(() => harness.repository.updateServer(any(), any()));
   });
 }

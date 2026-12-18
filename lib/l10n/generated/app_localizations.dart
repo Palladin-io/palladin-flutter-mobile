@@ -12054,6 +12054,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use an API key'**
   String get mcpAddUseApiKey;
+
+  /// No description provided for @mcpErrorSignInUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This address offers no sign-in'**
+  String get mcpErrorSignInUnavailable;
 }
 
 class _AppLocalizationsDelegate

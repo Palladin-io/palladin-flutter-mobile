@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/mcp/data/repositories/mcp_repository_impl.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_crypto_service.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_server_material.dart';
+import 'package:mobile_palladin/features/mcp/data/upstream/mcp_oauth_client.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -18,14 +21,16 @@ void main() {
   late MemoryRevisionFloors revoked;
   late MockCanonical canonical;
   late MockRevoker revoker;
+  late MockEditSignIn signIn;
   late McpRepositoryImpl repository;
   Uint8List? edited;
   ({String issuer, Map<dynamic, dynamic> tokens})? revokedWith;
   final otherGrant = mcpIds['otherId']!;
 
-  setUpAll(
-    () => registerFallbackValue(McpReaderHarness.entry(EntryType.mcp, '3')),
-  );
+  setUpAll(() {
+    registerFallbackValue(McpReaderHarness.entry(EntryType.mcp, '3'));
+    registerFallbackValue(signedIn());
+  });
 
   setUp(() {
     edited = null;
@@ -34,6 +39,11 @@ void main() {
     revoked = MemoryRevisionFloors();
     canonical = MockCanonical();
     revoker = MockRevoker();
+    signIn = MockEditSignIn();
+    when(() => signIn.discard(any())).thenAnswer((invocation) async {
+      remote.events.add('discard');
+      (invocation.positionalArguments.single as McpSignedIn).tokenState.clear();
+    });
     when(
       () => canonical.prepareMcpUpdate(
         expected: any(named: 'expected'),
@@ -76,6 +86,7 @@ void main() {
         canonical: canonical,
         revoker: revoker,
         revoked: revoked,
+        signIn: signIn,
       ),
       crypto: hostMcpCrypto,
       remote: remote,
@@ -274,6 +285,88 @@ void main() {
     expect(remote.leases, isEmpty);
     expect(remote.events, isEmpty);
   });
+
+  group('a new OAuth sign-in', () {
+    const url = 'https://other.example.com/mcp';
+    late McpSignedIn pending;
+    setUp(() {
+      pending = signedIn();
+      when(() => signIn.take(mcpEntryId, url)).thenReturn(pending);
+    });
+    const edit = McpServerEdit(
+      name: 'Analytics',
+      description: '',
+      oauthUrl: url,
+      extraHeaders: McpExtraHeadersChoice.remove,
+    );
+
+    test(
+      'saves the new address, then its tokens, then ends the old session',
+      () async {
+        expect(await save(edit), McpPreviousSession.revoked);
+        expect(remote.events, ['update', 'reconnection', 'revoke']);
+        expect(remote.leases, [true, true]);
+        expect(remote.updates.single['resetConnection'], isTrue);
+        expect(content()['auth'], {
+          'kind': 'oauth',
+          'issuer': 'https://auth.other.example.com',
+          'resource': url,
+          'scopes': ['mcp'],
+          'preRegisteredClient': null,
+          'subject': 'synthetic-subject',
+          'accountLabel': 'synthetic@example.invalid',
+        });
+        // The tokens open only for the new issuer and the new server.
+        final stored = remote.reconnections.single;
+        final material = McpServerMaterial.open(
+          edited!,
+          scope: {...mcpScope, 'entryId': mcpEntryId},
+        );
+        final revision = stored['expectedStateRevision'] as String?;
+        final tokens = hostMcpCrypto.openTokenState(
+          material,
+          stateRevision: McpCryptoService.nextRevision(revision ?? '0'),
+          tokenState: stored['tokenState'] as Map<String, dynamic>,
+        );
+        expect(tokens['accessToken'], 'synthetic-new-access');
+        material.dispose();
+        // The old tokens go only to the old issuer.
+        expect(revokedWith!.issuer, 'https://auth.example.com');
+        expect(
+          revokedWith!.tokens['accessToken'],
+          isNot('synthetic-new-access'),
+        );
+        expect(pending.tokenState, isEmpty);
+      },
+    );
+
+    test(
+      'a refused save ends the new tokens and keeps the old session',
+      () async {
+        remote.updateFailure = conflict('stale-revision');
+        await expectLater(save(edit), throwsA(isA<McpException>()));
+        expect(remote.events, ['discard']);
+        expect(remote.reconnections, isEmpty);
+      },
+    );
+
+    test(
+      'tokens that cannot be stored end, and the old session still ends',
+      () async {
+        remote.reconnectionFailure = conflict('mcp-lease-held');
+        expect(await save(edit), McpPreviousSession.revoked);
+        expect(remote.events, ['update', 'discard', 'revoke']);
+      },
+    );
+
+    test('a save without the sign-in it names sends nothing', () async {
+      when(
+        () => signIn.take(mcpEntryId, url),
+      ).thenThrow(const McpException(McpErrorKind.signInNotCompleted));
+      await expectLater(save(edit), throwsA(isA<McpException>()));
+      expect(remote.events, isEmpty);
+    });
+  });
 }
 
 DioException conflict(String code) => DioException(
@@ -283,4 +376,24 @@ DioException conflict(String code) => DioException(
     statusCode: 409,
     data: {'code': code},
   ),
+);
+
+McpSignedIn signedIn() => McpSignedIn(
+  issuer: 'https://auth.other.example.com',
+  resource: 'https://other.example.com/mcp',
+  accountLabel: 'synthetic@example.invalid',
+  tokenState: {
+    'schema': 'palladin.mcp-token-state.v1',
+    'issuer': 'https://auth.other.example.com',
+    'serverOrigin': 'https://other.example.com',
+    'clientId': 'synthetic-client',
+    'clientSecret': null,
+    'accessToken': 'synthetic-new-access',
+    'accessTokenExpiresAt': '2026-12-18T13:00:00Z',
+    'refreshToken': 'synthetic-new-refresh',
+    'refreshTokenExpiresAt': null,
+    'obtainedAt': '2026-12-18T12:00:00Z',
+    'scopes': ['mcp'],
+    'subject': 'synthetic-subject',
+  },
 );

@@ -19,6 +19,8 @@ String mcpErrorMessage(AppLocalizations l10n, McpErrorKind kind) =>
       McpErrorKind.rotationPending => l10n.mcpRotationPending,
       McpErrorKind.accessNotEnded => l10n.mcpAccessNotEnded,
       McpErrorKind.extraHeadersUndecided => l10n.mcpErrorExtraHeadersUndecided,
+      McpErrorKind.signInNotCompleted => l10n.mcpAddNotCompleted,
+      McpErrorKind.signInUnavailable => l10n.mcpErrorSignInUnavailable,
       McpErrorKind.networkError => l10n.errorCannotConnectToServer,
     };
 

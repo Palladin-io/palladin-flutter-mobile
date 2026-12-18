@@ -5,6 +5,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/supplied_text.dart';
+import '../../../../core/widgets/accent_button.dart';
 import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_dropdown_field.dart';
@@ -18,6 +19,7 @@ import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../../public_asset_catalog/domain/services/website_icon_service.dart';
 import '../../../public_asset_catalog/presentation/website_icon_auto_resolver.dart';
+import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../vault/presentation/widgets/entry_form_widgets.dart';
 import '../../../vault/presentation/widgets/entry_icon_tile.dart';
 import '../../../vault/presentation/widgets/vault_visuals.dart';
@@ -26,9 +28,9 @@ import '../../domain/repositories/mcp_repository.dart';
 import '../cubit/mcp_server_edit_cubit.dart';
 import '../mcp_format.dart';
 
-/// Edits a saved server: name, description and icon, and for a server with
-/// an API key its address, header and Key Entry. An OAuth server can move to
-/// an API key; a new OAuth sign-in belongs to the add flow.
+/// Edits a saved server: name, description and icon, its address, and the
+/// sign-in: an API key with its header and Key Entry, or OAuth. A new address
+/// or a switch to OAuth needs a new sign-in, saved with the edit.
 class McpServerEditPage extends StatelessWidget {
   const McpServerEditPage({super.key, required this.server});
 
@@ -167,16 +169,19 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
     );
   }
 
+  /// Whether the server at the entered address needs a new sign-in.
+  bool _needsSignIn(McpServerConnection saved) =>
+      _auth == McpAuthKind.oauth &&
+      (saved.authKind != McpAuthKind.oauth || _url.text.trim() != saved.url);
+
   /// Asks before a key or extra headers reach another origin; null cancels.
   Future<({McpExtraHeadersChoice? headers})?> _confirmHost(
     McpServerConnection saved,
-    McpKeyConnection next,
-  ) async {
-    final from = _origin(saved.url), to = _origin(next.url);
+    String url, {
+    required bool sendsKey,
+  }) async {
+    final from = _origin(saved.url), to = _origin(url);
     if (from == null || to == null || from == to) return (headers: null);
-    final sendsKey =
-        saved.authKind == McpAuthKind.apiKey &&
-        saved.keyEntryId == next.keyEntryId;
     final headers = saved.extraHeaderNames;
     if (!sendsKey && headers.isEmpty) return (headers: null);
     McpExtraHeadersChoice? choice;
@@ -196,7 +201,7 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
               if (sendsKey) '${l10n.mcpHostChangeKey}\n',
               l10n.mcpHostChangeBody(
                 Uri.parse(saved.url).authority,
-                Uri.parse(next.url).authority,
+                Uri.parse(url).authority,
               ),
             ].join('\n'),
             choice: headers.isEmpty
@@ -219,9 +224,17 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
   Future<void> _save(McpServerConnection saved) async {
     final cubit = context.read<McpServerEditCubit>();
     final connection = _keyConnection;
+    final oauthUrl = _needsSignIn(saved) ? _url.text.trim() : null;
     var headers = (headers: null as McpExtraHeadersChoice?);
-    if (connection != null) {
-      final decision = await _confirmHost(saved, connection);
+    if (connection != null || oauthUrl != null) {
+      final decision = await _confirmHost(
+        saved,
+        connection?.url ?? oauthUrl!,
+        sendsKey:
+            connection != null &&
+            saved.authKind == McpAuthKind.apiKey &&
+            saved.keyEntryId == connection.keyEntryId,
+      );
       if (decision == null || !mounted) return;
       headers = decision;
     }
@@ -235,6 +248,7 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
         description: _description.text,
         icon: _iconChanged ? (reference: _icon) : null,
         keyConnection: connection,
+        oauthUrl: oauthUrl,
         extraHeaders: headers.headers,
       ),
     );
@@ -320,12 +334,20 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
     final busy = state is McpServerEditReady && state.busy;
     final keys = getIt<McpRepository>().keyEntries(_server.entry.vaultId);
     final apiKey = _auth == McpAuthKind.apiKey;
+    final needsSignIn = saved != null && _needsSignIn(saved);
+    // A sign-in counts only for the address it was made for.
+    final signedIn = switch (state) {
+      McpServerEditReady(signedIn: final s?) when s.url == _url.text.trim() =>
+        s.account,
+      _ => null,
+    };
     final complete =
         _name.text.trim().isNotEmpty &&
         (!apiKey ||
             (_origin(_url.text) != null &&
                 _header.text.trim().isNotEmpty &&
-                _keyEntryId != null));
+                _keyEntryId != null)) &&
+        (!needsSignIn || signedIn != null);
     const gap = SizedBox(height: AppSpacing.fieldGap);
     return Column(
       children: [
@@ -383,14 +405,11 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
                     value: _auth,
                     enabled: !busy,
                     items: [
-                      // A new OAuth sign-in starts in the add flow.
                       for (final kind in McpAuthKind.values)
-                        if (kind == McpAuthKind.apiKey ||
-                            saved.authKind == McpAuthKind.oauth)
-                          DropdownMenuItem(
-                            value: kind,
-                            child: Text(mcpAuthLabel(l10n, kind)),
-                          ),
+                        DropdownMenuItem(
+                          value: kind,
+                          child: Text(mcpAuthLabel(l10n, kind)),
+                        ),
                     ],
                     onChanged: (kind) {
                       if (kind == null) return;
@@ -401,7 +420,7 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
                     },
                   ),
                 ],
-                if (apiKey) ...[
+                if (saved != null) ...[
                   gap,
                   OnboardingTextField(
                     controller: _url,
@@ -413,6 +432,20 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
                       if (!_manualIcon) _iconResolver.resolve(_host(url) ?? '');
                     },
                   ),
+                ],
+                if (needsSignIn) ...[
+                  gap,
+                  _SignIn(
+                    account: signedIn,
+                    busy: busy,
+                    onSignIn: _origin(_url.text) == null
+                        ? null
+                        : () => context.read<McpServerEditCubit>().signIn(
+                            _url.text.trim(),
+                          ),
+                  ),
+                ],
+                if (apiKey) ...[
                   gap,
                   OnboardingTextField(
                     controller: _header,
@@ -455,6 +488,49 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
       ],
     );
   }
+}
+
+/// The new sign-in: its host and account once done, else the action.
+class _SignIn extends StatelessWidget {
+  const _SignIn({
+    required this.account,
+    required this.busy,
+    required this.onSignIn,
+  });
+
+  final McpSignInAccount? account;
+  final bool busy;
+  final VoidCallback? onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final signedIn = account;
+    if (signedIn == null) {
+      return AccentButton(
+        label: l10n.mcpAddSignIn,
+        onPressed: busy ? null : onSignIn,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _row(l10n.mcpFieldSignInHost, signedIn.signInHost),
+        if (signedIn.account case final name?)
+          _row(l10n.mcpAddAccount, isolatedSuppliedText(name)),
+      ],
+    );
+  }
+
+  static Widget _row(String label, String value) => EntryFieldRow(
+    icon: Icons.info_outline,
+    value: value,
+    wrap: true,
+    isMasked: false,
+    revealed: true,
+    onToggleReveal: null,
+    onCopy: null,
+  ).labeled(label);
 }
 
 /// Keep or remove all extra headers; nothing is preselected.

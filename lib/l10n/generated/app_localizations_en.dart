@@ -6941,4 +6941,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpAddUseApiKey => 'Use an API key';
+
+  @override
+  String get mcpErrorSignInUnavailable => 'This address offers no sign-in';
 }

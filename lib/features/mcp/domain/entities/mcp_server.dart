@@ -208,6 +208,7 @@ class McpServerEdit {
     required this.description,
     this.icon,
     this.keyConnection,
+    this.oauthUrl,
     this.extraHeaders,
   });
 
@@ -216,8 +217,20 @@ class McpServerEdit {
   final ({String? reference})? icon;
   final McpKeyConnection? keyConnection;
 
+  /// The address of a new OAuth sign-in made for this edit.
+  final String? oauthUrl;
+
   /// Required when the server moves to another origin with extra headers.
   final McpExtraHeadersChoice? extraHeaders;
+}
+
+/// A new sign-in as the member sees it; the provider names the account and
+/// nothing confirms it.
+class McpSignInAccount {
+  const McpSignInAccount({required this.signInHost, required this.account});
+
+  final String signInHost;
+  final String? account;
 }
 
 /// The result of a saved edit that ended an OAuth session.

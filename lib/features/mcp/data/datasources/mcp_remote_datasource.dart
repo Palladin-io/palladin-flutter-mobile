@@ -103,6 +103,22 @@ class McpRemoteDatasource {
     Map<String, Object?> update,
   ) => _dio.put<void>(_path(vaultId, entryId), data: update);
 
+  /// The tokens of a new sign-in, under a reconnect lease.
+  Future<void> storeReconnection(
+    String vaultId,
+    String entryId, {
+    required String leaseToken,
+    required String? expectedStateRevision,
+    required Map<String, Object?> tokenState,
+  }) => _dio.put<void>(
+    '${_path(vaultId, entryId)}/reconnection',
+    data: {
+      'leaseToken': leaseToken,
+      'expectedStateRevision': expectedStateRevision,
+      'tokenState': tokenState,
+    },
+  );
+
   Future<void> rotateStateKey(
     String vaultId,
     String entryId,

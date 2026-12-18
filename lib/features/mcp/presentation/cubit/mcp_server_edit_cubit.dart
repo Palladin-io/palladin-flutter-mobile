@@ -24,11 +24,23 @@ final class McpServerEditReady extends McpServerEditState {
     required this.connection,
     this.busy = false,
     this.error,
+    this.signedIn,
   });
 
   final McpServerConnection connection;
   final bool busy;
   final McpErrorKind? error;
+
+  /// The new sign-in waiting for the save, with the address it is for.
+  final ({String url, McpSignInAccount account})? signedIn;
+
+  McpServerEditReady copy({bool busy = false, McpErrorKind? error}) =>
+      McpServerEditReady(
+        connection: connection,
+        busy: busy,
+        error: error,
+        signedIn: signedIn,
+      );
 }
 
 final class McpServerEditSaved extends McpServerEditState {
@@ -53,18 +65,53 @@ class McpServerEditCubit extends Cubit<McpServerEditState> {
     }
   }
 
-  Future<void> save(McpServerEdit edit) async {
+  /// Signs in in the system browser for the server at [url].
+  Future<void> signIn(String url) async {
     final current = state;
     if (current is! McpServerEditReady || current.busy) return;
     emit(McpServerEditReady(connection: current.connection, busy: true));
     try {
-      final previous = await repository.updateServer(server, edit);
-      if (!isClosed) emit(McpServerEditSaved(previous));
+      final account = await repository.signInForEdit(server, url);
+      if (isClosed) return;
+      emit(
+        McpServerEditReady(
+          connection: current.connection,
+          signedIn: (url: url, account: account),
+        ),
+      );
     } on McpException catch (error) {
       if (isClosed) return;
       emit(
         McpServerEditReady(connection: current.connection, error: error.kind),
       );
     }
+  }
+
+  Future<void> save(McpServerEdit edit) async {
+    final current = state;
+    if (current is! McpServerEditReady || current.busy) return;
+    emit(current.copy(busy: true));
+    try {
+      final previous = await repository.updateServer(server, edit);
+      if (!isClosed) emit(McpServerEditSaved(previous));
+    } on McpException catch (error) {
+      if (isClosed) return;
+      // A refused save has ended the new sign-in.
+      emit(
+        edit.oauthUrl == null
+            ? current.copy(error: error.kind)
+            : McpServerEditReady(
+                connection: current.connection,
+                error: error.kind,
+              ),
+      );
+    }
+  }
+
+  @override
+  Future<void> close() {
+    // A sign-in that was not saved ends with the page.
+    if (state is! McpServerEditSaved) repository.cancelEditSignIn();
+    return super.close();
   }
 }

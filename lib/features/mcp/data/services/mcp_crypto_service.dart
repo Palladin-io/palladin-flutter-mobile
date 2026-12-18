@@ -315,6 +315,34 @@ class McpCryptoService {
     }, tokenState);
   }
 
+  /// [tokenState] of a new sign-in at [stateRevision]. The tokens must belong
+  /// to the issuer and the server of [material].
+  Map<String, dynamic> sealTokenState(
+    McpServerMaterial material, {
+    required String stateRevision,
+    required Map<String, dynamic> tokenState,
+  }) {
+    final issuer = material.issuer;
+    if (issuer == null) throw const FormatException('No sign-in');
+    final context = {
+      ...material.scope,
+      'stateRevision': stateRevision,
+      'stateKeyVersion': material.stateKeyVersion,
+    };
+    final sealed = _seal(
+      'mcpTokenState',
+      material.stateKey,
+      context,
+      tokenState,
+    );
+    _open('mcpTokenState', material.stateKey, {
+      ...context,
+      'issuer': issuer,
+      'serverOrigin': core.mcpServerOrigin(url: material.serverUrl),
+    }, sealed).clear();
+    return sealed;
+  }
+
   /// The same tokens under the rotated state key, as the next state revision.
   /// The tokens exist only inside this method.
   Map<String, Object?> rotateTokenState(
@@ -423,29 +451,9 @@ class McpCryptoService {
       scopeJson: scope,
       toolsJson: jsonEncode(tools),
     );
-    final issuer = material.issuer;
-    final Map<String, dynamic>? sealedState;
-    if (tokenState == null || issuer == null) {
-      sealedState = null;
-    } else {
-      final context = {
-        ...material.scope,
-        'stateRevision': '1',
-        'stateKeyVersion': material.stateKeyVersion,
-      };
-      sealedState = _seal(
-        'mcpTokenState',
-        material.stateKey,
-        context,
-        tokenState,
-      );
-      // The tokens must belong to the issuer and the server just approved.
-      _open('mcpTokenState', material.stateKey, {
-        ...context,
-        'issuer': issuer,
-        'serverOrigin': core.mcpServerOrigin(url: material.serverUrl),
-      }, sealedState).clear();
-    }
+    final sealedState = tokenState == null || material.issuer == null
+        ? null
+        : sealTokenState(material, stateRevision: '1', tokenState: tokenState);
     return {
       'catalogRef': catalogRef,
       'catalog': _seal(

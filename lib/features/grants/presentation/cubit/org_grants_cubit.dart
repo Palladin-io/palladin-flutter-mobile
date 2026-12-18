@@ -163,6 +163,8 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
         McpErrorKind.networkError => GrantsErrorKind.networkError,
         McpErrorKind.locked ||
         McpErrorKind.extraHeadersUndecided ||
+        McpErrorKind.signInNotCompleted ||
+        McpErrorKind.signInUnavailable ||
         McpErrorKind.unknown => GrantsErrorKind.unknown,
       };
     } catch (_) {

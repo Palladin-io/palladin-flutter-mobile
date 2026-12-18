@@ -23,19 +23,25 @@ McpServerConnection mcpServerConnection(Map<String, dynamic> secret) {
 
 /// [current] after [edit], with the same state, catalog and policy keys.
 /// Extra headers never move to another origin without the member's choice.
+/// [oauth] is the `auth` of the new sign-in at [McpServerEdit.oauthUrl].
 Map<String, dynamic> editedMcpServerSecret(
   Map<String, dynamic> current,
-  McpServerEdit edit,
-) {
+  McpServerEdit edit, {
+  Map<String, Object?>? oauth,
+}) {
   final name = unicode.nfc(edit.name.trim());
   if (name.isEmpty) throw const FormatException('Empty name');
   final description = unicode.nfc(edit.description.trim());
   final content = Map<String, dynamic>.of(
     current['content'] as Map<String, dynamic>,
   );
-  if (edit.keyConnection case final connection?) {
+  final url = edit.keyConnection?.url ?? edit.oauthUrl;
+  if (edit.oauthUrl != null && oauth == null) {
+    throw const McpException(McpErrorKind.signInNotCompleted);
+  }
+  if (url != null) {
     final server = content['server'] as Map<String, dynamic>;
-    final origin = core.mcpServerOrigin(url: connection.url);
+    final origin = core.mcpServerOrigin(url: url);
     final movesOrigin =
         origin != core.mcpServerOrigin(url: server['url'] as String);
     if (movesOrigin && (content['extraHeaders'] as List).isNotEmpty) {
@@ -48,21 +54,16 @@ Map<String, dynamic> editedMcpServerSecret(
           break;
       }
     }
-    final auth = content['auth'] as Map<String, dynamic>;
-    // A scheme such as `Bearer ` belongs to the header it was entered for.
-    final sameHeader =
-        auth['kind'] == 'header' &&
-        (auth['headerName'] as String).toLowerCase() ==
-            connection.headerName.toLowerCase();
     content['server'] = {
-      'url': connection.url,
+      'url': url,
       'host': origin.replaceFirst('https://', ''),
     };
-    content['auth'] = {
-      'kind': 'header',
-      'headerName': connection.headerName,
-      'prefix': sameHeader ? auth['prefix'] : '',
-      'keyEntryId': connection.keyEntryId,
+    content['auth'] = switch (edit.keyConnection) {
+      final connection? => _keyAuth(
+        content['auth'] as Map<String, dynamic>,
+        connection,
+      ),
+      null => oauth,
     };
   }
   return {
@@ -75,6 +76,23 @@ Map<String, dynamic> editedMcpServerSecret(
       'color': null,
     },
     'content': content,
+  };
+}
+
+Map<String, Object?> _keyAuth(
+  Map<String, dynamic> auth,
+  McpKeyConnection connection,
+) {
+  // A scheme such as `Bearer ` belongs to the header it was entered for.
+  final sameHeader =
+      auth['kind'] == 'header' &&
+      (auth['headerName'] as String).toLowerCase() ==
+          connection.headerName.toLowerCase();
+  return {
+    'kind': 'header',
+    'headerName': connection.headerName,
+    'prefix': sameHeader ? auth['prefix'] : '',
+    'keyEntryId': connection.keyEntryId,
   };
 }
 

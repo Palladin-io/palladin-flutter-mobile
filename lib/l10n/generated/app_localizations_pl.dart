@@ -6996,4 +6996,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpAddUseApiKey => 'Użyj klucza API';
+
+  @override
+  String get mcpErrorSignInUnavailable => 'Ten adres nie oferuje logowania';
 }

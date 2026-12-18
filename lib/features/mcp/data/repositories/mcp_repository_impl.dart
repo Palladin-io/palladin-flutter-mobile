@@ -69,6 +69,13 @@ class McpRepositoryImpl implements McpRepository {
   ) => _guard(() => _editing.save(server, edit));
 
   @override
+  Future<McpSignInAccount> signInForEdit(McpServer server, String url) =>
+      _guard(() => _editing.signIn.signIn(server.entry.id, url));
+
+  @override
+  void cancelEditSignIn() => _editing.signIn.clear();
+
+  @override
   Future<Map<String, String>> toolNames(String vaultId, String entryId) async {
     try {
       final session = _reader.session();

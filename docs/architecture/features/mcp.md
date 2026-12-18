@@ -136,9 +136,12 @@ contain `https://<web origin>/oauth/mcp/callback` (`PALLADIN_MCP_MOBILE_REDIRECT
 
 `McpServerEditPage` (Edit on Details, VaultManage; GrantManage too while Agents have access, which
 the backend enforces) changes the name, description and icon of any server, and the address, key
-header and Key Entry of a server with an API key; an OAuth server may move to an API key. A new
-OAuth sign-in starts in the add flow. A website icon follows the address unless the member chose
-a glyph, and "Automatic icon" returns to it.
+header and Key Entry of a server with an API key, and the address of an OAuth server; either
+kind may switch to the other. A new OAuth address or a switch to OAuth needs a sign-in for exactly
+that address (`McpEditSignIn`: discovery from the new address, never from the saved entry, then
+the system-browser flow of the add page) before Save is enabled; changing the address again needs
+another. A website icon follows the address unless the member chose a glyph, and "Automatic
+icon" returns to it.
 
 `McpServerEditing` opens the revision the member sees (never below the floor) and seals the next
 one through `prepareMcpUpdate`, which recomputes the index and reports whether Agent discovery
@@ -156,6 +159,15 @@ the server details) before the save and revoked only after it succeeds, at the r
 endpoint of the old issuer's own metadata (same origin, RFC 7009, one attempt, 10 s, no
 redirects), by `McpSessionRevoker` with its own HTTP client. A refused save revokes nothing. A
 failed revocation or tokens taken without the lease show "End the previous session at …".
+
+With a new sign-in the order is save, then tokens, then revocation (contract §7.4): the
+`PUT …/mcp-servers/{entryId}` with `resetConnection` stores the new `auth` (issuer, resource,
+scopes, subject, account label), then a new `reconnect` lease and `PUT …/reconnection` store the
+token state sealed for that revision and checked against the new issuer and server origin, and
+only then the old session is revoked at the old issuer. A refused save revokes the new tokens at
+the new issuer and keeps the old session. Tokens that cannot be stored are revoked as well; the
+server then waits for a reconnect. A sign-in the page drops (close, lock) is revoked the same way.
+Untested on a device so far.
 
 ## Delete and restore
 

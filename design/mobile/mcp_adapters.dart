@@ -344,6 +344,14 @@ class PreviewMcpRepository implements McpRepository {
     McpServerEdit edit,
   ) async => McpPreviousSession.none;
 
+  // The preview has no browser sign-in; it names the address's host.
+  @override
+  Future<McpSignInAccount> signInForEdit(McpServer server, String url) async =>
+      McpSignInAccount(signInHost: Uri.parse(url).host, account: null);
+
+  @override
+  void cancelEditSignIn() {}
+
   @override
   Future<Map<String, String>> toolNames(String vaultId, String entryId) async =>
       const {};

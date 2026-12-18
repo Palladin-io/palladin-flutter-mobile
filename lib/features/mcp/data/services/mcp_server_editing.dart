@@ -7,7 +7,9 @@ import '../../../vault/domain/entities/entry_entity.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../../domain/exceptions/mcp_exceptions.dart';
 import '../datasources/mcp_remote_datasource.dart';
+import '../upstream/mcp_oauth_client.dart';
 import 'mcp_crypto_service.dart';
+import 'mcp_edit_sign_in.dart';
 import 'mcp_entry_reader.dart';
 import 'mcp_grant_service.dart';
 import 'mcp_server_edit_secret.dart';
@@ -26,6 +28,7 @@ class McpServerEditing {
     required this._canonical,
     required this._floors,
     required this._revoked,
+    required this.signIn,
     McpSessionRevoker? revoker,
     this._crypto = const McpCryptoService(),
   }) : _revoker = revoker ?? McpSessionRevoker();
@@ -36,6 +39,9 @@ class McpServerEditing {
   final CanonicalEntryDetailService _canonical;
   final EntryRevisionFloors _floors;
   final RevokedMcpGrants _revoked;
+
+  /// The new sign-in an OAuth address change or a switch to OAuth needs.
+  final McpEditSignIn signIn;
   final McpSessionRevoker _revoker;
   final McpCryptoService _crypto;
 
@@ -44,10 +50,42 @@ class McpServerEditing {
       .withSecret(_reader.session(), entry, readOnly: true, _connectionOf);
 
   Future<McpPreviousSession> save(McpServer server, McpServerEdit edit) async {
+    final entry = server.entry;
+    final signedIn = switch (edit.oauthUrl) {
+      final url? => signIn.take(entry.id, url),
+      null => null,
+    };
+    try {
+      return await _save(server, edit, signedIn);
+    } catch (_) {
+      // A refused save keeps the old connection; the new tokens end.
+      if (signedIn != null && signedIn.tokenState.isNotEmpty) {
+        await signIn.discard(signedIn);
+      }
+      rethrow;
+    }
+  }
+
+  Future<McpPreviousSession> _save(
+    McpServer server,
+    McpServerEdit edit,
+    McpSignedIn? signedIn,
+  ) async {
     if (server.behind) throw const McpException(McpErrorKind.behind);
     final entry = server.entry;
     final session = _reader.session();
     final excluded = await _revoked.revokedOn(entry.vaultId, entry.id);
+    final oauth = signedIn == null
+        ? null
+        : <String, Object?>{
+            'kind': 'oauth',
+            'issuer': signedIn.issuer,
+            'resource': signedIn.resource,
+            'scopes': signedIn.scopes,
+            'preRegisteredClient': null,
+            'subject': signedIn.subject,
+            'accountLabel': signedIn.accountLabel,
+          };
     return _reader.withSecret(session, entry, (currentSecret) async {
       final current = McpServerMaterial.open(
         currentSecret,
@@ -68,11 +106,14 @@ class McpServerEditing {
               ((opened['content'] as Map)['auth']
                   as Map)['preRegisteredClient'];
           // Decided before anything is sealed or sent.
-          after = mcpServerConnection(editedMcpServerSecret(opened, edit));
+          after = mcpServerConnection(
+            editedMcpServerSecret(opened, edit, oauth: oauth),
+          );
         } finally {
           opened.clear();
         }
-        final reset = mcpConnectionChanged(before, after);
+        // A new sign-in always replaces the stored session.
+        final reset = signedIn != null || mcpConnectionChanged(before, after);
         final issuer = current.issuer;
         ({Map<String, dynamic> tokens, bool leased})? previous;
         await _commit(
@@ -80,6 +121,7 @@ class McpServerEditing {
           session,
           current: current,
           edit: edit,
+          oauth: oauth,
           keyEntryId: after.keyEntryId,
           reset: reset,
           excluded: excluded,
@@ -90,6 +132,15 @@ class McpServerEditing {
             previous = await _previousTokens(server, current);
             tokens = previous?.tokens;
           },
+          afterSave: signedIn == null
+              ? null
+              : (next) async {
+                  // Not stored: the server waits for a reconnect and nobody
+                  // keeps these tokens.
+                  if (!await _storeSignIn(server, session, next, signedIn)) {
+                    await signIn.discard(signedIn);
+                  }
+                },
         );
         final ended = previous;
         if (ended == null || issuer == null) return McpPreviousSession.none;
@@ -116,10 +167,12 @@ class McpServerEditing {
     McpSession session, {
     required McpServerMaterial current,
     required McpServerEdit edit,
+    required Map<String, Object?>? oauth,
     required String? keyEntryId,
     required bool reset,
     required Set<String> excluded,
     required Future<void> Function() beforeSend,
+    Future<void> Function(Uint8List nextSecret)? afterSave,
   }) async {
     final entry = server.entry;
     final prepared = await _canonical.prepareMcpUpdate(
@@ -130,7 +183,7 @@ class McpServerEditing {
         try {
           return VaultPlaintextCodec.encode(
             VaultPlaintextKind.memberSecret,
-            editedMcpServerSecret(opened, edit),
+            editedMcpServerSecret(opened, edit, oauth: oauth),
           );
         } finally {
           opened.clear();
@@ -159,10 +212,59 @@ class McpServerEditing {
         'keyEntryId': ?keyEntryId,
         'resetConnection': reset,
       });
+      await _floors.raise(entry.vaultId, {entry.id: prepared.revision});
+      await afterSave?.call(prepared.secret);
     } finally {
       prepared.secret.fillRange(0, prepared.secret.length, 0);
     }
-    await _floors.raise(entry.vaultId, {entry.id: prepared.revision});
+  }
+
+  /// Stores the tokens of a new sign-in under a reconnect lease, sealed for
+  /// the revision just saved. False leaves the server to a later reconnect.
+  Future<bool> _storeSignIn(
+    McpServer server,
+    McpSession session,
+    Uint8List nextSecret,
+    McpSignedIn signedIn,
+  ) async {
+    final entry = server.entry;
+    McpServerMaterial? material;
+    try {
+      material = McpServerMaterial.open(
+        nextSecret,
+        scope: {
+          'organizationId': session.organizationId,
+          'vaultId': entry.vaultId,
+          'entryId': entry.id,
+        },
+      );
+      session.requireCurrent();
+      final lease = await _remote.takeLease(
+        entry.vaultId,
+        entry.id,
+        reconnect: true,
+      );
+      final revision = lease['stateRevision'] as String?;
+      final sealed = _crypto.sealTokenState(
+        material,
+        stateRevision: McpCryptoService.nextRevision(revision ?? '0'),
+        tokenState: signedIn.tokenState,
+      );
+      session.requireCurrent();
+      await _remote.storeReconnection(
+        entry.vaultId,
+        entry.id,
+        leaseToken: lease['leaseToken'] as String,
+        expectedStateRevision: revision,
+        tokenState: sealed,
+      );
+      signedIn.tokenState.clear();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      material?.dispose();
+    }
   }
 
   /// The newest tokens under a reconnect lease, or the stored ones when no

@@ -18,6 +18,13 @@ abstract interface class McpRepository {
   /// ends is revoked after the save at the issuer that created it.
   Future<McpPreviousSession> updateServer(McpServer server, McpServerEdit edit);
 
+  /// Signs in in the system browser for the server at [url]; the next
+  /// [updateServer] with this [McpServerEdit.oauthUrl] stores it.
+  Future<McpSignInAccount> signInForEdit(McpServer server, String url);
+
+  /// Drops a sign-in the edit did not save and ends its tokens.
+  void cancelEditSignIn();
+
   /// Tool names of one server by the reference its audit rows store. Empty
   /// when the server cannot be opened; a row then shows the shortened
   /// reference.

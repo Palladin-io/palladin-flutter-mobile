@@ -38,6 +38,8 @@ import '../../features/mcp/data/services/mcp_dependency_service.dart';
 import '../../features/mcp/data/services/mcp_grant_service.dart';
 import '../../features/mcp/data/repositories/mcp_add_repository_impl.dart';
 import '../../features/mcp/data/services/mcp_new_server_sealer.dart';
+import '../../features/mcp/data/services/mcp_edit_sign_in.dart';
+import '../../features/mcp/data/services/mcp_session_revoker.dart';
 import '../../features/mcp/data/upstream/mcp_oauth_callbacks.dart';
 import '../../features/mcp/data/upstream/mcp_oauth_client.dart';
 import '../../features/mcp/data/upstream/mcp_upstream.dart';
@@ -843,6 +845,15 @@ void configureDependencies(EnvConfig config) {
       revoked: getIt<RevokedMcpGrants>(),
     ),
   );
+  getIt.registerLazySingleton<McpOAuthClient>(
+    () => McpOAuthClient(
+      upstream: McpUpstream(),
+      callbacks: getIt<McpOAuthCallbacks>(),
+      // The system browser, never a view inside the app (RFC 8252).
+      launch: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
+      clientName: 'Palladin',
+    ),
+  );
   getIt.registerLazySingleton<McpRepository>(
     () => McpRepositoryImpl(
       editing: McpServerEditing(
@@ -852,6 +863,11 @@ void configureDependencies(EnvConfig config) {
         canonical: getIt<CanonicalEntryDetailService>(),
         floors: getIt<EntryRevisionFloors>(),
         revoked: getIt<RevokedMcpGrants>(),
+        signIn: McpEditSignIn(
+          remote: getIt<McpRemoteDatasource>(),
+          oauth: getIt<McpOAuthClient>(),
+          revoker: McpSessionRevoker(),
+        ),
       ),
       rotation: getIt<McpStateKeyRotation>(),
       revoked: getIt<RevokedMcpGrants>(),
@@ -876,13 +892,7 @@ void configureDependencies(EnvConfig config) {
         entryCrypto: getIt<EntryV2CryptoService>(),
         grants: getIt<McpGrantService>(),
       ),
-      oauth: McpOAuthClient(
-        upstream: McpUpstream(),
-        callbacks: getIt<McpOAuthCallbacks>(),
-        // The system browser, never a view inside the app (RFC 8252).
-        launch: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
-        clientName: 'Palladin',
-      ),
+      oauth: getIt<McpOAuthClient>(),
     ),
   );
   getIt.registerLazySingleton<McpServerStatesCubit>(

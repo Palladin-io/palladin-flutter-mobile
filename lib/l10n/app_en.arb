@@ -5717,5 +5717,6 @@
   "mcpAddSignIn": "Sign in",
   "mcpAddWaiting": "Waiting for sign-in",
   "mcpAddNotCompleted": "Sign-in not completed",
-  "mcpAddUseApiKey": "Use an API key"
+  "mcpAddUseApiKey": "Use an API key",
+  "mcpErrorSignInUnavailable": "This address offers no sign-in"
 }

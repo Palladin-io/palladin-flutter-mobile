@@ -35,6 +35,12 @@ enum McpErrorKind {
   /// The server would move to another origin with extra headers the member
   /// has not decided about. Nothing was saved.
   extraHeadersUndecided,
+
+  /// The new sign-in was closed, refused or failed at the provider.
+  signInNotCompleted,
+
+  /// The address offers no sign-in this app may use.
+  signInUnavailable,
   networkError,
   unknown,
 }

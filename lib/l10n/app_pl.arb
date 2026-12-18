@@ -2080,5 +2080,6 @@
   "mcpAddSignIn": "Zaloguj się",
   "mcpAddWaiting": "Oczekiwanie na logowanie",
   "mcpAddNotCompleted": "Logowanie nieukończone",
-  "mcpAddUseApiKey": "Użyj klucza API"
+  "mcpAddUseApiKey": "Użyj klucza API",
+  "mcpErrorSignInUnavailable": "Ten adres nie oferuje logowania"
 }
