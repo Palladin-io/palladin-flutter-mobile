@@ -203,7 +203,13 @@ class _ContextGrantsView extends StatelessWidget {
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
-              content: Text(grantsErrorMessage(l10n, state.mutationError!)),
+              content: Text(
+                grantsErrorMessage(
+                  l10n,
+                  state.mutationError!,
+                  agentName: state.mutationAgentName,
+                ),
+              ),
             ),
           );
         context.read<OrgGrantsCubit>().acknowledgeMutationError();

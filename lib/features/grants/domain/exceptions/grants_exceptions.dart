@@ -24,6 +24,12 @@ enum GrantsErrorKind {
   /// The server returned an MCP server older than this device has seen.
   olderData,
 
+  /// An MCP Agent's key is not the one a member approved.
+  agentKeyChanged,
+
+  /// The access has expired.
+  expired,
+
   /// Connection / timeout / send-failure on the wire.
   networkError,
 

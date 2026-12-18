@@ -2,7 +2,7 @@
 
 Imported byte for byte from
 [`Palladin-io/palladin-protocol`](https://github.com/Palladin-io/palladin-protocol) at commit
-`837566e` (branch `feat/cvt-865-mcp-entry`, not merged yet): `fixture.json` from
+`7efdaca` (branch `feat/cvt-865-mcp-entry`, not merged yet): `fixture.json` from
 `contracts/mcp-access/v1`, `http-fixture.json` from `contracts/mcp-access/client`. Refresh both
 from `main` when that contract is merged.
 

@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:palladin_crypto/palladin_crypto.dart' as core;
-
 import '../../../../core/crypto/member_key_authority.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../grants/data/datasources/grants_remote_datasource.dart';
@@ -33,6 +31,7 @@ class McpGrantService {
     required this._keys,
     required this._reader,
     this._crypto = const McpCryptoService(),
+    this._now = DateTime.now,
   });
 
   final McpRemoteDatasource _remote;
@@ -41,46 +40,67 @@ class McpGrantService {
   final VaultRotationCryptoService _keys;
   final McpEntryReader _reader;
   final McpCryptoService _crypto;
+  final DateTime Function() _now;
 
   /// Scopes by grant id. A scope that does not open is left out, so it cannot
   /// hide the other grants.
   Future<Map<String, McpGrantScope>> openScopes(List<GrantModel> grants) async {
-    final byServer = <(String, String), List<GrantModel>>{};
+    final byVault = <String, Map<String, List<GrantModel>>>{};
     for (final grant in grants) {
       final entryId = grant.entryId;
       if (grant.type == GrantScope.mcpAccess &&
           entryId != null &&
           grant.memberScope != null &&
           grant.packageRevision != null) {
-        (byServer[(grant.vaultId, entryId)] ??= []).add(grant);
+        ((byVault[grant.vaultId] ??= {})[entryId] ??= []).add(grant);
       }
     }
     final scopes = <String, McpGrantScope>{};
-    for (final MapEntry(key: (vaultId, entryId), value: items)
-        in byServer.entries) {
+    for (final MapEntry(key: vaultId, value: servers) in byVault.entries) {
       try {
         final session = _reader.session();
-        final server = _reader.find(vaultId, entryId);
-        if (server == null) continue;
-        await _reader.withServer(session, server, readOnly: true, (material) {
-          for (final grant in items) {
-            try {
-              scopes[grant.id] = _crypto.openGrantScope(
-                material,
-                grantId: grant.id,
-                packageRevision: grant.packageRevision!,
-                envelope: grant.memberScope!,
-              );
-            } catch (_) {
-              AppLogger.w('Mcp', 'A grant scope did not open');
-            }
+        await _withVaultKey(session, vaultId, (_, vaultKey) async {
+          for (final MapEntry(key: entryId, value: items) in servers.entries) {
+            await _openServerScopes(session, vaultKey, entryId, items, scopes);
           }
         });
       } catch (_) {
-        AppLogger.w('Mcp', 'Grant scopes of a server are unavailable');
+        AppLogger.w('Mcp', 'Grant scopes of a Vault are unavailable');
       }
     }
     return scopes;
+  }
+
+  Future<void> _openServerScopes(
+    McpSession session,
+    McpVaultKey vaultKey,
+    String entryId,
+    List<GrantModel> grants,
+    Map<String, McpGrantScope> scopes,
+  ) async {
+    try {
+      final server = _reader.find(grants.first.vaultId, entryId);
+      if (server == null) return;
+      await _reader.withServer(session, server, readOnly: true, (material) {
+        for (final grant in grants) {
+          try {
+            scopes[grant.id] = _crypto
+                .openGrantScope(
+                  material,
+                  vaultKey: vaultKey,
+                  grantId: grant.id,
+                  packageRevision: grant.packageRevision!,
+                  envelope: grant.memberScope!,
+                )
+                .scope;
+          } catch (_) {
+            AppLogger.w('Mcp', 'A grant scope did not open');
+          }
+        }
+      });
+    } catch (_) {
+      AppLogger.w('Mcp', 'Grant scopes of a server are unavailable');
+    }
   }
 
   /// Replaces the scope a member saw on [shown] with [scope], for exactly the
@@ -108,16 +128,19 @@ class McpGrantService {
         grant.packageRevision != packageRevision) {
       throw const McpException(McpErrorKind.changed);
     }
+    final memberScope = grant.memberScope;
     if (epoch == null ||
         publicKey == null ||
         keySuiteId == null ||
-        keyVersion == null) {
+        keyVersion == null ||
+        memberScope == null) {
       throw const McpException(McpErrorKind.unverified);
     }
     await _withPackages(session, server, (seal) async {
       final change = seal(
         grantId: shown.id,
         packageRevision: packageRevision,
+        memberScope: memberScope,
         scope: scope,
         recipient: McpPackageRecipient(
           agentId: grant.agentId!,
@@ -154,77 +177,108 @@ class McpGrantService {
     Future<void> Function(_PackageSealer seal) run,
   ) async {
     final vaultId = server.entry.vaultId;
+    await _withVaultKey(session, vaultId, (vault, vaultKey) async {
+      VaultSigner? signer;
+      try {
+        final signing = signer = await _keys.openVaultSigner(
+          vault: vault,
+          vaultKey: vaultKey.handle,
+        );
+        await _withKeySecret(
+          session,
+          server,
+          (key) => _reader.withSecret(session, server.entry, (bytes) async {
+            final material = McpServerMaterial.open(
+              bytes,
+              scope: {
+                'organizationId': session.organizationId,
+                'vaultId': vaultId,
+                'entryId': server.entry.id,
+              },
+            );
+            try {
+              if (material.keyEntryId != key?.entryId) {
+                throw const McpException(McpErrorKind.changed);
+              }
+              await run(({
+                required grantId,
+                required packageRevision,
+                required memberScope,
+                required scope,
+                required recipient,
+              }) {
+                final opened = _crypto.openGrantScope(
+                  material,
+                  vaultKey: vaultKey,
+                  grantId: grantId,
+                  packageRevision: packageRevision,
+                  envelope: memberScope,
+                );
+                final sealed = _crypto.sealNextPackage(
+                  material,
+                  server: McpPackageSecret(
+                    entryId: server.entry.id,
+                    revision: server.entry.currentRevision,
+                    bytes: bytes,
+                  ),
+                  key: key,
+                  grantId: grantId,
+                  packageRevision: packageRevision,
+                  scope: scope,
+                  recipient: recipient,
+                  signer: signing,
+                  vaultKey: vaultKey,
+                  openedCopy: opened.copy,
+                  now: _now(),
+                );
+                return {
+                  'expectedPackageRevision': packageRevision,
+                  'package': sealed.package,
+                  'memberScope': sealed.memberScope,
+                };
+              });
+            } finally {
+              material.dispose();
+            }
+          }),
+        );
+      } finally {
+        signer?.dispose();
+      }
+    });
+  }
+
+  /// Opens the member's own Vault key; its version comes from the opened key
+  /// envelope, never from a response field.
+  Future<void> _withVaultKey(
+    McpSession session,
+    String vaultId,
+    Future<void> Function(Map<String, dynamic> vault, McpVaultKey key) run,
+  ) async {
     final vault = await _vaults.getEncryptedVault(vaultId);
+    final envelope = vault['memberVaultKey'];
     if (vault['id'] != vaultId ||
-        vault['organizationId'] != session.organizationId) {
+        vault['organizationId'] != session.organizationId ||
+        envelope is! Map<String, dynamic>) {
       throw const McpException(McpErrorKind.unverified);
     }
-    core.SecretKeyHandle? vaultKey;
-    VaultSigner? signer;
-    try {
-      vaultKey = await _keys.openMemberVaultKey(
-        vault['memberVaultKey'] as Map<String, dynamic>,
+    final handle = await _keys.openMemberVaultKey(
+      envelope,
+      session.memberPrivateKey,
+      memberKeyVersion: MemberKeyAuthority.of(
         session.memberPrivateKey,
-        memberKeyVersion: MemberKeyAuthority.of(
-          session.memberPrivateKey,
-        ).keyVersion,
-        expectedOrganizationId: session.organizationId,
-        expectedVaultId: vaultId,
-      );
-      final signing = signer = await _keys.openVaultSigner(
-        vault: vault,
-        vaultKey: vaultKey,
-      );
-      await _withKeySecret(
-        session,
-        server,
-        (key) => _reader.withSecret(session, server.entry, (bytes) async {
-          final material = McpServerMaterial.open(
-            bytes,
-            scope: {
-              'organizationId': session.organizationId,
-              'vaultId': vaultId,
-              'entryId': server.entry.id,
-            },
-          );
-          try {
-            if (material.keyEntryId != key?.entryId) {
-              throw const McpException(McpErrorKind.changed);
-            }
-            await run(({
-              required grantId,
-              required packageRevision,
-              required scope,
-              required recipient,
-            }) {
-              final sealed = _crypto.sealNextPackage(
-                material,
-                server: McpPackageSecret(
-                  entryId: server.entry.id,
-                  revision: server.entry.currentRevision,
-                  bytes: bytes,
-                ),
-                key: key,
-                grantId: grantId,
-                packageRevision: packageRevision,
-                scope: scope,
-                recipient: recipient,
-                signer: signing,
-              );
-              return {
-                'expectedPackageRevision': packageRevision,
-                'package': sealed.package,
-                'memberScope': sealed.memberScope,
-              };
-            });
-          } finally {
-            material.dispose();
-          }
-        }),
-      );
+      ).keyVersion,
+      expectedOrganizationId: session.organizationId,
+      expectedVaultId: vaultId,
+    );
+    try {
+      final version =
+          ((envelope['wrappedVaultKey'] as Map)['descriptor']
+              as Map)['wrappedKeyVersion'];
+      if (version is! int) throw const McpException(McpErrorKind.unverified);
+      await run(vault, McpVaultKey(handle, version));
     } finally {
-      signer?.dispose();
-      vaultKey?.dispose();
+      handle.dispose();
     }
   }
 
@@ -256,6 +310,7 @@ typedef _PackageSealer =
     Map<String, Object?> Function({
       required String grantId,
       required String packageRevision,
+      required Map<String, dynamic> memberScope,
       required McpGrantScope scope,
       required McpPackageRecipient recipient,
     });

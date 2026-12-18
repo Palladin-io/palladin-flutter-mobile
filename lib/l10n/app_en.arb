@@ -5355,5 +5355,15 @@
   "mcpDependentsSignIn": "Agents can no longer sign in to these MCP servers",
   "mcpDependentsUnchecked": "Some MCP servers could not be checked.",
   "mcpReviewServer": "Server",
-  "mcpAddExtraHeaders": "Extra headers"
+  "mcpAddExtraHeaders": "Extra headers",
+  "mcpAgentKeyChanged": "{agent} now uses a different key. Revoke its access first, then grant it again.",
+  "@mcpAgentKeyChanged": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAgentKeyChangedAny": "The Agent now uses a different key. Revoke its access first, then grant it again.",
+  "mcpGrantExpired": "This access has expired."
 }

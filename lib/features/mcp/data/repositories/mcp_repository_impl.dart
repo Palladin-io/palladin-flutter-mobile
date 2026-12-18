@@ -290,8 +290,12 @@ class McpRepositoryImpl implements McpRepository {
         409 => McpErrorKind.changed,
         _ => McpErrorKind.unknown,
       });
-    } on core.PalladinCryptoException {
-      throw const McpException(McpErrorKind.unverified);
+    } on core.PalladinCryptoException catch (error) {
+      throw McpException(switch (error.message) {
+        'mcp-recipient-changed' => McpErrorKind.recipientChanged,
+        'mcp-grant-expired' => McpErrorKind.expired,
+        _ => McpErrorKind.unverified,
+      });
     } on EnvelopeException {
       throw const McpException(McpErrorKind.unverified);
     } on ClientSigningKeyException {

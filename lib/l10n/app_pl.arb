@@ -1961,5 +1961,8 @@
   "mcpDependentsSignIn": "Agenci nie zalogują się już sami do tych serwerów MCP",
   "mcpDependentsUnchecked": "Nie udało się sprawdzić wszystkich serwerów MCP.",
   "mcpReviewServer": "Serwer",
-  "mcpAddExtraHeaders": "Dodatkowe nagłówki"
+  "mcpAddExtraHeaders": "Dodatkowe nagłówki",
+  "mcpAgentKeyChanged": "{agent} używa teraz innego klucza. Najpierw odbierz dostęp, potem nadaj go ponownie.",
+  "mcpAgentKeyChangedAny": "Agent używa teraz innego klucza. Najpierw odbierz dostęp, potem nadaj go ponownie.",
+  "mcpGrantExpired": "Ten dostęp wygasł."
 }

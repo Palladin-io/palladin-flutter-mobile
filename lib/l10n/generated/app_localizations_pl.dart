@@ -6560,4 +6560,16 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpAddExtraHeaders => 'Dodatkowe nagłówki';
+
+  @override
+  String mcpAgentKeyChanged(String agent) {
+    return '$agent używa teraz innego klucza. Najpierw odbierz dostęp, potem nadaj go ponownie.';
+  }
+
+  @override
+  String get mcpAgentKeyChangedAny =>
+      'Agent używa teraz innego klucza. Najpierw odbierz dostęp, potem nadaj go ponownie.';
+
+  @override
+  String get mcpGrantExpired => 'Ten dostęp wygasł.';
 }

@@ -17,6 +17,7 @@ class OrgGrantsState {
     this.revokingGrantId,
     this.changingGrantId,
     this.mutationError,
+    this.mutationAgentName,
   });
 
   final OrgGrantsStatus status;
@@ -41,6 +42,9 @@ class OrgGrantsState {
 
   /// Transient mutation error surfaced as a snackbar, then acknowledged.
   final GrantsErrorKind? mutationError;
+
+  /// The Agent of the access [mutationError] is about.
+  final String? mutationAgentName;
 
   /// The list after applying the status filter and search query.
   List<Grant> get filtered {
@@ -82,6 +86,7 @@ class OrgGrantsState {
     String? changingGrantId,
     bool clearChangingGrantId = false,
     GrantsErrorKind? mutationError,
+    String? mutationAgentName,
     bool clearMutationError = false,
   }) {
     return OrgGrantsState(
@@ -99,6 +104,9 @@ class OrgGrantsState {
       mutationError: clearMutationError
           ? null
           : (mutationError ?? this.mutationError),
+      mutationAgentName: clearMutationError
+          ? null
+          : (mutationAgentName ?? this.mutationAgentName),
     );
   }
 }

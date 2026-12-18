@@ -6507,4 +6507,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpAddExtraHeaders => 'Extra headers';
+
+  @override
+  String mcpAgentKeyChanged(String agent) {
+    return '$agent now uses a different key. Revoke its access first, then grant it again.';
+  }
+
+  @override
+  String get mcpAgentKeyChangedAny =>
+      'The Agent now uses a different key. Revoke its access first, then grant it again.';
+
+  @override
+  String get mcpGrantExpired => 'This access has expired.';
 }

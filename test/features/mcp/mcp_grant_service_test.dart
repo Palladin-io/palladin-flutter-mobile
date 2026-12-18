@@ -153,11 +153,16 @@ void main() {
       expect(package['scopes'], [
         {'entryId': mcpEntryId, 'entryRevision': '3', 'isMcp': true},
       ]);
-      expect(openScope(change, packageRevision: '2'), {
-        'schema': 'palladin.mcp-grant-scope.v1',
-        'kind': 'selected',
-        'tools': ['delete_all', 'query-run'],
-      });
+      final copy = openScope(change, packageRevision: '2');
+      expect(copy['kind'], 'selected');
+      expect(copy['tools'], ['delete_all', 'query-run']);
+      // The approved recipient and the expiry stay as they were.
+      final before = openScope((
+        grant.id,
+        {'memberScope': mcpGrantJson()['memberScope']},
+      ), packageRevision: '1');
+      expect(copy['recipient'], before['recipient']);
+      expect(copy['expiresAt'], isNull);
       expect(
         harness.opened.every((bytes) => bytes.every((byte) => byte == 0)),
         isTrue,
@@ -204,6 +209,34 @@ void main() {
         expect(remote.scopes, isEmpty);
       });
     }
+
+    test('an Agent key the member did not approve is never sealed', () async {
+      final grant = await show(
+        mcpGrantJson(approvedRecipient: mcpRecipient(keyVersion: 1)),
+      );
+      await expectLater(
+        repository.changeGrantScope(
+          await load(),
+          grant,
+          const McpGrantScope(McpScopeKind.all),
+        ),
+        failsWith(McpErrorKind.recipientChanged),
+      );
+      expect(remote.scopes, isEmpty);
+    });
+
+    test('expired access is not sealed again', () async {
+      final grant = await show(mcpGrantJson(expiresAt: '2020-01-01T00:00:00Z'));
+      await expectLater(
+        repository.changeGrantScope(
+          await load(),
+          grant,
+          const McpGrantScope(McpScopeKind.all),
+        ),
+        failsWith(McpErrorKind.expired),
+      );
+      expect(remote.scopes, isEmpty);
+    });
 
     test('refuses a grant that changed after it was shown', () async {
       final grant = await show(mcpGrantJson());

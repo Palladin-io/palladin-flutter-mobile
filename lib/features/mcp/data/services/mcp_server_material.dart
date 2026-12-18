@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
@@ -44,10 +45,24 @@ final class McpServerMaterial {
       }
 
       final auth = content['auth'] as Map;
+      final serverUrl = (content['server'] as Map)['url'] as String;
+      // A token for another resource must never be used for this server.
+      if (auth['resource'] case final String resource
+          when !core.mcpResourceMatches(
+            serverJson: jsonEncode({
+              'url': serverUrl,
+              'host': core
+                  .mcpServerOrigin(url: serverUrl)
+                  .replaceFirst('https://', ''),
+            }),
+            resource: resource,
+          )) {
+        throw const FormatException('mcp-resource-mismatch');
+      }
       return McpServerMaterial._(
         scope: scope,
         stateKeyVersion: (content['stateKey'] as Map)['version'] as int,
-        serverUrl: (content['server'] as Map)['url'] as String,
+        serverUrl: serverUrl,
         issuer: auth['issuer'] as String?,
         keyEntryId: auth['keyEntryId'] as String?,
         signInEntryId: content['signInEntryId'] as String?,

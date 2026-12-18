@@ -11326,6 +11326,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Extra headers'**
   String get mcpAddExtraHeaders;
+
+  /// No description provided for @mcpAgentKeyChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} now uses a different key. Revoke its access first, then grant it again.'**
+  String mcpAgentKeyChanged(String agent);
+
+  /// No description provided for @mcpAgentKeyChangedAny.
+  ///
+  /// In en, this message translates to:
+  /// **'The Agent now uses a different key. Revoke its access first, then grant it again.'**
+  String get mcpAgentKeyChangedAny;
+
+  /// No description provided for @mcpGrantExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This access has expired.'**
+  String get mcpGrantExpired;
 }
 
 class _AppLocalizationsDelegate

@@ -56,6 +56,14 @@ final class McpShownDocuments implements McpShownRevision {
       };
 }
 
+/// The caller's own Vault key and its version from the opened key envelope.
+final class McpVaultKey {
+  const McpVaultKey(this.handle, this.version);
+
+  final core.SecretKeyHandle handle;
+  final int version;
+}
+
 /// An opened Entry of an access package. The caller wipes [bytes].
 final class McpPackageSecret {
   const McpPackageSecret({
@@ -239,23 +247,28 @@ class McpCryptoService {
     };
   }
 
-  /// The scope of one grant; the grant and its revision are bound into the
-  /// envelope.
-  McpGrantScope openGrantScope(
+  /// The Member copy of one grant's scope, under the Vault key: [copy] holds
+  /// the approved recipient and expiry every later package must keep.
+  ({McpGrantScope scope, Map<String, dynamic> copy}) openGrantScope(
     McpServerMaterial material, {
+    required McpVaultKey vaultKey,
     required String grantId,
     required String packageRevision,
     required Map<String, dynamic> envelope,
   }) {
-    final scope = _open('mcpGrantScope', material.policyKey, {
+    final copy = _open('mcpGrantScope', vaultKey.handle, {
       ...material.scope,
       'grantId': grantId,
       'packageRevision': packageRevision,
+      'vaultKeyVersion': vaultKey.version,
       'stateKeyVersion': material.stateKeyVersion,
     }, envelope);
-    return McpGrantScope(
-      McpScopeKind.values.byName(scope['kind'] as String),
-      tools: (scope['tools'] as List?)?.cast<String>() ?? const [],
+    return (
+      scope: McpGrantScope(
+        McpScopeKind.values.byName(copy['kind'] as String),
+        tools: (copy['tools'] as List?)?.cast<String>() ?? const [],
+      ),
+      copy: copy,
     );
   }
 
@@ -271,6 +284,9 @@ class McpCryptoService {
     required McpGrantScope scope,
     required McpPackageRecipient recipient,
     required VaultSigner signer,
+    required McpVaultKey vaultKey,
+    required Map<String, dynamic> openedCopy,
+    required DateTime now,
   }) {
     final revision = nextRevision(packageRevision);
     final scopeJson = {
@@ -294,6 +310,13 @@ class McpCryptoService {
         'recipientKeySuiteId': recipient.keySuiteId,
         'recipientAgentKeyVersion': recipient.keyVersion,
         'vaultSigningPublication': signer.publication.toJson(),
+        // The core refuses another Agent key than the copy names, and an
+        // expired grant.
+        'basis': {
+          'kind': 'openedScope',
+          'copy': openedCopy,
+          'now': instant(now),
+        },
       }),
       memberSecret: server.bytes,
       keyMemberSecret: key?.bytes,
@@ -304,14 +327,27 @@ class McpCryptoService {
       package: jsonDecode(package) as Map<String, dynamic>,
       memberScope: _seal(
         'mcpGrantScope',
-        material.policyKey,
+        vaultKey.handle,
         {
           ...material.scope,
           'grantId': grantId,
           'packageRevision': revision,
+          'vaultKeyVersion': vaultKey.version,
+        },
+        {
+          'scope': scopeJson,
+          'recipient': {
+            'agentId': recipient.agentId,
+            'agentAccessEpoch': recipient.accessEpoch,
+            'agentKeyVersion': recipient.keyVersion,
+            'keySuiteId': recipient.keySuiteId,
+            'publicKey': base64Url
+                .encode(base64Decode(recipient.publicKey))
+                .replaceAll('=', ''),
+          },
+          'expiresAt': openedCopy['expiresAt'],
           'stateKeyVersion': material.stateKeyVersion,
         },
-        {'schema': 'palladin.mcp-grant-scope.v1', ...scopeJson},
       ),
     );
   }
@@ -402,6 +438,10 @@ class McpCryptoService {
 
   static Iterable<Map<String, dynamic>> _tools(Map<String, dynamic> catalog) =>
       (catalog['tools'] as List).cast<Map<String, dynamic>>();
+
+  /// An instant in whole seconds, as the contract writes them.
+  static String instant(DateTime time) =>
+      '${time.toUtc().toIso8601String().split('.').first.replaceAll('Z', '')}Z';
 
   static String nextRevision(String revision) =>
       (BigInt.parse(revision) + BigInt.one).toString();

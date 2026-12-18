@@ -156,6 +156,8 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
         McpErrorKind.forbidden => GrantsErrorKind.forbidden,
         McpErrorKind.unverified => GrantsErrorKind.cryptoFailure,
         McpErrorKind.behind => GrantsErrorKind.olderData,
+        McpErrorKind.recipientChanged => GrantsErrorKind.agentKeyChanged,
+        McpErrorKind.expired => GrantsErrorKind.expired,
         McpErrorKind.networkError => GrantsErrorKind.networkError,
         McpErrorKind.locked || McpErrorKind.unknown => GrantsErrorKind.unknown,
       };
@@ -166,7 +168,13 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
     // The card must show the scope that is in force now.
     if (error == GrantsErrorKind.changed) await reload();
     if (isClosed) return;
-    emit(state.copyWith(clearChangingGrantId: true, mutationError: error));
+    emit(
+      state.copyWith(
+        clearChangingGrantId: true,
+        mutationError: error,
+        mutationAgentName: grant.agentName,
+      ),
+    );
   }
 
   /// Resolves a newer covering grant for the history-card detail sheet. It may

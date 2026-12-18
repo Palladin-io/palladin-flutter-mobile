@@ -258,6 +258,32 @@ void main() {
     expect(findText('Revoke grant'), findsNothing);
   });
 
+  testWidgets('a new Agent key names the Agent and asks to revoke first', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    serveGrants(harness, [_grant()]);
+    when(
+      () => harness.repository.changeGrantScope(any(), any(), any()),
+    ).thenThrow(const McpException(McpErrorKind.recipientChanged));
+    await openAgents(tester, harness);
+    await tester.tap(findText('Change scope'));
+    await tester.pumpAndSettle();
+    await tester.tap(findText('Read only').last);
+    await tester.pumpAndSettle();
+    await tester.tap(findText('Read & write').last);
+    await tester.pumpAndSettle();
+    await tester.tap(findText('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '\u2068Wise Owl\u2069 now uses a different key. Revoke its access '
+        'first, then grant it again.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('without VaultManage access is revoked but not changed', (
     tester,
   ) async {

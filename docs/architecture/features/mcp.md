@@ -45,7 +45,12 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    result into widgets.
 8. A scope change compares the grant, the server and its Key with what the member saw, then
    seals a fresh package at `packageRevision + 1`. Any difference fails as `changed`; nothing
-   is signed again by itself.
+   is signed again by itself. The Member copy of a scope is sealed with the Vault key, whose
+   version comes from the member's own opened key envelope; it names the Agent key the member
+   approved and the expiry. Every reseal passes the opened copy to the core, which refuses
+   another Agent key (`recipientChanged`, the message names the Agent and asks to revoke
+   first) and expired access (`expired`). A MemberSecret whose OAuth `resource` names another
+   server does not open.
 9. Nothing seals a package in the background: the recipient's key comes from the backend, and
    the sealed scope does not name the key a member approved yet. After an archive restore,
    Agents wait for a scope change.

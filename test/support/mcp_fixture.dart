@@ -246,10 +246,18 @@ Map<String, dynamic> openMcpDocument(
           kind: kind,
           key: switch (kind) {
             'mcpTokenState' => material.stateKey,
-            'mcpToolPolicy' || 'mcpGrantScope' => material.policyKey,
+            'mcpToolPolicy' => material.policyKey,
+            'mcpGrantScope' => mcpVaultKey(),
             _ => material.catalogKey,
           },
-          contextJson: jsonEncode({...mcpScope, ...context}),
+          contextJson: jsonEncode({
+            ...mcpScope,
+            if (kind == 'mcpGrantScope') ...{
+              'vaultKeyVersion': mcpVaultKeyVersion,
+              'stateKeyVersion': material.stateKeyVersion,
+            },
+            ...context,
+          }),
           envelopeJson: jsonEncode(envelope),
         ),
       )
@@ -270,6 +278,23 @@ final mcpSigningPublication = SigningKeyPublication.fromJson(
 final _agentKey =
     (mcpVectors['keys'] as Map)['agentEncryption'] as Map<String, dynamic>;
 
+/// The Vault key of the vectors, which seals the Member copies of scopes.
+core.SecretKeyHandle mcpVaultKey() => testKeyFrom(
+  'vault-key',
+  hexBytes((mcpVectors['keys'] as Map)['vaultKeyHex'] as String),
+);
+final mcpVaultKeyVersion =
+    (mcpVectors['keys'] as Map)['vaultKeyVersion'] as int;
+
+/// The approved recipient of the vectors' grants.
+Map<String, Object?> mcpRecipient({int keyVersion = 2}) => {
+  'agentId': mcpIds['agentId'],
+  'agentAccessEpoch': 2,
+  'agentKeyVersion': keyVersion,
+  'keySuiteId': 'palladin-xwing-v1',
+  'publicKey': _agentKey['publicKey'],
+};
+
 /// A grant service that seals with the keys of the vectors.
 McpGrantService mcpGrantService(
   McpReaderHarness harness,
@@ -283,7 +308,11 @@ McpGrantService mcpGrantService(
     (_) async => {
       'id': mcpVaultId,
       'organizationId': mcpIds['organizationId'],
-      'memberVaultKey': <String, dynamic>{},
+      'memberVaultKey': <String, dynamic>{
+        'wrappedVaultKey': {
+          'descriptor': {'wrappedKeyVersion': mcpVaultKeyVersion},
+        },
+      },
     },
   );
   final keys = MockVaultKeys();
@@ -295,7 +324,7 @@ McpGrantService mcpGrantService(
       expectedOrganizationId: any(named: 'expectedOrganizationId'),
       expectedVaultId: any(named: 'expectedVaultId'),
     ),
-  ).thenAnswer((_) async => testVaultKey());
+  ).thenAnswer((_) async => mcpVaultKey());
   when(
     () => keys.openVaultSigner(
       vault: any(named: 'vault'),
@@ -327,20 +356,24 @@ Map<String, dynamic> sealMcpScope(
   required String grantId,
   required String packageRevision,
   String server = 'oauth',
+  Map<String, Object?>? recipient,
+  String? expiresAt,
 }) =>
     jsonDecode(
           core.mcpSealObject(
             kind: 'mcpGrantScope',
-            key: mcpMaterial(server).policyKey,
+            key: mcpVaultKey(),
             contextJson: jsonEncode({
               ...mcpScope,
               'grantId': grantId,
               'packageRevision': packageRevision,
-              'stateKeyVersion': 1,
+              'vaultKeyVersion': mcpVaultKeyVersion,
             }),
             documentJson: jsonEncode({
-              'schema': 'palladin.mcp-grant-scope.v1',
-              ...scope,
+              'scope': scope,
+              'recipient': recipient ?? mcpRecipient(),
+              'expiresAt': expiresAt,
+              'stateKeyVersion': mcpMaterial(server).stateKeyVersion,
             }),
           ),
         )
@@ -352,6 +385,8 @@ Map<String, dynamic> mcpGrantJson({
   Map<String, Object?> scope = const {'kind': 'readOnly'},
   String packageRevision = '1',
   String server = 'oauth',
+  Map<String, Object?>? approvedRecipient,
+  String? expiresAt,
 }) {
   final grantId = id ?? mcpIds['grantId']!;
   return {
@@ -379,6 +414,8 @@ Map<String, dynamic> mcpGrantJson({
       grantId: grantId,
       packageRevision: packageRevision,
       server: server,
+      recipient: approvedRecipient,
+      expiresAt: expiresAt,
     ),
   };
 }

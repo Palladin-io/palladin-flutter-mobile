@@ -16,6 +16,13 @@ enum McpErrorKind {
   /// Older than a revision this device has opened. The member may look at
   /// it, but nothing is sealed or saved.
   behind,
+
+  /// The Agent's key is not the one a member approved; only revoking and a
+  /// new grant change it.
+  recipientChanged,
+
+  /// The access has expired; it is not sealed again.
+  expired,
   networkError,
   unknown,
 }
