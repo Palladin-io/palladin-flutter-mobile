@@ -13,7 +13,7 @@ import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../cubit/entry_archive_cubit.dart';
-import '../widgets/vault_visuals.dart';
+import '../widgets/entry_list_icon.dart';
 import 'recently_deleted_page.dart';
 
 /// Dedicated runtime-only Archive surface for one Vault.
@@ -172,6 +172,7 @@ class _EntryArchivePageState extends State<EntryArchivePage> {
                       itemBuilder: (_, index) {
                         final entry = visibleEntries[index];
                         return _ArchiveRow(
+                          vaultId: widget.vaultId,
                           entry: entry,
                           restoring: restoringIds.contains(entry.entryId),
                           onRestore: () => _restore(entry),
@@ -228,11 +229,13 @@ class _ArchiveFilters extends StatelessWidget {
 
 class _ArchiveRow extends StatelessWidget {
   const _ArchiveRow({
+    required this.vaultId,
     required this.entry,
     required this.restoring,
     required this.onRestore,
   });
 
+  final String vaultId;
   final MemberIndexEntry entry;
   final bool restoring;
   final VoidCallback onRestore;
@@ -252,13 +255,11 @@ class _ArchiveRow extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.cardPadding),
         child: Row(
           children: [
-            Icon(
-              unsupported
-                  ? EntryVisuals.unsupportedIcon
-                  : EntryVisuals.iconFor(entry.iconReference),
-              color: entry.corrupt || unsupported
-                  ? AppColors.onSurfaceSubtle(brightness)
-                  : AppColors.positiveAccent,
+            EntryListIcon.reference(
+              icon: entry.iconReference,
+              type: entry.type,
+              vaultId: vaultId,
+              entryId: entry.entryId,
             ),
             const SizedBox(width: AppSpacing.innerGap),
             Expanded(

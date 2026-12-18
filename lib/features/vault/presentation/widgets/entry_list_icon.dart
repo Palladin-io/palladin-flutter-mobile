@@ -98,8 +98,12 @@ class EntryListIcon extends StatelessWidget {
       EntryType.creditCard => 'credit_card',
       EntryType.unsupported => choices.first.name,
     };
+    // MemberIndex references carry the `builtin:` prefix; secrets do not.
+    final glyph = name?.startsWith('builtin:') ?? false
+        ? name!.substring(8)
+        : name;
     final choice = choices.firstWhere(
-      (c) => c.name == (name ?? fallbackName),
+      (c) => c.name == (glyph ?? fallbackName),
       orElse: () => choices.firstWhere(
         (c) => c.name == fallbackName,
         orElse: () => choices.first,
