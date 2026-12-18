@@ -1219,6 +1219,9 @@ void configureDependencies(EnvConfig config) {
       vaultMembersRepository: getIt<VaultMembersRepository>(),
       memberIndex: getIt<MemberSyncService>(),
       grantsRepository: getIt<GrantsRepository>(),
+      // Resolved lazily: most logs have no MCP rows.
+      mcpToolNames: (vaultId, entryId) =>
+          getIt<McpRepository>().toolNames(vaultId, entryId),
     ),
   );
 

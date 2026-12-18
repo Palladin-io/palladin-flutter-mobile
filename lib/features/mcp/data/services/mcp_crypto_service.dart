@@ -744,6 +744,25 @@ class McpCryptoService {
         before?['at'] != after?['at'];
   }
 
+  /// The names of the tools of an opened [catalog], current and removed, by
+  /// the reference the audit log stores; decoded away from the UI isolate.
+  Future<Map<String, String>> toolNames(
+    McpServerMaterial material,
+    String catalog,
+  ) async {
+    final names = await Isolate.run(() {
+      final document = jsonDecode(catalog) as Map<String, dynamic>;
+      return [
+        for (final tool in [
+          ...document['tools'] as List,
+          ...document['removedTools'] as List? ?? const [],
+        ])
+          (tool as Map)['name'] as String,
+      ];
+    });
+    return {for (final name in names) toolRef(material, name): name};
+  }
+
   /// The keyed name the audit log stores instead of the tool's name.
   String toolRef(McpServerMaterial material, String name) => core.mcpToolRef(
     catalogKey: material.catalogKey,

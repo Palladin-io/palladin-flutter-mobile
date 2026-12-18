@@ -15,6 +15,7 @@ import '../../../vault/presentation/widgets/entry_list_icon.dart';
 import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/audit_log_entry.dart';
 import '../../../notifications/data/services/notification_presentation_resolver.dart';
@@ -101,7 +102,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
                 )
               else
                 Text(
-                  '${auditEventLabel(l10n, entry.eventType, entry.rawEventType)} · $actor',
+                  '${auditEntryLabel(l10n, entry)} · $actor',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -186,7 +187,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
           );
     return [
       _AuditChip(
-        auditEventLabel(l10n, entry.eventType, entry.rawEventType),
+        auditEntryLabel(l10n, entry),
         auditEventColor(entry.eventType),
         icon: auditEventIcon(entry.eventType),
       ),
@@ -233,6 +234,13 @@ class _AuditLogRowState extends State<AuditLogRow> {
         _AuditChip(l10n.auditScopeVault, muted, icon: Icons.layers_outlined),
       if (methodLabel != null)
         _AuditChip(methodLabel, muted, icon: auditMethodIcon(method)),
+      if (entry.metadata['toolRef'] case final toolRef?
+          when entry.eventType.group == AuditEventGroup.mcpServers)
+        _AuditChip(
+          isolatedSuppliedText(entry.mcpTool(toolRef)),
+          muted,
+          icon: Icons.build_outlined,
+        ),
       if (keyName != null)
         _AuditChip(keyName, muted, icon: Icons.vpn_key_outlined),
       if (role != null)
@@ -434,7 +442,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final entry = widget.entry;
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final title = auditEventLabel(l10n, entry.eventType, entry.rawEventType);
+    final title = auditEntryLabel(l10n, entry);
     final agentLabel = entry.agentName ?? widget.agentNames[entry.agentId];
     final method = auditMethodLabel(l10n, entry.metadata['method']);
     final scope = switch (entry.metadata['grantType']?.toLowerCase()) {
@@ -510,6 +518,32 @@ class _AuditLogRowState extends State<AuditLogRow> {
               : then(() => this.context.push('/vaults/${entry.vaultId}')),
         ),
       if (method != null) _DetailField(l10n.auditDetailMethod, method),
+      if (entry.eventType.group == AuditEventGroup.mcpServers) ...[
+        if (entry.metadata['toolRef'] case final toolRef?)
+          _DetailField(
+            l10n.auditDetailMcpTool,
+            isolatedSuppliedText(entry.mcpTool(toolRef)),
+          ),
+        for (final (kind, label) in [
+          ('added', l10n.mcpCatalogAdded),
+          ('changed', l10n.mcpCatalogChanged),
+          ('removed', l10n.mcpCatalogRemoved),
+        ])
+          if (auditMcpCatalogTools(entry, kind) case (
+            :final names,
+            :final more,
+          ) when names.isNotEmpty || more > 0)
+            _DetailField(
+              label,
+              [
+                ...names.map(isolatedSuppliedText),
+                if (more > 0) '+$more',
+              ].join(', '),
+            ),
+        if (auditMcpReason(l10n, entry.metadata['code']) case final reason?
+            when entry.metadata['toolRef'] != null)
+          _DetailField(l10n.auditDetailMcpReason, reason),
+      ],
       if (scope != null) _DetailField(l10n.auditDetailScope, scope),
       if (_apiKeyName(entry) case final keyName?)
         _DetailField(

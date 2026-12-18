@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_search_field.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/exceptions/audit_exceptions.dart';
 import '../audit_log_format.dart';
+import '../../domain/entities/audit_log_entry.dart';
 import '../cubit/entry_logs_cubit.dart';
 import 'audit_log_list.dart';
 import 'entry_logs_filter_sheet.dart';
@@ -25,6 +26,7 @@ class EntryLogsTab extends StatelessWidget {
     required this.entryId,
     required this.active,
     this.cubit,
+    this.eventTypes = AuditEventType.entryRelevant,
     this.contentPadding = const EdgeInsets.fromLTRB(
       AppSpacing.screenH,
       AppSpacing.section,
@@ -37,6 +39,9 @@ class EntryLogsTab extends StatelessWidget {
   final String entryId;
   final bool active;
   final EntryLogsCubit? cubit;
+
+  /// The event types the filter offers.
+  final List<AuditEventType> eventTypes;
   final EdgeInsets contentPadding;
 
   @override
@@ -44,16 +49,25 @@ class EntryLogsTab extends StatelessWidget {
     return BlocProvider<EntryLogsCubit>(
       create: (_) =>
           cubit ?? getIt<EntryLogsCubit>(param1: vaultId, param2: entryId),
-      child: _EntryLogsView(contentPadding: contentPadding, active: active),
+      child: _EntryLogsView(
+        contentPadding: contentPadding,
+        active: active,
+        eventTypes: eventTypes,
+      ),
     );
   }
 }
 
 class _EntryLogsView extends StatefulWidget {
-  const _EntryLogsView({required this.contentPadding, required this.active});
+  const _EntryLogsView({
+    required this.contentPadding,
+    required this.active,
+    required this.eventTypes,
+  });
 
   final EdgeInsets contentPadding;
   final bool active;
+  final List<AuditEventType> eventTypes;
 
   @override
   State<_EntryLogsView> createState() => _EntryLogsViewState();
@@ -100,6 +114,7 @@ class _EntryLogsViewState extends State<_EntryLogsView>
         toDate: state.toDate,
       ),
       agents: state.agentOptions,
+      eventTypes: widget.eventTypes,
     );
     if (result == null) return;
     cubit.applyFilters(

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/mcp/data/repositories/mcp_repository_impl.dart';
@@ -5,6 +7,8 @@ import 'package:mobile_palladin/features/mcp/data/services/mcp_crypto_service.da
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../support/mcp_fixture.dart';
 
@@ -62,6 +66,30 @@ void main() {
       expect(remote.serverCursors, [null, (vaultId: 'vault', entryId: 'b')]);
     },
   );
+
+  group('tool names of audit rows', () {
+    test('every catalog tool by its keyed reference', () async {
+      final names = await repository.toolNames(mcpVaultId, mcpEntryId);
+      final material = mcpMaterial('oauth');
+      try {
+        final ref = core.mcpToolRef(
+          catalogKey: material.catalogKey,
+          scopeJson: jsonEncode(mcpScope),
+          name: 'query-run',
+        );
+        expect(names[ref], 'query-run');
+        expect(names.values, containsAll(['delete_all', 'rows_delete']));
+      } finally {
+        material.dispose();
+      }
+    });
+
+    test('a server this device cannot open has none', () async {
+      expect(await repository.toolNames(mcpVaultId, 'unknown'), isEmpty);
+      remote.body = {...remote.body, 'catalog': <String, dynamic>{}};
+      expect(await create().toolNames(mcpVaultId, mcpEntryId), isEmpty);
+    });
+  });
 
   group('server', () {
     test('opens an OAuth server and wipes its secret', () async {

@@ -12,6 +12,7 @@ import '../../../../core/widgets/app_detail_tabs.dart';
 import '../../../../core/widgets/app_header_surface.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../audit/domain/entities/audit_log_entry.dart';
 import '../../../audit/presentation/widgets/entry_logs_tab.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/presentation/widgets/context_grants_tab.dart';
@@ -228,6 +229,7 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
               vaultId: entry.vaultId,
               entryId: entry.id,
               active: _tabs.index == _tabCount - 1,
+              eventTypes: AuditEventType.mcpServerRelevant,
               contentPadding: _padding,
             ),
           ],

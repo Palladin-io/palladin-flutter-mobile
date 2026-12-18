@@ -24,6 +24,7 @@ final class AuditPresentationNames {
     this.vaultIcons = const {},
     this.entryIcons = const {},
     this.reasons = const {},
+    this.tools = const {},
   });
 
   final Map<String, String> agents;
@@ -38,6 +39,9 @@ final class AuditPresentationNames {
   /// Decrypted Agent request reasons keyed by audit log id; memory only.
   final Map<String, String> reasons;
 
+  /// MCP tool names per server Entry id, by audit tool reference.
+  final Map<String, Map<String, String>> tools;
+
   AuditPresentationNames merge(AuditPresentationNames other) =>
       AuditPresentationNames(
         agents: {...agents, ...other.agents},
@@ -49,6 +53,7 @@ final class AuditPresentationNames {
         vaultIcons: {...vaultIcons, ...other.vaultIcons},
         entryIcons: {...entryIcons, ...other.entryIcons},
         reasons: {...reasons, ...other.reasons},
+        tools: {...tools, ...other.tools},
       );
 
   AuditPresentationNames retain({
@@ -70,6 +75,7 @@ final class AuditPresentationNames {
       vaultIcons: only(vaultIcons, vaultIds),
       entryIcons: only(entryIcons, entryIds),
       reasons: only(reasons, auditIds),
+      tools: only(tools, entryIds),
     );
   }
 }
@@ -108,6 +114,7 @@ final class LocalAuditPresentationResolver
     required this._vaultMembersRepository,
     required this._memberIndex,
     this._grantsRepository,
+    this._mcpToolNames,
   });
 
   final AgentsRepository _agentsRepository;
@@ -116,6 +123,10 @@ final class LocalAuditPresentationResolver
   final VaultMembersRepository _vaultMembersRepository;
   final MemberIndexReader _memberIndex;
   final GrantsRepository? _grantsRepository;
+
+  /// Tool names of one MCP server by audit reference; empty when unknown.
+  final Future<Map<String, String>> Function(String vaultId, String entryId)?
+  _mcpToolNames;
 
   static const _reasonEvents = {
     AuditEventType.credentialAccessed,
@@ -202,7 +213,31 @@ final class LocalAuditPresentationResolver
             vault.id: (icon: vault.icon, color: vault.color),
       },
       entryIcons: entryIcons,
+      tools: await _resolveTools(page, allowedVaultIds),
     );
+  }
+
+  /// Only servers in Vaults this member sees, once per server.
+  Future<Map<String, Map<String, String>>> _resolveTools(
+    List<AuditLogEntry> page,
+    Set<String> vaultIds,
+  ) async {
+    final resolve = _mcpToolNames;
+    if (resolve == null) return const {};
+    final servers = {
+      for (final entry in page)
+        if ((entry.vaultId, entry.entryId)
+            case (final String vaultId, final String entryId)
+            when entry.eventType.group == AuditEventGroup.mcpServers &&
+                vaultIds.contains(vaultId))
+          entryId: vaultId,
+    };
+    final tools = <String, Map<String, String>>{};
+    for (final MapEntry(key: entryId, value: vaultId) in servers.entries) {
+      final names = await resolve(vaultId, entryId);
+      if (names.isNotEmpty) tools[entryId] = names;
+    }
+    return tools;
   }
 
   @override
@@ -221,6 +256,7 @@ final class LocalAuditPresentationResolver
       entries: resolved.names,
       entryLogins: resolved.logins,
       entryIcons: resolved.icons,
+      tools: await _resolveTools(page, {scopedVaultId}),
     );
   }
 
@@ -365,6 +401,9 @@ final class LocalAuditPresentationResolver
           agentReason: names.reasons[entry.id],
           localPresentationOnly: true,
           metadata: entry.metadata,
+          mcpToolNames: entry.entryId == null
+              ? const {}
+              : names.tools[entry.entryId] ?? const {},
         );
       })
       .toList(growable: false);

@@ -5435,5 +5435,234 @@
         "type": "String"
       }
     }
-  }
+  },
+  "auditGroupMcp": "MCP servers",
+  "auditEventMcpToolCalled": "Tool called",
+  "auditEventMcpToolFailed": "Tool call failed",
+  "auditEventMcpToolDenied": "Tool call blocked",
+  "auditEventMcpTokenRefreshed": "Token refreshed",
+  "auditEventMcpReconnectRequired": "Reconnect required",
+  "auditEventMcpCatalogChanged": "Catalog changed",
+  "auditEventMcpCatalogApproved": "Catalog change approved",
+  "auditEventMcpConnected": "Server connected",
+  "auditSentenceMcpToolCalled": "{agent} called {tool}",
+  "@auditSentenceMcpToolCalled": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpToolFailed": "{agent} call to {tool} failed",
+  "@auditSentenceMcpToolFailed": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpToolDenied": "{agent} blocked from calling {tool}",
+  "@auditSentenceMcpToolDenied": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpTokenRefreshed": "Token for {entry} refreshed by {actor}",
+  "@auditSentenceMcpTokenRefreshed": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpReconnectRequired": "{entry} requires reconnecting",
+  "@auditSentenceMcpReconnectRequired": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpCatalogChanged": "Catalog changed · {summary}",
+  "@auditSentenceMcpCatalogChanged": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpCatalogApproved": "Catalog change in {entry} approved by {actor}",
+  "@auditSentenceMcpCatalogApproved": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpConnected": "{entry} connected by {actor}",
+  "@auditSentenceMcpConnected": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventMcpReconnected": "Reconnected",
+  "auditEventMcpReconnectFailed": "Reconnect failed",
+  "auditSentenceMcpReconnected": "Reconnected · {actor}",
+  "@auditSentenceMcpReconnected": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpReconnectFailed": "Reconnect failed · {actor} · {reason}",
+  "@auditSentenceMcpReconnectFailed": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "auditMcpReasonAttemptLimit": "attempt limit",
+  "auditEventMcpSettingsChanged": "Settings changed",
+  "auditSentenceMcpSettingsChanged": "{setting}: {value} · {actor}",
+  "@auditSentenceMcpSettingsChanged": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditValueOn": "on",
+  "auditValueOff": "off",
+  "auditMcpReasonAccountUnverifiable": "account not confirmed",
+  "auditEventMcpToolInterrupted": "Interrupted",
+  "auditSentenceMcpToolInterrupted": "Interrupted, result unknown · {agent} · {tool}",
+  "@auditSentenceMcpToolInterrupted": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventMcpCatalogRejected": "Catalog change rejected",
+  "auditSentenceMcpCatalogRejected": "Catalog change in {entry} rejected by {actor}",
+  "@auditSentenceMcpCatalogRejected": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventMcpToolClassificationChanged": "Classification changed",
+  "auditSentenceMcpToolClassificationChanged": "{tool}: {from} → {to} · {actor}",
+  "@auditSentenceMcpToolClassificationChanged": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventGrantUpdated": "Access changed",
+  "auditSentenceGrantUpdated": "Access of {agent} to {entry}: {from} → {to}",
+  "@auditSentenceGrantUpdated": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "auditMcpCatalogAdded": "{count} added",
+  "@auditMcpCatalogAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditMcpCatalogChanged": "{count} changed",
+  "@auditMcpCatalogChanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditMcpCatalogRemoved": "{count} removed",
+  "@auditMcpCatalogRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditDetailMcpTool": "Tool",
+  "auditDetailMcpReason": "Reason",
+  "auditMcpReasonOutsideScope": "outside grant scope",
+  "auditMcpReasonCatalogApprovalPending": "tool change not approved",
+  "auditMcpReasonSecretInArguments": "secret in the arguments",
+  "auditMcpReasonSignInFailed": "sign-in failed",
+  "auditMcpReasonSignInTimeout": "sign-in timed out",
+  "auditMcpReasonProviderError": "provider error",
+  "auditMcpReasonPkceUnsupported": "provider does not support PKCE",
+  "auditMcpReasonResourceMismatch": "different server address",
+  "auditMcpReasonIssuerMismatch": "different sign-in provider",
+  "auditMcpReasonScopeExceeded": "different scopes",
+  "auditMcpReasonAccountMismatch": "different account",
+  "auditMcpReasonSignInEntryUnavailable": "sign-in credential unavailable"
 }

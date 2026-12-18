@@ -11554,6 +11554,332 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} API key'**
   String mcpReviewKeyName(String name);
+
+  /// No description provided for @auditGroupMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
+  String get auditGroupMcp;
+
+  /// No description provided for @auditEventMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool called'**
+  String get auditEventMcpToolCalled;
+
+  /// No description provided for @auditEventMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call failed'**
+  String get auditEventMcpToolFailed;
+
+  /// No description provided for @auditEventMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call blocked'**
+  String get auditEventMcpToolDenied;
+
+  /// No description provided for @auditEventMcpTokenRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Token refreshed'**
+  String get auditEventMcpTokenRefreshed;
+
+  /// No description provided for @auditEventMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get auditEventMcpReconnectRequired;
+
+  /// No description provided for @auditEventMcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog changed'**
+  String get auditEventMcpCatalogChanged;
+
+  /// No description provided for @auditEventMcpCatalogApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change approved'**
+  String get auditEventMcpCatalogApproved;
+
+  /// No description provided for @auditEventMcpConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Server connected'**
+  String get auditEventMcpConnected;
+
+  /// No description provided for @auditSentenceMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} called {tool}'**
+  String auditSentenceMcpToolCalled(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} call to {tool} failed'**
+  String auditSentenceMcpToolFailed(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} blocked from calling {tool}'**
+  String auditSentenceMcpToolDenied(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpTokenRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Token for {entry} refreshed by {actor}'**
+  String auditSentenceMcpTokenRefreshed(String actor, String entry);
+
+  /// No description provided for @auditSentenceMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'{entry} requires reconnecting'**
+  String auditSentenceMcpReconnectRequired(String entry);
+
+  /// No description provided for @auditSentenceMcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog changed · {summary}'**
+  String auditSentenceMcpCatalogChanged(String summary);
+
+  /// No description provided for @auditSentenceMcpCatalogApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change in {entry} approved by {actor}'**
+  String auditSentenceMcpCatalogApproved(String actor, String entry);
+
+  /// No description provided for @auditSentenceMcpConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'{entry} connected by {actor}'**
+  String auditSentenceMcpConnected(String actor, String entry);
+
+  /// No description provided for @auditEventMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected'**
+  String get auditEventMcpReconnected;
+
+  /// No description provided for @auditEventMcpReconnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect failed'**
+  String get auditEventMcpReconnectFailed;
+
+  /// No description provided for @auditSentenceMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected · {actor}'**
+  String auditSentenceMcpReconnected(String actor);
+
+  /// No description provided for @auditSentenceMcpReconnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect failed · {actor} · {reason}'**
+  String auditSentenceMcpReconnectFailed(String actor, String reason);
+
+  /// No description provided for @auditMcpReasonAttemptLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'attempt limit'**
+  String get auditMcpReasonAttemptLimit;
+
+  /// No description provided for @auditEventMcpSettingsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings changed'**
+  String get auditEventMcpSettingsChanged;
+
+  /// No description provided for @auditSentenceMcpSettingsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{setting}: {value} · {actor}'**
+  String auditSentenceMcpSettingsChanged(
+    String setting,
+    String value,
+    String actor,
+  );
+
+  /// No description provided for @auditValueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'on'**
+  String get auditValueOn;
+
+  /// No description provided for @auditValueOff.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get auditValueOff;
+
+  /// No description provided for @auditMcpReasonAccountUnverifiable.
+  ///
+  /// In en, this message translates to:
+  /// **'account not confirmed'**
+  String get auditMcpReasonAccountUnverifiable;
+
+  /// No description provided for @auditEventMcpToolInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get auditEventMcpToolInterrupted;
+
+  /// No description provided for @auditSentenceMcpToolInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted, result unknown · {agent} · {tool}'**
+  String auditSentenceMcpToolInterrupted(String agent, String tool);
+
+  /// No description provided for @auditEventMcpCatalogRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change rejected'**
+  String get auditEventMcpCatalogRejected;
+
+  /// No description provided for @auditSentenceMcpCatalogRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change in {entry} rejected by {actor}'**
+  String auditSentenceMcpCatalogRejected(String entry, String actor);
+
+  /// No description provided for @auditEventMcpToolClassificationChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Classification changed'**
+  String get auditEventMcpToolClassificationChanged;
+
+  /// No description provided for @auditSentenceMcpToolClassificationChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{tool}: {from} → {to} · {actor}'**
+  String auditSentenceMcpToolClassificationChanged(
+    String tool,
+    String from,
+    String to,
+    String actor,
+  );
+
+  /// No description provided for @auditEventGrantUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Access changed'**
+  String get auditEventGrantUpdated;
+
+  /// No description provided for @auditSentenceGrantUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Access of {agent} to {entry}: {from} → {to}'**
+  String auditSentenceGrantUpdated(
+    String agent,
+    String entry,
+    String from,
+    String to,
+  );
+
+  /// No description provided for @auditMcpCatalogAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} added'**
+  String auditMcpCatalogAdded(int count);
+
+  /// No description provided for @auditMcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changed'**
+  String auditMcpCatalogChanged(int count);
+
+  /// No description provided for @auditMcpCatalogRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} removed'**
+  String auditMcpCatalogRemoved(int count);
+
+  /// No description provided for @auditDetailMcpTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool'**
+  String get auditDetailMcpTool;
+
+  /// No description provided for @auditDetailMcpReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get auditDetailMcpReason;
+
+  /// No description provided for @auditMcpReasonOutsideScope.
+  ///
+  /// In en, this message translates to:
+  /// **'outside grant scope'**
+  String get auditMcpReasonOutsideScope;
+
+  /// No description provided for @auditMcpReasonCatalogApprovalPending.
+  ///
+  /// In en, this message translates to:
+  /// **'tool change not approved'**
+  String get auditMcpReasonCatalogApprovalPending;
+
+  /// No description provided for @auditMcpReasonSecretInArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'secret in the arguments'**
+  String get auditMcpReasonSecretInArguments;
+
+  /// No description provided for @auditMcpReasonSignInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'sign-in failed'**
+  String get auditMcpReasonSignInFailed;
+
+  /// No description provided for @auditMcpReasonSignInTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'sign-in timed out'**
+  String get auditMcpReasonSignInTimeout;
+
+  /// No description provided for @auditMcpReasonProviderError.
+  ///
+  /// In en, this message translates to:
+  /// **'provider error'**
+  String get auditMcpReasonProviderError;
+
+  /// No description provided for @auditMcpReasonPkceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'provider does not support PKCE'**
+  String get auditMcpReasonPkceUnsupported;
+
+  /// No description provided for @auditMcpReasonResourceMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'different server address'**
+  String get auditMcpReasonResourceMismatch;
+
+  /// No description provided for @auditMcpReasonIssuerMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'different sign-in provider'**
+  String get auditMcpReasonIssuerMismatch;
+
+  /// No description provided for @auditMcpReasonScopeExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'different scopes'**
+  String get auditMcpReasonScopeExceeded;
+
+  /// No description provided for @auditMcpReasonAccountMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'different account'**
+  String get auditMcpReasonAccountMismatch;
+
+  /// No description provided for @auditMcpReasonSignInEntryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'sign-in credential unavailable'**
+  String get auditMcpReasonSignInEntryUnavailable;
 }
 
 class _AppLocalizationsDelegate

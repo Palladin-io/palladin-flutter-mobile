@@ -53,6 +53,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
         page.entries,
         names,
         await _resolveReasons(page.entries),
+        await _resolveTools(page.entries),
       );
       AppLogger.i('Audit', 'Loaded ${entries.length} entry audit logs');
       emit(
@@ -113,6 +114,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
           entry: state.entries.isEmpty ? null : state.entries.first.entryLabel,
         ),
         await _resolveReasons(page.entries),
+        await _resolveTools(page.entries),
       ).take(remaining).toList(growable: false);
       final reachedLimit = more.length >= remaining;
 
@@ -220,6 +222,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
     })
     names,
     Map<String, String> reasons,
+    Map<String, String> tools,
   ) => page
       .map((item) {
         if (item.vaultId != vaultId || item.entryId != entryId) {
@@ -250,6 +253,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
           agentReason: reasons[item.id],
           localPresentationOnly: true,
           metadata: item.metadata,
+          mcpToolNames: tools,
         );
       })
       .toList(growable: false);
@@ -260,6 +264,27 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
         scopedVaultId: vaultId,
       ) ??
       const {};
+
+  /// Tool names of this Entry when it is an MCP server with such rows.
+  Future<Map<String, String>> _resolveTools(List<AuditLogEntry> page) async {
+    final resolver = presentationResolver;
+    if (resolver == null ||
+        !page.any(
+          (entry) => entry.eventType.group == AuditEventGroup.mcpServers,
+        )) {
+      return const {};
+    }
+    try {
+      final names = await resolver.resolveEntryNames(
+        page,
+        scopedVaultId: vaultId,
+      );
+      return names.tools[entryId] ?? const {};
+    } catch (_) {
+      // Rows keep the shortened reference.
+      return const {};
+    }
+  }
 
   String _shortId(String value) => value.length <= 15
       ? value

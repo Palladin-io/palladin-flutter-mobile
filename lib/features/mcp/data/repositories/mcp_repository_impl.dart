@@ -51,6 +51,60 @@ class McpRepositoryImpl implements McpRepository {
   final DateTime Function() _now;
 
   @override
+  Future<Map<String, String>> toolNames(String vaultId, String entryId) async {
+    try {
+      final session = _reader.session();
+      final entry = _reader.find(vaultId, entryId);
+      if (entry == null || entry.type != EntryType.mcp) return const {};
+      // Nothing read with an earlier unlock stays in memory.
+      _toolNames.removeWhere(
+        (_, cached) => !identical(cached.key, session.memberPrivateKey),
+      );
+      final cached = _toolNames[entryId];
+      if (cached != null &&
+          identical(cached.key, session.memberPrivateKey) &&
+          cached.revision == entry.currentRevision &&
+          _now().difference(cached.at) < _toolNamesFresh) {
+        return cached.names;
+      }
+      final model = await _remote.server(vaultId, entryId);
+      final names = await _reader.withServer(session, entry, readOnly: true, (
+        material,
+      ) async {
+        final catalog = (await _crypto.openDocuments(
+          session,
+          material,
+          model,
+        )).catalog;
+        return catalog == null
+            ? const <String, String>{}
+            : await _crypto.toolNames(material, catalog);
+      });
+      session.requireCurrent();
+      _toolNames[entryId] = (
+        key: session.memberPrivateKey,
+        revision: entry.currentRevision,
+        at: _now(),
+        names: names,
+      );
+      return names;
+    } catch (_) {
+      // A log row falls back to the shortened reference.
+      return const {};
+    }
+  }
+
+  static const _toolNamesFresh = Duration(seconds: 30);
+
+  /// Per server, valid only for the unlocked key and Entry revision it was
+  /// read with.
+  final _toolNames =
+      <
+        String,
+        ({Object key, String revision, DateTime at, Map<String, String> names})
+      >{};
+
+  @override
   Future<Map<String, McpServerAttention>> attention() => _guard(() async {
     final attention = <String, McpServerAttention>{};
     ({String vaultId, String entryId})? after;

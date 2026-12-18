@@ -6689,4 +6689,212 @@ class AppLocalizationsPl extends AppLocalizations {
   String mcpReviewKeyName(String name) {
     return 'Klucz API $name';
   }
+
+  @override
+  String get auditGroupMcp => 'Serwery MCP';
+
+  @override
+  String get auditEventMcpToolCalled => 'Wywołanie narzędzia';
+
+  @override
+  String get auditEventMcpToolFailed => 'Błąd wywołania';
+
+  @override
+  String get auditEventMcpToolDenied => 'Zablokowane wywołanie';
+
+  @override
+  String get auditEventMcpTokenRefreshed => 'Odświeżenie tokenu';
+
+  @override
+  String get auditEventMcpReconnectRequired => 'Wymagane ponowne połączenie';
+
+  @override
+  String get auditEventMcpCatalogChanged => 'Zmieniono katalog';
+
+  @override
+  String get auditEventMcpCatalogApproved => 'Zatwierdzona zmiana katalogu';
+
+  @override
+  String get auditEventMcpConnected => 'Połączenie serwera';
+
+  @override
+  String auditSentenceMcpToolCalled(String agent, String tool) {
+    return 'Wywołanie $tool · $agent';
+  }
+
+  @override
+  String auditSentenceMcpToolFailed(String agent, String tool) {
+    return 'Błąd wywołania $tool · $agent';
+  }
+
+  @override
+  String auditSentenceMcpToolDenied(String agent, String tool) {
+    return 'Zablokowano wywołanie $tool · $agent';
+  }
+
+  @override
+  String auditSentenceMcpTokenRefreshed(String actor, String entry) {
+    return 'Odświeżenie tokenu $entry · $actor';
+  }
+
+  @override
+  String auditSentenceMcpReconnectRequired(String entry) {
+    return '$entry wymaga ponownego połączenia';
+  }
+
+  @override
+  String auditSentenceMcpCatalogChanged(String summary) {
+    return 'Zmieniono katalog · $summary';
+  }
+
+  @override
+  String auditSentenceMcpCatalogApproved(String actor, String entry) {
+    return 'Zatwierdzenie zmiany katalogu $entry · $actor';
+  }
+
+  @override
+  String auditSentenceMcpConnected(String actor, String entry) {
+    return 'Połączenie $entry · $actor';
+  }
+
+  @override
+  String get auditEventMcpReconnected => 'Ponowne połączenie';
+
+  @override
+  String get auditEventMcpReconnectFailed => 'Nieudane ponowne połączenie';
+
+  @override
+  String auditSentenceMcpReconnected(String actor) {
+    return 'Ponowne połączenie · $actor';
+  }
+
+  @override
+  String auditSentenceMcpReconnectFailed(String actor, String reason) {
+    return 'Nieudane ponowne połączenie · $actor · $reason';
+  }
+
+  @override
+  String get auditMcpReasonAttemptLimit => 'limit prób';
+
+  @override
+  String get auditEventMcpSettingsChanged => 'Zmiana ustawień';
+
+  @override
+  String auditSentenceMcpSettingsChanged(
+    String setting,
+    String value,
+    String actor,
+  ) {
+    return '$setting: $value · $actor';
+  }
+
+  @override
+  String get auditValueOn => 'włączone';
+
+  @override
+  String get auditValueOff => 'wyłączone';
+
+  @override
+  String get auditMcpReasonAccountUnverifiable => 'konto niepotwierdzone';
+
+  @override
+  String get auditEventMcpToolInterrupted => 'Przerwano';
+
+  @override
+  String auditSentenceMcpToolInterrupted(String agent, String tool) {
+    return 'Przerwano, wynik nieznany · $agent · $tool';
+  }
+
+  @override
+  String get auditEventMcpCatalogRejected => 'Odrzucona zmiana katalogu';
+
+  @override
+  String auditSentenceMcpCatalogRejected(String entry, String actor) {
+    return 'Odrzucenie zmiany katalogu $entry · $actor';
+  }
+
+  @override
+  String get auditEventMcpToolClassificationChanged => 'Zmiana klasyfikacji';
+
+  @override
+  String auditSentenceMcpToolClassificationChanged(
+    String tool,
+    String from,
+    String to,
+    String actor,
+  ) {
+    return '$tool: $from → $to · $actor';
+  }
+
+  @override
+  String get auditEventGrantUpdated => 'Zmiana dostępu';
+
+  @override
+  String auditSentenceGrantUpdated(
+    String agent,
+    String entry,
+    String from,
+    String to,
+  ) {
+    return 'Dostęp $agent do $entry: $from → $to';
+  }
+
+  @override
+  String auditMcpCatalogAdded(int count) {
+    return 'dodano $count';
+  }
+
+  @override
+  String auditMcpCatalogChanged(int count) {
+    return 'zmieniono $count';
+  }
+
+  @override
+  String auditMcpCatalogRemoved(int count) {
+    return 'usunięto $count';
+  }
+
+  @override
+  String get auditDetailMcpTool => 'Narzędzie';
+
+  @override
+  String get auditDetailMcpReason => 'Powód';
+
+  @override
+  String get auditMcpReasonOutsideScope => 'poza zakresem grantu';
+
+  @override
+  String get auditMcpReasonCatalogApprovalPending =>
+      'zmiana narzędzia bez zatwierdzenia';
+
+  @override
+  String get auditMcpReasonSecretInArguments => 'sekret w argumentach';
+
+  @override
+  String get auditMcpReasonSignInFailed => 'nieudane logowanie';
+
+  @override
+  String get auditMcpReasonSignInTimeout => 'przekroczono czas logowania';
+
+  @override
+  String get auditMcpReasonProviderError => 'błąd dostawcy';
+
+  @override
+  String get auditMcpReasonPkceUnsupported => 'dostawca nie obsługuje PKCE';
+
+  @override
+  String get auditMcpReasonResourceMismatch => 'inny adres serwera';
+
+  @override
+  String get auditMcpReasonIssuerMismatch => 'inny dostawca logowania';
+
+  @override
+  String get auditMcpReasonScopeExceeded => 'inne zakresy';
+
+  @override
+  String get auditMcpReasonAccountMismatch => 'inne konto';
+
+  @override
+  String get auditMcpReasonSignInEntryUnavailable =>
+      'dane logowania niedostępne';
 }

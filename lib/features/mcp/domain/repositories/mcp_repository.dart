@@ -6,6 +6,11 @@ abstract interface class McpRepository {
   /// Opens the server as the verified local index names it.
   Future<McpServer> server(String vaultId, String entryId);
 
+  /// Tool names of one server by the reference its audit rows store. Empty
+  /// when the server cannot be opened; a row then shows the shortened
+  /// reference.
+  Future<Map<String, String>> toolNames(String vaultId, String entryId);
+
   /// The servers in the member's Vaults that ask for attention, by Entry id.
   Future<Map<String, McpServerAttention>> attention();
 

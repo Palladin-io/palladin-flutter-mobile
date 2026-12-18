@@ -16,6 +16,7 @@ AuditLogEntry _entry(
   String? resolvedObjectName,
   bool localPresentationOnly = false,
   Map<String, String> metadata = const {},
+  Map<String, String> mcpToolNames = const {},
 }) {
   return AuditLogEntry(
     id: 'log',
@@ -32,6 +33,7 @@ AuditLogEntry _entry(
     resolvedObjectName: resolvedObjectName,
     localPresentationOnly: localPresentationOnly,
     metadata: metadata,
+    mcpToolNames: mcpToolNames,
   );
 }
 
@@ -267,6 +269,84 @@ void main() {
           const {},
         ),
         isNull,
+      );
+    });
+  });
+
+  group('MCP server rows', () {
+    const ref = 'tRef0123456789abcdefghijklmnopqrstuvwxyz';
+
+    test('a call names the tool resolved on this device, isolated', () {
+      final spans = auditEventSentence(
+        en,
+        _entry(
+          AuditEventType.mcpToolCalled,
+          actorType: AuditActorType.agent,
+          agentName: 'Codex',
+          metadata: const {'toolRef': ref},
+          mcpToolNames: const {ref: 'query-run'},
+        ),
+        const {},
+      )!;
+      expect(bold(spans), ['Codex', '\u2068query-run\u2069']);
+    });
+
+    test('an unresolved tool shows its shortened reference', () {
+      final entry = _entry(
+        AuditEventType.mcpToolDenied,
+        metadata: const {'toolRef': ref, 'code': 'outside-scope'},
+      );
+      expect(entry.mcpTool(ref), 'tRef0123…uvwxyz');
+      expect(auditMcpReason(en, entry.metadata['code']), 'outside grant scope');
+    });
+
+    test('an interrupted call is not called failed', () {
+      final entry = _entry(
+        AuditEventType.mcpToolFailed,
+        metadata: const {'toolRef': ref, 'code': 'interrupted'},
+      );
+      expect(auditEntryLabel(en, entry), 'Interrupted');
+      expect(auditMcpReason(en, 'interrupted'), isNull);
+    });
+
+    test('a catalog change counts beyond the listed tools', () {
+      final entry = _entry(
+        AuditEventType.mcpCatalogChanged,
+        metadata: const {
+          'added': 'a1,a2',
+          'addedCount': '60',
+          'removed': 'r1',
+          'removedCount': '1',
+        },
+        mcpToolNames: const {'a1': 'export'},
+      );
+      expect(auditMcpCatalogSummary(en, entry), '60 added, 1 removed');
+      final added = auditMcpCatalogTools(entry, 'added');
+      expect(added.names, ['export', 'a2']);
+      expect(added.more, 58);
+    });
+
+    test('a scope change names both scopes', () {
+      final spans = auditEventSentence(
+        en,
+        _entry(
+          AuditEventType.grantUpdated,
+          actorType: AuditActorType.agent,
+          agentName: 'Codex',
+          entryId: 'entry',
+          resolvedObjectName: 'Analytics',
+          localPresentationOnly: true,
+          metadata: const {
+            'grantType': 'McpAccess',
+            'scopeKindFrom': 'All',
+            'scopeKindTo': 'ReadOnly',
+          },
+        ),
+        const {},
+      )!;
+      expect(
+        plain(spans),
+        'Access of Codex to Analytics: All tools → Read only',
       );
     });
   });
