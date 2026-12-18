@@ -119,7 +119,6 @@ typedef _Request = ({
 class GuardiansPreview extends AgentGuardians {
   GuardiansPreview({
     this.viewerId = 'demo-user',
-    this.removalVariant = 0,
     bool many = false,
     bool devops = false,
   }) {
@@ -297,8 +296,6 @@ class GuardiansPreview extends AgentGuardians {
   late final List<PreviewPerson> people;
   late final GuardiansActivity activity;
   String viewerId;
-  @override
-  final int removalVariant;
   final vaultMembers = <String, Set<String>>{};
   final guards = <String, PreviewGuard>{};
   final _allVaults = <String, VaultEntity>{};
@@ -1565,7 +1562,6 @@ GuardiansPreview? prepareGuardiansPreview(Map<String, String> params) {
     viewerId: viewerId,
     many: params['scenario'] == 'many',
     devops: params['scenario'] == 'devops' || params['as'] == 'kamil',
-    removalVariant: int.tryParse(params['variant'] ?? '')?.clamp(0, 10) ?? 0,
   );
   previewViewer = preview.viewer;
   activityPreview = preview.activity;

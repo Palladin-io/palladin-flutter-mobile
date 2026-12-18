@@ -11285,29 +11285,17 @@ abstract class AppLocalizations {
   /// **'A vault you have no access to'**
   String get guardiansForeignVault;
 
-  /// No description provided for @guardiansMemberOwnedBy.
+  /// No description provided for @guardiansMemberOwned.
   ///
   /// In en, this message translates to:
-  /// **'Agents owned by {name}: {count}'**
-  String guardiansMemberOwnedBy(String name, int count);
+  /// **'Agents owned: {count}'**
+  String guardiansMemberOwned(int count);
 
-  /// No description provided for @guardiansToDeactivate.
+  /// No description provided for @guardiansAllChoice.
   ///
   /// In en, this message translates to:
-  /// **'Agents to deactivate: {count}'**
-  String guardiansToDeactivate(int count);
-
-  /// No description provided for @guardiansHandedOver.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents handed over: {count}'**
-  String guardiansHandedOver(int count);
-
-  /// No description provided for @guardiansAgentsChoice.
-  ///
-  /// In en, this message translates to:
-  /// **'What happens to the agents'**
-  String get guardiansAgentsChoice;
+  /// **'All'**
+  String get guardiansAllChoice;
 
   /// No description provided for @guardiansDeactivate.
   ///
@@ -11350,60 +11338,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Different per agent'**
   String get guardiansMixed;
-
-  /// No description provided for @guardiansAgentsN.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents ({count})'**
-  String guardiansAgentsN(int count);
-
-  /// No description provided for @guardiansAgentsCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 agent} other{{count} agents}}'**
-  String guardiansAgentsCount(int count);
-
-  /// No description provided for @guardiansChangeEach.
-  ///
-  /// In en, this message translates to:
-  /// **'Change one by one'**
-  String get guardiansChangeEach;
-
-  /// No description provided for @guardiansHandOverAgents.
-  ///
-  /// In en, this message translates to:
-  /// **'Hand over agents'**
-  String get guardiansHandOverAgents;
-
-  /// No description provided for @guardiansShowAllCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Show all ({count})'**
-  String guardiansShowAllCount(int count);
-
-  /// No description provided for @guardiansDeactivateAgentsN.
-  ///
-  /// In en, this message translates to:
-  /// **'Deactivate agents ({count})'**
-  String guardiansDeactivateAgentsN(int count);
-
-  /// No description provided for @guardiansHandOverAgentsN.
-  ///
-  /// In en, this message translates to:
-  /// **'Hand over agents ({count})'**
-  String guardiansHandOverAgentsN(int count);
-
-  /// No description provided for @guardiansChangeAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get guardiansChangeAction;
-
-  /// No description provided for @guardiansNewAgentsOwner.
-  ///
-  /// In en, this message translates to:
-  /// **'New owner of the agents'**
-  String get guardiansNewAgentsOwner;
 }
 
 class _AppLocalizationsDelegate

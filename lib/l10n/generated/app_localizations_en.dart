@@ -6509,22 +6509,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guardiansForeignVault => 'A vault you have no access to';
 
   @override
-  String guardiansMemberOwnedBy(String name, int count) {
-    return 'Agents owned by $name: $count';
+  String guardiansMemberOwned(int count) {
+    return 'Agents owned: $count';
   }
 
   @override
-  String guardiansToDeactivate(int count) {
-    return 'Agents to deactivate: $count';
-  }
-
-  @override
-  String guardiansHandedOver(int count) {
-    return 'Agents handed over: $count';
-  }
-
-  @override
-  String get guardiansAgentsChoice => 'What happens to the agents';
+  String get guardiansAllChoice => 'All';
 
   @override
   String get guardiansDeactivate => 'Deactivate';
@@ -6548,47 +6538,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guardiansMixed => 'Different per agent';
-
-  @override
-  String guardiansAgentsN(int count) {
-    return 'Agents ($count)';
-  }
-
-  @override
-  String guardiansAgentsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count agents',
-      one: '1 agent',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get guardiansChangeEach => 'Change one by one';
-
-  @override
-  String get guardiansHandOverAgents => 'Hand over agents';
-
-  @override
-  String guardiansShowAllCount(int count) {
-    return 'Show all ($count)';
-  }
-
-  @override
-  String guardiansDeactivateAgentsN(int count) {
-    return 'Deactivate agents ($count)';
-  }
-
-  @override
-  String guardiansHandOverAgentsN(int count) {
-    return 'Hand over agents ($count)';
-  }
-
-  @override
-  String get guardiansChangeAction => 'Change';
-
-  @override
-  String get guardiansNewAgentsOwner => 'New owner of the agents';
 }

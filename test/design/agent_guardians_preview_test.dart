@@ -29,7 +29,6 @@ void main() {
     String viewer,
     String route, {
     String? scenario,
-    int? variant,
   }) async {
     tester.view
       ..devicePixelRatio = 1
@@ -42,7 +41,6 @@ void main() {
     preview = guardiansPreview = prepareGuardiansPreview({
       'as': viewer,
       'scenario': ?scenario,
-      'variant': ?variant?.toString(),
     })!;
     await registerPreviewBootstrap();
     await registerVaultPreview();
@@ -254,8 +252,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_remove_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('Deactivate'), findsNWidgets(2));
-    expect(find.text('Agents owned by Marta Zielińska: 2'), findsOneWidget);
-    expect(find.textContaining('in vaults you are not in: 1'), findsOneWidget);
+    expect(find.text('Agents owned: 2'), findsOneWidget);
+    expect(find.text('in vaults you are not in: 1'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     await tap(tester, 'Owner: Piotr Nowak');
     expect(
@@ -352,7 +350,7 @@ void main() {
     }
 
     Future<void> chooseAll(WidgetTester tester, String choice) async {
-      await tap(tester, 'What happens to the agents');
+      await tap(tester, 'All');
       await tester.tap(find.text(choice).last);
       await tester.pumpAndSettle();
     }
@@ -361,13 +359,11 @@ void main() {
       tester,
     ) async {
       await openRemoval(tester);
-      expect(find.text('Agents to deactivate: 19'), findsOneWidget);
-      expect(find.textContaining('Accesses to revoke: 16'), findsOneWidget);
-      expect(find.text('Agents owned by Kamil Wójcik: 20'), findsOneWidget);
+      expect(find.text('Accesses to revoke: 16'), findsOneWidget);
+      expect(find.text('Agents owned: 20'), findsOneWidget);
       expect(find.text('Raport kosztów AWS'), findsNothing);
       await chooseAll(tester, 'Owner: Piotr Nowak');
-      expect(find.text('Agents handed over: 20'), findsOneWidget);
-      expect(find.textContaining('Accesses to revoke: 7'), findsOneWidget);
+      expect(find.text('Accesses to revoke: 7'), findsOneWidget);
       await tap(tester, 'Each agent');
       expect(find.text('Piotr Nowak: 20'), findsOneWidget);
       await tap(tester, 'Raport kosztów AWS');
@@ -375,7 +371,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Different per agent'), findsOneWidget);
       expect(find.text('Piotr Nowak: 19 · Patryk: 1'), findsOneWidget);
-      expect(find.textContaining('Accesses to revoke: 6'), findsOneWidget);
+      expect(find.text('Accesses to revoke: 6'), findsOneWidget);
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       expect(preview.of('demo-agent-costs').owner?.name, 'Patryk');
@@ -418,37 +414,5 @@ void main() {
         isTrue,
       );
     });
-  });
-
-  group('removal sheet variants', () {
-    for (final (person, route) in [
-      ('kamil', '/settings/team/demo-kamil'),
-      ('marta', '/settings/team/demo-marta'),
-    ]) {
-      for (var variant = 1; variant <= 10; variant++) {
-        testWidgets('variant $variant removes $person', (tester) async {
-          await open(
-            tester,
-            'patryk',
-            route,
-            scenario: 'devops',
-            variant: variant,
-          );
-          await tester.tap(find.byIcon(Icons.person_remove_outlined));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          if (variant == 6) {
-            await tester.tap(find.text('Next').last);
-            await tester.pumpAndSettle();
-          }
-          await tester.tap(find.text('Remove').last);
-          await tester.pumpAndSettle();
-          expect(
-            preview.members.map((member) => member.id),
-            isNot(contains('demo-$person')),
-          );
-        });
-      }
-    }
   });
 }
