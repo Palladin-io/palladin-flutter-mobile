@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../agents/presentation/guardians/vault_agents_visibility.dart';
 import 'entry_field_row.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'vault_form.dart';
@@ -94,6 +95,7 @@ class _VaultSettingsTabState extends State<VaultSettingsTab> {
                 ],
               ),
             ),
+            VaultAgentsVisibility(vaultId: widget.vaultId),
             if (widget.onDelete != null) ...[
               const SizedBox(height: AppSpacing.section),
               CompactDangerZone(

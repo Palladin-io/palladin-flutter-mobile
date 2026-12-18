@@ -396,7 +396,7 @@ void main() {
       tester,
     ) async {
       await open(tester, 'kamil', '/vaults/demo-vault-aws');
-      await tap(tester, 'Agents', index: 0);
+      await tap(tester, 'Settings', index: 0);
       await tap(tester, 'Visible to agents');
       final titles = find.descendant(
         of: find.byType(GuardianRow),
