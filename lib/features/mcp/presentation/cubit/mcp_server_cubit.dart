@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../grants/domain/entities/grant.dart';
+import '../../../grants/domain/repositories/grants_repository.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../../domain/exceptions/mcp_exceptions.dart';
 import '../../domain/repositories/mcp_repository.dart';
@@ -77,6 +79,7 @@ class McpServerCubit extends Cubit<McpServerState> {
     required this.vaultId,
     required this.entryId,
     required Stream<String> indexUpdates,
+    this.grants,
   }) : super(const McpServerLoading()) {
     _updates = indexUpdates
         .where((updated) => updated == vaultId)
@@ -85,6 +88,9 @@ class McpServerCubit extends Cubit<McpServerState> {
   }
 
   final McpRepository repository;
+
+  /// For the Agents a changed tool affects.
+  final GrantsRepository? grants;
   final String vaultId;
   final String entryId;
   late final StreamSubscription<String> _updates;
@@ -180,6 +186,38 @@ class McpServerCubit extends Cubit<McpServerState> {
         accessNotEnded: _accessNotEnded,
       ),
     );
+  }
+
+  /// Agents whose active access covers the approved version of a changed or
+  /// removed tool, including whole-Vault access with Call.
+  Future<List<String>> agentsUsing(McpToolChange change) async {
+    final grants = this.grants;
+    final approved =
+        change.before ??
+        (change.kind == McpCatalogChangeKind.removed ? change.tool : null);
+    if (grants == null || approved == null) return const [];
+    final names = <String>{};
+    String? cursor;
+    do {
+      final page = await grants.listOrgGrants(
+        vaultId: vaultId,
+        status: GrantStatus.active.name,
+        cursor: cursor,
+        pageSize: 100,
+      );
+      for (final grant in page.grants) {
+        final covers = switch (grant.scope) {
+          GrantScope.mcpAccess =>
+            grant.entryId == entryId &&
+                (grant.mcpScope?.includes(approved) ?? false),
+          GrantScope.full => grant.allowsMcpCalls,
+          _ => false,
+        };
+        if (covers) names.add(grant.agentName ?? grant.agentId ?? '');
+      }
+      cursor = page.nextCursor;
+    } while (cursor != null);
+    return names.toList()..sort();
   }
 
   /// Tries the state key rotation again after it did not commit.

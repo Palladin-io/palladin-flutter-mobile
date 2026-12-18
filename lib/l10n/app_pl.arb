@@ -1985,5 +1985,6 @@
   "mcpReviewRequested": "Wnioskowane narzędzia",
   "mcpReviewAccessApproved": "Przyznano dostęp",
   "mcpToolsNotInCatalog": "Poza katalogiem: {tools}",
-  "mcpAccessNotEnded": "Nie udało się w pełni zakończyć dostępu."
+  "mcpAccessNotEnded": "Nie udało się w pełni zakończyć dostępu.",
+  "mcpToolUsedBy": "Używane przez"
 }

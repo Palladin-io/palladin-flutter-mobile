@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
+import 'package:mobile_palladin/features/grants/domain/repositories/grants_repository.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
 import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
@@ -10,6 +12,29 @@ import 'package:mocktail/mocktail.dart';
 import '../../support/mcp_server_fixture.dart';
 
 class _Repository extends Mock implements McpRepository {}
+
+class _Grants extends Mock implements GrantsRepository {}
+
+Grant _grant(
+  String agent, {
+  GrantScope scope = GrantScope.mcpAccess,
+  String? entryId = 'entry',
+  McpGrantScope? mcpScope,
+  bool calls = false,
+}) => Grant(
+  id: agent,
+  vaultId: 'vault',
+  agentId: agent,
+  agentName: agent,
+  entryId: entryId,
+  status: GrantStatus.active,
+  scope: scope,
+  mcpScope: mcpScope,
+  allowsMcpCalls: calls,
+  createdAt: DateTime(2026),
+  canRevoke: true,
+  canGrantAgain: false,
+);
 
 void main() {
   late _Repository repository;
@@ -133,5 +158,61 @@ void main() {
     serve(testMcpServer());
     await cubit.load();
     expect(cubit.state, isA<McpServerLoaded>());
+  });
+
+  test('a changed tool lists the Agents whose access covers it', () async {
+    serve(testMcpServer());
+    final grants = _Grants();
+    when(
+      () => grants.listOrgGrants(
+        vaultId: 'vault',
+        status: 'active',
+        cursor: any(named: 'cursor'),
+        pageSize: any(named: 'pageSize'),
+      ),
+    ).thenAnswer(
+      (_) async => GrantListPage(
+        grants: [
+          _grant(
+            'Reader',
+            mcpScope: const McpGrantScope(McpScopeKind.readOnly),
+          ),
+          _grant(
+            'Picked',
+            mcpScope: const McpGrantScope(
+              McpScopeKind.selected,
+              tools: ['export'],
+            ),
+          ),
+          _grant(
+            'Other server',
+            entryId: 'other',
+            mcpScope: const McpGrantScope(McpScopeKind.all),
+          ),
+          _grant('Vault', scope: GrantScope.full, entryId: null, calls: true),
+          _grant('No calls', scope: GrantScope.full, entryId: null),
+        ],
+      ),
+    );
+    cubit = McpServerCubit(
+      repository: repository,
+      vaultId: 'vault',
+      entryId: 'entry',
+      indexUpdates: updates.stream,
+      grants: grants,
+    );
+    addTearDown(cubit.close);
+    final before = testMcpTool('query-run');
+
+    expect(
+      await cubit.agentsUsing(
+        McpToolChange(
+          kind: McpCatalogChangeKind.changed,
+          tool: testMcpTool('query-run', access: McpToolAccess.write),
+          before: before,
+        ),
+      ),
+      ['Reader', 'Vault'],
+    );
   });
 }

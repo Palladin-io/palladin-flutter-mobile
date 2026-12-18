@@ -11470,6 +11470,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The access could not be fully ended.'**
   String get mcpAccessNotEnded;
+
+  /// No description provided for @mcpToolUsedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by'**
+  String get mcpToolUsedBy;
 }
 
 class _AppLocalizationsDelegate

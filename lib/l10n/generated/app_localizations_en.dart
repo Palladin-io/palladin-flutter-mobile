@@ -6588,4 +6588,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpAccessNotEnded => 'The access could not be fully ended.';
+
+  @override
+  String get mcpToolUsedBy => 'Used by';
 }

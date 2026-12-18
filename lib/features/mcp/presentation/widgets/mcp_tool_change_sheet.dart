@@ -13,18 +13,28 @@ import 'mcp_tool_row.dart';
 /// A tool of a pending catalog change; a changed tool shows its approved
 /// version next to the proposed one.
 class McpToolChangeSheet extends StatelessWidget {
-  const McpToolChangeSheet({super.key, required this.change});
+  const McpToolChangeSheet({
+    super.key,
+    required this.change,
+    required this.usedBy,
+  });
 
   final McpToolChange change;
 
-  static Future<void> show(BuildContext context, McpToolChange change) =>
-      showModalBottomSheet<void>(
-        context: context,
-        useRootNavigator: true,
-        isScrollControlled: true,
-        backgroundColor: AppColors.transparent,
-        builder: (_) => McpToolChangeSheet(change: change),
-      );
+  /// Agents whose access covers the approved version of the tool.
+  final Future<List<String>> usedBy;
+
+  static Future<void> show(
+    BuildContext context,
+    McpToolChange change, {
+    required Future<List<String>> usedBy,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: AppColors.transparent,
+    builder: (_) => McpToolChangeSheet(change: change, usedBy: usedBy),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +71,15 @@ class McpToolChangeSheet extends StatelessWidget {
                 : '${l10n.mcpCatalogAfter} · ${l10n.mcpToolClassification}',
             mcpAccessLabel(l10n, tool.access),
           ),
+          if (change.kind != McpCatalogChangeKind.added)
+            FutureBuilder<List<String>>(
+              future: usedBy,
+              builder: (context, snapshot) =>
+                  _row(l10n.mcpToolUsedBy, switch (snapshot.data) {
+                    null || [] => '—',
+                    final names => names.map(isolatedSuppliedText).join(', '),
+                  }),
+            ),
         ],
       ),
     );

@@ -840,6 +840,7 @@ void configureDependencies(EnvConfig config) {
       vaultId: entry.vaultId,
       entryId: entry.id,
       indexUpdates: getIt<MemberSyncService>().indexUpdates,
+      grants: getIt<GrantsRepository>(),
     ),
   );
   getIt.registerLazySingleton<SignInCandidateService>(

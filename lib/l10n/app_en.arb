@@ -5400,5 +5400,6 @@
       }
     }
   },
-  "mcpAccessNotEnded": "The access could not be fully ended."
+  "mcpAccessNotEnded": "The access could not be fully ended.",
+  "mcpToolUsedBy": "Used by"
 }

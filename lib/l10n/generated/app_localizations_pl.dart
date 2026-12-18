@@ -6641,4 +6641,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpAccessNotEnded => 'Nie udało się w pełni zakończyć dostępu.';
+
+  @override
+  String get mcpToolUsedBy => 'Używane przez';
 }

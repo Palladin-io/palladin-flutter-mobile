@@ -257,8 +257,14 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
                       McpCatalogChangeCard(
                         change: change,
                         busy: state.busy,
-                        onOpen: (item) =>
-                            McpToolChangeSheet.show(context, item),
+                        onOpen: (item) => McpToolChangeSheet.show(
+                          context,
+                          item,
+                          usedBy: context
+                              .read<McpServerCubit>()
+                              .agentsUsing(item)
+                              .catchError((Object _) => const <String>[]),
+                        ),
                         onDecide: canClassify
                             ? (approve) => _decide(server, approve)
                             : null,
