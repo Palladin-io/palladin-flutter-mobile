@@ -392,7 +392,14 @@ class CanonicalEntryDetailService
   final EntryRevisionFloors? _revisionFloors;
 
   Future<void> _requireNotBehind(EntryEntity expected) async {
-    final floor = await _revisionFloors?.floorOf(expected.vaultId, expected.id);
+    final BigInt? floor;
+    try {
+      floor = await _revisionFloors?.floorOf(expected.vaultId, expected.id);
+    } on StateError {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.behind,
+      );
+    }
     if (floor != null && BigInt.parse(expected.currentRevision) < floor) {
       throw const CanonicalEntryDetailException(
         CanonicalEntryDetailError.behind,

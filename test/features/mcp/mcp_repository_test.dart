@@ -188,6 +188,16 @@ void main() {
         expect((await load()).behind, isFalse);
       });
 
+      test('without an account id nothing is changed', () async {
+        final server = await load();
+        harness.floors.accountUnknown = true;
+        await expectLater(
+          repository.setAgentsCanReconnect(server, enabled: false),
+          failsWith(McpErrorKind.unverified),
+        );
+        expect(remote.policies, isEmpty);
+      });
+
       test('stays blocked after a restart of the app', () async {
         harness.index.put(mcpEntryId, EntryType.mcp, '4');
         await load();

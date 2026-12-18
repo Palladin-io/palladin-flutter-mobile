@@ -56,11 +56,16 @@ void main() {
     );
   });
 
-  test('a signed-out device neither reads nor writes one', () async {
+  test('without an account every check fails and nothing is written', () async {
     await open().raise('vault', {'entry': '7'});
-    final signedOut = open(account: null);
-    await signedOut.raise('vault', {'entry': '9'});
-    expect(await signedOut.floorOf('vault', 'entry'), isNull);
+    for (final account in [null, '']) {
+      final unknown = open(account: account);
+      await expectLater(
+        unknown.raise('vault', {'entry': '9'}),
+        throwsStateError,
+      );
+      await expectLater(unknown.floorOf('vault', 'entry'), throwsStateError);
+    }
     expect(await open().floorOf('vault', 'entry'), BigInt.from(7));
   });
 

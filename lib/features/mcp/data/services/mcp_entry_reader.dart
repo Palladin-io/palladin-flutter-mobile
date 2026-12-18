@@ -63,7 +63,8 @@ class McpEntryReader {
       try {
         await _floors.raise(vaultId, revisions);
       } on Object {
-        // The next update raises them; a lower floor only allows less.
+        // A floor left lower lets an older revision through only until a seal:
+        // every seal raises it from the opened secret and fails if it cannot.
       }
     });
   }
@@ -121,7 +122,12 @@ class McpEntryReader {
 
   /// Whether [entry] is older than a revision this device has opened.
   Future<bool> isBehind(EntryEntity entry) async {
-    final floor = await _floors.floorOf(entry.vaultId, entry.id);
+    final BigInt? floor;
+    try {
+      floor = await _floors.floorOf(entry.vaultId, entry.id);
+    } on StateError {
+      throw const McpException(McpErrorKind.unverified);
+    }
     return floor != null && BigInt.parse(entry.currentRevision) < floor;
   }
 

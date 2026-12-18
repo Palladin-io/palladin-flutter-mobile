@@ -5,6 +5,8 @@ import 'package:sqflite/sqflite.dart';
 /// The highest Entry revision this device has opened, so a server that serves
 /// an older revision later cannot get it sealed again.
 abstract interface class EntryRevisionFloors {
+  /// Throws [StateError] when the account is unknown, so no check can pass
+  /// without a floor.
   Future<BigInt?> floorOf(String vaultId, String entryId);
 
   /// Raises the floor of each Entry to its revision; never lowers one.
@@ -58,10 +60,17 @@ final class SqliteEntryRevisionFloors implements EntryRevisionFloors {
         throw error;
       });
 
+  Future<String> _account() async {
+    final account = await _accountId();
+    if (account == null || account.isEmpty) {
+      throw StateError('Revision floors need the signed-in account');
+    }
+    return account;
+  }
+
   @override
   Future<BigInt?> floorOf(String vaultId, String entryId) async {
-    final account = await _accountId();
-    if (account == null) return null;
+    final account = await _account();
     final rows = await (await _db).query(
       _table,
       columns: ['revision'],
@@ -76,8 +85,8 @@ final class SqliteEntryRevisionFloors implements EntryRevisionFloors {
 
   @override
   Future<void> raise(String vaultId, Map<String, String> revisions) async {
-    final account = await _accountId();
-    if (account == null || revisions.isEmpty) return;
+    if (revisions.isEmpty) return;
+    final account = await _account();
     await (await _db).transaction((transaction) async {
       for (final MapEntry(key: entryId, value: revision) in revisions.entries) {
         final key = [_origin, account, vaultId, entryId];

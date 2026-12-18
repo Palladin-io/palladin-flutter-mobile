@@ -552,6 +552,15 @@ void main() {
       },
     );
 
+    test('without an account id nothing is sealed again', () async {
+      serve(await head(type: 'mcp', secret: secret, state: 'deleted'));
+      floors.accountUnknown = true;
+      await expectLater(restore(), fails(CanonicalEntryDetailError.behind));
+      await expectLater(delete(), fails(CanonicalEntryDetailError.behind));
+      verifyNever(() => entries.restoreCanonicalEntry(any(), any(), any()));
+      verifyNothingSent();
+    });
+
     test('is not restored from another revision, state or type', () async {
       serve(await head(type: 'mcp', secret: secret, state: 'deleted'));
       await expectLater(

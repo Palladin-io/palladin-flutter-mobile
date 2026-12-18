@@ -403,12 +403,22 @@ Map<String, dynamic> sealMcpPolicyFor(String server) =>
 class MemoryRevisionFloors implements EntryRevisionFloors {
   final floors = <String, BigInt>{};
 
+  /// Stands for a session without a stored account id.
+  bool accountUnknown = false;
+
+  void _requireAccount() {
+    if (accountUnknown) throw StateError('No account');
+  }
+
   @override
-  Future<BigInt?> floorOf(String vaultId, String entryId) async =>
-      floors['$vaultId:$entryId'];
+  Future<BigInt?> floorOf(String vaultId, String entryId) async {
+    _requireAccount();
+    return floors['$vaultId:$entryId'];
+  }
 
   @override
   Future<void> raise(String vaultId, Map<String, String> revisions) async {
+    _requireAccount();
     for (final MapEntry(key: entryId, value: revision) in revisions.entries) {
       final key = '$vaultId:$entryId';
       final value = BigInt.parse(revision);

@@ -32,7 +32,8 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    per Palladin origin and account, in its own database outside the account data a sign-out
    deletes, because a server can force a sign-out. It holds only Entry ids and revisions, is
    raised from decrypted index rows and opened secrets, never from a response field, and
-   survives lock, restart and sign-out. The app has no flow yet that removes it. Below it a server is shown with a warning, and every seal, setting,
+   survives lock, restart and sign-out. Without the account id every check fails. The app has
+   no flow that removes an account or its local data, so nothing deletes it yet. Below it a server is shown with a warning, and every seal, setting,
    classification, scope change, delete and restore fails as `behind`. Token state, policy
    and catalog revisions may not go back within one session.
 4. Expected document revisions come from the response fields beside an envelope and key
