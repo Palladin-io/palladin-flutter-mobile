@@ -32,6 +32,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'activity_adapters.dart';
 import 'bootstrap.dart';
+import 'guardians_devops.dart';
 import 'pairing_adapters.dart';
 import 'settings_adapters.dart';
 import 'vault_adapters.dart';
@@ -59,6 +60,7 @@ const _viewers = {
   'ania': 'demo-ania',
   'piotr': 'demo-piotr',
   'member': 'demo-marta',
+  'kamil': devopsId,
 };
 
 const _extraVaults = [
@@ -115,7 +117,11 @@ typedef _Request = ({
 });
 
 class GuardiansPreview extends AgentGuardians {
-  GuardiansPreview({this.viewerId = 'demo-user', bool many = false}) {
+  GuardiansPreview({
+    this.viewerId = 'demo-user',
+    bool many = false,
+    bool devops = false,
+  }) {
     people = [
       (
         id: 'demo-user',
@@ -143,6 +149,13 @@ class GuardiansPreview extends AgentGuardians {
         email: 'marta@example.com',
         permissions: _memberPermissions,
       ),
+      if (devops)
+        (
+          id: devopsId,
+          name: 'Kamil Wójcik',
+          email: 'kamil@example.com',
+          permissions: _memberPermissions,
+        ),
     ];
     const patryk = {'demo-user'};
     final seeds = <_VaultSeed>[
@@ -199,6 +212,7 @@ class GuardiansPreview extends AgentGuardians {
             const {'demo-user', 'demo-ania'},
             const [],
           ),
+      if (devops) ...devopsVaults,
     ];
     final date = DateTime.utc(2026, 11, 12, 10);
     vaultPreview
@@ -261,8 +275,22 @@ class GuardiansPreview extends AgentGuardians {
       ),
       for (final id in ['demo-agent-reports', 'demo-agent-marta'])
         id: PreviewGuard(owner: 'demo-marta', shown: showing(['demo-marta'])),
+      if (devops)
+        for (final (number, _, _, status, vaults, piotr) in devopsAgents)
+          if (status != 'pending')
+            'demo-agent-devops-$number': PreviewGuard(
+              owner: devopsId,
+              guardians: {if (piotr) 'demo-piotr'},
+              shown: {
+                for (final id in vaults)
+                  'demo-vault-devops-$id': {
+                    devopsId,
+                    if (piotr && id == 'release') 'demo-piotr',
+                  },
+              },
+            ),
     });
-    activity = GuardiansActivity(this, many: many);
+    activity = GuardiansActivity(this, many: many, devops: devops);
     _enterVaults();
   }
 
@@ -443,6 +471,18 @@ class GuardiansPreview extends AgentGuardians {
   }
 
   @override
+  List<({Agent agent, GuardedVault vault})> agentsForVault(String vaultId) => [
+    for (final agent in activity.agents)
+      if (agent.isActive && _guards(agent.agentId))
+        (
+          agent: agent,
+          vault: of(
+            agent.agentId,
+          ).vaults.firstWhere((item) => item.vault.id == vaultId),
+        ),
+  ];
+
+  @override
   List<Agent> ownedBy(String userId) => [
     for (final agent in activity.agents)
       if (guards[agent.agentId]?.owner == userId) agent,
@@ -497,6 +537,21 @@ class GuardiansPreview extends AgentGuardians {
     final result = (
       names: [for (final grant in own) entryName(grant.entryId)],
       foreign: cut.length - own.length,
+      byAgent: [
+        for (final agentId in {for (final grant in cut) grant.agentId!})
+          (
+            agentId: agentId,
+            names: [
+              for (final grant in own)
+                if (grant.agentId == agentId) entryName(grant.entryId),
+            ],
+            foreign: cut
+                .where(
+                  (grant) => grant.agentId == agentId && !own.contains(grant),
+                )
+                .length,
+          ),
+      ],
       hiddenVaults: [
         for (final id in {for (final (_, vaultId) in lost) vaultId})
           if (members[id]!.contains(viewerId)) _allVaults[id]!,
@@ -659,7 +714,7 @@ class GuardiansPreview extends AgentGuardians {
 /// Agents, access and Inbox of the shared organization, projected for the
 /// signed-in person.
 class GuardiansActivity extends ActivityPreviewStore {
-  GuardiansActivity(this.guardians, {bool many = false}) {
+  GuardiansActivity(this.guardians, {bool many = false, bool devops = false}) {
     final now = DateTime.now();
     Agent agent(
       String id,
@@ -817,6 +872,52 @@ class GuardiansActivity extends ActivityPreviewStore {
         agentId: 'demo-agent-shared',
         vaultId: 'demo-vault-${entry.split('-').first}',
         entryId: 'entry-$entry',
+        method: method,
+        reason: reason,
+        at: now.subtract(Duration(minutes: minutes)),
+      ));
+    }
+    if (devops) _seedDevops(agent, now);
+  }
+
+  void _seedDevops(
+    Agent Function(String id, String name, String? icon, {AgentStatus status})
+    agent,
+    DateTime now,
+  ) {
+    for (final (number, name, icon, status, _, _) in devopsAgents) {
+      agents.add(
+        agent(
+          'devops-$number',
+          name,
+          icon,
+          status: switch (status) {
+            'pending' => AgentStatus.pending,
+            'deactivated' => AgentStatus.deactivated,
+            _ => AgentStatus.active,
+          },
+        ),
+      );
+    }
+    for (final (index, (number, vault, entry, hours, method))
+        in devopsAccess.indexed) {
+      _grant(
+        'demo-access-devops-$index',
+        'demo-agent-devops-$number',
+        'demo-vault-devops-$vault',
+        'entry-devops-$vault-$entry',
+        devopsId,
+        now.subtract(Duration(hours: hours)),
+        methods: [method],
+      );
+    }
+    for (final (index, (number, vault, entry, minutes, method, reason))
+        in devopsRequests.indexed) {
+      _requests.add((
+        id: 'demo-access-devops-request-$index',
+        agentId: 'demo-agent-devops-$number',
+        vaultId: 'demo-vault-devops-$vault',
+        entryId: 'entry-devops-$vault-$entry',
         method: method,
         reason: reason,
         at: now.subtract(Duration(minutes: minutes)),
@@ -1449,6 +1550,7 @@ GuardiansPreview? prepareGuardiansPreview(Map<String, String> params) {
   final preview = GuardiansPreview(
     viewerId: viewerId,
     many: params['scenario'] == 'many',
+    devops: params['scenario'] == 'devops',
   );
   previewViewer = preview.viewer;
   activityPreview = preview.activity;

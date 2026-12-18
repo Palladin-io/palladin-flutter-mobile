@@ -250,7 +250,7 @@ void main() {
     await open(tester, 'patryk', '/settings/team/demo-marta');
     await tester.tap(find.byIcon(Icons.person_remove_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('Deactivate'), findsNWidgets(2));
+    expect(find.text('Deactivate'), findsNWidgets(3));
     expect(find.text('in vaults you are not in: 1'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     await tap(tester, 'Owner: Piotr Nowak');
@@ -333,5 +333,57 @@ void main() {
       expect(preview.isVaultVisible(agentId, vaultId), visible);
     }
     await tester.pumpAndSettle();
+  });
+
+  group('devops scenario', () {
+    testWidgets('one choice hands over all Agents, one can differ', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        'patryk',
+        '/settings/team/demo-kamil',
+        scenario: 'devops',
+      );
+      await tester.tap(find.byIcon(Icons.person_remove_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('All agents (17)'), findsOneWidget);
+      expect(find.text('Deploy prod'), findsNothing);
+      await tap(tester, 'All agents (17)');
+      await tap(tester, 'Owner: Piotr Nowak');
+      await tap(tester, 'One by one');
+      await tap(tester, 'Deploy prod');
+      await tester.tap(find.text('Deactivate').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Changed: 1'), findsOneWidget);
+      await tap(tester, 'Details');
+      expect(find.text('Route 53'), findsWidgets);
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove').last);
+      await tester.pumpAndSettle();
+      expect(preview.of('demo-agent-devops-2').owner?.name, 'Piotr Nowak');
+      expect(preview.of('demo-agent-devops-1').owner, isNull);
+      expect(preview.activity.isActive('demo-agent-devops-1'), isFalse);
+      expect(preview.activity.isActive('demo-agent-devops-2'), isTrue);
+    });
+
+    testWidgets('a Vault shows to all own Agents at once', (tester) async {
+      await open(
+        tester,
+        'kamil',
+        '/vaults/demo-vault-devops-db',
+        scenario: 'devops',
+      );
+      await tap(tester, 'Agents', index: 0);
+      expect(find.text('3 of 17'), findsOneWidget);
+      await tap(tester, 'Visible to agents');
+      await tap(tester, 'Show to all');
+      expect(
+        preview.isVaultVisible('demo-agent-devops-1', 'demo-vault-devops-db'),
+        isTrue,
+      );
+      expect(find.text('Show to all'), findsNothing);
+    });
   });
 }

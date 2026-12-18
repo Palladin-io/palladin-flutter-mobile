@@ -6599,4 +6599,31 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansSoleBody => 'Najpierw trzeba dodać do nich kogoś innego.';
+
+  @override
+  String guardiansAllAgents(int count) {
+    return 'Wszyscy agenci ($count)';
+  }
+
+  @override
+  String get guardiansOneByOne => 'Pojedynczo';
+
+  @override
+  String guardiansChangedCount(int count) {
+    return 'Zmienione: $count';
+  }
+
+  @override
+  String get guardiansShowDetails => 'Szczegóły';
+
+  @override
+  String guardiansRevokedAgents(int count) {
+    return 'u agentów: $count';
+  }
+
+  @override
+  String get guardiansVisibleTo => 'Widoczny dla agentów';
+
+  @override
+  String get guardiansShowToAll => 'Pokaż wszystkim';
 }

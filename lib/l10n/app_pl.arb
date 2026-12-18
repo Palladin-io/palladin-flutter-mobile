@@ -1959,5 +1959,12 @@
   "guardiansDeactivate": "Dezaktywuj",
   "guardiansRemoveMember": "Usuń z organizacji",
   "guardiansSoleTitle": "Jedyna osoba w sejfach: {count}",
-  "guardiansSoleBody": "Najpierw trzeba dodać do nich kogoś innego."
+  "guardiansSoleBody": "Najpierw trzeba dodać do nich kogoś innego.",
+  "guardiansAllAgents": "Wszyscy agenci ({count})",
+  "guardiansOneByOne": "Pojedynczo",
+  "guardiansChangedCount": "Zmienione: {count}",
+  "guardiansShowDetails": "Szczegóły",
+  "guardiansRevokedAgents": "u agentów: {count}",
+  "guardiansVisibleTo": "Widoczny dla agentów",
+  "guardiansShowToAll": "Pokaż wszystkim"
 }

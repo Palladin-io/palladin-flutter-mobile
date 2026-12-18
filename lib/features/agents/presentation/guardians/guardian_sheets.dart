@@ -26,15 +26,24 @@ Future<T?> showGuardianSheet<T>(BuildContext context, Widget sheet) =>
 
 /// Red security note kept next to the sheet actions.
 class GuardianRiskZone extends StatelessWidget {
-  const GuardianRiskZone({super.key, required this.title, required this.text});
+  const GuardianRiskZone({
+    super.key,
+    required this.title,
+    required this.text,
+    this.action,
+  });
 
   final String title;
   final String text;
+
+  /// Opens more detail, next to the title.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => ActionZone(
     title: title,
     semanticColor: AppColors.brandRed,
+    trailing: action,
     child: Text(
       text,
       style: TextStyle(

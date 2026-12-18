@@ -565,5 +565,6 @@ Read-only TOTP retains the standard field typography and height. Its 24dp countd
 Add `as=patryk|ania|piotr|member` to sign in a person of the guardians fixtures
 (same data as the web workbench). The names beside the phone switch the person
 without losing changes; a reload resets them. Combine with `route=`, `lang=pl`,
-`theme=light`, `scenario=many` (20 Vaults and long names),
+`theme=light`, `scenario=many` (20 Vaults and long names), `scenario=devops`
+(`as=kamil`: a member who owns 20 Agents),
 `phone=small|large` and `scale=1.3`. Without `as` the preview is unchanged.

@@ -14,6 +14,9 @@ typedef RevokedAccess = ({
   List<String> names,
   int foreign,
   List<VaultEntity> hiddenVaults,
+
+  /// The same access per Agent, for a breakdown on demand.
+  List<({String agentId, List<String> names, int foreign})> byAgent,
 });
 
 /// One of the caller's Vaults and its visibility to an Agent.
@@ -81,6 +84,10 @@ abstract class AgentGuardians extends ChangeNotifier {
   List<VaultEntity> get myVaults;
 
   AgentGuardianship of(String agentId);
+
+  /// The caller's own active Agents and how they see [vaultId]: the same
+  /// switch as in each Agent's Vaults, seen from the Vault.
+  List<({Agent agent, GuardedVault vault})> agentsForVault(String vaultId);
   bool hasVault(String vaultId);
 
   /// Guardians grant access up front, only in Vaults visible to the Agent.

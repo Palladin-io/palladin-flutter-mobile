@@ -5319,5 +5319,15 @@
   "guardiansRemoveMember": "Remove from organization",
   "guardiansSoleTitle": "Only person in vaults: {count}",
   "@guardiansSoleTitle": {"placeholders": {"count": {"type": "int"}}},
-  "guardiansSoleBody": "Someone else must be added to them first."
+  "guardiansSoleBody": "Someone else must be added to them first.",
+  "guardiansAllAgents": "All agents ({count})",
+  "@guardiansAllAgents": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansOneByOne": "One by one",
+  "guardiansChangedCount": "Changed: {count}",
+  "@guardiansChangedCount": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansShowDetails": "Details",
+  "guardiansRevokedAgents": "for agents: {count}",
+  "@guardiansRevokedAgents": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansVisibleTo": "Visible to agents",
+  "guardiansShowToAll": "Show to all"
 }
