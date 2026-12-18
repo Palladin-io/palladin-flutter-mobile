@@ -10433,12 +10433,6 @@ abstract class AppLocalizations {
   /// **'Unknown'**
   String get qrSignInUnknown;
 
-  /// No description provided for @qrSignInWarningTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Warning'**
-  String get qrSignInWarningTitle;
-
   /// No description provided for @qrSignInWarning.
   ///
   /// In en, this message translates to:
@@ -10516,6 +10510,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Information'**
   String get infoZoneTitle;
+
+  /// Amber label that opens every warning zone heading
+  ///
+  /// In en, this message translates to:
+  /// **'Warning Zone'**
+  String get warningZoneTitle;
 
   /// No description provided for @agentKeyProtectionInfoHardenedBody.
   ///

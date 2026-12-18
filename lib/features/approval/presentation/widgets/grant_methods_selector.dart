@@ -8,11 +8,6 @@ import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../../grants/presentation/grant_method_label.dart';
-import 'grant_segment_button.dart';
-
-/// Delivery selector presentation. Design-only: the owner compares the
-/// variants in `design/mobile`; the product uses [list].
-enum GrantMethodsLayout { list, inline, chips }
 
 /// "Delivery" heading with an info icon that explains the choice on tap.
 class GrantMethodsHeading extends StatelessWidget {
@@ -64,9 +59,6 @@ class GrantMethodsSelector extends StatelessWidget {
     this.enabled = true,
   });
 
-  /// Design-only switch set by `design/mobile`; the product keeps [list].
-  static GrantMethodsLayout designLayout = GrantMethodsLayout.list;
-
   final List<GrantMethod> value;
   final List<GrantMethod> requested;
 
@@ -93,27 +85,14 @@ class GrantMethodsSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final choice = _ChannelChoice(allowed);
-    final control = switch (designLayout) {
-      GrantMethodsLayout.list => _SummaryField(
-        summary: grantMethodsSummary(
-          AppLocalizations.of(context)!,
-          value,
-          collapseAll: !choice.restricted,
-        ),
-        onTap: enabled ? () => _openPicker(context) : null,
+    final control = _SummaryField(
+      summary: grantMethodsSummary(
+        AppLocalizations.of(context)!,
+        value,
+        collapseAll: !choice.restricted,
       ),
-      GrantMethodsLayout.inline => _ChannelRows(
-        choice: choice,
-        value: value,
-        requested: requested,
-        onChanged: enabled ? onChanged : null,
-      ),
-      GrantMethodsLayout.chips => _ChannelChips(
-        choice: choice,
-        value: value,
-        onChanged: enabled ? onChanged : null,
-      ),
-    };
+      onTap: enabled ? () => _openPicker(context) : null,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -200,7 +179,7 @@ class _SummaryField extends StatelessWidget {
   }
 }
 
-/// Animated Direct warning, shown below the control and inside the picker.
+/// Animated Direct warning, shown below the field and inside the picker.
 class _DirectWarning extends StatelessWidget {
   const _DirectWarning({required this.visible});
 
@@ -226,8 +205,7 @@ class _DirectWarning extends StatelessWidget {
   }
 }
 
-/// "All" plus one checkable row and description per channel. Used inside the
-/// picker sheet and directly in the form.
+/// "All" plus one checkable row and description per channel.
 class _ChannelRows extends StatelessWidget {
   const _ChannelRows({
     required this.choice,
@@ -273,69 +251,6 @@ class _ChannelRows extends StatelessWidget {
                 ? null
                 : () => change(choice.toggle(value, m)),
           ),
-      ],
-    );
-  }
-}
-
-/// Label-only toggles in the access-type button style.
-class _ChannelChips extends StatelessWidget {
-  const _ChannelChips({
-    required this.choice,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final _ChannelChoice choice;
-  final List<GrantMethod> value;
-  final ValueChanged<List<GrantMethod>>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
-    final change = onChanged;
-    final chips = <Widget>[
-      GrantSegmentButton(
-        label: l10n.approvalMethodAllLabel,
-        selected: choice.allSelected(value),
-        onTap: change == null ? null : () => change(choice.toggleAll(value)),
-      ),
-      for (final m in kGrantMethodsDisplayOrder)
-        Opacity(
-          opacity: choice.canSelect(m) ? 1 : 0.4,
-          child: GrantSegmentButton(
-            label: grantMethodLabel(l10n, m),
-            selected: value.contains(m),
-            trailing: m == GrantMethod.get
-                ? Icon(
-                    Icons.warning_amber_rounded,
-                    size: 14,
-                    color: AppColors.premium(brightness),
-                  )
-                : null,
-            onTap: change == null || !choice.canSelect(m)
-                ? null
-                : () => change(choice.toggle(value, m)),
-          ),
-        ),
-    ];
-    return Column(
-      children: [
-        for (var i = 0; i < chips.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.innerGap),
-          Row(
-            children: [
-              Expanded(child: chips[i]),
-              const SizedBox(width: AppSpacing.innerGap),
-              Expanded(
-                child: i + 1 < chips.length
-                    ? chips[i + 1]
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }

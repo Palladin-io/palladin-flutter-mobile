@@ -5986,9 +5986,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get qrSignInUnknown => 'Unknown';
 
   @override
-  String get qrSignInWarningTitle => 'Warning';
-
-  @override
   String get qrSignInWarning =>
       'Approve only a sign-in on a device in front of you.';
 
@@ -6031,6 +6028,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get infoZoneTitle => 'Information';
+
+  @override
+  String get warningZoneTitle => 'Warning Zone';
 
   @override
   String get agentKeyProtectionInfoHardenedBody =>

@@ -38,7 +38,10 @@ void main() {
 
     await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
-    expect(find.text('The agent sees the secret'), findsNWidgets(1));
+    expect(
+      find.textContaining('The agent sees the secret', findRichText: true),
+      findsNWidgets(1),
+    );
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
@@ -54,7 +57,10 @@ void main() {
   ) async {
     await pumpSelector(tester, value: kGrantMethodsDisplayOrder);
     expect(find.text('All'), findsOneWidget);
-    expect(find.text('The agent sees the secret'), findsOneWidget);
+    expect(
+      find.textContaining('The agent sees the secret', findRichText: true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('in a restricted request All selects exactly the requested set', (
@@ -72,7 +78,10 @@ void main() {
     expect(find.text('Every method the agent requested.'), findsOneWidget);
     await tester.tap(find.text('Direct'));
     await tester.pumpAndSettle();
-    expect(find.text('The agent sees the secret'), findsNothing);
+    expect(
+      find.textContaining('The agent sees the secret', findRichText: true),
+      findsNothing,
+    );
     await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
@@ -93,23 +102,5 @@ void main() {
       find.text('Palladin extension, Script, Hermes, Playwright, Direct'),
       findsOneWidget,
     );
-  });
-
-  testWidgets('chips: All selects the requested set, others stay disabled', (
-    tester,
-  ) async {
-    GrantMethodsSelector.designLayout = GrantMethodsLayout.chips;
-    addTearDown(
-      () => GrantMethodsSelector.designLayout = GrantMethodsLayout.list,
-    );
-    const requested = [GrantMethod.inject, GrantMethod.hermes];
-    final changes = await pumpSelector(
-      tester,
-      value: const [],
-      allowed: requested,
-    );
-    await tester.tap(find.text('Direct'));
-    await tester.tap(find.text('All'));
-    expect(changes, [requested]);
   });
 }
