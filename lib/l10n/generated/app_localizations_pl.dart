@@ -6584,8 +6584,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get guardiansForeignVault => 'Sejf, do którego nie masz dostępu';
 
   @override
-  String guardiansMemberOwned(int count) {
-    return 'Agenci tej osoby: $count';
+  String guardiansMemberOwnedBy(String name, int count) {
+    return 'Agenci, których właścicielem jest $name: $count';
+  }
+
+  @override
+  String guardiansToDeactivate(int count) {
+    return 'Agenci do dezaktywacji: $count';
+  }
+
+  @override
+  String guardiansHandedOver(int count) {
+    return 'Agenci przekazani: $count';
   }
 
   @override

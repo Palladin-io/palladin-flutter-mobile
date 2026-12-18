@@ -93,7 +93,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
           ),
           if (_agents.isNotEmpty) ...[
             GuardianSectionLabel(
-              l10n.guardiansMemberOwned(_agents.length),
+              l10n.guardiansMemberOwnedBy(widget.person.name, _agents.length),
               gapAbove: true,
             ),
             if (_agents.length <= _collapseAbove)
@@ -110,7 +110,10 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 onTap: () => _choose(
                   l10n,
-                  l10n.guardiansMemberOwned(_agents.length),
+                  l10n.guardiansMemberOwnedBy(
+                    widget.person.name,
+                    _agents.length,
+                  ),
                   (choice) => setState(() {
                     _owners.clear();
                     if (choice != null) {
@@ -159,7 +162,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
                 title: l10n.guardiansSoleTitle(sole),
                 text: l10n.guardiansSoleBody,
               )
-            : GuardianSheetFooter.revokedZone(l10n, revoked!),
+            : _consequences(l10n, revoked!),
         actions: SheetActionButtons(
           onCancel: () => Navigator.of(context).pop(false),
           onConfirm: sole > 0
@@ -175,6 +178,30 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
           equalActions: true,
         ),
       ),
+    );
+  }
+
+  /// What the current choices do; only the lines that are not zero.
+  Widget? _consequences(AppLocalizations l10n, RevokedAccess revoked) {
+    final deactivated = _agents
+        .where(
+          (agent) =>
+              !_owners.containsKey(agent.agentId) && !agent.isDeactivated,
+        )
+        .length;
+    final lines = [
+      if (deactivated > 0) l10n.guardiansToDeactivate(deactivated),
+      if (_owners.isNotEmpty) l10n.guardiansHandedOver(_owners.length),
+      if (revoked.count > 0) l10n.guardiansRevoked(revoked.count),
+    ];
+    if (lines.isEmpty) return null;
+    return GuardianRiskZone(
+      title: lines.first,
+      text: [
+        ...lines.skip(1),
+        if (revoked.count > 0) revokedAccessText(l10n, revoked),
+      ].join('\n'),
+      maxLines: 3,
     );
   }
 

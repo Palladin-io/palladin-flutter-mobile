@@ -11285,11 +11285,23 @@ abstract class AppLocalizations {
   /// **'A vault you have no access to'**
   String get guardiansForeignVault;
 
-  /// No description provided for @guardiansMemberOwned.
+  /// No description provided for @guardiansMemberOwnedBy.
   ///
   /// In en, this message translates to:
-  /// **'Agents owned: {count}'**
-  String guardiansMemberOwned(int count);
+  /// **'Agents owned by {name}: {count}'**
+  String guardiansMemberOwnedBy(String name, int count);
+
+  /// No description provided for @guardiansToDeactivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents to deactivate: {count}'**
+  String guardiansToDeactivate(int count);
+
+  /// No description provided for @guardiansHandedOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents handed over: {count}'**
+  String guardiansHandedOver(int count);
 
   /// No description provided for @guardiansAgentsChoice.
   ///

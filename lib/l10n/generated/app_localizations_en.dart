@@ -6509,8 +6509,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guardiansForeignVault => 'A vault you have no access to';
 
   @override
-  String guardiansMemberOwned(int count) {
-    return 'Agents owned: $count';
+  String guardiansMemberOwnedBy(String name, int count) {
+    return 'Agents owned by $name: $count';
+  }
+
+  @override
+  String guardiansToDeactivate(int count) {
+    return 'Agents to deactivate: $count';
+  }
+
+  @override
+  String guardiansHandedOver(int count) {
+    return 'Agents handed over: $count';
   }
 
   @override
