@@ -1955,7 +1955,7 @@
   "guardiansRotationWhere": "Rotacja",
   "guardiansRotationWeb": "W panelu webowym",
   "guardiansForeignVault": "Sejf, do którego nie masz dostępu",
-  "guardiansAgentsChoice": "Co zrobić z agentami",
+  "guardiansAgentsSection": "Agenci",
   "guardiansOwnerOf": "{count, plural, =1{Właściciel 1 agenta} other{Właściciel {count} agentów}}",
   "guardiansAllChoice": "Wszyscy",
   "guardiansDeactivate": "Dezaktywuj",

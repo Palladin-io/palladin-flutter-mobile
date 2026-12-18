@@ -11285,11 +11285,11 @@ abstract class AppLocalizations {
   /// **'A vault you have no access to'**
   String get guardiansForeignVault;
 
-  /// No description provided for @guardiansAgentsChoice.
+  /// No description provided for @guardiansAgentsSection.
   ///
   /// In en, this message translates to:
-  /// **'What happens to the Agents'**
-  String get guardiansAgentsChoice;
+  /// **'Agents'**
+  String get guardiansAgentsSection;
 
   /// No description provided for @guardiansOwnerOf.
   ///

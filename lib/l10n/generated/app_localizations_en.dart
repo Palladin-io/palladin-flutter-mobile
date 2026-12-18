@@ -6509,7 +6509,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guardiansForeignVault => 'A vault you have no access to';
 
   @override
-  String get guardiansAgentsChoice => 'What happens to the Agents';
+  String get guardiansAgentsSection => 'Agents';
 
   @override
   String guardiansOwnerOf(int count) {

@@ -95,83 +95,148 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
             ],
           ),
           if (_agents.isNotEmpty) ...[
-            GuardianSectionLabel(l10n.guardiansAgentsChoice, gapAbove: true),
-            if (_agents.length <= _collapseAbove)
-              AgentMetadataCard(rows: rows)
-            else ...[
-              _ChoiceRow(
-                label: l10n.guardiansAllChoice,
-                value: _commonChoice(l10n),
-                valueColor: _owners.isEmpty ? AppColors.brandRed : null,
-                icon: Icons.expand_more,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                onTap: () => _choose(
-                  l10n,
-                  l10n.guardiansAgentsChoice,
-                  (choice) => setState(() {
-                    _owners.clear();
-                    if (choice != null) {
-                      for (final agent in _agents) {
-                        _owners[agent.agentId] = choice;
-                      }
-                    }
-                  }),
-                ),
-              ),
-              _ChoiceRow(
-                label: l10n.guardiansOneByOne,
-                value: _distribution(l10n),
-                icon: Icons.expand_more,
-                expanded: _eachOpen,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                onTap: () => setState(() => _eachOpen = !_eachOpen),
-              ),
-              // The sheet grows with the list, so its actions move smoothly.
-              AnimatedSize(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: _eachOpen
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xs,
-                        ),
-                        child: AgentMetadataCard(rows: rows),
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
-            ],
+            GuardianSectionLabel(l10n.guardiansAgentsSection, gapAbove: true),
+            AgentMetadataCard(
+              rows: _agents.length <= _collapseAbove
+                  ? rows
+                  : [_allRow(l10n), _eachRow(l10n, rows)],
+            ),
           ],
-          // With the footer's own top padding this keeps one section gap
-          // above the pinned zone; a collapsed header already ends in it.
-          if (_agents.length <= _collapseAbove)
-            const SizedBox(height: AppSpacing.xs),
+          if (_vaultsCard(l10n, sole, revoked) case final card?) ...[
+            GuardianSectionLabel(l10n.guardiansVaultsTab, gapAbove: true),
+            card,
+          ],
+          const SizedBox(height: AppSpacing.section),
         ],
       ),
-      footer: GuardianSheetFooter(
-        zone: sole > 0
-            ? GuardianRiskZone(
-                title: l10n.guardiansSoleTitle(sole),
-                text: l10n.guardiansSoleBody,
-              )
-            : GuardianSheetFooter.revokedZone(l10n, revoked!),
-        actions: SheetActionButtons(
-          onCancel: () => Navigator.of(context).pop(false),
-          onConfirm: sole > 0
-              ? null
-              : () {
-                  _remove();
-                  getIt<AgentsCubit>().refresh(ensureFresh: true);
-                  Navigator.of(context).pop(true);
-                },
-          cancelLabel: l10n.vaultCancel,
-          confirmLabel: l10n.guardiansRemove,
-          confirmColor: AppColors.primaryAction,
-          equalActions: true,
-        ),
+      footer: SheetActionButtons(
+        onCancel: () => Navigator.of(context).pop(false),
+        onConfirm: sole > 0
+            ? null
+            : () {
+                _remove();
+                getIt<AgentsCubit>().refresh(ensureFresh: true);
+                Navigator.of(context).pop(true);
+              },
+        cancelLabel: l10n.vaultCancel,
+        confirmLabel: l10n.guardiansRemove,
+        confirmColor: AppColors.primaryAction,
+        equalActions: true,
       ),
+    );
+  }
+
+  static const _rowPadding = EdgeInsets.symmetric(
+    horizontal: AppSpacing.lg,
+    vertical: AppSpacing.md,
+  );
+
+  Widget _allRow(AppLocalizations l10n) => _ChoiceRow(
+    label: l10n.guardiansAllChoice,
+    value: _commonChoice(l10n),
+    valueColor: _owners.isEmpty ? AppColors.brandRed : null,
+    icon: Icons.expand_more,
+    padding: _rowPadding,
+    onTap: () => _choose(
+      l10n,
+      l10n.guardiansAgentsSection,
+      (choice) => setState(() {
+        _owners.clear();
+        if (choice != null) {
+          for (final agent in _agents) {
+            _owners[agent.agentId] = choice;
+          }
+        }
+      }),
+    ),
+  );
+
+  /// The per-Agent rows open inside the same card; the sheet grows smoothly.
+  Widget _eachRow(AppLocalizations l10n, List<Widget> rows) {
+    final divider = Divider(
+      height: 1,
+      color: AppColors.cardBorder(Theme.of(context).brightness),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ChoiceRow(
+          label: l10n.guardiansOneByOne,
+          value: _distribution(l10n),
+          icon: Icons.expand_more,
+          expanded: _eachOpen,
+          padding: _rowPadding,
+          onTap: () => setState(() => _eachOpen = !_eachOpen),
+        ),
+        AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_eachOpen)
+                for (final row in rows) ...[divider, row],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Revoked access, or the Vaults that would lose their last member.
+  Widget? _vaultsCard(AppLocalizations l10n, int sole, RevokedAccess? revoked) {
+    final (title, count, text) = sole > 0
+        ? (l10n.guardiansSoleTitle(sole), '$sole', l10n.guardiansSoleBody)
+        : revoked!.count == 0
+        ? (null, null, null)
+        : (
+            l10n.guardiansRevoked(revoked.count),
+            '${revoked.count}',
+            revokedAccessText(l10n, revoked),
+          );
+    if (title == null) return null;
+    final brightness = Theme.of(context).brightness;
+    // Only the number is red.
+    final head = title.substring(0, title.length - count!.length);
+    return AgentMetadataCard(
+      rows: [
+        Padding(
+          padding: _rowPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text.rich(
+                TextSpan(
+                  text: head,
+                  children: [
+                    TextSpan(
+                      text: count,
+                      style: const TextStyle(color: AppColors.brandRed),
+                    ),
+                  ],
+                ),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onSurface(brightness),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                text!,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: AppColors.onSurfaceMuted(brightness),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

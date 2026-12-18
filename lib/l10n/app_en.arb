@@ -5314,7 +5314,7 @@
   "guardiansRotationWhere": "Rotation",
   "guardiansRotationWeb": "In the web panel",
   "guardiansForeignVault": "A vault you have no access to",
-  "guardiansAgentsChoice": "What happens to the Agents",
+  "guardiansAgentsSection": "Agents",
   "guardiansOwnerOf": "{count, plural, =1{Owner of 1 Agent} other{Owner of {count} Agents}}",
   "@guardiansOwnerOf": {"placeholders": {"count": {"type": "int"}}},
   "guardiansAllChoice": "All",

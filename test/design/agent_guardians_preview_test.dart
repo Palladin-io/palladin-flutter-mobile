@@ -350,7 +350,7 @@ void main() {
     }
 
     Future<void> chooseAll(WidgetTester tester, String choice) async {
-      expect(find.text('What happens to the Agents'), findsOneWidget);
+      expect(find.text('Vaults'), findsOneWidget);
       await tap(tester, 'All');
       await tester.tap(find.text(choice).last);
       await tester.pumpAndSettle();
