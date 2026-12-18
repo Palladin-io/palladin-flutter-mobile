@@ -205,6 +205,9 @@ class RecentlyDeletedCubit extends Cubit<RecentlyDeletedState> {
       await load();
     } on CanonicalEntryDetailException catch (error) {
       _error(error.kind);
+    } catch (_) {
+      // Never leave the row pending: the user must be able to retry.
+      _error(CanonicalEntryDetailError.corrupt);
     }
   }
 
