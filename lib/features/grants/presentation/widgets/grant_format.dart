@@ -24,6 +24,7 @@ String grantsErrorMessage(
           ? l10n.mcpAgentKeyChangedAny
           : l10n.mcpAgentKeyChanged(isolatedSuppliedText(agentName)),
     GrantsErrorKind.expired => l10n.mcpGrantExpired,
+    GrantsErrorKind.accessNotEnded => l10n.mcpAccessNotEnded,
     GrantsErrorKind.networkError => l10n.grantsErrorNetwork,
     GrantsErrorKind.cryptoFailure => l10n.grantsErrorCrypto,
     GrantsErrorKind.unknown => l10n.grantsErrorUnknown,

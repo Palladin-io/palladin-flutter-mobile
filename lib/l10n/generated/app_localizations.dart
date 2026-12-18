@@ -11464,6 +11464,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not in the catalog: {tools}'**
   String mcpToolsNotInCatalog(String tools);
+
+  /// No description provided for @mcpAccessNotEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The access could not be fully ended.'**
+  String get mcpAccessNotEnded;
 }
 
 class _AppLocalizationsDelegate

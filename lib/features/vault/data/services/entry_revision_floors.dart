@@ -20,6 +20,9 @@ abstract interface class RevokedMcpGrants {
   Future<Set<String>> revokedOn(String vaultId, String entryId);
   Future<void> addRevoked(String vaultId, String entryId, String grantId);
   Future<void> removeRevoked(String vaultId, String entryId, String grantId);
+
+  /// Servers with a revoke whose rotation is not committed yet.
+  Future<List<(String, String)>> pendingServers();
 }
 
 /// Floors per Palladin origin and account in their own database. A server can
@@ -121,6 +124,22 @@ final class SqliteEntryRevisionFloors
       whereArgs: [_origin, account, vaultId, entryId],
     );
     return {for (final row in rows) row['grant_id']! as String};
+  }
+
+  @override
+  Future<List<(String, String)>> pendingServers() async {
+    final account = await _account();
+    final rows = await (await _db).query(
+      _revokedTable,
+      columns: ['vault_id', 'entry_id'],
+      distinct: true,
+      where: 'origin = ? AND account_id = ?',
+      whereArgs: [_origin, account],
+    );
+    return [
+      for (final row in rows)
+        (row['vault_id']! as String, row['entry_id']! as String),
+    ];
   }
 
   @override

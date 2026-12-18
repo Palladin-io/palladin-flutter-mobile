@@ -366,6 +366,12 @@ class PreviewMcpRepository implements McpRepository {
   Future<McpRepair> repairGrants(McpServer server) async => const McpRepair();
 
   @override
+  Future<void> rotateStateKey(String vaultId, String entryId) async {}
+
+  @override
+  Future<void> resumeRotations() async {}
+
+  @override
   Future<void> noteRevoked(
     String vaultId,
     String entryId,

@@ -61,7 +61,9 @@ McpServer testMcpServer({
   bool behind = false,
   List<String> extraHeaderNames = const [],
   McpCatalogChange? catalogChange,
+  bool stateKeyRotationRequired = false,
 }) => McpServer(
+  stateKeyRotationRequired: stateKeyRotationRequired,
   catalogChange: catalogChange,
   extraHeaderNames: extraHeaderNames,
   entry: entry ?? testMcpEntry(),

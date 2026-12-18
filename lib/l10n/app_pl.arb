@@ -1984,5 +1984,6 @@
   "mcpReviewAgent": "Agent",
   "mcpReviewRequested": "Wnioskowane narzędzia",
   "mcpReviewAccessApproved": "Przyznano dostęp",
-  "mcpToolsNotInCatalog": "Poza katalogiem: {tools}"
+  "mcpToolsNotInCatalog": "Poza katalogiem: {tools}",
+  "mcpAccessNotEnded": "Nie udało się w pełni zakończyć dostępu."
 }

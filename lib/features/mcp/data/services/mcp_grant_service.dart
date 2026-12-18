@@ -321,6 +321,89 @@ class McpGrantService {
     });
   }
 
+  /// Fresh packages for a state key rotation: every grant of [server] except
+  /// [excluded], sealed with the new MemberSecret [nextSecret]. Copies open
+  /// with the previous state key version; the core keeps each approved
+  /// recipient and refuses another.
+  Future<List<Map<String, Object?>>> sealRotatedPackages(
+    McpSession session,
+    McpServer server, {
+    required McpServerMaterial previous,
+    required Uint8List nextSecret,
+    required String nextRevision,
+    required Set<String> excluded,
+  }) async {
+    final vaultId = server.entry.vaultId;
+    final grants = [
+      for (final grant in await _remote.dependentGrants(
+        vaultId,
+        server.entry.id,
+      ))
+        if (grant.mcpEntryId == server.entry.id &&
+            !excluded.contains(grant.grantId))
+          grant,
+    ];
+    if (grants.isEmpty) return const [];
+    final next = McpServerMaterial.open(
+      Uint8List.fromList(nextSecret),
+      scope: previous.scope,
+    );
+    final packages = <Map<String, Object?>>[];
+    try {
+      await _withVaultKey(session, vaultId, (vault, vaultKey) async {
+        final signer = await _keys.openVaultSigner(
+          vault: vault,
+          vaultKey: vaultKey.handle,
+        );
+        try {
+          await _withKeySecret(session, server, (key) async {
+            for (final grant in grants) {
+              final opened = _crypto.openGrantScope(
+                previous,
+                vaultKey: vaultKey,
+                grantId: grant.grantId,
+                packageRevision: grant.packageRevision,
+                envelope: grant.memberScope,
+              );
+              // Opened at the previous version; the rotation moves the copy
+              // to the new one, as the core requires of the new MemberSecret.
+              final copy = {
+                ...opened.copy,
+                'stateKeyVersion': next.stateKeyVersion,
+              };
+              final sealed = _crypto.sealNextPackage(
+                next,
+                server: McpPackageSecret(
+                  entryId: server.entry.id,
+                  revision: nextRevision,
+                  bytes: nextSecret,
+                ),
+                key: key,
+                grantId: grant.grantId,
+                packageRevision: grant.packageRevision,
+                scope: opened.scope,
+                recipient: grant.recipient,
+                signer: signer,
+                vaultKey: vaultKey,
+                openedCopy: copy,
+                now: _now(),
+              );
+              packages.add({
+                'package': sealed.package,
+                'memberScope': sealed.memberScope,
+              });
+            }
+          });
+        } finally {
+          signer.dispose();
+        }
+      });
+    } finally {
+      next.dispose();
+    }
+    return packages;
+  }
+
   Future<void> _send(
     McpSession session,
     McpServer server,

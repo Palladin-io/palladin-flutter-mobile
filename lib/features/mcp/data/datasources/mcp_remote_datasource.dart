@@ -55,6 +55,24 @@ class McpRemoteDatasource {
     ];
   }
 
+  /// A refresh lease with the stored token state.
+  Future<Map<String, dynamic>> takeLease(
+    String vaultId,
+    String entryId,
+  ) async => (await _dio.post<Map<String, dynamic>>(
+    '${_path(vaultId, entryId)}/refresh-lease',
+    data: const <String, Object?>{},
+  )).data!;
+
+  Future<void> rotateStateKey(
+    String vaultId,
+    String entryId,
+    Map<String, Object?> rotation,
+  ) => _dio.post<void>(
+    '${_path(vaultId, entryId)}/state-key-rotation',
+    data: rotation,
+  );
+
   /// A grant as the API returns it, with its encrypted reason unchanged.
   Future<Map<String, dynamic>> grant(String vaultId, String grantId) async =>
       (await _dio.get<Map<String, dynamic>>(

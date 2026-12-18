@@ -17,6 +17,8 @@ import '../services/mcp_crypto_service.dart';
 import '../services/mcp_entry_reader.dart';
 import '../services/mcp_grant_service.dart';
 import '../services/mcp_server_material.dart';
+import '../services/mcp_state_key_rotation.dart';
+import '../../../vault/data/services/entry_revision_floors.dart';
 
 class McpRepositoryImpl implements McpRepository {
   McpRepositoryImpl({
@@ -24,6 +26,8 @@ class McpRepositoryImpl implements McpRepository {
     required this._reader,
     required this._grants,
     required this._canRepairGrants,
+    required this._rotation,
+    required this._revoked,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
   });
@@ -32,6 +36,17 @@ class McpRepositoryImpl implements McpRepository {
   final McpEntryReader _reader;
   final McpGrantService _grants;
   final Future<bool> Function() _canRepairGrants;
+  final McpStateKeyRotation _rotation;
+  final RevokedMcpGrants _revoked;
+
+  static const _lostRace = {
+    'mcp-policy-stale',
+    'mcp-state-stale',
+    'mcp-package-stale',
+    'mcp-lease-lost',
+    'stale-revision',
+  };
+  static const _maximumAttempts = 5;
   final McpCryptoService _crypto;
   final DateTime Function() _now;
 
@@ -286,6 +301,45 @@ class McpRepositoryImpl implements McpRepository {
           decision,
         );
       });
+
+  @override
+  Future<void> rotateStateKey(String vaultId, String entryId) async {
+    if (!await _canRepairGrants()) return;
+    for (var attempt = 1; ; attempt++) {
+      try {
+        // Read again each time: a rotation by another client proves nothing.
+        await _rotation.rotate(await server(vaultId, entryId));
+        return;
+      } on DioException catch (error) {
+        final code = mcpErrorCode(error);
+        if (code == 'mcp-grant-refresh-incomplete') {
+          throw const McpException(McpErrorKind.accessNotEnded);
+        }
+        if (!_lostRace.contains(code) || attempt >= _maximumAttempts) {
+          throw const McpException(McpErrorKind.accessNotEnded);
+        }
+      } on McpException catch (error) {
+        if (error.kind == McpErrorKind.locked) rethrow;
+        if (error.kind != McpErrorKind.changed || attempt >= _maximumAttempts) {
+          throw const McpException(McpErrorKind.accessNotEnded);
+        }
+      }
+      await _reader.waitForCurrent(vaultId);
+      await Future<void>.delayed(Duration(milliseconds: 250 * attempt));
+    }
+  }
+
+  @override
+  Future<void> resumeRotations() async {
+    if (!await _canRepairGrants()) return;
+    for (final (vaultId, entryId) in await _revoked.pendingServers()) {
+      try {
+        await rotateStateKey(vaultId, entryId);
+      } on McpException {
+        // The next unlock or opening of the server tries again.
+      }
+    }
+  }
 
   @override
   Future<void> noteRevoked(String vaultId, String entryId, String grantId) =>

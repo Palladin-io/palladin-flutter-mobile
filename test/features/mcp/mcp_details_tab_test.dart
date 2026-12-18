@@ -227,4 +227,24 @@ void main() {
     expect(tester.widget<Text>(findText(tool)).maxLines, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('an ended access whose rotation fails can be tried again', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    serve(harness, testMcpServer(stateKeyRotationRequired: true));
+    var calls = 0;
+    when(() => harness.repository.rotateStateKey('vault', 'entry')).thenAnswer((
+      _,
+    ) async {
+      calls++;
+      if (calls == 1) throw const McpException(McpErrorKind.accessNotEnded);
+    });
+    await harness.open(tester);
+    expect(findText('The access could not be fully ended.'), findsOneWidget);
+    await tester.tap(findText('Retry'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(findText('The access could not be fully ended.'), findsNothing);
+  });
 }

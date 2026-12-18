@@ -14,6 +14,8 @@ void main() {
   final grantId = mcpIds['otherId']!;
 
   McpRepositoryImpl repository({String? currentAgentId}) => McpRepositoryImpl(
+    rotation: MockRotation(),
+    revoked: MemoryRevisionFloors(),
     crypto: hostMcpCrypto,
     remote: remote,
     reader: harness.reader,

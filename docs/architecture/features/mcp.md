@@ -72,10 +72,19 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    access is left out, and failures stay quiet.
    An MCP grant this device revokes is recorded before the revoke goes out (dropped only after
    a refusal), next to the floors per origin and account; no reseal here includes it. It stays
-   until this device's own state key rotation is committed, which mobile does not perform yet.
-10. Details show the URL with masked query values, and the sign-in host when it is not the
+   until this device's own state key rotation is committed.
+10. After a revoke, a member with VaultManage and GrantManage rotates at once
+    (`McpStateKeyRotation`): new state and policy keys one version higher in the next
+    MemberSecret, the policy and the leased token state under the new keys, and fresh packages
+    for every remaining grant (copies opened at the old version and moved to the new one), in
+    one `state-key-rotation` commit. Lost races retry until this device's own commit; only then
+    are the recorded grants removed and the floor raised. Unfinished rotations continue at each
+    unlock, a flagged server rotates when such a member opens it, and a failure shows "The
+    access could not be fully ended" with Retry. A member with only GrantManage revokes and
+    leaves the rotation to the next.
+11. Details show the URL with masked query values, and the sign-in host when it is not the
    server's own.
-11. Text an Agent or a server supplied (server and tool names, descriptions, header names) is
+12. Text an Agent or a server supplied (server and tool names, descriptions, header names) is
     shown through `isolatedSuppliedText`: bidi controls removed, the rest isolated.
 
 ## Delete and restore

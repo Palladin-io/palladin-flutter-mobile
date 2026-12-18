@@ -6,6 +6,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
+import '../../../vault/data/services/vault_plaintext_codec.dart';
 import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../models/mcp_server_model.dart';
@@ -295,6 +296,60 @@ class McpCryptoService {
   /// names differently.
   String host(String url) =>
       core.mcpServerOrigin(url: url).replaceFirst('https://', '');
+
+  /// The same tokens under the rotated state key, as the next state revision.
+  /// The tokens exist only inside this method.
+  Map<String, Object?> rotateTokenState(
+    McpServerMaterial previous,
+    McpServerMaterial next, {
+    required String stateRevision,
+    required Map<String, dynamic> tokenState,
+  }) {
+    final issuer = previous.issuer;
+    if (issuer == null) throw const FormatException('No sign-in to rotate');
+    final tokens = _open('mcpTokenState', previous.stateKey, {
+      ...previous.scope,
+      'stateRevision': stateRevision,
+      'stateKeyVersion': previous.stateKeyVersion,
+      'issuer': issuer,
+      'serverOrigin': core.mcpServerOrigin(url: previous.serverUrl),
+    }, tokenState);
+    try {
+      return _seal('mcpTokenState', next.stateKey, {
+        ...next.scope,
+        'stateRevision': nextRevision(stateRevision),
+        'stateKeyVersion': next.stateKeyVersion,
+      }, tokens);
+    } finally {
+      tokens.clear();
+    }
+  }
+
+  /// New state and policy keys, one version higher, in [current]; the catalog
+  /// key stays, because every Agent with discovery knows it anyway.
+  static Uint8List rotatedMemberSecret(Uint8List current) {
+    final secret = VaultPlaintextCodec.parse(
+      VaultPlaintextKind.memberSecret,
+      current,
+    );
+    final fresh = jsonDecode(core.mcpGenerateKeys()) as Map<String, dynamic>;
+    try {
+      final content = secret['content'] as Map<String, dynamic>;
+      final version = (content['stateKey'] as Map)['version'] as int;
+      content['stateKey'] = {
+        'version': version + 1,
+        'value': (fresh['stateKey'] as Map)['value'],
+      };
+      content['policyKey'] = {'value': (fresh['policyKey'] as Map)['value']};
+      return VaultPlaintextCodec.encode(
+        VaultPlaintextKind.memberSecret,
+        secret,
+      );
+    } finally {
+      secret.clear();
+      fresh.clear();
+    }
+  }
 
   /// Whether the stored session can renew itself; no token leaves this method.
   bool? hasRefreshToken(McpServerMaterial material, McpServerModel server) {

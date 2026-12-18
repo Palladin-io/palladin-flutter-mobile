@@ -46,6 +46,8 @@ void main() {
     grants = MockGrantsRemote();
     service = mcpGrantService(harness, remote, grants: grants);
     repository = McpRepositoryImpl(
+      rotation: MockRotation(),
+      revoked: MemoryRevisionFloors(),
       crypto: hostMcpCrypto,
       remote: remote,
       reader: harness.reader,
@@ -372,6 +374,8 @@ void main() {
         revoked: revoked,
       );
       repository = McpRepositoryImpl(
+        rotation: MockRotation(),
+        revoked: MemoryRevisionFloors(),
         remote: remote,
         reader: harness.reader,
         grants: service,

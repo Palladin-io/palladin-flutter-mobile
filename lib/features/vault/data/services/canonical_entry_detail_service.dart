@@ -1806,6 +1806,93 @@ class CanonicalEntryDetailService
     }
   }
 
+  /// The next revision of the MCP server [expected], exactly the revision the
+  /// member sees, with its MemberSecret derived by [next]. Returns the body of
+  /// the Entry update and the new MemberSecret, which the caller wipes.
+  Future<({Map<String, dynamic> body, Uint8List secret, String revision})>
+  prepareMcpUpdate({
+    required EntryEntity expected,
+    required core.SecretKeyHandle memberPrivateKey,
+    required Uint8List Function(Uint8List current) next,
+  }) async {
+    if (expected.type != EntryType.mcp) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    }
+    OpenedVaultProjection? opened;
+    try {
+      await _requireNotBehind(expected);
+      final head = await _openOpaqueHead(expected, memberPrivateKey);
+      opened = head.vault;
+      final entry = head.entry;
+      _requireLifecycleState(entry, MemberEntryState.active);
+      final descriptor = _map(_map(entry, 'entryKey'), 'descriptor');
+      final rewrap =
+          _int(descriptor, 'memberKeyGeneration') != opened.memberKeyGeneration;
+      final keyVersion = _int(entry, 'currentKeyVersion');
+      final revision = _increment(entry, 'currentRevision');
+      final sealed = await head.crypto.resealMcp(
+        organizationId: opened.organizationId,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
+        revision: int.parse(revision),
+        entryKeyRevision:
+            int.parse(descriptor['resourceRevision'] as String) +
+            (rewrap ? 1 : 0),
+        memberIndexRevision: int.parse(
+          _increment(entry, 'memberIndexRevision'),
+        ),
+        agentDiscoveryRevision: int.parse(
+          _increment(entry, 'agentDiscoveryRevisionHighWatermark'),
+        ),
+        entryKeyVersion: rewrap
+            ? _incrementInt(keyVersion, 'entryKeyVersion')
+            : keyVersion,
+        vaultKeyVersion: opened.epoch.vaultKeyVersion,
+        vdkVersion: opened.epoch.vdkVersion,
+        memberKeyGeneration: opened.memberKeyGeneration,
+        entryKey: _map(entry, 'entryKey'),
+        memberIndex: _map(entry, 'memberIndex'),
+        memberSecret: _map(entry, 'memberSecret'),
+        vaultKey: opened.vaultKey,
+        vaultDiscoveryKey:
+            opened.vaultDiscoveryKey ??
+            (throw const FormatException('Missing Discovery key')),
+        operation: 2,
+        next: next,
+      );
+      return (
+        body: <String, dynamic>{
+          'vaultId': expected.vaultId,
+          'entryId': expected.id,
+          'baseRevision': entry['currentRevision'],
+          if (rewrap) 'newEntryKey': sealed.bundle.entryKey,
+          'memberSecret': sealed.bundle.memberSecret,
+          'memberIndex': sealed.bundle.memberIndex,
+          // Names and the description are unchanged, so Agents keep theirs.
+          'agentDiscoveryChanged': false,
+          'deliveryPolicy': EntryType.mcp.deliveryPolicyWire(),
+          'grantEnvelopes': const <Object>[],
+          'scriptGrantPackages': const <Object>[],
+          'revokedScriptGrantIds': const <Object>[],
+        },
+        secret: sealed.secret,
+        revision: revision,
+      );
+    } on EnvelopeException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } on FormatException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } finally {
+      _dispose([opened?.vaultKey, opened?.vaultDiscoveryKey]);
+    }
+  }
+
   /// Restores an MCP server from exactly the revision the Member sees in the
   /// local index, with its MCP keys unchanged.
   Future<void> _restoreMcp(

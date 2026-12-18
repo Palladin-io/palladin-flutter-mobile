@@ -159,6 +159,7 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
         McpErrorKind.recipientChanged => GrantsErrorKind.agentKeyChanged,
         McpErrorKind.expired => GrantsErrorKind.expired,
         McpErrorKind.rotationPending => GrantsErrorKind.unknown,
+        McpErrorKind.accessNotEnded => GrantsErrorKind.accessNotEnded,
         McpErrorKind.networkError => GrantsErrorKind.networkError,
         McpErrorKind.locked || McpErrorKind.unknown => GrantsErrorKind.unknown,
       };
@@ -220,9 +221,21 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
     try {
       if (mcpEntry != null) await mcp!.noteRevoked(vaultId, mcpEntry, grantId);
       await repository.revokeGrant(vaultId, grantId);
+      // A revoked Agent may still read the stored state until the state key
+      // changes; a member without both permissions leaves it to the next one.
+      if (mcpEntry != null) await mcp!.rotateStateKey(vaultId, mcpEntry);
       // Reload within the same scope so a context-filtered tab stays filtered.
       await reload();
       emit(state.copyWith(clearRevokingGrantId: true));
+    } on McpException catch (e) {
+      AppLogger.w('Grants', 'MCP access not fully ended: ${e.kind.name}');
+      await reload();
+      emit(
+        state.copyWith(
+          mutationError: GrantsErrorKind.accessNotEnded,
+          clearRevokingGrantId: true,
+        ),
+      );
     } on GrantsException catch (e) {
       AppLogger.w('Grants', 'revokeGrant failed: ${e.kind.name}');
       // Only a refusal proves the grant still stands; a lost answer may not.

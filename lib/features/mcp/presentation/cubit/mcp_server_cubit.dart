@@ -36,6 +36,7 @@ final class McpServerLoaded extends McpServerState {
     this.errorTick = 0,
     this.accessTick = 0,
     this.keyChangedGrantIds = const {},
+    this.accessNotEnded = false,
   });
 
   final McpServer server;
@@ -55,6 +56,9 @@ final class McpServerLoaded extends McpServerState {
 
   /// Grants whose Agent key no member approved; they need a revoke.
   final Set<String> keyChangedGrantIds;
+
+  /// A revoke is not complete until the state key rotation is committed.
+  final bool accessNotEnded;
 
   bool isOn(McpSetting setting) => switch (pendingSetting) {
     (final pending, final value) when pending == setting => value,
@@ -89,6 +93,7 @@ class McpServerCubit extends Cubit<McpServerState> {
   String? _checkedRevision;
   int _accessTick = 0;
   Set<String> _keyChanged = const {};
+  bool _accessNotEnded = false;
 
   /// Replaced by every load, write and lock, so a late answer is dropped.
   Object _turn = Object();
@@ -128,6 +133,7 @@ class McpServerCubit extends Cubit<McpServerState> {
         errorTick: error == null ? tick : tick + 1,
         accessTick: _accessTick,
         keyChangedGrantIds: _keyChanged,
+        accessNotEnded: _accessNotEnded,
       );
     } on McpException catch (failure) {
       next = McpServerFailed(failure.kind);
@@ -144,6 +150,11 @@ class McpServerCubit extends Cubit<McpServerState> {
   Future<void> _renewAccess(McpServer server) async {
     if (_checkedRevision == server.entry.currentRevision) return;
     _checkedRevision = server.entry.currentRevision;
+    // The rotation commits a new revision, which loads and repairs again.
+    if (server.stateKeyRotationRequired) {
+      await _rotate();
+      return;
+    }
     final McpRepair result;
     try {
       result = await repository.repairGrants(server);
@@ -166,6 +177,37 @@ class McpServerCubit extends Cubit<McpServerState> {
         errorTick: current.errorTick,
         accessTick: _accessTick,
         keyChangedGrantIds: _keyChanged,
+        accessNotEnded: _accessNotEnded,
+      ),
+    );
+  }
+
+  /// Tries the state key rotation again after it did not commit.
+  Future<void> retryRotation() async {
+    await _rotate();
+    if (!isClosed) await _read();
+  }
+
+  Future<void> _rotate() async {
+    try {
+      await repository.rotateStateKey(vaultId, entryId);
+      _accessNotEnded = false;
+    } on McpException catch (error) {
+      if (error.kind == McpErrorKind.locked) return;
+      _accessNotEnded = true;
+    }
+    if (isClosed) return;
+    final current = state;
+    if (current is! McpServerLoaded) return;
+    emit(
+      McpServerLoaded(
+        current.server,
+        busy: current.busy,
+        pendingSetting: current.pendingSetting,
+        errorTick: current.errorTick,
+        accessTick: _accessTick,
+        keyChangedGrantIds: _keyChanged,
+        accessNotEnded: _accessNotEnded,
       ),
     );
   }
@@ -211,6 +253,7 @@ class McpServerCubit extends Cubit<McpServerState> {
         errorTick: current.errorTick,
         accessTick: _accessTick,
         keyChangedGrantIds: _keyChanged,
+        accessNotEnded: _accessNotEnded,
       ),
     );
     McpErrorKind? error;
@@ -231,6 +274,7 @@ class McpServerCubit extends Cubit<McpServerState> {
           errorTick: current.errorTick + 1,
           accessTick: _accessTick,
           keyChangedGrantIds: _keyChanged,
+          accessNotEnded: _accessNotEnded,
         ),
       );
       return;

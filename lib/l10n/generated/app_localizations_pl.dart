@@ -6638,4 +6638,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String mcpToolsNotInCatalog(String tools) {
     return 'Poza katalogiem: $tools';
   }
+
+  @override
+  String get mcpAccessNotEnded => 'Nie udało się w pełni zakończyć dostępu.';
 }

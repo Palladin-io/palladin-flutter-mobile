@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/supplied_text.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/secure_clipboard.dart';
 import '../../../../core/widgets/warning_zone.dart';
@@ -42,6 +43,23 @@ class McpDetailsTab extends StatelessWidget {
     return ListView(
       padding: padding,
       children: [
+        if (state.accessNotEnded) ...[
+          WarningZone(
+            title: l10n.vaultTabAgents,
+            message: l10n.mcpAccessNotEnded,
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: state.busy
+                  ? null
+                  : context.read<McpServerCubit>().retryRotation,
+              style: TextButton.styleFrom(foregroundColor: AppColors.brandRed),
+              child: Text(l10n.vaultRetry),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.innerGap),
+        ],
         if (server.behind) ...[
           WarningZone(title: l10n.mcpBehindTitle, message: l10n.mcpErrorBehind),
           const SizedBox(height: AppSpacing.section),

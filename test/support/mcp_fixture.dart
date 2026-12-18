@@ -11,6 +11,7 @@ import 'package:mobile_palladin/features/mcp/data/models/mcp_server_model.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_entry_reader.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_grant_service.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_server_material.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_state_key_rotation.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
@@ -171,6 +172,32 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
     'tokenState': mcpEnvelope('token-state'),
   };
   final policies = <Map<String, Object?>>[];
+
+  /// State key rotations sent; [rotationFailures] are thrown first, in order.
+  final rotations = <Map<String, dynamic>>[];
+  final rotationFailures = <Object>[];
+
+  @override
+  Future<Map<String, dynamic>> takeLease(
+    String vaultId,
+    String entryId,
+  ) async => _wire({
+    'leaseToken': 'lease',
+    'expiresAt': '2026-12-18T12:01:00Z',
+    'stateRevision': body['stateRevision'],
+    'stateKeyVersion': 1,
+    'tokenState': body['tokenState'],
+  });
+
+  @override
+  Future<void> rotateStateKey(
+    String vaultId,
+    String entryId,
+    Map<String, Object?> rotation,
+  ) async {
+    if (rotationFailures.isNotEmpty) throw rotationFailures.removeAt(0);
+    rotations.add(_wire(rotation));
+  }
 
   /// Raw grants by id, as `GET …/grants/{grantId}` returns them.
   final grants = <String, Map<String, dynamic>>{};
@@ -560,6 +587,14 @@ class MemoryRevisionFloors implements EntryRevisionFloors, RevokedMcpGrants {
   }
 
   @override
+  Future<List<(String, String)>> pendingServers() async {
+    _requireAccount();
+    return {
+      for (final key in revoked) (key.split(':')[0], key.split(':')[1]),
+    }.toList();
+  }
+
+  @override
   Future<void> addRevoked(
     String vaultId,
     String entryId,
@@ -684,3 +719,5 @@ Map<String, dynamic> mcpAccessRequestJson({
     'agentSigningKey': sealed['agentSigningKey'],
   };
 }
+
+class MockRotation extends Mock implements McpStateKeyRotation {}

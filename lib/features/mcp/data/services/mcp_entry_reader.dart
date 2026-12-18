@@ -120,6 +120,9 @@ class McpEntryReader {
     }
   }
 
+  /// Waits for the sync of [vaultId] that is in progress.
+  Future<void> waitForCurrent(String vaultId) => _index.waitForCurrent(vaultId);
+
   /// Whether [entry] is older than a revision this device has opened.
   Future<bool> isBehind(EntryEntity entry) async {
     final BigInt? floor;

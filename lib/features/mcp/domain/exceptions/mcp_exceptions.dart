@@ -27,6 +27,10 @@ enum McpErrorKind {
   /// An earlier access ended and its state key is not rotated yet, so no new
   /// access is sealed.
   rotationPending,
+
+  /// The state key rotation after a revoke is not committed; the revoked
+  /// Agent may still read the stored state.
+  accessNotEnded,
   networkError,
   unknown,
 }

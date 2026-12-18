@@ -30,6 +30,9 @@ enum GrantsErrorKind {
   /// The access has expired.
   expired,
 
+  /// An MCP access was revoked but its state key is not rotated yet.
+  accessNotEnded,
+
   /// Connection / timeout / send-failure on the wire.
   networkError,
 

@@ -1,4 +1,5 @@
 import 'core/analytics/analytics_service.dart';
+import 'features/mcp/domain/repositories/mcp_repository.dart';
 import 'features/mcp/data/services/mcp_entry_reader.dart';
 import 'features/privacy/data/consent_remote_datasource.dart';
 import 'features/privacy/presentation/consent_cubit.dart';
@@ -683,6 +684,11 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
                 _agentDiscovery.resume();
               }
               unawaited(_agentDiscovery.reconcile(authenticated.privateKey!));
+              // A revoke here stays incomplete until this device's own state
+              // key rotation is committed.
+              unawaited(
+                getIt<McpRepository>().resumeRotations().catchError((_) {}),
+              );
             },
           ),
           BlocListener<AuthBloc, AuthState>(

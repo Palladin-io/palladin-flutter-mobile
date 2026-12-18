@@ -6585,4 +6585,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String mcpToolsNotInCatalog(String tools) {
     return 'Not in the catalog: $tools';
   }
+
+  @override
+  String get mcpAccessNotEnded => 'The access could not be fully ended.';
 }

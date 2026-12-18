@@ -237,6 +237,9 @@ void main() {
     when(
       () => harness.repository.noteRevoked(any(), any(), any()),
     ).thenAnswer((_) async {});
+    when(
+      () => harness.repository.rotateStateKey(any(), any()),
+    ).thenAnswer((_) async {});
     await openAgents(tester, harness);
     await tester.tap(findText('Revoke grant'));
     await tester.pumpAndSettle();
@@ -245,9 +248,11 @@ void main() {
     await tester.tap(findText('Revoke grant').last);
     await tester.pumpAndSettle();
     // Recorded before the revoke goes out, so no reseal here includes it.
+    // Recorded first; the state key changes right after the revoke.
     verifyInOrder([
       () => harness.repository.noteRevoked('vault', 'entry', 'grant'),
       () => harness.grants.revokeGrant('vault', 'grant'),
+      () => harness.repository.rotateStateKey('vault', 'entry'),
     ]);
     verifyNever(() => harness.repository.forgetRevoked(any(), any(), any()));
     expect(inCard('Wise Owl', 'Revoked'), findsOneWidget);
@@ -328,5 +333,29 @@ void main() {
       inCard('Wise Owl', 'Not approved. Revoke access, then grant it again.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a rotation that does not commit says the access did not end', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    serveGrants(harness, [_grant()]);
+    when(
+      () => harness.grants.revokeGrant('vault', 'grant'),
+    ).thenAnswer((_) async {});
+    when(
+      () => harness.repository.noteRevoked(any(), any(), any()),
+    ).thenAnswer((_) async {});
+    when(
+      () => harness.repository.rotateStateKey(any(), any()),
+    ).thenThrow(const McpException(McpErrorKind.accessNotEnded));
+    await openAgents(tester, harness);
+    await tester.tap(findText('Revoke grant'));
+    await tester.pumpAndSettle();
+    await tester.tap(findText('Revoke grant').last);
+    await tester.pumpAndSettle();
+    expect(findText('The access could not be fully ended.'), findsOneWidget);
+    // The grant stays recorded, so no reseal here includes it.
+    verifyNever(() => harness.repository.forgetRevoked(any(), any(), any()));
   });
 }

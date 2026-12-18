@@ -5399,5 +5399,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "mcpAccessNotEnded": "The access could not be fully ended."
 }

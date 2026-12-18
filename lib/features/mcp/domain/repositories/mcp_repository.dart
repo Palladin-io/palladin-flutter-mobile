@@ -42,6 +42,14 @@ abstract interface class McpRepository {
   /// includes it until its state key rotation is committed.
   Future<void> noteRevoked(String vaultId, String entryId, String grantId);
 
+  /// Rotates the state key of the server [entryId] after an access ended, for
+  /// a member with VaultManage and GrantManage; a lost race is retried until
+  /// this device's own rotation is committed. Others do nothing.
+  Future<void> rotateStateKey(String vaultId, String entryId);
+
+  /// Continues every rotation a revoke on this device left unfinished.
+  Future<void> resumeRotations();
+
   /// Undoes [noteRevoked] after the server refused the revoke.
   Future<void> forgetRevoked(String vaultId, String entryId, String grantId);
 
