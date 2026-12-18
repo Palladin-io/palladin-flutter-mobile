@@ -6607,14 +6607,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get guardiansRemoveMember => 'Usuń z organizacji';
 
   @override
-  String guardiansSoleTitle(int count) {
-    return 'Jedyna osoba w sejfach: $count';
-  }
-
-  @override
-  String get guardiansSoleBody => 'Najpierw trzeba dodać do nich kogoś innego.';
-
-  @override
   String get guardiansOneByOne => 'Każdy agent osobno';
 
   @override
@@ -6622,12 +6614,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansMixed => 'Różnie dla agentów';
-
-  @override
-  String get guardiansPickOwner => 'Wybierz właściciela';
-
-  @override
-  String get guardiansUnchosen => 'Bez wyboru';
 
   @override
   String guardiansOthersNoAccess(int count) {

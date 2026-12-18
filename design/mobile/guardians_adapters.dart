@@ -419,11 +419,6 @@ class GuardiansPreview extends AgentGuardians {
         .length;
   }
 
-  @override
-  int soleVaultCount(String userId) => vaultMembers.values
-      .where((members) => members.length == 1 && members.contains(userId))
-      .length;
-
   /// Owner and guardians who are in the Vault the Agent asks about.
   Set<String> recipients(String agentId, String vaultId) =>
       isVaultVisible(agentId, vaultId)
@@ -537,8 +532,19 @@ class GuardiansPreview extends AgentGuardians {
             .intersection(vaultMembers[vaultId]!),
       );
     }
-    final cut = activity.uncovered();
-    final lost = visible.difference(_visible);
+    // A Vault whose last member leaves is gone, so its access is not counted.
+    final gone = {
+      for (final MapEntry(key: vaultId, value: people) in vaultMembers.entries)
+        if (people.isEmpty) vaultId,
+    };
+    final cut = [
+      for (final grant in activity.uncovered())
+        if (!gone.contains(grant.vaultId)) grant,
+    ];
+    final lost = {
+      for (final item in visible.difference(_visible))
+        if (!gone.contains(item.$2)) item,
+    };
     final own = [
       for (final grant in cut)
         if (members[grant.vaultId]!.contains(viewerId)) grant,
@@ -575,8 +581,12 @@ class GuardiansPreview extends AgentGuardians {
         ..addAll(members);
     } else {
       activity
-        ..revokeUncovered(cut)
+        ..revokeUncovered(activity.uncovered())
         ..recommendRotation(lost);
+      for (final vaultId in gone) {
+        vaultMembers.remove(vaultId);
+        _allVaults.remove(vaultId);
+      }
       notifyListeners();
     }
     return result;

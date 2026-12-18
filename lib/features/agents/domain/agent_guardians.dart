@@ -97,9 +97,6 @@ abstract class AgentGuardians extends ChangeNotifier {
   int nextOwnerVaultCount(String agentId, String userId);
   List<Agent> ownedBy(String userId);
 
-  /// Vaults that would lose their last member.
-  int soleVaultCount(String userId);
-
   /// The member who paired a pending Agent; it stays its owner on approval.
   GuardianPerson? pairedBy(String agentId);
 

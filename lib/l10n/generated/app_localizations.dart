@@ -11315,18 +11315,6 @@ abstract class AppLocalizations {
   /// **'Remove from organization'**
   String get guardiansRemoveMember;
 
-  /// No description provided for @guardiansSoleTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Only person in vaults: {count}'**
-  String guardiansSoleTitle(int count);
-
-  /// No description provided for @guardiansSoleBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Someone else must be added to them first.'**
-  String get guardiansSoleBody;
-
   /// No description provided for @guardiansOneByOne.
   ///
   /// In en, this message translates to:
@@ -11344,18 +11332,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Different per agent'**
   String get guardiansMixed;
-
-  /// No description provided for @guardiansPickOwner.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose owner'**
-  String get guardiansPickOwner;
-
-  /// No description provided for @guardiansUnchosen.
-  ///
-  /// In en, this message translates to:
-  /// **'No choice'**
-  String get guardiansUnchosen;
 
   /// No description provided for @guardiansOthersNoAccess.
   ///

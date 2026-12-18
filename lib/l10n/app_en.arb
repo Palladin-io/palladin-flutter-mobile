@@ -5320,14 +5320,9 @@
   "guardiansAllChoice": "All",
   "guardiansDeactivate": "Deactivate",
   "guardiansRemoveMember": "Remove from organization",
-  "guardiansSoleTitle": "Only person in vaults: {count}",
-  "@guardiansSoleTitle": {"placeholders": {"count": {"type": "int"}}},
-  "guardiansSoleBody": "Someone else must be added to them first.",
   "guardiansOneByOne": "Each agent",
   "guardiansVisibleTo": "Visible to agents",
   "guardiansMixed": "Different per agent",
-  "guardiansPickOwner": "Choose owner",
-  "guardiansUnchosen": "No choice",
   "guardiansOthersNoAccess": "Others you can't access: {count}",
   "@guardiansOthersNoAccess": {"placeholders": {"count": {"type": "int"}}}
 }
