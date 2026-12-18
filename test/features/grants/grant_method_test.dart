@@ -36,6 +36,17 @@ void main() {
       );
     });
 
+    test('keeps protocol order for the new channels regardless of display order', () {
+      expect(
+        serializeGrantMethods(kGrantMethodsDisplayOrder),
+        'Get, Exec, Inject, Hermes, Playwright',
+      );
+      expect(parseGrantMethods('playwright, hermes'), [
+        GrantMethod.hermes,
+        GrantMethod.playwright,
+      ]);
+    });
+
     test('round-trips with parseGrantMethods', () {
       const methods = [GrantMethod.exec, GrantMethod.inject];
       expect(
@@ -43,5 +54,10 @@ void main() {
         methods,
       );
     });
+  });
+
+  test('grantMethodsMask uses the protocol flag bits', () {
+    expect(grantMethodsMask(const [GrantMethod.inject, GrantMethod.hermes]), 12);
+    expect(grantMethodsMask(kGrantMethodsDisplayOrder), 31);
   });
 }

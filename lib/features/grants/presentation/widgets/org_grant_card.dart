@@ -1,4 +1,5 @@
 import '../../../../core/widgets/status_badge.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -99,9 +100,7 @@ class OrgGrantCard extends StatelessWidget {
                     const SizedBox(height: AppSpacing.innerGap),
                     GrantDetailRow(
                       label: l10n.orgGrantRowMethods,
-                      value: grant.methods
-                          .map((m) => grantMethodLabel(l10n, m))
-                          .join(' · '),
+                      value: grantMethodsSummary(l10n, grant.methods),
                     ),
                   ],
                   if (vaultAccessible) ...[

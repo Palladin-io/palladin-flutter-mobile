@@ -2368,7 +2368,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get grantScopeScriptExecution => 'Whole Script execution';
 
   @override
-  String get grantAccessScriptTrustTitle => 'ONE SCRIPT EXECUTION GRANT';
+  String get grantAccessScriptTrustTitle => 'One script execution grant';
 
   @override
   String get grantAccessScriptTrustBody =>
@@ -2412,7 +2412,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orgGrantRowAccess => 'Access';
 
   @override
-  String get orgGrantRowMethods => 'Methods';
+  String get orgGrantRowMethods => 'Delivery';
 
   @override
   String get orgGrantRowReason => 'Reason';
@@ -2613,26 +2613,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get approvalAccessType => 'Access type';
 
   @override
-  String get approvalMethodsLegend => 'How the agent may use it';
+  String get approvalMethodsLegend => 'Delivery';
 
   @override
-  String get approvalMethodWarningZone => 'Warning Zone';
+  String get approvalMethodWarningZone => 'The agent sees the secret';
 
   @override
-  String get approvalMethodNoneSelected => 'Select at least one method.';
+  String get approvalMethodNoneSelected =>
+      'Select at least one delivery method.';
 
   @override
-  String get approvalMethodGetLabel => 'Get (plaintext)';
+  String get approvalMethodGetLabel => 'Direct';
 
   @override
   String get approvalMethodGetWarning =>
-      'The secret enters the agent\'s context — on a hosted LLM it may leave the device.';
+      'The secret enters the agent\'s context — on a hosted LLM it may leave the machine.';
 
   @override
-  String get approvalMethodExecLabel => 'Exec';
+  String get approvalMethodExecLabel => 'Script';
 
   @override
-  String get approvalMethodInjectLabel => 'Inject';
+  String get approvalMethodInjectLabel => 'Palladin extension';
 
   @override
   String get approvalApproving => 'Approving…';
@@ -2793,7 +2794,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not create the grant. Please try again.';
 
   @override
-  String get grantAccessFullTrustTitle => 'FULL VAULT TRUST';
+  String get grantAccessFullTrustTitle => 'Full vault trust';
 
   @override
   String get grantAccessFullTrustBody =>
@@ -2803,19 +2804,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get grantAddGrant => 'Add grant';
 
   @override
-  String get approvalMethodGetDesc =>
-      'Returns the secret as plaintext to the agent.';
+  String get approvalMethodGetDesc => 'The agent receives the secret.';
 
   @override
   String get approvalMethodExecDesc =>
-      'Runs a command with the secret in its environment — never enters the agent\'s context.';
+      'A command runs with the secret. The agent never sees it.';
 
   @override
   String get approvalMethodInjectDesc =>
-      'Fills a login form in the agent\'s browser — never enters the agent\'s context.';
+      'Palladin fills the sign-in form. The agent never sees the secret.';
 
   @override
-  String get approvalMethodsSelect => 'Select methods';
+  String get approvalMethodHermesLabel => 'Hermes';
+
+  @override
+  String get approvalMethodHermesDesc =>
+      'Hermes receives the secret and fills the sign-in in its browser.';
+
+  @override
+  String get approvalMethodPlaywrightLabel => 'Playwright';
+
+  @override
+  String get approvalMethodPlaywrightDesc =>
+      'Playwright receives the secret and fills the sign-in in its browser.';
+
+  @override
+  String get approvalMethodAllLabel => 'All';
+
+  @override
+  String get approvalMethodAllDesc =>
+      'Every delivery method, including Direct.';
+
+  @override
+  String get approvalMethodsSelect => 'Select delivery';
 
   @override
   String get approvalMethodsDone => 'Done';
@@ -2961,7 +2982,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifRowEntry => 'Entry';
 
   @override
-  String get notifRowMethods => 'Methods';
+  String get notifRowMethods => 'Delivery';
 
   @override
   String get notifRowReason => 'Reason';
@@ -3661,7 +3682,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportJsonHint => 'Full Palladin format — re-imports losslessly.';
 
   @override
-  String get exportWarningTitle => 'PLAINTEXT EXPORT';
+  String get exportWarningTitle => 'Plaintext export';
 
   @override
   String get exportWarningBody =>
@@ -3790,7 +3811,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Found in a data breach - choose another password.';
 
   @override
-  String get authRecoveryWarningTitle => 'SAVE YOUR RECOVERY KEY';
+  String get authRecoveryWarningTitle => 'Save your recovery key';
 
   @override
   String authVerifyGateSubtitle(String email) {
@@ -3917,7 +3938,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Store these somewhere safe. Each code can be used once if you lose your authenticator.';
 
   @override
-  String get authTotpEnrollRecoveryWarningTitle => 'SHOWN ONLY ONCE';
+  String get authTotpEnrollRecoveryWarningTitle => 'Shown only once';
 
   @override
   String get authTotpEnrollRecoveryWarning =>
@@ -3970,7 +3991,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose a password different from your current one.';
 
   @override
-  String get authChangePwWarningTitle => 'BIOMETRIC UNLOCK';
+  String get authChangePwWarningTitle => 'Biometric unlock';
 
   @override
   String get authChangePwWarning =>
@@ -5099,13 +5120,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get teamInvitedByLabel => 'Invited by';
 
   @override
-  String get auditMethodGet => 'Get';
+  String get auditMethodGet => 'Direct';
 
   @override
-  String get auditMethodExec => 'Exec';
+  String get auditMethodExec => 'Script';
 
   @override
-  String get auditMethodInject => 'Inject';
+  String get auditMethodInject => 'Palladin extension';
+
+  @override
+  String get auditMethodHermes => 'Hermes';
+
+  @override
+  String get auditMethodPlaywright => 'Playwright';
 
   @override
   String get auditReasonAccess => 'Access reason';

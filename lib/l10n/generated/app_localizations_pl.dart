@@ -2393,7 +2393,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get grantScopeScriptExecution => 'Wykonanie całego skryptu';
 
   @override
-  String get grantAccessScriptTrustTitle => 'JEDEN GRANT WYKONANIA SKRYPTU';
+  String get grantAccessScriptTrustTitle => 'Jeden grant wykonania skryptu';
 
   @override
   String get grantAccessScriptTrustBody =>
@@ -2437,7 +2437,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get orgGrantRowAccess => 'Dostęp';
 
   @override
-  String get orgGrantRowMethods => 'Metody';
+  String get orgGrantRowMethods => 'Przekazanie';
 
   @override
   String get orgGrantRowReason => 'Powód';
@@ -2638,26 +2638,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get approvalAccessType => 'Typ dostępu';
 
   @override
-  String get approvalMethodsLegend => 'Jak agent może użyć';
+  String get approvalMethodsLegend => 'Sposób przekazania';
 
   @override
-  String get approvalMethodWarningZone => 'Strefa ostrzeżenia';
+  String get approvalMethodWarningZone => 'Agent widzi sekret';
 
   @override
-  String get approvalMethodNoneSelected => 'Wybierz co najmniej jedną metodę.';
+  String get approvalMethodNoneSelected =>
+      'Wybierz co najmniej jeden sposób przekazania.';
 
   @override
-  String get approvalMethodGetLabel => 'Get (plaintext)';
+  String get approvalMethodGetLabel => 'Bezpośrednio';
 
   @override
   String get approvalMethodGetWarning =>
-      'Sekret trafia do kontekstu agenta — na hostowanym LLM może opuścić urządzenie.';
+      'Sekret trafia do kontekstu agenta — na hostowanym LLM może opuścić maszynę.';
 
   @override
-  String get approvalMethodExecLabel => 'Exec';
+  String get approvalMethodExecLabel => 'Skrypt';
 
   @override
-  String get approvalMethodInjectLabel => 'Inject';
+  String get approvalMethodInjectLabel => 'Wtyczka Palladin';
 
   @override
   String get approvalApproving => 'Zatwierdzanie…';
@@ -2818,7 +2819,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się utworzyć grantu. Spróbuj ponownie.';
 
   @override
-  String get grantAccessFullTrustTitle => 'PEŁNE ZAUFANIE DO SEJFU';
+  String get grantAccessFullTrustTitle => 'Pełne zaufanie do sejfu';
 
   @override
   String get grantAccessFullTrustBody =>
@@ -2828,18 +2829,39 @@ class AppLocalizationsPl extends AppLocalizations {
   String get grantAddGrant => 'Dodaj grant';
 
   @override
-  String get approvalMethodGetDesc => 'Zwraca sekret jako plaintext do agenta.';
+  String get approvalMethodGetDesc => 'Agent dostaje sekret.';
 
   @override
   String get approvalMethodExecDesc =>
-      'Uruchamia komendę z sekretem w środowisku — nie trafia do kontekstu agenta.';
+      'Polecenie działa z sekretem. Agent go nie widzi.';
 
   @override
   String get approvalMethodInjectDesc =>
-      'Wypełnia formularz logowania w przeglądarce agenta — nie trafia do kontekstu agenta.';
+      'Palladin wpisuje dane logowania. Agent nie widzi sekretu.';
 
   @override
-  String get approvalMethodsSelect => 'Wybierz metody';
+  String get approvalMethodHermesLabel => 'Hermes';
+
+  @override
+  String get approvalMethodHermesDesc =>
+      'Hermes dostaje sekret i wpisuje dane logowania w swojej przeglądarce.';
+
+  @override
+  String get approvalMethodPlaywrightLabel => 'Playwright';
+
+  @override
+  String get approvalMethodPlaywrightDesc =>
+      'Playwright dostaje sekret i wpisuje dane logowania w swojej przeglądarce.';
+
+  @override
+  String get approvalMethodAllLabel => 'Wszystkie';
+
+  @override
+  String get approvalMethodAllDesc =>
+      'Każdy sposób przekazania, także Bezpośrednio.';
+
+  @override
+  String get approvalMethodsSelect => 'Wybierz sposób przekazania';
 
   @override
   String get approvalMethodsDone => 'Gotowe';
@@ -2985,7 +3007,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notifRowEntry => 'Wpis';
 
   @override
-  String get notifRowMethods => 'Metody';
+  String get notifRowMethods => 'Przekazanie';
 
   @override
   String get notifRowReason => 'Powód';
@@ -3698,7 +3720,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Pełny format Palladin — bezstratny ponowny import.';
 
   @override
-  String get exportWarningTitle => 'EKSPORT W POSTACI JAWNEJ';
+  String get exportWarningTitle => 'Eksport w postaci jawnej';
 
   @override
   String get exportWarningBody =>
@@ -3828,7 +3850,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Hasło znaleziono w wycieku - wybierz inne.';
 
   @override
-  String get authRecoveryWarningTitle => 'ZAPISZ KLUCZ ODZYSKIWANIA';
+  String get authRecoveryWarningTitle => 'Zapisz klucz odzyskiwania';
 
   @override
   String authVerifyGateSubtitle(String email) {
@@ -3958,7 +3980,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przechowuj je w bezpiecznym miejscu. Każdego kodu można użyć raz, jeśli utracisz aplikację uwierzytelniającą.';
 
   @override
-  String get authTotpEnrollRecoveryWarningTitle => 'POKAZANE TYLKO RAZ';
+  String get authTotpEnrollRecoveryWarningTitle => 'Pokazane tylko raz';
 
   @override
   String get authTotpEnrollRecoveryWarning =>
@@ -4010,7 +4032,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get authChangePwSameAsCurrent => 'Wybierz hasło inne niż obecne.';
 
   @override
-  String get authChangePwWarningTitle => 'ODBLOKOWANIE BIOMETRYCZNE';
+  String get authChangePwWarningTitle => 'Odblokowanie biometryczne';
 
   @override
   String get authChangePwWarning =>
@@ -5155,13 +5177,19 @@ class AppLocalizationsPl extends AppLocalizations {
   String get teamInvitedByLabel => 'Zaprosił';
 
   @override
-  String get auditMethodGet => 'Odczyt';
+  String get auditMethodGet => 'Bezpośrednio';
 
   @override
-  String get auditMethodExec => 'Polecenie';
+  String get auditMethodExec => 'Skrypt';
 
   @override
-  String get auditMethodInject => 'Formularz';
+  String get auditMethodInject => 'Wtyczka Palladin';
+
+  @override
+  String get auditMethodHermes => 'Hermes';
+
+  @override
+  String get auditMethodPlaywright => 'Playwright';
 
   @override
   String get auditReasonAccess => 'Powód dostępu';

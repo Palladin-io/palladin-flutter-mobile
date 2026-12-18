@@ -9,26 +9,27 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../../grants/presentation/grant_method_label.dart';
 
-/// Compact multi-select for grant methods — the mobile counterpart of the web
-/// methods dropdown. A single 44px field (matching the app's inputs) shows the
-/// chosen methods as a summary and opens a picker with one checkable row and
-/// description per method. The `get` warning lives inside the picker.
+/// Compact multi-select for delivery channels — the mobile counterpart of the
+/// web dropdown. A single 44px field shows the chosen channels as a summary and
+/// opens a picker with one checkable row and description per channel. The
+/// Direct warning follows the field and the picker.
 class GrantMethodsSelector extends StatelessWidget {
   const GrantMethodsSelector({
     super.key,
     required this.value,
     required this.onChanged,
     this.requested = const [],
+    this.allowed,
     this.enabled = true,
   });
 
   final List<GrantMethod> value;
   final List<GrantMethod> requested;
+
+  /// Channels that may be chosen; null means every channel.
+  final List<GrantMethod>? allowed;
   final bool enabled;
   final ValueChanged<List<GrantMethod>> onChanged;
-
-  static String _label(AppLocalizations l10n, GrantMethod m) =>
-      grantMethodLabel(l10n, m);
 
   Future<void> _openPicker(BuildContext context) async {
     final result = await showModalBottomSheet<List<GrantMethod>>(
@@ -36,7 +37,11 @@ class GrantMethodsSelector extends StatelessWidget {
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _MethodsPickerSheet(initial: value, requested: requested),
+      builder: (_) => _MethodsPickerSheet(
+        initial: value,
+        requested: requested,
+        allowed: allowed,
+      ),
     );
     if (result != null) onChanged(result);
   }
@@ -45,12 +50,9 @@ class GrantMethodsSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final summary = GrantMethod.values
-        .where(value.contains)
-        .map((m) => _label(l10n, m))
-        .join(', ');
+    final summary = grantMethodsSummary(l10n, value);
 
-    return InkWell(
+    final field = InkWell(
       onTap: enabled ? () => _openPicker(context) : null,
       borderRadius: BorderRadius.circular(10),
       child: Container(
@@ -84,16 +86,54 @@ class GrantMethodsSelector extends StatelessWidget {
         ),
       ),
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field,
+        _DirectWarning(visible: value.contains(GrantMethod.get)),
+      ],
+    );
+  }
+}
+
+/// Animated Direct warning, shown below the field and inside the picker.
+class _DirectWarning extends StatelessWidget {
+  const _DirectWarning({required this.visible});
+
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      alignment: Alignment.topCenter,
+      child: visible
+          ? Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.innerGap),
+              child: WarningZone(
+                title: l10n.approvalMethodWarningZone,
+                message: l10n.approvalMethodGetWarning,
+              ),
+            )
+          : const SizedBox(width: double.infinity),
+    );
   }
 }
 
 /// Bottom-sheet picker: one checkable row + description per method (mirrors the web dropdown's
-/// option list), plus the amber `get` warning. Returns the chosen list on "Done".
+/// option list), plus the Direct warning. Returns the chosen list on "Done".
 class _MethodsPickerSheet extends StatefulWidget {
-  const _MethodsPickerSheet({required this.initial, required this.requested});
+  const _MethodsPickerSheet({
+    required this.initial,
+    required this.requested,
+    required this.allowed,
+  });
 
   final List<GrantMethod> initial;
   final List<GrantMethod> requested;
+  final List<GrantMethod>? allowed;
 
   @override
   State<_MethodsPickerSheet> createState() => _MethodsPickerSheetState();
@@ -112,14 +152,19 @@ class _MethodsPickerSheetState extends State<_MethodsPickerSheet> {
     });
   }
 
-  String _label(AppLocalizations l10n, GrantMethod m) =>
-      GrantMethodsSelector._label(l10n, m);
+  bool _canSelect(GrantMethod m) => widget.allowed?.contains(m) ?? true;
 
-  String _desc(AppLocalizations l10n, GrantMethod m) => switch (m) {
-    GrantMethod.get => l10n.approvalMethodGetDesc,
-    GrantMethod.exec => l10n.approvalMethodExecDesc,
-    GrantMethod.inject => l10n.approvalMethodInjectDesc,
-  };
+  bool get _allSelected => kGrantMethodsDisplayOrder.every(_selected.contains);
+
+  // "All" selects the explicit channel set; the grant never stores an
+  // open-ended flag, so a channel added later does not widen existing grants.
+  void _toggleAll() {
+    setState(() {
+      final select = !_allSelected;
+      _selected.clear();
+      if (select) _selected.addAll(kGrantMethodsDisplayOrder);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -132,32 +177,31 @@ class _MethodsPickerSheetState extends State<_MethodsPickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final m in GrantMethod.values)
+          // "All" means every channel, so it is offered only when every
+          // channel may be chosen.
+          if (kGrantMethodsDisplayOrder.every(_canSelect)) ...[
             _MethodRow(
-              label: _label(l10n, m),
-              description: _desc(l10n, m),
-              selected: _selected.contains(m),
-              requested: widget.requested.contains(m),
-              requestedLabel: l10n.approvalMethodRequested,
+              label: l10n.approvalMethodAllLabel,
+              description: l10n.approvalMethodAllDesc,
+              selected: _allSelected,
               brightness: brightness,
-              onTap: () => _toggle(m),
+              onTap: _toggleAll,
             ),
-          // AnimatedSize grows/collapses the sheet smoothly as the `get`
-          // warning appears, instead of snapping to the new height.
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            alignment: Alignment.topCenter,
-            child: _selected.contains(GrantMethod.get)
-                ? Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.innerGap),
-                    child: WarningZone(
-                      title: l10n.approvalMethodWarningZone,
-                      message: l10n.approvalMethodGetWarning,
-                    ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
+            Divider(height: 1, color: AppColors.cardBorder(brightness)),
+          ],
+          for (final m in kGrantMethodsDisplayOrder)
+            _MethodRow(
+              label: grantMethodLabel(l10n, m),
+              description: grantMethodDescription(l10n, m),
+              selected: _selected.contains(m),
+              warning: m == GrantMethod.get,
+              requestedLabel: widget.requested.contains(m)
+                  ? l10n.approvalMethodRequested
+                  : null,
+              brightness: brightness,
+              onTap: _canSelect(m) ? () => _toggle(m) : null,
+            ),
+          _DirectWarning(visible: _selected.contains(GrantMethod.get)),
         ],
       ),
       footer: SheetActionButtons(
@@ -177,23 +221,25 @@ class _MethodRow extends StatelessWidget {
     required this.label,
     required this.description,
     required this.selected,
-    required this.requested,
-    required this.requestedLabel,
     required this.brightness,
     required this.onTap,
+    this.warning = false,
+    this.requestedLabel,
   });
 
   final String label;
   final String description;
   final bool selected;
-  final bool requested;
-  final String requestedLabel;
+  final bool warning;
+  final String? requestedLabel;
   final Brightness brightness;
-  final VoidCallback onTap;
+
+  /// Null when the channel may not be chosen.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final row = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
@@ -223,7 +269,15 @@ class _MethodRow extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (requested) ...[
+                      if (warning) ...[
+                        const SizedBox(width: AppSpacing.chipGap),
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 14,
+                          color: AppColors.premium(brightness),
+                        ),
+                      ],
+                      if (requestedLabel case final requestedLabel?) ...[
                         const SizedBox(width: AppSpacing.chipGap),
                         Text(
                           requestedLabel,
@@ -252,5 +306,6 @@ class _MethodRow extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? Opacity(opacity: 0.4, child: row) : row;
   }
 }

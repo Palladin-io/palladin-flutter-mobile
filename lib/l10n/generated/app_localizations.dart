@@ -4241,7 +4241,7 @@ abstract class AppLocalizations {
   /// No description provided for @grantAccessScriptTrustTitle.
   ///
   /// In en, this message translates to:
-  /// **'ONE SCRIPT EXECUTION GRANT'**
+  /// **'One script execution grant'**
   String get grantAccessScriptTrustTitle;
 
   /// No description provided for @grantAccessScriptTrustBody.
@@ -4325,7 +4325,7 @@ abstract class AppLocalizations {
   /// Org grant card row label — permitted methods
   ///
   /// In en, this message translates to:
-  /// **'Methods'**
+  /// **'Delivery'**
   String get orgGrantRowMethods;
 
   /// Org grant card row label — agent's access request reason
@@ -4691,43 +4691,43 @@ abstract class AppLocalizations {
   /// Label above the grant methods selector
   ///
   /// In en, this message translates to:
-  /// **'How the agent may use it'**
+  /// **'Delivery'**
   String get approvalMethodsLegend;
 
   /// Title of the amber warning box shown when the plaintext get method is selected
   ///
   /// In en, this message translates to:
-  /// **'Warning Zone'**
+  /// **'The agent sees the secret'**
   String get approvalMethodWarningZone;
 
   /// Error when no method is selected on approve
   ///
   /// In en, this message translates to:
-  /// **'Select at least one method.'**
+  /// **'Select at least one delivery method.'**
   String get approvalMethodNoneSelected;
 
   /// Label for the get method
   ///
   /// In en, this message translates to:
-  /// **'Get (plaintext)'**
+  /// **'Direct'**
   String get approvalMethodGetLabel;
 
   /// Warning shown for the get method
   ///
   /// In en, this message translates to:
-  /// **'The secret enters the agent\'s context — on a hosted LLM it may leave the device.'**
+  /// **'The secret enters the agent\'s context — on a hosted LLM it may leave the machine.'**
   String get approvalMethodGetWarning;
 
   /// Label for the exec method
   ///
   /// In en, this message translates to:
-  /// **'Exec'**
+  /// **'Script'**
   String get approvalMethodExecLabel;
 
   /// Label for the inject method
   ///
   /// In en, this message translates to:
-  /// **'Inject'**
+  /// **'Palladin extension'**
   String get approvalMethodInjectLabel;
 
   /// Approve button label while submitting
@@ -4997,7 +4997,7 @@ abstract class AppLocalizations {
   /// Warning-zone title shown before creating a FULL vault grant
   ///
   /// In en, this message translates to:
-  /// **'FULL VAULT TRUST'**
+  /// **'Full vault trust'**
   String get grantAccessFullTrustTitle;
 
   /// Security warning explaining the cryptographic trust and revocation limit of a FULL grant
@@ -5015,25 +5015,61 @@ abstract class AppLocalizations {
   /// No description provided for @approvalMethodGetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Returns the secret as plaintext to the agent.'**
+  /// **'The agent receives the secret.'**
   String get approvalMethodGetDesc;
 
   /// No description provided for @approvalMethodExecDesc.
   ///
   /// In en, this message translates to:
-  /// **'Runs a command with the secret in its environment — never enters the agent\'s context.'**
+  /// **'A command runs with the secret. The agent never sees it.'**
   String get approvalMethodExecDesc;
 
   /// No description provided for @approvalMethodInjectDesc.
   ///
   /// In en, this message translates to:
-  /// **'Fills a login form in the agent\'s browser — never enters the agent\'s context.'**
+  /// **'Palladin fills the sign-in form. The agent never sees the secret.'**
   String get approvalMethodInjectDesc;
+
+  /// No description provided for @approvalMethodHermesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes'**
+  String get approvalMethodHermesLabel;
+
+  /// No description provided for @approvalMethodHermesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes receives the secret and fills the sign-in in its browser.'**
+  String get approvalMethodHermesDesc;
+
+  /// No description provided for @approvalMethodPlaywrightLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Playwright'**
+  String get approvalMethodPlaywrightLabel;
+
+  /// No description provided for @approvalMethodPlaywrightDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Playwright receives the secret and fills the sign-in in its browser.'**
+  String get approvalMethodPlaywrightDesc;
+
+  /// No description provided for @approvalMethodAllLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get approvalMethodAllLabel;
+
+  /// No description provided for @approvalMethodAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every delivery method, including Direct.'**
+  String get approvalMethodAllDesc;
 
   /// No description provided for @approvalMethodsSelect.
   ///
   /// In en, this message translates to:
-  /// **'Select methods'**
+  /// **'Select delivery'**
   String get approvalMethodsSelect;
 
   /// No description provided for @approvalMethodsDone.
@@ -5291,7 +5327,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifRowMethods.
   ///
   /// In en, this message translates to:
-  /// **'Methods'**
+  /// **'Delivery'**
   String get notifRowMethods;
 
   /// No description provided for @notifRowReason.
@@ -6527,7 +6563,7 @@ abstract class AppLocalizations {
   /// Title of the plaintext-secrets export warning
   ///
   /// In en, this message translates to:
-  /// **'PLAINTEXT EXPORT'**
+  /// **'Plaintext export'**
   String get exportWarningTitle;
 
   /// Body of the plaintext-secrets export warning
@@ -6743,7 +6779,7 @@ abstract class AppLocalizations {
   /// Warning-zone title on the register recovery backup step
   ///
   /// In en, this message translates to:
-  /// **'SAVE YOUR RECOVERY KEY'**
+  /// **'Save your recovery key'**
   String get authRecoveryWarningTitle;
 
   /// Verify-email gate body with the user's email
@@ -6977,7 +7013,7 @@ abstract class AppLocalizations {
   /// Warning-zone title for recovery codes
   ///
   /// In en, this message translates to:
-  /// **'SHOWN ONLY ONCE'**
+  /// **'Shown only once'**
   String get authTotpEnrollRecoveryWarningTitle;
 
   /// Warning-zone body for recovery codes
@@ -7073,7 +7109,7 @@ abstract class AppLocalizations {
   /// Change-password warning-zone title
   ///
   /// In en, this message translates to:
-  /// **'BIOMETRIC UNLOCK'**
+  /// **'Biometric unlock'**
   String get authChangePwWarningTitle;
 
   /// Change-password warning-zone body
@@ -9047,20 +9083,32 @@ abstract class AppLocalizations {
   /// No description provided for @auditMethodGet.
   ///
   /// In en, this message translates to:
-  /// **'Get'**
+  /// **'Direct'**
   String get auditMethodGet;
 
   /// No description provided for @auditMethodExec.
   ///
   /// In en, this message translates to:
-  /// **'Exec'**
+  /// **'Script'**
   String get auditMethodExec;
 
   /// No description provided for @auditMethodInject.
   ///
   /// In en, this message translates to:
-  /// **'Inject'**
+  /// **'Palladin extension'**
   String get auditMethodInject;
+
+  /// No description provided for @auditMethodHermes.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes'**
+  String get auditMethodHermes;
+
+  /// No description provided for @auditMethodPlaywright.
+  ///
+  /// In en, this message translates to:
+  /// **'Playwright'**
+  String get auditMethodPlaywright;
 
   /// No description provided for @auditReasonAccess.
   ///
