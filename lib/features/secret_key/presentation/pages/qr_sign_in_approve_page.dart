@@ -132,10 +132,7 @@ class _CompareBody extends StatelessWidget {
               const SizedBox(height: AppSpacing.section),
               SasCodeCard(label: l10n.deviceTransferCodeOnThisPhone, code: sas),
               const SizedBox(height: AppSpacing.section),
-              WarningZone(
-                title: l10n.qrSignInWarningTitle,
-                message: l10n.qrSignInWarning,
-              ),
+              WarningZone(message: l10n.qrSignInWarning),
             ],
           ),
         ),

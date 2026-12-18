@@ -1,63 +1,39 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'action_zone.dart';
 
-/// Shared amber warning callout matching the web WarningZone: triangle on the
-/// left, sentence-case title and body.
+/// Amber counterpart of the Danger Zone: neutral card, amber outline and an
+/// inline "Warning Zone | title" heading above the message.
 class WarningZone extends StatelessWidget {
-  const WarningZone({super.key, required this.title, required this.message});
+  const WarningZone({super.key, this.title, required this.message});
 
-  final String title;
+  /// Specific heading after the label; omit when it would only say "Warning".
+  final String? title;
   final String message;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final amber = AppColors.premium(brightness);
-    final dark = brightness == Brightness.dark;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: amber.withValues(alpha: dark ? 0.08 : 0.07),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: amber.withValues(alpha: dark ? 0.3 : 0.35)),
+    return ActionZone(
+      title: AppLocalizations.of(context)!.warningZoneTitle,
+      heading: title,
+      semanticColor: amber,
+      titleFontSize: 12,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xxs),
-            child: Icon(Icons.warning_amber_rounded, size: 16, color: amber),
-          ),
-          const SizedBox(width: AppSpacing.innerGap),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: AppColors.onSurface(brightness),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  message,
-                  style: TextStyle(
-                    color: AppColors.onSurfaceMuted(brightness),
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      child: Text(
+        message,
+        style: TextStyle(
+          color: AppColors.onSurfaceMuted(brightness),
+          fontSize: 12,
+          height: 1.4,
+        ),
       ),
     );
   }
