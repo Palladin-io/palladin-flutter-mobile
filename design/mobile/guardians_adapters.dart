@@ -177,7 +177,7 @@ class GuardiansPreview extends AgentGuardians {
       ),
       ('hr', 'Kadry', 'person', '#FFAB87', patryk, ['System płacowy']),
       ('legal', 'Umowy', 'description', '#8A95A6', patryk, ['Autenti']),
-      ('private', 'Prywatny', 'star', '#A78BFA', patryk, ['Kalendarz']),
+      ('private', 'Personal', 'star', '#A78BFA', patryk, ['Kalendarz']),
       (
         'a',
         'Marketing',
@@ -214,13 +214,13 @@ class GuardiansPreview extends AgentGuardians {
           ),
       if (devops) ...devopsVaults,
     ];
-    // Everyone has a private Vault; Patryk's is the seeded "Prywatny".
+    // Everyone has a private Vault; Patryk's is the seeded "Personal".
     seeds.addAll([
       for (final person in people)
         if (person.id != 'demo-user')
           (
             'personal-${person.id}',
-            'Prywatny',
+            'Personal',
             'star',
             '#A78BFA',
             {person.id},

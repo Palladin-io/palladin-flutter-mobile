@@ -190,9 +190,9 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     List<String> names,
     String separator,
   ) => [
-    ...names.take(3),
+    names.take(3).join(separator),
     if (names.length > 3) l10n.guardiansMoreCount(names.length - 3),
-  ].join(separator);
+  ].join(' ');
 
   /// Access revoked from other people's Vaults, then the Vaults that go with
   /// this person.
