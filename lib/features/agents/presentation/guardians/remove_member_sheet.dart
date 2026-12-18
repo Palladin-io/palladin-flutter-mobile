@@ -88,14 +88,14 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
               GuardianRow(
                 leading: GuardianAvatar(person: widget.person),
                 title: widget.person.name,
+                subtitle: _agents.isEmpty
+                    ? null
+                    : l10n.guardiansOwnerOf(_agents.length),
               ),
             ],
           ),
           if (_agents.isNotEmpty) ...[
-            GuardianSectionLabel(
-              l10n.guardiansMemberOwned(_agents.length),
-              gapAbove: true,
-            ),
+            GuardianSectionLabel(l10n.guardiansAgentsChoice, gapAbove: true),
             if (_agents.length <= _collapseAbove)
               AgentMetadataCard(rows: rows)
             else ...[
@@ -107,7 +107,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 onTap: () => _choose(
                   l10n,
-                  l10n.guardiansMemberOwned(_agents.length),
+                  l10n.guardiansAgentsChoice,
                   (choice) => setState(() {
                     _owners.clear();
                     if (choice != null) {

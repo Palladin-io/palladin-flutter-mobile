@@ -252,7 +252,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_remove_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('Deactivate'), findsNWidgets(2));
-    expect(find.text('Agents owned: 2'), findsOneWidget);
+    expect(find.text('Owner of 2 Agents'), findsOneWidget);
     expect(find.text('in vaults you are not in: 1'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     await tap(tester, 'Owner: Piotr Nowak');
@@ -350,6 +350,7 @@ void main() {
     }
 
     Future<void> chooseAll(WidgetTester tester, String choice) async {
+      expect(find.text('What happens to the Agents'), findsOneWidget);
       await tap(tester, 'All');
       await tester.tap(find.text(choice).last);
       await tester.pumpAndSettle();
@@ -360,7 +361,7 @@ void main() {
     ) async {
       await openRemoval(tester);
       expect(find.text('Accesses to revoke: 16'), findsOneWidget);
-      expect(find.text('Agents owned: 20'), findsOneWidget);
+      expect(find.text('Owner of 20 Agents'), findsOneWidget);
       expect(find.text('Raport kosztów AWS'), findsNothing);
       await chooseAll(tester, 'Owner: Piotr Nowak');
       expect(find.text('Accesses to revoke: 7'), findsOneWidget);
