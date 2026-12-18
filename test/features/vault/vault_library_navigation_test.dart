@@ -233,7 +233,8 @@ void main() {
       );
       expect(router.routeInformationProvider.value.uri.path, '/entries');
       expect(tester.state(find.byType(VaultListPage)), same(originalPageState));
-      expect(find.byIcon(Icons.tune), findsNothing);
+      expect(find.byIcon(Icons.tune), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
       final totalLabel = AppLocalizations.of(
         tester.element(find.byType(VaultListPage)),
       )!.vaultEntryCount(1600);

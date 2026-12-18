@@ -109,7 +109,8 @@ void main() {
     verify(() => session.close()).called(1);
   });
 
-  test('an unsupported type is counted and never opened', () async {
+  test('a passkey or newer type is counted and never opened', () async {
+    final passkey = _entry('p', MemberEntryState.active, type: 4);
     final known = _entry('a', MemberEntryState.active);
     final unsupported = _entry('b', MemberEntryState.active, type: -1);
     final archived = _entry('c', MemberEntryState.archived, type: -1);
@@ -118,7 +119,7 @@ void main() {
         vaultId: 'v',
         memberPrivateKey: any(named: 'memberPrivateKey'),
       ),
-    ).thenAnswer((_) async => [known, unsupported, archived]);
+    ).thenAnswer((_) async => [known, unsupported, passkey, archived]);
     when(
       () => session.revealCurrent(known),
     ).thenAnswer((_) async => _snapshot(known));
@@ -132,8 +133,9 @@ void main() {
     );
 
     expect(result.entryCount, 1);
-    expect(result.unsupportedCount, 1);
+    expect(result.unsupportedCount, 2);
     verifyNever(() => session.revealCurrent(unsupported));
+    verifyNever(() => session.revealCurrent(passkey));
   });
 
   for (final (name, loaded, count) in [

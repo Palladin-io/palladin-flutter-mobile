@@ -20,6 +20,9 @@ class EntriesListView extends StatelessWidget {
     this.scrollController,
     this.onRefresh,
     this.showSearch = true,
+    this.filter,
+    this.filterOpen = false,
+    this.onToggleFilter,
   });
 
   final int count;
@@ -31,6 +34,11 @@ class EntriesListView extends StatelessWidget {
   final ScrollController? scrollController;
   final Future<void> Function()? onRefresh;
   final bool showSearch;
+
+  /// Chips shown under the search field while [filterOpen].
+  final Widget? filter;
+  final bool filterOpen;
+  final VoidCallback? onToggleFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +63,14 @@ class EntriesListView extends StatelessWidget {
                     controller: search,
                     hint: l10n.entrySearchHint,
                     onChanged: onSearchChanged,
+                    filterActive: filterOpen,
+                    onToggleFilter: onToggleFilter,
                   ),
                   const SizedBox(height: AppSpacing.fieldGap),
+                  if (filterOpen && filter != null) ...[
+                    filter!,
+                    const SizedBox(height: AppSpacing.fieldGap),
+                  ],
                 ],
                 ?leading,
               ],

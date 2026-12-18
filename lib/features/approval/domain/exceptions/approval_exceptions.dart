@@ -55,6 +55,9 @@ enum ApprovalErrorKind {
   /// This app version does not know the Entry type.
   unsupportedEntryType,
 
+  /// A passkey cannot be granted to an Agent yet.
+  passkeyEntry,
+
   /// Any other unexpected failure.
   unknown,
 }

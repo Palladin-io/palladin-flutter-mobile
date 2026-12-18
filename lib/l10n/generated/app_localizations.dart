@@ -10990,6 +10990,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New custom fields are not shared with agents.'**
   String get submissionCustomFieldsPolicy;
+
+  /// No description provided for @entryTypePasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey'**
+  String get entryTypePasskey;
+
+  /// No description provided for @entryFilterCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Logins'**
+  String get entryFilterCredentials;
+
+  /// No description provided for @entryFilterPasskeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get entryFilterPasskeys;
+
+  /// No description provided for @entryFilterKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys'**
+  String get entryFilterKeys;
+
+  /// No description provided for @entryFilterScripts.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripts'**
+  String get entryFilterScripts;
+
+  /// No description provided for @entryFilterCreditCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit cards'**
+  String get entryFilterCreditCards;
+
+  /// No description provided for @passkeyServiceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get passkeyServiceLabel;
+
+  /// No description provided for @passkeyAccountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get passkeyAccountLabel;
+
+  /// No description provided for @passkeySignatureLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Signature'**
+  String get passkeySignatureLabel;
+
+  /// No description provided for @passkeySignaturePostQuantum.
+  ///
+  /// In en, this message translates to:
+  /// **'Post-quantum ({algorithm})'**
+  String passkeySignaturePostQuantum(String algorithm);
+
+  /// No description provided for @passkeySignatureStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard ({algorithm})'**
+  String passkeySignatureStandard(String algorithm);
+
+  /// No description provided for @passkeyCreatedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get passkeyCreatedLabel;
+
+  /// No description provided for @passkeyPrivateKeyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Private key'**
+  String get passkeyPrivateKeyLabel;
+
+  /// No description provided for @passkeyPrivateKeyDanger.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this key can sign in to this account.'**
+  String get passkeyPrivateKeyDanger;
+
+  /// No description provided for @approvalErrorPasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents cannot use passkeys yet.'**
+  String get approvalErrorPasskey;
 }
 
 class _AppLocalizationsDelegate

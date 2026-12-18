@@ -194,7 +194,11 @@ class GrantModel {
         .toList(growable: false);
   }
 
-  Grant toEntity({String? resolvedReason, String? resolvedEntryLabel}) {
+  Grant toEntity({
+    String? resolvedReason,
+    String? resolvedEntryLabel,
+    bool entryTransferable = true,
+  }) {
     DateTime? parse(String? raw) =>
         raw == null ? null : DateTime.parse(raw).toLocal();
 
@@ -236,7 +240,7 @@ class GrantModel {
       deniedByName: deniedByName,
       denyReason: denyReason,
       canRevoke: canRevoke,
-      canGrantAgain: canGrantAgain,
+      canGrantAgain: canGrantAgain && entryTransferable,
       activeCoveringGrantIds: activeCoveringGrantIds,
     );
   }
