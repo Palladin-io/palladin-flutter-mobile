@@ -62,43 +62,6 @@ class McpProposalModel {
   final Map<String, dynamic> proposal;
 }
 
-/// One active grant in `GET …/entries/{entryId}/mcp-dependents`.
-class McpDependentGrantModel {
-  const McpDependentGrantModel({
-    required this.grantId,
-    required this.mcpEntryId,
-    required this.packageRevision,
-    required this.needsRefresh,
-    required this.memberScope,
-    required this.recipient,
-  });
-
-  factory McpDependentGrantModel.fromJson(Map<String, dynamic> json) =>
-      McpDependentGrantModel(
-        grantId: json['grantId'] as String,
-        mcpEntryId: json['mcpEntryId'] as String,
-        packageRevision: json['packageRevision'] as String,
-        needsRefresh: json['needsRefresh'] as bool,
-        memberScope: json['memberScope'] as Map<String, dynamic>,
-        recipient: McpPackageRecipient(
-          agentId: json['agentId'] as String,
-          accessEpoch: json['agentAccessEpoch'] as int,
-          publicKey: json['recipientPublicKey'] as String,
-          keySuiteId: json['recipientKeySuiteId'] as String,
-          keyVersion: json['recipientKeyVersion'] as int,
-        ),
-      );
-
-  final String grantId;
-  final String mcpEntryId;
-  final String packageRevision;
-
-  /// The Agent cannot use this package any more.
-  final bool needsRefresh;
-  final Map<String, dynamic> memberScope;
-  final McpPackageRecipient recipient;
-}
-
 /// The Agent's current encryption key with the access epoch of its grant.
 class McpPackageRecipient {
   const McpPackageRecipient({

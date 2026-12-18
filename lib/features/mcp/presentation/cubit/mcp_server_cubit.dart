@@ -34,7 +34,6 @@ final class McpServerLoaded extends McpServerState {
     this.pendingSetting,
     this.error,
     this.errorTick = 0,
-    this.accessTick = 0,
   });
 
   final McpServer server;
@@ -48,9 +47,6 @@ final class McpServerLoaded extends McpServerState {
   /// A failed write; [errorTick] changes with each one.
   final McpErrorKind? error;
   final int errorTick;
-
-  /// Changes when access was renewed and its cards must be read again.
-  final int accessTick;
 
   bool isOn(McpSetting setting) => switch (pendingSetting) {
     (final pending, final value) when pending == setting => value,
@@ -81,10 +77,6 @@ class McpServerCubit extends Cubit<McpServerState> {
   final String entryId;
   late final StreamSubscription<String> _updates;
 
-  /// The Entry revision whose access was checked.
-  String? _checkedRevision;
-  int _accessTick = 0;
-
   /// Replaced by every load, write and lock, so a late answer is dropped.
   Object _turn = Object();
 
@@ -95,7 +87,6 @@ class McpServerCubit extends Cubit<McpServerState> {
 
   void lock() {
     _turn = Object();
-    _checkedRevision = null;
     emit(const McpServerLocked());
   }
 
@@ -121,7 +112,6 @@ class McpServerCubit extends Cubit<McpServerState> {
         server,
         error: error,
         errorTick: error == null ? tick : tick + 1,
-        accessTick: _accessTick,
       );
     } on McpException catch (failure) {
       next = McpServerFailed(failure.kind);
@@ -130,33 +120,6 @@ class McpServerCubit extends Cubit<McpServerState> {
     }
     if (isClosed || !identical(turn, _turn)) return;
     emit(next);
-    if (next is McpServerLoaded) unawaited(_renewAccess(next.server));
-  }
-
-  /// Agents whose package stopped working, e.g. after a restore, get a new one
-  /// when a member who may do it opens the server. Checked once per revision.
-  Future<void> _renewAccess(McpServer server) async {
-    if (_checkedRevision == server.entry.currentRevision) return;
-    _checkedRevision = server.entry.currentRevision;
-    try {
-      if (await repository.repairGrants(server) == 0) return;
-    } catch (_) {
-      // The next opening tries again; nothing on this page depends on it.
-      return;
-    }
-    if (isClosed) return;
-    _accessTick++;
-    final current = state;
-    if (current is! McpServerLoaded) return;
-    emit(
-      McpServerLoaded(
-        current.server,
-        busy: current.busy,
-        pendingSetting: current.pendingSetting,
-        errorTick: current.errorTick,
-        accessTick: _accessTick,
-      ),
-    );
   }
 
   Future<void> changeSetting(McpSetting setting, {required bool enabled}) {
@@ -194,7 +157,6 @@ class McpServerCubit extends Cubit<McpServerState> {
         busy: true,
         pendingSetting: pendingSetting,
         errorTick: current.errorTick,
-        accessTick: _accessTick,
       ),
     );
     McpErrorKind? error;
@@ -213,7 +175,6 @@ class McpServerCubit extends Cubit<McpServerState> {
           current.server,
           error: error,
           errorTick: current.errorTick + 1,
-          accessTick: _accessTick,
         ),
       );
       return;

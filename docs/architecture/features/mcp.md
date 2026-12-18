@@ -17,7 +17,7 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
   grant-again.
 - **Data:** `McpRepositoryImpl` → `McpEntryReader` (which Entry revision may be opened),
   `McpCryptoService` (documents through the shared core), `McpRemoteDatasource`,
-  `McpGrantService` (opening, changing and repairing grant packages).
+  `McpGrantService` (opening and changing grant packages).
 
 ## Rules
 
@@ -37,8 +37,9 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 7. A scope change compares the grant, the server and its Key with what the member saw, then
    seals a fresh package at `packageRevision + 1`. Any difference fails as `changed`; nothing
    is signed again by itself.
-8. Opening a server renews the packages the backend reports as outdated, once per shown
-   revision and only for a member who manages grants. It keeps the scope.
+8. Nothing seals a package in the background: the recipient's key comes from the backend, and
+   the sealed scope does not name the key a member approved yet. After an archive restore,
+   Agents wait for a scope change.
 
 ## Delete and restore
 

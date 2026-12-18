@@ -154,7 +154,6 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
 
   /// Scope changes by grant id, in order.
   final scopes = <(String, Map<String, dynamic>)>[];
-  List<Map<String, dynamic>> dependents = [];
 
   /// Failures of scope changes by grant id.
   final scopeFailures = <String, Object>{};
@@ -213,14 +212,6 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
     scopes.add((grantId, _wire(change)));
     _write();
   }
-
-  @override
-  Future<List<McpDependentGrantModel>> dependentGrants(
-    String vaultId,
-    String entryId,
-  ) async => [
-    for (final grant in dependents) McpDependentGrantModel.fromJson(grant),
-  ];
 
   static Map<String, dynamic> _wire(Map<String, Object?> value) =>
       jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
@@ -375,23 +366,6 @@ Map<String, dynamic> mcpGrantJson({
     ),
   };
 }
-
-/// [mcpGrantJson] as a row of `mcp-dependents`.
-Map<String, dynamic> mcpDependentJson(
-  Map<String, dynamic> grant, {
-  bool needsRefresh = true,
-}) => {
-  'grantId': grant['id'],
-  'agentId': grant['agentId'],
-  'agentAccessEpoch': grant['agentAccessEpoch'],
-  'recipientKeyVersion': grant['recipientAgentKeyVersion'],
-  'recipientPublicKey': grant['agentPublicKey'],
-  'recipientKeySuiteId': grant['agentKeySuiteId'],
-  'mcpEntryId': mcpEntryId,
-  'packageRevision': grant['packageRevision'],
-  'needsRefresh': needsRefresh,
-  'memberScope': grant['memberScope'],
-};
 
 /// The automatic policy of the vectors, sealed with the keys of [server].
 Map<String, dynamic> sealMcpPolicyFor(String server) =>

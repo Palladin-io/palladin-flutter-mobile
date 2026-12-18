@@ -30,7 +30,6 @@ void main() {
   late MockGrantsRemote grants;
   late McpGrantService service;
   late McpRepositoryImpl repository;
-  var mayRepair = true;
 
   void start(String server) {
     harness = McpReaderHarness(server: server);
@@ -46,12 +45,10 @@ void main() {
       remote: remote,
       reader: harness.reader,
       grants: service,
-      canRepairGrants: () async => mayRepair,
     );
   }
 
   setUp(() {
-    mayRepair = true;
     start('oauth');
   });
 
@@ -165,7 +162,6 @@ void main() {
       test('never signs $name than the member saw', () async {
         start('header');
         final grant = await show(mcpGrantJson(server: 'header'));
-        remote.dependents = [mcpDependentJson(mcpGrantJson(server: 'header'))];
         final server = await load();
         harness.index.put(
           type == EntryType.mcp ? mcpEntryId : mcpKeyEntryId,
@@ -180,7 +176,6 @@ void main() {
           ),
           failsWith(kind),
         );
-        await expectLater(repository.repairGrants(server), failsWith(kind));
         expect(remote.scopes, isEmpty);
       });
     }
@@ -229,49 +224,6 @@ void main() {
       );
       harness.sessions.clear();
       await expectLater(pending, failsWith(McpErrorKind.locked));
-      expect(remote.scopes, isEmpty);
-    });
-  });
-
-  group('repairGrants', () {
-    const tools = {
-      'kind': 'selected',
-      'tools': ['query-run'],
-    };
-
-    test('renews outdated access with the same scope', () async {
-      final current = mcpGrantJson(id: mcpIds['otherId']);
-      remote.dependents = [
-        mcpDependentJson(current, needsRefresh: false),
-        mcpDependentJson(mcpGrantJson(scope: tools, packageRevision: '4')),
-      ];
-      expect(await repository.repairGrants(await load()), 1);
-      final change = remote.scopes.single;
-      expect(change.$1, mcpIds['grantId']);
-      expect(change.$2['expectedPackageRevision'], '4');
-      expect(openScope(change, packageRevision: '5')['tools'], ['query-run']);
-    });
-
-    test('one grant that fails does not stop the others', () async {
-      final ids = [
-        for (final digit in ['1', '2', '3', '4'])
-          mcpIds['otherId']!.replaceRange(35, 36, digit),
-      ];
-      remote.dependents = [
-        for (final id in ids) mcpDependentJson(mcpGrantJson(id: id)),
-      ];
-      // Served at a revision it was not sealed for.
-      remote.dependents[0]['packageRevision'] = '7';
-      remote.scopeFailures[ids[1]] = httpError(409);
-      remote.scopeFailures[ids[2]] = httpError(500);
-      expect(await repository.repairGrants(await load()), 1);
-      expect(remote.scopes.single.$1, ids[3]);
-    });
-
-    test('a member without both permissions changes nothing', () async {
-      mayRepair = false;
-      remote.dependents = [mcpDependentJson(mcpGrantJson())];
-      expect(await repository.repairGrants(await load()), 0);
       expect(remote.scopes, isEmpty);
     });
   });

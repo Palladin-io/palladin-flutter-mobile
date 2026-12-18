@@ -28,9 +28,4 @@ abstract interface class McpRepository {
     Grant grant,
     McpGrantScope scope,
   );
-
-  /// Renews access that stopped working, e.g. after a restore. Does nothing
-  /// for a member who may not manage both the Entry and access. Returns how
-  /// many grants work again.
-  Future<int> repairGrants(McpServer server);
 }

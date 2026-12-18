@@ -48,7 +48,6 @@ class McpPageHarness {
       const Stream<EditEntryState>.empty(),
       initialState: const EditEntryInitial(),
     );
-    when(() => repository.repairGrants(any())).thenAnswer((_) async => 0);
     getIt
       ..registerFactory<EditEntryCubit>(() => edit)
       ..registerFactory<OrgGrantsCubit>(

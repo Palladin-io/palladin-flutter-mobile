@@ -173,8 +173,6 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
               (loaded) => _tools(loaded, canClassify: canManageAccess),
             ),
             ContextGrantsTab(
-              // Access was renewed: read the cards again.
-              key: ValueKey(state is McpServerLoaded ? state.accessTick : 0),
               entryId: entry.id,
               mcpVaultId: entry.vaultId,
               emptyTitle: l10n.entryAgentsEmptyTitle,

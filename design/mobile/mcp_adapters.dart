@@ -351,7 +351,4 @@ class PreviewMcpRepository implements McpRepository {
     activityPreview.grants.removeWhere((item) => item.id == grant.id);
     _grant(id, grant.agentId!, server.entry.id, scope.kind, scope.tools);
   }
-
-  @override
-  Future<int> repairGrants(McpServer server) async => 0;
 }

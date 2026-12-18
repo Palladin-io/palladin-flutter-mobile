@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/member_key_authority.dart';
@@ -119,7 +118,7 @@ class McpGrantService {
       final change = seal(
         grantId: shown.id,
         packageRevision: packageRevision,
-        scope: (_) => scope,
+        scope: scope,
         recipient: McpPackageRecipient(
           agentId: grant.agentId!,
           accessEpoch: epoch,
@@ -130,49 +129,6 @@ class McpGrantService {
       );
       await _send(session, server, shown.id, change);
     });
-  }
-
-  /// Seals again, with unchanged scopes, the packages an Agent cannot use any
-  /// more, for example after the server was restored. It seals only [server]
-  /// as the member sees it. Returns how many grants work again.
-  Future<int> repair(McpServer server) async {
-    final session = _reader.session();
-    final outdated = [
-      for (final grant in await _remote.dependentGrants(
-        server.entry.vaultId,
-        server.entry.id,
-      ))
-        if (grant.needsRefresh && grant.mcpEntryId == server.entry.id) grant,
-    ];
-    if (outdated.isEmpty) return 0;
-    var repaired = 0;
-    await _withPackages(session, server, (seal) async {
-      for (final grant in outdated) {
-        try {
-          final change = seal(
-            grantId: grant.grantId,
-            packageRevision: grant.packageRevision,
-            scope: (material) => _crypto.openGrantScope(
-              material,
-              grantId: grant.grantId,
-              packageRevision: grant.packageRevision,
-              envelope: grant.memberScope,
-            ),
-            recipient: grant.recipient,
-          );
-          await _send(session, server, grant.grantId, change);
-          repaired++;
-        } on core.PalladinCryptoException {
-          // One grant that does not open must not stop the others.
-          AppLogger.w('Mcp', 'A grant could not be sealed again');
-        } on DioException catch (error) {
-          // 409: another client repaired it first.
-          if (error.response == null) rethrow;
-          AppLogger.w('Mcp', 'A grant was not repaired');
-        }
-      }
-    });
-    return repaired;
   }
 
   Future<void> _send(
@@ -251,7 +207,7 @@ class McpGrantService {
                 key: key,
                 grantId: grantId,
                 packageRevision: packageRevision,
-                scope: scope(material),
+                scope: scope,
                 recipient: recipient,
                 signer: signing,
               );
@@ -300,6 +256,6 @@ typedef _PackageSealer =
     Map<String, Object?> Function({
       required String grantId,
       required String packageRevision,
-      required McpGrantScope Function(McpServerMaterial material) scope,
+      required McpGrantScope scope,
       required McpPackageRecipient recipient,
     });

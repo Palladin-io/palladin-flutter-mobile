@@ -35,23 +35,6 @@ void main() {
     }
   });
 
-  test('reads every dependent grant', () {
-    final served = cases(
-      'GET',
-      'api/vaults/{vaultId}/entries/{entryId}/mcp-dependents',
-    );
-    expect(served, isNotEmpty);
-    for (final item in served) {
-      final body = (item['response'] as Map)['body'] as Map<String, dynamic>;
-      for (final grant in body['grants'] as List) {
-        final model = McpDependentGrantModel.fromJson(
-          grant as Map<String, dynamic>,
-        );
-        expect(model.recipient.keySuiteId, 'palladin-xwing-v1');
-      }
-    }
-  });
-
   for (final (path, fields) in [
     (
       'api/vaults/{vaultId}/mcp-servers/{entryId}/policy',
