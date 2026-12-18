@@ -552,6 +552,41 @@ void main() {
       },
     );
 
+    test('the generic update never writes an MCP server', () async {
+      final mcp = EntryEntity(
+        id: _entry,
+        vaultId: _vault,
+        label: 'Company VPN',
+        type: EntryType.mcp,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      for (final (shown, type) in [
+        (mcp, EntryType.key),
+        (expected, EntryType.mcp),
+      ]) {
+        await expectLater(
+          service.update(
+            snapshot: const CanonicalEntrySnapshot(
+              entry: {},
+              payload: {},
+              secret: {},
+            ),
+            expected: shown,
+            label: 'x',
+            description: '',
+            icon: '',
+            type: type,
+            content: const {},
+            memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          ),
+          fails(CanonicalEntryDetailError.corrupt),
+        );
+      }
+      verifyNever(() => entries.getCanonicalEntry(any(), any()));
+      verifyNothingSent();
+    });
+
     test('without an account id nothing is sealed again', () async {
       serve(await head(type: 'mcp', secret: secret, state: 'deleted'));
       floors.accountUnknown = true;

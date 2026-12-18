@@ -1064,6 +1064,13 @@ class CanonicalEntryDetailService
     String? agentLabel,
     CanonicalUpdateCommitter? commit,
   }) async {
+    // An MCP server's keys, revisions and packages change only through its
+    // own endpoint; a generic revision would carry old keys forward.
+    if (!type.isGeneric || !expected.type.isGeneric) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    }
     core.SecretKeyHandle? vaultKey;
     core.SecretKeyHandle? discoveryKey;
     core.SecretKeyHandle? entryDek;

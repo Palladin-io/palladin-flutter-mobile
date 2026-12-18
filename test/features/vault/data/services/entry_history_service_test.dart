@@ -166,6 +166,34 @@ void main() {
       ),
     ).called(1);
   });
+
+  test('an MCP server is never restored from an older revision', () async {
+    final server = EntryEntity(
+      id: entry.id,
+      vaultId: entry.vaultId,
+      label: 'PostHog',
+      type: EntryType.mcp,
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+    );
+    await expectLater(
+      service.restore(
+        entry: server,
+        selected: CanonicalEntryHistorySnapshot(
+          secret: {'entryType': EntryType.mcp.toWire()},
+          payload: {},
+        ),
+        privateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      ),
+      throwsA(isA<CanonicalEntryDetailException>()),
+    );
+    verifyNever(
+      () => canonical.reveal(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    );
+  });
 }
 
 String _token(String organizationId) {

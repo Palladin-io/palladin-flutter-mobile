@@ -138,6 +138,13 @@ class EntryHistoryService {
     required CanonicalEntryHistorySnapshot selected,
     required core.SecretKeyHandle privateKey,
   }) async {
+    // History restore is generic; an MCP server is never restored from an
+    // older revision, which would bring back old keys.
+    if (!entry.type.isGeneric) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    }
     CanonicalEntrySnapshot? current;
     try {
       current = await _canonical.reveal(
