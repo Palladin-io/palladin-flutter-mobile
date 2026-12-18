@@ -851,6 +851,8 @@
   "approvalMethodPlaywrightDesc": "Playwright dostaje sekret i wpisuje dane logowania w swojej przeglądarce.",
   "approvalMethodAllLabel": "Wszystkie",
   "approvalMethodAllDesc": "Każdy sposób przekazania, także Bezpośrednio.",
+  "approvalMethodAllRequestedDesc": "Każdy sposób, o który prosi agent.",
+  "approvalMethodsInfo": "Jak sekret trafia do agenta. Im wyżej na liście, tym mniej agent widzi.",
   "approvalMethodsSelect": "Wybierz sposób przekazania",
   "approvalMethodsDone": "Gotowe",
   "approvalMethodRequested": "prośba",

@@ -2776,6 +2776,8 @@
   "approvalMethodPlaywrightDesc": "Playwright receives the secret and fills the sign-in in its browser.",
   "approvalMethodAllLabel": "All",
   "approvalMethodAllDesc": "Every delivery method, including Direct.",
+  "approvalMethodAllRequestedDesc": "Every method the agent requested.",
+  "approvalMethodsInfo": "How the secret reaches the agent. The higher on the list, the less the agent sees.",
   "approvalMethodsSelect": "Select delivery",
   "approvalMethodsDone": "Done",
   "approvalMethodRequested": "requested",

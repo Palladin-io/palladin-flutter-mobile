@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/warning_zone.dart';
+import 'grant_segment_button.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../cubit/grant_approval_cubit.dart';
@@ -294,7 +295,7 @@ class _GrantLimitSelectorState extends State<GrantLimitSelector> {
         Row(
           children: [
             Expanded(
-              child: _SegmentButton(
+              child: GrantSegmentButton(
                 label: l10n.approvalPolicyTime,
                 selected: _mode == _Mode.expiry,
                 onTap: widget.enabled ? () => _setMode(_Mode.expiry) : null,
@@ -302,7 +303,7 @@ class _GrantLimitSelectorState extends State<GrantLimitSelector> {
             ),
             const SizedBox(width: AppSpacing.innerGap),
             Expanded(
-              child: _SegmentButton(
+              child: GrantSegmentButton(
                 label: l10n.approvalPolicyUses,
                 selected: _mode == _Mode.uses,
                 onTap: widget.enabled ? () => _setMode(_Mode.uses) : null,
@@ -310,7 +311,7 @@ class _GrantLimitSelectorState extends State<GrantLimitSelector> {
             ),
             const SizedBox(width: AppSpacing.innerGap),
             Expanded(
-              child: _SegmentButton(
+              child: GrantSegmentButton(
                 label: l10n.approvalPolicyLifetime,
                 selected: _mode == _Mode.lifetime,
                 onTap: widget.enabled ? () => _setMode(_Mode.lifetime) : null,
@@ -365,7 +366,7 @@ class _QuickChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _SegmentButton(label: label, selected: selected, onTap: onTap);
+      GrantSegmentButton(label: label, selected: selected, onTap: onTap);
 }
 
 /// Chosen-expiry summary box — relative distance ("Expires in 24h", teal) on
@@ -413,59 +414,6 @@ class _ExpirySummary extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SegmentButton extends StatelessWidget {
-  const _SegmentButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          constraints: const BoxConstraints(
-            minHeight: AppSpacing.controlHeight,
-          ),
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.innerGap,
-            horizontal: AppSpacing.xs,
-          ),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.cardFill(brightness),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected
-                  ? AppColors.onSurface(brightness)
-                  : AppColors.cardBorder(brightness),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected
-                  ? AppColors.onSurface(brightness)
-                  : AppColors.onSurfaceMuted(brightness),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
       ),
     );
   }

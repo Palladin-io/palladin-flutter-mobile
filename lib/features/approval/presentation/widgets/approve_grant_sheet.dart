@@ -226,14 +226,7 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
                 onChanged: (l) => setState(() => _limit = l),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text(
-                l10n.approvalMethodsLegend,
-                style: TextStyle(
-                  color: AppColors.onSurfaceSubtle(brightness),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              const GrantMethodsHeading(),
               const SizedBox(height: AppSpacing.innerGap),
               GrantMethodsSelector(
                 value: _methods,

@@ -24,12 +24,18 @@ import 'pairing_adapters.dart';
 import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
 import 'package:mobile_palladin/features/approval/presentation/widgets/approve_grant_sheet.dart';
 import 'package:mobile_palladin/features/approval/presentation/widgets/grant_access_sheet.dart';
+import 'package:mobile_palladin/features/approval/presentation/widgets/grant_methods_selector.dart';
 
 import 'submission_adapters.dart';
 import 'vault_adapters.dart';
 
 Future<void> main() async {
   PreviewBinding();
+  // `methods=list|inline|chips` switches the delivery selector variant.
+  GrantMethodsSelector.designLayout = GrantMethodsLayout.values.firstWhere(
+    (layout) => layout.name == Uri.base.queryParameters['methods'],
+    orElse: () => GrantMethodsLayout.list,
+  );
   // The browser build loads a stand-in core (design/mobile/build_web.sh).
   await PalladinCrypto.init();
   await registerPreviewBootstrap();
