@@ -211,8 +211,9 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
         : (
             l10n.guardiansRevoked(revoked.count),
             '${revoked.count}',
-            revokedAccessText(l10n, revoked),
+            {...revoked.names}.join(', '),
           );
+    final foreign = sole > 0 ? 0 : revoked!.foreign;
     if (title == null) return null;
     final brightness = Theme.of(context).brightness;
     // Only the number is red.
@@ -240,15 +241,27 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
                   color: AppColors.onSurface(brightness),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                text!,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: AppColors.onSurfaceMuted(brightness),
+              if (text!.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: AppColors.onSurfaceMuted(brightness),
+                  ),
                 ),
-              ),
+              ],
+              if (foreign > 0) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  l10n.guardiansOthersNoAccess(foreign),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceSubtle(brightness),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

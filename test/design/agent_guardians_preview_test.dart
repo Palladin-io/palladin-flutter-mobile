@@ -370,9 +370,12 @@ void main() {
       expect(find.text('Owner of 20 Agents'), findsOneWidget);
       await chooseAll(tester, 'Deactivate');
       expect(find.text('Accesses to revoke: 16'), findsOneWidget);
+      expect(find.text("Others you can't access: 9"), findsOneWidget);
+      expect(find.textContaining('vaults you are not in'), findsNothing);
       expect(find.text('Raport kosztów AWS'), findsNothing);
       await chooseAll(tester, 'Owner: Piotr Nowak');
       expect(find.text('Accesses to revoke: 7'), findsOneWidget);
+      expect(find.text("Others you can't access: 1"), findsNothing);
       await tap(tester, 'Each agent');
       expect(find.text('Piotr Nowak: 20'), findsOneWidget);
       expect(find.text('No choice: 20'), findsNothing);

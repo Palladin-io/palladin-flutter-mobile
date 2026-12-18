@@ -1966,5 +1966,6 @@
   "guardiansVisibleTo": "Widoczny dla agentów",
   "guardiansMixed": "Różnie dla agentów",
   "guardiansPickOwner": "Wybierz właściciela",
-  "guardiansUnchosen": "Bez wyboru"
+  "guardiansUnchosen": "Bez wyboru",
+  "guardiansOthersNoAccess": "Reszta bez Twojego dostępu: {count}"
 }

@@ -6628,4 +6628,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansUnchosen => 'Bez wyboru';
+
+  @override
+  String guardiansOthersNoAccess(int count) {
+    return 'Reszta bez Twojego dostępu: $count';
+  }
 }

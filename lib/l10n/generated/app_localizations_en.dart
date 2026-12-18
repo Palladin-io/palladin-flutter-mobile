@@ -6553,4 +6553,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guardiansUnchosen => 'No choice';
+
+  @override
+  String guardiansOthersNoAccess(int count) {
+    return 'Others you can\'t access: $count';
+  }
 }

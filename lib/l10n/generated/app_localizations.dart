@@ -11356,6 +11356,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No choice'**
   String get guardiansUnchosen;
+
+  /// No description provided for @guardiansOthersNoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Others you can\'t access: {count}'**
+  String guardiansOthersNoAccess(int count);
 }
 
 class _AppLocalizationsDelegate
