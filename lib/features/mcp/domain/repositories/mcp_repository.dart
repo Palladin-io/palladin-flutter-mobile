@@ -38,6 +38,13 @@ abstract interface class McpRepository {
   /// decided or replaced meanwhile fails as changed, so the newer one shows.
   Future<void> decideCatalogChange(McpServer server, {required bool approve});
 
+  /// Records an MCP grant this device is about to revoke, so no reseal here
+  /// includes it until its state key rotation is committed.
+  Future<void> noteRevoked(String vaultId, String entryId, String grantId);
+
+  /// Undoes [noteRevoked] after the server refused the revoke.
+  Future<void> forgetRevoked(String vaultId, String entryId, String grantId);
+
   /// Opens the pending access request [grantId] for the server [entryId].
   Future<McpAccessRequest> accessRequest(
     String vaultId,

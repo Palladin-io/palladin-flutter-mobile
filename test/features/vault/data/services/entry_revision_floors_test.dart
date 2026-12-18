@@ -81,4 +81,17 @@ void main() {
     await cache.clearQuarantinedProfile(await cache.quarantineProfile());
     expect(await open().floorOf('vault', 'entry'), BigInt.from(7));
   });
+
+  test('revoked MCP grants persist per account and survive sign-out', () async {
+    await open().addRevoked('vault', 'server', 'grant');
+    await open().addRevoked('vault', 'server', 'grant');
+    expect(await open().revokedOn('vault', 'server'), {'grant'});
+    expect(await open(account: 'other').revokedOn('vault', 'server'), isEmpty);
+    await expectLater(
+      open(account: null).revokedOn('vault', 'server'),
+      throwsStateError,
+    );
+    await open().removeRevoked('vault', 'server', 'grant');
+    expect(await open().revokedOn('vault', 'server'), isEmpty);
+  });
 }

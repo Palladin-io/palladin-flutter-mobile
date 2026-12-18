@@ -561,11 +561,17 @@ void configureDependencies(EnvConfig config) {
           : null,
     ),
   );
-  getIt.registerLazySingleton<EntryRevisionFloors>(
+  getIt.registerLazySingleton<SqliteEntryRevisionFloors>(
     () => SqliteEntryRevisionFloors(
       apiBaseUrl: config.apiBaseUrl,
       accountId: () => getIt<SecureTokenStorage>().userId,
     ),
+  );
+  getIt.registerLazySingleton<EntryRevisionFloors>(
+    () => getIt<SqliteEntryRevisionFloors>(),
+  );
+  getIt.registerLazySingleton<RevokedMcpGrants>(
+    () => getIt<SqliteEntryRevisionFloors>(),
   );
   getIt.registerLazySingleton<MemberSyncSessionAuthorityProvider>(
     () => MemberSyncSessionAuthorityProvider(getIt<SecureTokenStorage>()),
@@ -800,6 +806,7 @@ void configureDependencies(EnvConfig config) {
       keys: getIt<VaultRotationCryptoService>(),
       reader: getIt<McpEntryReader>(),
       discovery: getIt<AgentDiscoveryRemoteDatasource>(),
+      revoked: getIt<RevokedMcpGrants>(),
     ),
   );
   getIt.registerLazySingleton<McpRepository>(

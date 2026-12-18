@@ -234,6 +234,9 @@ void main() {
     when(
       () => harness.grants.revokeGrant('vault', 'grant'),
     ).thenAnswer((_) async {});
+    when(
+      () => harness.repository.noteRevoked(any(), any(), any()),
+    ).thenAnswer((_) async {});
     await openAgents(tester, harness);
     await tester.tap(findText('Revoke grant'));
     await tester.pumpAndSettle();
@@ -241,7 +244,12 @@ void main() {
     serveGrants(harness, [_grant(status: GrantStatus.revoked, scope: null)]);
     await tester.tap(findText('Revoke grant').last);
     await tester.pumpAndSettle();
-    verify(() => harness.grants.revokeGrant('vault', 'grant')).called(1);
+    // Recorded before the revoke goes out, so no reseal here includes it.
+    verifyInOrder([
+      () => harness.repository.noteRevoked('vault', 'entry', 'grant'),
+      () => harness.grants.revokeGrant('vault', 'grant'),
+    ]);
+    verifyNever(() => harness.repository.forgetRevoked(any(), any(), any()));
     expect(inCard('Wise Owl', 'Revoked'), findsOneWidget);
     expect(findText('Change scope'), findsNothing);
     expect(findText('Grant again'), findsNothing);

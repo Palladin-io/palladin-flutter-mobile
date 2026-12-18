@@ -359,4 +359,50 @@ void main() {
       expect(remote.scopes, isEmpty);
     });
   });
+
+  group('a grant revoked on this device', () {
+    late MemoryRevisionFloors revoked;
+
+    setUp(() {
+      revoked = MemoryRevisionFloors();
+      service = mcpGrantService(
+        harness,
+        remote,
+        grants: grants,
+        revoked: revoked,
+      );
+      repository = McpRepositoryImpl(
+        remote: remote,
+        reader: harness.reader,
+        grants: service,
+        canRepairGrants: () async => true,
+      );
+    });
+
+    test('is never sealed again, whatever the server lists', () async {
+      final current = mcpGrantJson(id: mcpIds['otherId']);
+      remote.dependents = [
+        mcpDependentJson(mcpGrantJson()),
+        mcpDependentJson(current),
+      ];
+      await revoked.addRevoked(mcpVaultId, mcpEntryId, mcpIds['grantId']!);
+      final result = await repository.repairGrants(await load());
+      expect(result.repaired, {mcpIds['otherId']});
+      expect(remote.scopes.single.$1, mcpIds['otherId']);
+    });
+
+    test('cannot get a new scope', () async {
+      final grant = await show(mcpGrantJson());
+      await revoked.addRevoked(mcpVaultId, mcpEntryId, grant.id);
+      await expectLater(
+        repository.changeGrantScope(
+          await load(),
+          grant,
+          const McpGrantScope(McpScopeKind.all),
+        ),
+        failsWith(McpErrorKind.changed),
+      );
+      expect(remote.scopes, isEmpty);
+    });
+  });
 }

@@ -288,6 +288,14 @@ class McpRepositoryImpl implements McpRepository {
       });
 
   @override
+  Future<void> noteRevoked(String vaultId, String entryId, String grantId) =>
+      _grants.noteRevoked(vaultId, entryId, grantId);
+
+  @override
+  Future<void> forgetRevoked(String vaultId, String entryId, String grantId) =>
+      _grants.forgetRevoked(vaultId, entryId, grantId);
+
+  @override
   Future<McpAccessRequest> accessRequest(
     String vaultId,
     String entryId,

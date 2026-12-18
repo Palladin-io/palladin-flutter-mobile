@@ -70,6 +70,9 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    GrantManage, with the scope unchanged. Each reseal passes the opened copy to the core, so an
    Agent key no member approved is never sealed: that grant's card asks for a revoke. Expired
    access is left out, and failures stay quiet.
+   An MCP grant this device revokes is recorded before the revoke goes out (dropped only after
+   a refusal), next to the floors per origin and account; no reseal here includes it. It stays
+   until this device's own state key rotation is committed, which mobile does not perform yet.
 10. Details show the URL with masked query values, and the sign-in host when it is not the
    server's own.
 11. Text an Agent or a server supplied (server and tool names, descriptions, header names) is

@@ -377,7 +377,7 @@ class McpCryptoService {
                 ]),
                 vaultKey: vaultKey.handle,
                 // A hybrid reason is checked against the Agent's current key only.
-        agentSigningJson: jsonEncode({'current': agentSigningKey}),
+                agentSigningJson: jsonEncode({'current': agentSigningKey}),
                 expectedJson: jsonEncode(expected),
               ),
             )

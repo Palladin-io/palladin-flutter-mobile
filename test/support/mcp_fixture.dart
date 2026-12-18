@@ -375,6 +375,7 @@ McpGrantService mcpGrantService(
   FakeMcpRemote remote, {
   GrantsRemoteDatasource? grants,
   String? currentAgentId,
+  MemoryRevisionFloors? revoked,
 }) {
   registerFallbackValue(testVaultKey());
   registerFallbackValue(<String, dynamic>{});
@@ -432,6 +433,7 @@ McpGrantService mcpGrantService(
   );
   return McpGrantService(
     discovery: discovery,
+    revoked: revoked ?? MemoryRevisionFloors(),
     remote: remote,
     grants: grants ?? MockGrantsRemote(),
     vaults: vaults,
@@ -545,7 +547,38 @@ Map<String, dynamic> sealMcpPolicyFor(String server) =>
         as Map<String, dynamic>;
 
 /// [EntryRevisionFloors] in memory; one instance is one device's storage.
-class MemoryRevisionFloors implements EntryRevisionFloors {
+class MemoryRevisionFloors implements EntryRevisionFloors, RevokedMcpGrants {
+  final revoked = <String>{};
+
+  @override
+  Future<Set<String>> revokedOn(String vaultId, String entryId) async {
+    _requireAccount();
+    return {
+      for (final key in revoked)
+        if (key.startsWith('$vaultId:$entryId:')) key.split(':').last,
+    };
+  }
+
+  @override
+  Future<void> addRevoked(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async {
+    _requireAccount();
+    revoked.add('$vaultId:$entryId:$grantId');
+  }
+
+  @override
+  Future<void> removeRevoked(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async {
+    _requireAccount();
+    revoked.remove('$vaultId:$entryId:$grantId');
+  }
+
   final floors = <String, BigInt>{};
 
   /// Stands for a session without a stored account id.

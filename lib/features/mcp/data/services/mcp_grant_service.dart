@@ -11,6 +11,7 @@ import '../../../grants/data/models/grant_model.dart';
 import '../../../grants/domain/entities/grant.dart';
 import '../../../vault/data/datasources/agent_discovery_remote_datasource.dart';
 import '../../../vault/data/datasources/vault_remote_datasource.dart';
+import '../../../vault/data/services/entry_revision_floors.dart';
 import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../vault/data/services/vault_rotation_crypto_service.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
@@ -35,6 +36,7 @@ class McpGrantService {
     required this._keys,
     required this._reader,
     required this._discovery,
+    required this._revoked,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
   });
@@ -45,6 +47,15 @@ class McpGrantService {
   final VaultRotationCryptoService _keys;
   final McpEntryReader _reader;
   final AgentDiscoveryRemote _discovery;
+  final RevokedMcpGrants _revoked;
+
+  /// Called before a revoke goes out, so an unknown result still counts.
+  Future<void> noteRevoked(String vaultId, String entryId, String grantId) =>
+      _revoked.addRevoked(vaultId, entryId, grantId);
+
+  /// Only for a revoke the server refused.
+  Future<void> forgetRevoked(String vaultId, String entryId, String grantId) =>
+      _revoked.removeRevoked(vaultId, entryId, grantId);
   final McpCryptoService _crypto;
   final DateTime Function() _now;
 
@@ -117,7 +128,12 @@ class McpGrantService {
     McpGrantScope scope,
   ) async {
     final packageRevision = shown.mcpPackageRevision;
-    if (packageRevision == null || !scope.isComplete) {
+    if (packageRevision == null ||
+        !scope.isComplete ||
+        (await _revoked.revokedOn(
+          server.entry.vaultId,
+          server.entry.id,
+        )).contains(shown.id)) {
       throw const McpException(McpErrorKind.changed);
     }
     final session = _reader.session();
@@ -165,12 +181,20 @@ class McpGrantService {
   /// as the member sees it, and only for the Agent key the member approved.
   Future<McpRepair> repair(McpServer server) async {
     final session = _reader.session();
+    // A grant revoked here stays out whatever the server lists.
+    final revoked = await _revoked.revokedOn(
+      server.entry.vaultId,
+      server.entry.id,
+    );
     final outdated = [
       for (final grant in await _remote.dependentGrants(
         server.entry.vaultId,
         server.entry.id,
       ))
-        if (grant.needsRefresh && grant.mcpEntryId == server.entry.id) grant,
+        if (grant.needsRefresh &&
+            grant.mcpEntryId == server.entry.id &&
+            !revoked.contains(grant.grantId))
+          grant,
     ];
     final repaired = <String>{};
     final keyChanged = <String>{};

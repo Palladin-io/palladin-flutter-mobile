@@ -216,13 +216,19 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
   /// Revokes a grant then reloads so its status reflects the change.
   Future<void> revokeGrant(String vaultId, String grantId) async {
     emit(state.copyWith(revokingGrantId: grantId, clearMutationError: true));
+    final mcpEntry = _mcpEntryOf(grantId);
     try {
+      if (mcpEntry != null) await mcp!.noteRevoked(vaultId, mcpEntry, grantId);
       await repository.revokeGrant(vaultId, grantId);
       // Reload within the same scope so a context-filtered tab stays filtered.
       await reload();
       emit(state.copyWith(clearRevokingGrantId: true));
     } on GrantsException catch (e) {
       AppLogger.w('Grants', 'revokeGrant failed: ${e.kind.name}');
+      // Only a refusal proves the grant still stands; a lost answer may not.
+      if (mcpEntry != null && e.kind != GrantsErrorKind.networkError) {
+        await mcp!.forgetRevoked(vaultId, mcpEntry, grantId);
+      }
       emit(state.copyWith(mutationError: e.kind, clearRevokingGrantId: true));
     } catch (e, s) {
       AppLogger.e(
@@ -238,6 +244,17 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
         ),
       );
     }
+  }
+
+  /// The server of an `McpAccess` grant shown in this list.
+  String? _mcpEntryOf(String grantId) {
+    if (mcp == null) return null;
+    for (final grant in state.grants) {
+      if (grant.id == grantId && grant.scope == GrantScope.mcpAccess) {
+        return grant.entryId;
+      }
+    }
+    return null;
   }
 
   /// Clears the transient mutation error after the UI shows its snackbar.

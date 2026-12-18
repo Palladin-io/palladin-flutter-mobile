@@ -13,10 +13,20 @@ abstract interface class EntryRevisionFloors {
   Future<void> raise(String vaultId, Map<String, String> revisions);
 }
 
+/// MCP grants this device revoked whose own state key rotation is not
+/// committed yet; no reseal on this device includes them.
+abstract interface class RevokedMcpGrants {
+  /// Throws [StateError] when the account is unknown.
+  Future<Set<String>> revokedOn(String vaultId, String entryId);
+  Future<void> addRevoked(String vaultId, String entryId, String grantId);
+  Future<void> removeRevoked(String vaultId, String entryId, String grantId);
+}
+
 /// Floors per Palladin origin and account in their own database. A server can
 /// force a sign-out, so they live outside the account data a sign-out deletes;
 /// they hold only Entry ids and revision numbers.
-final class SqliteEntryRevisionFloors implements EntryRevisionFloors {
+final class SqliteEntryRevisionFloors
+    implements EntryRevisionFloors, RevokedMcpGrants {
   SqliteEntryRevisionFloors({
     required String apiBaseUrl,
     required this._accountId,
@@ -30,6 +40,18 @@ final class SqliteEntryRevisionFloors implements EntryRevisionFloors {
   Future<Database>? _database;
 
   static const _table = 'entry_revision_floors';
+  static const _revokedTable = 'revoked_mcp_grants';
+
+  static Future<void> _createRevoked(DatabaseExecutor db) => db.execute('''
+    CREATE TABLE $_revokedTable (
+      origin TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      vault_id TEXT NOT NULL,
+      entry_id TEXT NOT NULL,
+      grant_id TEXT NOT NULL,
+      PRIMARY KEY (origin, account_id, vault_id, entry_id, grant_id)
+    )
+  ''');
 
   static Future<Database> _openDatabase() async {
     final support = await getApplicationSupportDirectory();
@@ -40,8 +62,13 @@ final class SqliteEntryRevisionFloors implements EntryRevisionFloors {
       (factory ?? databaseFactory).openDatabase(
         path,
         options: OpenDatabaseOptions(
-          version: 1,
-          onCreate: (db, _) => db.execute('''
+          version: 2,
+          onUpgrade: (db, oldVersion, _) async {
+            if (oldVersion < 2) await _createRevoked(db);
+          },
+          onCreate: (db, _) async {
+            await _createRevoked(db);
+            await db.execute('''
             CREATE TABLE $_table (
               origin TEXT NOT NULL,
               account_id TEXT NOT NULL,
@@ -50,7 +77,8 @@ final class SqliteEntryRevisionFloors implements EntryRevisionFloors {
               revision TEXT NOT NULL,
               PRIMARY KEY (origin, account_id, vault_id, entry_id)
             )
-          '''),
+          ''');
+          },
         ),
       );
 
@@ -81,6 +109,50 @@ final class SqliteEntryRevisionFloors implements EntryRevisionFloors {
     return rows.isEmpty
         ? null
         : BigInt.parse(rows.single['revision']! as String);
+  }
+
+  @override
+  Future<Set<String>> revokedOn(String vaultId, String entryId) async {
+    final account = await _account();
+    final rows = await (await _db).query(
+      _revokedTable,
+      columns: ['grant_id'],
+      where: 'origin = ? AND account_id = ? AND vault_id = ? AND entry_id = ?',
+      whereArgs: [_origin, account, vaultId, entryId],
+    );
+    return {for (final row in rows) row['grant_id']! as String};
+  }
+
+  @override
+  Future<void> addRevoked(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async {
+    final account = await _account();
+    await (await _db).insert(_revokedTable, {
+      'origin': _origin,
+      'account_id': account,
+      'vault_id': vaultId,
+      'entry_id': entryId,
+      'grant_id': grantId,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  @override
+  Future<void> removeRevoked(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async {
+    final account = await _account();
+    await (await _db).delete(
+      _revokedTable,
+      where:
+          'origin = ? AND account_id = ? AND vault_id = ? AND entry_id = ? '
+          'AND grant_id = ?',
+      whereArgs: [_origin, account, vaultId, entryId, grantId],
+    );
   }
 
   @override

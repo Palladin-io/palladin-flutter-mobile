@@ -366,6 +366,20 @@ class PreviewMcpRepository implements McpRepository {
   Future<McpRepair> repairGrants(McpServer server) async => const McpRepair();
 
   @override
+  Future<void> noteRevoked(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async {}
+
+  @override
+  Future<void> forgetRevoked(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async {}
+
+  @override
   Future<McpAccessRequest> accessRequest(
     String vaultId,
     String entryId,
