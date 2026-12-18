@@ -275,4 +275,47 @@ void main() {
       ),
     );
   });
+
+  for (final (name, failRestore) in [
+    ('the restore', true),
+    ('the reload after a restore', false),
+  ]) {
+    test(
+      'an unexpected failure of $name shows an error and allows retry',
+      () async {
+        var attempts = 0;
+        when(
+          () => lifecycle.restoreRecoverable(
+            vaultId: 'vault',
+            entry: _deleted,
+            memberPrivateKey: any(named: 'memberPrivateKey'),
+          ),
+        ).thenAnswer((_) async {
+          attempts++;
+          if (failRestore) throw StateError('unexpected');
+        });
+        when(
+          () => sync.load(
+            vaultId: 'vault',
+            memberPrivateKey: any(named: 'memberPrivateKey'),
+          ),
+        ).thenThrow(StateError('unexpected'));
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        for (var attempt = 1; attempt <= 2; attempt++) {
+          await cubit.restore(
+            'deleted-id',
+            testMemberPrivateKeyFrom(Uint8List(32)),
+          );
+          final state = cubit.state as RecentlyDeletedLoaded;
+          expect(state.pendingIds, isEmpty);
+          expect(state.transientError, isNotNull);
+          expect(state.errorTick, attempt);
+          expect(attempts, attempt);
+        }
+      },
+    );
+  }
 }

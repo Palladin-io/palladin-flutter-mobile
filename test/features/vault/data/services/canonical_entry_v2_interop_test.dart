@@ -237,7 +237,17 @@ void main() {
         'memberKeyGeneration': 3,
         'currentKeyEpoch': {'vaultKeyVersion': 4, 'vdkVersion': 6},
         'memberVaultKey': memberVaultKey(vaultId),
-        'discoveryKey': <String, dynamic>{},
+        'discoveryKey': VaultCryptoService.sealUnderVaultKey(
+          organizationId: orgId,
+          vaultId: vaultId,
+          purpose: EnvelopePurpose.vaultDiscoveryKeyByVk,
+          resourceRevision: 1,
+          keyVersion: 6,
+          memberKeyGeneration: 3,
+          vaultKeyVersion: 4,
+          vaultKey: testVaultKey(),
+          key: testVaultDiscoveryKey(),
+        ),
       },
     );
     when(
@@ -297,9 +307,6 @@ void main() {
         memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).thenAnswer((_) async => testVaultKey());
-    when(
-      () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => testVaultDiscoveryKey());
     when(
       () => grants.listGrants(
         vaultId,

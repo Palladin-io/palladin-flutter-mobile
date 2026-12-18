@@ -1257,9 +1257,10 @@ class CanonicalEntryDetailService
         vaultId: expected.vaultId,
         entryId: expected.id,
         revision: nextRevision,
-        entryKeyRevision:
-            int.parse(descriptor['resourceRevision'] as String) +
-            (rewrap ? 1 : 0),
+        // A new Entry key starts its own wrapper revision history.
+        entryKeyRevision: rewrap
+            ? 1
+            : int.parse(descriptor['resourceRevision'] as String),
         memberIndexRevision: nextIndexRevision,
         agentDiscoveryRevision: nextDiscoveryRevision,
         entryKeyVersion: keyVersion,
@@ -1706,11 +1707,14 @@ class CanonicalEntryDetailService
         expectedOrganizationId: member.organizationId,
         expectedVaultId: vaultId,
       );
-      discoveryKey = await _keys.openDiscoveryKey(
-        _map(vault, 'discoveryKey'),
-        vaultKey,
-      );
       if (_entryV2 != null && wrapper['descriptor'] is Map) {
+        discoveryKey = VaultCryptoService.openVaultDiscoveryKey(
+          envelope: _map(vault, 'discoveryKey'),
+          vaultKey: vaultKey,
+          organizationId: organizationId,
+          vaultId: vaultId,
+          vdkVersion: _int(epoch, 'vdkVersion'),
+        );
         await _restoreCanonicalV2(
           snapshot: snapshot,
           archived: archived,
@@ -1734,6 +1738,10 @@ class CanonicalEntryDetailService
       rethrow;
     } on DioException catch (error) {
       throw CanonicalEntryDetailException(_classifyDio(error));
+    } on EnvelopeException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
     } on FormatException {
       throw const CanonicalEntryDetailException(
         CanonicalEntryDetailError.corrupt,
@@ -1783,8 +1791,9 @@ class CanonicalEntryDetailService
         vaultId: vaultId,
         type: type,
         label: archived.memberLabel,
-        agentLabel:
-            snapshot.secret['agentLabel'] as String? ?? archived.memberLabel,
+        agentLabel: policy.discoverable
+            ? snapshot.secret['agentLabel'] as String? ?? archived.memberLabel
+            : null,
         description: snapshot.secret['description'] as String? ?? '',
         icon: archived.iconReference ?? '',
         color: snapshot.secret['color'] as String?,
@@ -1808,9 +1817,10 @@ class CanonicalEntryDetailService
         vaultId: vaultId,
         entryId: archived.entryId,
         revision: nextRevision,
-        entryKeyRevision:
-            int.parse(descriptor['resourceRevision'] as String) +
-            (rewrap ? 1 : 0),
+        // A new Entry key starts its own wrapper revision history.
+        entryKeyRevision: rewrap
+            ? 1
+            : int.parse(descriptor['resourceRevision'] as String),
         memberIndexRevision: nextIndexRevision,
         agentDiscoveryRevision: nextDiscoveryRevision,
         entryKeyVersion: keyVersion,

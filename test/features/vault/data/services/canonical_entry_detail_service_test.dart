@@ -299,9 +299,6 @@ void main() {
         memberKeyVersion: any(named: 'memberKeyVersion'),
       ),
     ).thenAnswer((_) async => testVaultKey(1));
-    when(
-      () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => testVaultDiscoveryKey(2));
   });
 
   group('historical MemberSecret reveal', () {
