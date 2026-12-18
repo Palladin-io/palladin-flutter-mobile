@@ -41,8 +41,9 @@ void main() {
     validateRequest: guard,
   );
 
-  test('an unsupported type is never a candidate nor breaks others', () async {
+  test('a passkey or newer type is never a password candidate', () async {
     index.values = [
+      syntheticAutoFillEntry('passkey', type: 4),
       syntheticAutoFillEntry('future', type: -1),
       syntheticAutoFillEntry('chosen'),
     ];

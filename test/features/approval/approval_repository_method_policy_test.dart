@@ -32,15 +32,16 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart
 
 import '../../support/vector_helpers.dart';
 
-class _UnsupportedIndex extends Fake implements MemberIndexReader {
-  _UnsupportedIndex(this.entryId);
+class _TypedIndex extends Fake implements MemberIndexReader {
+  _TypedIndex(this.entryId, this.type);
   final String entryId;
+  final int type;
 
   @override
   List<MemberIndexEntry> entries(String vaultId) => [
     MemberIndexEntry(
       entryId: entryId,
-      entryType: -1,
+      entryType: type,
       memberLabel: 'VPN',
       searchFields: const [],
       revision: '1',
@@ -101,44 +102,45 @@ void main() {
     registerFallbackValue(VaultSigner.generate(suites: suites, keyVersion: 1));
   });
 
-  test('an unsupported Entry cannot be granted to an Agent', () async {
-    final canonical = _CanonicalEntries();
-    final approval = _Approval();
-    final repository = ApprovalRepositoryImpl(
-      approvalDatasource: approval,
-      entryDatasource: _Entries(),
-      vaultDatasource: _Vaults(),
-      cryptoService: _Crypto(),
-      vaultKeys: _VaultKeys(),
-      canonicalEntries: canonical,
-      discovery: _Discovery(),
-      signingKeyMigration: _hybridVaults(),
-      memberIndex: _UnsupportedIndex(entryId),
-    );
-    await expectLater(
-      repository.createGranularGrant(
-        vaultId: vaultId,
-        entryId: entryId,
-        agentId: agentId,
-        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
-        agentKeySuiteId: 'palladin-xwing-v1',
-        recipientKeyVersion: 3,
-        agentAccessEpoch: 1,
-        privateKey: testMemberPrivateKey(),
-        limit: const GrantLifetime(),
-        methods: const [GrantMethod.get],
-      ),
-      throwsA(
-        isA<ApprovalException>().having(
-          (error) => error.kind,
-          'kind',
-          ApprovalErrorKind.unsupportedEntryType,
+  for (final (type, kind) in [
+    (-1, ApprovalErrorKind.unsupportedEntryType),
+    (4, ApprovalErrorKind.passkeyEntry),
+  ]) {
+    test('an Entry of type $type cannot be granted to an Agent', () async {
+      final canonical = _CanonicalEntries();
+      final approval = _Approval();
+      final repository = ApprovalRepositoryImpl(
+        approvalDatasource: approval,
+        entryDatasource: _Entries(),
+        vaultDatasource: _Vaults(),
+        cryptoService: _Crypto(),
+        vaultKeys: _VaultKeys(),
+        canonicalEntries: canonical,
+        discovery: _Discovery(),
+        signingKeyMigration: _hybridVaults(),
+        memberIndex: _TypedIndex(entryId, type),
+      );
+      await expectLater(
+        repository.createGranularGrant(
+          vaultId: vaultId,
+          entryId: entryId,
+          agentId: agentId,
+          agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+          agentKeySuiteId: 'palladin-xwing-v1',
+          recipientKeyVersion: 3,
+          agentAccessEpoch: 1,
+          privateKey: testMemberPrivateKey(),
+          limit: const GrantLifetime(),
+          methods: const [GrantMethod.get],
         ),
-      ),
-    );
-    verifyZeroInteractions(canonical);
-    verifyZeroInteractions(approval);
-  });
+        throwsA(
+          isA<ApprovalException>().having((error) => error.kind, 'kind', kind),
+        ),
+      );
+      verifyZeroInteractions(canonical);
+      verifyZeroInteractions(approval);
+    });
+  }
 
   test('a pre-canonical Entry cannot be granted to an Agent', () async {
     final canonical = _CanonicalEntries();

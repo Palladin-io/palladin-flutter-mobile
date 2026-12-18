@@ -23,6 +23,7 @@ import 'agent_structure_signature_verifier.dart';
 import 'encrypted_reason_crypto_service.dart';
 import 'pending_grant_reason_binding.dart';
 import '../../../../core/crypto/member_key_authority.dart';
+import 'grantable_entry_type.dart';
 
 final class GrantableApprovalField {
   const GrantableApprovalField({
@@ -101,9 +102,11 @@ final class GrantApprovalReviewService implements GrantApprovalReviewer {
     Uint8List? plaintext;
     CanonicalEntrySnapshot? entry;
     try {
-      if (_memberIndex?.isUnsupported(grant.vaultId, grant.entryId) ?? false) {
-        throw const ApprovalException(ApprovalErrorKind.unsupportedEntryType);
-      }
+      requireGrantableEntryType(
+        _memberIndex,
+        vaultId: grant.vaultId,
+        entryId: grant.entryId,
+      );
       final freshModel = await _approval.getGrant(grant.vaultId, grant.grantId);
       stage = 'grant-parse';
       final fresh = freshModel.toEntity();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/theme/app_symbols.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_list_card.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
@@ -57,6 +58,43 @@ void main() {
   });
 
   for (final compact in [false, true]) {
+    testWidgets('a passkey names its type and account, compact=$compact', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: EntryListCard(
+              compact: compact,
+              entry: EntryEntity(
+                id: 'entry',
+                vaultId: 'vault',
+                label: 'Example',
+                type: EntryType.passkey,
+                username: 'alice@example.com',
+                urlDomain: 'login.example.com',
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+              ),
+              isExpanded: false,
+              payload: null,
+              revealedFields: const {},
+              onToggleReveal: () {},
+              onToggleFieldReveal: (_, _) {},
+              onCopy: (_) {},
+              onShare: () {},
+              onEdit: () {},
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Passkey · alice@example.com'), findsOneWidget);
+      expect(find.byIcon(AppSymbols.passkey), findsOneWidget);
+      expect(find.byIcon(Icons.share_outlined), findsNothing);
+    });
+
     testWidgets('an unsupported Entry only opens, compact=$compact', (
       tester,
     ) async {

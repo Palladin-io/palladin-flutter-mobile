@@ -29,6 +29,7 @@ import '../../domain/exceptions/approval_exceptions.dart';
 import '../../domain/repositories/approval_repository.dart';
 import '../datasources/approval_remote_datasource.dart';
 import '../../../../core/crypto/member_key_authority.dart';
+import '../services/grantable_entry_type.dart';
 
 /// Concrete [ApprovalRepository].
 ///
@@ -362,9 +363,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
     if (recipientKeyVersion <= 0 || agentAccessEpoch <= 0) {
       throw const ApprovalException(ApprovalErrorKind.validation);
     }
-    if (_memberIndex?.isUnsupported(vaultId, entryId) ?? false) {
-      throw const ApprovalException(ApprovalErrorKind.unsupportedEntryType);
-    }
+    requireGrantableEntryType(_memberIndex, vaultId: vaultId, entryId: entryId);
 
     final agentKeySuite = _sealingSuite(agentKeySuiteId);
     final grantId = _uuidV4();

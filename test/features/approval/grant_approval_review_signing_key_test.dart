@@ -24,15 +24,16 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _UnsupportedIndex extends Fake implements MemberIndexReader {
-  _UnsupportedIndex(this.entryId);
+class _TypedIndex extends Fake implements MemberIndexReader {
+  _TypedIndex(this.entryId, this.type);
   final String entryId;
+  final int type;
 
   @override
   List<MemberIndexEntry> entries(String vaultId) => [
     MemberIndexEntry(
       entryId: entryId,
-      entryType: -1,
+      entryType: type,
       memberLabel: 'VPN',
       searchFields: const [],
       revision: '1',
@@ -279,24 +280,29 @@ void main() {
     expect(result.crypto.usedKey?.toJson(), _hybridKey);
   });
 
-  test('an unsupported Entry is refused before any key is opened', () async {
-    final result = await review(
-      agentSigningKey: _hybridKey,
-      memberIndex: _UnsupportedIndex(
-        PendingGrantModel.fromJson(grantWire()).toEntity().entryId,
-      ),
+  for (final (type, kind) in [
+    (-1, ApprovalErrorKind.unsupportedEntryType),
+    (4, ApprovalErrorKind.passkeyEntry),
+  ]) {
+    test(
+      'an Entry of type $type is refused before any key is opened',
+      () async {
+        final result = await review(
+          agentSigningKey: _hybridKey,
+          memberIndex: _TypedIndex(
+            PendingGrantModel.fromJson(grantWire()).toEntity().entryId,
+            type,
+          ),
+        );
+        expect(
+          result.error,
+          isA<ApprovalException>().having((error) => error.kind, 'kind', kind),
+        );
+        verifyZeroInteractions(result.keys);
+        verifyZeroInteractions(result.entries);
+      },
     );
-    expect(
-      result.error,
-      isA<ApprovalException>().having(
-        (error) => error.kind,
-        'kind',
-        ApprovalErrorKind.unsupportedEntryType,
-      ),
-    );
-    verifyZeroInteractions(result.keys);
-    verifyZeroInteractions(result.entries);
-  });
+  }
 
   test('no publication refuses before any key is opened', () async {
     final result = await review();

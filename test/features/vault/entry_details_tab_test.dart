@@ -1,9 +1,9 @@
 import '../../support/vector_helpers.dart';
 import 'package:mobile_palladin/core/widgets/app_action_footer.dart';
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +11,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/core/widgets/app_toggle.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_widgets.dart';
+import 'package:mobile_palladin/features/vault/presentation/widgets/passkey_fields.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/entry_repository.dart';
@@ -211,6 +212,176 @@ void main() {
     await tester.tap(find.byIcon(Icons.visibility));
     await tester.pump();
     expect(find.text(secret), findsOneWidget);
+  });
+
+  group('passkey', () {
+    const key = 'synthetic passkey';
+    final entry = EntryEntity(
+      id: 'e1',
+      vaultId: 'v1',
+      label: 'Example',
+      description: 'Shared account',
+      type: EntryType.passkey,
+      createdAt: DateTime.utc(2026, 6, 1),
+      updatedAt: DateTime.utc(2026, 6, 2),
+    );
+    final payload = {
+      'credentialId': 'Y3JlZGVudGlhbA',
+      'rpId': 'login.example.com',
+      'rpName': 'Example',
+      'userHandle': null,
+      'username': 'alice@example.com',
+      'userDisplayName': null,
+      'algorithm': -49,
+      'privateKey': key,
+      'createdAt': '2026-12-16T12:00:00Z',
+      'notes': 'Old note',
+      'fido2Extensions': {'prf': 'c2VjcmV0'},
+      'fields': <Object>[],
+    };
+
+    testWidgets('shows its fields and reveals the key behind a danger zone', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pumpTab(tester, entry: entry, payload: payload);
+      const danger = 'Anyone with this key can sign in to this account.';
+
+      for (final text in [
+        'Shared account',
+        'login.example.com',
+        'alice@example.com',
+        'Post-quantum (ML-DSA-65)',
+        'Dec 16, 2026',
+        'Old note',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.text('URL'), findsNothing);
+      expect(find.text(key), findsNothing);
+      expect(find.text(danger), findsNothing);
+
+      final copy = find.descendant(
+        of: find.byType(PasskeyPrivateKeyField),
+        matching: find.byIcon(Icons.content_copy),
+      );
+      await tester.tap(copy);
+      await tester.pump();
+      expect(copied, key);
+      expect(find.text(key), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.visibility));
+      await tester.pump();
+      expect(find.text(key), findsOneWidget);
+      expect(find.text(danger), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.visibility_off));
+      await tester.pump();
+      expect(find.text(key), findsNothing);
+      expect(find.text(danger), findsNothing);
+      await tester.pump(const Duration(minutes: 2));
+    });
+
+    testWidgets('edits only the name, icon, description and notes', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 1600);
+      addTearDown(tester.view.reset);
+      final (:cubit, :canonical) = await pumpTab(
+        tester,
+        entry: entry,
+        payload: payload,
+        fieldAccess: const {
+          'passkey.rpId': 'discovery',
+          'passkey.privateKey': 'onGrantRuntime',
+          'passkey.fido2Extensions': 'never',
+        },
+        savedAgentLabel: 'For agents',
+      );
+      Map<String, dynamic>? written;
+      when(
+        () => canonical.update(
+          snapshot: any(named: 'snapshot'),
+          expected: any(named: 'expected'),
+          label: any(named: 'label'),
+          description: any(named: 'description'),
+          icon: any(named: 'icon'),
+          type: any(named: 'type'),
+          content: any(named: 'content'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          agentVisibilityPolicy: any(named: 'agentVisibilityPolicy'),
+          agentLabel: any(named: 'agentLabel'),
+        ),
+      ).thenAnswer((call) async {
+        written = {
+          for (final name in [
+            #label,
+            #description,
+            #icon,
+            #type,
+            #content,
+            #agentLabel,
+          ])
+            '$name': call.namedArguments[name],
+          'policy':
+              (call.namedArguments[#agentVisibilityPolicy]
+                      as AgentVisibilityPolicy)
+                  .toJson(),
+        };
+        return entry;
+      });
+
+      await enterEdit(tester);
+      expect(find.byType(TextField), findsNWidgets(3));
+      expect(find.byType(EntryTypeDropdown), findsNothing);
+      expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
+      expect(find.text('login.example.com'), findsOneWidget);
+      expect(find.text(key), findsNothing);
+      for (final (from, to) in [
+        ('Example', 'Work'),
+        ('Shared account', 'Mine'),
+        ('Old note', 'New note'),
+      ]) {
+        await tester.enterText(find.widgetWithText(TextField, from), to);
+      }
+      await tester.pump();
+      await tester.tap(find.byType(EntrySaveButton));
+      await tester.pumpAndSettle();
+
+      expect(written, {
+        '${#label}': 'Work',
+        '${#description}': 'Mine',
+        '${#icon}': 'passkey',
+        '${#type}': EntryType.passkey,
+        '${#content}': {...payload, 'notes': 'New note'},
+        '${#agentLabel}': 'For agents',
+        'policy': {
+          'discoverable': true,
+          'fields': {
+            'agentLabel': 'discovery',
+            'passkey.rpId': 'discovery',
+            'passkey.privateKey': 'onGrantRuntime',
+            'passkey.fido2Extensions': 'never',
+          },
+        },
+      });
+      expect(cubit.state, isNot(isA<EditEntryError>()));
+    });
   });
 
   for (final bottomInset in [24.0, 48.0]) {

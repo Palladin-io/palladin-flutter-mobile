@@ -350,6 +350,56 @@ void main() {
     session.clear();
   });
 
+  test('a passkey grant cannot be granted again', () async {
+    final remote = _Remote();
+    final entries = _Entries();
+    final session = VaultSessionStore();
+    GrantModel denied(String entryId) => GrantModel(
+      id: 'grant-$entryId',
+      vaultId: 'vault',
+      agentId: 'agent',
+      status: 'denied',
+      type: GrantScope.granular,
+      createdAt: '2026-12-16T10:00:00Z',
+      entryId: entryId,
+      canGrantAgain: true,
+    );
+    when(() => remote.listOrgGrants(pageSize: 50)).thenAnswer(
+      (_) async => GrantPage(grants: [denied('login'), denied('passkey')]),
+    );
+    when(
+      () => entries.load(
+        vaultId: 'vault',
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+      ),
+    ).thenAnswer(
+      (_) async => [
+        for (final (id, type) in [('login', 1), ('passkey', 4)])
+          MemberIndexEntry(
+            entryId: id,
+            entryType: type,
+            memberLabel: id,
+            searchFields: const [],
+            revision: '1',
+            state: MemberEntryState.active,
+          ),
+      ],
+    );
+    session.setMemberPrivateKey(testMemberPrivateKey());
+
+    final page = await GrantsRepositoryImpl(
+      remote,
+      entryLabelResolver: GrantEntryLabelResolver(entries: entries),
+      vaultSessionStore: session,
+    ).listOrgGrants();
+
+    expect(
+      page.grants.map((grant) => (grant.entryLabel, grant.canGrantAgain)),
+      [('login', true), ('passkey', false)],
+    );
+    session.clear();
+  });
+
   test('binds resolved labels to the complete granular Grant target', () async {
     final remote = _Remote();
     final entries = _Entries();

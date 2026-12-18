@@ -180,7 +180,9 @@ String _generate() {
     ..writeln()
     ..writeln(
       'Roboto (`assets/fonts/Roboto-Regular.ttf`, `Roboto-Bold.ttf`) renders '
-      'the Emergency Kit PDF. Licensed under the Apache License 2.0:',
+      'the Emergency Kit PDF. The passkey glyph of Material Symbols '
+      '(`assets/fonts/MaterialSymbols-Passkey.ttf`) renders the passkey icon. '
+      'Both are licensed under the Apache License 2.0:',
     )
     ..writeln();
   for (final line in const LineSplitter().convert(

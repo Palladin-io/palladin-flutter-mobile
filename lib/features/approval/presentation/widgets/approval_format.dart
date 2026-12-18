@@ -23,6 +23,7 @@ String approvalErrorMessage(AppLocalizations l10n, ApprovalErrorKind kind) {
     ApprovalErrorKind.noFields => l10n.approvalErrorNoFields,
     ApprovalErrorKind.legacyEntryFormat => l10n.approvalErrorLegacyEntryFormat,
     ApprovalErrorKind.unsupportedEntryType => l10n.entryUnsupportedUpdate,
+    ApprovalErrorKind.passkeyEntry => l10n.approvalErrorPasskey,
     ApprovalErrorKind.unknown => l10n.approvalErrorUnknown,
   };
 }
