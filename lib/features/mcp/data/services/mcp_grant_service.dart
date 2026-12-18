@@ -101,15 +101,13 @@ class McpGrantService {
       await _reader.withServer(session, server, readOnly: true, (material) {
         for (final grant in grants) {
           try {
-            scopes[grant.id] = _crypto
-                .openGrantScope(
-                  material,
-                  vaultKey: vaultKey,
-                  grantId: grant.id,
-                  packageRevision: grant.packageRevision!,
-                  envelope: grant.memberScope!,
-                )
-                .scope;
+            scopes[grant.id] = _crypto.openGrantScope(
+              material,
+              vaultKey: vaultKey,
+              grantId: grant.id,
+              packageRevision: grant.packageRevision!,
+              envelope: grant.memberScope!,
+            );
           } catch (_) {
             AppLogger.w('Mcp', 'A grant scope did not open');
           }
@@ -382,13 +380,14 @@ class McpGrantService {
   }
 
   /// Fresh packages for a state key rotation: every grant of [server] except
-  /// [excluded], sealed with the new MemberSecret [nextSecret]. Copies open
-  /// with the previous state key version; the core keeps each approved
-  /// recipient and refuses another.
+  /// [excluded], sealed with the new MemberSecret [nextSecret]. The core
+  /// opens each encrypted copy at the version of [previousSecret], the
+  /// verified revision being replaced, keeps its recipient and refuses another.
   Future<List<Map<String, Object?>>> sealRotatedPackages(
     McpSession session,
     McpServer server, {
     required McpServerMaterial previous,
+    required Uint8List previousSecret,
     required Uint8List nextSecret,
     required String nextRevision,
     required Set<String> excluded,
@@ -418,6 +417,8 @@ class McpGrantService {
         try {
           await _withKeySecret(session, server, (key) async {
             for (final grant in grants) {
+              // The scope stays; only the copy names it, at the replaced
+              // revision.
               final opened = _crypto.openGrantScope(
                 previous,
                 vaultKey: vaultKey,
@@ -425,12 +426,6 @@ class McpGrantService {
                 packageRevision: grant.packageRevision,
                 envelope: grant.memberScope,
               );
-              // Opened at the previous version; the rotation moves the copy
-              // to the new one, as the core requires of the new MemberSecret.
-              final copy = {
-                ...opened.copy,
-                'stateKeyVersion': next.stateKeyVersion,
-              };
               final sealed = _crypto.sealNextPackage(
                 next,
                 server: McpPackageSecret(
@@ -441,11 +436,12 @@ class McpGrantService {
                 key: key,
                 grantId: grant.grantId,
                 packageRevision: grant.packageRevision,
-                scope: opened.scope,
+                scope: opened,
                 recipient: grant.recipient,
                 signer: signer,
                 vaultKey: vaultKey,
-                openedCopy: copy,
+                copy: grant.memberScope,
+                previous: previousSecret,
                 now: _now(),
               );
               packages.add({
@@ -527,7 +523,7 @@ class McpGrantService {
                         packageRevision: packageRevision,
                         envelope: memberScope,
                       );
-                final chosen = scope ?? opened?.scope;
+                final chosen = scope ?? opened;
                 if (chosen == null) {
                   throw const McpException(McpErrorKind.changed);
                 }
@@ -545,7 +541,7 @@ class McpGrantService {
                   recipient: recipient,
                   signer: signing,
                   vaultKey: vaultKey,
-                  openedCopy: opened?.copy,
+                  copy: memberScope,
                   expiresAt: expiresAt,
                   now: _now(),
                 );

@@ -67,13 +67,14 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    seals a fresh package at `packageRevision + 1`. Any difference fails as `changed`; nothing
    is signed again by itself. The Member copy of a scope is sealed with the Vault key, whose
    version comes from the member's own opened key envelope; it names the Agent key the member
-   approved and the expiry. Every reseal passes the opened copy to the core, which refuses
-   another Agent key (`recipientChanged`, the message names the Agent and asks to revoke
+   approved and the expiry. Every later package passes the encrypted copy and the Vault key to
+   the core (`mcpResealAccessPackage`), which opens it itself, so no client can edit it, and
+   refuses another Agent key (`recipientChanged`, the message names the Agent and asks to revoke
    first) and expired access (`expired`). A MemberSecret whose OAuth `resource` names another
    server does not open.
 9. Outdated packages (`needsRefresh` in `mcp-dependents`) are renewed after an archive restore
    and when the server is opened, once per shown revision, by a member with VaultManage and
-   GrantManage, with the scope unchanged. Each reseal passes the opened copy to the core, so an
+   GrantManage, with the scope unchanged. Each reseal passes the encrypted copy to the core, so an
    Agent key no member approved is never sealed: that grant's card asks for a revoke. Expired
    access is left out, and failures stay quiet.
    An MCP grant this device revokes is recorded before the revoke goes out (dropped only after
@@ -82,8 +83,9 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 10. After a revoke, a member with VaultManage and GrantManage rotates at once
     (`McpStateKeyRotation`): new state and policy keys one version higher in the next
     MemberSecret, the policy and the leased token state under the new keys, and fresh packages
-    for every remaining grant (copies opened at the old version and moved to the new one), in
-    one `state-key-rotation` commit. Lost races retry until this device's own commit; only then
+    for every remaining grant, in one `state-key-rotation` commit. Their basis is
+    `rotatedScope` with the encrypted copy at the old version and the verified MemberSecret being
+    replaced; the core seals only for exactly its next keys (`mcp-keys-changed` otherwise). Lost races retry until this device's own commit; only then
     are the recorded grants removed and the floor raised. Unfinished rotations continue at each
     unlock, a flagged server rotates when such a member opens it, and a failure shows "The
     access could not be fully ended" with Retry. A member with only GrantManage revokes and

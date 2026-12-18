@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/mcp/data/repositories/mcp_repository_impl.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_crypto_service.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_server_material.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_state_key_rotation.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
@@ -13,6 +14,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../support/mcp_fixture.dart';
+import '../../support/vector_helpers.dart';
 
 class _Canonical extends Mock implements CanonicalEntryDetailService {}
 
@@ -211,4 +213,47 @@ void main() {
       mcpIds['grantId'],
     });
   });
+
+  test(
+    'the core seals nothing for keys that are not the next rotation',
+    () async {
+      await revoked.addRevoked(mcpVaultId, mcpEntryId, mcpIds['grantId']!);
+      when(
+        () => canonical.prepareMcpUpdate(
+          expected: any(named: 'expected'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          next: any(named: 'next'),
+        ),
+      ).thenAnswer((_) async {
+        // One version higher, but the policy key is the old one.
+        final current =
+            jsonDecode(utf8.decode(mcpSecretBytes('oauth')))
+                as Map<String, dynamic>;
+        final next =
+            jsonDecode(
+                  utf8.decode(
+                    McpCryptoService.rotatedMemberSecret(
+                      mcpSecretBytes('oauth'),
+                    ),
+                  ),
+                )
+                as Map<String, dynamic>;
+        (next['content'] as Map)['policyKey'] =
+            (current['content'] as Map)['policyKey'];
+        return (
+          body: <String, dynamic>{'baseRevision': '3'},
+          secret: canonicalVaultJson(next),
+          revision: '4',
+        );
+      });
+      await expectLater(
+        repository.rotateStateKey(mcpVaultId, mcpEntryId),
+        failsWith(McpErrorKind.accessNotEnded),
+      );
+      expect(remote.rotations, isEmpty);
+      expect(await revoked.revokedOn(mcpVaultId, mcpEntryId), {
+        mcpIds['grantId'],
+      });
+    },
+  );
 }

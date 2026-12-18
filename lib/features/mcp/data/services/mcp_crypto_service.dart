@@ -592,9 +592,9 @@ class McpCryptoService {
     };
   }
 
-  /// The Member copy of one grant's scope, under the Vault key: [copy] holds
-  /// the approved recipient and expiry every later package must keep.
-  ({McpGrantScope scope, Map<String, dynamic> copy}) openGrantScope(
+  /// The scope in the Member copy of one grant, under the Vault key. Every
+  /// later package hands the encrypted copy to the core instead.
+  McpGrantScope openGrantScope(
     McpServerMaterial material, {
     required McpVaultKey vaultKey,
     required String grantId,
@@ -608,17 +608,23 @@ class McpCryptoService {
       'vaultKeyVersion': vaultKey.version,
       'stateKeyVersion': material.stateKeyVersion,
     }, envelope);
-    return (
-      scope: McpGrantScope(
+    try {
+      return McpGrantScope(
         McpScopeKind.values.byName(copy['kind'] as String),
         tools: (copy['tools'] as List?)?.cast<String>() ?? const [],
-      ),
-      copy: copy,
-    );
+      );
+    } finally {
+      copy.clear();
+    }
   }
 
   /// The next package of a grant and the Member copy of its scope, both at
   /// the revision after [packageRevision]. The previous package is never read.
+  ///
+  /// [copy] is the encrypted Member copy of a later revision; the core opens
+  /// it itself and keeps its recipient and expiry, so no client can edit it.
+  /// Null is a member's new decision. In a state key rotation [previous] is
+  /// the verified MemberSecret the new one replaces.
   ({Map<String, dynamic> package, Map<String, dynamic> memberScope})
   sealNextPackage(
     McpServerMaterial material, {
@@ -631,10 +637,8 @@ class McpCryptoService {
     required VaultSigner signer,
     required McpVaultKey vaultKey,
     required DateTime now,
-
-    /// The opened copy whose recipient and expiry a reseal keeps; null for a
-    /// member's new decision.
-    Map<String, dynamic>? openedCopy,
+    Map<String, dynamic>? copy,
+    Uint8List? previous,
     DateTime? expiresAt,
   }) {
     final revision = nextRevision(packageRevision);
@@ -645,33 +649,63 @@ class McpCryptoService {
       if (scope.kind == McpScopeKind.selected)
         'tools': scope.tools.toSet().toList()..sort(),
     };
-    final package = core.mcpSealAccessPackage(
-      inputJson: jsonEncode({
-        ...material.scope,
-        'mcpRevision': server.revision,
-        'packageRevision': revision,
-        if (key != null)
-          'keyEntry': {'entryId': key.entryId, 'entryRevision': key.revision},
-        'grantId': grantId,
-        'agentId': recipient.agentId,
-        'agentAccessEpoch': recipient.accessEpoch,
-        'scope': scopeJson,
-        'recipientKeySuiteId': recipient.keySuiteId,
-        'recipientAgentKeyVersion': recipient.keyVersion,
-        'vaultSigningPublication': signer.publication.toJson(),
-        // The core refuses another Agent key than the copy names, and an
-        // expired grant.
-        'basis': openedCopy == null
-            ? {'kind': 'newDecision'}
-            : {'kind': 'openedScope', 'copy': openedCopy, 'now': instant(now)},
-      }),
-      memberSecret: server.bytes,
-      keyMemberSecret: key?.bytes,
-      recipientPublicKey: base64Decode(recipient.publicKey),
-      vaultSigningPrivateKey: signer.privateKey,
-    );
+    final input = {
+      ...material.scope,
+      'mcpRevision': server.revision,
+      'packageRevision': revision,
+      if (key != null)
+        'keyEntry': {'entryId': key.entryId, 'entryRevision': key.revision},
+      'grantId': grantId,
+      'agentId': recipient.agentId,
+      'agentAccessEpoch': recipient.accessEpoch,
+      'scope': scopeJson,
+      'recipientKeySuiteId': recipient.keySuiteId,
+      'recipientAgentKeyVersion': recipient.keyVersion,
+      'vaultSigningPublication': signer.publication.toJson(),
+      'basis': copy == null
+          ? {'kind': 'newDecision'}
+          : {
+              'kind': previous == null ? 'openedScope' : 'rotatedScope',
+              'copy': copy,
+              'vaultKeyVersion': vaultKey.version,
+              'now': instant(now),
+            },
+    };
+    final recipientKey = base64Decode(recipient.publicKey);
+    if (copy != null) {
+      // The core refuses another Agent key than the copy names, an expired
+      // grant and, in a rotation, anything but the next keys of [previous].
+      final sealed =
+          jsonDecode(
+                core.mcpResealAccessPackage(
+                  inputJson: jsonEncode(input),
+                  memberSecret: server.bytes,
+                  keyMemberSecret: key?.bytes,
+                  recipientPublicKey: recipientKey,
+                  vaultSigningPrivateKey: signer.privateKey,
+                  vaultKey: vaultKey.handle,
+                  previousMemberSecret: previous,
+                ),
+              )
+              as Map<String, dynamic>;
+      return (
+        package: sealed['package'] as Map<String, dynamic>,
+        memberScope: sealed['memberScope'] as Map<String, dynamic>,
+      );
+    }
+    final sealed =
+        jsonDecode(
+              core.mcpSealAccessPackage(
+                inputJson: jsonEncode(input),
+                memberSecret: server.bytes,
+                keyMemberSecret: key?.bytes,
+                recipientPublicKey: recipientKey,
+                vaultSigningPrivateKey: signer.privateKey,
+              ),
+            )
+            as Map<String, dynamic>;
     return (
-      package: jsonDecode(package) as Map<String, dynamic>,
+      package: sealed['package'] as Map<String, dynamic>,
       memberScope: _seal(
         'mcpGrantScope',
         vaultKey.handle,
@@ -688,13 +722,9 @@ class McpCryptoService {
             'agentAccessEpoch': recipient.accessEpoch,
             'agentKeyVersion': recipient.keyVersion,
             'keySuiteId': recipient.keySuiteId,
-            'publicKey': base64Url
-                .encode(base64Decode(recipient.publicKey))
-                .replaceAll('=', ''),
+            'publicKey': base64Url.encode(recipientKey).replaceAll('=', ''),
           },
-          'expiresAt': openedCopy == null
-              ? (expiresAt == null ? null : instant(expiresAt))
-              : openedCopy['expiresAt'],
+          'expiresAt': expiresAt == null ? null : instant(expiresAt),
           'stateKeyVersion': material.stateKeyVersion,
         },
       ),
