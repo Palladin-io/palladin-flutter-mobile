@@ -6514,7 +6514,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get guardiansAllChoice => 'All';
+  String get guardiansAgentsChoice => 'What happens to the agents';
 
   @override
   String get guardiansDeactivate => 'Deactivate';

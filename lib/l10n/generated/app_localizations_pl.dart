@@ -6589,7 +6589,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get guardiansAllChoice => 'Wszyscy';
+  String get guardiansAgentsChoice => 'Co zrobić z agentami';
 
   @override
   String get guardiansDeactivate => 'Dezaktywuj';

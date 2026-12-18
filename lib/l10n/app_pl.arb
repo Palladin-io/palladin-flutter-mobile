@@ -1956,7 +1956,7 @@
   "guardiansRotationWeb": "W panelu webowym",
   "guardiansForeignVault": "Sejf, do którego nie masz dostępu",
   "guardiansMemberOwned": "Agenci tej osoby: {count}",
-  "guardiansAllChoice": "Wszyscy",
+  "guardiansAgentsChoice": "Co zrobić z agentami",
   "guardiansDeactivate": "Dezaktywuj",
   "guardiansRemoveMember": "Usuń z organizacji",
   "guardiansSoleTitle": "Jedyna osoba w sejfach: {count}",

@@ -350,7 +350,7 @@ void main() {
     }
 
     Future<void> chooseAll(WidgetTester tester, String choice) async {
-      await tap(tester, 'All');
+      await tap(tester, 'What happens to the agents');
       await tester.tap(find.text(choice).last);
       await tester.pumpAndSettle();
     }

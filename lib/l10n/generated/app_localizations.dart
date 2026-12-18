@@ -11291,11 +11291,11 @@ abstract class AppLocalizations {
   /// **'Agents owned: {count}'**
   String guardiansMemberOwned(int count);
 
-  /// No description provided for @guardiansAllChoice.
+  /// No description provided for @guardiansAgentsChoice.
   ///
   /// In en, this message translates to:
-  /// **'All'**
-  String get guardiansAllChoice;
+  /// **'What happens to the agents'**
+  String get guardiansAgentsChoice;
 
   /// No description provided for @guardiansDeactivate.
   ///

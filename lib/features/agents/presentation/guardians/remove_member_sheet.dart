@@ -100,7 +100,10 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
               AgentMetadataCard(rows: rows)
             else ...[
               _ChoiceRow(
-                label: l10n.guardiansAllChoice,
+                leading: _AgentStack(agents: _agents),
+                leadingWidth: _AgentStack.marksWidth(_agents),
+                leadingText: _AgentStack.moreText(_agents),
+                label: l10n.guardiansAgentsChoice,
                 value: _commonChoice(l10n),
                 valueColor: _owners.isEmpty ? AppColors.brandRed : null,
                 icon: Icons.expand_more,
@@ -121,20 +124,32 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
               _ChoiceRow(
                 label: l10n.guardiansOneByOne,
                 value: _distribution(l10n),
-                icon: _eachOpen ? Icons.expand_less : Icons.expand_more,
+                icon: Icons.expand_more,
                 expanded: _eachOpen,
-                padding: EdgeInsets.only(
-                  top: AppSpacing.xs,
-                  bottom: _eachOpen ? AppSpacing.innerGap : AppSpacing.xs,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 onTap: () => setState(() => _eachOpen = !_eachOpen),
               ),
-              if (_eachOpen) AgentMetadataCard(rows: rows),
+              // The sheet grows with the list, so its actions move smoothly.
+              AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _eachOpen
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                        ),
+                        child: AgentMetadataCard(rows: rows),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
             ],
           ],
           // With the footer's own top padding this keeps one section gap
           // above the pinned zone; a collapsed header already ends in it.
-          if (_agents.length <= _collapseAbove || _eachOpen)
+          if (_agents.length <= _collapseAbove)
             const SizedBox(height: AppSpacing.xs),
         ],
       ),
@@ -263,8 +278,67 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   }
 }
 
+/// The first few Agents and how many more, so the shared choice reads as
+/// these Agents.
+class _AgentStack extends StatelessWidget {
+  const _AgentStack({required this.agents});
+
+  static const _shown = 3;
+  static const _size = 22.0;
+  static const _step = 14.0;
+
+  final List<Agent> agents;
+
+  static double marksWidth(List<Agent> agents) =>
+      _size + _step * (agents.length.clamp(1, _shown) - 1) + AppSpacing.xs;
+
+  static String? moreText(List<Agent> agents) =>
+      agents.length > _shown ? '+${agents.length - _shown}' : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = agents.take(_shown).toList();
+    final more = agents.length - first.length;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: _size + _step * (first.length - 1),
+          height: _size,
+          child: Stack(
+            children: [
+              for (final (index, agent) in first.indexed)
+                Positioned(
+                  left: _step * index,
+                  child: AgentAvatar(
+                    agentId: agent.agentId,
+                    name: agent.name,
+                    iconKey: agent.iconKey,
+                    iconColor: agent.iconColor,
+                    size: _size,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (more > 0) ...[
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            '+$more',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.onSurfaceMuted(Theme.of(context).brightness),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// Compact choice row in the section label rhythm: label, chevron and the
-/// current value; no band below it.
+/// current value, which moves under the label when both do not fit.
 class _ChoiceRow extends StatelessWidget {
   const _ChoiceRow({
     required this.label,
@@ -272,6 +346,9 @@ class _ChoiceRow extends StatelessWidget {
     required this.icon,
     required this.padding,
     required this.onTap,
+    this.leading,
+    this.leadingWidth,
+    this.leadingText,
     this.valueColor,
     this.expanded,
   });
@@ -282,13 +359,50 @@ class _ChoiceRow extends StatelessWidget {
   final IconData icon;
   final EdgeInsets padding;
   final VoidCallback onTap;
+  final Widget? leading;
 
-  /// Set for a row that expands content below it.
+  /// Width of [leading] apart from its [leadingText], for the fit check.
+  final double? leadingWidth;
+  final String? leadingText;
+
+  /// Set for a row that expands content below it; turns the chevron.
   final bool? expanded;
 
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final labelStyle = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      color: AppColors.onSurface(brightness),
+    );
+    final valueStyle = TextStyle(
+      fontSize: 12,
+      color: valueColor ?? AppColors.onSurfaceMuted(brightness),
+    );
+    final head = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (leading != null) ...[
+          leading!,
+          const SizedBox(width: AppSpacing.innerGap),
+        ],
+        Flexible(child: Text(label, maxLines: 1, style: labelStyle)),
+        const SizedBox(width: AppSpacing.xs),
+        AnimatedRotation(
+          turns: expanded == true ? 0.5 : 0,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: Icon(
+            icon,
+            size: 16,
+            color: AppColors.onSurfaceSubtle(brightness),
+          ),
+        ),
+      ],
+    );
     return Semantics(
       button: true,
       expanded: expanded,
@@ -299,44 +413,78 @@ class _ChoiceRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: padding,
-          child: Row(
-            children: [
-              // The label stays on one line; a long value shortens instead.
-              Flexible(
-                flex: 0,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.onSurface(brightness),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Icon(
-                icon,
-                size: 16,
-                color: AppColors.onSurfaceSubtle(brightness),
-              ),
-              const SizedBox(width: AppSpacing.innerGap),
-              Expanded(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: valueColor ?? AppColors.onSurfaceMuted(brightness),
-                  ),
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final valueText = Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: valueStyle,
+              );
+              if (_fits(
+                context,
+                constraints.maxWidth,
+                labelStyle,
+                valueStyle,
+              )) {
+                return Row(
+                  children: [
+                    head,
+                    const SizedBox(width: AppSpacing.innerGap),
+                    Expanded(child: valueText),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  head,
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(value, style: valueStyle),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
+  }
+
+  /// Leading marks, label, chevron and the whole value on one line.
+  bool _fits(
+    BuildContext context,
+    double width,
+    TextStyle labelStyle,
+    TextStyle valueStyle,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final result = painter.width;
+      painter.dispose();
+      return result;
+    }
+
+    final marks = leadingWidth;
+    return (marks == null
+                ? 0
+                : marks +
+                      measure(leadingText ?? '', labelStyle) +
+                      AppSpacing.innerGap) +
+            measure(label, labelStyle) +
+            AppSpacing.xs +
+            16 +
+            AppSpacing.innerGap +
+            measure(value, valueStyle) <=
+        width;
   }
 }

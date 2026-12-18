@@ -5316,7 +5316,7 @@
   "guardiansForeignVault": "A vault you have no access to",
   "guardiansMemberOwned": "Agents owned: {count}",
   "@guardiansMemberOwned": {"placeholders": {"count": {"type": "int"}}},
-  "guardiansAllChoice": "All",
+  "guardiansAgentsChoice": "What happens to the agents",
   "guardiansDeactivate": "Deactivate",
   "guardiansRemoveMember": "Remove from organization",
   "guardiansSoleTitle": "Only person in vaults: {count}",
