@@ -16,6 +16,12 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
   (`McpCryptoService.shownDocuments`). Key handles never leave the UI isolate; other objects
   open synchronously. `McpClassificationSheet` returns the choice; the write names
   the server the sheet was opened from.
+- **Catalog changes:** in approval mode a proposal made for the shown catalog opens with the
+  catalog (core thread, worker isolate) and shows as added, changed and removed tools above the
+  approved catalog. Approving seals exactly the opened proposal as the next catalog and the next
+  policy approving its tools; rejecting seals nothing. A change decided meanwhile fails as
+  `changed`, so the newer one shows. The Inbox item `mcp_catalog_pending` opens Tools; Reject
+  there rejects only the change it names. Both need VaultManage and GrantManage.
 - **Agents:** the shared `ContextGrantsTab` with `mcpVaultId`. `McpGrantScopeSheet` returns the
   new scope; `OrgGrantsCubit.changeMcpScope` passes it on. An `McpAccess` card offers no
   grant-again.

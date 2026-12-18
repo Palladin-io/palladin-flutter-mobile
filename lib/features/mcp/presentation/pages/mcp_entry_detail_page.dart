@@ -26,7 +26,9 @@ import '../../domain/entities/mcp_server.dart';
 import '../../domain/exceptions/mcp_exceptions.dart';
 import '../cubit/mcp_server_cubit.dart';
 import '../mcp_format.dart';
+import '../widgets/mcp_catalog_change_card.dart';
 import '../widgets/mcp_classification_sheet.dart';
+import '../widgets/mcp_tool_change_sheet.dart';
 import '../widgets/mcp_details_tab.dart';
 import '../widgets/mcp_tool_browser.dart';
 
@@ -36,11 +38,15 @@ class McpEntryDetailPage extends StatelessWidget {
     super.key,
     required this.entry,
     this.openAgentsTab = false,
+    this.openToolsTab = false,
   });
 
   /// Presentation from the list; the page reads the current head itself.
   final EntryEntity entry;
   final bool openAgentsTab;
+
+  /// Opens on Tools, where a pending catalog change is decided.
+  final bool openToolsTab;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -86,7 +92,14 @@ class McpEntryDetailPage extends StatelessWidget {
           },
         ),
       ],
-      child: _McpEntryDetailView(entry: entry, openAgentsTab: openAgentsTab),
+      child: _McpEntryDetailView(
+        entry: entry,
+        initialTab: openAgentsTab
+            ? _McpEntryDetailViewState._agentsTabIndex
+            : openToolsTab
+            ? _McpEntryDetailViewState._toolsTabIndex
+            : 0,
+      ),
     ),
   );
 
@@ -101,10 +114,10 @@ class McpEntryDetailPage extends StatelessWidget {
 }
 
 class _McpEntryDetailView extends StatefulWidget {
-  const _McpEntryDetailView({required this.entry, required this.openAgentsTab});
+  const _McpEntryDetailView({required this.entry, required this.initialTab});
 
   final EntryEntity entry;
-  final bool openAgentsTab;
+  final int initialTab;
 
   @override
   State<_McpEntryDetailView> createState() => _McpEntryDetailViewState();
@@ -113,6 +126,7 @@ class _McpEntryDetailView extends StatefulWidget {
 class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     with SingleTickerProviderStateMixin {
   static const _tabCount = 4;
+  static const _toolsTabIndex = 1;
   static const _agentsTabIndex = 2;
   static const _padding = EdgeInsets.fromLTRB(
     AppSpacing.screenH,
@@ -124,7 +138,7 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
   late final TabController _tabs = TabController(
     length: _tabCount,
     vsync: this,
-    initialIndex: widget.openAgentsTab ? _agentsTabIndex : 0,
+    initialIndex: widget.initialTab,
   )..addListener(() => setState(() {}));
 
   @override
@@ -225,20 +239,86 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
         onRetry: context.read<McpServerCubit>().load,
       );
     }
+    final change = server.catalogChange;
     return CustomScrollView(
       slivers: [
         SliverPadding(
           padding: _padding,
-          sliver: McpToolBrowser(
-            tools: tools,
-            skippedToolCount: server.skippedToolCount,
-            onOpen: canClassify && !state.busy
-                ? (tool) => _classify(server, tool)
-                : null,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (change != null)
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SectionLabel(
+                        AppLocalizations.of(context)!.mcpCatalogPendingTitle,
+                      ),
+                      McpCatalogChangeCard(
+                        change: change,
+                        busy: state.busy,
+                        onOpen: (item) =>
+                            McpToolChangeSheet.show(context, item),
+                        onDecide: canClassify
+                            ? (approve) => _decide(server, approve)
+                            : null,
+                      ),
+                      if (change.skippedToolCount > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.innerGap,
+                          ),
+                          child: Text(
+                            AppLocalizations.of(
+                              context,
+                            )!.mcpToolsSkipped(change.skippedToolCount),
+                            style: TextStyle(
+                              color: AppColors.onSurfaceSubtle(
+                                Theme.of(context).brightness,
+                              ),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: AppSpacing.section),
+                      _SectionLabel(
+                        AppLocalizations.of(context)!.mcpCatalogApprovedTitle,
+                      ),
+                    ],
+                  ),
+                ),
+              McpToolBrowser(
+                tools: tools,
+                skippedToolCount: server.skippedToolCount,
+                onOpen: canClassify && !state.busy
+                    ? (tool) => _classify(server, tool)
+                    : null,
+              ),
+            ],
           ),
         ),
       ],
     );
+  }
+
+  Future<void> _decide(McpServer server, bool approve) async {
+    final cubit = context.read<McpServerCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    await cubit.decideCatalogChange(server, approve: approve);
+    final state = cubit.state;
+    if (state is! McpServerLoaded || state.error != null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            approve
+                ? l10n.mcpCatalogApprovedToast
+                : l10n.mcpCatalogRejectedToast,
+          ),
+        ),
+      );
   }
 
   Future<void> _classify(McpServer server, McpTool tool) async {
@@ -378,4 +458,23 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.innerGap),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: AppColors.onSurfaceMuted(Theme.of(context).brightness),
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+  );
 }

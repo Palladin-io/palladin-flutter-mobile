@@ -103,7 +103,8 @@ class InboxNotification {
       actionState == NotificationActionState.pending &&
       (type == 'grant_pending' ||
           type == 'agent_pending' ||
-          type == 'submission_pending');
+          type == 'submission_pending' ||
+          type == 'mcp_catalog_pending');
 
   /// A pending-request type (grant/agent) that has since been resolved. The
   /// backend collapses these server-side; the client hides them too as
@@ -113,7 +114,8 @@ class InboxNotification {
       !isTrashedSubmission &&
       (type == 'grant_pending' ||
           type == 'agent_pending' ||
-          type == 'submission_pending');
+          type == 'submission_pending' ||
+          type == 'mcp_catalog_pending');
 
   /// A denied submission still in the 30-day trash, marked locally from the
   /// authorized trashed list; its card offers Restore.
@@ -124,6 +126,9 @@ class InboxNotification {
   String? get grantId => _str('grantId');
   String? get vaultId => _str('vaultId');
   String? get entryId => _str('entryId');
+
+  /// The MCP catalog change an `mcp_catalog_pending` item is about.
+  String? get changeId => _str('changeId');
   String? get agentId => _str('agentId');
   String? get submissionId => _str('submissionId');
 

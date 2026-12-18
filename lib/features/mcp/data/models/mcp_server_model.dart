@@ -48,16 +48,19 @@ class McpServerModel {
 /// A tool change an Agent detected and a member has not decided about.
 class McpProposalModel {
   const McpProposalModel({
+    required this.changeId,
     required this.baseCatalogRevision,
     required this.proposal,
   });
 
   factory McpProposalModel.fromJson(Map<String, dynamic> json) =>
       McpProposalModel(
+        changeId: json['changeId'] as String,
         baseCatalogRevision: json['baseCatalogRevision'] as String,
         proposal: json['proposal'] as Map<String, dynamic>,
       );
 
+  final String changeId;
   final String baseCatalogRevision;
   final Map<String, dynamic> proposal;
 }

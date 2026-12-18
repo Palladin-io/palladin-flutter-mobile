@@ -192,6 +192,10 @@ class McpServerCubit extends Cubit<McpServerState> {
     McpToolClassification? value,
   ) => _write((_) => repository.classifyTool(shown, tool, value));
 
+  /// Decides the change on [shown]; a newer one shows instead when it moved.
+  Future<void> decideCatalogChange(McpServer shown, {required bool approve}) =>
+      _write((_) => repository.decideCatalogChange(shown, approve: approve));
+
   Future<void> _write(
     Future<void> Function(McpServer server) action, {
     (McpSetting, bool)? pendingSetting,

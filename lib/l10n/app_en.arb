@@ -5367,5 +5367,24 @@
   "mcpAgentKeyChangedAny": "The Agent now uses a different key. Revoke its access first, then grant it again.",
   "mcpGrantExpired": "This access has expired.",
   "mcpAgentKeyLabel": "Agent key",
-  "mcpAgentKeyNotApproved": "Not approved. Revoke access, then grant it again."
+  "mcpAgentKeyNotApproved": "Not approved. Revoke access, then grant it again.",
+  "mcpCatalogAdded": "Added",
+  "mcpCatalogRemoved": "Removed",
+  "mcpCatalogBefore": "Before",
+  "mcpCatalogAfter": "After",
+  "mcpCatalogApprove": "Approve change",
+  "mcpCatalogReject": "Reject",
+  "mcpCatalogApprovedToast": "Catalog change approved",
+  "mcpCatalogRejectedToast": "Catalog change rejected",
+  "mcpCatalogPendingTitle": "Pending catalog change",
+  "mcpCatalogApprovedTitle": "Approved catalog",
+  "notifTitleMcpCatalogPending": "Catalog change",
+  "notifSubMcpCatalogPending": "Detected by {agent}",
+  "@notifSubMcpCatalogPending": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  }
 }

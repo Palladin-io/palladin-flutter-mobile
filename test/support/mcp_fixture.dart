@@ -166,6 +166,47 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
     'tokenState': mcpEnvelope('token-state'),
   };
   final policies = <Map<String, Object?>>[];
+
+  /// Catalog decisions by change id; null means rejected.
+  final decisions = <(String, Map<String, dynamic>?)>[];
+
+  @override
+  Future<void> approveCatalogChange(
+    String vaultId,
+    String entryId,
+    String changeId,
+    Map<String, Object?> decision,
+  ) async {
+    decisions.add((changeId, _wire(decision)));
+    _write();
+  }
+
+  @override
+  Future<void> rejectCatalogChange(
+    String vaultId,
+    String entryId,
+    String changeId,
+  ) async {
+    decisions.add((changeId, null));
+    _write();
+  }
+
+  /// A change an Agent proposed for the approved catalog of [requireApproval].
+  void proposeChange({String baseCatalogRevision = '5'}) => body['proposal'] = {
+    'changeId': mcpIds['otherId'],
+    'baseCatalogRevision': baseCatalogRevision,
+    'proposal': jsonDecode(
+      core.mcpSealObject(
+        kind: 'mcpCatalogProposal',
+        key: mcpMaterial().catalogKey,
+        contextJson: jsonEncode({
+          ...mcpScope,
+          'baseCatalogRevision': baseCatalogRevision,
+        }),
+        documentJson: jsonEncode(mcpObject('proposal')['document']),
+      ),
+    ),
+  };
   final catalogs = <Map<String, Object?>>[];
 
   /// Scope changes by grant id, in order.

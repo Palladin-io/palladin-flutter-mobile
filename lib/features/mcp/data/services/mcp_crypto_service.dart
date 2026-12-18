@@ -18,6 +18,7 @@ final class McpShownDocuments implements McpShownRevision {
     required this.catalogRevision,
     required this.catalog,
     required this.proposal,
+    this.proposalDocument,
   });
 
   final String policyRevision;
@@ -27,6 +28,9 @@ final class McpShownDocuments implements McpShownRevision {
   /// Null when the catalog does not verify; its tools are never shown then.
   final Map<String, dynamic>? catalog;
   final McpProposalModel? proposal;
+
+  /// The opened proposal of a change offered for a decision.
+  final Map<String, dynamic>? proposalDocument;
 
   Map<String, dynamic> policyWithAgentReconnect(bool enabled) => {
     ...policy,
@@ -65,6 +69,13 @@ final class McpVaultKey {
   final int version;
 }
 
+/// Opened policy, and the catalog and proposal as text for a worker isolate.
+typedef McpOpenedTexts = ({
+  Map<String, dynamic> policy,
+  String? catalog,
+  String? proposal,
+});
+
 /// An opened Entry of an access package. The caller wipes [bytes].
 final class McpPackageSecret {
   const McpPackageSecret({
@@ -89,7 +100,7 @@ class McpCryptoService {
 
   /// Opens the policy and the catalog with the server's keys. The catalog
   /// stays text: [shownDocuments] decodes it away from the UI isolate.
-  Future<({Map<String, dynamic> policy, String? catalog})> openDocuments(
+  Future<McpOpenedTexts> openDocuments(
     McpSession session,
     McpServerMaterial material,
     McpServerModel server,
@@ -99,35 +110,87 @@ class McpCryptoService {
       'policyRevision': server.policyRevision,
       'stateKeyVersion': material.stateKeyVersion,
     }, server.policy);
+    final catalog = await _openCatalog(session, material, server, policy);
     return (
       policy: policy,
-      catalog: await _openCatalog(session, material, server, policy),
+      catalog: catalog,
+      proposal: catalog == null
+          ? null
+          : await _openProposal(session, material, server, policy),
     );
+  }
+
+  /// Only a change made for the shown catalog of a server in approval mode is
+  /// offered for a decision; the Agent runtime handles the rest.
+  Future<String?> _openProposal(
+    McpSession session,
+    McpServerMaterial material,
+    McpServerModel server,
+    Map<String, dynamic> policy,
+  ) async {
+    final proposal = server.proposal;
+    if (proposal == null ||
+        proposal.baseCatalogRevision != server.catalogRevision ||
+        policy['autoApproveToolChanges'] == true) {
+      return null;
+    }
+    session.requireCurrent();
+    String? opened;
+    try {
+      opened = await core.mcpOpenObjectAsync(
+        kind: 'mcpCatalogProposal',
+        key: material.catalogKey,
+        contextJson: jsonEncode({
+          ...material.scope,
+          'baseCatalogRevision': proposal.baseCatalogRevision,
+        }),
+        envelopeJson: jsonEncode(proposal.proposal),
+      );
+    } on core.PalladinCryptoException {
+      opened = null;
+    }
+    session.requireCurrent();
+    return opened;
   }
 
   /// Decodes an opened catalog of up to 1000 tools and classifies each tool
   /// in a worker isolate; no key leaves the UI isolate. Tools are null when
   /// the catalog cannot be shown.
-  Future<(McpShownDocuments, List<McpTool>?)> shownDocuments(
+  Future<(McpShownDocuments, List<McpTool>?, McpCatalogChange?)> shownDocuments(
     McpServerModel server,
-    ({Map<String, dynamic> policy, String? catalog}) opened, {
+    McpOpenedTexts opened, {
     required DateTime now,
   }) async {
     final init = workerInit;
     final policy = opened.policy;
     final text = opened.catalog;
-    final (catalog, tools) = text == null
-        ? (null, null)
+    final proposalText = opened.proposal;
+    final changeId = server.proposal?.changeId;
+    final (catalog, tools, proposal, change) = text == null
+        ? (null, null, null, null)
         : await Isolate.run(() async {
             await init();
+            const crypto = McpCryptoService();
             final catalog = jsonDecode(text) as Map<String, dynamic>;
+            final List<McpTool> tools;
+            try {
+              tools = crypto.tools(catalog, policy, now: now);
+            } on core.PalladinCryptoException {
+              return (catalog, null, null, null);
+            }
+            if (proposalText == null || changeId == null) {
+              return (catalog, tools, null, null);
+            }
+            final proposal = jsonDecode(proposalText) as Map<String, dynamic>;
             try {
               return (
                 catalog,
-                const McpCryptoService().tools(catalog, policy, now: now),
+                tools,
+                proposal,
+                crypto._change(changeId, catalog, tools, proposal, policy, now),
               );
             } on core.PalladinCryptoException {
-              return (catalog, null);
+              return (catalog, tools, null, null);
             }
           });
     return (
@@ -137,8 +200,50 @@ class McpCryptoService {
         catalogRevision: server.catalogRevision,
         catalog: catalog,
         proposal: server.proposal,
+        proposalDocument: proposal,
       ),
       tools,
+      change,
+    );
+  }
+
+  /// Added, changed and removed tools of [proposal] against the approved
+  /// [catalog]; an unchanged digest is no change.
+  McpCatalogChange _change(
+    String changeId,
+    Map<String, dynamic> catalog,
+    List<McpTool> approved,
+    Map<String, dynamic> proposal,
+    Map<String, dynamic> policy,
+    DateTime now,
+  ) {
+    final digests = {
+      for (final tool in _tools(catalog))
+        tool['name'] as String: tool['toolDigest'],
+    };
+    final before = {for (final tool in approved) tool.name: tool};
+    final after = tools(proposal, policy, now: now);
+    final proposed = {
+      for (final tool in _tools(proposal))
+        tool['name'] as String: tool['toolDigest'],
+    };
+    return McpCatalogChange(
+      changeId: changeId,
+      skippedToolCount: proposal['skippedToolCount'] as int? ?? 0,
+      tools: [
+        for (final tool in after)
+          if (!digests.containsKey(tool.name))
+            McpToolChange(kind: McpCatalogChangeKind.added, tool: tool)
+          else if (digests[tool.name] != proposed[tool.name])
+            McpToolChange(
+              kind: McpCatalogChangeKind.changed,
+              tool: tool,
+              before: before[tool.name],
+            ),
+        for (final tool in approved)
+          if (!proposed.containsKey(tool.name))
+            McpToolChange(kind: McpCatalogChangeKind.removed, tool: tool),
+      ],
     );
   }
 
@@ -220,6 +325,27 @@ class McpCryptoService {
     'policyRevision': nextRevision(policyRevision),
     'stateKeyVersion': material.stateKeyVersion,
   }, policy);
+
+  /// The approved proposal as the next catalog, and the next policy approving
+  /// exactly its tools.
+  Map<String, Object?> sealApprovedChange(
+    McpServerMaterial material,
+    McpShownDocuments shown,
+    Map<String, dynamic> proposal,
+  ) => {
+    'expectedCatalogRevision': shown.catalogRevision,
+    'catalogRef': proposal['catalogRef'],
+    'catalog': _seal('mcpCatalog', material.catalogKey, {
+      ...material.scope,
+      'catalogRevision': nextRevision(shown.catalogRevision),
+    }, proposal),
+    'expectedPolicyRevision': shown.policyRevision,
+    'policy': sealNextPolicy(material, shown.policyRevision, {
+      ...shown.policy,
+      'approvedCatalogRef': proposal['catalogRef'],
+      'approvedToolsDigest': approvedToolsDigest(proposal),
+    }),
+  };
 
   /// Publishes a proposal made for the shown catalog. Its producer compared
   /// full definitions, so the document is sealed unchanged.

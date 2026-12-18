@@ -6526,4 +6526,42 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpAgentKeyNotApproved =>
       'Not approved. Revoke access, then grant it again.';
+
+  @override
+  String get mcpCatalogAdded => 'Added';
+
+  @override
+  String get mcpCatalogRemoved => 'Removed';
+
+  @override
+  String get mcpCatalogBefore => 'Before';
+
+  @override
+  String get mcpCatalogAfter => 'After';
+
+  @override
+  String get mcpCatalogApprove => 'Approve change';
+
+  @override
+  String get mcpCatalogReject => 'Reject';
+
+  @override
+  String get mcpCatalogApprovedToast => 'Catalog change approved';
+
+  @override
+  String get mcpCatalogRejectedToast => 'Catalog change rejected';
+
+  @override
+  String get mcpCatalogPendingTitle => 'Pending catalog change';
+
+  @override
+  String get mcpCatalogApprovedTitle => 'Approved catalog';
+
+  @override
+  String get notifTitleMcpCatalogPending => 'Catalog change';
+
+  @override
+  String notifSubMcpCatalogPending(String agent) {
+    return 'Detected by $agent';
+  }
 }

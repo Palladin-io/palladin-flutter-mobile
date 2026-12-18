@@ -7,6 +7,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../mcp/domain/exceptions/mcp_exceptions.dart';
+import '../../../mcp/domain/repositories/mcp_repository.dart';
+import '../../../mcp/presentation/mcp_format.dart';
+
 import '../../../../core/router/app_router.dart';
 import '../../../../core/crypto/vault_session_store.dart';
 import '../../../../core/permissions.dart';
@@ -204,6 +208,10 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
         await _reviewSubmission(item);
         return;
       }
+      if (item.type == 'mcp_catalog_pending') {
+        await _reviewMcpCatalogChange(item);
+        return;
+      }
     }
     if (item.type.startsWith('submission_')) return;
     await _deepLink(item);
@@ -309,6 +317,55 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
           ? auth.privateKey
           : null,
     );
+  }
+
+  /// MCP decisions open the server's MemberSecret, so they need both.
+  bool _canDecideMcp() {
+    final auth = context.read<AuthBloc>().state;
+    const needed = Permissions.grantManage | Permissions.vaultManage;
+    return auth is AuthAuthenticated && (auth.permissions & needed) == needed;
+  }
+
+  Future<void> _reviewMcpCatalogChange(InboxNotification item) async {
+    final vaultId = item.vaultId;
+    final entryId = item.entryId;
+    if (vaultId == null || entryId == null) return;
+    final auth = context.read<AuthBloc>().state;
+    if (auth is! AuthAuthenticated || !_canOpenEntry(vaultId, auth)) return;
+    final entry = await getIt<NotificationPresentationResolver>().resolveEntry(
+      vaultId,
+      entryId,
+    );
+    if (!mounted || entry == null) return;
+    final notifications = context.read<NotificationCenterCubit>();
+    await EntryDetailPage.push(context, entry: entry, openMcpTools: true);
+    await notifications.refresh();
+  }
+
+  /// Rejects only the change this item names; a newer one opens instead.
+  Future<void> _rejectMcpCatalogChange(InboxNotification item) async {
+    final vaultId = item.vaultId;
+    final entryId = item.entryId;
+    if (vaultId == null || entryId == null || !_canDecideMcp()) return;
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final notifications = context.read<NotificationCenterCubit>();
+    final repository = getIt<McpRepository>();
+    try {
+      final server = await repository.server(vaultId, entryId);
+      if (server.catalogChange?.changeId != item.changeId) {
+        throw const McpException(McpErrorKind.changed);
+      }
+      await repository.decideCatalogChange(server, approve: false);
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.mcpCatalogRejectedToast)),
+      );
+    } on McpException catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(mcpErrorMessage(l10n, error.kind))),
+      );
+    }
+    await notifications.refresh();
   }
 
   bool _canManageGrants() {
@@ -558,8 +615,9 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
   }
 
   void _showEntryNavigationError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Secondary footer action (Deny) for the two action-required pending types.
@@ -572,7 +630,11 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
       await _denyAgent(item);
       return;
     }
-    if (item.type == 'submission_pending') await _denySubmission(item);
+    if (item.type == 'submission_pending') {
+      await _denySubmission(item);
+      return;
+    }
+    if (item.type == 'mcp_catalog_pending') await _rejectMcpCatalogChange(item);
   }
 
   // ── build ────────────────────────────────────────────────────────────
@@ -980,18 +1042,30 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
     // mutating actions (Approve / Deny). Every other card is an immutable log
     // entry with at most a non-mutating "View" deep-link.
     if (item.isOpenAction) {
+      final auth = context.read<AuthBloc>().state;
+      const mcpWork = Permissions.grantManage | Permissions.vaultManage;
+      // An MCP decision needs both; Review still opens the server.
+      final canDecide =
+          item.type != 'mcp_catalog_pending' ||
+          (auth is AuthAuthenticated &&
+              (auth.permissions & mcpWork) == mcpWork);
       return NotificationCard(
         item: item,
         onTap: onTap,
-        onSecondary: onSecondary,
-        secondaryLabel: l10n.approvalDeny,
+        onSecondary: canDecide ? onSecondary : null,
+        secondaryLabel: item.type == 'mcp_catalog_pending'
+            ? l10n.mcpCatalogReject
+            : l10n.approvalDeny,
         onPrimary: onTap,
         primaryLabel: switch (item.type) {
           'agent_pending' => l10n.inboxAcceptAction,
-          'submission_pending' => l10n.inboxReviewAction,
+          'submission_pending' ||
+          'mcp_catalog_pending' => l10n.inboxReviewAction,
           _ => l10n.approvalApprove,
         },
-        primaryIcon: item.type == 'submission_pending'
+        primaryIcon:
+            item.type == 'submission_pending' ||
+                item.type == 'mcp_catalog_pending'
             ? Icons.visibility_outlined
             : Icons.check,
         isBusy: _busy,

@@ -237,10 +237,7 @@ void main() {
 
       test('is opened while the session lasts', () async {
         final opened = await openAfter(() {});
-        expect(
-          (opened! as ({Map<String, dynamic> policy, String? catalog})).catalog,
-          isNotNull,
-        );
+        expect((opened! as McpOpenedTexts).catalog, isNotNull);
       });
 
       test('is dropped when a lock comes first', () async {
@@ -330,6 +327,7 @@ void main() {
       remote.body['catalogRevision'] = '4';
       remote.body['catalog'] = mcpEnvelope('catalog');
       remote.body['proposal'] = {
+        'changeId': mcpIds['otherId'],
         'baseCatalogRevision': '4',
         'proposal': mcpEnvelope('proposal'),
       };
@@ -356,6 +354,7 @@ void main() {
     test('a change made for another catalog is left to the Agent', () async {
       remote.requireApproval();
       remote.body['proposal'] = {
+        'changeId': mcpIds['otherId'],
         'baseCatalogRevision': '4',
         'proposal': mcpEnvelope('proposal'),
       };
@@ -442,5 +441,87 @@ void main() {
         );
       });
     }
+  });
+
+  group('catalog change', () {
+    setUp(() {
+      remote.requireApproval();
+      remote.proposeChange();
+    });
+
+    test('shows only the tools the change touches', () async {
+      final change = (await load()).catalogChange!;
+      expect(change.changeId, mcpIds['otherId']);
+      expect([
+        for (final item in change.tools) (item.kind.name, item.tool.name),
+      ], contains(('removed', 'delete_all')));
+      expect(
+        change.tools.where((item) => item.kind == McpCatalogChangeKind.changed),
+        everyElement(
+          isA<McpToolChange>().having(
+            (item) => item.before,
+            'before',
+            isNotNull,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a change for another catalog or in automatic mode is not offered',
+      () async {
+        remote.proposeChange(baseCatalogRevision: '4');
+        expect((await load()).catalogChange, isNull);
+        remote
+          ..body['autoApproveToolChanges'] = true
+          ..body['policy'] = mcpEnvelope('policy-automatic')
+          ..body['policyRevision'] = '1';
+        harness.unlock();
+        remote.proposeChange();
+        expect((await load()).catalogChange, isNull);
+      },
+    );
+
+    test('approval seals exactly the shown proposal and approves it', () async {
+      final server = await load();
+      await repository.decideCatalogChange(server, approve: true);
+      final (changeId, decision) = remote.decisions.single;
+      expect(changeId, mcpIds['otherId']);
+      expect(decision!['expectedCatalogRevision'], '5');
+      expect(decision['expectedPolicyRevision'], '2');
+      final proposal = mcpObject('proposal')['document'] as Map;
+      expect(
+        openMcpDocument('mcpCatalog', decision['catalog'], {
+          'catalogRevision': '6',
+        }),
+        proposal,
+      );
+      final policy = openMcpDocument('mcpToolPolicy', decision['policy'], {
+        'policyRevision': '3',
+        'stateKeyVersion': 1,
+      });
+      expect(policy['approvedCatalogRef'], proposal['catalogRef']);
+      expect(decision['catalogRef'], proposal['catalogRef']);
+    });
+
+    test('rejecting sends nothing sealed', () async {
+      await repository.decideCatalogChange(await load(), approve: false);
+      expect(remote.decisions.single, (mcpIds['otherId'], null));
+    });
+
+    test('a change decided meanwhile shows the newer one', () async {
+      final server = await load();
+      remote.failure = DioException(
+        requestOptions: RequestOptions(),
+        response: Response<void>(
+          requestOptions: RequestOptions(),
+          statusCode: 409,
+        ),
+      );
+      await expectLater(
+        repository.decideCatalogChange(server, approve: true),
+        failsWith(McpErrorKind.changed),
+      );
+    });
   });
 }

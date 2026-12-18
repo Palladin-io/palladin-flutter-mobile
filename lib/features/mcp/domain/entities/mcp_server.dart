@@ -110,6 +110,7 @@ class McpServer {
     required this.skippedToolCount,
     required this.shown,
     this.behind = false,
+    this.catalogChange,
   });
 
   /// The Entry revision this server was opened from. Access is only ever
@@ -152,6 +153,36 @@ class McpServer {
   /// The server or its Key is older than this device has seen; it can be
   /// looked at but not changed.
   final bool behind;
+
+  /// A tool change waiting for a member's decision; only in approval mode.
+  final McpCatalogChange? catalogChange;
+}
+
+enum McpCatalogChangeKind { added, changed, removed }
+
+/// One tool a pending change touches: the tool as it would be after approval,
+/// or the removed one, with the approved version of a changed tool.
+class McpToolChange {
+  const McpToolChange({required this.kind, required this.tool, this.before});
+
+  final McpCatalogChangeKind kind;
+  final McpTool tool;
+  final McpTool? before;
+}
+
+/// A catalog change an Agent proposed, compared with the approved catalog.
+class McpCatalogChange {
+  const McpCatalogChange({
+    required this.changeId,
+    required this.tools,
+    this.skippedToolCount = 0,
+  });
+
+  final String changeId;
+  final List<McpToolChange> tools;
+
+  /// Invalid tools left out of the proposed catalog.
+  final int skippedToolCount;
 }
 
 /// An Entry of the same Vault named inside the encrypted server Entry.

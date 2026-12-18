@@ -258,4 +258,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(findText('No matching tools'), findsOneWidget);
   });
+
+  group('a pending catalog change', () {
+    McpServer withChange() => testMcpServer(
+      tools: [queryRun],
+      catalogChange: McpCatalogChange(
+        changeId: 'change',
+        tools: [
+          McpToolChange(
+            kind: McpCatalogChangeKind.changed,
+            tool: testMcpTool('query-run', description: 'Runs any query.'),
+            before: queryRun,
+          ),
+          McpToolChange(
+            kind: McpCatalogChangeKind.added,
+            tool: testMcpTool('export', access: McpToolAccess.write),
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('is approved from the Tools tab', (tester) async {
+      final harness = McpPageHarness();
+      final server = withChange();
+      when(
+        () => harness.repository.decideCatalogChange(
+          any(),
+          approve: any(named: 'approve'),
+        ),
+      ).thenAnswer((_) async {});
+      await openTools(tester, harness, server);
+      expect(findText('Pending catalog change'), findsOneWidget);
+      expect(inRow('export', 'Added'), findsOneWidget);
+      await tester.tap(findText('query-run').first);
+      await tester.pumpAndSettle();
+      expect(findText('Runs a query.'), findsWidgets);
+      expect(findText('Runs any query.'), findsWidgets);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(findText('Approve change'));
+      await tester.pumpAndSettle();
+      verify(
+        () => harness.repository.decideCatalogChange(server, approve: true),
+      ).called(1);
+      expect(findText('Catalog change approved'), findsOneWidget);
+    });
+
+    for (final permission in [
+      Permissions.vaultManage,
+      Permissions.grantManage,
+    ]) {
+      testWidgets('cannot be decided without both permissions ($permission)', (
+        tester,
+      ) async {
+        final harness = McpPageHarness(permissions: permission);
+        await openTools(tester, harness, withChange());
+        expect(findText('Pending catalog change'), findsOneWidget);
+        expect(findText('Approve change'), findsNothing);
+        expect(findText('Reject'), findsNothing);
+      });
+    }
+  });
 }

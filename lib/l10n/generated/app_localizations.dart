@@ -11356,6 +11356,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not approved. Revoke access, then grant it again.'**
   String get mcpAgentKeyNotApproved;
+
+  /// No description provided for @mcpCatalogAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get mcpCatalogAdded;
+
+  /// No description provided for @mcpCatalogRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get mcpCatalogRemoved;
+
+  /// No description provided for @mcpCatalogBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get mcpCatalogBefore;
+
+  /// No description provided for @mcpCatalogAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get mcpCatalogAfter;
+
+  /// No description provided for @mcpCatalogApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve change'**
+  String get mcpCatalogApprove;
+
+  /// No description provided for @mcpCatalogReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get mcpCatalogReject;
+
+  /// No description provided for @mcpCatalogApprovedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change approved'**
+  String get mcpCatalogApprovedToast;
+
+  /// No description provided for @mcpCatalogRejectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change rejected'**
+  String get mcpCatalogRejectedToast;
+
+  /// No description provided for @mcpCatalogPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending catalog change'**
+  String get mcpCatalogPendingTitle;
+
+  /// No description provided for @mcpCatalogApprovedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved catalog'**
+  String get mcpCatalogApprovedTitle;
+
+  /// No description provided for @notifTitleMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change'**
+  String get notifTitleMcpCatalogPending;
+
+  /// No description provided for @notifSubMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected by {agent}'**
+  String notifSubMcpCatalogPending(String agent);
 }
 
 class _AppLocalizationsDelegate

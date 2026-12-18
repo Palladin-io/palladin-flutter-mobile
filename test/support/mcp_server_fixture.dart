@@ -60,7 +60,9 @@ McpServer testMcpServer({
   String? signInHost,
   bool behind = false,
   List<String> extraHeaderNames = const [],
+  McpCatalogChange? catalogChange,
 }) => McpServer(
+  catalogChange: catalogChange,
   extraHeaderNames: extraHeaderNames,
   entry: entry ?? testMcpEntry(),
   address: address,

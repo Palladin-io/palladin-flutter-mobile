@@ -6579,4 +6579,42 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get mcpAgentKeyNotApproved =>
       'Niezatwierdzony. Odbierz dostęp, potem nadaj go ponownie.';
+
+  @override
+  String get mcpCatalogAdded => 'Dodane';
+
+  @override
+  String get mcpCatalogRemoved => 'Usunięte';
+
+  @override
+  String get mcpCatalogBefore => 'Przed';
+
+  @override
+  String get mcpCatalogAfter => 'Po';
+
+  @override
+  String get mcpCatalogApprove => 'Zatwierdź zmianę';
+
+  @override
+  String get mcpCatalogReject => 'Odrzuć';
+
+  @override
+  String get mcpCatalogApprovedToast => 'Zmiana katalogu zatwierdzona';
+
+  @override
+  String get mcpCatalogRejectedToast => 'Zmiana katalogu odrzucona';
+
+  @override
+  String get mcpCatalogPendingTitle => 'Oczekująca zmiana katalogu';
+
+  @override
+  String get mcpCatalogApprovedTitle => 'Zatwierdzony katalog';
+
+  @override
+  String get notifTitleMcpCatalogPending => 'Zmiana katalogu';
+
+  @override
+  String notifSubMcpCatalogPending(String agent) {
+    return 'Zgłoszenie: $agent';
+  }
 }

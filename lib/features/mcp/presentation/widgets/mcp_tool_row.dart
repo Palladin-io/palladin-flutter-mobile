@@ -13,9 +13,18 @@ import '../mcp_format.dart';
 /// takes the place of the access class, except in a checklist, where the class
 /// decides what an Agent may do.
 class McpToolRow extends StatelessWidget {
-  const McpToolRow({super.key, required this.tool, this.onTap, this.selected});
+  const McpToolRow({
+    super.key,
+    required this.tool,
+    this.onTap,
+    this.selected,
+    this.change,
+  });
 
   final McpTool tool;
+
+  /// Shown instead of any other chip in a pending catalog change.
+  final McpCatalogChangeKind? change;
 
   /// Adds a checkbox, which [onTap] toggles.
   final bool? selected;
@@ -109,18 +118,46 @@ class McpToolRow extends StatelessWidget {
     ],
   );
 
-  Widget _badge(AppLocalizations l10n, Brightness brightness) =>
-      switch (selected == null ? tool.recentChange : null) {
-        McpToolRecentChange.added => StatusBadge(
-          label: l10n.mcpRecentNew,
-          color: AppColors.vaultBlue,
-        ),
-        McpToolRecentChange.changed => StatusBadge(
-          label: l10n.mcpCatalogChanged,
-          color: AppColors.change(brightness),
-        ),
-        null => McpAccessBadge(access: tool.access),
-      };
+  Widget _badge(AppLocalizations l10n, Brightness brightness) {
+    if (change case final change?) return McpChangeBadge(change: change);
+    return switch (selected == null ? tool.recentChange : null) {
+      McpToolRecentChange.added => StatusBadge(
+        label: l10n.mcpRecentNew,
+        color: AppColors.vaultBlue,
+      ),
+      McpToolRecentChange.changed => StatusBadge(
+        label: l10n.mcpCatalogChanged,
+        color: AppColors.change(brightness),
+      ),
+      null => McpAccessBadge(access: tool.access),
+    };
+  }
+}
+
+class McpChangeBadge extends StatelessWidget {
+  const McpChangeBadge({super.key, required this.change});
+
+  final McpCatalogChangeKind change;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final brightness = Theme.of(context).brightness;
+    return switch (change) {
+      McpCatalogChangeKind.added => StatusBadge(
+        label: l10n.mcpCatalogAdded,
+        color: AppColors.vaultBlue,
+      ),
+      McpCatalogChangeKind.changed => StatusBadge(
+        label: l10n.mcpCatalogChanged,
+        color: AppColors.change(brightness),
+      ),
+      McpCatalogChangeKind.removed => StatusBadge(
+        label: l10n.mcpCatalogRemoved,
+        color: AppColors.onSurfaceSubtle(brightness),
+      ),
+    };
+  }
 }
 
 class McpAccessBadge extends StatelessWidget {

@@ -1966,5 +1966,17 @@
   "mcpAgentKeyChangedAny": "Agent używa teraz innego klucza. Najpierw odbierz dostęp, potem nadaj go ponownie.",
   "mcpGrantExpired": "Ten dostęp wygasł.",
   "mcpAgentKeyLabel": "Klucz Agenta",
-  "mcpAgentKeyNotApproved": "Niezatwierdzony. Odbierz dostęp, potem nadaj go ponownie."
+  "mcpAgentKeyNotApproved": "Niezatwierdzony. Odbierz dostęp, potem nadaj go ponownie.",
+  "mcpCatalogAdded": "Dodane",
+  "mcpCatalogRemoved": "Usunięte",
+  "mcpCatalogBefore": "Przed",
+  "mcpCatalogAfter": "Po",
+  "mcpCatalogApprove": "Zatwierdź zmianę",
+  "mcpCatalogReject": "Odrzuć",
+  "mcpCatalogApprovedToast": "Zmiana katalogu zatwierdzona",
+  "mcpCatalogRejectedToast": "Zmiana katalogu odrzucona",
+  "mcpCatalogPendingTitle": "Oczekująca zmiana katalogu",
+  "mcpCatalogApprovedTitle": "Zatwierdzony katalog",
+  "notifTitleMcpCatalogPending": "Zmiana katalogu",
+  "notifSubMcpCatalogPending": "Zgłoszenie: {agent}"
 }

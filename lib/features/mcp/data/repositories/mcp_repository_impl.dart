@@ -58,7 +58,7 @@ class McpRepositoryImpl implements McpRepository {
         details: _details(vaultId, material, model),
       ),
     );
-    final (shown, tools) = await _crypto.shownDocuments(
+    final (shown, tools, catalogChange) = await _crypto.shownDocuments(
       model,
       opened,
       now: _now(),
@@ -94,6 +94,7 @@ class McpRepositoryImpl implements McpRepository {
           model.autoApproveToolChanges &&
           shown.policy['autoApproveToolChanges'] == true,
       tools: tools,
+      catalogChange: catalogChange,
       skippedToolCount: shown.catalog?['skippedToolCount'] as int? ?? 0,
       shown: shown,
     );
@@ -248,6 +249,42 @@ class McpRepositoryImpl implements McpRepository {
       await _canRepairGrants()
       ? await _guard(() => _grants.repair(server))
       : const McpRepair();
+
+  @override
+  Future<void> decideCatalogChange(McpServer server, {required bool approve}) =>
+      _guard(() async {
+        final change = server.catalogChange;
+        final shown = server.shown as McpShownDocuments;
+        final proposal = shown.proposalDocument;
+        if (change == null || proposal == null) {
+          throw const McpException(McpErrorKind.changed);
+        }
+        final session = _reader.session();
+        final vaultId = server.entry.vaultId;
+        if (!approve) {
+          // Rejecting seals nothing, but still only what the member saw.
+          await _reader.withServer(session, server.entry, (_) {});
+          session.requireCurrent();
+          await _remote.rejectCatalogChange(
+            vaultId,
+            server.entry.id,
+            change.changeId,
+          );
+          return;
+        }
+        final decision = await _reader.withServer(
+          session,
+          server.entry,
+          (material) => _crypto.sealApprovedChange(material, shown, proposal),
+        );
+        session.requireCurrent();
+        await _remote.approveCatalogChange(
+          vaultId,
+          server.entry.id,
+          change.changeId,
+          decision,
+        );
+      });
 
   Future<void> _updatePolicy(
     McpServer server,

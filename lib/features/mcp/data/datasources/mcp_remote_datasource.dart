@@ -55,6 +55,25 @@ class McpRemoteDatasource {
     ];
   }
 
+  Future<void> approveCatalogChange(
+    String vaultId,
+    String entryId,
+    String changeId,
+    Map<String, Object?> decision,
+  ) => _dio.post<void>(
+    '${_path(vaultId, entryId)}/catalog-changes/$changeId/approve',
+    data: decision,
+  );
+
+  Future<void> rejectCatalogChange(
+    String vaultId,
+    String entryId,
+    String changeId,
+  ) => _dio.post<void>(
+    '${_path(vaultId, entryId)}/catalog-changes/$changeId/reject',
+    data: const <String, Object?>{},
+  );
+
   Future<void> publishCatalog(
     String vaultId,
     String entryId,

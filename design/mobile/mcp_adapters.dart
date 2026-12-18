@@ -364,4 +364,10 @@ class PreviewMcpRepository implements McpRepository {
 
   @override
   Future<McpRepair> repairGrants(McpServer server) async => const McpRepair();
+
+  @override
+  Future<void> decideCatalogChange(
+    McpServer server, {
+    required bool approve,
+  }) async {}
 }

@@ -76,6 +76,7 @@ class EntryDetailPage extends StatelessWidget {
     required EntryEntity entry,
     String? wrappedVK,
     bool openAgentsTab = false,
+    bool openMcpTools = false,
     bool showSharing = false,
   }) {
     final inShell =
@@ -90,6 +91,7 @@ class EntryDetailPage extends StatelessWidget {
             EntryType.mcp => McpEntryDetailPage(
               entry: entry,
               openAgentsTab: openAgentsTab,
+              openToolsTab: openMcpTools,
             ),
             EntryType.unsupported => UnsupportedEntryPage(entry: entry),
             _ => EntryDetailPage(

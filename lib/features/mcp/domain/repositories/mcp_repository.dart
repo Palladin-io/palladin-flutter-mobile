@@ -33,4 +33,8 @@ abstract interface class McpRepository {
   /// key the member approved. Does nothing for a member who may not manage
   /// both the Entry and access.
   Future<McpRepair> repairGrants(McpServer server);
+
+  /// Approves exactly the change shown on [server], or rejects it. A change
+  /// decided or replaced meanwhile fails as changed, so the newer one shows.
+  Future<void> decideCatalogChange(McpServer server, {required bool approve});
 }
