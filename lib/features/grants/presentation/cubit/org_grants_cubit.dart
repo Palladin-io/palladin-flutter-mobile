@@ -161,7 +161,9 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
         McpErrorKind.rotationPending => GrantsErrorKind.unknown,
         McpErrorKind.accessNotEnded => GrantsErrorKind.accessNotEnded,
         McpErrorKind.networkError => GrantsErrorKind.networkError,
-        McpErrorKind.locked || McpErrorKind.unknown => GrantsErrorKind.unknown,
+        McpErrorKind.locked ||
+        McpErrorKind.extraHeadersUndecided ||
+        McpErrorKind.unknown => GrantsErrorKind.unknown,
       };
     } catch (_) {
       error = GrantsErrorKind.unknown;

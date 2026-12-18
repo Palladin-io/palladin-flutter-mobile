@@ -6897,4 +6897,35 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get auditMcpReasonSignInEntryUnavailable =>
       'dane logowania niedostępne';
+
+  @override
+  String mcpHostChangeTitle(String name) {
+    return 'Zmienić host dla $name?';
+  }
+
+  @override
+  String mcpHostChangeBody(String current, String next) {
+    return 'Obecny host: $current\nNowy host: $next';
+  }
+
+  @override
+  String get mcpHostChangeKey => 'Klucz API będzie wysyłany na nowy host.';
+
+  @override
+  String get mcpHostHeadersKeep => 'Zachowaj';
+
+  @override
+  String get mcpHostHeadersRemove => 'Usuń';
+
+  @override
+  String mcpEndPreviousSession(String server) {
+    return 'Zakończ poprzednią sesję w $server.';
+  }
+
+  @override
+  String get mcpErrorExtraHeadersUndecided =>
+      'Wybierz, czy dodatkowe nagłówki trafią na nowy host.';
+
+  @override
+  String get mcpIconAutomatic => 'Ikona automatyczna';
 }

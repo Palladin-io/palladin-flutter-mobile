@@ -146,6 +146,15 @@ class McpEntryReader {
     return null;
   }
 
+  /// The active Key Entries of [vaultId] a server may use.
+  List<EntryEntity> keyEntries(String vaultId) => [
+    for (final entry in _index.entries(vaultId))
+      if (!entry.corrupt && entry.state == MemberEntryState.active)
+        if (entry.toEntity(vaultId) case final key
+            when key.type == EntryType.key)
+          key,
+  ];
+
   /// Runs [run] with the MemberSecret bytes of exactly [shown] and wipes them.
   /// Only a read may pass [readOnly] to open a revision below the floor.
   Future<T> withSecret<T>(

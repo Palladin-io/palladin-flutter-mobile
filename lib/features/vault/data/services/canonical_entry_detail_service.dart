@@ -1870,8 +1870,7 @@ class CanonicalEntryDetailService
           if (rewrap) 'newEntryKey': sealed.bundle.entryKey,
           'memberSecret': sealed.bundle.memberSecret,
           'memberIndex': sealed.bundle.memberIndex,
-          // Names and the description are unchanged, so Agents keep theirs.
-          'agentDiscoveryChanged': false,
+          'agentDiscoveryChanged': sealed.discoveryChanged,
           'deliveryPolicy': EntryType.mcp.deliveryPolicyWire(),
           'grantEnvelopes': const <Object>[],
           'scriptGrantPackages': const <Object>[],

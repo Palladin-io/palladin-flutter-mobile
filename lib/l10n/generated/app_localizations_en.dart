@@ -6843,4 +6843,35 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get auditMcpReasonSignInEntryUnavailable =>
       'sign-in credential unavailable';
+
+  @override
+  String mcpHostChangeTitle(String name) {
+    return 'Change the host for $name?';
+  }
+
+  @override
+  String mcpHostChangeBody(String current, String next) {
+    return 'Current host: $current\nNew host: $next';
+  }
+
+  @override
+  String get mcpHostChangeKey => 'The API key will be sent to the new host.';
+
+  @override
+  String get mcpHostHeadersKeep => 'Keep';
+
+  @override
+  String get mcpHostHeadersRemove => 'Remove';
+
+  @override
+  String mcpEndPreviousSession(String server) {
+    return 'End the previous session at $server.';
+  }
+
+  @override
+  String get mcpErrorExtraHeadersUndecided =>
+      'Choose whether the extra headers go to the new host.';
+
+  @override
+  String get mcpIconAutomatic => 'Automatic icon';
 }

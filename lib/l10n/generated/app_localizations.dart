@@ -11880,6 +11880,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'sign-in credential unavailable'**
   String get auditMcpReasonSignInEntryUnavailable;
+
+  /// No description provided for @mcpHostChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the host for {name}?'**
+  String mcpHostChangeTitle(String name);
+
+  /// No description provided for @mcpHostChangeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Current host: {current}\nNew host: {next}'**
+  String mcpHostChangeBody(String current, String next);
+
+  /// No description provided for @mcpHostChangeKey.
+  ///
+  /// In en, this message translates to:
+  /// **'The API key will be sent to the new host.'**
+  String get mcpHostChangeKey;
+
+  /// No description provided for @mcpHostHeadersKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get mcpHostHeadersKeep;
+
+  /// No description provided for @mcpHostHeadersRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get mcpHostHeadersRemove;
+
+  /// No description provided for @mcpEndPreviousSession.
+  ///
+  /// In en, this message translates to:
+  /// **'End the previous session at {server}.'**
+  String mcpEndPreviousSession(String server);
+
+  /// No description provided for @mcpErrorExtraHeadersUndecided.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose whether the extra headers go to the new host.'**
+  String get mcpErrorExtraHeadersUndecided;
+
+  /// No description provided for @mcpIconAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic icon'**
+  String get mcpIconAutomatic;
 }
 
 class _AppLocalizationsDelegate

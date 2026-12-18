@@ -164,6 +164,74 @@ class McpServer {
 
 enum McpCatalogChangeKind { added, changed, removed }
 
+/// What happens to the extra headers when a server moves to another origin;
+/// their values can be secrets.
+enum McpExtraHeadersChoice { keep, remove }
+
+/// The connection of a server signed in with an API key.
+class McpKeyConnection {
+  const McpKeyConnection({
+    required this.url,
+    required this.headerName,
+    required this.keyEntryId,
+  });
+
+  final String url;
+  final String headerName;
+  final String keyEntryId;
+}
+
+/// A server's connection as its edit form shows it. The address can hold
+/// private query values, so it is read only for editing.
+class McpServerConnection {
+  const McpServerConnection({
+    required this.url,
+    required this.authKind,
+    required this.headerName,
+    required this.keyEntryId,
+    required this.extraHeaderNames,
+  });
+
+  final String url;
+  final McpAuthKind authKind;
+  final String? headerName;
+  final String? keyEntryId;
+  final List<String> extraHeaderNames;
+}
+
+/// A member's change of a saved server. Null [icon] keeps the saved icon;
+/// a [keyConnection] sets the address, header and Key Entry of a server with
+/// an API key, also when it signed in with OAuth before.
+class McpServerEdit {
+  const McpServerEdit({
+    required this.name,
+    required this.description,
+    this.icon,
+    this.keyConnection,
+    this.extraHeaders,
+  });
+
+  final String name;
+  final String description;
+  final ({String? reference})? icon;
+  final McpKeyConnection? keyConnection;
+
+  /// Required when the server moves to another origin with extra headers.
+  final McpExtraHeadersChoice? extraHeaders;
+}
+
+/// The result of a saved edit that ended an OAuth session.
+enum McpPreviousSession {
+  /// No OAuth session was ended.
+  none,
+
+  /// The issuer accepted the revocation; it does not prove the session ended.
+  revoked,
+
+  /// The issuer could not be asked; the session may remain active there.
+  mayRemain,
+}
+
 /// Why an MCP server row in an Entry list asks for attention.
 enum McpServerAttention { reconnectRequired, catalogChange }
 

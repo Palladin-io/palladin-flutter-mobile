@@ -22,6 +22,7 @@ void main() {
   var now = DateTime.utc(2026, 12, 17);
 
   McpRepositoryImpl create() => McpRepositoryImpl(
+    editing: mcpEditing(harness, remote),
     rotation: MockRotation(),
     revoked: MemoryRevisionFloors(),
     crypto: hostMcpCrypto,

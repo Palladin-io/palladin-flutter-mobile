@@ -57,6 +57,7 @@ class McpPageHarness {
       ..registerFactory<OrgGrantsCubit>(
         () => OrgGrantsCubit(repository: grants, mcp: repository),
       )
+      ..registerSingleton<McpRepository>(repository)
       ..registerFactoryParam<McpServerCubit, EntryEntity, void>(
         (entry, _) => McpServerCubit(
           repository: repository,

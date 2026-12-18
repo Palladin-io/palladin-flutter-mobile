@@ -5664,5 +5664,37 @@
   "auditMcpReasonIssuerMismatch": "different sign-in provider",
   "auditMcpReasonScopeExceeded": "different scopes",
   "auditMcpReasonAccountMismatch": "different account",
-  "auditMcpReasonSignInEntryUnavailable": "sign-in credential unavailable"
+  "auditMcpReasonSignInEntryUnavailable": "sign-in credential unavailable",
+  "mcpHostChangeTitle": "Change the host for {name}?",
+  "@mcpHostChangeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpHostChangeBody": "Current host: {current}\nNew host: {next}",
+  "@mcpHostChangeBody": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpHostChangeKey": "The API key will be sent to the new host.",
+  "mcpHostHeadersKeep": "Keep",
+  "mcpHostHeadersRemove": "Remove",
+  "mcpEndPreviousSession": "End the previous session at {server}.",
+  "@mcpEndPreviousSession": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpErrorExtraHeadersUndecided": "Choose whether the extra headers go to the new host.",
+  "mcpIconAutomatic": "Automatic icon"
 }

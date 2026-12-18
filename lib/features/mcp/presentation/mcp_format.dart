@@ -18,6 +18,7 @@ String mcpErrorMessage(AppLocalizations l10n, McpErrorKind kind) =>
       McpErrorKind.expired => l10n.mcpGrantExpired,
       McpErrorKind.rotationPending => l10n.mcpRotationPending,
       McpErrorKind.accessNotEnded => l10n.mcpAccessNotEnded,
+      McpErrorKind.extraHeadersUndecided => l10n.mcpErrorExtraHeadersUndecided,
       McpErrorKind.networkError => l10n.errorCannotConnectToServer,
     };
 

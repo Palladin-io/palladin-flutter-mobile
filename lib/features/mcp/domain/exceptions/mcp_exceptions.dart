@@ -31,6 +31,10 @@ enum McpErrorKind {
   /// The state key rotation after a revoke is not committed; the revoked
   /// Agent may still read the stored state.
   accessNotEnded,
+
+  /// The server would move to another origin with extra headers the member
+  /// has not decided about. Nothing was saved.
+  extraHeadersUndecided,
   networkError,
   unknown,
 }

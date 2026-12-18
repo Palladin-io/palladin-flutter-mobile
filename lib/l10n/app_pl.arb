@@ -2051,5 +2051,13 @@
   "auditMcpReasonIssuerMismatch": "inny dostawca logowania",
   "auditMcpReasonScopeExceeded": "inne zakresy",
   "auditMcpReasonAccountMismatch": "inne konto",
-  "auditMcpReasonSignInEntryUnavailable": "dane logowania niedostępne"
+  "auditMcpReasonSignInEntryUnavailable": "dane logowania niedostępne",
+  "mcpHostChangeTitle": "Zmienić host dla {name}?",
+  "mcpHostChangeBody": "Obecny host: {current}\nNowy host: {next}",
+  "mcpHostChangeKey": "Klucz API będzie wysyłany na nowy host.",
+  "mcpHostHeadersKeep": "Zachowaj",
+  "mcpHostHeadersRemove": "Usuń",
+  "mcpEndPreviousSession": "Zakończ poprzednią sesję w {server}.",
+  "mcpErrorExtraHeadersUndecided": "Wybierz, czy dodatkowe nagłówki trafią na nowy host.",
+  "mcpIconAutomatic": "Ikona automatyczna"
 }

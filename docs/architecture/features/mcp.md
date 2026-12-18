@@ -95,6 +95,31 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 12. Text an Agent or a server supplied (server and tool names, descriptions, header names) is
     shown through `isolatedSuppliedText`: bidi controls removed, the rest isolated.
 
+## Edit
+
+`McpServerEditPage` (Edit on Details, VaultManage; GrantManage too while Agents have access, which
+the backend enforces) changes the name, description and icon of any server, and the address, key
+header and Key Entry of a server with an API key; an OAuth server may move to an API key. A new
+OAuth sign-in starts in the add flow. A website icon follows the address unless the member chose
+a glyph, and "Automatic icon" returns to it.
+
+`McpServerEditing` opens the revision the member sees (never below the floor) and seals the next
+one through `prepareMcpUpdate`, which recomputes the index and reports whether Agent discovery
+changed; the core's `mcpCheckMemberSecretSuccessor` refuses any key change. Every grant except
+those revoked on this device gets a package from its encrypted copy (`sealNextRevisionPackages`,
+the chosen Key Entry included), all in one `PUT …/mcp-servers/{entryId}`; the floor rises after
+it. Another address, header, Key Entry or sign-in sets `resetConnection`.
+
+Extra headers never move to another origin unasked: the page shows the old and new host, a key
+that would follow, and the header names, and requires Keep or Remove; `editedMcpServerSecret`
+refuses an undecided move itself (`extraHeadersUndecided`), the same origin keeps them.
+
+When a reset ends an OAuth session, the tokens are taken under a `reconnect` lease (otherwise from
+the server details) before the save and revoked only after it succeeds, at the revocation
+endpoint of the old issuer's own metadata (same origin, RFC 7009, one attempt, 10 s, no
+redirects), by `McpSessionRevoker` with its own HTTP client. A refused save revokes nothing. A
+failed revocation or tokens taken without the lease show "End the previous session at …".
+
 ## Delete and restore
 
 Deleting a Key or a Credential first asks `McpDependencyService` which servers use it: for a

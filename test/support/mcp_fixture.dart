@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:mobile_palladin/features/vault/data/services/canonical_entry_detail_service.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_session_revoker.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_server_editing.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
@@ -190,11 +193,38 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
   final rotations = <Map<String, dynamic>>[];
   final rotationFailures = <Object>[];
 
+  /// Leases taken, true for a reconnect lease; [leaseFailure] refuses them.
+  final leases = <bool>[];
+  Object? leaseFailure;
+
+  /// Server edits sent, in order with [events]; [updateFailure] is thrown.
+  final updates = <Map<String, dynamic>>[];
+  Object? updateFailure;
+  final events = <String>[];
+
+  @override
+  Future<void> updateServer(
+    String vaultId,
+    String entryId,
+    Map<String, Object?> update,
+  ) async {
+    if (updateFailure case final failure?) throw failure;
+    updates.add(_wire(update));
+    events.add('update');
+  }
+
   @override
   Future<Map<String, dynamic>> takeLease(
     String vaultId,
-    String entryId,
-  ) async => _wire({
+    String entryId, {
+    bool reconnect = false,
+  }) async {
+    leases.add(reconnect);
+    if (leaseFailure case final failure?) throw failure;
+    return _lease();
+  }
+
+  Map<String, dynamic> _lease() => _wire({
     'leaseToken': 'lease',
     'expiresAt': '2026-12-18T12:01:00Z',
     'stateRevision': body['stateRevision'],
@@ -654,6 +684,31 @@ class MemoryRevisionFloors implements EntryRevisionFloors, RevokedMcpGrants {
 }
 
 /// The core in a worker isolate loads the host build, as the test runner does.
+class MockCanonical extends Mock implements CanonicalEntryDetailService {}
+
+class MockRevoker extends Mock implements McpSessionRevoker {}
+
+/// Server editing with the keys of the vectors.
+McpServerEditing mcpEditing(
+  McpReaderHarness harness,
+  FakeMcpRemote remote, {
+  CanonicalEntryDetailService? canonical,
+  McpSessionRevoker? revoker,
+  MemoryRevisionFloors? revoked,
+}) {
+  final floors = revoked ?? MemoryRevisionFloors();
+  return McpServerEditing(
+    remote: remote,
+    reader: harness.reader,
+    grants: mcpGrantService(harness, remote, revoked: floors),
+    canonical: canonical ?? MockCanonical(),
+    floors: harness.floors,
+    revoked: floors,
+    revoker: revoker ?? MockRevoker(),
+    crypto: hostMcpCrypto,
+  );
+}
+
 const hostMcpCrypto = McpCryptoService(
   workerInit: core.PalladinCrypto.initForHostTests,
 );

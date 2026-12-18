@@ -391,6 +391,34 @@ class McpGrantService {
     required Uint8List nextSecret,
     required String nextRevision,
     required Set<String> excluded,
+  }) => _withKeySecret(
+    session,
+    server,
+    (key) => sealNextRevisionPackages(
+      session,
+      server,
+      current: previous,
+      nextSecret: nextSecret,
+      nextRevision: nextRevision,
+      key: key,
+      excluded: excluded,
+      replaced: previousSecret,
+    ),
+  );
+
+  /// Fresh packages of every grant of [server] except [excluded] for its next
+  /// revision [nextSecret] with the Key Entry [key]. Each scope stays as the
+  /// encrypted copy at [current] names it. [replaced] is set only in a state
+  /// key rotation.
+  Future<List<Map<String, Object?>>> sealNextRevisionPackages(
+    McpSession session,
+    McpServer server, {
+    required McpServerMaterial current,
+    required Uint8List nextSecret,
+    required String nextRevision,
+    required McpPackageSecret? key,
+    required Set<String> excluded,
+    Uint8List? replaced,
   }) async {
     final vaultId = server.entry.vaultId;
     final grants = [
@@ -405,7 +433,7 @@ class McpGrantService {
     if (grants.isEmpty) return const [];
     final next = McpServerMaterial.open(
       Uint8List.fromList(nextSecret),
-      scope: previous.scope,
+      scope: current.scope,
     );
     final packages = <Map<String, Object?>>[];
     try {
@@ -415,41 +443,37 @@ class McpGrantService {
           vaultKey: vaultKey.handle,
         );
         try {
-          await _withKeySecret(session, server, (key) async {
-            for (final grant in grants) {
-              // The scope stays; only the copy names it, at the replaced
-              // revision.
-              final opened = _crypto.openGrantScope(
-                previous,
-                vaultKey: vaultKey,
-                grantId: grant.grantId,
-                packageRevision: grant.packageRevision,
-                envelope: grant.memberScope,
-              );
-              final sealed = _crypto.sealNextPackage(
-                next,
-                server: McpPackageSecret(
-                  entryId: server.entry.id,
-                  revision: nextRevision,
-                  bytes: nextSecret,
-                ),
-                key: key,
-                grantId: grant.grantId,
-                packageRevision: grant.packageRevision,
-                scope: opened,
-                recipient: grant.recipient,
-                signer: signer,
-                vaultKey: vaultKey,
-                copy: grant.memberScope,
-                previous: previousSecret,
-                now: _now(),
-              );
-              packages.add({
-                'package': sealed.package,
-                'memberScope': sealed.memberScope,
-              });
-            }
-          });
+          for (final grant in grants) {
+            final scope = _crypto.openGrantScope(
+              current,
+              vaultKey: vaultKey,
+              grantId: grant.grantId,
+              packageRevision: grant.packageRevision,
+              envelope: grant.memberScope,
+            );
+            final sealed = _crypto.sealNextPackage(
+              next,
+              server: McpPackageSecret(
+                entryId: server.entry.id,
+                revision: nextRevision,
+                bytes: nextSecret,
+              ),
+              key: key,
+              grantId: grant.grantId,
+              packageRevision: grant.packageRevision,
+              scope: scope,
+              recipient: grant.recipient,
+              signer: signer,
+              vaultKey: vaultKey,
+              copy: grant.memberScope,
+              previous: replaced,
+              now: _now(),
+            );
+            packages.add({
+              'package': sealed.package,
+              'memberScope': sealed.memberScope,
+            });
+          }
         } finally {
           signer.dispose();
         }
@@ -596,10 +620,10 @@ class McpGrantService {
     }
   }
 
-  Future<void> _withKeySecret(
+  Future<T> _withKeySecret<T>(
     McpSession session,
     McpServer server,
-    Future<void> Function(McpPackageSecret? key) run,
+    Future<T> Function(McpPackageSecret? key) run,
   ) {
     final linked = server.keyEntry;
     if (linked == null) return run(null);

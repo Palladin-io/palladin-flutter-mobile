@@ -1,10 +1,22 @@
 import '../../../grants/domain/entities/grant.dart';
+import '../../../vault/domain/entities/entry_entity.dart';
 import '../entities/mcp_server.dart';
 
 /// MCP server Entries. Every method throws a typed `McpException`.
 abstract interface class McpRepository {
   /// Opens the server as the verified local index names it.
   Future<McpServer> server(String vaultId, String entryId);
+
+  /// Key Entries of [vaultId] that a server with an API key may use.
+  List<EntryEntity> keyEntries(String vaultId);
+
+  /// The address and sign-in of [entry] for its edit form.
+  Future<McpServerConnection> connection(EntryEntity entry);
+
+  /// Saves [edit] of [server] with fresh packages for its grants. A changed
+  /// address or sign-in resets the stored connection; an OAuth session it
+  /// ends is revoked after the save at the issuer that created it.
+  Future<McpPreviousSession> updateServer(McpServer server, McpServerEdit edit);
 
   /// Tool names of one server by the reference its audit rows store. Empty
   /// when the server cannot be opened; a row then shows the shortened

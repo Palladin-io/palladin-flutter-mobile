@@ -35,6 +35,7 @@ import '../../features/mcp/data/repositories/mcp_repository_impl.dart';
 import '../../features/mcp/data/services/mcp_entry_reader.dart';
 import '../../features/mcp/data/services/mcp_dependency_service.dart';
 import '../../features/mcp/data/services/mcp_grant_service.dart';
+import '../../features/mcp/data/services/mcp_server_editing.dart';
 import '../../features/mcp/data/services/mcp_state_key_rotation.dart';
 import '../../features/mcp/domain/repositories/mcp_repository.dart';
 import '../../features/mcp/presentation/cubit/mcp_server_cubit.dart';
@@ -823,6 +824,14 @@ void configureDependencies(EnvConfig config) {
   );
   getIt.registerLazySingleton<McpRepository>(
     () => McpRepositoryImpl(
+      editing: McpServerEditing(
+        remote: getIt<McpRemoteDatasource>(),
+        reader: getIt<McpEntryReader>(),
+        grants: getIt<McpGrantService>(),
+        canonical: getIt<CanonicalEntryDetailService>(),
+        floors: getIt<EntryRevisionFloors>(),
+        revoked: getIt<RevokedMcpGrants>(),
+      ),
       rotation: getIt<McpStateKeyRotation>(),
       revoked: getIt<RevokedMcpGrants>(),
       remote: getIt<McpRemoteDatasource>(),

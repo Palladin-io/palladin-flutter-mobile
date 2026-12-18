@@ -23,6 +23,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'package:mobile_palladin/features/mcp/data/services/mcp_crypto_service.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_server_edit_secret.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 
 import '../../../../support/mcp_fixture.dart' show MemoryRevisionFloors;
 import '../../../../support/vector_helpers.dart';
@@ -583,7 +585,24 @@ void main() {
           next: McpCryptoService.rotatedMemberSecret,
         );
         expect(prepared.revision, '8');
+        // Agents discover nothing new: the catalog key stays.
+        expect(prepared.body['agentDiscoveryChanged'], isFalse);
         prepared.secret.fillRange(0, prepared.secret.length, 0);
+      });
+
+      test('a new name changes what Agents discover', () async {
+        serve(await head(type: 'mcp', secret: secret));
+        final renamed = await service.prepareMcpUpdate(
+          expected: server,
+          memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          next: (current) => canonicalVaultJson(
+            editedMcpServerSecret(
+              jsonDecode(utf8.decode(current)) as Map<String, dynamic>,
+              const McpServerEdit(name: 'Analytics', description: ''),
+            ),
+          ),
+        );
+        expect(renamed.body['agentDiscoveryChanged'], isTrue);
       });
 
       test('any other key change is refused and nothing is sent', () async {

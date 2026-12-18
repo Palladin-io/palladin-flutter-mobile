@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/permissions.dart';
@@ -28,6 +29,7 @@ import '../../domain/exceptions/mcp_exceptions.dart';
 import '../cubit/mcp_server_states_cubit.dart';
 import '../cubit/mcp_server_cubit.dart';
 import '../mcp_format.dart';
+import 'mcp_server_edit_page.dart';
 import '../widgets/mcp_catalog_change_card.dart';
 import '../widgets/mcp_classification_sheet.dart';
 import '../widgets/mcp_tool_change_sheet.dart';
@@ -154,6 +156,12 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     super.dispose();
   }
 
+  Future<void> _edit(McpServer server) async {
+    final cubit = context.read<McpServerCubit>();
+    final saved = await McpServerEditPage.push(context, server);
+    if (saved != null && mounted) await cubit.load();
+  }
+
   Future<void> _delete() async {
     final cubit = context.read<EditEntryCubit>();
     if (!await confirmEntryDelete(context)) return;
@@ -184,9 +192,24 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     final canEdit = (permissions & Permissions.vaultManage) != 0;
     final deleting = context.watch<EditEntryCubit>().state is EditEntryLoading;
     final entry = state is McpServerLoaded ? state.server.entry : widget.entry;
+    final editable = state is McpServerLoaded && !state.server.behind;
     return AppCanvasBackground(
       child: Scaffold(
         backgroundColor: AppColors.transparent,
+        floatingActionButton:
+            canEdit && editable && _tabs.index == 0 && !deleting
+            ? Padding(
+                padding: EdgeInsets.only(
+                  bottom: AppFab.overlayInset(context) - AppSpacing.lg,
+                  right: AppSpacing.xs,
+                ),
+                child: AppFab(
+                  icon: Icons.edit_outlined,
+                  tooltip: l10n.entryEditAction,
+                  onPressed: () => _edit(state.server),
+                ),
+              )
+            : null,
         appBar: _McpDetailAppBar(
           entry: entry,
           vaultName: _vaultName(entry.vaultId),

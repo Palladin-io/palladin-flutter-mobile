@@ -69,6 +69,7 @@ void main() {
     });
     final grants = mcpGrantService(harness, remote, revoked: revoked);
     repository = McpRepositoryImpl(
+      editing: mcpEditing(harness, remote),
       crypto: hostMcpCrypto,
       remote: remote,
       reader: harness.reader,

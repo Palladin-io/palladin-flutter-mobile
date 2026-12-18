@@ -343,7 +343,10 @@ class EntryV2CryptoService {
   /// Seals the next revision of an MCP server from its current head. [next]
   /// derives the new MemberSecret from the current one; without it the bytes
   /// stay exactly the same. The caller wipes the returned [secret].
-  Future<({EntryEnvelopeBundleModel bundle, Uint8List secret})> resealMcp({
+  Future<
+    ({EntryEnvelopeBundleModel bundle, Uint8List secret, bool discoveryChanged})
+  >
+  resealMcp({
     required String organizationId,
     required String vaultId,
     required String entryId,
@@ -366,6 +369,7 @@ class EntryV2CryptoService {
     core.SecretKeyHandle? entryDek;
     Uint8List? secretBytes, indexBytes, discoveryBytes;
     Map<String, dynamic>? secret;
+    String? previousDiscovery;
     try {
       entryDek = await openEntryDek(
         entryKey: entryKey,
@@ -385,6 +389,17 @@ class EntryV2CryptoService {
       if (next != null) {
         final current = secretBytes;
         try {
+          final opened = VaultPlaintextCodec.parse(
+            VaultPlaintextKind.memberSecret,
+            current,
+          );
+          try {
+            previousDiscovery = jsonEncode(
+              VaultPlaintextCodec.agentDiscoveryOfJson(opened),
+            );
+          } finally {
+            opened.clear();
+          }
           secretBytes = next(current);
           // Only a state key rotation may change the MCP keys, and only so.
           core.mcpCheckMemberSecretSuccessor(
@@ -404,6 +419,14 @@ class EntryV2CryptoService {
         VaultPlaintextKind.memberSecret,
         secretBytes,
       );
+      if (next != null) {
+        // Names, description and icon live in the index too.
+        indexBytes.fillRange(0, indexBytes.length, 0);
+        indexBytes = VaultPlaintextCodec.encode(
+          VaultPlaintextKind.memberIndex,
+          VaultPlaintextCodec.memberIndexOfJson(secret),
+        );
+      }
       final discovery = VaultPlaintextCodec.agentDiscoveryOfJson(secret);
       discoveryBytes = discovery == null
           ? null
@@ -443,7 +466,13 @@ class EntryV2CryptoService {
       );
       final sealed = secretBytes;
       secretBytes = null;
-      return (bundle: bundle, secret: sealed);
+      return (
+        bundle: bundle,
+        secret: sealed,
+        discoveryChanged:
+            previousDiscovery != null &&
+            previousDiscovery != jsonEncode(discovery),
+      );
     } finally {
       entryDek?.dispose();
       secret?.clear();

@@ -297,6 +297,24 @@ class McpCryptoService {
   String host(String url) =>
       core.mcpServerOrigin(url: url).replaceFirst('https://', '');
 
+  /// The tokens of [tokenState] at [stateRevision], bound to the issuer and
+  /// the server origin of [material]. The caller clears them.
+  Map<String, dynamic> openTokenState(
+    McpServerMaterial material, {
+    required String stateRevision,
+    required Map<String, dynamic> tokenState,
+  }) {
+    final issuer = material.issuer;
+    if (issuer == null) throw const FormatException('No sign-in');
+    return _open('mcpTokenState', material.stateKey, {
+      ...material.scope,
+      'stateRevision': stateRevision,
+      'stateKeyVersion': material.stateKeyVersion,
+      'issuer': issuer,
+      'serverOrigin': core.mcpServerOrigin(url: material.serverUrl),
+    }, tokenState);
+  }
+
   /// The same tokens under the rotated state key, as the next state revision.
   /// The tokens exist only inside this method.
   Map<String, Object?> rotateTokenState(
@@ -305,15 +323,11 @@ class McpCryptoService {
     required String stateRevision,
     required Map<String, dynamic> tokenState,
   }) {
-    final issuer = previous.issuer;
-    if (issuer == null) throw const FormatException('No sign-in to rotate');
-    final tokens = _open('mcpTokenState', previous.stateKey, {
-      ...previous.scope,
-      'stateRevision': stateRevision,
-      'stateKeyVersion': previous.stateKeyVersion,
-      'issuer': issuer,
-      'serverOrigin': core.mcpServerOrigin(url: previous.serverUrl),
-    }, tokenState);
+    final tokens = openTokenState(
+      previous,
+      stateRevision: stateRevision,
+      tokenState: tokenState,
+    );
     try {
       return _seal('mcpTokenState', next.stateKey, {
         ...next.scope,

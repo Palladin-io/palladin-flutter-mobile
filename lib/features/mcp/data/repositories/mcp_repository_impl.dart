@@ -17,7 +17,9 @@ import '../services/mcp_crypto_service.dart';
 import '../services/mcp_entry_reader.dart';
 import '../services/mcp_grant_service.dart';
 import '../services/mcp_server_material.dart';
+import '../services/mcp_server_editing.dart';
 import '../services/mcp_state_key_rotation.dart';
+import '../../../vault/data/services/canonical_entry_detail_service.dart';
 import '../../../vault/data/services/entry_revision_floors.dart';
 
 class McpRepositoryImpl implements McpRepository {
@@ -28,9 +30,12 @@ class McpRepositoryImpl implements McpRepository {
     required this._canRepairGrants,
     required this._rotation,
     required this._revoked,
+    required this._editing,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
   });
+
+  final McpServerEditing _editing;
 
   final McpRemoteDatasource _remote;
   final McpEntryReader _reader;
@@ -49,6 +54,19 @@ class McpRepositoryImpl implements McpRepository {
   static const _maximumAttempts = 5;
   final McpCryptoService _crypto;
   final DateTime Function() _now;
+
+  @override
+  List<EntryEntity> keyEntries(String vaultId) => _reader.keyEntries(vaultId);
+
+  @override
+  Future<McpServerConnection> connection(EntryEntity entry) =>
+      _guard(() => _editing.connection(entry));
+
+  @override
+  Future<McpPreviousSession> updateServer(
+    McpServer server,
+    McpServerEdit edit,
+  ) => _guard(() => _editing.save(server, edit));
 
   @override
   Future<Map<String, String>> toolNames(String vaultId, String entryId) async {
@@ -523,6 +541,15 @@ class McpRepositoryImpl implements McpRepository {
       });
     } on EnvelopeException {
       throw const McpException(McpErrorKind.unverified);
+    } on CanonicalEntryDetailException catch (error) {
+      throw McpException(switch (error.kind) {
+        CanonicalEntryDetailError.behind => McpErrorKind.behind,
+        CanonicalEntryDetailError.conflict => McpErrorKind.changed,
+        CanonicalEntryDetailError.forbidden => McpErrorKind.forbidden,
+        CanonicalEntryDetailError.notFound => McpErrorKind.notFound,
+        CanonicalEntryDetailError.network => McpErrorKind.networkError,
+        _ => McpErrorKind.unverified,
+      });
     } on ClientSigningKeyException {
       throw const McpException(McpErrorKind.unverified);
     } on FormatException {

@@ -74,13 +74,22 @@ class McpRemoteDatasource {
   }
 
   /// A refresh lease with the stored token state.
+  /// A reconnect lease also stops everyone else from refreshing the tokens.
   Future<Map<String, dynamic>> takeLease(
     String vaultId,
-    String entryId,
-  ) async => (await _dio.post<Map<String, dynamic>>(
+    String entryId, {
+    bool reconnect = false,
+  }) async => (await _dio.post<Map<String, dynamic>>(
     '${_path(vaultId, entryId)}/refresh-lease',
-    data: const <String, Object?>{},
+    data: {if (reconnect) 'purpose': 'reconnect'},
   )).data!;
+
+  /// The next revision of a server, its Key Entry and fresh grant packages.
+  Future<void> updateServer(
+    String vaultId,
+    String entryId,
+    Map<String, Object?> update,
+  ) => _dio.put<void>(_path(vaultId, entryId), data: update);
 
   Future<void> rotateStateKey(
     String vaultId,

@@ -322,6 +322,29 @@ class PreviewMcpRepository implements McpRepository {
   );
 
   @override
+  List<EntryEntity> keyEntries(String vaultId) => [
+    for (final server in _servers.values) ?server.keyEntry?.entry,
+  ];
+
+  @override
+  Future<McpServerConnection> connection(EntryEntity entry) async =>
+      McpServerConnection(
+        url: 'https://${_servers[entry.id]!.entry.urlDomain}/mcp',
+        authKind: _servers[entry.id]!.authKind,
+        headerName: _servers[entry.id]!.authKind == McpAuthKind.apiKey
+            ? 'X-Api-Key'
+            : null,
+        keyEntryId: _servers[entry.id]!.keyEntry?.entryId,
+        extraHeaderNames: _servers[entry.id]!.extraHeaderNames,
+      );
+
+  @override
+  Future<McpPreviousSession> updateServer(
+    McpServer server,
+    McpServerEdit edit,
+  ) async => McpPreviousSession.none;
+
+  @override
   Future<Map<String, String>> toolNames(String vaultId, String entryId) async =>
       const {};
 
