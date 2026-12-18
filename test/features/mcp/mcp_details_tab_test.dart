@@ -197,4 +197,23 @@ void main() {
     );
     expect(find.text('Delete Entry'), findsNothing);
   });
+
+  testWidgets('a long host and tool name are shown whole', (tester) async {
+    const host =
+        'mcp.linear.app.account-security-check.customer-data.eu-central-1.'
+        'support-portal.example';
+    final tool = 'linear_issue_search_${'x' * 60}_delete_everything';
+    final entry = testMcpEntry(host: host);
+    final harness = McpPageHarness();
+    serve(harness, testMcpServer(entry: entry, tools: [testMcpTool(tool)]));
+    await harness.open(tester, entry: entry);
+    for (final text in find.text(host).evaluate()) {
+      expect((text.widget as Text).maxLines, isNull);
+    }
+    expect(find.text(host), findsNWidgets(2));
+    await tester.tap(find.widgetWithText(Tab, 'Tools'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.text(tool)).maxLines, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -148,6 +148,9 @@ void main() {
     await tester.tap(find.text('Change scope'));
     await tester.pumpAndSettle();
     expect(find.text('1 of 3 tools'), findsOneWidget);
+    // The sheet names the server and its full host; the app bar does too.
+    expect(find.text('Wise Owl · PostHog'), findsOneWidget);
+    expect(find.text('mcp.posthog.example'), findsNWidgets(2));
     // Nothing to save yet.
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

@@ -93,6 +93,11 @@ void main() {
       );
       expect(find.text('PostHog'), findsOneWidget);
       expect(find.text('mcp.posthog.example'), findsOneWidget);
+      // A host is never cut, so a look-alike cannot pass for a known one.
+      expect(
+        tester.widget<Text>(find.text('mcp.posthog.example')).maxLines,
+        isNull,
+      );
       expect(find.text('Work'), findsNothing);
       expect(find.byIcon(Icons.dns), findsOneWidget);
       await tester.tap(find.text('PostHog'));

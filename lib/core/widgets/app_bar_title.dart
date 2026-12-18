@@ -7,13 +7,23 @@ import '../theme/app_spacing.dart';
 /// with an optional 11px subtle subtitle below it. Use this instead of
 /// hand-rolling the `Column(start, [Text, Text])` pattern.
 class AppBarTitle extends StatelessWidget {
-  const AppBarTitle({super.key, required this.title, this.subtitle});
+  const AppBarTitle({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.wrapSubtitle = false,
+  });
 
   final String title;
 
   /// Optional second line (status, vault name, …). When null or empty only
   /// the title renders.
   final String? subtitle;
+
+  /// For a host, whose end must not be cut; the bar must leave it room.
+  final bool wrapSubtitle;
+
+  static const subtitleStyle = TextStyle(fontSize: 11, height: 1.2);
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +48,10 @@ class AppBarTitle extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            maxLines: wrapSubtitle ? null : 1,
+            overflow: wrapSubtitle ? null : TextOverflow.ellipsis,
+            style: subtitleStyle.copyWith(
               color: AppColors.onSurfaceSubtle(brightness),
-              fontSize: 11,
-              height: 1.2,
             ),
           ),
         ],

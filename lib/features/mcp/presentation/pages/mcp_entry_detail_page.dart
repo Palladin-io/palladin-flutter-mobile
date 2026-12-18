@@ -153,7 +153,11 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     return AppCanvasBackground(
       child: Scaffold(
         backgroundColor: AppColors.transparent,
-        appBar: _McpDetailAppBar(entry: entry, tabs: _tabs),
+        appBar: _McpDetailAppBar(
+          entry: entry,
+          tabs: _tabs,
+          toolbarHeight: _McpDetailAppBar.toolbarHeightFor(context, entry),
+        ),
         body: TabBarView(
           controller: _tabs,
           children: [
@@ -284,16 +288,43 @@ class McpLoadError extends StatelessWidget {
 }
 
 class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _McpDetailAppBar({required this.entry, required this.tabs});
+  const _McpDetailAppBar({
+    required this.entry,
+    required this.tabs,
+    required this.toolbarHeight,
+  });
 
   final EntryEntity entry;
   final TabController tabs;
+  final double toolbarHeight;
 
   static const double _tabBarHeight = 50;
+  static const double _iconSize = 28;
+
+  /// Tall enough for the whole host: a cut end could make a look-alike host
+  /// read as a known one.
+  static double toolbarHeightFor(BuildContext context, EntryEntity entry) {
+    final host = entry.urlDomain;
+    if (host == null || host.isEmpty) return kToolbarHeight;
+    final width =
+        MediaQuery.sizeOf(context).width -
+        kToolbarHeight -
+        _iconSize -
+        AppSpacing.innerGap -
+        NavigationToolbar.kMiddleSpacing;
+    final painter = TextPainter(
+      text: TextSpan(text: host, style: AppBarTitle.subtitleStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width > 0 ? width : 1);
+    final lines = painter.computeLineMetrics().length;
+    final extra = painter.height * (lines - 1) / lines;
+    painter.dispose();
+    return kToolbarHeight + extra;
+  }
 
   @override
-  Size get preferredSize =>
-      const Size.fromHeight(kToolbarHeight + _tabBarHeight);
+  Size get preferredSize => Size.fromHeight(toolbarHeight + _tabBarHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -309,6 +340,7 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: AppColors.transparent,
       centerTitle: false,
       titleSpacing: 0,
+      toolbarHeight: toolbarHeight,
       iconTheme: IconThemeData(
         color: AppColors.onSurface(Theme.of(context).brightness),
       ),
@@ -319,13 +351,17 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: Row(
         children: [
           SizedBox(
-            width: 28,
-            height: 28,
+            width: _iconSize,
+            height: _iconSize,
             child: FittedBox(child: EntryListIcon(entry: entry)),
           ),
           const SizedBox(width: AppSpacing.innerGap),
           Expanded(
-            child: AppBarTitle(title: entry.label, subtitle: entry.urlDomain),
+            child: AppBarTitle(
+              title: entry.label,
+              subtitle: entry.urlDomain,
+              wrapSubtitle: true,
+            ),
           ),
         ],
       ),

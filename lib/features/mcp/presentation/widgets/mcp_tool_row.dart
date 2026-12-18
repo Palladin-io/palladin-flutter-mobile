@@ -64,12 +64,12 @@ class McpToolRow extends StatelessWidget {
       // Name and badge share the first line so the description keeps
       // the full row width.
       Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
+            // Two tools must not look the same because their ends are cut.
             child: Text(
               tool.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: AppColors.onSurface(brightness),
                 fontSize: 13,

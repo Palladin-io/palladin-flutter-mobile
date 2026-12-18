@@ -9,11 +9,12 @@ EntryEntity testMcpEntry({
   String label = 'PostHog',
   EntryType type = EntryType.mcp,
   String id = 'entry',
+  String host = 'mcp.posthog.example',
 }) => EntryEntity(
   id: id,
   vaultId: 'vault',
   label: label,
-  urlDomain: type == EntryType.mcp ? 'mcp.posthog.example' : null,
+  urlDomain: type == EntryType.mcp ? host : null,
   type: type,
   createdAt: DateTime.utc(2026),
   updatedAt: DateTime.utc(2026),

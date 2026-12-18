@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/grants/data/models/grant_model.dart';
@@ -94,6 +97,27 @@ void main() {
       expect(scopes.keys, [selected.id]);
       expect(scopes[selected.id]!.kind, McpScopeKind.selected);
       expect(scopes[selected.id]!.tools, ['delete_all', 'query-run']);
+    });
+
+    test('a malformed scope hides no other grant', () async {
+      final future = GrantModel.fromJson(
+        mcpGrantJson()..['memberScope'] = {'descriptor': 'x'},
+      );
+      final other = GrantModel.fromJson(mcpGrantJson(id: mcpIds['otherId']));
+      expect((await service.openScopes([future, other])).keys, [other.id]);
+    });
+
+    test('a server whose secret does not parse hides no grant', () async {
+      when(
+        () => harness.entries.openSecretBytes(
+          expected: any(named: 'expected'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).thenAnswer((_) async => Uint8List.fromList(utf8.encode('{')));
+      expect(
+        await service.openScopes([GrantModel.fromJson(mcpGrantJson())]),
+        isEmpty,
+      );
     });
 
     test('a server this member cannot open hides no other grant', () async {

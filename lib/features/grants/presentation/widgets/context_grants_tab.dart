@@ -102,7 +102,7 @@ class _ContextGrantsView extends StatelessWidget {
     final scope = await McpGrantScopeSheet.show(
       context,
       agentName: grantAgentDisplayName(AppLocalizations.of(context)!, grant),
-      tools: server.tools!,
+      server: server,
       initial: grant.mcpScope!,
     );
     if (scope == null || cubit.isClosed) return;

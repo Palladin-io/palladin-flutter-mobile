@@ -71,12 +71,12 @@ class McpGrantService {
                 packageRevision: grant.packageRevision!,
                 envelope: grant.memberScope!,
               );
-            } on core.PalladinCryptoException {
+            } catch (_) {
               AppLogger.w('Mcp', 'A grant scope did not open');
             }
           }
         });
-      } on McpException {
+      } catch (_) {
         AppLogger.w('Mcp', 'Grant scopes of a server are unavailable');
       }
     }

@@ -87,6 +87,8 @@ class EntryListCard extends StatelessWidget {
         entry.lifecycleState == MemberEntryState.active &&
         !entry.corrupt;
     final unsupported = entry.type == EntryType.unsupported;
+    // A cut MCP host could read as a known service; it wraps instead.
+    final wrapHost = entry.type == EntryType.mcp;
     final title = entry.corrupt && entry.label.isEmpty
         ? l10n.entryUnreadable
         : entry.label;
@@ -172,8 +174,10 @@ class EntryListCard extends StatelessWidget {
                             else
                               Text(
                                 meta.isEmpty ? '—' : meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                maxLines: wrapHost ? null : 1,
+                                overflow: wrapHost
+                                    ? null
+                                    : TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.onSurfaceSubtle(brightness),
                                   fontSize: 12,
@@ -247,8 +251,10 @@ class EntryListCard extends StatelessWidget {
                             else
                               Text(
                                 meta.isEmpty ? '—' : meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                maxLines: wrapHost ? null : 1,
+                                overflow: wrapHost
+                                    ? null
+                                    : TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.onSurfaceMuted(brightness),
                                   fontSize: compact ? 12 : 13,
@@ -263,8 +269,8 @@ class EntryListCard extends StatelessWidget {
                                   : (entry.urlDomain?.isNotEmpty == true
                                         ? entry.urlDomain!
                                         : '—'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: wrapHost ? null : 1,
+                              overflow: wrapHost ? null : TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: AppColors.onSurfaceSubtle(brightness),
                                 fontSize: 12,
