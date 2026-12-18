@@ -344,6 +344,7 @@ The authoritative matrix runs revoke last because it deliberately invalidates
 the synthetic cache. No scenario uses real credentials or logs field values.
 
 Observed physical metadata regressions: [Binance virtual username](observed-binance.md).
+Static association evidence without a device trace: [Dietly](observed-dietly.md).
 
 ### Exact-host credential-delegation regressions
 
