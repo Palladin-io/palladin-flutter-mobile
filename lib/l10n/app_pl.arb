@@ -1959,5 +1959,7 @@
   "mcpBehindTitle": "Starsze dane",
   "mcpDependentsKey": "Te serwery MCP przestaną działać",
   "mcpDependentsSignIn": "Agenci nie zalogują się już sami do tych serwerów MCP",
-  "mcpDependentsUnchecked": "Nie udało się sprawdzić wszystkich serwerów MCP."
+  "mcpDependentsUnchecked": "Nie udało się sprawdzić wszystkich serwerów MCP.",
+  "mcpReviewServer": "Serwer",
+  "mcpAddExtraHeaders": "Dodatkowe nagłówki"
 }

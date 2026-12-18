@@ -14,6 +14,7 @@ final class McpServerMaterial {
     required this.issuer,
     required this.keyEntryId,
     required this.signInEntryId,
+    required this.extraHeaderNames,
     required this.description,
     required this.stateKey,
     required this.catalogKey,
@@ -50,6 +51,10 @@ final class McpServerMaterial {
         issuer: auth['issuer'] as String?,
         keyEntryId: auth['keyEntryId'] as String?,
         signInEntryId: content['signInEntryId'] as String?,
+        extraHeaderNames: [
+          for (final header in content['extraHeaders'] as List? ?? const [])
+            (header as Map)['name'] as String,
+        ],
         description: secret['description'] as String?,
         stateKey: take('stateKey', 'mcp-state-key'),
         catalogKey: take('catalogKey', 'mcp-catalog-key'),
@@ -79,6 +84,9 @@ final class McpServerMaterial {
   /// Null for OAuth.
   final String? keyEntryId;
   final String? signInEntryId;
+
+  /// Names only; header values may be secrets and stay in the MemberSecret.
+  final List<String> extraHeaderNames;
   final String? description;
   final core.SecretKeyHandle stateKey;
   final core.SecretKeyHandle catalogKey;

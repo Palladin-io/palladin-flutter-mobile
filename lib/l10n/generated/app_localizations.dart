@@ -11314,6 +11314,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some MCP servers could not be checked.'**
   String get mcpDependentsUnchecked;
+
+  /// No description provided for @mcpReviewServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get mcpReviewServer;
+
+  /// No description provided for @mcpAddExtraHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra headers'**
+  String get mcpAddExtraHeaders;
 }
 
 class _AppLocalizationsDelegate

@@ -63,6 +63,7 @@ class McpRepositoryImpl implements McpRepository {
         entry: entry,
         behind: keyBehind || await _reader.isBehind(entry),
         address: maskedMcpAddress(material.serverUrl),
+        extraHeaderNames: material.extraHeaderNames,
         signInHost: signInHost == _crypto.host(material.serverUrl)
             ? null
             : signInHost,

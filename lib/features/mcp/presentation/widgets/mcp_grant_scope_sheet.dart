@@ -5,6 +5,9 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/presentation/widgets/agent_metadata_card.dart';
+import '../../../vault/presentation/widgets/entry_field_row.dart';
+import '../../../vault/presentation/widgets/entry_list_icon.dart';
 import '../../domain/entities/mcp_server.dart';
 import 'mcp_scope_fields.dart';
 
@@ -57,31 +60,17 @@ class _McpGrantScopeSheetState extends State<McpGrantScopeSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final brightness = Theme.of(context).brightness;
     final server = widget.server.entry;
     return AppSheetFrame(
       title: l10n.mcpGrantChangeScope,
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${widget.agentName} · ${server.label}',
-            style: TextStyle(
-              color: AppColors.onSurfaceSubtle(brightness),
-              fontSize: 13,
-            ),
-          ),
-          if (server.urlDomain case final host?) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              host,
-              style: TextStyle(
-                color: AppColors.onSurfaceMuted(brightness),
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ],
+      subtitle: Text(
+        widget.agentName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: AppColors.onSurfaceSubtle(Theme.of(context).brightness),
+          fontSize: 13,
+        ),
       ),
       scrollable: false,
       bodyPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
@@ -89,8 +78,27 @@ class _McpGrantScopeSheetState extends State<McpGrantScopeSheet> {
         shrinkWrap: true,
         slivers: [
           SliverPadding(
+            padding: const EdgeInsets.only(top: AppSpacing.lg),
+            sliver: SliverToBoxAdapter(
+              child: AgentMetadataCard(
+                rows: [
+                  _row(
+                    l10n.mcpReviewServer,
+                    server.label,
+                    trailing: SizedBox.square(
+                      dimension: 28,
+                      child: FittedBox(child: EntryListIcon(entry: server)),
+                    ),
+                  ),
+                  if (server.urlDomain case final host?)
+                    _row(l10n.mcpFieldHost, host, wrap: true),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
             padding: const EdgeInsets.only(
-              top: AppSpacing.lg,
+              top: AppSpacing.section,
               bottom: AppSpacing.xl,
             ),
             sliver: McpScopeFields(
@@ -113,3 +121,19 @@ class _McpGrantScopeSheetState extends State<McpGrantScopeSheet> {
     );
   }
 }
+
+Widget _row(
+  String label,
+  String value, {
+  Widget? trailing,
+  bool wrap = false,
+}) => EntryFieldRow(
+  icon: Icons.info_outline,
+  value: value,
+  wrap: wrap,
+  isMasked: false,
+  revealed: true,
+  onToggleReveal: null,
+  onCopy: null,
+  extraTrailing: trailing,
+).labeled(label);

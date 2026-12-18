@@ -59,7 +59,9 @@ McpServer testMcpServer({
   String address = 'https://mcp.posthog.example/mcp',
   String? signInHost,
   bool behind = false,
+  List<String> extraHeaderNames = const [],
 }) => McpServer(
+  extraHeaderNames: extraHeaderNames,
   entry: entry ?? testMcpEntry(),
   address: address,
   signInHost: signInHost,

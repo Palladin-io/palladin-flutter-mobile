@@ -5353,5 +5353,7 @@
   "mcpBehindTitle": "Older data",
   "mcpDependentsKey": "These MCP servers stop working",
   "mcpDependentsSignIn": "Agents can no longer sign in to these MCP servers",
-  "mcpDependentsUnchecked": "Some MCP servers could not be checked."
+  "mcpDependentsUnchecked": "Some MCP servers could not be checked.",
+  "mcpReviewServer": "Server",
+  "mcpAddExtraHeaders": "Extra headers"
 }

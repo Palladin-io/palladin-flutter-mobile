@@ -6554,4 +6554,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get mcpDependentsUnchecked =>
       'Nie udało się sprawdzić wszystkich serwerów MCP.';
+
+  @override
+  String get mcpReviewServer => 'Serwer';
+
+  @override
+  String get mcpAddExtraHeaders => 'Dodatkowe nagłówki';
 }

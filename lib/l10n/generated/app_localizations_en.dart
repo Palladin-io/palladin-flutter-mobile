@@ -6501,4 +6501,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpDependentsUnchecked => 'Some MCP servers could not be checked.';
+
+  @override
+  String get mcpReviewServer => 'Server';
+
+  @override
+  String get mcpAddExtraHeaders => 'Extra headers';
 }

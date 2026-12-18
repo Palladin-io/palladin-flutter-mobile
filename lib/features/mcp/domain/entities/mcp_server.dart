@@ -96,6 +96,7 @@ class McpServer {
     required this.entry,
     required this.address,
     required this.signInHost,
+    this.extraHeaderNames = const [],
     required this.description,
     required this.authKind,
     required this.keyEntry,
@@ -120,6 +121,9 @@ class McpServer {
 
   /// Where a member signs in, when that is not the server's own host.
   final String? signInHost;
+
+  /// Names of further request headers; their values are never shown.
+  final List<String> extraHeaderNames;
   final String description;
   final McpAuthKind authKind;
 

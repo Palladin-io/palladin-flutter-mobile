@@ -16,6 +16,7 @@ import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../grants/presentation/widgets/context_grants_tab.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/presentation/cubit/edit_entry_cubit.dart';
+import '../../../vault/presentation/cubit/vault_list_cubit.dart';
 import '../../../vault/presentation/pages/entry_detail_page.dart';
 import '../../../vault/presentation/widgets/confirm_entry_delete.dart';
 import '../../../vault/presentation/widgets/entry_form_utils.dart';
@@ -140,6 +141,15 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     );
   }
 
+  String? _vaultName(String vaultId) {
+    if (!getIt.isRegistered<VaultListCubit>()) return null;
+    return switch (getIt<VaultListCubit>().state) {
+      VaultListLoaded(:final vaults) =>
+        vaults.where((vault) => vault.id == vaultId).firstOrNull?.name,
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -157,8 +167,8 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
         backgroundColor: AppColors.transparent,
         appBar: _McpDetailAppBar(
           entry: entry,
+          vaultName: _vaultName(entry.vaultId),
           tabs: _tabs,
-          toolbarHeight: _McpDetailAppBar.toolbarHeightFor(context, entry),
         ),
         body: TabBarView(
           controller: _tabs,
@@ -292,41 +302,20 @@ class McpLoadError extends StatelessWidget {
 class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _McpDetailAppBar({
     required this.entry,
+    required this.vaultName,
     required this.tabs,
-    required this.toolbarHeight,
   });
 
   final EntryEntity entry;
+  final String? vaultName;
   final TabController tabs;
-  final double toolbarHeight;
 
   static const double _tabBarHeight = 50;
   static const double _iconSize = 28;
 
-  /// Tall enough for the whole host: a cut end could make a look-alike host
-  /// read as a known one.
-  static double toolbarHeightFor(BuildContext context, EntryEntity entry) {
-    final host = entry.urlDomain;
-    if (host == null || host.isEmpty) return kToolbarHeight;
-    final width =
-        MediaQuery.sizeOf(context).width -
-        kToolbarHeight -
-        _iconSize -
-        AppSpacing.innerGap -
-        NavigationToolbar.kMiddleSpacing;
-    final painter = TextPainter(
-      text: TextSpan(text: host, style: AppBarTitle.subtitleStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout(maxWidth: width > 0 ? width : 1);
-    final lines = painter.computeLineMetrics().length;
-    final extra = painter.height * (lines - 1) / lines;
-    painter.dispose();
-    return kToolbarHeight + extra;
-  }
-
   @override
-  Size get preferredSize => Size.fromHeight(toolbarHeight + _tabBarHeight);
+  Size get preferredSize =>
+      const Size.fromHeight(kToolbarHeight + _tabBarHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -342,7 +331,6 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: AppColors.transparent,
       centerTitle: false,
       titleSpacing: 0,
-      toolbarHeight: toolbarHeight,
       iconTheme: IconThemeData(
         color: AppColors.onSurface(Theme.of(context).brightness),
       ),
@@ -359,11 +347,8 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           const SizedBox(width: AppSpacing.innerGap),
           Expanded(
-            child: AppBarTitle(
-              title: entry.label,
-              subtitle: entry.urlDomain,
-              wrapSubtitle: true,
-            ),
+            // A bar would cut a long host; Details shows it whole.
+            child: AppBarTitle(title: entry.label, subtitle: vaultName),
           ),
         ],
       ),

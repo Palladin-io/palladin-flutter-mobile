@@ -27,6 +27,7 @@ void main() {
       harness,
       testMcpServer(
         address: 'https://mcp.posthog.example/mcp?project=…',
+        extraHeaderNames: const ['X-Region', 'X-Team'],
         signInHost: 'auth.posthog.example',
         status: McpConnectionStatus.reconnectRequired,
         autoRefresh: false,
@@ -48,6 +49,7 @@ void main() {
       'https://mcp.posthog.example/mcp?project=…',
       'Sign-in host',
       'auth.posthog.example',
+      'X-Region, X-Team',
       'OAuth',
       'PostHog login',
       'Reconnect required',
@@ -56,8 +58,8 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    // App bar and the Host row.
-    expect(find.text('mcp.posthog.example'), findsNWidgets(2));
+    // Only the Host row: the app bar would cut a long host.
+    expect(find.text('mcp.posthog.example'), findsOneWidget);
     expect(find.text('Sharing'), findsNothing);
     expect(find.byIcon(Icons.share_outlined), findsNothing);
   });
@@ -218,7 +220,7 @@ void main() {
     for (final text in find.text(host).evaluate()) {
       expect((text.widget as Text).maxLines, isNull);
     }
-    expect(find.text(host), findsNWidgets(2));
+    expect(find.text(host), findsOneWidget);
     await tester.tap(find.widgetWithText(Tab, 'Tools'));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.text(tool)).maxLines, isNull);

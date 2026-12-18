@@ -61,6 +61,12 @@ class McpDetailsTab extends StatelessWidget {
             _row(l10n.mcpFieldAuth, mcpAuthLabel(l10n, server.authKind)),
             if (server.keyEntry case final entry?)
               _linkedRow(context, l10n.mcpFieldKeyEntry, entry),
+            if (server.extraHeaderNames.isNotEmpty)
+              _row(
+                l10n.mcpAddExtraHeaders,
+                server.extraHeaderNames.join(', '),
+                wrap: true,
+              ),
             if (server.signInEntry case final entry?)
               _linkedRow(context, l10n.mcpFieldSignInCredential, entry),
             // Only an OAuth session can be renewed by signing in.

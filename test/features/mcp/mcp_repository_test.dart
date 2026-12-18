@@ -39,6 +39,7 @@ void main() {
       expect(server.entry.urlDomain, 'mcp.example.com');
       expect(server.address, 'https://mcp.example.com/mcp?tenant=…');
       expect(server.signInHost, 'auth.example.com');
+      expect(server.extraHeaderNames, ['X-Region']);
       expect(server.authKind, McpAuthKind.oauth);
       expect(server.status, McpConnectionStatus.connected);
       expect(server.autoRefresh, isTrue);
