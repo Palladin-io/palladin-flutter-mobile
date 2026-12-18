@@ -170,6 +170,7 @@ class PreviewMcpRepository implements McpRepository {
       'mcp-posthog',
       'PostHog',
       'mcp.posthog.example',
+      signInHost: 'auth.posthog.example',
       icon: previewPublicAssets['figma.com']!.reference,
       signInEntry: McpLinkedEntry(entryId: signIn.id, entry: signIn),
       status: McpConnectionStatus.reconnectRecommended,
@@ -220,6 +221,7 @@ class PreviewMcpRepository implements McpRepository {
     String name,
     String host, {
     String description = '',
+    String? signInHost,
     String? icon,
     McpAuthKind authKind = McpAuthKind.oauth,
     McpLinkedEntry? keyEntry,
@@ -241,6 +243,8 @@ class PreviewMcpRepository implements McpRepository {
     );
     _servers[id] = McpServer(
       entry: entry,
+      address: 'https://$host/mcp',
+      signInHost: signInHost,
       description: description,
       authKind: authKind,
       keyEntry: keyEntry,
@@ -297,6 +301,8 @@ class PreviewMcpRepository implements McpRepository {
     List<McpTool>? tools,
   }) => McpServer(
     entry: s.entry,
+    address: s.address,
+    signInHost: s.signInHost,
     description: s.description,
     authKind: s.authKind,
     keyEntry: s.keyEntry,

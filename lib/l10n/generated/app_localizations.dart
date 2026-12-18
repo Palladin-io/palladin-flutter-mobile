@@ -11272,6 +11272,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This access changed. Check it and try again.'**
   String get grantsErrorChanged;
+
+  /// No description provided for @mcpFieldSignInHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in host'**
+  String get mcpFieldSignInHost;
+
+  /// No description provided for @mcpFieldServerUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get mcpFieldServerUrl;
 }
 
 class _AppLocalizationsDelegate

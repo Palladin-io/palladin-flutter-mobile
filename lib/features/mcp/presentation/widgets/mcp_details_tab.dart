@@ -50,6 +50,9 @@ class McpDetailsTab extends StatelessWidget {
               wrap: true,
               onCopy: () => SecureClipboard.copy(host),
             ),
+            _row(l10n.mcpFieldServerUrl, server.address, wrap: true),
+            if (server.signInHost case final signInHost?)
+              _row(l10n.mcpFieldSignInHost, signInHost, wrap: true),
             _row(l10n.mcpFieldAuth, mcpAuthLabel(l10n, server.authKind)),
             if (server.keyEntry case final entry?)
               _linkedRow(context, l10n.mcpFieldKeyEntry, entry),

@@ -6478,4 +6478,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get grantsErrorChanged =>
       'This access changed. Check it and try again.';
+
+  @override
+  String get mcpFieldSignInHost => 'Sign-in host';
+
+  @override
+  String get mcpFieldServerUrl => 'Server URL';
 }

@@ -5346,5 +5346,7 @@
       }
     }
   },
-  "grantsErrorChanged": "This access changed. Check it and try again."
+  "grantsErrorChanged": "This access changed. Check it and try again.",
+  "mcpFieldSignInHost": "Sign-in host",
+  "mcpFieldServerUrl": "Server URL"
 }

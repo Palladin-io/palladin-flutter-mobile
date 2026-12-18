@@ -129,6 +129,11 @@ class McpCryptoService {
     }
   }
 
+  /// Host of [url] as the core reads it; Dart's `Uri` writes international
+  /// names differently.
+  String host(String url) =>
+      core.mcpServerOrigin(url: url).replaceFirst('https://', '');
+
   /// Whether the stored session can renew itself; no token leaves this method.
   bool? hasRefreshToken(McpServerMaterial material, McpServerModel server) {
     final issuer = material.issuer;

@@ -23,7 +23,7 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 
 1. The state, catalog and policy key become core handles in `McpServerMaterial.open` and live
    only inside `McpEntryReader.withServer`. `McpServer` holds no key, token, header value or
-   full address.
+   query value.
 2. MemberSecrets come from the verified local cache, never from an endpoint, at exactly the
    revision on the screen. A changed revision fails as `McpErrorKind.changed`; one older than
    a revision seen in this session fails as `unverified`.
@@ -40,6 +40,8 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 8. Nothing seals a package in the background: the recipient's key comes from the backend, and
    the sealed scope does not name the key a member approved yet. After an archive restore,
    Agents wait for a scope change.
+9. Details show the URL with masked query values, and the sign-in host when it is not the
+   server's own.
 
 ## Delete and restore
 

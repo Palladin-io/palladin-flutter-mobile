@@ -89,11 +89,13 @@ enum McpConnectionStatus { connected, reconnectRecommended, reconnectRequired }
 /// replaces. Implemented by the data layer; it never holds a key or token.
 abstract interface class McpShownRevision {}
 
-/// One opened MCP server Entry. It holds no key, token, header value or full
-/// address.
+/// One opened MCP server Entry. It holds no key, token, header value or query
+/// value.
 class McpServer {
   const McpServer({
     required this.entry,
+    required this.address,
+    required this.signInHost,
     required this.description,
     required this.authKind,
     required this.keyEntry,
@@ -111,6 +113,12 @@ class McpServer {
   /// The Entry revision this server was opened from. Access is only ever
   /// granted to exactly this revision.
   final EntryEntity entry;
+
+  /// The server's URL with its query values masked.
+  final String address;
+
+  /// Where a member signs in, when that is not the server's own host.
+  final String? signInHost;
   final String description;
   final McpAuthKind authKind;
 

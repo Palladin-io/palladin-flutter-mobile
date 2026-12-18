@@ -26,6 +26,8 @@ void main() {
     serve(
       harness,
       testMcpServer(
+        address: 'https://mcp.posthog.example/mcp?project=…',
+        signInHost: 'auth.posthog.example',
         status: McpConnectionStatus.reconnectRequired,
         autoRefresh: false,
         tools: [testMcpTool('query-run')],
@@ -43,6 +45,9 @@ void main() {
 
     for (final text in [
       'PostHog',
+      'https://mcp.posthog.example/mcp?project=…',
+      'Sign-in host',
+      'auth.posthog.example',
       'OAuth',
       'PostHog login',
       'Reconnect required',

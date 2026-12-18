@@ -6530,4 +6530,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get grantsErrorChanged =>
       'Ten dostęp się zmienił. Sprawdź go i spróbuj ponownie.';
+
+  @override
+  String get mcpFieldSignInHost => 'Host logowania';
+
+  @override
+  String get mcpFieldServerUrl => 'Adres URL serwera';
 }

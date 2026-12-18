@@ -37,6 +37,8 @@ void main() {
     test('opens an OAuth server and wipes its secret', () async {
       final server = await load();
       expect(server.entry.urlDomain, 'mcp.example.com');
+      expect(server.address, 'https://mcp.example.com/mcp?tenant=…');
+      expect(server.signInHost, 'auth.example.com');
       expect(server.authKind, McpAuthKind.oauth);
       expect(server.status, McpConnectionStatus.connected);
       expect(server.autoRefresh, isTrue);
@@ -65,6 +67,7 @@ void main() {
       remote.body['stateRevision'] = null;
       final server = await create().server(mcpVaultId, mcpEntryId);
       expect(server.authKind, McpAuthKind.apiKey);
+      expect(server.signInHost, isNull);
       expect(server.autoRefresh, isNull);
       expect(server.keyEntry!.entry!.currentRevision, '5');
     });

@@ -11,6 +11,7 @@ import '../../domain/entities/mcp_server.dart';
 import '../../domain/exceptions/mcp_exceptions.dart';
 import '../../domain/repositories/mcp_repository.dart';
 import '../datasources/mcp_remote_datasource.dart';
+import '../mcp_address.dart';
 import '../services/mcp_crypto_service.dart';
 import '../services/mcp_entry_reader.dart';
 import '../services/mcp_grant_service.dart';
@@ -42,8 +43,16 @@ class McpRepositoryImpl implements McpRepository {
     _reader.requireFreshState(entry, model.stateRevision);
     final server = await _reader.withServer(session, entry, (material) {
       final shown = _crypto.openDocuments(material, model);
+      final signInHost = switch (material.issuer) {
+        null => null,
+        final issuer => _crypto.host(issuer),
+      };
       return McpServer(
         entry: entry,
+        address: maskedMcpAddress(material.serverUrl),
+        signInHost: signInHost == _crypto.host(material.serverUrl)
+            ? null
+            : signInHost,
         description: material.description ?? '',
         authKind: material.keyEntryId == null
             ? McpAuthKind.oauth

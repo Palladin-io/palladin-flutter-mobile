@@ -55,8 +55,12 @@ McpServer testMcpServer({
   List<McpTool>? tools = const [],
   int skippedToolCount = 0,
   String description = '',
+  String address = 'https://mcp.posthog.example/mcp',
+  String? signInHost,
 }) => McpServer(
   entry: entry ?? testMcpEntry(),
+  address: address,
+  signInHost: signInHost,
   description: description,
   authKind: authKind,
   keyEntry: keyEntry,
