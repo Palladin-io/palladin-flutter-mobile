@@ -24,7 +24,8 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
   policy approving its tools; rejecting seals nothing. A change decided meanwhile fails as
   `changed`, so the newer one shows. The Inbox item `mcp_catalog_pending` opens Tools; Reject
   there rejects only the change it names. Both need VaultManage and GrantManage. The sheet of a
-  changed or removed tool lists the Agents whose active access covers its approved version.
+  changed or removed tool lists the Agents whose active McpAccess covers its approved
+  version; whole-Vault access never covers MCP.
 - **Access requests:** a `grant_pending` item whose grant type is `McpAccess` shows Review and
   opens `McpAccessReviewPage` instead of the Entry approval sheet. The core opens the reason and the
   requested scope (Agent's current signing key, Vault message key, bindings from the session and

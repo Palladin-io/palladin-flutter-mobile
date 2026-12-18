@@ -188,8 +188,8 @@ class McpServerCubit extends Cubit<McpServerState> {
     );
   }
 
-  /// Agents whose active access covers the approved version of a changed or
-  /// removed tool, including whole-Vault access with Call.
+  /// Agents whose active McpAccess to this server covers the approved
+  /// version of a changed or removed tool. Whole-Vault access never covers MCP.
   Future<List<String>> agentsUsing(McpToolChange change) async {
     final grants = this.grants;
     final approved =
@@ -206,13 +206,10 @@ class McpServerCubit extends Cubit<McpServerState> {
         pageSize: 100,
       );
       for (final grant in page.grants) {
-        final covers = switch (grant.scope) {
-          GrantScope.mcpAccess =>
+        final covers =
+            grant.scope == GrantScope.mcpAccess &&
             grant.entryId == entryId &&
-                (grant.mcpScope?.includes(approved) ?? false),
-          GrantScope.full => grant.allowsMcpCalls,
-          _ => false,
-        };
+            (grant.mcpScope?.includes(approved) ?? false);
         if (covers) names.add(grant.agentName ?? grant.agentId ?? '');
       }
       cursor = page.nextCursor;

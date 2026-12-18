@@ -212,7 +212,7 @@ void main() {
           before: before,
         ),
       ),
-      ['Reader', 'Vault'],
+      ['Reader'],
     );
   });
 }
