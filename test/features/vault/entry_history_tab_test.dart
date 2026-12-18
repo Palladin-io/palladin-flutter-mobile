@@ -148,6 +148,44 @@ void main() {
     },
   );
 
+  testWidgets('keeps the key of a historical passkey hidden by default', (
+    tester,
+  ) async {
+    const key = 'synthetic passkey';
+    const danger = 'Anyone with this key can sign in to this account.';
+    cubit.seed(
+      EntryHistoryState(
+        status: EntryHistoryStatus.ready,
+        items: [current],
+        selectedRevision: current.revision,
+        selected: CanonicalEntryHistorySnapshot(
+          secret: {'entryType': 4, 'memberLabel': 'Example'},
+          payload: {
+            'rpId': 'login.example.com',
+            'username': 'alice@example.com',
+            'algorithm': -7,
+            'privateKey': key,
+            'createdAt': null,
+          },
+        ),
+      ),
+    );
+    await pump(tester);
+
+    expect(find.text('Passkey'), findsOneWidget);
+    expect(find.text('login.example.com'), findsOneWidget);
+    expect(find.text('Standard (ES256)'), findsOneWidget);
+    expect(find.text(key), findsNothing);
+    expect(find.text(danger), findsNothing);
+
+    final reveal = find.byIcon(Icons.visibility);
+    await tester.ensureVisible(reveal);
+    await tester.tap(reveal);
+    await tester.pump();
+    expect(find.text(key), findsOneWidget);
+    expect(find.text(danger), findsOneWidget);
+  });
+
   testWidgets('disables Load more while pagination is in flight', (
     tester,
   ) async {

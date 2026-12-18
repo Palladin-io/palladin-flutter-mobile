@@ -1905,5 +1905,20 @@
   "submissionAccessEntry": "{agent} ma już dostęp do tego wpisu. Zatwierdzenie go nie zmienia.",
   "submissionAccessFailed": "Nie udało się sprawdzić obecnego dostępu agenta.",
   "submissionOpenEntry": "Otwórz wpis",
-  "submissionCustomFieldsPolicy": "Nowe pola własne nie są udostępniane agentom."
+  "submissionCustomFieldsPolicy": "Nowe pola własne nie są udostępniane agentom.",
+  "entryTypePasskey": "Passkey",
+  "entryFilterCredentials": "Loginy",
+  "entryFilterPasskeys": "Passkeye",
+  "entryFilterKeys": "Klucze",
+  "entryFilterScripts": "Skrypty",
+  "entryFilterCreditCards": "Karty",
+  "passkeyServiceLabel": "Serwis",
+  "passkeyAccountLabel": "Konto",
+  "passkeySignatureLabel": "Podpis",
+  "passkeySignaturePostQuantum": "Postkwantowy ({algorithm})",
+  "passkeySignatureStandard": "Standardowy ({algorithm})",
+  "passkeyCreatedLabel": "Utworzono",
+  "passkeyPrivateKeyLabel": "Klucz prywatny",
+  "passkeyPrivateKeyDanger": "Kto ma ten klucz, może zalogować się na to konto.",
+  "approvalErrorPasskey": "Agenci nie mogą jeszcze używać passkeyów."
 }

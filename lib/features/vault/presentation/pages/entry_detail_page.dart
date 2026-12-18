@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../shell/presentation/pages/app_shell.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +25,7 @@ import '../cubit/edit_entry_cubit.dart';
 import '../cubit/entry_agents_cubit.dart';
 import '../cubit/entry_history_cubit.dart';
 import 'entry_agents_tab.dart';
+import '../passkey_subtitle.dart';
 import '../widgets/entry_list_icon.dart';
 import 'entry_details_tab.dart';
 import 'entry_history_tab.dart';
@@ -45,6 +48,8 @@ class EntryDetailDeleted extends EntryDetailResult {
   EntryDetailDeleted(this.entryId);
   final String entryId;
 }
+
+enum _DetailTab { details, agents, logs, history, sharing }
 
 /// Full-screen entry detail screen.
 ///
@@ -177,10 +182,15 @@ class _EntryDetailViewState extends State<_EntryDetailView>
   // Bumped after a grant is created on the Agents tab so the (self-providing) grants list remounts.
   int _grantsRefresh = 0;
 
-  static const int _agentsTabIndex = 1;
-  static const int _logsTabIndex = 2;
-  static const int _historyTabIndex = 3;
-  static const int _sharingTabIndex = 4;
+  /// A passkey cannot be shared or granted yet, so it has no such tabs.
+  late final List<_DetailTab> _tabs = [
+    for (final tab in _DetailTab.values)
+      if (widget.entry.type.isTransferable ||
+          (tab != _DetailTab.agents && tab != _DetailTab.sharing))
+        tab,
+  ];
+
+  _DetailTab get _currentTab => _tabs[_tabController.index];
 
   // Last tab index reported to analytics — dedupes the multiple listener
   // callbacks a single switch fires during the indicator animation.
@@ -189,13 +199,18 @@ class _EntryDetailViewState extends State<_EntryDetailView>
   @override
   void initState() {
     super.initState();
-    _lastTrackedTab = widget.showSharing
-        ? _sharingTabIndex
+    final initial = widget.showSharing
+        ? _DetailTab.sharing
         : widget.openAgentsTab
-        ? _agentsTabIndex
-        : 0;
+        ? _DetailTab.agents
+        : _DetailTab.details;
+    _lastTrackedTab = max(0, _tabs.indexOf(initial));
     _tabController =
-        TabController(length: 5, vsync: this, initialIndex: _lastTrackedTab)
+        TabController(
+            length: _tabs.length,
+            vsync: this,
+            initialIndex: _lastTrackedTab,
+          )
           // Rebuild so the FAB shows only on the Agents tab.
           ..addListener(_onTabChanged);
   }
@@ -203,21 +218,20 @@ class _EntryDetailViewState extends State<_EntryDetailView>
   void _onTabChanged() {
     setState(() {});
     final index = _tabController.index;
-    if (index != _historyTabIndex) {
+    if (_currentTab != _DetailTab.history) {
       context.read<EntryHistoryCubit>().clearSensitiveState(keepItems: true);
     }
     if (_tabController.indexIsChanging || index == _lastTrackedTab) return;
     _lastTrackedTab = index;
-    if (index == _historyTabIndex) {
+    if (_currentTab == _DetailTab.history) {
       context.read<EntryHistoryCubit>().open(_entry);
     }
-    const tabNames = ['details', 'agents', 'logs', 'history', 'sharing'];
     AnalyticsService.instance.capture(
       'entry',
       'detail-tab-switched',
       properties: {
         'entry_type': widget.entry.type.name,
-        'tab': tabNames[index],
+        'tab': _currentTab.name,
       },
     );
   }
@@ -249,9 +263,9 @@ class _EntryDetailViewState extends State<_EntryDetailView>
       _entry = updated;
       _latestUpdate = updated;
     });
-    if (_tabController.index == _historyTabIndex) {
+    if (_currentTab == _DetailTab.history) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _tabController.index == _historyTabIndex) {
+        if (mounted && _currentTab == _DetailTab.history) {
           history.open(_entry);
         }
       });
@@ -269,6 +283,38 @@ class _EntryDetailViewState extends State<_EntryDetailView>
     ).pop(_latestUpdate != null ? EntryDetailUpdated(_latestUpdate!) : null);
   }
 
+  Widget _tabBody(_DetailTab tab) => switch (tab) {
+    _DetailTab.details => EntryDetailsTab(
+      entry: _entry,
+      wrappedVK: widget.wrappedVK,
+      editController: _editController,
+      onUpdated: _onUpdated,
+      onDeleted: _onDeleted,
+    ),
+    _DetailTab.agents => EntryAgentsTab(
+      entry: _entry,
+      grantsRefresh: _grantsRefresh,
+      onUpdated: _onUpdated,
+    ),
+    _DetailTab.logs => EntryLogsTab(
+      vaultId: widget.entry.vaultId,
+      entryId: widget.entry.id,
+      active: _currentTab == _DetailTab.logs,
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenH,
+        AppSpacing.section,
+        AppSpacing.screenH,
+        AppSpacing.section,
+      ),
+    ),
+    _DetailTab.history => EntryHistoryTab(entry: _entry, onUpdated: _onUpdated),
+    _DetailTab.sharing => EntrySharingTab(
+      key: ValueKey('sharing-${_entry.vaultId}-${_entry.id}'),
+      entry: _entry,
+      active: _currentTab == _DetailTab.sharing,
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -285,7 +331,7 @@ class _EntryDetailViewState extends State<_EntryDetailView>
       child: AppCanvasBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: _tabController.index == _agentsTabIndex
+          floatingActionButton: _currentTab == _DetailTab.agents
               ? Padding(
                   padding: EdgeInsets.only(
                     bottom: AppFab.overlayInset(context) - AppSpacing.lg,
@@ -299,6 +345,7 @@ class _EntryDetailViewState extends State<_EntryDetailView>
               : null,
           appBar: _EntryDetailAppBar(
             entry: _entry,
+            tabs: _tabs,
             tabController: _tabController,
             onBack: _handleBack,
             editController: _editController,
@@ -310,37 +357,7 @@ class _EntryDetailViewState extends State<_EntryDetailView>
             bottom: false,
             child: TabBarView(
               controller: _tabController,
-              children: [
-                EntryDetailsTab(
-                  entry: _entry,
-                  wrappedVK: widget.wrappedVK,
-                  editController: _editController,
-                  onUpdated: _onUpdated,
-                  onDeleted: _onDeleted,
-                ),
-                EntryAgentsTab(
-                  entry: _entry,
-                  grantsRefresh: _grantsRefresh,
-                  onUpdated: _onUpdated,
-                ),
-                EntryLogsTab(
-                  vaultId: widget.entry.vaultId,
-                  entryId: widget.entry.id,
-                  active: _tabController.index == _logsTabIndex,
-                  contentPadding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenH,
-                    AppSpacing.section,
-                    AppSpacing.screenH,
-                    AppSpacing.section,
-                  ),
-                ),
-                EntryHistoryTab(entry: _entry, onUpdated: _onUpdated),
-                EntrySharingTab(
-                  key: ValueKey('sharing-${_entry.vaultId}-${_entry.id}'),
-                  entry: _entry,
-                  active: _tabController.index == _sharingTabIndex,
-                ),
-              ],
+              children: [for (final tab in _tabs) _tabBody(tab)],
             ),
           ),
         ),
@@ -355,6 +372,7 @@ class _EntryDetailAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   const _EntryDetailAppBar({
     required this.entry,
+    required this.tabs,
     required this.tabController,
     required this.onBack,
     required this.editController,
@@ -363,6 +381,7 @@ class _EntryDetailAppBar extends StatelessWidget
   });
 
   final EntryEntity entry;
+  final List<_DetailTab> tabs;
   final TabController tabController;
   final VoidCallback onBack;
   final EntryEditController editController;
@@ -403,7 +422,14 @@ class _EntryDetailAppBar extends StatelessWidget
             child: FittedBox(child: EntryListIcon(entry: entry)),
           ),
           const SizedBox(width: AppSpacing.innerGap),
-          Expanded(child: AppBarTitle(title: entry.label)),
+          Expanded(
+            child: AppBarTitle(
+              title: entry.label,
+              subtitle: entry.type == EntryType.passkey
+                  ? passkeySubtitle(l10n, entry.username)
+                  : null,
+            ),
+          ),
         ],
       ),
       // Cancel sits beside the name at the very top — visible only while the
@@ -437,11 +463,16 @@ class _EntryDetailAppBar extends StatelessWidget
           child: AppDetailTabs(
             controller: tabController,
             tabs: [
-              Tab(text: l10n.entryTabDetails),
-              Tab(text: l10n.vaultTabAgents),
-              Tab(text: l10n.vaultTabLogs),
-              Tab(text: l10n.entryTabHistory),
-              Tab(text: l10n.sharingTab),
+              for (final tab in tabs)
+                Tab(
+                  text: switch (tab) {
+                    _DetailTab.details => l10n.entryTabDetails,
+                    _DetailTab.agents => l10n.vaultTabAgents,
+                    _DetailTab.logs => l10n.vaultTabLogs,
+                    _DetailTab.history => l10n.entryTabHistory,
+                    _DetailTab.sharing => l10n.sharingTab,
+                  },
+                ),
             ],
           ),
         ),

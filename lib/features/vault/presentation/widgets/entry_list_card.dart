@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
+import '../passkey_subtitle.dart';
 import 'entry_field_row.dart';
 import 'entry_list_icon.dart';
 import 'entry_username_label.dart';
@@ -63,6 +64,9 @@ class EntryListCard extends StatelessWidget {
   final bool selected;
   final Future<String?> Function()? loadUsername;
 
+  bool get _showsUsername =>
+      entry.type == EntryType.credential || entry.type == EntryType.passkey;
+
   bool _labelRepeatsDomain(String domain) {
     final label = entry.label.trim().toLowerCase();
     final host = domain.toLowerCase();
@@ -96,7 +100,7 @@ class EntryListCard extends StatelessWidget {
         ? l10n.entryTypeUnsupported
         : switch (entry.lifecycleState) {
             MemberEntryState.active =>
-              (entry.type == EntryType.credential ? null : vaultName) ??
+              (_showsUsername ? null : vaultName) ??
                   entry.urlDomain ??
                   entry.description ??
                   '',
@@ -152,7 +156,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.xs),
-                            if (entry.type == EntryType.credential &&
+                            if (_showsUsername &&
                                 !entry.corrupt &&
                                 entry.lifecycleState == MemberEntryState.active)
                               EntryUsernameLabel(
@@ -163,7 +167,9 @@ class EntryListCard extends StatelessWidget {
                                   entry.currentKeyVersion,
                                   entry.username,
                                 )),
-                                username: entry.username,
+                                username: entry.type == EntryType.passkey
+                                    ? passkeySubtitle(l10n, entry.username)
+                                    : entry.username,
                                 load: loadUsername,
                               )
                             else
@@ -227,7 +233,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.xxs),
-                            if (entry.type == EntryType.credential &&
+                            if (_showsUsername &&
                                 !entry.corrupt &&
                                 entry.lifecycleState == MemberEntryState.active)
                               EntryUsernameLabel(
@@ -238,7 +244,9 @@ class EntryListCard extends StatelessWidget {
                                   entry.currentKeyVersion,
                                   entry.username,
                                 )),
-                                username: entry.username,
+                                username: entry.type == EntryType.passkey
+                                    ? passkeySubtitle(l10n, entry.username)
+                                    : entry.username,
                                 load: loadUsername,
                               )
                             else
@@ -253,7 +261,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             const SizedBox(height: AppSpacing.xxs),
                             Text(
-                              entry.type == EntryType.credential
+                              _showsUsername
                                   ? (meta.isEmpty || _labelRepeatsDomain(meta)
                                         ? '—'
                                         : meta)
@@ -280,7 +288,7 @@ class EntryListCard extends StatelessWidget {
                             tooltip: l10n.vaultRevealEntry,
                             onPressed: onToggleReveal!,
                           ),
-                        if (onShare != null && !unsupported) ...[
+                        if (onShare != null && entry.type.isTransferable) ...[
                           const SizedBox(width: AppSpacing.chipGap),
                           EntrySmallIconButton(
                             icon: Icons.share_outlined,
@@ -424,7 +432,7 @@ class _RevealPanel extends StatelessWidget {
                 actionIconSize: 12,
                 onCopy: () => onCopy(payload[cardField.$1] as String),
               ),
-        ] else ...[
+        ] else if (entry.type == EntryType.credential) ...[
           if ((payload['username'] as String?)?.isNotEmpty ?? false)
             EntryFieldRow(
               icon: Icons.person,

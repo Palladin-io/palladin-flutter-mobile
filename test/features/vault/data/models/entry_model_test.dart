@@ -102,7 +102,7 @@ void main() {
 
     test('an unknown type is explicitly unsupported', () {
       expect(EntryTypeExtension.fromWire(99), EntryType.unsupported);
-      expect(EntryTypeExtension.parse('passkey'), EntryType.unsupported);
+      expect(EntryTypeExtension.parse('mcp'), EntryType.unsupported);
       expect(
         EntryTypeExtension.fromWire(EntryType.unsupported.toWire()),
         EntryType.unsupported,

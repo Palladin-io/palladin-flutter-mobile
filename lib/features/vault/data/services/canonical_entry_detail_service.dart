@@ -829,6 +829,7 @@ class CanonicalEntryDetailService
       'credential' => EntryType.credential.toWire(),
       'script' => EntryType.script.toWire(),
       'creditCard' => EntryType.creditCard.toWire(),
+      'passkey' => EntryType.passkey.toWire(),
       _ => throw const FormatException('Unknown canonical Entry type'),
     };
     final content = Map<String, dynamic>.from(value['content'] as Map);
@@ -1338,6 +1339,7 @@ class CanonicalEntryDetailService
         description: description.isEmpty ? null : description,
         icon: icon.isEmpty ? null : icon,
         type: type,
+        username: content['username'] as String?,
         createdAt: expected.createdAt,
         updatedAt: DateTime.now().toUtc(),
         currentRevision: nextRevision.toString(),
@@ -1989,6 +1991,10 @@ class CanonicalEntryDetailService
         notes: content['notes'] as String?,
         customFields: custom,
       ),
+      EntryType.passkey => PasskeySecretContent(
+        values: Map<String, Object?>.from(content)..remove('fields'),
+        customFields: custom,
+      ),
       EntryType.unsupported => throw const FormatException(
         'Unsupported Entry type',
       ),
@@ -2049,6 +2055,8 @@ class CanonicalEntryDetailService
             ? AgentFieldAccess.onGrantDerived
             : id.startsWith('script.') && id != 'script.interpreter'
             ? AgentFieldAccess.onGrantRuntime
+            : type == EntryType.passkey
+            ? AgentFieldAccess.never
             : AgentFieldAccess.onGrantValue,
       );
     }
@@ -2754,7 +2762,9 @@ class CanonicalEntryDetailService
         customFields[id] = switch (rawField['type']) {
           'totp' => visibility.AgentFieldAccess.onGrantDerived,
           'text' || 'multiline' || 'concealed'
-              when type == EntryType.creditCard || type == EntryType.script =>
+              when type == EntryType.creditCard ||
+                  type == EntryType.script ||
+                  type == EntryType.passkey =>
             visibility.AgentFieldAccess.onGrantRuntime,
           'text' ||
           'multiline' ||

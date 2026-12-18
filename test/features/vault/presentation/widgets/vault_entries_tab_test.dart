@@ -122,4 +122,52 @@ void main() {
 
     await entryList.close();
   });
+
+  testWidgets('type filter and search find a passkey', (tester) async {
+    EntryEntity entry(String label, EntryType type, {String? username}) =>
+        EntryEntity(
+          id: label,
+          vaultId: 'vault',
+          label: label,
+          type: type,
+          username: username,
+          urlDomain: type == EntryType.passkey ? 'login.example.com' : null,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+    final entryList = _EmptyEntryListCubit([
+      entry('Work', EntryType.passkey, username: 'alice@example.org'),
+      entry('GitHub', EntryType.credential, username: 'octocat'),
+    ]);
+    await tester.pumpWidget(
+      BlocProvider<EntryListCubit>.value(
+        value: entryList,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: VaultEntriesTab(onImport: () {})),
+        ),
+      ),
+    );
+    expect(find.byType(ChoiceChip), findsNothing);
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Passkeys'));
+    await tester.pump();
+    expect(find.text('Work'), findsOneWidget);
+    expect(find.text('GitHub'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Logins'));
+    await tester.pump();
+    expect(find.text('Work'), findsNothing);
+    expect(find.text('GitHub'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All types'));
+
+    for (final query in ['work', 'login.example', 'alice@']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Work'), findsOneWidget, reason: query);
+      expect(find.text('GitHub'), findsNothing, reason: query);
+    }
+    await entryList.close();
+  });
 }
