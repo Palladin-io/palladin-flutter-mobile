@@ -258,6 +258,22 @@ void main() {
     expect(connection.authKind, McpAuthKind.oauth);
     expect(connection.extraHeaderNames, ['X-Region']);
   });
+
+  test('a failure before the save takes no lease', () async {
+    when(
+      () => canonical.prepareMcpUpdate(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        next: any(named: 'next'),
+      ),
+    ).thenThrow(const FormatException('unreadable'));
+    await expectLater(
+      save(keyEdit('https://mcp.example.com/mcp?tenant=1')),
+      throwsA(isA<McpException>()),
+    );
+    expect(remote.leases, isEmpty);
+    expect(remote.events, isEmpty);
+  });
 }
 
 DioException conflict(String code) => DioException(

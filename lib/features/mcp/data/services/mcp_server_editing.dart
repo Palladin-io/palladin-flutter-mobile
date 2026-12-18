@@ -74,11 +74,7 @@ class McpServerEditing {
         }
         final reset = mcpConnectionChanged(before, after);
         final issuer = current.issuer;
-        final ({Map<String, dynamic> tokens, bool leased})? previous =
-            reset && issuer != null
-            ? await _previousTokens(server, current)
-            : null;
-        tokens = previous?.tokens;
+        ({Map<String, dynamic> tokens, bool leased})? previous;
         await _commit(
           server,
           session,
@@ -87,17 +83,25 @@ class McpServerEditing {
           keyEntryId: after.keyEntryId,
           reset: reset,
           excluded: excluded,
+          // Only once everything is sealed: no API ends a lease except the
+          // save itself, so a failure before it must not hold one.
+          beforeSend: () async {
+            if (!reset || issuer == null) return;
+            previous = await _previousTokens(server, current);
+            tokens = previous?.tokens;
+          },
         );
-        if (previous == null || issuer == null) return McpPreviousSession.none;
+        final ended = previous;
+        if (ended == null || issuer == null) return McpPreviousSession.none;
         final revoked = await _revoker.revoke(
           issuer: issuer,
-          tokens: previous.tokens,
+          tokens: ended.tokens,
           client: preRegisteredClient is Map<String, dynamic>
               ? preRegisteredClient
               : null,
         );
         // State read without the lease may be older than the session.
-        return revoked && previous.leased
+        return revoked && ended.leased
             ? McpPreviousSession.revoked
             : McpPreviousSession.mayRemain;
       } finally {
@@ -115,6 +119,7 @@ class McpServerEditing {
     required String? keyEntryId,
     required bool reset,
     required Set<String> excluded,
+    required Future<void> Function() beforeSend,
   }) async {
     final entry = server.entry;
     final prepared = await _canonical.prepareMcpUpdate(
@@ -146,6 +151,8 @@ class McpServerEditing {
       final packages = keyEntryId == null
           ? await seal(null)
           : await _withKey(session, entry.vaultId, keyEntryId, seal);
+      session.requireCurrent();
+      await beforeSend();
       session.requireCurrent();
       await _remote.updateServer(entry.vaultId, entry.id, {
         'update': {...prepared.body, 'mcpGrantPackages': packages},
