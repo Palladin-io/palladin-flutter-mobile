@@ -6,6 +6,9 @@ abstract interface class McpRepository {
   /// Opens the server as the verified local index names it.
   Future<McpServer> server(String vaultId, String entryId);
 
+  /// The servers in the member's Vaults that ask for attention, by Entry id.
+  Future<Map<String, McpServerAttention>> attention();
+
   Future<void> setAgentsCanReconnect(McpServer server, {required bool enabled});
 
   /// Switching it off approves exactly the tools in [server].

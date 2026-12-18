@@ -38,6 +38,7 @@ import '../../features/mcp/data/services/mcp_grant_service.dart';
 import '../../features/mcp/data/services/mcp_state_key_rotation.dart';
 import '../../features/mcp/domain/repositories/mcp_repository.dart';
 import '../../features/mcp/presentation/cubit/mcp_server_cubit.dart';
+import '../../features/mcp/presentation/cubit/mcp_server_states_cubit.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -833,6 +834,9 @@ void configureDependencies(EnvConfig config) {
         return (permissions & needed) == needed;
       },
     ),
+  );
+  getIt.registerLazySingleton<McpServerStatesCubit>(
+    () => McpServerStatesCubit(repository: getIt<McpRepository>()),
   );
   getIt.registerFactoryParam<McpServerCubit, EntryEntity, void>(
     (entry, _) => McpServerCubit(

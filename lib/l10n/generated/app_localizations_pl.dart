@@ -6644,4 +6644,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpToolUsedBy => 'Używane przez';
+
+  @override
+  String get mcpChipCatalogChange => 'Zmiana katalogu';
+
+  @override
+  String get mcpChipReconnect => 'Połącz ponownie';
 }

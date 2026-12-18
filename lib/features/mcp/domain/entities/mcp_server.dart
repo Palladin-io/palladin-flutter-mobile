@@ -164,6 +164,9 @@ class McpServer {
 
 enum McpCatalogChangeKind { added, changed, removed }
 
+/// Why an MCP server row in an Entry list asks for attention.
+enum McpServerAttention { reconnectRequired, catalogChange }
+
 /// One tool a pending change touches: the tool as it would be after approval,
 /// or the removed one, with the approved version of a changed tool.
 class McpToolChange {

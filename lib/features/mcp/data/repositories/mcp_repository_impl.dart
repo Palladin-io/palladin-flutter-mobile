@@ -51,6 +51,29 @@ class McpRepositoryImpl implements McpRepository {
   final DateTime Function() _now;
 
   @override
+  Future<Map<String, McpServerAttention>> attention() => _guard(() async {
+    final attention = <String, McpServerAttention>{};
+    ({String vaultId, String entryId})? after;
+    while (true) {
+      final page = await _remote.servers(after: after);
+      for (final item in page.items) {
+        final entryId = item['entryId'] as String;
+        if (item['connectionState'] == 'reconnectRequired') {
+          attention[entryId] = McpServerAttention.reconnectRequired;
+        } else if (item['pendingCatalogChange'] == true) {
+          attention[entryId] = McpServerAttention.catalogChange;
+        }
+      }
+      if (!page.hasMore || page.items.isEmpty) return attention;
+      final last = page.items.last;
+      after = (
+        vaultId: last['vaultId'] as String,
+        entryId: last['entryId'] as String,
+      );
+    }
+  });
+
+  @override
   Future<McpServer> server(String vaultId, String entryId) => _guard(() async {
     final session = _reader.session();
     final entry = _reader.find(vaultId, entryId);

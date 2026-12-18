@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/permissions.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -13,6 +14,7 @@ import '../../../../core/utils/secure_clipboard.dart';
 import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../mcp/presentation/cubit/mcp_server_states_cubit.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
@@ -236,6 +238,7 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
             onShare: _canShare
                 ? () => EntryShareCreationPage.push(context, entries[i])
                 : null,
+            mcpStates: entries[i].type == EntryType.mcp ? _mcpStates : null,
           ),
         ),
       ),
@@ -253,6 +256,12 @@ class _VaultEntriesTabState extends State<VaultEntriesTab> {
       EntryErrorKind.unknown => l10n.entryErrorUnknown,
     };
   }
+
+  // Server states need the same VaultManage boundary as sharing.
+  McpServerStatesCubit? get _mcpStates =>
+      _canShare && getIt.isRegistered<McpServerStatesCubit>()
+      ? getIt<McpServerStatesCubit>()
+      : null;
 
   bool get _canShare {
     final auth = context.read<AuthBloc?>()?.state;

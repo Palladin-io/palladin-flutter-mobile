@@ -322,6 +322,15 @@ class PreviewMcpRepository implements McpRepository {
   );
 
   @override
+  Future<Map<String, McpServerAttention>> attention() async => {
+    for (final MapEntry(:key, :value) in _servers.entries)
+      if (value.status == McpConnectionStatus.reconnectRequired)
+        key: McpServerAttention.reconnectRequired
+      else if (value.catalogChange != null)
+        key: McpServerAttention.catalogChange,
+  };
+
+  @override
   Future<McpServer> server(String vaultId, String entryId) async =>
       _servers[entryId]!;
 

@@ -5401,5 +5401,7 @@
     }
   },
   "mcpAccessNotEnded": "The access could not be fully ended.",
-  "mcpToolUsedBy": "Used by"
+  "mcpToolUsedBy": "Used by",
+  "mcpChipCatalogChange": "Catalog change",
+  "mcpChipReconnect": "Reconnect"
 }

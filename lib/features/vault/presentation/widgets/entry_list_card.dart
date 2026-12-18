@@ -4,6 +4,8 @@ import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../mcp/presentation/cubit/mcp_server_states_cubit.dart';
+import '../../../mcp/presentation/widgets/mcp_attention_badge.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import 'entry_field_row.dart';
@@ -26,6 +28,7 @@ class EntryListCard extends StatelessWidget {
     this.enabled = true,
     this.loadUsername,
     this.compact = false,
+    this.mcpStates,
   }) : selectionOnly = false,
        selected = false;
 
@@ -46,7 +49,8 @@ class EntryListCard extends StatelessWidget {
        onToggleFieldReveal = null,
        onCopy = null,
        onShare = null,
-       vaultName = null;
+       vaultName = null,
+       mcpStates = null;
 
   final bool compact;
   final EntryEntity entry;
@@ -63,6 +67,10 @@ class EntryListCard extends StatelessWidget {
   final bool selectionOnly;
   final bool selected;
   final Future<String?> Function()? loadUsername;
+
+  /// Attention badges of MCP server rows; null where the member cannot see
+  /// server states.
+  final McpServerStatesCubit? mcpStates;
 
   bool _labelRepeatsDomain(String domain) {
     final label = entry.label.trim().toLowerCase();
@@ -149,15 +157,28 @@ class EntryListCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.onSurface(brightness),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.onSurface(brightness),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (mcpStates case final states?
+                                    when entry.type == EntryType.mcp &&
+                                        interactive)
+                                  McpAttentionBadge(
+                                    states: states,
+                                    entryId: entry.id,
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             if (entry.type == EntryType.credential &&

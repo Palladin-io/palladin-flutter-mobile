@@ -37,6 +37,32 @@ void main() {
 
   Future<McpServer> load() => repository.server(mcpVaultId, mcpEntryId);
 
+  test(
+    'attention reads every page; Reconnect wins over a catalog change',
+    () async {
+      Map<String, dynamic> row(
+        String entryId, {
+        String state = 'connected',
+        bool change = false,
+      }) => {
+        'vaultId': 'vault',
+        'entryId': entryId,
+        'connectionState': state,
+        'pendingCatalogChange': change,
+        'stateKeyRotationRequired': false,
+      };
+      remote.serverPages
+        ..add([row('a'), row('b', change: true)])
+        ..add([row('c', state: 'reconnectRequired', change: true)]);
+
+      expect(await repository.attention(), {
+        'b': McpServerAttention.catalogChange,
+        'c': McpServerAttention.reconnectRequired,
+      });
+      expect(remote.serverCursors, [null, (vaultId: 'vault', entryId: 'b')]);
+    },
+  );
+
   group('server', () {
     test('opens an OAuth server and wipes its secret', () async {
       final server = await load();

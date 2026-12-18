@@ -6,7 +6,9 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 - **Lists:** a server is an ordinary MemberIndex row, so `EntryListCard` shows its icon (or
   the `dns` glyph), name and host. `EntryType.isGeneric` keeps it out of the shared reveal,
   edit, export, import, share, Script reference and grant flows. AutoFill accepts
-  credentials only.
+  credentials only. With VaultManage the row carries Reconnect or Catalog change from
+  `GET api/mcp-servers` (`McpServerStatesCubit`: one request for all rows, fresh for 30 s, cleared
+  on lock and account switch, refreshed after the server page closes).
 - **Page:** `McpEntryDetailPage`, opened by `EntryDetailPage.push`. `McpServerCubit` follows
   the local index, keeps the server a member sees during a write, and forgets it on lock.
 - **Tools:** `McpToolBrowser` is a sliver with lazy rows, because a catalog holds up to 1000
@@ -21,9 +23,10 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
   approved catalog. Approving seals exactly the opened proposal as the next catalog and the next
   policy approving its tools; rejecting seals nothing. A change decided meanwhile fails as
   `changed`, so the newer one shows. The Inbox item `mcp_catalog_pending` opens Tools; Reject
-  there rejects only the change it names. Both need VaultManage and GrantManage.
-- **Access requests:** a `grant_pending` item whose grant type is `McpAccess` opens
-  `McpAccessReviewPage` instead of the Entry approval sheet. The core opens the reason and the
+  there rejects only the change it names. Both need VaultManage and GrantManage. The sheet of a
+  changed or removed tool lists the Agents whose active access covers its approved version.
+- **Access requests:** a `grant_pending` item whose grant type is `McpAccess` shows Review and
+  opens `McpAccessReviewPage` instead of the Entry approval sheet. The core opens the reason and the
   requested scope (Agent's current signing key, Vault message key, bindings from the session and
   the route; purposes are mapped to registry numbers). Approval may only narrow the scope and
   seals the first package as a new decision naming the Agent key approved now; it is refused

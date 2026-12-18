@@ -1,5 +1,6 @@
 import 'core/analytics/analytics_service.dart';
 import 'features/mcp/domain/repositories/mcp_repository.dart';
+import 'features/mcp/presentation/cubit/mcp_server_states_cubit.dart';
 import 'features/mcp/data/services/mcp_entry_reader.dart';
 import 'features/privacy/data/consent_remote_datasource.dart';
 import 'features/privacy/presentation/consent_cubit.dart';
@@ -641,6 +642,11 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               // A key swap without a lock in between must not keep hosts
               // verified with the previous key or another account's lists.
               getIt<SubmissionsCubit>().sessionReplaced(authenticated.userId);
+              // Only rows already shown hold states to drop.
+              if (getIt
+                  .checkLazySingletonInstanceExists<McpServerStatesCubit>()) {
+                getIt<McpServerStatesCubit>().lock();
+              }
               _searchSession.replaceUnlockedSession(
                 authenticated,
                 invalidatePreparation: () {
@@ -708,6 +714,11 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
               _searchSession.lock();
               getIt<NotificationCenterCubit>().lock();
               getIt<SubmissionsCubit>().lock();
+              // Only rows already shown hold states to drop.
+              if (getIt
+                  .checkLazySingletonInstanceExists<McpServerStatesCubit>()) {
+                getIt<McpServerStatesCubit>().lock();
+              }
               _agentDiscovery.suspend();
               _exportService.cancel();
               _presentationAssets.lock();

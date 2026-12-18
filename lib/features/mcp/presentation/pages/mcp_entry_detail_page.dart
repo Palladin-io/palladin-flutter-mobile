@@ -24,6 +24,7 @@ import '../../../vault/presentation/widgets/entry_form_utils.dart';
 import '../../../vault/presentation/widgets/entry_list_icon.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../../domain/exceptions/mcp_exceptions.dart';
+import '../cubit/mcp_server_states_cubit.dart';
 import '../cubit/mcp_server_cubit.dart';
 import '../mcp_format.dart';
 import '../widgets/mcp_catalog_change_card.dart';
@@ -143,6 +144,11 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
 
   @override
   void dispose() {
+    // A decision here may have changed the server's row in the Entry list.
+    if (getIt.isRegistered<McpServerStatesCubit>() &&
+        getIt.checkLazySingletonInstanceExists<McpServerStatesCubit>()) {
+      getIt<McpServerStatesCubit>().invalidate();
+    }
     _tabs.dispose();
     super.dispose();
   }

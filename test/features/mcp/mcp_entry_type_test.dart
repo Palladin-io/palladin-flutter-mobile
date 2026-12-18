@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
+import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
+import 'package:mobile_palladin/features/mcp/presentation/cubit/mcp_server_states_cubit.dart';
 import 'package:mobile_palladin/features/vault/data/import/import_json.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_plaintext_codec.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -7,8 +10,12 @@ import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.d
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_list_card.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
+import 'package:mocktail/mocktail.dart';
+
 import '../../support/supplied_text_finder.dart';
 import '../../support/vector_helpers.dart';
+
+class _Repository extends Mock implements McpRepository {}
 
 void main() {
   test('the MCP type keeps its wire value and stays out of shared flows', () {
@@ -105,6 +112,60 @@ void main() {
       expect(find.byIcon(Icons.dns), findsOneWidget);
       await tester.tap(findText('PostHog'));
       expect(opened, 1);
+    });
+  }
+
+  for (final (attention, label) in [
+    (McpServerAttention.catalogChange, 'Catalog change'),
+    (McpServerAttention.reconnectRequired, 'Reconnect'),
+    (null, null),
+  ]) {
+    testWidgets('a list row badge: $label', (tester) async {
+      final repository = _Repository();
+      when(() => repository.attention()).thenAnswer(
+        (_) async => {
+          'entry': ?attention,
+          'other': McpServerAttention.catalogChange,
+        },
+      );
+      final states = McpServerStatesCubit(repository: repository);
+      addTearDown(states.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: EntryListCard(
+              compact: true,
+              entry: EntryEntity(
+                id: 'entry',
+                vaultId: 'vault',
+                label: 'PostHog',
+                type: EntryType.mcp,
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+              ),
+              isExpanded: false,
+              payload: null,
+              revealedFields: const {},
+              onToggleReveal: () {},
+              onToggleFieldReveal: (_, _) {},
+              onCopy: (_) {},
+              onEdit: () {},
+              mcpStates: states,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.text('Catalog change'),
+        label == 'Catalog change' ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Reconnect'),
+        label == 'Reconnect' ? findsOneWidget : findsNothing,
+      );
     });
   }
 }

@@ -18,6 +18,24 @@ class McpRemoteDatasource {
     return McpServerModel.fromJson(response.data!);
   }
 
+  /// One page of the server states in the member's Vaults.
+  Future<({List<Map<String, dynamic>> items, bool hasMore})> servers({
+    ({String vaultId, String entryId})? after,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/mcp-servers',
+      queryParameters: {
+        if (after != null) 'afterVaultId': after.vaultId,
+        if (after != null) 'afterEntryId': after.entryId,
+      },
+    );
+    final data = response.data!;
+    return (
+      items: (data['items'] as List).cast<Map<String, dynamic>>(),
+      hasMore: data['hasMore'] as bool,
+    );
+  }
+
   Future<void> updatePolicy(
     String vaultId,
     String entryId,

@@ -6591,4 +6591,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolUsedBy => 'Used by';
+
+  @override
+  String get mcpChipCatalogChange => 'Catalog change';
+
+  @override
+  String get mcpChipReconnect => 'Reconnect';
 }

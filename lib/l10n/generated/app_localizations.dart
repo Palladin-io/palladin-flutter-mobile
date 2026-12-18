@@ -11476,6 +11476,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Used by'**
   String get mcpToolUsedBy;
+
+  /// No description provided for @mcpChipCatalogChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change'**
+  String get mcpChipCatalogChange;
+
+  /// No description provided for @mcpChipReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get mcpChipReconnect;
 }
 
 class _AppLocalizationsDelegate

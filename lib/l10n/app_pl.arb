@@ -1986,5 +1986,7 @@
   "mcpReviewAccessApproved": "Przyznano dostęp",
   "mcpToolsNotInCatalog": "Poza katalogiem: {tools}",
   "mcpAccessNotEnded": "Nie udało się w pełni zakończyć dostępu.",
-  "mcpToolUsedBy": "Używane przez"
+  "mcpToolUsedBy": "Używane przez",
+  "mcpChipCatalogChange": "Zmiana katalogu",
+  "mcpChipReconnect": "Połącz ponownie"
 }

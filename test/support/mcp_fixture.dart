@@ -147,6 +147,19 @@ class McpReaderHarness {
 
 /// Serves one server built from the vectors and records every write.
 class FakeMcpRemote extends Fake implements McpRemoteDatasource {
+  /// Pages of `GET api/mcp-servers`, served in order.
+  final serverPages = <List<Map<String, dynamic>>>[];
+  final serverCursors = <({String vaultId, String entryId})?>[];
+
+  @override
+  Future<({List<Map<String, dynamic>> items, bool hasMore})> servers({
+    ({String vaultId, String entryId})? after,
+  }) async {
+    serverCursors.add(after);
+    final page = serverPages.removeAt(0);
+    return (items: page, hasMore: serverPages.isNotEmpty);
+  }
+
   /// `mcpEntryIds` of `GET …/mcp-dependents`; an error is thrown instead.
   Object dependentServerIds = <String>[];
 
