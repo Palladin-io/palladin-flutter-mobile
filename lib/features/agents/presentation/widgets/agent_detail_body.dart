@@ -25,6 +25,7 @@ import '../../../approval/presentation/widgets/grant_access_sheet.dart';
 import '../../../grants/presentation/widgets/context_grants_tab.dart';
 import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
+import '../guardians/guardian_flows.dart';
 import '../guardians/guardian_sections.dart';
 import 'agent_edit_form.dart';
 import 'agent_format.dart';
@@ -256,6 +257,16 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                           onApprove: widget.onApprove,
                           onDeactivate: widget.onDeactivate,
                           onReactivate: widget.onReactivate,
+                          // A deactivated Agent without an owner gets one
+                          // before it may work again.
+                          onChooseOwner:
+                              guardianship != null && guardianship.owner == null
+                              ? GuardianFlows(
+                                  context,
+                                  guardians!,
+                                  widget.agent,
+                                ).changeOwner
+                              : null,
                         ),
                       ],
                     ],
@@ -415,6 +426,7 @@ class _ActionZone extends StatelessWidget {
     required this.onApprove,
     required this.onDeactivate,
     required this.onReactivate,
+    this.onChooseOwner,
   });
 
   final Agent agent;
@@ -422,6 +434,7 @@ class _ActionZone extends StatelessWidget {
   final VoidCallback onApprove;
   final VoidCallback onDeactivate;
   final VoidCallback onReactivate;
+  final VoidCallback? onChooseOwner;
 
   @override
   Widget build(BuildContext context) {
@@ -439,6 +452,12 @@ class _ActionZone extends StatelessWidget {
         heading: l10n.agentsDeactivate,
         icon: Icons.block,
         onPressed: isMutating ? null : onDeactivate,
+      ),
+      AgentStatus.deactivated when onChooseOwner != null => _PositiveZone(
+        title: l10n.agentsReactivateZone,
+        actionLabel: l10n.guardiansSetOwner,
+        isLoading: false,
+        onPressed: isMutating ? null : onChooseOwner,
       ),
       AgentStatus.deactivated => _PositiveZone(
         title: l10n.agentsReactivateZone,
@@ -459,14 +478,14 @@ class _ActionZone extends StatelessWidget {
 class _PositiveZone extends StatelessWidget {
   const _PositiveZone({
     required this.title,
-    required this.hint,
+    this.hint,
     required this.actionLabel,
     required this.isLoading,
     required this.onPressed,
   });
 
   final String title;
-  final String hint;
+  final String? hint;
   final String actionLabel;
   final bool isLoading;
   final VoidCallback? onPressed;
@@ -480,15 +499,17 @@ class _PositiveZone extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            hint,
-            style: TextStyle(
-              color: AppColors.onSurfaceSubtle(brightness),
-              fontSize: 12,
-              height: 1.4,
+          if (hint case final hint?) ...[
+            Text(
+              hint,
+              style: TextStyle(
+                color: AppColors.onSurfaceSubtle(brightness),
+                fontSize: 12,
+                height: 1.4,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.fieldGap),
+            const SizedBox(height: AppSpacing.fieldGap),
+          ],
           ApproveActionButton(
             label: actionLabel,
             onPressed: onPressed,

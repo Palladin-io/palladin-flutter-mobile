@@ -134,6 +134,20 @@ void main() {
       (item) => item.type == 'key_rotation_required',
     );
     expect(cards.single.metadata['rotationVaults'], 'Kadry, Umowy');
+    expect(inboxBadge(tester), 2, reason: 'rotation and the pending Agent');
+  });
+
+  testWidgets('rotation counts for members of the Vault only', (tester) async {
+    await open(tester, 'patryk', '/agents/$_shared');
+    preview.removeGuardian(_shared, 'demo-piotr');
+    await tap(tester, 'Piotr');
+    expect(inboxBadge(tester), 1);
+    await tester.tap(find.byIcon(Icons.notifications_outlined).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Serwery'), findsOneWidget);
+    expect(find.text('Approve'), findsNothing);
+    await tap(tester, 'Marta');
+    expect(inboxBadge(tester), 0);
   });
 
   testWidgets('an administrator cannot add guardians and replaces the owner', (
@@ -249,6 +263,29 @@ void main() {
     expect(preview.of('demo-agent-reports').owner?.name, 'Piotr Nowak');
     expect(preview.of('demo-agent-marta').owner, isNull);
     expect(preview.activity.isActive('demo-agent-marta'), isFalse);
+
+    await tester.pumpWidget(
+      MobilePreviewApp(
+        key: const ValueKey('ownerless'),
+        initialRoute: '/agents/demo-agent-marta',
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> toBottom() async {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+    }
+
+    await toBottom();
+    expect(find.text('Reactivate Agent'), findsNothing);
+    await tap(tester, 'Choose owner');
+    await tap(tester, 'Ania Kowalska');
+    await tester.tap(find.text('Choose owner').last);
+    await tester.pumpAndSettle();
+    expect(preview.of('demo-agent-marta').owner?.name, 'Ania Kowalska');
+    await toBottom();
+    expect(find.text('Choose owner'), findsNothing);
+    expect(find.text('Reactivate Agent'), findsOneWidget);
   });
 
   testWidgets('the only member of a Vault cannot be removed', (tester) async {

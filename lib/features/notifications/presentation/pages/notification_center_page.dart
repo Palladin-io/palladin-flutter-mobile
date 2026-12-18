@@ -979,7 +979,7 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
     // Action-required PENDING grant/agent: the only cards with inline
     // mutating actions (Approve / Deny). Every other card is an immutable log
     // entry with at most a non-mutating "View" deep-link.
-    if (item.isOpenAction) {
+    if (item.isOpenAction && item.type != 'key_rotation_required') {
       return NotificationCard(
         item: item,
         onTap: onTap,

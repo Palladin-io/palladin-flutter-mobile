@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/theme/app_colors.dart';
 import 'package:mobile_palladin/features/agents/domain/agent_guardians.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
@@ -349,6 +350,9 @@ class GuardiansPreview extends AgentGuardians {
   ];
   @override
   bool get isAdministrator => viewerId == 'demo-user';
+
+  /// Same permission as rotation in the web panel.
+  bool get canRotate => (viewer.permissions & Permissions.vaultManage) != 0;
   @override
   List<VaultEntity> get myVaults {
     collect();
@@ -869,14 +873,10 @@ class GuardiansActivity extends ActivityPreviewStore {
   static String _rotationId(String userId, String agentId) =>
       'rotation-$userId-$agentId';
 
-  /// Goes to the actor, or to the Vault's members when the actor is not in it.
+  /// Every member of the Vault sees the recommendation.
   void recommendRotation(Set<(String agentId, String vaultId)> lost) {
     for (final (agentId, vaultId) in lost) {
-      final members = guardians.vaultMembers[vaultId]!;
-      for (final userId
-          in members.contains(guardians.viewerId)
-              ? [guardians.viewerId]
-              : members) {
+      for (final userId in guardians.vaultMembers[vaultId]!) {
         _rotations[(userId, agentId)] = (
           vaultIds: {...?_rotations[(userId, agentId)]?.vaultIds, vaultId},
           at: DateTime.now(),
@@ -1280,6 +1280,7 @@ class GuardiansActivity extends ActivityPreviewStore {
           agentId: agentId,
           at: rotation.at,
           rotationVaults: rotation.vaultIds.map(guardians.vaultName).join(', '),
+          open: guardians.canRotate,
         ),
     ...?_updates[guardians.viewerId],
   ];
