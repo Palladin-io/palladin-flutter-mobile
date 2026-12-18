@@ -6541,7 +6541,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guardiansMixed => 'Different per agent';
 
   @override
-  String guardiansOthersNoAccess(int count) {
-    return 'Others you can\'t access: $count';
+  String guardiansPersonOnlyVaults(int count) {
+    return 'Vaults only this person can access: $count';
+  }
+
+  @override
+  String get guardiansPersonOnlyVaultsHint =>
+      'Every user has their own private Vault. Vaults only this person can access are deleted with them.';
+
+  @override
+  String guardiansMoreCount(int count) {
+    return '+$count';
   }
 }

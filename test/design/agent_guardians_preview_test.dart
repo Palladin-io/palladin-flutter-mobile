@@ -253,7 +253,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Deactivate'), findsNWidgets(2));
     expect(find.text('Owner of 2 Agents'), findsOneWidget);
-    expect(find.text("Others you can't access: 1"), findsOneWidget);
+    expect(find.text('Vaults only this person can access: 1'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     await tap(tester, 'Owner: Piotr Nowak');
     expect(
@@ -297,6 +297,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_remove_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('Only person'), findsNothing);
+    expect(find.text('Vaults only this person can access: 2'), findsOneWidget);
     await tester.tap(find.text('Remove').last);
     await tester.pumpAndSettle();
     expect(preview.members, hasLength(3));
@@ -365,13 +366,27 @@ void main() {
     ) async {
       await openRemoval(tester);
       expect(find.text('Accesses to revoke: 16'), findsOneWidget);
-      expect(find.text("Others you can't access: 9"), findsOneWidget);
+      expect(
+        find.text('Vaults only this person can access: 1'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Cost Explorer, Rola wdrożeniowa, Konto główne AWS, +1'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byIcon(Icons.info_outline).last);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.textContaining('Every user has their own private Vault.'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
       expect(find.textContaining('vaults you are not in'), findsNothing);
       expect(find.text('Owner of 20 Agents'), findsOneWidget);
       expect(find.text('Raport kosztów AWS'), findsNothing);
       await chooseAll(tester, 'Owner: Piotr Nowak');
       expect(find.text('Accesses to revoke: 7'), findsOneWidget);
-      expect(find.text("Others you can't access: 1"), findsNothing);
       await tap(tester, 'Each agent');
       expect(find.text('Piotr Nowak: 20'), findsOneWidget);
       await tap(tester, 'Raport kosztów AWS');

@@ -5323,6 +5323,9 @@
   "guardiansOneByOne": "Each agent",
   "guardiansVisibleTo": "Visible to agents",
   "guardiansMixed": "Different per agent",
-  "guardiansOthersNoAccess": "Others you can't access: {count}",
-  "@guardiansOthersNoAccess": {"placeholders": {"count": {"type": "int"}}}
+  "guardiansPersonOnlyVaults": "Vaults only this person can access: {count}",
+  "@guardiansPersonOnlyVaults": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansPersonOnlyVaultsHint": "Every user has their own private Vault. Vaults only this person can access are deleted with them.",
+  "guardiansMoreCount": "+{count}",
+  "@guardiansMoreCount": {"placeholders": {"count": {"type": "int"}}}
 }

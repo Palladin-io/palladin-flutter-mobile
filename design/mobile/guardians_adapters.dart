@@ -214,6 +214,19 @@ class GuardiansPreview extends AgentGuardians {
           ),
       if (devops) ...devopsVaults,
     ];
+    // Everyone has a private Vault; Patryk's is the seeded "Prywatny".
+    seeds.addAll([
+      for (final person in people)
+        if (person.id != 'demo-user')
+          (
+            'personal-${person.id}',
+            'Prywatny',
+            'star',
+            '#A78BFA',
+            {person.id},
+            const ['Kalendarz'],
+          ),
+    ]);
     final date = DateTime.utc(2026, 11, 12, 10);
     vaultPreview
       ..vaults.clear()
@@ -256,7 +269,8 @@ class GuardiansPreview extends AgentGuardians {
     Map<String, Set<String>> showing(List<String> userIds) => {
       for (final MapEntry(key: vaultId, value: members) in vaultMembers.entries)
         if (members.intersection(userIds.toSet()) case final people
-            when people.isNotEmpty)
+            when people.isNotEmpty &&
+                !vaultId.startsWith('demo-vault-personal-'))
           vaultId: people,
     };
     guards.addAll({
@@ -475,6 +489,11 @@ class GuardiansPreview extends AgentGuardians {
           ).vaults.firstWhere((item) => item.vault.id == vaultId),
         ),
   ];
+
+  @override
+  int personOnlyVaultCount(String userId) => vaultMembers.values
+      .where((members) => members.length == 1 && members.contains(userId))
+      .length;
 
   @override
   List<Agent> ownedBy(String userId) => [

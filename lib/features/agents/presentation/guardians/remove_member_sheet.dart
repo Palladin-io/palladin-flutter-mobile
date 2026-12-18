@@ -184,62 +184,90 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   }
 
   /// Revoked access, or the Vaults that would lose their last member.
+  /// At most three names, then "+N", so a long list cannot stretch the row.
+  static String _capped(
+    AppLocalizations l10n,
+    List<String> names,
+    String separator,
+  ) => [
+    ...names.take(3),
+    if (names.length > 3) l10n.guardiansMoreCount(names.length - 3),
+  ].join(separator);
+
+  /// Access revoked from other people's Vaults, then the Vaults that go with
+  /// this person.
   Widget? _vaultsCard(AppLocalizations l10n, RevokedAccess revoked) {
-    if (revoked.count == 0) return null;
-    final title = l10n.guardiansRevoked(revoked.count);
-    final count = '${revoked.count}';
-    final text = {...revoked.names}.join(', ');
-    final foreign = revoked.foreign;
+    final solo = widget.guardians.personOnlyVaultCount(widget.person.id);
+    if (revoked.count == 0 && solo == 0) return null;
     final brightness = Theme.of(context).brightness;
+    final titleStyle = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: AppColors.onSurface(brightness),
+    );
     // Only the number is red.
-    final head = title.substring(0, title.length - count.length);
+    Widget title(String text, int count) => Text.rich(
+      TextSpan(
+        text: text.substring(0, text.length - '$count'.length),
+        children: [
+          TextSpan(
+            text: '$count',
+            style: const TextStyle(color: AppColors.brandRed),
+          ),
+        ],
+      ),
+      style: titleStyle,
+    );
+    final names = _capped(l10n, [
+      ...{...revoked.names},
+    ], ', ');
     return AgentMetadataCard(
       rows: [
-        Padding(
-          padding: _rowPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text.rich(
-                TextSpan(
-                  text: head,
-                  children: [
-                    TextSpan(
-                      text: count,
-                      style: const TextStyle(color: AppColors.brandRed),
+        if (revoked.count > 0)
+          Padding(
+            padding: _rowPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title(l10n.guardiansRevoked(revoked.count), revoked.count),
+                if (names.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    names,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: AppColors.onSurfaceMuted(brightness),
                     ),
-                  ],
-                ),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.onSurface(brightness),
-                ),
-              ),
-              if (text.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: AppColors.onSurfaceMuted(brightness),
                   ),
-                ),
+                ],
               ],
-              if (foreign > 0) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  l10n.guardiansOthersNoAccess(foreign),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.onSurfaceSubtle(brightness),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
+        if (solo > 0)
+          Padding(
+            padding: _rowPadding,
+            child: Row(
+              children: [
+                Flexible(
+                  child: title(l10n.guardiansPersonOnlyVaults(solo), solo),
+                ),
+                Tooltip(
+                  message: l10n.guardiansPersonOnlyVaultsHint,
+                  triggerMode: TooltipTriggerMode.tap,
+                  showDuration: const Duration(seconds: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Icon(
+                      Icons.info_outline,
+                      size: 18,
+                      color: AppColors.onSurfaceSubtle(brightness),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -266,10 +294,10 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
         ifAbsent: () => 1,
       );
     }
-    return [
+    return _capped(l10n, [
       for (final MapEntry(key: owner, value: count) in counts.entries)
         '${owner == null ? l10n.guardiansDeactivate : owner.name}: $count',
-    ].join(' · ');
+    ], ' · ');
   }
 
   Widget _chevron(BuildContext context) => Icon(

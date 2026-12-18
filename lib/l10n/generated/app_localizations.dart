@@ -11333,11 +11333,23 @@ abstract class AppLocalizations {
   /// **'Different per agent'**
   String get guardiansMixed;
 
-  /// No description provided for @guardiansOthersNoAccess.
+  /// No description provided for @guardiansPersonOnlyVaults.
   ///
   /// In en, this message translates to:
-  /// **'Others you can\'t access: {count}'**
-  String guardiansOthersNoAccess(int count);
+  /// **'Vaults only this person can access: {count}'**
+  String guardiansPersonOnlyVaults(int count);
+
+  /// No description provided for @guardiansPersonOnlyVaultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Every user has their own private Vault. Vaults only this person can access are deleted with them.'**
+  String get guardiansPersonOnlyVaultsHint;
+
+  /// No description provided for @guardiansMoreCount.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count}'**
+  String guardiansMoreCount(int count);
 }
 
 class _AppLocalizationsDelegate

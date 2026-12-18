@@ -1963,5 +1963,7 @@
   "guardiansOneByOne": "Każdy agent osobno",
   "guardiansVisibleTo": "Widoczny dla agentów",
   "guardiansMixed": "Różnie dla agentów",
-  "guardiansOthersNoAccess": "Reszta bez Twojego dostępu: {count}"
+  "guardiansPersonOnlyVaults": "Sejfy tylko tej osoby: {count}",
+  "guardiansPersonOnlyVaultsHint": "Każdy użytkownik ma swój prywatny sejf. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.",
+  "guardiansMoreCount": "+{count}"
 }

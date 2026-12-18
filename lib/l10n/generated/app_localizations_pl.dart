@@ -6616,7 +6616,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get guardiansMixed => 'Różnie dla agentów';
 
   @override
-  String guardiansOthersNoAccess(int count) {
-    return 'Reszta bez Twojego dostępu: $count';
+  String guardiansPersonOnlyVaults(int count) {
+    return 'Sejfy tylko tej osoby: $count';
+  }
+
+  @override
+  String get guardiansPersonOnlyVaultsHint =>
+      'Każdy użytkownik ma swój prywatny sejf. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.';
+
+  @override
+  String guardiansMoreCount(int count) {
+    return '+$count';
   }
 }
