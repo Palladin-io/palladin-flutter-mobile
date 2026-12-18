@@ -1,4 +1,5 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -301,17 +302,7 @@ final class LocalGrantReasonResolver extends GrantReasonResolver {
     }
   }
 
-  int _methodMask(String? value) {
-    var result = 0;
-    for (final method in parseGrantMethods(value)) {
-      result |= switch (method) {
-        GrantMethod.get => 1,
-        GrantMethod.exec => 2,
-        GrantMethod.inject => 4,
-      };
-    }
-    return result;
-  }
+  int _methodMask(String? value) => grantMethodsMask(parseGrantMethods(value));
 }
 
 final class _VaultReasonContext {

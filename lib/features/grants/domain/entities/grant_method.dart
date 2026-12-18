@@ -1,29 +1,48 @@
-/// How an agent's CLI may use a credential:
-///   - [get]    returns the plaintext into the agent's context (LLM exposure)
-///   - [exec]   injects the secret into a subprocess environment
-///   - [inject] fills a browser login form
+/// Delivery channel through which an agent may use a credential. The UI names
+/// each channel by where the secret goes; the protocol ids stay unchanged
+/// because the flags mask is bound into the authenticated grant AAD.
+///
+/// Declaration order is the canonical protocol (flag bit) order that
+/// serialization depends on; [kGrantMethodsDisplayOrder] is the UI order.
 ///
 /// The backend `Grant.Methods` is a `[Flags]` enum serialized as a combined
 /// comma-separated string ("get, exec"). [parseGrantMethods] /
 /// [serializeGrantMethods] convert between that wire form and this list form.
 enum GrantMethod {
-  get,
-  exec,
-  inject;
+  get(1, 'Get'),
+  exec(2, 'Exec'),
+  inject(4, 'Inject'),
+  hermes(8, 'Hermes'),
+  playwright(16, 'Playwright');
+
+  const GrantMethod(this.bit, this.wireName);
+
+  /// Flag value in the authenticated grant mask.
+  final int bit;
 
   /// PascalCase name the backend's flags converter accepts.
-  String get wireName => switch (this) {
-    GrantMethod.get => 'Get',
-    GrantMethod.exec => 'Exec',
-    GrantMethod.inject => 'Inject',
-  };
+  final String wireName;
 }
 
-/// Default for a proactive grant: the privacy-preserving methods; `get` is opt-in.
+/// UI order, from the channel that keeps the secret away from the agent to
+/// the one that hands it over directly.
+const List<GrantMethod> kGrantMethodsDisplayOrder = [
+  GrantMethod.inject,
+  GrantMethod.exec,
+  GrantMethod.hermes,
+  GrantMethod.playwright,
+  GrantMethod.get,
+];
+
+/// Default for a proactive grant: channels that keep the secret away from the agent.
 const List<GrantMethod> kDefaultGrantMethods = [
   GrantMethod.exec,
   GrantMethod.inject,
 ];
+
+/// Combined flag mask of [methods].
+int grantMethodsMask(Iterable<GrantMethod> methods) =>
+    methods.fold(0, (mask, method) => mask | method.bit);
 
 /// Parse the backend's combined-flags string ("get, exec") into a canonically
 /// ordered, de-duplicated list. Tolerates casing/spacing; skips unknown tokens.
@@ -35,7 +54,6 @@ List<GrantMethod> parseGrantMethods(String? raw) {
       .map((s) => s.trim().toLowerCase())
       .where((s) => s.isNotEmpty)
       .toSet();
-  // Canonical order (get, exec, inject) regardless of input order.
   return GrantMethod.values.where((m) => tokens.contains(m.name)).toList();
 }
 

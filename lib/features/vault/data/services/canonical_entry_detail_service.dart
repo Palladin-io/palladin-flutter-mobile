@@ -2650,14 +2650,7 @@ class CanonicalEntryDetailService
   };
 
   int _methodBits(List<GrantMethod> methods) {
-    var bits = 0;
-    for (final method in methods) {
-      bits |= switch (method) {
-        GrantMethod.get => 1,
-        GrantMethod.exec => 2,
-        GrantMethod.inject => 4,
-      };
-    }
+    final bits = grantMethodsMask(methods);
     if (bits == 0) throw const FormatException('Active grant has no methods');
     return bits;
   }

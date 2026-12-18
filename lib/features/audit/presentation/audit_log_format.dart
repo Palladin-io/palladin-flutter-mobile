@@ -630,16 +630,20 @@ String _shortId(String value) => value.length <= 15
 
 String? auditMethodLabel(AppLocalizations l10n, String? method) =>
     switch (method?.toLowerCase()) {
-      'get' => l10n.auditMethodGet,
-      'exec' => l10n.auditMethodExec,
       'inject' => l10n.auditMethodInject,
+      'exec' => l10n.auditMethodExec,
+      'hermes' => l10n.auditMethodHermes,
+      'playwright' => l10n.auditMethodPlaywright,
+      'get' => l10n.auditMethodGet,
       _ => null,
     };
 
 IconData? auditMethodIcon(String? method) => switch (method?.toLowerCase()) {
-  'get' => Icons.visibility_outlined,
+  'inject' => Icons.extension_outlined,
   'exec' => Icons.terminal,
-  'inject' => Icons.input,
+  'hermes' => Icons.smart_toy_outlined,
+  'playwright' => Icons.language,
+  'get' => Icons.visibility_outlined,
   _ => null,
 };
 

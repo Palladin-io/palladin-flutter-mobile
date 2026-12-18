@@ -242,16 +242,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
       snapshot.canonicalSecret ??
       (throw const ApprovalException(ApprovalErrorKind.legacyEntryFormat));
 
-  int _methodBits(Iterable<GrantMethod> methods) => methods.fold(
-    0,
-    (bits, method) =>
-        bits |
-        switch (method) {
-          GrantMethod.get => 1,
-          GrantMethod.exec => 2,
-          GrantMethod.inject => 4,
-        },
-  );
+  int _methodBits(Iterable<GrantMethod> methods) => grantMethodsMask(methods);
 
   @override
   Future<void> createFullGrant({

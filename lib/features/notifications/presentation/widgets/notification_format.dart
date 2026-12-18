@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../grants/domain/entities/grant_method.dart';
+import '../../../grants/presentation/grant_method_label.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/inbox_notification.dart';
@@ -103,6 +105,11 @@ List<({String label, String value})> notificationRows(
 ) {
   final dash = l10n.notifPlaceholder;
   String row(String key) => _str(n, key) ?? dash;
+  String methods() {
+    final parsed = parseGrantMethods(_str(n, 'methods'));
+    return parsed.isEmpty ? row('methods') : grantMethodsSummary(l10n, parsed);
+  }
+
   final entry = _entryLabel(l10n, n);
 
   switch (n.type) {
@@ -124,7 +131,7 @@ List<({String label, String value})> notificationRows(
       return [
         (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
         (label: l10n.entryUsernameLabel, value: row('entryUsername')),
-        (label: l10n.notifRowMethods, value: row('methods')),
+        (label: l10n.notifRowMethods, value: methods()),
         (label: l10n.notifRowReason, value: row('reason')),
       ];
     case 'agent_pending':
@@ -173,14 +180,14 @@ List<({String label, String value})> notificationRows(
     case 'grant_approved':
       return [
         (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.notifRowMethods, value: row('methods')),
+        (label: l10n.notifRowMethods, value: methods()),
         (label: l10n.notifRowReason, value: row('reason')),
         (label: l10n.notifRowBy, value: row('actorName')),
       ];
     case 'grant_denied':
       return [
         (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.notifRowMethods, value: row('methods')),
+        (label: l10n.notifRowMethods, value: methods()),
         (label: l10n.notifRowReason, value: row('denyReason')),
         (label: l10n.notifRowBy, value: row('actorName')),
       ];

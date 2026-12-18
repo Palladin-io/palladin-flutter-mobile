@@ -7,14 +7,7 @@ import '../../domain/entities/pending_grant.dart';
 /// Called before review and submission, never while merely listing requests.
 EncryptedReason requireBoundGrantReason(PendingGrant grant) {
   final reason = grant.encryptedReason;
-  var requestedMethods = 0;
-  for (final method in grant.requestedMethods) {
-    requestedMethods |= switch (method) {
-      GrantMethod.get => 1,
-      GrantMethod.exec => 2,
-      GrantMethod.inject => 4,
-    };
-  }
+  final requestedMethods = grantMethodsMask(grant.requestedMethods);
   if (reason == null ||
       reason.vaultId != grant.vaultId ||
       reason.entryId != grant.entryId ||
