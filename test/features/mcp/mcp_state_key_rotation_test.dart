@@ -12,6 +12,7 @@ import 'package:mobile_palladin/features/vault/data/services/canonical_entry_det
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import '../../support/mcp_fixture.dart';
 import '../../support/vector_helpers.dart';
@@ -148,6 +149,37 @@ void main() {
         'stateKeyVersion': 2,
       }, (packages.single as Map)['memberScope']);
       expect((copy['recipient'] as Map)['agentKeyVersion'], 2);
+      // The remaining Agent opens the new keys; nothing names the revoked one.
+      final vectorKeys = (mcpVectors['keys'] as Map);
+      final payload = vectors.mcpOpenAccessPackage(
+        packageJson: jsonEncode((packages.single as Map)['package']),
+        agentPrivateKey: hexBytes(
+          (vectorKeys['agentEncryption'] as Map)['privateKeyHex'] as String,
+        ),
+        expectedJson: jsonEncode({
+          ...mcpScope,
+          'mcpEntryId': mcpEntryId,
+          'grantId': otherGrant,
+          'agentId': mcpIds['agentId'],
+          'agentAccessEpoch': 2,
+          'mcpRevision': '4',
+          'packageRevision': '2',
+          'recipientAgentKeyVersion': 2,
+          'vaultSigningPublication':
+              ((vectorKeys['vaultSigning'] as Map)['current']
+                  as Map)['publication'],
+        }),
+      );
+      final rotatedKeys =
+          (jsonDecode(utf8.decode(rotated)) as Map)['content'] as Map;
+      final previousKeys =
+          (jsonDecode(utf8.decode(mcpSecretBytes('oauth'))) as Map)['content']
+              as Map;
+      expect(payload, contains((rotatedKeys['stateKey'] as Map)['value']));
+      expect(
+        payload,
+        isNot(contains((previousKeys['stateKey'] as Map)['value'])),
+      );
       // Only this device's own commit ends the record, and raises the floor.
       expect(await revoked.revokedOn(mcpVaultId, mcpEntryId), isEmpty);
       expect(
