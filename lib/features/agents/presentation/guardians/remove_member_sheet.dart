@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_form_section.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_menu_sheet.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
@@ -52,6 +52,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
 
   /// Next owner per Agent; absent deactivates.
   final _owners = <String, GuardianPerson>{};
+  bool _eachOpen = false;
 
   RevokedAccess _remove({bool dryRun = false}) => widget.guardians.removeMember(
     widget.person.id,
@@ -73,6 +74,12 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     ];
     return AppSheetFrame(
       title: l10n.guardiansRemoveMember,
+      bodyPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenH,
+        AppSpacing.lg,
+        AppSpacing.screenH,
+        0,
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -112,16 +119,19 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
                   ),
                 ],
               ),
-              AppFormSection(
+              _EachAgentHeader(
                 label: l10n.guardiansOneByOne,
                 summary: _distribution(l10n),
-                compact: true,
-                showCollapsedDivider: false,
-                showExpandedDivider: false,
-                child: AgentMetadataCard(rows: rows),
+                expanded: _eachOpen,
+                onTap: () => setState(() => _eachOpen = !_eachOpen),
               ),
+              if (_eachOpen) AgentMetadataCard(rows: rows),
             ],
           ],
+          // With the footer's own top padding this keeps one section gap
+          // above the pinned zone; a collapsed header already ends in it.
+          if (_agents.length <= _collapseAbove || _eachOpen)
+            const SizedBox(height: AppSpacing.xs),
         ],
       ),
       footer: GuardianSheetFooter(
@@ -246,5 +256,78 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     );
     if (choice == null || !mounted) return;
     onChosen(people.where((person) => person.id == choice).firstOrNull);
+  }
+}
+
+/// Collapsible "each Agent" row with the section label rhythm and no band
+/// below it while collapsed.
+class _EachAgentHeader extends StatelessWidget {
+  const _EachAgentHeader({
+    required this.label,
+    required this.summary,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final String label;
+  final String summary;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      label: '$label: $summary',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: AppSpacing.md,
+            bottom: expanded ? AppSpacing.innerGap : AppSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              // The label stays on one line; a long summary shortens instead.
+              Flexible(
+                flex: 0,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.onSurface(brightness),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                expanded ? Icons.expand_less : Icons.expand_more,
+                size: 16,
+                color: AppColors.onSurfaceSubtle(brightness),
+              ),
+              const SizedBox(width: AppSpacing.innerGap),
+              Expanded(
+                child: Text(
+                  summary,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceMuted(brightness),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
