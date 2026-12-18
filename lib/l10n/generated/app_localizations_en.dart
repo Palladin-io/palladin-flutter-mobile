@@ -6547,4 +6547,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guardiansMixed => 'Different per agent';
+
+  @override
+  String get guardiansPickOwner => 'Choose owner';
+
+  @override
+  String get guardiansUnchosen => 'No choice';
 }

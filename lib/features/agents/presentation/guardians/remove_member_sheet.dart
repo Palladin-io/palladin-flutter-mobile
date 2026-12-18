@@ -50,21 +50,40 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
 
   late final _agents = widget.guardians.ownedBy(widget.person.id);
 
-  /// Next owner per Agent; absent deactivates.
-  final _owners = <String, GuardianPerson>{};
+  /// Chosen next owner per Agent; `null` deactivates, absent is not chosen.
+  final _choices = <String, GuardianPerson?>{};
   bool _eachOpen = false;
 
-  RevokedAccess _remove({bool dryRun = false}) => widget.guardians.removeMember(
-    widget.person.id,
-    {for (final entry in _owners.entries) entry.key: entry.value.id},
-    dryRun: dryRun,
-  );
+  bool get _allChosen =>
+      _agents.every((agent) => _choices.containsKey(agent.agentId));
+
+  RevokedAccess _remove({bool dryRun = false}) =>
+      widget.guardians.removeMember(widget.person.id, {
+        for (final MapEntry(key: agentId, value: owner) in _choices.entries)
+          if (owner != null) agentId: owner.id,
+      }, dryRun: dryRun);
+
+  /// Access of Agents without a choice is not counted yet.
+  RevokedAccess _counted(RevokedAccess all) {
+    final byAgent = [
+      for (final item in all.byAgent)
+        if (_choices.containsKey(item.agentId) ||
+            !_agents.any((agent) => agent.agentId == item.agentId))
+          item,
+    ];
+    return (
+      names: [for (final item in byAgent) ...item.names],
+      foreign: byAgent.fold(0, (sum, item) => sum + item.foreign),
+      hiddenVaults: const [],
+      byAgent: byAgent,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final sole = widget.guardians.soleVaultCount(widget.person.id);
-    final revoked = sole > 0 ? null : _remove(dryRun: true);
+    final revoked = sole > 0 ? null : _counted(_remove(dryRun: true));
     final perAgent = <String, int>{
       for (final item in revoked?.byAgent ?? const [])
         item.agentId: item.names.length + item.foreign,
@@ -111,7 +130,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
       ),
       footer: SheetActionButtons(
         onCancel: () => Navigator.of(context).pop(false),
-        onConfirm: sole > 0
+        onConfirm: sole > 0 || !_allChosen
             ? null
             : () {
                 _remove();
@@ -134,18 +153,15 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   Widget _allRow(AppLocalizations l10n) => _ChoiceRow(
     label: l10n.guardiansAllChoice,
     value: _commonChoice(l10n),
-    valueColor: _owners.isEmpty ? AppColors.brandRed : null,
+    valueColor: _choiceColor(_commonOwner),
     icon: Icons.expand_more,
     padding: _rowPadding,
     onTap: () => _choose(
       l10n,
       l10n.guardiansAgentsSection,
       (choice) => setState(() {
-        _owners.clear();
-        if (choice != null) {
-          for (final agent in _agents) {
-            _owners[agent.agentId] = choice;
-          }
+        for (final agent in _agents) {
+          _choices[agent.agentId] = choice;
         }
       }),
     ),
@@ -240,31 +256,56 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     );
   }
 
-  String _choiceLabel(AppLocalizations l10n, GuardianPerson? owner) =>
-      owner == null
+  /// Labels a choice; [chosen] is false while the Agent has none.
+  String _choiceLabel(
+    AppLocalizations l10n,
+    GuardianPerson? owner, {
+    bool chosen = true,
+  }) => !chosen
+      ? l10n.guardiansPickOwner
+      : owner == null
       ? l10n.guardiansDeactivate
       : l10n.guardiansOwnerNamed(guardianName(l10n, owner));
 
-  String _commonChoice(AppLocalizations l10n) {
-    final choices = {for (final agent in _agents) _owners[agent.agentId]};
-    return choices.length == 1
-        ? _choiceLabel(l10n, choices.single)
-        : l10n.guardiansMixed;
+  /// Deactivation in red, a missing choice in the warning accent.
+  Color? _choiceColor(({bool chosen, GuardianPerson? owner})? choice) =>
+      switch (choice) {
+        (chosen: false, owner: _) => AppColors.premium(
+          Theme.of(context).brightness,
+        ),
+        (chosen: true, owner: null) => AppColors.brandRed,
+        _ => null,
+      };
+
+  ({bool chosen, GuardianPerson? owner}) _choiceOf(Agent agent) => (
+    chosen: _choices.containsKey(agent.agentId),
+    owner: _choices[agent.agentId],
+  );
+
+  /// The one choice all Agents share, or `null` when they differ.
+  ({bool chosen, GuardianPerson? owner})? get _commonOwner {
+    final choices = {for (final agent in _agents) _choiceOf(agent)};
+    return choices.length == 1 ? choices.single : null;
   }
 
-  /// How many Agents go where, e.g. "Piotr Nowak: 19 · Dezaktywuj: 1".
+  String _commonChoice(AppLocalizations l10n) => switch (_commonOwner) {
+    final common? => _choiceLabel(l10n, common.owner, chosen: common.chosen),
+    null => l10n.guardiansMixed,
+  };
+
+  /// How many Agents go where, e.g. "Piotr Nowak: 19 · Bez wyboru: 1".
   String _distribution(AppLocalizations l10n) {
-    final counts = <GuardianPerson?, int>{};
+    final counts = <({bool chosen, GuardianPerson? owner}), int>{};
     for (final agent in _agents) {
-      counts.update(
-        _owners[agent.agentId],
-        (count) => count + 1,
-        ifAbsent: () => 1,
-      );
+      counts.update(_choiceOf(agent), (count) => count + 1, ifAbsent: () => 1);
     }
     return [
-      for (final MapEntry(key: owner, value: count) in counts.entries)
-        '${owner == null ? l10n.guardiansDeactivate : owner.name}: $count',
+      for (final MapEntry(key: choice, value: count) in counts.entries)
+        '${switch (choice) {
+          (chosen: false, owner: _) => l10n.guardiansUnchosen,
+          (chosen: true, owner: null) => l10n.guardiansDeactivate,
+          (chosen: true, owner: final owner?) => owner.name,
+        }}: $count',
     ].join(' · ');
   }
 
@@ -279,7 +320,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     Agent agent,
     Map<String, int> perAgent,
   ) {
-    final owner = _owners[agent.agentId];
+    final choice = _choiceOf(agent);
     final revoked = perAgent[agent.agentId] ?? 0;
     return GuardianRow(
       leading: AgentAvatar(
@@ -290,19 +331,15 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
       ),
       title: agentDisplayName(l10n, agent),
       subtitle: [
-        _choiceLabel(l10n, owner),
+        _choiceLabel(l10n, choice.owner, chosen: choice.chosen),
         if (revoked > 0) l10n.guardiansRevoked(revoked),
       ].join(' · '),
-      subtitleColor: owner == null ? AppColors.brandRed : null,
+      subtitleColor: _choiceColor(choice),
       trailing: _chevron(context),
       onTap: () => _choose(
         l10n,
         agentDisplayName(l10n, agent),
-        (choice) => setState(
-          () => choice == null
-              ? _owners.remove(agent.agentId)
-              : _owners[agent.agentId] = choice,
-        ),
+        (owner) => setState(() => _choices[agent.agentId] = owner),
       ),
     );
   }

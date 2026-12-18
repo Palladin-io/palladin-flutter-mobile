@@ -6622,4 +6622,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansMixed => 'Różnie dla agentów';
+
+  @override
+  String get guardiansPickOwner => 'Wybierz właściciela';
+
+  @override
+  String get guardiansUnchosen => 'Bez wyboru';
 }

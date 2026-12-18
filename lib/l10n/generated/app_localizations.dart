@@ -11344,6 +11344,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Different per agent'**
   String get guardiansMixed;
+
+  /// No description provided for @guardiansPickOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose owner'**
+  String get guardiansPickOwner;
+
+  /// No description provided for @guardiansUnchosen.
+  ///
+  /// In en, this message translates to:
+  /// **'No choice'**
+  String get guardiansUnchosen;
 }
 
 class _AppLocalizationsDelegate

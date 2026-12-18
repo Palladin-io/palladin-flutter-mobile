@@ -5325,5 +5325,7 @@
   "guardiansSoleBody": "Someone else must be added to them first.",
   "guardiansOneByOne": "Each agent",
   "guardiansVisibleTo": "Visible to agents",
-  "guardiansMixed": "Different per agent"
+  "guardiansMixed": "Different per agent",
+  "guardiansPickOwner": "Choose owner",
+  "guardiansUnchosen": "No choice"
 }

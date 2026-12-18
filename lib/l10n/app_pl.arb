@@ -1964,5 +1964,7 @@
   "guardiansSoleBody": "Najpierw trzeba dodać do nich kogoś innego.",
   "guardiansOneByOne": "Każdy agent osobno",
   "guardiansVisibleTo": "Widoczny dla agentów",
-  "guardiansMixed": "Różnie dla agentów"
+  "guardiansMixed": "Różnie dla agentów",
+  "guardiansPickOwner": "Wybierz właściciela",
+  "guardiansUnchosen": "Bez wyboru"
 }
