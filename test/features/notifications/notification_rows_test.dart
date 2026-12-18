@@ -214,4 +214,18 @@ void main() {
       );
     },
   );
+
+  test('an MCP access request is reviewed, an Entry request approved', () {
+    final request = make('grant_pending', metadata: {'grantId': 'grant'});
+    expect(notificationOpensReview(request, mcpAccess: true), isTrue);
+    expect(notificationOpensReview(request, mcpAccess: false), isFalse);
+    expect(
+      notificationOpensReview(make('mcp_catalog_pending'), mcpAccess: false),
+      isTrue,
+    );
+    expect(
+      notificationOpensReview(make('agent_pending'), mcpAccess: true),
+      isFalse,
+    );
+  });
 }

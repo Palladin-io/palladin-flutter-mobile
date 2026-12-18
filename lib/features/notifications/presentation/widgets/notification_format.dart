@@ -498,3 +498,13 @@ String _humanize(String type) {
       .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
       .join(' ');
 }
+
+/// Whether the primary action opens a review screen instead of approving at
+/// once: submissions, MCP catalog changes and MCP access requests, which the
+/// pending grant's type marks as [mcpAccess].
+bool notificationOpensReview(InboxNotification n, {required bool mcpAccess}) =>
+    switch (n.type) {
+      'submission_pending' || 'mcp_catalog_pending' => true,
+      'grant_pending' => mcpAccess,
+      _ => false,
+    };

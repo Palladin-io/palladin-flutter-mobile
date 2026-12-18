@@ -1071,6 +1071,16 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
           item.type != 'mcp_catalog_pending' ||
           (auth is AuthAuthenticated &&
               (auth.permissions & mcpWork) == mcpWork);
+      // The notification carries no grant type; the pending grant does.
+      final grantId = item.grantId;
+      final reviewed = notificationOpensReview(
+        item,
+        mcpAccess: context.select(
+          (PendingGrantsCubit pending) => pending.state.grants.any(
+            (grant) => grant.grantId == grantId && grant.isMcpAccess,
+          ),
+        ),
+      );
       return NotificationCard(
         item: item,
         onTap: onTap,
@@ -1079,17 +1089,12 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
             ? l10n.mcpCatalogReject
             : l10n.approvalDeny,
         onPrimary: onTap,
-        primaryLabel: switch (item.type) {
-          'agent_pending' => l10n.inboxAcceptAction,
-          'submission_pending' ||
-          'mcp_catalog_pending' => l10n.inboxReviewAction,
-          _ => l10n.approvalApprove,
-        },
-        primaryIcon:
-            item.type == 'submission_pending' ||
-                item.type == 'mcp_catalog_pending'
-            ? Icons.visibility_outlined
-            : Icons.check,
+        primaryLabel: item.type == 'agent_pending'
+            ? l10n.inboxAcceptAction
+            : reviewed
+            ? l10n.inboxReviewAction
+            : l10n.approvalApprove,
+        primaryIcon: reviewed ? Icons.visibility_outlined : Icons.check,
         isBusy: _busy,
       );
     }
