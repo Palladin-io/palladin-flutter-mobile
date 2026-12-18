@@ -5066,6 +5066,18 @@ abstract class AppLocalizations {
   /// **'Every delivery method, including Direct.'**
   String get approvalMethodAllDesc;
 
+  /// No description provided for @approvalMethodAllRequestedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every method the agent requested.'**
+  String get approvalMethodAllRequestedDesc;
+
+  /// No description provided for @approvalMethodsInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'How the secret reaches the agent. The higher on the list, the less the agent sees.'**
+  String get approvalMethodsInfo;
+
   /// No description provided for @approvalMethodsSelect.
   ///
   /// In en, this message translates to:

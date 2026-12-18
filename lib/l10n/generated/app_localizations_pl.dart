@@ -2861,6 +2861,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Każdy sposób przekazania, także Bezpośrednio.';
 
   @override
+  String get approvalMethodAllRequestedDesc =>
+      'Każdy sposób, o który prosi agent.';
+
+  @override
+  String get approvalMethodsInfo =>
+      'Jak sekret trafia do agenta. Im wyżej na liście, tym mniej agent widzi.';
+
+  @override
   String get approvalMethodsSelect => 'Wybierz sposób przekazania';
 
   @override

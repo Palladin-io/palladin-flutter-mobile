@@ -57,24 +57,59 @@ void main() {
     expect(find.text('The agent sees the secret'), findsOneWidget);
   });
 
-  testWidgets('a restricted request hides All and disables other channels', (
+  testWidgets('in a restricted request All selects exactly the requested set', (
     tester,
   ) async {
+    const requested = [GrantMethod.inject, GrantMethod.hermes];
     final changes = await pumpSelector(
       tester,
-      value: const [GrantMethod.inject, GrantMethod.hermes],
-      allowed: const [GrantMethod.inject, GrantMethod.hermes],
+      value: const [GrantMethod.inject],
+      allowed: requested,
     );
-    expect(find.text('Palladin extension, Hermes'), findsOneWidget);
-    await tester.tap(find.text('Palladin extension, Hermes'));
+    await tester.tap(find.text('Palladin extension'));
     await tester.pumpAndSettle();
 
-    expect(find.text('All'), findsNothing);
+    expect(find.text('Every method the agent requested.'), findsOneWidget);
     await tester.tap(find.text('Direct'));
     await tester.pumpAndSettle();
     expect(find.text('The agent sees the secret'), findsNothing);
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(changes.single, const [GrantMethod.inject, GrantMethod.hermes]);
+    expect(changes.single, requested);
+  });
+
+  testWidgets('a restricted summary lists the channels instead of All', (
+    tester,
+  ) async {
+    await pumpSelector(
+      tester,
+      value: kGrantMethodsDisplayOrder,
+      allowed: kGrantMethodsDisplayOrder,
+    );
+    expect(find.text('All'), findsNothing);
+    expect(
+      find.text('Palladin extension, Script, Hermes, Playwright, Direct'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('chips: All selects the requested set, others stay disabled', (
+    tester,
+  ) async {
+    GrantMethodsSelector.designLayout = GrantMethodsLayout.chips;
+    addTearDown(
+      () => GrantMethodsSelector.designLayout = GrantMethodsLayout.list,
+    );
+    const requested = [GrantMethod.inject, GrantMethod.hermes];
+    final changes = await pumpSelector(
+      tester,
+      value: const [],
+      allowed: requested,
+    );
+    await tester.tap(find.text('Direct'));
+    await tester.tap(find.text('All'));
+    expect(changes, [requested]);
   });
 }

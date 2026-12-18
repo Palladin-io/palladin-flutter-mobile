@@ -20,13 +20,15 @@ String grantMethodDescription(AppLocalizations l10n, GrantMethod m) =>
       GrantMethod.get => l10n.approvalMethodGetDesc,
     };
 
-/// Display-ordered summary; every channel collapses to "All".
+/// Display-ordered summary. With [collapseAll], every channel reads "All";
+/// an approval restricted to the request always lists the names instead.
 String grantMethodsSummary(
   AppLocalizations l10n,
-  Iterable<GrantMethod> methods,
-) {
+  Iterable<GrantMethod> methods, {
+  bool collapseAll = true,
+}) {
   final selected = kGrantMethodsDisplayOrder.where(methods.contains).toList();
-  if (selected.length == kGrantMethodsDisplayOrder.length) {
+  if (collapseAll && selected.length == kGrantMethodsDisplayOrder.length) {
     return l10n.approvalMethodAllLabel;
   }
   return selected.map((m) => grantMethodLabel(l10n, m)).join(', ');

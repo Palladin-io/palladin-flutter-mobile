@@ -2836,6 +2836,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Every delivery method, including Direct.';
 
   @override
+  String get approvalMethodAllRequestedDesc =>
+      'Every method the agent requested.';
+
+  @override
+  String get approvalMethodsInfo =>
+      'How the secret reaches the agent. The higher on the list, the less the agent sees.';
+
+  @override
   String get approvalMethodsSelect => 'Select delivery';
 
   @override
