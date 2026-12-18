@@ -45,6 +45,7 @@ void main() {
     grants = MockGrantsRemote();
     service = mcpGrantService(harness, remote, grants: grants);
     repository = McpRepositoryImpl(
+      crypto: hostMcpCrypto,
       remote: remote,
       reader: harness.reader,
       grants: service,

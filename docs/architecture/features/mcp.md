@@ -10,7 +10,9 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 - **Page:** `McpEntryDetailPage`, opened by `EntryDetailPage.push`. `McpServerCubit` follows
   the local index, keeps the server a member sees during a write, and forgets it on lock.
 - **Tools:** `McpToolBrowser` is a sliver with lazy rows, because a catalog holds up to 1000
-  tools with 8 KB descriptions. `McpClassificationSheet` returns the choice; the write names
+  tools with 8 KB descriptions. The opened catalog is decoded and classified in a worker
+  isolate (`McpCryptoService.shownDocuments`); only the key-bound core open stays on the UI
+  isolate, because key handles never leave it. `McpClassificationSheet` returns the choice; the write names
   the server the sheet was opened from.
 - **Agents:** the shared `ContextGrantsTab` with `mcpVaultId`. `McpGrantScopeSheet` returns the
   new scope; `OrgGrantsCubit.changeMcpScope` passes it on. An `McpAccess` card offers no

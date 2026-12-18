@@ -18,6 +18,7 @@ void main() {
   var now = DateTime.utc(2026, 12, 17);
 
   McpRepositoryImpl create() => McpRepositoryImpl(
+    crypto: hostMcpCrypto,
     remote: remote,
     reader: harness.reader,
     grants: mcpGrantService(harness, remote),

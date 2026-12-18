@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_crypto_service.dart';
 import 'package:mobile_palladin/features/mcp/data/datasources/mcp_remote_datasource.dart';
 import 'package:mobile_palladin/features/mcp/data/models/mcp_server_model.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_entry_reader.dart';
@@ -415,3 +416,8 @@ class MemoryRevisionFloors implements EntryRevisionFloors {
     }
   }
 }
+
+/// The core in a worker isolate loads the host build, as the test runner does.
+const hostMcpCrypto = McpCryptoService(
+  workerInit: core.PalladinCrypto.initForHostTests,
+);

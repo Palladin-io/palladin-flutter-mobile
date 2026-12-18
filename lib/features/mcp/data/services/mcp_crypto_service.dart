@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
@@ -72,9 +73,14 @@ final class McpPackageSecret {
 /// and key versions come from the response fields beside an envelope and from
 /// the opened MemberSecret, never from the envelope.
 class McpCryptoService {
-  const McpCryptoService();
+  const McpCryptoService({this.workerInit = core.PalladinCrypto.init});
 
-  McpShownDocuments openDocuments(
+  /// Starts the core in a worker isolate; host tests load their own build.
+  final Future<void> Function() workerInit;
+
+  /// Opens the policy and the catalog with the server's keys. The catalog
+  /// stays text: [shownDocuments] decodes it away from the UI isolate.
+  ({Map<String, dynamic> policy, String? catalog}) openDocuments(
     McpServerMaterial material,
     McpServerModel server,
   ) {
@@ -83,16 +89,47 @@ class McpCryptoService {
       'policyRevision': server.policyRevision,
       'stateKeyVersion': material.stateKeyVersion,
     }, server.policy);
-    return McpShownDocuments(
-      policyRevision: server.policyRevision,
-      policy: policy,
-      catalogRevision: server.catalogRevision,
-      catalog: _openCatalog(material, server, policy),
-      proposal: server.proposal,
+    return (policy: policy, catalog: _openCatalog(material, server, policy));
+  }
+
+  /// Decodes an opened catalog of up to 1000 tools and classifies each tool
+  /// in a worker isolate; no key leaves the UI isolate. Tools are null when
+  /// the catalog cannot be shown.
+  Future<(McpShownDocuments, List<McpTool>?)> shownDocuments(
+    McpServerModel server,
+    ({Map<String, dynamic> policy, String? catalog}) opened, {
+    required DateTime now,
+  }) async {
+    final init = workerInit;
+    final policy = opened.policy;
+    final text = opened.catalog;
+    final (catalog, tools) = text == null
+        ? (null, null)
+        : await Isolate.run(() async {
+            await init();
+            final catalog = jsonDecode(text) as Map<String, dynamic>;
+            try {
+              return (
+                catalog,
+                const McpCryptoService().tools(catalog, policy, now: now),
+              );
+            } on core.PalladinCryptoException {
+              return (catalog, null);
+            }
+          });
+    return (
+      McpShownDocuments(
+        policyRevision: server.policyRevision,
+        policy: policy,
+        catalogRevision: server.catalogRevision,
+        catalog: catalog,
+        proposal: server.proposal,
+      ),
+      tools,
     );
   }
 
-  Map<String, dynamic>? _openCatalog(
+  String? _openCatalog(
     McpServerMaterial material,
     McpServerModel server,
     Map<String, dynamic> policy,
@@ -105,25 +142,22 @@ class McpCryptoService {
       // The server's column alone cannot switch the approval check off.
       if (server.autoApproveToolChanges &&
           policy['autoApproveToolChanges'] == true) {
-        return _open(
-          'mcpCatalog',
-          material.catalogKey,
-          context,
-          server.catalog,
+        return core.mcpOpenObject(
+          kind: 'mcpCatalog',
+          key: material.catalogKey,
+          contextJson: jsonEncode(context),
+          envelopeJson: jsonEncode(server.catalog),
         );
       }
-      return jsonDecode(
-            core.mcpOpenApprovedCatalog(
-              key: material.catalogKey,
-              contextJson: jsonEncode({
-                ...context,
-                'approvedCatalogRef': policy['approvedCatalogRef'],
-                'approvedToolsDigest': policy['approvedToolsDigest'],
-              }),
-              envelopeJson: jsonEncode(server.catalog),
-            ),
-          )
-          as Map<String, dynamic>;
+      return core.mcpOpenApprovedCatalog(
+        key: material.catalogKey,
+        contextJson: jsonEncode({
+          ...context,
+          'approvedCatalogRef': policy['approvedCatalogRef'],
+          'approvedToolsDigest': policy['approvedToolsDigest'],
+        }),
+        envelopeJson: jsonEncode(server.catalog),
+      );
     } on core.PalladinCryptoException {
       return null;
     }

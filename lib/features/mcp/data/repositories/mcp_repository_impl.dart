@@ -12,6 +12,7 @@ import '../../domain/exceptions/mcp_exceptions.dart';
 import '../../domain/repositories/mcp_repository.dart';
 import '../datasources/mcp_remote_datasource.dart';
 import '../mcp_address.dart';
+import '../models/mcp_server_model.dart';
 import '../services/mcp_crypto_service.dart';
 import '../services/mcp_entry_reader.dart';
 import '../services/mcp_grant_service.dart';
@@ -46,64 +47,82 @@ class McpRepositoryImpl implements McpRepository {
       policyRevision: model.policyRevision,
       catalogRevision: model.catalogRevision,
     );
-    final server = await _reader.withServer(session, entry, readOnly: true, (
-      material,
-    ) async {
-      final shown = _crypto.openDocuments(material, model);
-      final signInHost = switch (material.issuer) {
-        null => null,
-        final issuer => _crypto.host(issuer),
-      };
-      final keyEntry = _linked(vaultId, material.keyEntryId);
-      final keyBehind = switch (keyEntry?.entry) {
-        null => false,
-        final key => await _reader.isBehind(key),
-      };
-      return McpServer(
-        entry: entry,
-        behind: keyBehind || await _reader.isBehind(entry),
-        address: maskedMcpAddress(material.serverUrl),
-        extraHeaderNames: material.extraHeaderNames,
-        signInHost: signInHost == _crypto.host(material.serverUrl)
-            ? null
-            : signInHost,
-        description: material.description ?? '',
-        authKind: material.keyEntryId == null
-            ? McpAuthKind.oauth
-            : McpAuthKind.apiKey,
-        keyEntry: keyEntry,
-        signInEntry: _linked(vaultId, material.signInEntryId),
-        status: McpConnectionStatus.values.byName(model.connectionState),
-        lastRefreshedAt: switch (model.lastRefreshedAt) {
-          null => null,
-          final at => DateTime.parse(at).toLocal(),
-        },
-        autoRefresh: _crypto.hasRefreshToken(material, model),
-        // The stricter of the server's and the sealed value applies, as in the
-        // Agent runtime.
-        agentsCanReconnect:
-            model.agentsCanReconnect &&
-            shown.policy['agentsCanReconnect'] == true,
-        autoApproveToolChanges:
-            model.autoApproveToolChanges &&
-            shown.policy['autoApproveToolChanges'] == true,
-        tools: _tools(shown),
-        skippedToolCount: shown.catalog?['skippedToolCount'] as int? ?? 0,
-        shown: shown,
-      );
-    });
+    final (:opened, :details) = await _reader.withServer(
+      session,
+      entry,
+      readOnly: true,
+      (material) => (
+        opened: _crypto.openDocuments(material, model),
+        details: _details(vaultId, material, model),
+      ),
+    );
+    final (shown, tools) = await _crypto.shownDocuments(
+      model,
+      opened,
+      now: _now(),
+    );
+    final keyEntry = details.keyEntry;
+    final keyBehind = switch (keyEntry?.entry) {
+      null => false,
+      final key => await _reader.isBehind(key),
+    };
     session.requireCurrent();
-    return server;
+    return McpServer(
+      entry: entry,
+      behind: keyBehind || await _reader.isBehind(entry),
+      address: details.address,
+      extraHeaderNames: details.extraHeaderNames,
+      signInHost: details.signInHost,
+      description: details.description,
+      authKind: keyEntry == null ? McpAuthKind.oauth : McpAuthKind.apiKey,
+      keyEntry: keyEntry,
+      signInEntry: details.signInEntry,
+      status: McpConnectionStatus.values.byName(model.connectionState),
+      lastRefreshedAt: switch (model.lastRefreshedAt) {
+        null => null,
+        final at => DateTime.parse(at).toLocal(),
+      },
+      autoRefresh: details.autoRefresh,
+      // The stricter of the server's and the sealed value applies, as in the
+      // Agent runtime.
+      agentsCanReconnect:
+          model.agentsCanReconnect &&
+          shown.policy['agentsCanReconnect'] == true,
+      autoApproveToolChanges:
+          model.autoApproveToolChanges &&
+          shown.policy['autoApproveToolChanges'] == true,
+      tools: tools,
+      skippedToolCount: shown.catalog?['skippedToolCount'] as int? ?? 0,
+      shown: shown,
+    );
   });
 
-  List<McpTool>? _tools(McpShownDocuments shown) {
-    final catalog = shown.catalog;
-    if (catalog == null) return null;
-    try {
-      return _crypto.tools(catalog, shown.policy, now: _now());
-    } on core.PalladinCryptoException {
-      return null;
-    }
+  /// Everything shown from the MemberSecret itself; no key or header value.
+  ({
+    String address,
+    List<String> extraHeaderNames,
+    String? signInHost,
+    String description,
+    McpLinkedEntry? keyEntry,
+    McpLinkedEntry? signInEntry,
+    bool? autoRefresh,
+  })
+  _details(String vaultId, McpServerMaterial material, McpServerModel model) {
+    final signInHost = switch (material.issuer) {
+      null => null,
+      final issuer => _crypto.host(issuer),
+    };
+    return (
+      address: maskedMcpAddress(material.serverUrl),
+      extraHeaderNames: material.extraHeaderNames,
+      signInHost: signInHost == _crypto.host(material.serverUrl)
+          ? null
+          : signInHost,
+      description: material.description ?? '',
+      keyEntry: _linked(vaultId, material.keyEntryId),
+      signInEntry: _linked(vaultId, material.signInEntryId),
+      autoRefresh: _crypto.hasRefreshToken(material, model),
+    );
   }
 
   McpLinkedEntry? _linked(String vaultId, String? entryId) => entryId == null
