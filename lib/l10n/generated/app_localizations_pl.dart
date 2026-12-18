@@ -6928,4 +6928,60 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpIconAutomatic => 'Ikona automatyczna';
+
+  @override
+  String get mcpAddUrlLabel => 'URL serwera albo konfiguracja JSON';
+
+  @override
+  String get mcpAddInvalidInput =>
+      'Wpisz adres HTTPS albo konfigurację JSON mcpServers.';
+
+  @override
+  String get mcpAddContinue => 'Dalej';
+
+  @override
+  String get mcpAddDetecting => 'Wykrywanie';
+
+  @override
+  String get mcpAddNewKey => 'Nowy klucz';
+
+  @override
+  String get mcpAddExistingKey => 'Istniejący klucz';
+
+  @override
+  String get mcpAddTest => 'Sprawdź połączenie';
+
+  @override
+  String get mcpAddKeyRejected => 'Serwer odrzucił ten klucz.';
+
+  @override
+  String get mcpAddTryAgain => 'Spróbuj ponownie';
+
+  @override
+  String get mcpAddLocalAddress =>
+      'Adresy lokalne i prywatne nie są obsługiwane.';
+
+  @override
+  String get mcpAddNoRemoteServer => 'Ta konfiguracja nie ma zdalnego serwera.';
+
+  @override
+  String get mcpAddPlaceholder => 'Zastąp symbole zastępcze w adresie.';
+
+  @override
+  String get mcpAddAuthNotRequired =>
+      'Ten serwer przyjmuje żądania bez logowania.';
+
+  @override
+  String get mcpAddTimeout => 'Serwer nie odpowiedział na czas.';
+
+  @override
+  String get mcpAddTooLarge => 'Serwer podaje zbyt wiele narzędzi.';
+
+  @override
+  String get mcpAddInvalidResponse =>
+      'Nie udało się odczytać odpowiedzi serwera.';
+
+  @override
+  String get mcpAddOAuthRefused =>
+      'Logowanie serwera nie spełnia zasad bezpieczeństwa. Użyj klucza API.';
 }

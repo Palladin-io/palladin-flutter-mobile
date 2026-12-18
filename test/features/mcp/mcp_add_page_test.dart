@@ -1,0 +1,165 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_add.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
+import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_add_repository.dart';
+import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
+import 'package:mobile_palladin/features/mcp/presentation/pages/mcp_add_page.dart';
+import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../support/mcp_server_fixture.dart';
+import '../../support/supplied_text_finder.dart';
+
+class _Add extends Mock implements McpAddRepository {}
+
+class _Mcp extends Mock implements McpRepository {}
+
+class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
+
+void main() {
+  late _Add add;
+
+  const source = McpAddSource(
+    host: 'mcp.example.com',
+    name: 'mcp.example.com',
+    extraHeaderNames: [],
+    keyHeaderName: null,
+    hasPastedKey: false,
+    keyHeaderCandidates: [],
+  );
+
+  setUp(() {
+    add = _Add();
+    final mcp = _Mcp();
+    when(() => mcp.keyEntries(any())).thenReturn(const []);
+    getIt
+      ..registerSingleton<McpAddRepository>(add)
+      ..registerSingleton<McpRepository>(mcp);
+    addTearDown(getIt.reset);
+  });
+
+  Future<List<Object?>> open(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final auth = _Auth();
+    whenListen(
+      auth,
+      const Stream<AuthState>.empty(),
+      initialState: const AuthAuthenticated(
+        userId: 'user',
+        isOnboarded: true,
+        isVaultLocked: false,
+      ),
+    );
+    final popped = <Object?>[];
+    await tester.pumpWidget(
+      BlocProvider<AuthBloc>.value(
+        value: auth,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => popped.add(
+                await Navigator.of(context).push<Object?>(
+                  MaterialPageRoute<Object?>(
+                    builder: (_) => const McpAddPage(vaultId: 'vault'),
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    return popped;
+  }
+
+  testWidgets('a local address gets its own message', (tester) async {
+    when(
+      () => add.read(any()),
+    ).thenThrow(const McpAddException(McpAddErrorKind.localAddress));
+    await open(tester);
+    await tester.enterText(find.byType(TextField), 'https://printer.local');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Local and private addresses are not supported.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a key is tested, the tools shown, then the server saved', (
+    tester,
+  ) async {
+    when(() => add.read(any())).thenReturn(source);
+    when(() => add.detect()).thenAnswer(
+      (_) async => const McpAddDetection(authKind: McpAuthKind.apiKey),
+    );
+    var attempts = 0;
+    when(
+      () => add.connectWithKey(
+        headerName: any(named: 'headerName'),
+        value: any(named: 'value'),
+        keyEntry: any(named: 'keyEntry'),
+      ),
+    ).thenAnswer((_) async {
+      if (attempts++ == 0) {
+        throw const McpAddException(McpAddErrorKind.rejected);
+      }
+      return McpAddTools(
+        tools: [testMcpTool('query-run')],
+        skippedToolCount: 0,
+      );
+    });
+    when(
+      () => add.save(
+        vaultId: 'vault',
+        name: any(named: 'name'),
+        keyLabel: any(named: 'keyLabel'),
+        iconReference: any(named: 'iconReference'),
+      ),
+    ).thenAnswer((_) async => 'entry');
+    final popped = await open(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      'https://mcp.example.com/mcp',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'synthetic-api-key');
+    await tester.pump();
+    await tester.tap(find.text('Test connection'));
+    await tester.pumpAndSettle();
+    expect(find.text('The server rejected this key.'), findsOneWidget);
+
+    await tester.tap(find.text('Test connection'));
+    await tester.pumpAndSettle();
+    expect(findText('query-run'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    verify(
+      () => add.save(
+        vaultId: 'vault',
+        name: 'mcp.example.com',
+        keyLabel: 'mcp.example.com API key',
+        iconReference: null,
+      ),
+    ).called(1);
+    expect(popped, ['entry']);
+    verify(() => add.clear()).called(greaterThan(0));
+  });
+}

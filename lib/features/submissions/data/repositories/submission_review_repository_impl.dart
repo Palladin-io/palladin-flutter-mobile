@@ -30,12 +30,10 @@ import '../../../vault/domain/entities/member_index_entry.dart';
 import '../../../mcp/data/mcp_address.dart';
 import '../../../mcp/data/models/mcp_server_model.dart';
 import '../../../mcp/data/services/mcp_crypto_service.dart';
-import '../../../mcp/data/services/mcp_grant_service.dart';
+import '../../../mcp/data/services/mcp_new_server_sealer.dart';
 import '../../../mcp/data/services/mcp_new_server_secret.dart';
-import '../../../mcp/data/services/mcp_server_material.dart';
 import '../../../mcp/domain/entities/mcp_server.dart';
 import '../../../mcp/domain/exceptions/mcp_exceptions.dart';
-import '../../../vault/data/services/vault_plaintext_codec.dart';
 import '../../domain/entities/submission_review.dart';
 import '../../domain/repositories/submission_review_repository.dart';
 import '../datasources/submission_remote_datasource.dart';
@@ -62,7 +60,7 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
     required this._canonical,
     required this._index,
     required this._autoFill,
-    required this._mcpGrants,
+    required this._mcpSealer,
     this._mcpCrypto = const McpCryptoService(),
     String Function()? newId,
   }) : _newId = newId ?? CustomField.newId;
@@ -79,7 +77,7 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
   final CanonicalEntryDetailService _canonical;
   final MemberIndexReader _index;
   final AutoFillMutationNotifier _autoFill;
-  final McpGrantService _mcpGrants;
+  final McpNewServerSealer _mcpSealer;
   final McpCryptoService _mcpCrypto;
   final String Function() _newId;
 
@@ -386,14 +384,10 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
         : await _mcpRecipient(opened.agentId);
     final vault = await _guard(() => _vaults.getEncryptedVault(vaultId));
     authority.assertCurrent();
-    final EntryShareCopyVaultAuthority coordinates;
     final OpenedVaultProjection projection;
     try {
-      coordinates = EntryShareCopyVaultAuthority.read(
-        vault,
-        vaultId,
-        authority.owner,
-      );
+      // The selected Vault and the token organization are the authority.
+      EntryShareCopyVaultAuthority.read(vault, vaultId, authority.owner);
       projection = await _vaultCrypto.openVaultProjection(
         json: vault,
         memberPrivateKey: memberPrivateKey,
@@ -405,12 +399,7 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
       throw const SubmissionException(SubmissionErrorKind.unverified);
     }
     Map<String, Object?>? secret;
-    Uint8List? serverBytes, keyBytes;
-    McpServerMaterial? material;
     try {
-      final discoveryKey =
-          projection.vaultDiscoveryKey ??
-          (throw const SubmissionException(SubmissionErrorKind.unverified));
       final apiKey = (payload.content['apiKey'] as Map?)?['value'] as String?;
       final ids = await _guard(
         () => _entries.issueCreationChallenges(
@@ -421,9 +410,6 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
       authority.assertCurrent();
       final entryId = ids.first;
       final keyEntryId = apiKey == null ? null : ids.last;
-      final keySecret = apiKey == null
-          ? null
-          : newMcpKeySecret(keyLabel, apiKey);
       secret = newMcpServerSecret(
         label: payload.label ?? '',
         description: payload.description,
@@ -431,90 +417,39 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
         iconReference: iconReference,
         keyEntryId: keyEntryId,
       );
-      Future<CreateEntryV2Request> create(
-        String id,
-        Map<String, Object?> plaintext,
-        String deliveryPolicy,
-      ) async => CreateEntryV2Request(
-        vaultId: vaultId,
-        entryId: id,
-        deliveryPolicy: deliveryPolicy,
-        envelopes: await _entryCrypto.sealJson(
-          organizationId: authority.organizationId,
-          vaultId: vaultId,
-          entryId: id,
-          revision: 1,
-          vaultKeyVersion: coordinates.vaultKeyVersion,
-          vdkVersion: coordinates.vdkVersion,
-          memberKeyGeneration: coordinates.memberKeyGeneration,
-          operation: 1,
-          secret: plaintext,
-          vaultKey: projection.vaultKey,
-          vaultDiscoveryKey: discoveryKey,
-        ),
-      );
-      final entry = await create(entryId, secret, 'callOnly');
-      final keyEntry = keySecret == null
-          ? null
-          : await create(keyEntryId!, keySecret.toJson(), 'standard');
-      serverBytes = VaultPlaintextCodec.encode(
-        VaultPlaintextKind.memberSecret,
-        secret,
-      );
-      if (keySecret != null) {
-        keyBytes = VaultPlaintextCodec.encode(
-          VaultPlaintextKind.memberSecret,
-          keySecret.toJson(),
-        );
-      }
-      final scope = {
-        'organizationId': authority.organizationId,
-        'vaultId': vaultId,
-        'entryId': entryId,
-      };
-      material = McpServerMaterial.open(serverBytes, scope: scope);
-      final objects = _mcpCrypto.sealNewObjects(
-        material,
+      final sealed = await _mcpSealer.seal(
+        vault: projection,
+        entryId: entryId,
+        secret: secret,
         catalog: payload.content['catalog'] as Map<String, dynamic>,
         tokenState: payload.content['tokenState'] as Map<String, dynamic>?,
-      );
-      final access = grant == null || recipient == null
-          ? null
-          : {
-              ...await _mcpGrants.sealNewServerGrant(
-                vaultId: vaultId,
+        newKey: apiKey == null
+            ? null
+            : (entryId: keyEntryId!, secret: newMcpKeySecret(keyLabel, apiKey)),
+        grant: grant == null || recipient == null
+            ? null
+            : (
                 grantId: _newId(),
-                server: McpPackageSecret(
-                  entryId: entryId,
-                  revision: '1',
-                  bytes: serverBytes,
-                ),
-                key: keyBytes == null
-                    ? null
-                    : McpPackageSecret(
-                        entryId: keyEntryId!,
-                        revision: '1',
-                        bytes: keyBytes,
-                      ),
                 recipient: recipient,
                 scope: grant.scope,
                 expiresAt: grant.expiresAt,
               ),
-              'expiresAt': grant.expiresAt == null
-                  ? null
-                  : McpCryptoService.instant(grant.expiresAt!),
-              'queryLimit': grant.queryLimit,
-            };
+      );
+      final access = switch (sealed.grant) {
+        null => null,
+        final sealedGrant => {
+          ...sealedGrant,
+          'expiresAt': grant!.expiresAt == null
+              ? null
+              : McpCryptoService.instant(grant.expiresAt!),
+          'queryLimit': grant.queryLimit,
+        },
+      };
       authority.assertCurrent();
       final body = {
         'submissionId': submissionId,
         'vaultId': vaultId,
-        'server': {
-          'vaultId': vaultId,
-          'entry': entry.toJson(),
-          if (keyEntry != null) 'keyEntry': keyEntry.toJson(),
-          ...objects,
-        },
+        'server': {'vaultId': vaultId, ...sealed.server},
         'grant': ?access,
       };
       final lease = await _autoFill.beginMutation();
@@ -549,10 +484,7 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
       AppLogger.w('Submissions', 'Approve as new MCP server failed');
       throw const SubmissionException(SubmissionErrorKind.unknown);
     } finally {
-      material?.dispose();
       secret?.clear();
-      serverBytes?.fillRange(0, serverBytes.length, 0);
-      keyBytes?.fillRange(0, keyBytes.length, 0);
       projection.dispose();
     }
   }

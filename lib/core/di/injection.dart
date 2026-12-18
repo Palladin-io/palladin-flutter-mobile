@@ -35,6 +35,9 @@ import '../../features/mcp/data/repositories/mcp_repository_impl.dart';
 import '../../features/mcp/data/services/mcp_entry_reader.dart';
 import '../../features/mcp/data/services/mcp_dependency_service.dart';
 import '../../features/mcp/data/services/mcp_grant_service.dart';
+import '../../features/mcp/data/repositories/mcp_add_repository_impl.dart';
+import '../../features/mcp/data/services/mcp_new_server_sealer.dart';
+import '../../features/mcp/domain/repositories/mcp_add_repository.dart';
 import '../../features/mcp/data/services/mcp_server_editing.dart';
 import '../../features/mcp/data/services/mcp_state_key_rotation.dart';
 import '../../features/mcp/domain/repositories/mcp_repository.dart';
@@ -844,6 +847,19 @@ void configureDependencies(EnvConfig config) {
       },
     ),
   );
+  getIt.registerLazySingleton<McpAddRepository>(
+    () => McpAddRepositoryImpl(
+      remote: getIt<McpRemoteDatasource>(),
+      reader: getIt<McpEntryReader>(),
+      vaults: getIt<VaultRemoteDatasource>(),
+      entries: getIt<EntryRemoteDatasource>(),
+      vaultCrypto: getIt<VaultCryptoService>(),
+      sealer: McpNewServerSealer(
+        entryCrypto: getIt<EntryV2CryptoService>(),
+        grants: getIt<McpGrantService>(),
+      ),
+    ),
+  );
   getIt.registerLazySingleton<McpServerStatesCubit>(
     () => McpServerStatesCubit(repository: getIt<McpRepository>()),
   );
@@ -1097,7 +1113,10 @@ void configureDependencies(EnvConfig config) {
       canonical: getIt<CanonicalEntryDetailService>(),
       index: getIt<MemberSyncService>(),
       autoFill: getIt<AutoFillMutationNotifier>(),
-      mcpGrants: getIt<McpGrantService>(),
+      mcpSealer: McpNewServerSealer(
+        entryCrypto: getIt<EntryV2CryptoService>(),
+        grants: getIt<McpGrantService>(),
+      ),
     ),
   );
   getIt.registerLazySingleton<SubmissionsCubit>(

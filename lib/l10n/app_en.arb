@@ -5696,5 +5696,22 @@
     }
   },
   "mcpErrorExtraHeadersUndecided": "Choose whether the extra headers go to the new host.",
-  "mcpIconAutomatic": "Automatic icon"
+  "mcpIconAutomatic": "Automatic icon",
+  "mcpAddUrlLabel": "Server URL or JSON config",
+  "mcpAddInvalidInput": "Enter an HTTPS URL or an mcpServers JSON config.",
+  "mcpAddContinue": "Continue",
+  "mcpAddDetecting": "Detecting",
+  "mcpAddNewKey": "New key",
+  "mcpAddExistingKey": "Existing key",
+  "mcpAddTest": "Test connection",
+  "mcpAddKeyRejected": "The server rejected this key.",
+  "mcpAddTryAgain": "Try again",
+  "mcpAddLocalAddress": "Local and private addresses are not supported.",
+  "mcpAddNoRemoteServer": "This config has no remote server.",
+  "mcpAddPlaceholder": "Replace the placeholders in the address.",
+  "mcpAddAuthNotRequired": "This server accepts requests without signing in.",
+  "mcpAddTimeout": "The server did not answer in time.",
+  "mcpAddTooLarge": "The server lists too many tools.",
+  "mcpAddInvalidResponse": "The server answer could not be read.",
+  "mcpAddOAuthRefused": "The server sign-in does not meet the security rules. Use an API key."
 }

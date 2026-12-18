@@ -11928,6 +11928,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Automatic icon'**
   String get mcpIconAutomatic;
+
+  /// No description provided for @mcpAddUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL or JSON config'**
+  String get mcpAddUrlLabel;
+
+  /// No description provided for @mcpAddInvalidInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an HTTPS URL or an mcpServers JSON config.'**
+  String get mcpAddInvalidInput;
+
+  /// No description provided for @mcpAddContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get mcpAddContinue;
+
+  /// No description provided for @mcpAddDetecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Detecting'**
+  String get mcpAddDetecting;
+
+  /// No description provided for @mcpAddNewKey.
+  ///
+  /// In en, this message translates to:
+  /// **'New key'**
+  String get mcpAddNewKey;
+
+  /// No description provided for @mcpAddExistingKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing key'**
+  String get mcpAddExistingKey;
+
+  /// No description provided for @mcpAddTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get mcpAddTest;
+
+  /// No description provided for @mcpAddKeyRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected this key.'**
+  String get mcpAddKeyRejected;
+
+  /// No description provided for @mcpAddTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get mcpAddTryAgain;
+
+  /// No description provided for @mcpAddLocalAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Local and private addresses are not supported.'**
+  String get mcpAddLocalAddress;
+
+  /// No description provided for @mcpAddNoRemoteServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This config has no remote server.'**
+  String get mcpAddNoRemoteServer;
+
+  /// No description provided for @mcpAddPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the placeholders in the address.'**
+  String get mcpAddPlaceholder;
+
+  /// No description provided for @mcpAddAuthNotRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This server accepts requests without signing in.'**
+  String get mcpAddAuthNotRequired;
+
+  /// No description provided for @mcpAddTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not answer in time.'**
+  String get mcpAddTimeout;
+
+  /// No description provided for @mcpAddTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The server lists too many tools.'**
+  String get mcpAddTooLarge;
+
+  /// No description provided for @mcpAddInvalidResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answer could not be read.'**
+  String get mcpAddInvalidResponse;
+
+  /// No description provided for @mcpAddOAuthRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sign-in does not meet the security rules. Use an API key.'**
+  String get mcpAddOAuthRefused;
 }
 
 class _AppLocalizationsDelegate

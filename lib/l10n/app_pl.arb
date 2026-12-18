@@ -2059,5 +2059,22 @@
   "mcpHostHeadersRemove": "Usuń",
   "mcpEndPreviousSession": "Zakończ poprzednią sesję w {server}.",
   "mcpErrorExtraHeadersUndecided": "Wybierz, czy dodatkowe nagłówki trafią na nowy host.",
-  "mcpIconAutomatic": "Ikona automatyczna"
+  "mcpIconAutomatic": "Ikona automatyczna",
+  "mcpAddUrlLabel": "URL serwera albo konfiguracja JSON",
+  "mcpAddInvalidInput": "Wpisz adres HTTPS albo konfigurację JSON mcpServers.",
+  "mcpAddContinue": "Dalej",
+  "mcpAddDetecting": "Wykrywanie",
+  "mcpAddNewKey": "Nowy klucz",
+  "mcpAddExistingKey": "Istniejący klucz",
+  "mcpAddTest": "Sprawdź połączenie",
+  "mcpAddKeyRejected": "Serwer odrzucił ten klucz.",
+  "mcpAddTryAgain": "Spróbuj ponownie",
+  "mcpAddLocalAddress": "Adresy lokalne i prywatne nie są obsługiwane.",
+  "mcpAddNoRemoteServer": "Ta konfiguracja nie ma zdalnego serwera.",
+  "mcpAddPlaceholder": "Zastąp symbole zastępcze w adresie.",
+  "mcpAddAuthNotRequired": "Ten serwer przyjmuje żądania bez logowania.",
+  "mcpAddTimeout": "Serwer nie odpowiedział na czas.",
+  "mcpAddTooLarge": "Serwer podaje zbyt wiele narzędzi.",
+  "mcpAddInvalidResponse": "Nie udało się odczytać odpowiedzi serwera.",
+  "mcpAddOAuthRefused": "Logowanie serwera nie spełnia zasad bezpieczeństwa. Użyj klucza API."
 }

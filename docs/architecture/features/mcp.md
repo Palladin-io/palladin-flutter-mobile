@@ -95,6 +95,28 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 12. Text an Agent or a server supplied (server and tool names, descriptions, header names) is
     shown through `isolatedSuppliedText`: bidi controls removed, the rest isolated.
 
+## Add
+
+"MCP server" in the Add Entry type picker opens `McpAddPage` (`McpAddCubit`, `McpAddRepository`).
+The address or pasted `mcpServers`/`servers` config is read locally (`readMcpSource`, the shared
+`config-inputs.json` cases); a local address, a config without a remote server and placeholders
+have their own messages. A recognised key header skips detection; otherwise the server is asked
+without any credential (`McpToolsClient.probe`) and the shared discovery rules
+(`McpSignInDiscovery`, `oauth-cases.json`) decide whether OAuth is offered. A server that needs no
+sign-in is not saved.
+
+With an API key (typed, pasted, or an existing Key Entry) the tools are listed over Streamable
+HTTP in both protocol eras; the core lists and reduces them. A refused key saves nothing and
+allows a retry. Save seals the server, a non-discoverable Key Entry for a new key and the first
+catalog and policy (`McpNewServerSealer`, shared with submission approval) in one
+`POST …/mcp-servers`; the website icon of the host is set automatically.
+
+Requests to the server and to authorization servers use `McpUpstream`: a separate HTTP client
+without Palladin credentials, public `https:` addresses only, no redirect with a credential,
+timeouts and a byte limit. The key, header values and the address stay in the repository's
+memory and are dropped when the page closes or the Vault locks. The OAuth sign-in itself is not
+implemented yet.
+
 ## Edit
 
 `McpServerEditPage` (Edit on Details, VaultManage; GrantManage too while Agents have access, which

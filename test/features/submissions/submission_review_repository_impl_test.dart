@@ -9,6 +9,7 @@ import 'package:mobile_palladin/features/agents/data/datasources/agents_remote_d
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
 import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_grant_service.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_new_server_sealer.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/submissions/data/datasources/submission_remote_datasource.dart';
 import 'package:mobile_palladin/features/submissions/data/repositories/submission_review_repository_impl.dart';
@@ -212,7 +213,10 @@ void main() {
       keys: keys,
       agents: agents,
       grants: _Grants(),
-      mcpGrants: _McpGrants(),
+      mcpSealer: McpNewServerSealer(
+        entryCrypto: const EntryV2CryptoService(),
+        grants: _McpGrants(),
+      ),
       vaults: _Vaults(),
       entries: _Entries(),
       vaultCrypto: VaultCryptoService(),

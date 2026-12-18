@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../mcp/presentation/pages/mcp_add_page.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -912,8 +913,20 @@ class _AddEntryViewState extends State<_AddEntryView> {
                       // 1. Type — a select-input, consistent with the other fields.
                       EntryTypeDropdown(
                         value: _type,
+                        allowMcp: true,
                         onChanged: (next) {
                           if (next == null || next == _type) return;
+                          if (next == EntryType.mcp) {
+                            Navigator.of(context).pushReplacement(
+                              MaterialPageRoute<String>(
+                                builder: (_) => McpAddPage(
+                                  vaultId: widget.vaultId,
+                                  vaultName: widget.vaultName,
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           if (next == EntryType.creditCard) {
                             _websiteIconResolver.resolve('');
                             _urlController.clear();

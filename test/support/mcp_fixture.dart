@@ -193,6 +193,18 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
   final rotations = <Map<String, dynamic>>[];
   final rotationFailures = <Object>[];
 
+  /// `POST …/mcp-servers` bodies.
+  var created = <Map<String, Object?>>[];
+  String? clientMetadataUrl;
+
+  @override
+  Future<String?> oauthClientMetadataUrl() async => clientMetadataUrl;
+
+  @override
+  Future<void> createServer(String vaultId, Map<String, Object?> body) async {
+    created.add(_wire(body));
+  }
+
   /// Leases taken, true for a reconnect lease; [leaseFailure] refuses them.
   final leases = <bool>[];
   Object? leaseFailure;

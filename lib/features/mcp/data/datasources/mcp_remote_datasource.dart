@@ -18,6 +18,18 @@ class McpRemoteDatasource {
     return McpServerModel.fromJson(response.data!);
   }
 
+  /// The client metadata document of this deployment, or null.
+  Future<String?> oauthClientMetadataUrl() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/mcp-oauth-client',
+    );
+    return response.data?['clientMetadataUrl'] as String?;
+  }
+
+  /// Creates a server, its Key Entry and its first documents.
+  Future<void> createServer(String vaultId, Map<String, Object?> body) =>
+      _dio.post<void>('/api/vaults/$vaultId/mcp-servers', data: body);
+
   /// One page of the server states in the member's Vaults.
   Future<({List<Map<String, dynamic>> items, bool hasMore})> servers({
     ({String vaultId, String entryId})? after,

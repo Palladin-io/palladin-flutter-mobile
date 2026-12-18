@@ -6874,4 +6874,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpIconAutomatic => 'Automatic icon';
+
+  @override
+  String get mcpAddUrlLabel => 'Server URL or JSON config';
+
+  @override
+  String get mcpAddInvalidInput =>
+      'Enter an HTTPS URL or an mcpServers JSON config.';
+
+  @override
+  String get mcpAddContinue => 'Continue';
+
+  @override
+  String get mcpAddDetecting => 'Detecting';
+
+  @override
+  String get mcpAddNewKey => 'New key';
+
+  @override
+  String get mcpAddExistingKey => 'Existing key';
+
+  @override
+  String get mcpAddTest => 'Test connection';
+
+  @override
+  String get mcpAddKeyRejected => 'The server rejected this key.';
+
+  @override
+  String get mcpAddTryAgain => 'Try again';
+
+  @override
+  String get mcpAddLocalAddress =>
+      'Local and private addresses are not supported.';
+
+  @override
+  String get mcpAddNoRemoteServer => 'This config has no remote server.';
+
+  @override
+  String get mcpAddPlaceholder => 'Replace the placeholders in the address.';
+
+  @override
+  String get mcpAddAuthNotRequired =>
+      'This server accepts requests without signing in.';
+
+  @override
+  String get mcpAddTimeout => 'The server did not answer in time.';
+
+  @override
+  String get mcpAddTooLarge => 'The server lists too many tools.';
+
+  @override
+  String get mcpAddInvalidResponse => 'The server answer could not be read.';
+
+  @override
+  String get mcpAddOAuthRefused =>
+      'The server sign-in does not meet the security rules. Use an API key.';
 }
