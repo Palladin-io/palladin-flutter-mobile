@@ -21,6 +21,9 @@ enum GrantsErrorKind {
   /// The access or its server is no longer the one the member saw.
   changed,
 
+  /// The server returned an MCP server older than this device has seen.
+  olderData,
+
   /// Connection / timeout / send-failure on the wire.
   networkError,
 

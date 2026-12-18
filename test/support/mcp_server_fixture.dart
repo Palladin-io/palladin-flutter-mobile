@@ -57,6 +57,7 @@ McpServer testMcpServer({
   String description = '',
   String address = 'https://mcp.posthog.example/mcp',
   String? signInHost,
+  bool behind = false,
 }) => McpServer(
   entry: entry ?? testMcpEntry(),
   address: address,
@@ -73,4 +74,5 @@ McpServer testMcpServer({
   tools: tools,
   skippedToolCount: skippedToolCount,
   shown: const _Shown(),
+  behind: behind,
 );

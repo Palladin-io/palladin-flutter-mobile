@@ -6,6 +6,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../../core/crypto/member_key_authority.dart';
 import '../../../../core/crypto/vault_session_store.dart';
 import '../../../vault/data/services/canonical_entry_detail_service.dart';
+import '../../../vault/data/services/entry_revision_floors.dart';
 import '../../../vault/data/services/local_current_entry_service.dart';
 import '../../../vault/data/services/member_sync_service.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
@@ -38,22 +39,31 @@ final class McpSession {
   }
 }
 
-/// Opens MCP servers and their Key Entries from the verified local cache, and
-/// only at a revision that is not older than one seen earlier in this session.
-/// The server therefore cannot pair an old address with a current key.
+/// Opens MCP servers and their Key Entries from the verified local cache.
+/// Anything sealed from them needs a revision not older than the persisted
+/// floor, so the server cannot pair an old address with a current key, not
+/// even after a lock or a restart.
 class McpEntryReader {
   McpEntryReader({
     required this._index,
     required this._entries,
     required this._sessions,
+    required this._floors,
     required Stream<String> indexUpdates,
   }) {
-    // Process-wide singleton, so the subscription is never cancelled.
-    indexUpdates.listen((vaultId) {
-      for (final entry in _index.entries(vaultId)) {
-        if (entry.type == EntryType.mcp || entry.type == EntryType.key) {
-          _advance('entry:$vaultId:${entry.entryId}', entry.revision);
-        }
+    // Process-wide singleton, so the subscription is never cancelled. Index
+    // rows come from decrypted envelopes, never from a bare response field.
+    indexUpdates.listen((vaultId) async {
+      final revisions = {
+        for (final entry in _index.entries(vaultId))
+          if (!entry.corrupt &&
+              (entry.type == EntryType.mcp || entry.type == EntryType.key))
+            entry.entryId: entry.revision,
+      };
+      try {
+        await _floors.raise(vaultId, revisions);
+      } on Object {
+        // The next update raises them; a lower floor only allows less.
       }
     });
   }
@@ -61,9 +71,10 @@ class McpEntryReader {
   final MemberIndexReader _index;
   final LocalCurrentEntryService _entries;
   final VaultSessionStore _sessions;
+  final EntryRevisionFloors _floors;
 
-  int? _floorGeneration;
-  final _floors = <String, BigInt>{};
+  int? _seenGeneration;
+  final _seen = <String, BigInt>{};
 
   McpSession session() {
     try {
@@ -73,26 +84,45 @@ class McpEntryReader {
     }
   }
 
-  /// Records [revision] as seen; false when a newer one was seen before.
+  /// Records a document revision as seen in this session; false when a newer
+  /// one was seen before.
   bool _advance(String key, String revision) {
     final generation = _sessions.memberKeySessionGeneration;
-    if (generation != _floorGeneration) {
-      _floorGeneration = generation;
-      _floors.clear();
+    if (generation != _seenGeneration) {
+      _seenGeneration = generation;
+      _seen.clear();
     }
     final value = BigInt.parse(revision);
-    final floor = _floors[key];
+    final floor = _seen[key];
     if (floor != null && value < floor) return false;
-    _floors[key] = value;
+    _seen[key] = value;
     return true;
   }
 
-  /// Refuses a token state older than one already served in this session.
-  void requireFreshState(EntryEntity server, String? stateRevision) {
-    if (stateRevision != null &&
-        !_advance('state:${server.vaultId}:${server.id}', stateRevision)) {
-      throw const McpException(McpErrorKind.unverified);
+  /// Refuses a token state, policy or catalog older than one already served
+  /// in this session; a change would otherwise seal the old one forward.
+  void requireFreshDocuments(
+    EntryEntity server, {
+    String? stateRevision,
+    required String policyRevision,
+    String? catalogRevision,
+  }) {
+    for (final (kind, revision) in [
+      ('state', stateRevision),
+      ('policy', policyRevision),
+      ('catalog', catalogRevision),
+    ]) {
+      if (revision != null &&
+          !_advance('$kind:${server.vaultId}:${server.id}', revision)) {
+        throw const McpException(McpErrorKind.unverified);
+      }
     }
+  }
+
+  /// Whether [entry] is older than a revision this device has opened.
+  Future<bool> isBehind(EntryEntity entry) async {
+    final floor = await _floors.floorOf(entry.vaultId, entry.id);
+    return floor != null && BigInt.parse(entry.currentRevision) < floor;
   }
 
   /// The active Entry as the local index shows it, or null when a member
@@ -108,18 +138,17 @@ class McpEntryReader {
   }
 
   /// Runs [run] with the MemberSecret bytes of exactly [shown] and wipes them.
+  /// Only a read may pass [readOnly] to open a revision below the floor.
   Future<T> withSecret<T>(
     McpSession session,
     EntryEntity shown,
-    FutureOr<T> Function(Uint8List secret) run,
-  ) async {
+    FutureOr<T> Function(Uint8List secret) run, {
+    bool readOnly = false,
+  }) async {
     final current = find(shown.vaultId, shown.id);
     if (current == null) throw const McpException(McpErrorKind.notFound);
-    if (!_advance(
-      'entry:${shown.vaultId}:${shown.id}',
-      current.currentRevision,
-    )) {
-      throw const McpException(McpErrorKind.unverified);
+    if (!readOnly && await isBehind(current)) {
+      throw const McpException(McpErrorKind.behind);
     }
     if (current.currentRevision != shown.currentRevision ||
         current.currentKeyVersion != shown.currentKeyVersion) {
@@ -140,6 +169,7 @@ class McpEntryReader {
     }
     try {
       session.requireCurrent();
+      await _floors.raise(shown.vaultId, {shown.id: shown.currentRevision});
       return await run(secret);
     } finally {
       secret.fillRange(0, secret.length, 0);
@@ -151,8 +181,9 @@ class McpEntryReader {
   Future<T> withServer<T>(
     McpSession session,
     EntryEntity shown,
-    FutureOr<T> Function(McpServerMaterial server) run,
-  ) => withSecret(session, shown, (secret) async {
+    FutureOr<T> Function(McpServerMaterial server) run, {
+    bool readOnly = false,
+  }) => withSecret(session, shown, readOnly: readOnly, (secret) async {
     final material = McpServerMaterial.open(
       secret,
       scope: {

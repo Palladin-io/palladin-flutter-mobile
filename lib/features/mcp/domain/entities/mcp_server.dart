@@ -108,6 +108,7 @@ class McpServer {
     required this.tools,
     required this.skippedToolCount,
     required this.shown,
+    this.behind = false,
   });
 
   /// The Entry revision this server was opened from. Access is only ever
@@ -143,6 +144,10 @@ class McpServer {
   /// unverified server text and are never shown.
   final int skippedToolCount;
   final McpShownRevision shown;
+
+  /// The server or its Key is older than this device has seen; it can be
+  /// looked at but not changed.
+  final bool behind;
 }
 
 /// An Entry of the same Vault named inside the encrypted server Entry.

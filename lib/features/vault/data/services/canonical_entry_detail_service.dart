@@ -37,6 +37,7 @@ import '../../../../core/crypto/signature/signature_suite.dart'
     show SignatureSuiteIds;
 import 'vault_rotation_crypto_service.dart';
 import 'agent_visibility_projector.dart';
+import 'entry_revision_floors.dart';
 import 'entry_v2_crypto_service.dart';
 import 'vault_crypto_service.dart';
 import 'vault_plaintext_codec.dart';
@@ -52,6 +53,9 @@ enum CanonicalEntryDetailError {
 
   /// A read-only Entry in the pre-canonical envelope format.
   legacyFormat,
+
+  /// Older than a revision this device has opened; it is not sealed again.
+  behind,
 }
 
 /// A fully prepared canonical Entry update: the regular update body plus the
@@ -367,6 +371,7 @@ class CanonicalEntryDetailService
     required this._autoFillMutationNotifier,
     ScriptExecutionPackageService? scriptPackages,
     this._signingKeyMigration,
+    this._revisionFloors,
   }) : _scriptPackages = scriptPackages ?? ScriptExecutionPackageService();
 
   final EntryRemoteDatasource _entries;
@@ -382,6 +387,18 @@ class CanonicalEntryDetailService
   /// Required before re-signing Script packages; absent only where this
   /// service never edits Entries.
   final VaultSigningKeyMigrationService? _signingKeyMigration;
+
+  /// Guards MCP servers, whose MemberSecret is sealed again byte for byte.
+  final EntryRevisionFloors? _revisionFloors;
+
+  Future<void> _requireNotBehind(EntryEntity expected) async {
+    final floor = await _revisionFloors?.floorOf(expected.vaultId, expected.id);
+    if (floor != null && BigInt.parse(expected.currentRevision) < floor) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.behind,
+      );
+    }
+  }
 
   /// Re-encodes an authenticated in-memory snapshot for inclusion in a
   /// Script execution package. The caller owns and must wipe the returned
@@ -1454,6 +1471,7 @@ class CanonicalEntryDetailService
           CanonicalEntryDetailError.forbidden,
         );
       }
+      await _requireNotBehind(expected);
       final head = await _openOpaqueHead(expected, memberPrivateKey);
       opened = head.vault;
       final entry = head.entry;
@@ -1783,6 +1801,7 @@ class CanonicalEntryDetailService
   ) async {
     OpenedVaultProjection? opened;
     try {
+      await _requireNotBehind(expected);
       final head = await _openOpaqueHead(expected, memberPrivateKey);
       opened = head.vault;
       final entry = head.entry;

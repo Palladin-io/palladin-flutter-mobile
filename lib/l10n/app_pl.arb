@@ -1954,5 +1954,7 @@
   "mcpUnmarkedTools": "Obejmuje nieoznaczone narzędzia: {count}",
   "grantsErrorChanged": "Ten dostęp się zmienił. Sprawdź go i spróbuj ponownie.",
   "mcpFieldSignInHost": "Host logowania",
-  "mcpFieldServerUrl": "Adres URL serwera"
+  "mcpFieldServerUrl": "Adres URL serwera",
+  "mcpErrorBehind": "Palladin zwrócił starsze dane, niż to urządzenie już widziało. Zmiany są zablokowane.",
+  "mcpBehindTitle": "Starsze dane"
 }

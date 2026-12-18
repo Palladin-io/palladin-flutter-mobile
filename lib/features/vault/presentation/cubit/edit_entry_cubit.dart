@@ -127,6 +127,8 @@ class EditEntryCubit extends Cubit<EditEntryState> {
           CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
           CanonicalEntryDetailError.network => EntryErrorKind.networkError,
           CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
+          // Only MCP servers are checked against the floor.
+          CanonicalEntryDetailError.behind => EntryErrorKind.cryptoFailure,
         }),
       );
     } catch (e, s) {
@@ -344,6 +346,8 @@ class EditEntryCubit extends Cubit<EditEntryState> {
         CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
         CanonicalEntryDetailError.network => EntryErrorKind.networkError,
         CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
+        // Only MCP servers are checked against the floor.
+        CanonicalEntryDetailError.behind => EntryErrorKind.cryptoFailure,
       }),
     );
   }

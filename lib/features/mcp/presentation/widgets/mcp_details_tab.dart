@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/secure_clipboard.dart';
+import '../../../../core/widgets/warning_zone.dart';
 import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/app_toggle.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -40,6 +41,10 @@ class McpDetailsTab extends StatelessWidget {
     return ListView(
       padding: padding,
       children: [
+        if (server.behind) ...[
+          WarningZone(title: l10n.mcpBehindTitle, message: l10n.mcpErrorBehind),
+          const SizedBox(height: AppSpacing.section),
+        ],
         AgentMetadataCard(
           rows: [
             if (server.description.isNotEmpty)

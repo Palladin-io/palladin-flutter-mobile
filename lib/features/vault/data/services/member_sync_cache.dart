@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../domain/entities/vault_performance_budget.dart';
 import '../models/member_sync_models.dart';
+import 'entry_revision_floors.dart';
 import 'member_search_index_cache.dart';
 
 /// `journal_mode` returns a result row. Using `execute` for it causes
@@ -76,7 +77,7 @@ typedef MemberSyncMutationGuard =
 
 /// SQLite implementation of the policy-2 ciphertext cache.
 final class SqliteMemberSyncCache
-    implements MemberSyncCache, MemberSearchIndexCache {
+    implements MemberSyncCache, MemberSearchIndexCache, EntryRevisionFloors {
   SqliteMemberSyncCache({
     Future<Database> Function()? databaseLoader,
     this._mutationGuard,
@@ -299,6 +300,72 @@ final class SqliteMemberSyncCache
     );
   }
 
+  static const _floorsTable = 'member_entry_revision_floors';
+
+  Future<bool> _hasFloors(DatabaseExecutor db) async => (await db.rawQuery(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [_floorsTable],
+  )).isNotEmpty;
+
+  @override
+  Future<BigInt?> floorOf(String vaultId, String entryId) async {
+    final db = await _db;
+    await _requireProfileAvailable(db);
+    if (!await _hasFloors(db)) return null;
+    final rows = await db.query(
+      _floorsTable,
+      columns: ['revision'],
+      where: 'vault_id = ? AND entry_id = ?',
+      whereArgs: [vaultId, entryId],
+      limit: 1,
+    );
+    return rows.isEmpty
+        ? null
+        : BigInt.parse(rows.single['revision']! as String);
+  }
+
+  @override
+  Future<void> raise(String vaultId, Map<String, String> revisions) async {
+    if (readOnly || revisions.isEmpty) return;
+    // Created on first use like the search index, so the shared schema version
+    // and the AutoFill extension stay as they are. Snapshots, deltas and
+    // [clearVault] never touch this table.
+    await _writeTransaction((transaction) async {
+      await _requireProfileAvailable(transaction);
+      await transaction.execute('''
+        CREATE TABLE IF NOT EXISTS $_floorsTable (
+          vault_id TEXT NOT NULL,
+          entry_id TEXT NOT NULL,
+          revision TEXT NOT NULL,
+          PRIMARY KEY (vault_id, entry_id)
+        )
+      ''');
+      for (final MapEntry(key: entryId, value: revision) in revisions.entries) {
+        final rows = await transaction.query(
+          _floorsTable,
+          columns: ['revision'],
+          where: 'vault_id = ? AND entry_id = ?',
+          whereArgs: [vaultId, entryId],
+          limit: 1,
+        );
+        if (rows.isNotEmpty &&
+            BigInt.parse(rows.single['revision']! as String) >=
+                BigInt.parse(revision)) {
+          continue;
+        }
+        await transaction.insert(_floorsTable, {
+          'vault_id': vaultId,
+          'entry_id': entryId,
+          'revision': revision,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    }, changesCanonicalState: false);
+  }
+
+  Future<void> _deleteFloors(DatabaseExecutor db) async {
+    if (await _hasFloors(db)) await db.delete(_floorsTable);
+  }
+
   @override
   Future<int> quarantineProfile() async {
     return _writeTransaction((transaction) async {
@@ -334,6 +401,7 @@ final class SqliteMemberSyncCache
       await transaction.delete('member_sync_heads');
       await transaction.delete('member_sync_state');
       await _deleteSearchIndex(transaction);
+      await _deleteFloors(transaction);
       await transaction.delete(
         'member_sync_profile_fence',
         where: 'singleton = 1 AND generation = ?',
@@ -703,6 +771,7 @@ final class SqliteMemberSyncCache
       await transaction.delete('member_sync_heads');
       await transaction.delete('member_sync_state');
       await _deleteSearchIndex(transaction);
+      await _deleteFloors(transaction);
       await transaction.delete('member_sync_profile_fence');
     });
   }

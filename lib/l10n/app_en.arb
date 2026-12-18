@@ -5348,5 +5348,7 @@
   },
   "grantsErrorChanged": "This access changed. Check it and try again.",
   "mcpFieldSignInHost": "Sign-in host",
-  "mcpFieldServerUrl": "Server URL"
+  "mcpFieldServerUrl": "Server URL",
+  "mcpErrorBehind": "Palladin returned older data than this device has already seen. Changes are blocked.",
+  "mcpBehindTitle": "Older data"
 }

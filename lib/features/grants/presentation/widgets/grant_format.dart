@@ -13,6 +13,7 @@ String grantsErrorMessage(AppLocalizations l10n, GrantsErrorKind kind) {
     GrantsErrorKind.forbidden => l10n.grantsErrorForbidden,
     GrantsErrorKind.validation => l10n.grantsErrorValidation,
     GrantsErrorKind.changed => l10n.grantsErrorChanged,
+    GrantsErrorKind.olderData => l10n.mcpErrorBehind,
     GrantsErrorKind.networkError => l10n.grantsErrorNetwork,
     GrantsErrorKind.cryptoFailure => l10n.grantsErrorCrypto,
     GrantsErrorKind.unknown => l10n.grantsErrorUnknown,

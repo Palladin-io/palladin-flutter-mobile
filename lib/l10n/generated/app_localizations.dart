@@ -11284,6 +11284,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Server URL'**
   String get mcpFieldServerUrl;
+
+  /// No description provided for @mcpErrorBehind.
+  ///
+  /// In en, this message translates to:
+  /// **'Palladin returned older data than this device has already seen. Changes are blocked.'**
+  String get mcpErrorBehind;
+
+  /// No description provided for @mcpBehindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Older data'**
+  String get mcpBehindTitle;
 }
 
 class _AppLocalizationsDelegate

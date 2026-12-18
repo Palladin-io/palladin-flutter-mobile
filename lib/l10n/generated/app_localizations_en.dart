@@ -6484,4 +6484,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpFieldServerUrl => 'Server URL';
+
+  @override
+  String get mcpErrorBehind =>
+      'Palladin returned older data than this device has already seen. Changes are blocked.';
+
+  @override
+  String get mcpBehindTitle => 'Older data';
 }

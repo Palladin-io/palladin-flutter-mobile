@@ -10,6 +10,7 @@ import 'package:mobile_palladin/features/mcp/data/models/mcp_server_model.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_entry_reader.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_grant_service.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_server_material.dart';
+import 'package:mobile_palladin/features/vault/data/services/entry_revision_floors.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/local_current_entry_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
@@ -85,7 +86,8 @@ class MockLocalEntries extends Mock implements LocalCurrentEntryService {}
 
 /// A real [McpEntryReader] over a fake index and fixture MemberSecrets.
 class McpReaderHarness {
-  McpReaderHarness({String server = 'oauth'}) {
+  McpReaderHarness({String server = 'oauth', MemoryRevisionFloors? floors})
+    : floors = floors ?? MemoryRevisionFloors() {
     registerFallbackValue(entry(EntryType.mcp, '1'));
     unlock();
     when(
@@ -103,6 +105,7 @@ class McpReaderHarness {
       index: index,
       entries: entries,
       sessions: sessions,
+      floors: this.floors,
       indexUpdates: index.updates.stream,
     );
     index
@@ -110,6 +113,8 @@ class McpReaderHarness {
       ..put(mcpKeyEntryId, EntryType.key, '5');
   }
 
+  /// Shared by harnesses that stand for one device across restarts.
+  final MemoryRevisionFloors floors;
   final index = FakeMemberIndex();
   final entries = MockLocalEntries();
   final sessions = VaultSessionStore();
@@ -382,3 +387,21 @@ Map<String, dynamic> sealMcpPolicyFor(String server) =>
           ),
         )
         as Map<String, dynamic>;
+
+/// [EntryRevisionFloors] in memory; one instance is one device's storage.
+class MemoryRevisionFloors implements EntryRevisionFloors {
+  final floors = <String, BigInt>{};
+
+  @override
+  Future<BigInt?> floorOf(String vaultId, String entryId) async =>
+      floors['$vaultId:$entryId'];
+
+  @override
+  Future<void> raise(String vaultId, Map<String, String> revisions) async {
+    for (final MapEntry(key: entryId, value: revision) in revisions.entries) {
+      final key = '$vaultId:$entryId';
+      final value = BigInt.parse(revision);
+      if ((floors[key] ?? BigInt.zero) < value) floors[key] = value;
+    }
+  }
+}

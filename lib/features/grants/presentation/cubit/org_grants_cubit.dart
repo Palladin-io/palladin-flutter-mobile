@@ -124,6 +124,7 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
       if (opened.tools == null) {
         throw const McpException(McpErrorKind.unverified);
       }
+      if (opened.behind) throw const McpException(McpErrorKind.behind);
       server = opened;
     });
     return server;
@@ -154,6 +155,7 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
         McpErrorKind.notFound => GrantsErrorKind.notFound,
         McpErrorKind.forbidden => GrantsErrorKind.forbidden,
         McpErrorKind.unverified => GrantsErrorKind.cryptoFailure,
+        McpErrorKind.behind => GrantsErrorKind.olderData,
         McpErrorKind.networkError => GrantsErrorKind.networkError,
         McpErrorKind.locked || McpErrorKind.unknown => GrantsErrorKind.unknown,
       };

@@ -40,15 +40,28 @@ class McpRepositoryImpl implements McpRepository {
       throw const McpException(McpErrorKind.notFound);
     }
     final model = await _remote.server(vaultId, entryId);
-    _reader.requireFreshState(entry, model.stateRevision);
-    final server = await _reader.withServer(session, entry, (material) {
+    _reader.requireFreshDocuments(
+      entry,
+      stateRevision: model.stateRevision,
+      policyRevision: model.policyRevision,
+      catalogRevision: model.catalogRevision,
+    );
+    final server = await _reader.withServer(session, entry, readOnly: true, (
+      material,
+    ) async {
       final shown = _crypto.openDocuments(material, model);
       final signInHost = switch (material.issuer) {
         null => null,
         final issuer => _crypto.host(issuer),
       };
+      final keyEntry = _linked(vaultId, material.keyEntryId);
+      final keyBehind = switch (keyEntry?.entry) {
+        null => false,
+        final key => await _reader.isBehind(key),
+      };
       return McpServer(
         entry: entry,
+        behind: keyBehind || await _reader.isBehind(entry),
         address: maskedMcpAddress(material.serverUrl),
         signInHost: signInHost == _crypto.host(material.serverUrl)
             ? null
@@ -57,7 +70,7 @@ class McpRepositoryImpl implements McpRepository {
         authKind: material.keyEntryId == null
             ? McpAuthKind.oauth
             : McpAuthKind.apiKey,
-        keyEntry: _linked(vaultId, material.keyEntryId),
+        keyEntry: keyEntry,
         signInEntry: _linked(vaultId, material.signInEntryId),
         status: McpConnectionStatus.values.byName(model.connectionState),
         lastRefreshedAt: switch (model.lastRefreshedAt) {

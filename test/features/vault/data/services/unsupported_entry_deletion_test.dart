@@ -22,6 +22,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.d
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../../../support/mcp_fixture.dart' show MemoryRevisionFloors;
 import '../../../../support/vector_helpers.dart';
 
 const _org = '11111111-1111-4111-8111-111111111111';
@@ -64,6 +65,7 @@ void main() {
   late _VaultCrypto vaultCrypto;
   late CanonicalEntryDetailService service;
   late core.SecretKeyHandle openedVaultKey;
+  late MemoryRevisionFloors floors;
 
   Map<String, dynamic> wire(Map<String, Object?> value) =>
       jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
@@ -229,7 +231,9 @@ void main() {
     openedVaultKey = testVaultKey();
     final vaults = _Vaults();
     final keys = _Keys();
+    floors = MemoryRevisionFloors();
     service = CanonicalEntryDetailService(
+      revisionFloors: floors,
       entries: entries,
       vaults: vaults,
       keys: keys,
@@ -535,6 +539,18 @@ void main() {
         expect(openedVaultKey.isDisposed, isTrue);
       });
     }
+
+    test(
+      'an older revision than this device opened is not sealed again',
+      () async {
+        serve(await head(type: 'mcp', secret: secret, state: 'deleted'));
+        await floors.raise(_vault, {_entry: '8'});
+        await expectLater(restore(), fails(CanonicalEntryDetailError.behind));
+        await expectLater(delete(), fails(CanonicalEntryDetailError.behind));
+        verifyNever(() => entries.restoreCanonicalEntry(any(), any(), any()));
+        verifyNothingSent();
+      },
+    );
 
     test('is not restored from another revision, state or type', () async {
       serve(await head(type: 'mcp', secret: secret, state: 'deleted'));

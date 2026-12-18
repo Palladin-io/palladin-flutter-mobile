@@ -12,6 +12,10 @@ enum McpErrorKind {
   /// An object did not open, or an older revision than one already seen in
   /// this session was served.
   unverified,
+
+  /// Older than a revision this device has opened. The member may look at
+  /// it, but nothing is sealed or saved.
+  behind,
   networkError,
   unknown,
 }

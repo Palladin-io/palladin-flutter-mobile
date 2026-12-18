@@ -183,4 +183,18 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('an older server is shown with a warning and cannot change', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    serve(harness, testMcpServer(behind: true, tools: [testMcpTool('run')]));
+    await harness.open(tester);
+    expect(find.text('Older data'), findsOneWidget);
+    expect(
+      tester.widget<AppToggle>(toggle('Agents can reconnect')).onChanged,
+      isNull,
+    );
+    expect(find.text('Delete Entry'), findsNothing);
+  });
 }

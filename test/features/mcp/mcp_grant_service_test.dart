@@ -156,8 +156,8 @@ void main() {
     for (final (name, type, revision, kind) in [
       ('a newer address', EntryType.mcp, '4', McpErrorKind.changed),
       ('a newer key', EntryType.key, '6', McpErrorKind.changed),
-      ('an older address', EntryType.mcp, '2', McpErrorKind.unverified),
-      ('an older key', EntryType.key, '4', McpErrorKind.unverified),
+      ('an older address', EntryType.mcp, '2', McpErrorKind.behind),
+      ('an older key', EntryType.key, '4', McpErrorKind.behind),
     ]) {
       test('never signs $name than the member saw', () async {
         start('header');

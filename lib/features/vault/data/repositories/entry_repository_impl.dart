@@ -105,6 +105,8 @@ class EntryRepositoryImpl implements EntryRepository {
         CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
         CanonicalEntryDetailError.network => EntryErrorKind.networkError,
         CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
+        // Only MCP servers are checked against the floor.
+        CanonicalEntryDetailError.behind => EntryErrorKind.cryptoFailure,
       });
     } on StateError {
       throw const EntryException(EntryErrorKind.forbidden);
@@ -168,6 +170,8 @@ class EntryRepositoryImpl implements EntryRepository {
         CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
         CanonicalEntryDetailError.network => EntryErrorKind.networkError,
         CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
+        // Only MCP servers are checked against the floor.
+        CanonicalEntryDetailError.behind => EntryErrorKind.cryptoFailure,
       });
     }
   }

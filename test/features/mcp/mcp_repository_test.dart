@@ -110,6 +110,8 @@ void main() {
       expect(server.tools!.first.access, McpToolAccess.destructive);
       expect(server.tools!.first.serverAccess, McpToolAccess.unknown);
 
+      // A new session, so the older catalog is not refused as a rollback.
+      harness.unlock();
       remote.body['catalogRevision'] = '1';
       remote.body['catalog'] = mcpEnvelope('empty-catalog');
       expect((await load()).tools, isNull);
@@ -146,11 +148,61 @@ void main() {
       expect((await load()).autoRefresh, isNull);
     });
 
-    test('refuses an index that moved back in this session', () async {
-      harness.index.put(mcpEntryId, EntryType.mcp, '2');
-      await expectLater(load(), failsWith(McpErrorKind.unverified));
-      harness.index.put(mcpEntryId, EntryType.mcp, '4');
-      expect((await load()).entry.currentRevision, '4');
+    test(
+      'refuses a policy or catalog older than one seen in this session',
+      () async {
+        await load();
+        for (final field in ['policyRevision', 'catalogRevision']) {
+          final seen = remote.body[field] as String;
+          remote.body[field] = '${BigInt.parse(seen) - BigInt.one}';
+          await expectLater(load(), failsWith(McpErrorKind.unverified));
+          remote.body[field] = seen;
+        }
+      },
+    );
+
+    group('an older server or Key than this device has opened', () {
+      Future<void> expectBlocked(McpRepositoryImpl repository) async {
+        final server = await repository.server(mcpVaultId, mcpEntryId);
+        expect(server.behind, isTrue);
+        await expectLater(
+          repository.setAgentsCanReconnect(server, enabled: false),
+          failsWith(McpErrorKind.behind),
+        );
+        await expectLater(
+          repository.classifyTool(server, server.tools!.first, null),
+          failsWith(McpErrorKind.behind),
+        );
+        expect(remote.policies, isEmpty);
+      }
+
+      test('is shown but not changed, also after a lock', () async {
+        await load();
+        harness.index.put(mcpEntryId, EntryType.mcp, '2');
+        await expectBlocked(repository);
+        harness.unlock();
+        await expectBlocked(repository);
+        harness.index.put(mcpEntryId, EntryType.mcp, '3');
+        expect((await load()).behind, isFalse);
+      });
+
+      test('stays blocked after a restart of the app', () async {
+        harness.index.put(mcpEntryId, EntryType.mcp, '4');
+        await load();
+        harness = McpReaderHarness(floors: harness.floors);
+        harness.index.put(mcpEntryId, EntryType.mcp, '3');
+        await expectBlocked(create());
+      });
+
+      test('blocks a server whose Key is older', () async {
+        harness = McpReaderHarness(server: 'header');
+        remote.body['tokenState'] = null;
+        remote.body['stateRevision'] = null;
+        remote.body['policy'] = sealMcpPolicyFor('header');
+        harness.index.put(mcpKeyEntryId, EntryType.key, '6');
+        harness.index.put(mcpKeyEntryId, EntryType.key, '5');
+        expect((await create().server(mcpVaultId, mcpEntryId)).behind, isTrue);
+      });
     });
 
     test('drops a server opened before a lock', () async {

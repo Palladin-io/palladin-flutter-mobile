@@ -164,6 +164,7 @@ import '../../features/vault/data/export/protected_export_staging.dart';
 import '../../features/vault/data/export/export_serializers.dart';
 import '../../features/vault/data/export/canonical_export_service.dart';
 import '../../features/vault/data/services/encrypted_presentation_asset_service.dart';
+import '../../features/vault/data/services/entry_revision_floors.dart';
 import '../../features/vault/data/services/member_sync_cache.dart';
 import '../../features/vault/data/services/member_sync_service.dart';
 import '../../features/vault/data/services/member_sync_session_authority_provider.dart';
@@ -546,7 +547,7 @@ void configureDependencies(EnvConfig config) {
   getIt.registerLazySingleton<SharedMemberDatabase>(
     () => SharedMemberDatabase(source: getIt<AutoFillSourceAccessService>()),
   );
-  getIt.registerLazySingleton<MemberSyncCache>(
+  getIt.registerLazySingleton<SqliteMemberSyncCache>(
     () => SqliteMemberSyncCache(
       databaseLoader: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
           ? getIt<SharedMemberDatabase>().open
@@ -558,6 +559,12 @@ void configureDependencies(EnvConfig config) {
           ? getIt<AutoFillSourceAccessService>().withCiphertextMutation
           : null,
     ),
+  );
+  getIt.registerLazySingleton<MemberSyncCache>(
+    () => getIt<SqliteMemberSyncCache>(),
+  );
+  getIt.registerLazySingleton<EntryRevisionFloors>(
+    () => getIt<SqliteMemberSyncCache>(),
   );
   getIt.registerLazySingleton<MemberSyncSessionAuthorityProvider>(
     () => MemberSyncSessionAuthorityProvider(getIt<SecureTokenStorage>()),
@@ -653,6 +660,7 @@ void configureDependencies(EnvConfig config) {
       autoFillMutationNotifier: getIt<AutoFillMutationNotifier>(),
       scriptPackages: getIt<ScriptExecutionPackageService>(),
       signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
+      revisionFloors: getIt<EntryRevisionFloors>(),
     ),
   );
   getIt.registerLazySingleton<ScriptAccessImpactService>(
@@ -769,6 +777,7 @@ void configureDependencies(EnvConfig config) {
       index: getIt<MemberSyncService>(),
       entries: getIt<LocalCurrentEntryService>(),
       sessions: getIt<VaultSessionStore>(),
+      floors: getIt<EntryRevisionFloors>(),
       indexUpdates: getIt<MemberSyncService>().indexUpdates,
     ),
   );

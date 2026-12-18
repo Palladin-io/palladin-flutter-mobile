@@ -161,8 +161,8 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
               state,
               (loaded) => McpDetailsTab(
                 state: loaded,
-                canChangeSettings: canManageAccess,
-                onDelete: canEdit
+                canChangeSettings: canManageAccess && !loaded.server.behind,
+                onDelete: canEdit && !loaded.server.behind
                     ? (onPressed: deleting ? null : _delete)
                     : null,
                 padding: _padding,
@@ -170,7 +170,10 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
             ),
             _loaded(
               state,
-              (loaded) => _tools(loaded, canClassify: canManageAccess),
+              (loaded) => _tools(
+                loaded,
+                canClassify: canManageAccess && !loaded.server.behind,
+              ),
             ),
             ContextGrantsTab(
               entryId: entry.id,

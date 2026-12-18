@@ -62,7 +62,7 @@ class McpGrantService {
         final session = _reader.session();
         final server = _reader.find(vaultId, entryId);
         if (server == null) continue;
-        await _reader.withServer(session, server, (material) {
+        await _reader.withServer(session, server, readOnly: true, (material) {
           for (final grant in items) {
             try {
               scopes[grant.id] = _crypto.openGrantScope(

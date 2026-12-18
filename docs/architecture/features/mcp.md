@@ -25,29 +25,34 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    only inside `McpEntryReader.withServer`. `McpServer` holds no key, token, header value or
    query value.
 2. MemberSecrets come from the verified local cache, never from an endpoint, at exactly the
-   revision on the screen. A changed revision fails as `McpErrorKind.changed`; one older than
-   a revision seen in this session fails as `unverified`.
-3. Expected document revisions come from the response fields beside an envelope and key
+   revision on the screen. A changed revision fails as `McpErrorKind.changed`.
+3. `EntryRevisionFloors` keeps the highest revision this device opened per MCP and Key Entry,
+   next to the ciphertext cache. It is raised from decrypted index rows and opened secrets,
+   never from a response field; it survives lock and restart and is deleted only with the
+   account's local data. Below it a server is shown with a warning, and every seal, setting,
+   classification, scope change, delete and restore fails as `behind`. Token state, policy
+   and catalog revisions may not go back within one session.
+4. Expected document revisions come from the response fields beside an envelope and key
    versions from the opened MemberSecret, never from the envelope.
-4. `McpSession.requireCurrent` runs right before anything is sent or shown.
-5. The stricter of the backend's and the sealed setting applies. A catalog that does not open,
+5. `McpSession.requireCurrent` runs right before anything is sent or shown.
+6. The stricter of the backend's and the sealed setting applies. A catalog that does not open,
    or is not the approved one, shows no tools.
-6. Tool classes and scopes are decided by the core only. `McpTool.includedIn` carries the
+7. Tool classes and scopes are decided by the core only. `McpTool.includedIn` carries the
    result into widgets.
-7. A scope change compares the grant, the server and its Key with what the member saw, then
+8. A scope change compares the grant, the server and its Key with what the member saw, then
    seals a fresh package at `packageRevision + 1`. Any difference fails as `changed`; nothing
    is signed again by itself.
-8. Nothing seals a package in the background: the recipient's key comes from the backend, and
+9. Nothing seals a package in the background: the recipient's key comes from the backend, and
    the sealed scope does not name the key a member approved yet. After an archive restore,
    Agents wait for a scope change.
-9. Details show the URL with masked query values, and the sign-in host when it is not the
+10. Details show the URL with masked query values, and the sign-in host when it is not the
    server's own.
 
 ## Delete and restore
 
 `CanonicalEntryDetailService` seals the exact MemberSecret bytes again
 (`deleteOpaqueEntry`, `restoreRecoverable`), so the MCP keys stay the ones the stored token
-state, catalog and policy are encrypted with.
+state, catalog and policy are encrypted with. Both refuse a revision below the floor.
 
 ## Tests
 

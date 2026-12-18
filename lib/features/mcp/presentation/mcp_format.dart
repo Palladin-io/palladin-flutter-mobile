@@ -12,6 +12,7 @@ String mcpErrorMessage(AppLocalizations l10n, McpErrorKind kind) =>
       McpErrorKind.changed => l10n.mcpErrorChanged,
       McpErrorKind.locked || McpErrorKind.unknown => l10n.entryErrorUnknown,
       McpErrorKind.unverified => l10n.mcpErrorUnverified,
+      McpErrorKind.behind => l10n.mcpErrorBehind,
       McpErrorKind.networkError => l10n.errorCannotConnectToServer,
     };
 
