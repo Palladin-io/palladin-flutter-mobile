@@ -48,6 +48,8 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    Agents wait for a scope change.
 10. Details show the URL with masked query values, and the sign-in host when it is not the
    server's own.
+11. Text an Agent or a server supplied (server and tool names, descriptions, header names) is
+    shown through `isolatedSuppliedText`: bidi controls removed, the rest isolated.
 
 ## Delete and restore
 

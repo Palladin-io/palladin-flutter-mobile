@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
@@ -84,7 +85,7 @@ class _McpGrantScopeSheetState extends State<McpGrantScopeSheet> {
                 rows: [
                   _row(
                     l10n.mcpReviewServer,
-                    server.label,
+                    isolatedSuppliedText(server.label),
                     trailing: SizedBox.square(
                       dimension: 28,
                       child: FittedBox(child: EntryListIcon(entry: server)),

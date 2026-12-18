@@ -8,6 +8,7 @@ import 'package:mobile_palladin/features/vault/presentation/widgets/confirm_entr
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/supplied_text_finder.dart';
 import '../../support/mcp_fixture.dart';
 
 void main() {
@@ -114,12 +115,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Agents can no longer sign in to these MCP servers'),
+      findText('Agents can no longer sign in to these MCP servers'),
       findsOneWidget,
     );
-    expect(find.text('PostHog'), findsOneWidget);
-    expect(find.text('Some MCP servers could not be checked.'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+    expect(findText('PostHog'), findsOneWidget);
+    expect(findText('Some MCP servers could not be checked.'), findsOneWidget);
+    await tester.tap(findText('Cancel'));
     await tester.pumpAndSettle();
     expect(await answer, isFalse);
   });

@@ -8,6 +8,7 @@ import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.da
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/supplied_text_finder.dart';
 import '../../support/mcp_page_harness.dart';
 import '../../support/mcp_server_fixture.dart';
 
@@ -17,7 +18,7 @@ void main() {
   ).thenAnswer((_) async => server);
 
   Finder toggle(String label) => find.descendant(
-    of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first,
+    of: find.ancestor(of: findText(label), matching: find.byType(Row)).first,
     matching: find.byType(AppToggle),
   );
 
@@ -56,11 +57,11 @@ void main() {
       'Manual',
       '1 tool',
     ]) {
-      expect(find.text(text), findsOneWidget, reason: text);
+      expect(findText(text), findsOneWidget, reason: text);
     }
     // Only the Host row: the app bar would cut a long host.
-    expect(find.text('mcp.posthog.example'), findsOneWidget);
-    expect(find.text('Sharing'), findsNothing);
+    expect(findText('mcp.posthog.example'), findsOneWidget);
+    expect(findText('Sharing'), findsNothing);
     expect(find.byIcon(Icons.share_outlined), findsNothing);
   });
 
@@ -80,11 +81,11 @@ void main() {
       ),
     );
     await harness.open(tester);
-    expect(find.text('3a5e0000…0000a0'), findsOneWidget);
+    expect(findText('3a5e0000…0000a0'), findsOneWidget);
     expect(find.byTooltip('View Entry'), findsNothing);
     // An API key is not renewed by signing in.
-    expect(find.text('Agents can reconnect'), findsNothing);
-    expect(find.text('Auto-approve tool changes'), findsOneWidget);
+    expect(findText('Agents can reconnect'), findsNothing);
+    expect(findText('Auto-approve tool changes'), findsOneWidget);
   });
 
   testWidgets('a failed setting returns and says why', (tester) async {
@@ -105,7 +106,7 @@ void main() {
       isTrue,
     );
     expect(
-      find.text('This server changed. Check it and try again.'),
+      findText('This server changed. Check it and try again.'),
       findsOneWidget,
     );
   });
@@ -159,18 +160,18 @@ void main() {
     final harness = McpPageHarness();
     serve(harness, testMcpServer(description: 'Product analytics'));
     await harness.open(tester);
-    expect(find.text('Product analytics'), findsOneWidget);
+    expect(findText('Product analytics'), findsOneWidget);
 
     harness.authStates.add(
       const AuthAuthenticated(userId: 'user', isOnboarded: true),
     );
     await tester.pump();
     await tester.pump();
-    expect(find.text('Product analytics'), findsNothing);
+    expect(findText('Product analytics'), findsNothing);
 
     harness.authStates.add(harness.unlocked);
     await tester.pumpAndSettle();
-    expect(find.text('Product analytics'), findsOneWidget);
+    expect(findText('Product analytics'), findsOneWidget);
   });
 
   testWidgets('a server that does not open offers Retry in Polish', (
@@ -182,14 +183,14 @@ void main() {
     ).thenThrow(const McpException(McpErrorKind.unverified));
     await harness.open(tester, locale: const Locale('pl'));
     expect(
-      find.text('Nie udało się zweryfikować tego serwera.'),
+      findText('Nie udało się zweryfikować tego serwera.'),
       findsOneWidget,
     );
     serve(harness, testMcpServer());
     await tester.tap(find.byType(TextButton).last);
     await tester.pumpAndSettle();
     expect(
-      find.text('Automatycznie zatwierdzaj zmiany narzędzi'),
+      findText('Automatycznie zatwierdzaj zmiany narzędzi'),
       findsOneWidget,
     );
   });
@@ -200,12 +201,12 @@ void main() {
     final harness = McpPageHarness();
     serve(harness, testMcpServer(behind: true, tools: [testMcpTool('run')]));
     await harness.open(tester);
-    expect(find.text('Older data'), findsOneWidget);
+    expect(findText('Older data'), findsOneWidget);
     expect(
       tester.widget<AppToggle>(toggle('Agents can reconnect')).onChanged,
       isNull,
     );
-    expect(find.text('Delete Entry'), findsNothing);
+    expect(findText('Delete Entry'), findsNothing);
   });
 
   testWidgets('a long host and tool name are shown whole', (tester) async {
@@ -217,13 +218,13 @@ void main() {
     final harness = McpPageHarness();
     serve(harness, testMcpServer(entry: entry, tools: [testMcpTool(tool)]));
     await harness.open(tester, entry: entry);
-    for (final text in find.text(host).evaluate()) {
+    for (final text in findText(host).evaluate()) {
       expect((text.widget as Text).maxLines, isNull);
     }
-    expect(find.text(host), findsOneWidget);
+    expect(findText(host), findsOneWidget);
     await tester.tap(find.widgetWithText(Tab, 'Tools'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.text(tool)).maxLines, isNull);
+    expect(tester.widget<Text>(findText(tool)).maxLines, isNull);
     expect(tester.takeException(), isNull);
   });
 }

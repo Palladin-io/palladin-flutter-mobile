@@ -1,3 +1,4 @@
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 
@@ -149,7 +150,13 @@ class OrgGrantCard extends StatelessWidget {
   }
 
   String _entryValue(AppLocalizations l10n) {
-    final entry = grant.entryLabel ?? l10n.grantEntryUnknown;
+    final label = grant.entryLabel;
+    // An MCP server's name may come from an Agent's submission.
+    final entry = label == null
+        ? l10n.grantEntryUnknown
+        : grant.scope == GrantScope.mcpAccess
+        ? isolatedSuppliedText(label)
+        : label;
     final vault = grant.vaultName;
     return vault != null && vault.isNotEmpty ? '$entry · $vault' : entry;
   }

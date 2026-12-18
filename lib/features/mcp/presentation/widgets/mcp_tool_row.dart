@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -69,7 +70,7 @@ class McpToolRow extends StatelessWidget {
           Expanded(
             // Two tools must not look the same because their ends are cut.
             child: Text(
-              tool.name,
+              isolatedSuppliedText(tool.name),
               style: TextStyle(
                 color: AppColors.onSurface(brightness),
                 fontSize: 13,
@@ -86,7 +87,7 @@ class McpToolRow extends StatelessWidget {
       if (tool.description.isNotEmpty) ...[
         const SizedBox(height: AppSpacing.xs),
         Text(
-          tool.description,
+          isolatedSuppliedText(tool.description),
           style: TextStyle(
             color: AppColors.onSurfaceSubtle(brightness),
             fontSize: 12,

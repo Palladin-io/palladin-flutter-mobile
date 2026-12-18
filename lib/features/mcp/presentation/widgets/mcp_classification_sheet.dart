@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
@@ -31,7 +32,7 @@ class McpClassificationSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AppSheetFrame(
-      title: tool.name,
+      title: isolatedSuppliedText(tool.name),
       subtitle: Text(
         l10n.mcpToolClassification,
         style: TextStyle(

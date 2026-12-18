@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -91,6 +92,8 @@ class EntryListCard extends StatelessWidget {
     final wrapHost = entry.type == EntryType.mcp;
     final title = entry.corrupt && entry.label.isEmpty
         ? l10n.entryUnreadable
+        : entry.type == EntryType.mcp
+        ? isolatedSuppliedText(entry.label)
         : entry.label;
     final meta = entry.corrupt
         ? l10n.entryCorruptProjection

@@ -7,6 +7,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.d
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_list_card.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
+import '../../support/supplied_text_finder.dart';
 import '../../support/vector_helpers.dart';
 
 void main() {
@@ -91,16 +92,18 @@ void main() {
           ),
         ),
       );
-      expect(find.text('PostHog'), findsOneWidget);
-      expect(find.text('mcp.posthog.example'), findsOneWidget);
+      expect(findText('PostHog'), findsOneWidget);
+      // The name may come from an Agent, so it is isolated.
+      expect(find.text('\u2068PostHog\u2069'), findsOneWidget);
+      expect(findText('mcp.posthog.example'), findsOneWidget);
       // A host is never cut, so a look-alike cannot pass for a known one.
       expect(
-        tester.widget<Text>(find.text('mcp.posthog.example')).maxLines,
+        tester.widget<Text>(findText('mcp.posthog.example')).maxLines,
         isNull,
       );
-      expect(find.text('Work'), findsNothing);
+      expect(findText('Work'), findsNothing);
       expect(find.byIcon(Icons.dns), findsOneWidget);
-      await tester.tap(find.text('PostHog'));
+      await tester.tap(findText('PostHog'));
       expect(opened, 1);
     });
   }

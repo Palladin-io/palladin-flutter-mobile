@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/permissions.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -348,7 +349,10 @@ class _McpDetailAppBar extends StatelessWidget implements PreferredSizeWidget {
           const SizedBox(width: AppSpacing.innerGap),
           Expanded(
             // A bar would cut a long host; Details shows it whole.
-            child: AppBarTitle(title: entry.label, subtitle: vaultName),
+            child: AppBarTitle(
+              title: isolatedSuppliedText(entry.label),
+              subtitle: vaultName,
+            ),
           ),
         ],
       ),

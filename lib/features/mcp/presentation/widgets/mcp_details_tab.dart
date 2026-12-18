@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/secure_clipboard.dart';
 import '../../../../core/widgets/warning_zone.dart';
@@ -48,7 +49,11 @@ class McpDetailsTab extends StatelessWidget {
         AgentMetadataCard(
           rows: [
             if (server.description.isNotEmpty)
-              _row(l10n.entryDescriptionLabel, server.description, wrap: true),
+              _row(
+                l10n.entryDescriptionLabel,
+                isolatedSuppliedText(server.description),
+                wrap: true,
+              ),
             _row(
               l10n.mcpFieldHost,
               host,
@@ -64,7 +69,7 @@ class McpDetailsTab extends StatelessWidget {
             if (server.extraHeaderNames.isNotEmpty)
               _row(
                 l10n.mcpAddExtraHeaders,
-                server.extraHeaderNames.join(', '),
+                server.extraHeaderNames.map(isolatedSuppliedText).join(', '),
                 wrap: true,
               ),
             if (server.signInEntry case final entry?)

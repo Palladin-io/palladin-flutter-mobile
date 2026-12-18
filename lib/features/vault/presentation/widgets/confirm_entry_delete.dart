@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/action_zone.dart';
@@ -86,7 +87,8 @@ class _McpDependencyZone extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final name in dependencies.serverNames) Text(name, style: style),
+          for (final name in dependencies.serverNames)
+            Text(isolatedSuppliedText(name), style: style),
           if (dependencies.unchecked)
             Text(
               l10n.mcpDependentsUnchecked,

@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import '../../../core/utils/supplied_text.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/entities/mcp_server.dart';
@@ -57,5 +58,5 @@ String mcpScopeKindLabel(AppLocalizations l10n, McpScopeKind kind) =>
 /// "All tools", "Read only", "Read & write" or "2 selected · tool, tool".
 String mcpScopeSummary(AppLocalizations l10n, McpGrantScope scope) =>
     scope.kind == McpScopeKind.selected
-    ? '${l10n.mcpScopeSelected(scope.tools.length)} · ${scope.tools.join(', ')}'
+    ? '${l10n.mcpScopeSelected(scope.tools.length)} · ${scope.tools.map(isolatedSuppliedText).join(', ')}'
     : mcpScopeKindLabel(l10n, scope.kind);

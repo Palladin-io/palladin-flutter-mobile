@@ -8,6 +8,7 @@ import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../support/supplied_text_finder.dart';
 import '../../support/mcp_page_harness.dart';
 import '../../support/mcp_server_fixture.dart';
 
@@ -83,11 +84,8 @@ void main() {
   }
 
   Finder inCard(String agent, String text) => find.descendant(
-    of: find.ancestor(
-      of: find.text(agent),
-      matching: find.byType(OrgGrantCard),
-    ),
-    matching: find.text(text),
+    of: find.ancestor(of: findText(agent), matching: find.byType(OrgGrantCard)),
+    matching: findText(text),
   );
 
   testWidgets('a card shows expiry, scope and the selected tools', (
@@ -128,7 +126,7 @@ void main() {
     expect(inCard('Build Bot', '2 selected · query-run, sync'), findsOneWidget);
     expect(inCard('Atlas', 'All tools'), findsOneWidget);
     expect(inCard('Atlas', 'Change scope'), findsNothing);
-    expect(find.text('Reader'), findsNothing);
+    expect(findText('Reader'), findsNothing);
     // A scope this member cannot open is not guessed and cannot be changed.
     expect(inCard('Research', 'Scope'), findsNothing);
     expect(inCard('Research', 'Change scope'), findsNothing);
@@ -145,40 +143,40 @@ void main() {
     ).thenAnswer((_) async {});
     await openAgents(tester, harness);
 
-    await tester.tap(find.text('Change scope'));
+    await tester.tap(findText('Change scope'));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 3 tools'), findsOneWidget);
+    expect(findText('1 of 3 tools'), findsOneWidget);
     // The sheet names the server and its full host.
-    expect(find.text('Server'), findsOneWidget);
-    expect(find.text('mcp.posthog.example'), findsOneWidget);
+    expect(findText('Server'), findsOneWidget);
+    expect(findText('mcp.posthog.example'), findsOneWidget);
     // Nothing to save yet.
-    await tester.tap(find.text('Save'));
+    await tester.tap(findText('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 3 tools'), findsOneWidget);
+    expect(findText('1 of 3 tools'), findsOneWidget);
 
-    await tester.tap(find.text('Read only').last);
+    await tester.tap(findText('Read only').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read & write').last);
+    await tester.tap(findText('Read & write').last);
     await tester.pumpAndSettle();
-    expect(find.text('2 of 3 tools'), findsOneWidget);
-    expect(find.text('Includes 1 unmarked tool'), findsOneWidget);
+    expect(findText('2 of 3 tools'), findsOneWidget);
+    expect(findText('Includes 1 unmarked tool'), findsOneWidget);
 
-    await tester.tap(find.text('Read & write').last);
+    await tester.tap(findText('Read & write').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Selected tools').last);
+    await tester.tap(findText('Selected tools').last);
     await tester.pumpAndSettle();
-    expect(find.text('2 selected · 3 of 3'), findsOneWidget);
-    await tester.tap(find.text('sync'));
+    expect(findText('2 selected · 3 of 3'), findsOneWidget);
+    await tester.tap(findText('sync'));
     await tester.pump();
-    await tester.tap(find.text('query-run'));
+    await tester.tap(findText('query-run'));
     await tester.pumpAndSettle();
-    expect(find.text('Select at least one tool.'), findsOneWidget);
-    await tester.tap(find.text('delete-all'));
+    expect(findText('Select at least one tool.'), findsOneWidget);
+    await tester.tap(findText('delete-all'));
     await tester.pumpAndSettle();
     serveGrants(harness, [
       _grant(scope: const McpGrantScope.selected(['delete-all'])),
     ]);
-    await tester.tap(find.text('Save'));
+    await tester.tap(findText('Save'));
     await tester.pumpAndSettle();
 
     final call = verify(
@@ -195,20 +193,20 @@ void main() {
       () => harness.repository.changeGrantScope(any(), any(), any()),
     ).thenThrow(const McpException(McpErrorKind.changed));
     await openAgents(tester, harness);
-    await tester.tap(find.text('Change scope'));
+    await tester.tap(findText('Change scope'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read only').last);
+    await tester.tap(findText('Read only').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read & write').last);
+    await tester.tap(findText('Read & write').last);
     await tester.pumpAndSettle();
     serveGrants(harness, [
       _grant(scope: const McpGrantScope(McpScopeKind.all)),
     ]);
-    await tester.tap(find.text('Save'));
+    await tester.tap(findText('Save'));
     await tester.pumpAndSettle();
     expect(inCard('Wise Owl', 'All tools'), findsOneWidget);
     expect(
-      find.text('This access changed. Check it and try again.'),
+      findText('This access changed. Check it and try again.'),
       findsOneWidget,
     );
   });
@@ -222,9 +220,9 @@ void main() {
     when(
       () => harness.repository.server('vault', 'entry'),
     ).thenAnswer((_) async => testMcpServer(tools: null));
-    await tester.tap(find.text('Change scope'));
+    await tester.tap(findText('Change scope'));
     await tester.pumpAndSettle();
-    expect(find.text('Save'), findsNothing);
+    expect(findText('Save'), findsNothing);
     expect(find.byType(SnackBar), findsOneWidget);
   });
 
@@ -237,16 +235,16 @@ void main() {
       () => harness.grants.revokeGrant('vault', 'grant'),
     ).thenAnswer((_) async {});
     await openAgents(tester, harness);
-    await tester.tap(find.text('Revoke grant'));
+    await tester.tap(findText('Revoke grant'));
     await tester.pumpAndSettle();
     verifyNever(() => harness.grants.revokeGrant(any(), any()));
     serveGrants(harness, [_grant(status: GrantStatus.revoked, scope: null)]);
-    await tester.tap(find.text('Revoke grant').last);
+    await tester.tap(findText('Revoke grant').last);
     await tester.pumpAndSettle();
     verify(() => harness.grants.revokeGrant('vault', 'grant')).called(1);
     expect(inCard('Wise Owl', 'Revoked'), findsOneWidget);
-    expect(find.text('Change scope'), findsNothing);
-    expect(find.text('Grant again'), findsNothing);
+    expect(findText('Change scope'), findsNothing);
+    expect(findText('Grant again'), findsNothing);
   });
 
   testWidgets('a member who may not manage access sees no action', (
@@ -256,8 +254,8 @@ void main() {
     serveGrants(harness, [_grant()]);
     await openAgents(tester, harness);
     expect(inCard('Wise Owl', 'Read only'), findsOneWidget);
-    expect(find.text('Change scope'), findsNothing);
-    expect(find.text('Revoke grant'), findsNothing);
+    expect(findText('Change scope'), findsNothing);
+    expect(findText('Revoke grant'), findsNothing);
   });
 
   testWidgets('without VaultManage access is revoked but not changed', (
@@ -266,7 +264,7 @@ void main() {
     final harness = McpPageHarness(permissions: Permissions.grantManage);
     serveGrants(harness, [_grant()]);
     await openAgents(tester, harness);
-    expect(find.text('Change scope'), findsNothing);
-    expect(find.text('Revoke grant'), findsOneWidget);
+    expect(findText('Change scope'), findsNothing);
+    expect(findText('Revoke grant'), findsOneWidget);
   });
 }
