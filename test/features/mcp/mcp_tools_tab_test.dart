@@ -191,13 +191,17 @@ void main() {
     );
   });
 
-  testWidgets('a member without access management only reads', (tester) async {
-    final harness = McpPageHarness(permissions: Permissions.vaultManage);
-    await openTools(tester, harness, testMcpServer(tools: [queryRun]));
-    await tester.tap(find.text('query-run'));
-    await tester.pumpAndSettle();
-    expect(find.text('Classification'), findsNothing);
-  });
+  for (final permission in [Permissions.vaultManage, Permissions.grantManage]) {
+    testWidgets('classifying needs both permissions ($permission)', (
+      tester,
+    ) async {
+      final harness = McpPageHarness(permissions: permission);
+      await openTools(tester, harness, testMcpServer(tools: [queryRun]));
+      await tester.tap(find.text('query-run'));
+      await tester.pumpAndSettle();
+      expect(find.text('Classification'), findsNothing);
+    });
+  }
 
   testWidgets('an unverified catalog shows no tool', (tester) async {
     final harness = McpPageHarness();

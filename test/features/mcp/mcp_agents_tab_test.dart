@@ -259,4 +259,14 @@ void main() {
     expect(find.text('Change scope'), findsNothing);
     expect(find.text('Revoke grant'), findsNothing);
   });
+
+  testWidgets('without VaultManage access is revoked but not changed', (
+    tester,
+  ) async {
+    final harness = McpPageHarness(permissions: Permissions.grantManage);
+    serveGrants(harness, [_grant()]);
+    await openAgents(tester, harness);
+    expect(find.text('Change scope'), findsNothing);
+    expect(find.text('Revoke grant'), findsOneWidget);
+  });
 }

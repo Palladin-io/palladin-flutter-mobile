@@ -108,16 +108,24 @@ void main() {
     );
   });
 
-  testWidgets('settings and Delete follow the permissions', (tester) async {
-    final harness = McpPageHarness(permissions: Permissions.vaultManage);
-    serve(harness, testMcpServer());
-    await harness.open(tester);
-    expect(
-      tester.widget<AppToggle>(toggle('Agents can reconnect')).onChanged,
-      isNull,
-    );
-    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-  });
+  for (final (permission, canDelete) in [
+    (Permissions.vaultManage, true),
+    (Permissions.grantManage, false),
+  ]) {
+    testWidgets('settings need both permissions ($permission)', (tester) async {
+      final harness = McpPageHarness(permissions: permission);
+      serve(harness, testMcpServer());
+      await harness.open(tester);
+      expect(
+        tester.widget<AppToggle>(toggle('Agents can reconnect')).onChanged,
+        isNull,
+      );
+      expect(
+        find.byIcon(Icons.delete_outline),
+        canDelete ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('Delete asks first', (tester) async {
     final harness = McpPageHarness();

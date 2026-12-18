@@ -146,7 +146,9 @@ class _McpEntryDetailViewState extends State<_McpEntryDetailView>
     final state = context.watch<McpServerCubit>().state;
     final auth = context.watch<AuthBloc>().state;
     final permissions = auth is AuthAuthenticated ? auth.permissions : 0;
-    final canManageAccess = (permissions & Permissions.grantManage) != 0;
+    // Settings and classification read the MemberSecret, so they need both.
+    const mcpWork = Permissions.grantManage | Permissions.vaultManage;
+    final canManageAccess = (permissions & mcpWork) == mcpWork;
     final canEdit = (permissions & Permissions.vaultManage) != 0;
     final deleting = context.watch<EditEntryCubit>().state is EditEntryLoading;
     final entry = state is McpServerLoaded ? state.server.entry : widget.entry;

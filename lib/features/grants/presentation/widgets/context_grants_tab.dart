@@ -189,6 +189,11 @@ class _ContextGrantsView extends StatelessWidget {
     final canManage =
         auth is! AuthAuthenticated ||
         (auth.permissions & Permissions.grantManage) != 0;
+    // MCP grant work opens the server's MemberSecret, so it also needs
+    // VaultManage; revoking does not.
+    const mcpWork = Permissions.grantManage | Permissions.vaultManage;
+    final canChangeMcpScope =
+        auth is! AuthAuthenticated || (auth.permissions & mcpWork) == mcpWork;
 
     return BlocConsumer<OrgGrantsCubit, OrgGrantsState>(
       listenWhen: (p, c) =>
@@ -243,7 +248,9 @@ class _ContextGrantsView extends StatelessWidget {
                             state.changingGrantId == state.grants[i].id,
                         coversMcpServer: forMcpServer,
                         canManage: canManage,
-                        onChangeScope: state.grants[i].mcpScope == null
+                        onChangeScope:
+                            state.grants[i].mcpScope == null ||
+                                !canChangeMcpScope
                             ? null
                             : () => _changeScope(context, state.grants[i]),
                         onRevoke: () => _revoke(context, state.grants[i]),
