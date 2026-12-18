@@ -6564,4 +6564,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String notifSubMcpCatalogPending(String agent) {
     return 'Detected by $agent';
   }
+
+  @override
+  String get mcpRotationPending =>
+      'Earlier access to this server has not been fully ended yet. New access is possible after that.';
+
+  @override
+  String get mcpReviewAccessTitle => 'MCP access request';
+
+  @override
+  String get mcpReviewAgent => 'Agent';
+
+  @override
+  String get mcpReviewRequested => 'Requested tools';
+
+  @override
+  String get mcpReviewAccessApproved => 'Access granted';
+
+  @override
+  String mcpToolsNotInCatalog(String tools) {
+    return 'Not in the catalog: $tools';
+  }
 }

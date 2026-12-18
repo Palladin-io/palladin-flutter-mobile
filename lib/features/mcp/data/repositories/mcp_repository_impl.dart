@@ -95,6 +95,7 @@ class McpRepositoryImpl implements McpRepository {
           shown.policy['autoApproveToolChanges'] == true,
       tools: tools,
       catalogChange: catalogChange,
+      stateKeyRotationRequired: model.stateKeyRotationRequired,
       skippedToolCount: shown.catalog?['skippedToolCount'] as int? ?? 0,
       shown: shown,
     );
@@ -285,6 +286,43 @@ class McpRepositoryImpl implements McpRepository {
           decision,
         );
       });
+
+  @override
+  Future<McpAccessRequest> accessRequest(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async {
+    final shown = await server(vaultId, entryId);
+    return _guard(() async {
+      final opened = await _grants.openRequest(shown, grantId);
+      return McpAccessRequest(
+        grantId: grantId,
+        agentId: opened.agentId,
+        agentName: opened.agentName,
+        reason: opened.reason,
+        requestedScope: opened.scope,
+        server: shown,
+        approval: opened,
+      );
+    });
+  }
+
+  @override
+  Future<void> approveAccess(
+    McpAccessRequest request,
+    McpGrantScope scope, {
+    DateTime? expiresAt,
+    int? queryLimit,
+  }) => _guard(
+    () => _grants.approveRequest(
+      request.server,
+      request.approval as McpOpenedRequest,
+      scope,
+      expiresAt: expiresAt,
+      queryLimit: queryLimit,
+    ),
+  );
 
   Future<void> _updatePolicy(
     McpServer server,

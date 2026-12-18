@@ -366,6 +366,29 @@ class PreviewMcpRepository implements McpRepository {
   Future<McpRepair> repairGrants(McpServer server) async => const McpRepair();
 
   @override
+  Future<McpAccessRequest> accessRequest(
+    String vaultId,
+    String entryId,
+    String grantId,
+  ) async => McpAccessRequest(
+    grantId: grantId,
+    agentId: 'agent-codex',
+    agentName: 'Codex',
+    reason: 'Read product analytics for the weekly report.',
+    requestedScope: const McpGrantScope(McpScopeKind.readWrite),
+    server: _servers[entryId]!,
+    approval: grantId,
+  );
+
+  @override
+  Future<void> approveAccess(
+    McpAccessRequest request,
+    McpGrantScope scope, {
+    DateTime? expiresAt,
+    int? queryLimit,
+  }) async {}
+
+  @override
   Future<void> decideCatalogChange(
     McpServer server, {
     required bool approve,

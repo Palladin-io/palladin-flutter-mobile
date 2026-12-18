@@ -799,6 +799,7 @@ void configureDependencies(EnvConfig config) {
       vaults: getIt<VaultRemoteDatasource>(),
       keys: getIt<VaultRotationCryptoService>(),
       reader: getIt<McpEntryReader>(),
+      discovery: getIt<AgentDiscoveryRemoteDatasource>(),
     ),
   );
   getIt.registerLazySingleton<McpRepository>(

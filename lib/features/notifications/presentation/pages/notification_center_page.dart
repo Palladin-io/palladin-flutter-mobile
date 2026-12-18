@@ -10,6 +10,7 @@ import '../../../../core/di/injection.dart';
 import '../../../mcp/domain/exceptions/mcp_exceptions.dart';
 import '../../../mcp/domain/repositories/mcp_repository.dart';
 import '../../../mcp/presentation/mcp_format.dart';
+import '../../../mcp/presentation/pages/mcp_access_review_page.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/crypto/vault_session_store.dart';
@@ -528,6 +529,24 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
   /// from the (already refreshed) source feed and shows the existing
   /// zero-knowledge sheet. Kept sync up to the sheet call so the BuildContext
   /// is used without crossing an async gap.
+  /// An MCP request is reviewed on its own screen; Deny there runs the
+  /// existing deny sheet.
+  Future<bool?> _reviewMcpAccess(PendingGrant grant, String entryId) async {
+    if (!_canDecideMcp()) return null;
+    final result = await McpAccessReviewPage.push(
+      context,
+      vaultId: grant.vaultId,
+      entryId: entryId,
+      grantId: grant.grantId,
+    );
+    if (!mounted) return null;
+    return switch (result) {
+      McpAccessReviewResult.approved => true,
+      McpAccessReviewResult.deny => DenyGrantSheet.show(context, grant),
+      null => null,
+    };
+  }
+
   void _showGrantSheet(InboxNotification item, {required bool approve}) {
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
@@ -549,7 +568,10 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
     }
 
     final resolved = grant;
-    final future = approve
+    final mcpEntryId = resolved.mcpEntryId;
+    final future = approve && mcpEntryId != null
+        ? _reviewMcpAccess(resolved, mcpEntryId)
+        : approve
         ? ApproveGrantSheet.show(context, resolved)
         : DenyGrantSheet.show(context, resolved);
     future.then((handled) {

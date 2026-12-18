@@ -22,6 +22,12 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
   policy approving its tools; rejecting seals nothing. A change decided meanwhile fails as
   `changed`, so the newer one shows. The Inbox item `mcp_catalog_pending` opens Tools; Reject
   there rejects only the change it names. Both need VaultManage and GrantManage.
+- **Access requests:** a `grant_pending` item whose grant type is `McpAccess` opens
+  `McpAccessReviewPage` instead of the Entry approval sheet. The core opens the reason and the
+  requested scope (Agent's current signing key, Vault message key, bindings from the session and
+  the route; purposes are mapped to registry numbers). Approval may only narrow the scope and
+  seals the first package as a new decision naming the Agent key approved now; it is refused
+  while an ended access waits for the state key rotation. Deny runs the existing deny sheet.
 - **Agents:** the shared `ContextGrantsTab` with `mcpVaultId`. `McpGrantScopeSheet` returns the
   new scope; `OrgGrantsCubit.changeMcpScope` passes it on. An `McpAccess` card offers no
   grant-again.

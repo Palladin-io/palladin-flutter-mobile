@@ -11,7 +11,11 @@ import 'package:mobile_palladin/features/mcp/data/models/mcp_server_model.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_entry_reader.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_grant_service.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_server_material.dart';
+import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
+import 'package:mobile_palladin/features/vault/data/datasources/agent_discovery_remote_datasource.dart';
+import 'package:mobile_palladin/features/vault/data/models/agent_discovery_provisioning.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_revision_floors.dart';
+import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/vault_remote_datasource.dart';
 import 'package:mobile_palladin/features/vault/data/services/local_current_entry_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
@@ -20,6 +24,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
 import 'vector_helpers.dart';
 
@@ -166,6 +171,25 @@ class FakeMcpRemote extends Fake implements McpRemoteDatasource {
     'tokenState': mcpEnvelope('token-state'),
   };
   final policies = <Map<String, Object?>>[];
+
+  /// Raw grants by id, as `GET …/grants/{grantId}` returns them.
+  final grants = <String, Map<String, dynamic>>{};
+  final approvals = <(String, Map<String, dynamic>)>[];
+
+  @override
+  Future<Map<String, dynamic>> grant(String vaultId, String grantId) async =>
+      _wire(grants[grantId]!);
+
+  @override
+  Future<void> approveGrant(
+    String vaultId,
+    String entryId,
+    String grantId,
+    Map<String, Object?> approval,
+  ) async {
+    approvals.add((grantId, _wire(approval)));
+    _write();
+  }
 
   /// Catalog decisions by change id; null means rejected.
   final decisions = <(String, Map<String, dynamic>?)>[];
@@ -350,6 +374,7 @@ McpGrantService mcpGrantService(
   McpReaderHarness harness,
   FakeMcpRemote remote, {
   GrantsRemoteDatasource? grants,
+  String? currentAgentId,
 }) {
   registerFallbackValue(testVaultKey());
   registerFallbackValue(<String, dynamic>{});
@@ -358,6 +383,8 @@ McpGrantService mcpGrantService(
     (_) async => {
       'id': mcpVaultId,
       'organizationId': mcpIds['organizationId'],
+      'vaultAgentMessageKeySuiteId': 'palladin-xwing-v1',
+      'vaultPrivateKeys': [mcpMessageKey.privateEnvelope],
       'memberVaultKey': <String, dynamic>{
         'wrappedVaultKey': {
           'descriptor': {'wrappedKeyVersion': mcpVaultKeyVersion},
@@ -390,7 +417,21 @@ McpGrantService mcpGrantService(
       ),
     ),
   );
+  final discovery = MockDiscovery();
+  when(() => discovery.list(mcpVaultId)).thenAnswer(
+    (_) async => [
+      AgentDiscoveryProvisioning(
+        agentId: currentAgentId ?? mcpIds['agentId']!,
+        recipientKeyVersion: 2,
+        status: 'current',
+        keySuiteId: 'palladin-xwing-v1',
+        publicKey: _agentKey['publicKey'] as String,
+        ed25519PublicKey: _agentKey['publicKey'] as String,
+      ),
+    ],
+  );
   return McpGrantService(
+    discovery: discovery,
     remote: remote,
     grants: grants ?? MockGrantsRemote(),
     vaults: vaults,
@@ -535,3 +576,78 @@ class MemoryRevisionFloors implements EntryRevisionFloors {
 const hostMcpCrypto = McpCryptoService(
   workerInit: core.PalladinCrypto.initForHostTests,
 );
+
+class MockDiscovery extends Mock implements AgentDiscoveryRemote {}
+
+/// The Vault Agent message key pair, its private key sealed under the Vault
+/// key of the vectors as the API returns it.
+final mcpMessageKey = () {
+  final key = core
+      .generateAgentMessageKeyPair(suiteId: 'palladin-xwing-v1')
+      .takePrivateKey();
+  final envelope = VaultCryptoService.sealUnderVaultKey(
+    organizationId: mcpIds['organizationId']!,
+    vaultId: mcpVaultId,
+    purpose: EnvelopePurpose.agentMessagePrivateByVk,
+    resourceRevision: 1,
+    keyVersion: 1,
+    memberKeyGeneration: 1,
+    vaultKeyVersion: mcpVaultKeyVersion,
+    vaultKey: mcpVaultKey(),
+    key: key,
+  ).cast<String, dynamic>();
+  (envelope['descriptor'] as Map)['purpose'] = 'vaultAgentMessagePrivateKey';
+  return (
+    privateEnvelope: envelope,
+    publicKey: VaultRotationCryptoService.agentMessagePublicKey(key),
+  );
+}();
+
+/// A pending `McpAccess` request as the API returns it: the reason sealed by
+/// a fresh Agent key for [grantId], with purposes named, not numbered.
+Map<String, dynamic> mcpAccessRequestJson({
+  String? grantId,
+  Map<String, Object?> scope = const {'kind': 'readWrite'},
+  String reason = 'Weekly report',
+  String? sealedForGrant,
+}) {
+  final id = grantId ?? mcpIds['otherId']!;
+  final sealed =
+      jsonDecode(
+            vectors.mcpSealAccessReason(
+              reason: reason,
+              scopeJson: jsonEncode(scope),
+              contextJson: jsonEncode({
+                ...mcpScope,
+                'grantId': sealedForGrant ?? id,
+                'agentId': mcpIds['agentId'],
+                'agentMessageKeyVersion': 1,
+                'memberKeyGeneration': 1,
+              }),
+              vaultMessagePublicKey: mcpMessageKey.publicKey,
+            ),
+          )
+          as Map<String, dynamic>;
+  final envelope = sealed['envelope'] as Map<String, dynamic>;
+  (envelope['descriptor'] as Map)['purpose'] = 'encryptedReason';
+  final wrapper = (envelope['wrappedReasonDek'] as Map)['descriptor'] as Map;
+  wrapper['purpose'] = 'reasonDek';
+  wrapper['recipientKeyKind'] = 'vaultAgentMessage';
+  return {
+    'id': id,
+    'vaultId': mcpVaultId,
+    'type': 'mcpAccess',
+    'status': 'pending',
+    'mcpEntryId': mcpEntryId,
+    'agentId': mcpIds['agentId'],
+    'agentName': 'Codex',
+    'agentAccessEpoch': 2,
+    'agentPublicKey': base64Encode(
+      b64urlBytes(_agentKey['publicKey'] as String),
+    ),
+    'agentKeySuiteId': 'palladin-xwing-v1',
+    'recipientAgentKeyVersion': 2,
+    'encryptedReason': envelope,
+    'agentSigningKey': sealed['agentSigningKey'],
+  };
+}

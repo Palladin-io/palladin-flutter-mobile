@@ -27,9 +27,13 @@ class PendingGrantModel {
     this.methods,
     this.isAgentRegistered = true,
     this.agentSigningKey,
+    this.mcpEntryId,
   });
 
   final String grantId;
+
+  /// The server of an `McpAccess` request; null for every other grant type.
+  final String? mcpEntryId;
   final String vaultId;
   final String agentId;
   final String entryId;
@@ -72,6 +76,10 @@ class PendingGrantModel {
       agentSigningKey: SigningKeyPublication.tryFromJson(
         json['agentSigningKey'],
       ),
+      // The grant type is the discriminator; the field alone is not.
+      mcpEntryId: json['type'] == 'mcpAccess'
+          ? json['mcpEntryId'] as String
+          : null,
     );
   }
 
@@ -93,6 +101,7 @@ class PendingGrantModel {
       isAgentRegistered: isAgentRegistered,
       agentKeyProtection: agentKeyProtection,
       agentSigningKey: agentSigningKey,
+      mcpEntryId: mcpEntryId,
       createdAt: DateTime.parse(createdAt).toLocal(),
     );
   }

@@ -28,9 +28,16 @@ class PendingGrant {
     this.isAgentRegistered = true,
     this.agentKeyProtection,
     this.agentSigningKey,
+    this.mcpEntryId,
   });
 
   final String grantId;
+
+  /// Set exactly for an `McpAccess` request, from the grant's type; it is
+  /// reviewed on its own screen, never with the Entry approval sheet.
+  final String? mcpEntryId;
+
+  bool get isMcpAccess => mcpEntryId != null;
   final String vaultId;
   final String agentId;
 

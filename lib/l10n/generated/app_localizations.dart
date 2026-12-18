@@ -11428,6 +11428,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Detected by {agent}'**
   String notifSubMcpCatalogPending(String agent);
+
+  /// No description provided for @mcpRotationPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier access to this server has not been fully ended yet. New access is possible after that.'**
+  String get mcpRotationPending;
+
+  /// No description provided for @mcpReviewAccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP access request'**
+  String get mcpReviewAccessTitle;
+
+  /// No description provided for @mcpReviewAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get mcpReviewAgent;
+
+  /// No description provided for @mcpReviewRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested tools'**
+  String get mcpReviewRequested;
+
+  /// No description provided for @mcpReviewAccessApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Access granted'**
+  String get mcpReviewAccessApproved;
+
+  /// No description provided for @mcpToolsNotInCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the catalog: {tools}'**
+  String mcpToolsNotInCatalog(String tools);
 }
 
 class _AppLocalizationsDelegate

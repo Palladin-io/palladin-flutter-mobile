@@ -15,11 +15,15 @@ class McpScopeFields extends StatelessWidget {
     required this.tools,
     required this.value,
     required this.onChanged,
+    this.allowedKinds = McpScopeKind.values,
   });
 
   final List<McpTool> tools;
   final McpGrantScope value;
   final ValueChanged<McpGrantScope> onChanged;
+
+  /// An approval may only narrow what an Agent asked for.
+  final List<McpScopeKind> allowedKinds;
 
   void _choose(McpScopeKind? kind) {
     if (kind == null || kind == value.kind) return;
@@ -46,7 +50,7 @@ class McpScopeFields extends StatelessWidget {
               label: l10n.mcpTabTools,
               value: value.kind,
               items: [
-                for (final kind in McpScopeKind.values)
+                for (final kind in allowedKinds)
                   DropdownMenuItem(
                     value: kind,
                     child: Text(mcpScopeKindLabel(l10n, kind)),

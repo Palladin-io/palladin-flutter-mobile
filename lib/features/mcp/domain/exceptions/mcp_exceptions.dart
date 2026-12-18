@@ -23,6 +23,10 @@ enum McpErrorKind {
 
   /// The access has expired; it is not sealed again.
   expired,
+
+  /// An earlier access ended and its state key is not rotated yet, so no new
+  /// access is sealed.
+  rotationPending,
   networkError,
   unknown,
 }

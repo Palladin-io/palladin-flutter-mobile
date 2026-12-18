@@ -13,6 +13,7 @@ class McpServerModel {
     required this.proposal,
     required this.stateRevision,
     required this.tokenState,
+    this.stateKeyRotationRequired = false,
   });
 
   factory McpServerModel.fromJson(Map<String, dynamic> json) {
@@ -29,6 +30,8 @@ class McpServerModel {
       proposal: proposal == null ? null : McpProposalModel.fromJson(proposal),
       stateRevision: json['stateRevision'] as String?,
       tokenState: json['tokenState'] as Map<String, dynamic>?,
+      stateKeyRotationRequired:
+          json['stateKeyRotationRequired'] as bool? ?? false,
     );
   }
 
@@ -43,6 +46,9 @@ class McpServerModel {
   final McpProposalModel? proposal;
   final String? stateRevision;
   final Map<String, dynamic>? tokenState;
+
+  /// An access ended and the state key must be rotated before new access.
+  final bool stateKeyRotationRequired;
 }
 
 /// A tool change an Agent detected and a member has not decided about.

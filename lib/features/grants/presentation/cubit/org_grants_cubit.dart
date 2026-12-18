@@ -158,6 +158,7 @@ class OrgGrantsCubit extends Cubit<OrgGrantsState> {
         McpErrorKind.behind => GrantsErrorKind.olderData,
         McpErrorKind.recipientChanged => GrantsErrorKind.agentKeyChanged,
         McpErrorKind.expired => GrantsErrorKind.expired,
+        McpErrorKind.rotationPending => GrantsErrorKind.unknown,
         McpErrorKind.networkError => GrantsErrorKind.networkError,
         McpErrorKind.locked || McpErrorKind.unknown => GrantsErrorKind.unknown,
       };

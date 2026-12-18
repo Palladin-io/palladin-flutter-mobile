@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../../../core/crypto/envelope/envelope_contract.dart';
+import '../../../../core/crypto/recipient_key_wrapper.dart';
 import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../models/mcp_server_model.dart';
@@ -326,6 +328,70 @@ class McpCryptoService {
     'stateKeyVersion': material.stateKeyVersion,
   }, policy);
 
+  /// The `reason` and requested scope of an MCP access request. The core
+  /// checks the Agent's signature and every binding against [expected], which
+  /// comes from the session and the request route, never from the envelope.
+  ({String reason, McpGrantScope scope}) openAccessReason({
+    required Map<String, dynamic> envelope,
+    required List<Object?> vaultPrivateKeys,
+    required McpVaultKey vaultKey,
+    required Map<String, dynamic> agentSigningKey,
+    required Map<String, Object?> expected,
+  }) {
+    // The API names purposes and key kinds; the core binds registry numbers.
+    Map<String, Object?> numbered(Object? value) {
+      final envelope = Map<String, Object?>.from(value! as Map);
+      final descriptor = Map<String, Object?>.from(
+        envelope['descriptor']! as Map,
+      );
+      descriptor['purpose'] = EnvelopePurpose.parseWire(
+        descriptor['purpose'],
+      ).id;
+      return {...envelope, 'descriptor': descriptor};
+    }
+
+    final wrapped = Map<String, Object?>.from(
+      envelope['wrappedReasonDek']! as Map,
+    );
+    final wrapper = Map<String, Object?>.from(wrapped['descriptor']! as Map);
+    final kind = RecipientKeyKind.tryParse(wrapper['recipientKeyKind']);
+    if (kind == null) throw const FormatException('Unknown recipient key kind');
+    final opened =
+        jsonDecode(
+              core.mcpOpenAccessReason(
+                envelopeJson: jsonEncode({
+                  ...numbered(envelope),
+                  'wrappedReasonDek': {
+                    ...wrapped,
+                    'descriptor': {
+                      ...wrapper,
+                      'purpose': WrapperPurpose.parseWire(
+                        wrapper['purpose'],
+                      ).id,
+                      'recipientKeyKind': kind.id,
+                    },
+                  },
+                }),
+                privateKeysJson: jsonEncode([
+                  for (final key in vaultPrivateKeys) numbered(key),
+                ]),
+                vaultKey: vaultKey.handle,
+                // A hybrid reason is checked against the Agent's current key only.
+        agentSigningJson: jsonEncode({'current': agentSigningKey}),
+                expectedJson: jsonEncode(expected),
+              ),
+            )
+            as Map<String, dynamic>;
+    final scope = opened['mcpScope'] as Map<String, dynamic>;
+    return (
+      reason: opened['reason'] as String,
+      scope: McpGrantScope(
+        McpScopeKind.values.byName(scope['kind'] as String),
+        tools: (scope['tools'] as List?)?.cast<String>() ?? const [],
+      ),
+    );
+  }
+
   /// The approved proposal as the next catalog, and the next policy approving
   /// exactly its tools.
   Map<String, Object?> sealApprovedChange(
@@ -424,8 +490,12 @@ class McpCryptoService {
     required McpPackageRecipient recipient,
     required VaultSigner signer,
     required McpVaultKey vaultKey,
-    required Map<String, dynamic> openedCopy,
     required DateTime now,
+
+    /// The opened copy whose recipient and expiry a reseal keeps; null for a
+    /// member's new decision.
+    Map<String, dynamic>? openedCopy,
+    DateTime? expiresAt,
   }) {
     final revision = nextRevision(packageRevision);
     final scopeJson = {
@@ -451,11 +521,9 @@ class McpCryptoService {
         'vaultSigningPublication': signer.publication.toJson(),
         // The core refuses another Agent key than the copy names, and an
         // expired grant.
-        'basis': {
-          'kind': 'openedScope',
-          'copy': openedCopy,
-          'now': instant(now),
-        },
+        'basis': openedCopy == null
+            ? {'kind': 'newDecision'}
+            : {'kind': 'openedScope', 'copy': openedCopy, 'now': instant(now)},
       }),
       memberSecret: server.bytes,
       keyMemberSecret: key?.bytes,
@@ -484,7 +552,9 @@ class McpCryptoService {
                 .encode(base64Decode(recipient.publicKey))
                 .replaceAll('=', ''),
           },
-          'expiresAt': openedCopy['expiresAt'],
+          'expiresAt': openedCopy == null
+              ? (expiresAt == null ? null : instant(expiresAt))
+              : openedCopy['expiresAt'],
           'stateKeyVersion': material.stateKeyVersion,
         },
       ),

@@ -1978,5 +1978,11 @@
   "mcpCatalogPendingTitle": "Oczekująca zmiana katalogu",
   "mcpCatalogApprovedTitle": "Zatwierdzony katalog",
   "notifTitleMcpCatalogPending": "Zmiana katalogu",
-  "notifSubMcpCatalogPending": "Zgłoszenie: {agent}"
+  "notifSubMcpCatalogPending": "Zgłoszenie: {agent}",
+  "mcpRotationPending": "Wcześniejszy dostęp do tego serwera nie został jeszcze w pełni zakończony. Nowy dostęp będzie możliwy potem.",
+  "mcpReviewAccessTitle": "Prośba o dostęp do MCP",
+  "mcpReviewAgent": "Agent",
+  "mcpReviewRequested": "Wnioskowane narzędzia",
+  "mcpReviewAccessApproved": "Przyznano dostęp",
+  "mcpToolsNotInCatalog": "Poza katalogiem: {tools}"
 }

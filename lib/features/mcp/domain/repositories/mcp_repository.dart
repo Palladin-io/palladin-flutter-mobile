@@ -37,4 +37,20 @@ abstract interface class McpRepository {
   /// Approves exactly the change shown on [server], or rejects it. A change
   /// decided or replaced meanwhile fails as changed, so the newer one shows.
   Future<void> decideCatalogChange(McpServer server, {required bool approve});
+
+  /// Opens the pending access request [grantId] for the server [entryId].
+  Future<McpAccessRequest> accessRequest(
+    String vaultId,
+    String entryId,
+    String grantId,
+  );
+
+  /// Approves [request] with the member's [scope] and an optional end or use
+  /// limit, never both.
+  Future<void> approveAccess(
+    McpAccessRequest request,
+    McpGrantScope scope, {
+    DateTime? expiresAt,
+    int? queryLimit,
+  });
 }

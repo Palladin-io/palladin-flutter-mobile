@@ -55,6 +55,22 @@ class McpRemoteDatasource {
     ];
   }
 
+  /// A grant as the API returns it, with its encrypted reason unchanged.
+  Future<Map<String, dynamic>> grant(String vaultId, String grantId) async =>
+      (await _dio.get<Map<String, dynamic>>(
+        '/api/vaults/$vaultId/grants/$grantId',
+      )).data!;
+
+  Future<void> approveGrant(
+    String vaultId,
+    String entryId,
+    String grantId,
+    Map<String, Object?> approval,
+  ) => _dio.put<void>(
+    '${_path(vaultId, entryId)}/grants/$grantId/approve',
+    data: approval,
+  );
+
   Future<void> approveCatalogChange(
     String vaultId,
     String entryId,

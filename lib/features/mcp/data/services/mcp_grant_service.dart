@@ -9,6 +9,7 @@ import '../../../../core/utils/app_logger.dart';
 import '../../../grants/data/datasources/grants_remote_datasource.dart';
 import '../../../grants/data/models/grant_model.dart';
 import '../../../grants/domain/entities/grant.dart';
+import '../../../vault/data/datasources/agent_discovery_remote_datasource.dart';
 import '../../../vault/data/datasources/vault_remote_datasource.dart';
 import '../../../vault/data/services/vault_protocol/vault_signing_key.dart';
 import '../../../vault/data/services/vault_rotation_crypto_service.dart';
@@ -33,6 +34,7 @@ class McpGrantService {
     required this._vaults,
     required this._keys,
     required this._reader,
+    required this._discovery,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
   });
@@ -42,6 +44,7 @@ class McpGrantService {
   final VaultRemoteDatasource _vaults;
   final VaultRotationCryptoService _keys;
   final McpEntryReader _reader;
+  final AgentDiscoveryRemote _discovery;
   final McpCryptoService _crypto;
   final DateTime Function() _now;
 
@@ -200,6 +203,100 @@ class McpGrantService {
     return McpRepair(repaired: repaired, keyChanged: keyChanged);
   }
 
+  /// Opens a pending access request for [server]: the Agent's reason and the
+  /// scope it asked for, verified by the core against this route.
+  Future<McpOpenedRequest> openRequest(McpServer server, String grantId) async {
+    final session = _reader.session();
+    final vaultId = server.entry.vaultId;
+    final raw = await _remote.grant(vaultId, grantId);
+    final agentId = raw['agentId'];
+    if (raw['id'] != grantId ||
+        raw['vaultId'] != vaultId ||
+        raw['type'] != 'mcpAccess' ||
+        raw['status'] != 'pending' ||
+        raw['mcpEntryId'] != server.entry.id ||
+        agentId is! String) {
+      throw const McpException(McpErrorKind.changed);
+    }
+    final current = (await _discovery.list(
+      vaultId,
+    )).where((agent) => agent.agentId == agentId && agent.isCurrent).length;
+    if (current != 1) throw const McpException(McpErrorKind.unverified);
+    late ({String reason, McpGrantScope scope}) opened;
+    await _withVaultKey(session, vaultId, (vault, vaultKey) async {
+      opened = _crypto.openAccessReason(
+        envelope: raw['encryptedReason'] as Map<String, dynamic>,
+        vaultPrivateKeys: vault['vaultPrivateKeys'] as List,
+        vaultKey: vaultKey,
+        agentSigningKey: raw['agentSigningKey'] as Map<String, dynamic>,
+        expected: {
+          'organizationId': session.organizationId,
+          'vaultId': vaultId,
+          'entryId': server.entry.id,
+          'grantId': grantId,
+          'agentId': agentId,
+          'vaultAgentMessageKeySuiteId': vault['vaultAgentMessageKeySuiteId'],
+        },
+      );
+    });
+    session.requireCurrent();
+    return McpOpenedRequest(
+      grantId: grantId,
+      agentId: agentId,
+      agentName: raw['agentName'] as String?,
+      reason: opened.reason,
+      scope: opened.scope,
+      recipient: McpPackageRecipient(
+        agentId: agentId,
+        accessEpoch: raw['agentAccessEpoch'] as int,
+        publicKey: raw['agentPublicKey'] as String,
+        keySuiteId: raw['agentKeySuiteId'] as String,
+        keyVersion: raw['recipientAgentKeyVersion'] as int,
+      ),
+    );
+  }
+
+  /// Approves [request] for exactly [server] with the member's [scope]: the
+  /// first package names the Agent key the member approved now.
+  Future<void> approveRequest(
+    McpServer server,
+    McpOpenedRequest request,
+    McpGrantScope scope, {
+    DateTime? expiresAt,
+    int? queryLimit,
+  }) async {
+    if (!scope.isComplete) throw const McpException(McpErrorKind.changed);
+    // A former Agent could otherwise keep reading states sealed for it.
+    if (server.stateKeyRotationRequired) {
+      throw const McpException(McpErrorKind.rotationPending);
+    }
+    final session = _reader.session();
+    await _withPackages(session, server, (seal) async {
+      final sealed = seal(
+        grantId: request.grantId,
+        packageRevision: '0',
+        memberScope: null,
+        recipient: request.recipient,
+        scope: scope,
+        expiresAt: expiresAt,
+      );
+      session.requireCurrent();
+      await _remote.approveGrant(
+        server.entry.vaultId,
+        server.entry.id,
+        request.grantId,
+        {
+          'package': sealed['package'],
+          'memberScope': sealed['memberScope'],
+          'expiresAt': expiresAt == null
+              ? null
+              : McpCryptoService.instant(expiresAt),
+          'queryLimit': queryLimit,
+        },
+      );
+    });
+  }
+
   Future<void> _send(
     McpSession session,
     McpServer server,
@@ -252,14 +349,21 @@ class McpGrantService {
                 required memberScope,
                 required recipient,
                 scope,
+                expiresAt,
               }) {
-                final opened = _crypto.openGrantScope(
-                  material,
-                  vaultKey: vaultKey,
-                  grantId: grantId,
-                  packageRevision: packageRevision,
-                  envelope: memberScope,
-                );
+                final opened = memberScope == null
+                    ? null
+                    : _crypto.openGrantScope(
+                        material,
+                        vaultKey: vaultKey,
+                        grantId: grantId,
+                        packageRevision: packageRevision,
+                        envelope: memberScope,
+                      );
+                final chosen = scope ?? opened?.scope;
+                if (chosen == null) {
+                  throw const McpException(McpErrorKind.changed);
+                }
                 final sealed = _crypto.sealNextPackage(
                   material,
                   server: McpPackageSecret(
@@ -270,11 +374,12 @@ class McpGrantService {
                   key: key,
                   grantId: grantId,
                   packageRevision: packageRevision,
-                  scope: scope ?? opened.scope,
+                  scope: chosen,
                   recipient: recipient,
                   signer: signing,
                   vaultKey: vaultKey,
-                  openedCopy: opened.copy,
+                  openedCopy: opened?.copy,
+                  expiresAt: expiresAt,
                   now: _now(),
                 );
                 return {
@@ -356,9 +461,34 @@ typedef _PackageSealer =
     Map<String, Object?> Function({
       required String grantId,
       required String packageRevision,
-      required Map<String, dynamic> memberScope,
+
+      /// Null for a member's new decision.
+      required Map<String, dynamic>? memberScope,
       required McpPackageRecipient recipient,
 
       /// Null keeps the scope of the opened copy.
       McpGrantScope? scope,
+
+      /// Only for a new decision, which has no copy yet.
+      DateTime? expiresAt,
     });
+
+/// A pending access request opened by the member, with the Agent key the
+/// first package will name.
+final class McpOpenedRequest {
+  const McpOpenedRequest({
+    required this.grantId,
+    required this.agentId,
+    required this.agentName,
+    required this.reason,
+    required this.scope,
+    required this.recipient,
+  });
+
+  final String grantId;
+  final String agentId;
+  final String? agentName;
+  final String reason;
+  final McpGrantScope scope;
+  final McpPackageRecipient recipient;
+}

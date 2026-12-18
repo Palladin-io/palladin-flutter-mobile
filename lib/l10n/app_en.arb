@@ -5386,5 +5386,18 @@
         "type": "String"
       }
     }
+  },
+  "mcpRotationPending": "Earlier access to this server has not been fully ended yet. New access is possible after that.",
+  "mcpReviewAccessTitle": "MCP access request",
+  "mcpReviewAgent": "Agent",
+  "mcpReviewRequested": "Requested tools",
+  "mcpReviewAccessApproved": "Access granted",
+  "mcpToolsNotInCatalog": "Not in the catalog: {tools}",
+  "@mcpToolsNotInCatalog": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
   }
 }

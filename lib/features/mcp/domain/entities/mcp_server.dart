@@ -111,6 +111,7 @@ class McpServer {
     required this.shown,
     this.behind = false,
     this.catalogChange,
+    this.stateKeyRotationRequired = false,
   });
 
   /// The Entry revision this server was opened from. Access is only ever
@@ -156,6 +157,9 @@ class McpServer {
 
   /// A tool change waiting for a member's decision; only in approval mode.
   final McpCatalogChange? catalogChange;
+
+  /// An access ended; no new access until a member rotates the state key.
+  final bool stateKeyRotationRequired;
 }
 
 enum McpCatalogChangeKind { added, changed, removed }
@@ -202,4 +206,44 @@ final class McpRepair {
 
   final Set<String> repaired;
   final Set<String> keyChanged;
+}
+
+/// A pending MCP access request opened on this device.
+class McpAccessRequest {
+  const McpAccessRequest({
+    required this.grantId,
+    required this.agentId,
+    required this.agentName,
+    required this.reason,
+    required this.requestedScope,
+    required this.server,
+    required this.approval,
+  });
+
+  final String grantId;
+  final String agentId;
+  final String? agentName;
+
+  /// The Agent's own words, verified by the core.
+  final String reason;
+  final McpGrantScope requestedScope;
+
+  /// The server as it is approved now; tools null when unverified.
+  final McpServer server;
+
+  /// What the data layer needs to approve exactly this request.
+  final Object approval;
+
+  /// Requested tools the approved catalog does not offer.
+  List<String> get unknownTools {
+    final known = {
+      for (final tool in server.tools ?? const <McpTool>[]) tool.name,
+    };
+    return requestedScope.kind == McpScopeKind.selected
+        ? [
+            for (final name in requestedScope.tools)
+              if (!known.contains(name)) name,
+          ]
+        : const [];
+  }
 }

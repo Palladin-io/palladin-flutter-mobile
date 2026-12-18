@@ -6617,4 +6617,25 @@ class AppLocalizationsPl extends AppLocalizations {
   String notifSubMcpCatalogPending(String agent) {
     return 'Zgłoszenie: $agent';
   }
+
+  @override
+  String get mcpRotationPending =>
+      'Wcześniejszy dostęp do tego serwera nie został jeszcze w pełni zakończony. Nowy dostęp będzie możliwy potem.';
+
+  @override
+  String get mcpReviewAccessTitle => 'Prośba o dostęp do MCP';
+
+  @override
+  String get mcpReviewAgent => 'Agent';
+
+  @override
+  String get mcpReviewRequested => 'Wnioskowane narzędzia';
+
+  @override
+  String get mcpReviewAccessApproved => 'Przyznano dostęp';
+
+  @override
+  String mcpToolsNotInCatalog(String tools) {
+    return 'Poza katalogiem: $tools';
+  }
 }
