@@ -19,6 +19,10 @@ abstract interface class McpAddRepository {
     EntryEntity? keyEntry,
   });
 
+  /// Signs in in the system browser and lists the tools with the new token.
+  /// A sign-in the member closes or refuses saves nothing.
+  Future<McpAddTools> signIn();
+
   /// Creates the server, a Key Entry named [keyLabel] for a new key, and the
   /// first catalog and policy, in one request. Returns the Entry id.
   Future<String> save({

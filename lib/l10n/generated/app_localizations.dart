@@ -12030,6 +12030,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server sign-in does not meet the security rules. Use an API key.'**
   String get mcpAddOAuthRefused;
+
+  /// No description provided for @mcpAddSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get mcpAddSignIn;
+
+  /// No description provided for @mcpAddWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for sign-in'**
+  String get mcpAddWaiting;
+
+  /// No description provided for @mcpAddNotCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in not completed'**
+  String get mcpAddNotCompleted;
+
+  /// No description provided for @mcpAddUseApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an API key'**
+  String get mcpAddUseApiKey;
 }
 
 class _AppLocalizationsDelegate

@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'dart:async';
 
@@ -37,6 +38,9 @@ import '../../features/mcp/data/services/mcp_dependency_service.dart';
 import '../../features/mcp/data/services/mcp_grant_service.dart';
 import '../../features/mcp/data/repositories/mcp_add_repository_impl.dart';
 import '../../features/mcp/data/services/mcp_new_server_sealer.dart';
+import '../../features/mcp/data/upstream/mcp_oauth_callbacks.dart';
+import '../../features/mcp/data/upstream/mcp_oauth_client.dart';
+import '../../features/mcp/data/upstream/mcp_upstream.dart';
 import '../../features/mcp/domain/repositories/mcp_add_repository.dart';
 import '../../features/mcp/data/services/mcp_server_editing.dart';
 import '../../features/mcp/data/services/mcp_state_key_rotation.dart';
@@ -405,8 +409,22 @@ void configureDependencies(EnvConfig config) {
   // Custom-scheme and verified https app links. Singleton — owns the link
   // stream subscription for the whole session; the app-level listener routes
   // resolved links via GoRouter.
+  // The MCP sign-in callback is a verified https link on the same host; a
+  // missing host offers no sign-in.
+  getIt.registerLazySingleton<McpOAuthCallbacks>(
+    () => McpOAuthCallbacks(
+      redirectUri: switch (Uri.tryParse(config.sharingWebOrigin)) {
+        final origin? when origin.scheme == 'https' && origin.host.isNotEmpty =>
+          Uri.parse('${origin.origin}/oauth/mcp/callback'),
+        _ => null,
+      },
+    ),
+  );
   getIt.registerLazySingleton<DeepLinkService>(
-    () => DeepLinkService(webOrigin: config.sharingWebOrigin),
+    () => DeepLinkService(
+      webOrigin: config.sharingWebOrigin,
+      consume: getIt<McpOAuthCallbacks>().accept,
+    ),
   );
 
   // Default Vault provisioning
@@ -857,6 +875,13 @@ void configureDependencies(EnvConfig config) {
       sealer: McpNewServerSealer(
         entryCrypto: getIt<EntryV2CryptoService>(),
         grants: getIt<McpGrantService>(),
+      ),
+      oauth: McpOAuthClient(
+        upstream: McpUpstream(),
+        callbacks: getIt<McpOAuthCallbacks>(),
+        // The system browser, never a view inside the app (RFC 8252).
+        launch: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
+        clientName: 'Palladin',
       ),
     ),
   );

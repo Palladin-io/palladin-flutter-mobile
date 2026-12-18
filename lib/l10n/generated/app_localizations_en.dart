@@ -6929,4 +6929,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpAddOAuthRefused =>
       'The server sign-in does not meet the security rules. Use an API key.';
+
+  @override
+  String get mcpAddSignIn => 'Sign in';
+
+  @override
+  String get mcpAddWaiting => 'Waiting for sign-in';
+
+  @override
+  String get mcpAddNotCompleted => 'Sign-in not completed';
+
+  @override
+  String get mcpAddUseApiKey => 'Use an API key';
 }

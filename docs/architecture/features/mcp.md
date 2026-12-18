@@ -114,8 +114,23 @@ catalog and policy (`McpNewServerSealer`, shared with submission approval) in on
 Requests to the server and to authorization servers use `McpUpstream`: a separate HTTP client
 without Palladin credentials, public `https:` addresses only, no redirect with a credential,
 timeouts and a byte limit. The key, header values and the address stay in the repository's
-memory and are dropped when the page closes or the Vault locks. The OAuth sign-in itself is not
-implemented yet.
+memory and are dropped when the page closes or the Vault locks.
+
+OAuth sign-in (RFC 8252): the page shows the authorization server's host first, then
+`McpOAuthClient` opens the authorization URL in the external system browser (`url_launcher`,
+`LaunchMode.externalApplication`) with PKCE S256, a fresh `state` and `resource`, using the client
+metadata document when the server advertises it with `iss`, otherwise a new public DCR
+registration. The callback `https://<web host>/oauth/mcp/callback` arrives as a verified App Link;
+`DeepLinkService` hands it to `McpOAuthCallbacks`, which holds the one pending `state` in memory,
+accepts exactly one matching callback, never routes the link, and ends the wait on lock, cancel or
+after 5 minutes. The answer is checked in order: address, `state`, `iss`, result; only then is the
+code exchanged. The tokens list the tools and are sealed as the first token state; the account the
+provider names is shown and stored. Without a configured web host no sign-in is offered. Untested
+on a device so far.
+
+The web panel must list the path in its App Link associations (`build/app-link-associations.mjs`:
+`{ '/': '/oauth/mcp/callback' }` in the iOS components) and the client metadata document must
+contain `https://<web origin>/oauth/mcp/callback` (`PALLADIN_MCP_MOBILE_REDIRECT`).
 
 ## Edit
 

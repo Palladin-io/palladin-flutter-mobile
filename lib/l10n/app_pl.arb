@@ -2076,5 +2076,9 @@
   "mcpAddTimeout": "Serwer nie odpowiedział na czas.",
   "mcpAddTooLarge": "Serwer podaje zbyt wiele narzędzi.",
   "mcpAddInvalidResponse": "Nie udało się odczytać odpowiedzi serwera.",
-  "mcpAddOAuthRefused": "Logowanie serwera nie spełnia zasad bezpieczeństwa. Użyj klucza API."
+  "mcpAddOAuthRefused": "Logowanie serwera nie spełnia zasad bezpieczeństwa. Użyj klucza API.",
+  "mcpAddSignIn": "Zaloguj się",
+  "mcpAddWaiting": "Oczekiwanie na logowanie",
+  "mcpAddNotCompleted": "Logowanie nieukończone",
+  "mcpAddUseApiKey": "Użyj klucza API"
 }

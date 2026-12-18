@@ -5713,5 +5713,9 @@
   "mcpAddTimeout": "The server did not answer in time.",
   "mcpAddTooLarge": "The server lists too many tools.",
   "mcpAddInvalidResponse": "The server answer could not be read.",
-  "mcpAddOAuthRefused": "The server sign-in does not meet the security rules. Use an API key."
+  "mcpAddOAuthRefused": "The server sign-in does not meet the security rules. Use an API key.",
+  "mcpAddSignIn": "Sign in",
+  "mcpAddWaiting": "Waiting for sign-in",
+  "mcpAddNotCompleted": "Sign-in not completed",
+  "mcpAddUseApiKey": "Use an API key"
 }

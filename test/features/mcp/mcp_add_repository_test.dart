@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/mcp/data/repositories/mcp_add_repository_impl.dart';
 import 'package:mobile_palladin/features/mcp/data/services/mcp_new_server_sealer.dart';
+import 'package:mobile_palladin/features/mcp/data/upstream/mcp_oauth_callbacks.dart';
+import 'package:mobile_palladin/features/mcp/data/upstream/mcp_oauth_client.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_add.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/vault/data/datasources/entry_remote_datasource.dart';
@@ -34,9 +37,23 @@ void main() {
   final keyId = mcpKeyEntryId;
   final created = <Map<String, Object?>>[];
   final vaultKey = testVaultKey(4);
+  final redirect = Uri.parse(
+    'https://panel.example.invalid/oauth/mcp/callback',
+  );
+  final callbacks = McpOAuthCallbacks(redirectUri: redirect);
+  final launched = <Uri>[];
+  late Uri Function(Uri url) browser;
 
   setUp(() {
     created.clear();
+    launched.clear();
+    browser = (url) => redirect.replace(
+      queryParameters: {
+        'code': 'synthetic-code',
+        'state': url.queryParameters['state'],
+        'iss': 'https://auth.example.com',
+      },
+    );
     harness = McpReaderHarness();
     remote = FakeMcpRemote()..created = created;
     provider = FakeMcpProvider()
@@ -110,6 +127,18 @@ void main() {
       sealer: McpNewServerSealer(
         entryCrypto: const EntryV2CryptoService(),
         grants: mcpGrantService(harness, remote),
+      ),
+      oauth: McpOAuthClient(
+        upstream: provider.upstream(),
+        callbacks: callbacks,
+        launch: (url) async {
+          launched.add(url);
+          // The provider answers in the browser; the app gets the link.
+          scheduleMicrotask(() => callbacks.accept(browser(url)));
+          return true;
+        },
+        clientName: 'Palladin',
+        now: () => DateTime.utc(2026, 12, 18, 12),
       ),
       upstream: provider.upstream(),
       crypto: hostMcpCrypto,
@@ -262,5 +291,134 @@ void main() {
       ),
       McpAddErrorKind.locked,
     );
+  });
+
+  group('sign-in', () {
+    void serveProvider({bool iss = true}) {
+      provider
+        ..apiKey = (
+          name: 'Authorization',
+          value: 'Bearer synthetic-access-token',
+        )
+        ..documents.addAll({
+          'https://mcp.example.com/.well-known/oauth-protected-resource/mcp':
+              FakeAnswer.json({
+                'resource': fakeMcpUrl,
+                'authorization_servers': ['https://auth.example.com'],
+                'scopes_supported': ['mcp'],
+              }),
+          'https://auth.example.com/.well-known/oauth-authorization-server':
+              FakeAnswer.json({
+                'issuer': 'https://auth.example.com',
+                'authorization_endpoint': 'https://auth.example.com/authorize',
+                'token_endpoint': 'https://auth.example.com/token',
+                'registration_endpoint': 'https://auth.example.com/register',
+                'code_challenge_methods_supported': ['S256'],
+                'authorization_response_iss_parameter_supported': iss,
+                'scopes_supported': ['mcp', 'offline_access'],
+              }),
+          'https://auth.example.com/register': FakeAnswer.json({
+            'client_id': 'synthetic-client',
+            'token_endpoint_auth_method': 'none',
+          }, status: 201),
+          'https://auth.example.com/token': FakeAnswer.json({
+            'access_token': 'synthetic-access-token',
+            'token_type': 'Bearer',
+            'expires_in': 3600,
+            'refresh_token': 'synthetic-refresh-token',
+            'scope': 'mcp offline_access',
+          }),
+        });
+    }
+
+    test(
+      'signs in, lists with the token and saves the tokens sealed',
+      () async {
+        serveProvider();
+        repository.read(fakeMcpUrl);
+        final detection = await repository.detect();
+        expect(detection.authKind, McpAuthKind.oauth);
+        expect(detection.signInHost, 'auth.example.com');
+        final tools = await repository.signIn();
+        expect(tools.tools.single.name, 'query-run');
+        expect(tools.automaticRefresh, isTrue);
+        // PKCE, a fresh state and the resource in the browser request.
+        final url = launched.single;
+        expect(url.queryParameters['code_challenge_method'], 'S256');
+        expect(url.queryParameters['resource'], fakeMcpUrl);
+        expect(url.queryParameters['redirect_uri'], redirect.toString());
+        final token = provider.requests.firstWhere(
+          (request) => request.uri.path == '/token',
+        );
+        final form = Uri.splitQueryString(token.body);
+        expect(form['code'], 'synthetic-code');
+        expect(form['code_verifier'], hasLength(43));
+        expect(form['client_id'], 'synthetic-client');
+
+        await repository.save(vaultId: mcpVaultId, name: 'Docs', keyLabel: '');
+        final body = created.single;
+        expect(body.containsKey('keyEntry'), isFalse);
+        expect(body['tokenState'], isA<Map>());
+        final secret = await const EntryV2CryptoService().openMemberSecret(
+          entryKey: (body['entry']! as Map)['entryKey'] as Map<String, dynamic>,
+          memberSecret:
+              (body['entry']! as Map)['memberSecret'] as Map<String, dynamic>,
+          vaultKey: vaultKey,
+          organizationId: mcpScope['organizationId']!,
+          vaultId: mcpVaultId,
+          entryId: serverId,
+        );
+        final auth = (secret['content'] as Map)['auth'] as Map;
+        expect(auth['kind'], 'oauth');
+        expect(auth['issuer'], 'https://auth.example.com');
+        expect(auth['resource'], fakeMcpUrl);
+        expect(auth['scopes'], ['mcp', 'offline_access']);
+      },
+    );
+
+    test(
+      'an answer from another issuer is refused before the code is sent',
+      () async {
+        serveProvider();
+        browser = (url) => redirect.replace(
+          queryParameters: {
+            'code': 'synthetic-code',
+            'state': url.queryParameters['state'],
+            'iss': 'https://evil.example.com',
+          },
+        );
+        repository.read(fakeMcpUrl);
+        await repository.detect();
+        expect(await failure(repository.signIn), McpAddErrorKind.oauthRefused);
+        expect(
+          provider.requests.where((request) => request.uri.path == '/token'),
+          isEmpty,
+        );
+      },
+    );
+
+    test('a refused sign-in saves nothing and can be repeated', () async {
+      serveProvider();
+      browser = (url) => redirect.replace(
+        queryParameters: {
+          'error': 'access_denied',
+          'state': url.queryParameters['state'],
+          'iss': 'https://auth.example.com',
+        },
+      );
+      repository.read(fakeMcpUrl);
+      await repository.detect();
+      expect(
+        await failure(repository.signIn),
+        McpAddErrorKind.signInNotCompleted,
+      );
+      expect(
+        await failure(
+          () =>
+              repository.save(vaultId: mcpVaultId, name: 'Docs', keyLabel: ''),
+        ),
+        McpAddErrorKind.invalidInput,
+      );
+    });
   });
 }

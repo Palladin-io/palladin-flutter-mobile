@@ -6984,4 +6984,16 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get mcpAddOAuthRefused =>
       'Logowanie serwera nie spełnia zasad bezpieczeństwa. Użyj klucza API.';
+
+  @override
+  String get mcpAddSignIn => 'Zaloguj się';
+
+  @override
+  String get mcpAddWaiting => 'Oczekiwanie na logowanie';
+
+  @override
+  String get mcpAddNotCompleted => 'Logowanie nieukończone';
+
+  @override
+  String get mcpAddUseApiKey => 'Użyj klucza API';
 }

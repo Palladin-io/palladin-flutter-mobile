@@ -162,4 +162,63 @@ void main() {
     expect(popped, ['entry']);
     verify(() => add.clear()).called(greaterThan(0));
   });
+
+  testWidgets('the sign-in host is shown before signing in', (tester) async {
+    when(() => add.read(any())).thenReturn(source);
+    when(() => add.detect()).thenAnswer(
+      (_) async => const McpAddDetection(
+        authKind: McpAuthKind.oauth,
+        signInHost: 'auth.example.com',
+      ),
+    );
+    var attempts = 0;
+    when(() => add.signIn()).thenAnswer((_) async {
+      if (attempts++ == 0) {
+        throw const McpAddException(McpAddErrorKind.signInNotCompleted);
+      }
+      return McpAddTools(
+        tools: [testMcpTool('query-run')],
+        skippedToolCount: 0,
+        account: 'synthetic@example.invalid',
+        automaticRefresh: true,
+      );
+    });
+    await open(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      'https://mcp.example.com/mcp',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('auth.example.com'), findsOneWidget);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign-in not completed'), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(findText('synthetic@example.invalid'), findsOneWidget);
+  });
+
+  testWidgets('an API key can be used instead of the sign-in', (tester) async {
+    when(() => add.read(any())).thenReturn(source);
+    when(() => add.detect()).thenAnswer(
+      (_) async => const McpAddDetection(
+        authKind: McpAuthKind.oauth,
+        signInHost: 'auth.example.com',
+      ),
+    );
+    await open(tester);
+    await tester.enterText(
+      find.byType(TextField),
+      'https://mcp.example.com/mcp',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use an API key'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test connection'), findsOneWidget);
+    verifyNever(() => add.signIn());
+  });
 }

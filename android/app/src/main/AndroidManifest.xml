@@ -53,6 +53,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${entrySharingHost}" android:pathPrefix="/agent-pairing/" />
             </intent-filter>
+            <!-- app_links: the MCP sign-in callback
+                 https://<web host>/oauth/mcp/callback, taken by the pending
+                 sign-in and never routed in the app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${entrySharingHost}" android:path="/oauth/mcp/callback" />
+            </intent-filter>
         </activity>
         <activity
             android:name=".sharing.EntryShareLinkActivity"

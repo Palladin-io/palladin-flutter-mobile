@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../domain/entities/mcp_add.dart';
+import '../../domain/entities/mcp_server.dart';
 import '../../domain/repositories/mcp_add_repository.dart';
 
 sealed class McpAddState {
@@ -110,6 +111,49 @@ class McpAddCubit extends Cubit<McpAddState> {
         ),
       );
     }
+  }
+
+  /// Signs in in the system browser; the screen waits meanwhile.
+  Future<void> signIn() async {
+    final current = state;
+    if (current is! McpAddKey || current.busy) return;
+    emit(
+      McpAddKey(
+        source: current.source,
+        detection: current.detection,
+        busy: true,
+      ),
+    );
+    try {
+      final tools = await repository.signIn();
+      if (!isClosed) {
+        emit(McpAddConnected(source: current.source, tools: tools));
+      }
+    } on McpAddException catch (error) {
+      if (isClosed) return;
+      emit(
+        McpAddKey(
+          source: current.source,
+          detection: current.detection,
+          error: error.kind,
+        ),
+      );
+    }
+  }
+
+  /// The member prefers an API key to the offered sign-in.
+  void useApiKey() {
+    final current = state;
+    if (current is! McpAddKey || current.busy) return;
+    emit(
+      McpAddKey(
+        source: current.source,
+        detection: McpAddDetection(
+          authKind: McpAuthKind.apiKey,
+          signInHost: current.detection.signInHost,
+        ),
+      ),
+    );
   }
 
   Future<void> save({

@@ -20,6 +20,9 @@ enum McpAddErrorKind {
 
   /// The OAuth answers broke a rule; the member may use an API key.
   oauthRefused,
+
+  /// The member closed the sign-in, refused it, or the provider failed.
+  signInNotCompleted,
   locked,
   forbidden,
   unknown,
@@ -68,8 +71,19 @@ class McpAddDetection {
 
 /// The tools a connection listed, before the server is saved.
 class McpAddTools {
-  const McpAddTools({required this.tools, required this.skippedToolCount});
+  const McpAddTools({
+    required this.tools,
+    required this.skippedToolCount,
+    this.account,
+    this.automaticRefresh,
+  });
 
   final List<McpTool> tools;
   final int skippedToolCount;
+
+  /// The signed-in account as the provider names it; nothing confirms it.
+  final String? account;
+
+  /// Null for an API key.
+  final bool? automaticRefresh;
 }

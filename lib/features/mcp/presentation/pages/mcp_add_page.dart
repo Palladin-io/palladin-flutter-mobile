@@ -20,6 +20,7 @@ import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../vault/presentation/widgets/entry_form_widgets.dart';
 import '../../domain/entities/mcp_add.dart';
+import '../../domain/entities/mcp_server.dart';
 import '../../domain/repositories/mcp_add_repository.dart';
 import '../../domain/repositories/mcp_repository.dart';
 import '../cubit/mcp_add_cubit.dart';
@@ -140,6 +141,9 @@ class _McpAddViewState extends State<_McpAddView> {
               padding: AppScreen.screenPadding,
               child: SkeletonBox(height: 160),
             ),
+            final McpAddKey key
+                when key.detection.authKind == McpAuthKind.oauth =>
+              _signInStage(l10n, key),
             final McpAddKey key => _keyStage(l10n, key),
             final McpAddConnected connected => _toolsStage(l10n, connected),
             McpAddSaved() => const SizedBox.shrink(),
@@ -198,6 +202,45 @@ class _McpAddViewState extends State<_McpAddView> {
           : () => context.read<McpAddCubit>().start(_input.text),
     ),
   );
+
+  /// The sign-in host is always shown before the browser opens.
+  Widget _signInStage(AppLocalizations l10n, McpAddKey state) {
+    final cubit = context.read<McpAddCubit>();
+    return _form(
+      children: [
+        _row(l10n.mcpFieldHost, state.source.host),
+        if (state.detection.signInHost case final host?)
+          _row(l10n.mcpFieldSignInHost, host),
+        if (state.busy)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.section),
+            child: Text(
+              l10n.mcpAddWaiting,
+              style: TextStyle(
+                color: AppColors.onSurfaceSubtle(Theme.of(context).brightness),
+                fontSize: 13,
+              ),
+            ),
+          ),
+        _error(switch (state.error) {
+          null => null,
+          final kind => mcpAddErrorMessage(l10n, kind),
+        }),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: state.busy ? null : cubit.useApiKey,
+            child: Text(l10n.mcpAddUseApiKey),
+          ),
+        ),
+      ],
+      footer: PrimaryButton(
+        label: state.error == null ? l10n.mcpAddSignIn : l10n.mcpAddTryAgain,
+        isLoading: state.busy,
+        onPressed: state.busy ? null : cubit.signIn,
+      ),
+    );
+  }
 
   Widget _keyStage(AppLocalizations l10n, McpAddKey state) {
     final source = state.source;
@@ -320,6 +363,13 @@ class _McpAddViewState extends State<_McpAddView> {
                           onChanged: (_) => setState(() {}),
                         ),
                         _row(l10n.mcpFieldHost, state.source.host),
+                        if (state.tools.account case final account?)
+                          _row(
+                            l10n.mcpAddAccount,
+                            isolatedSuppliedText(account),
+                          ),
+                        if (state.tools.automaticRefresh == false)
+                          _row(l10n.mcpFieldRefresh, l10n.mcpRefreshManual),
                         _error(switch (state.error) {
                           null => null,
                           final kind => mcpAddErrorMessage(l10n, kind),
@@ -374,6 +424,7 @@ String mcpAddErrorMessage(AppLocalizations l10n, McpAddErrorKind kind) =>
       McpAddErrorKind.tooLarge => l10n.mcpAddTooLarge,
       McpAddErrorKind.invalidResponse => l10n.mcpAddInvalidResponse,
       McpAddErrorKind.oauthRefused => l10n.mcpAddOAuthRefused,
+      McpAddErrorKind.signInNotCompleted => l10n.mcpAddNotCompleted,
       McpAddErrorKind.forbidden => l10n.entryErrorForbidden,
       McpAddErrorKind.locked ||
       McpAddErrorKind.unknown => l10n.entryErrorUnknown,

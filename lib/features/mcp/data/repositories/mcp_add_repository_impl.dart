@@ -20,6 +20,7 @@ import '../services/mcp_entry_reader.dart';
 import '../services/mcp_new_server_sealer.dart';
 import '../services/mcp_new_server_secret.dart';
 import '../upstream/mcp_config_input.dart';
+import '../upstream/mcp_oauth_client.dart';
 import '../upstream/mcp_oauth_rules.dart';
 import '../upstream/mcp_sign_in_discovery.dart';
 import '../upstream/mcp_tools_client.dart';
@@ -39,11 +40,16 @@ class _Flow {
   final McpSourceServer source;
   final headers = <McpHeader>[];
   ({String headerName, String prefix, String? value, String? keyEntryId})? key;
+  McpSignInOffer? offer;
+  String? clientMetadataUrl;
+  McpSignedIn? signedIn;
   Map<String, dynamic>? catalog;
 
   void wipe() {
     headers.clear();
     key = null;
+    signedIn?.tokenState.clear();
+    signedIn = null;
     catalog?.clear();
   }
 }
@@ -56,6 +62,7 @@ class McpAddRepositoryImpl implements McpAddRepository {
     required this._entries,
     required this._vaultCrypto,
     required this._sealer,
+    required this._oauth,
     McpUpstream? upstream,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
@@ -67,6 +74,7 @@ class McpAddRepositoryImpl implements McpAddRepository {
   final EntryRemoteDatasource _entries;
   final VaultCryptoService _vaultCrypto;
   final McpNewServerSealer _sealer;
+  final McpOAuthClient _oauth;
   final McpUpstream _upstream;
   final McpCryptoService _crypto;
   final DateTime Function() _now;
@@ -127,16 +135,20 @@ class McpAddRepositoryImpl implements McpAddRepository {
         throw const McpAddException(McpAddErrorKind.unreachable);
       }
       try {
+        final clientMetadataUrl = await _remote.oauthClientMetadataUrl();
         final offer = await McpSignInDiscovery(_upstream).offer(
           flow.source.url,
           probe.challenge,
-          clientMetadataUrl: await _remote.oauthClientMetadataUrl(),
+          clientMetadataUrl: clientMetadataUrl,
         );
         flow.session.requireCurrent();
+        // Without a callback address this app cannot sign in.
+        final usable = offer.client != null && _oauth.redirectUri != null;
+        flow
+          ..offer = usable ? offer : null
+          ..clientMetadataUrl = clientMetadataUrl;
         return McpAddDetection(
-          authKind: offer.client == null
-              ? McpAuthKind.apiKey
-              : McpAuthKind.oauth,
+          authKind: usable ? McpAuthKind.oauth : McpAuthKind.apiKey,
           signInHost: Uri.parse(offer.server.issuer).host,
         );
       } on McpOAuthException catch (error) {
@@ -217,6 +229,50 @@ class McpAddRepositoryImpl implements McpAddRepository {
   }
 
   @override
+  Future<McpAddTools> signIn() {
+    final flow = _current();
+    final offer = flow.offer;
+    if (offer == null) {
+      throw const McpAddException(McpAddErrorKind.oauthRefused);
+    }
+    return _guard(() async {
+      final signedIn = await _oauth.signIn(
+        offer,
+        serverUrl: flow.source.url,
+        clientMetadataUrl: flow.clientMetadataUrl,
+      );
+      try {
+        flow.session.requireCurrent();
+        // The token goes to the server alone.
+        final pages = await McpToolsClient(_upstream)
+            .list(Uri.parse(flow.source.url), {
+              for (final h in flow.headers) h.name: h.value,
+              'Authorization': 'Bearer ${signedIn.tokenState['accessToken']}',
+            });
+        flow.session.requireCurrent();
+        final catalog = _catalog(pages);
+        flow
+          ..signedIn = signedIn
+          ..key = null
+          ..catalog = catalog;
+        return McpAddTools(
+          tools: _crypto.tools(catalog, const {
+            'classifications': <Object?>[],
+          }, now: _now()),
+          skippedToolCount: catalog['skippedToolCount'] as int,
+          account: signedIn.accountLabel ?? signedIn.subject,
+          automaticRefresh: signedIn.refreshes,
+        );
+      } catch (_) {
+        if (!identical(flow.signedIn, signedIn)) {
+          signedIn.tokenState.clear();
+        }
+        rethrow;
+      }
+    });
+  }
+
+  @override
   Future<String> save({
     required String vaultId,
     required String name,
@@ -225,8 +281,9 @@ class McpAddRepositoryImpl implements McpAddRepository {
   }) {
     final flow = _current();
     final key = flow.key;
+    final signedIn = flow.signedIn;
     final catalog = flow.catalog;
-    if (key == null || catalog == null) {
+    if ((key == null && signedIn == null) || catalog == null) {
       throw const McpAddException(McpAddErrorKind.invalidInput);
     }
     return _guard(() async {
@@ -243,24 +300,34 @@ class McpAddRepositoryImpl implements McpAddRepository {
       );
       Map<String, Object?>? secret;
       try {
-        final newKey = key.keyEntryId == null;
+        final newKey = key != null && key.keyEntryId == null;
         final ids = await _entries.issueCreationChallenges(
           vaultId,
           count: newKey ? 2 : 1,
         );
         session.requireCurrent();
         final entryId = ids.first;
-        final keyEntryId = key.keyEntryId ?? ids.last;
+        final keyEntryId = key == null ? null : key.keyEntryId ?? ids.last;
         secret = newMcpServerSecret(
           label: name,
           description: null,
           content: {
             'server': {'url': flow.source.url, 'host': flow.source.host},
-            'auth': {
-              'kind': 'header',
-              'headerName': key.headerName,
-              'prefix': key.prefix,
-            },
+            'auth': key != null
+                ? {
+                    'kind': 'header',
+                    'headerName': key.headerName,
+                    'prefix': key.prefix,
+                  }
+                : {
+                    'kind': 'oauth',
+                    'issuer': signedIn!.issuer,
+                    'resource': signedIn.resource,
+                    'scopes': signedIn.scopes,
+                    'preRegisteredClient': null,
+                    'subject': signedIn.subject,
+                    'accountLabel': signedIn.accountLabel,
+                  },
             'extraHeaders': [
               for (final h in flow.headers) {'name': h.name, 'value': h.value},
             ],
@@ -274,17 +341,19 @@ class McpAddRepositoryImpl implements McpAddRepository {
               entryId: entryId,
               secret: secret!,
               catalog: catalog,
-              tokenState: null,
+              tokenState: signedIn?.tokenState,
               newKey: newKey
                   ? (
-                      entryId: keyEntryId,
+                      entryId: keyEntryId!,
                       secret: newMcpKeySecret(keyLabel, key.value!),
                     )
                   : null,
               existingKey: existing,
             )).server;
-        final keyEntity = newKey ? null : _reader.find(vaultId, keyEntryId);
-        if (!newKey && keyEntity?.type != EntryType.key) {
+        final keyEntity = newKey || keyEntryId == null
+            ? null
+            : _reader.find(vaultId, keyEntryId);
+        if (keyEntryId != null && !newKey && keyEntity?.type != EntryType.key) {
           throw const McpAddException(McpAddErrorKind.invalidInput);
         }
         final server = keyEntity == null
@@ -313,6 +382,8 @@ class McpAddRepositoryImpl implements McpAddRepository {
 
   @override
   void clear() {
+    // A sign-in waiting in the browser ends with the add.
+    _oauth.cancel();
     _flow?.wipe();
     _flow = null;
   }
@@ -388,6 +459,15 @@ class McpAddRepositoryImpl implements McpAddRepository {
         McpUpstreamCode.tooLarge => McpAddErrorKind.tooLarge,
         McpUpstreamCode.invalidResponse => McpAddErrorKind.invalidResponse,
         _ => McpAddErrorKind.unreachable,
+      });
+    } on McpOAuthException catch (error) {
+      throw McpAddException(switch (error.code) {
+        McpOAuthCode.cancelled ||
+        McpOAuthCode.accessDenied => McpAddErrorKind.signInNotCompleted,
+        McpOAuthCode.unavailable => McpAddErrorKind.oauthRefused,
+        McpOAuthCode.invalidGrant ||
+        McpOAuthCode.providerError => McpAddErrorKind.signInNotCompleted,
+        _ => McpAddErrorKind.oauthRefused,
       });
     } on McpException catch (error) {
       throw McpAddException(
