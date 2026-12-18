@@ -1964,5 +1964,7 @@
   "mcpAddExtraHeaders": "Dodatkowe nagłówki",
   "mcpAgentKeyChanged": "{agent} używa teraz innego klucza. Najpierw odbierz dostęp, potem nadaj go ponownie.",
   "mcpAgentKeyChangedAny": "Agent używa teraz innego klucza. Najpierw odbierz dostęp, potem nadaj go ponownie.",
-  "mcpGrantExpired": "Ten dostęp wygasł."
+  "mcpGrantExpired": "Ten dostęp wygasł.",
+  "mcpAgentKeyLabel": "Klucz Agenta",
+  "mcpAgentKeyNotApproved": "Niezatwierdzony. Odbierz dostęp, potem nadaj go ponownie."
 }

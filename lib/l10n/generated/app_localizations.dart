@@ -11344,6 +11344,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This access has expired.'**
   String get mcpGrantExpired;
+
+  /// No description provided for @mcpAgentKeyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent key'**
+  String get mcpAgentKeyLabel;
+
+  /// No description provided for @mcpAgentKeyNotApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not approved. Revoke access, then grant it again.'**
+  String get mcpAgentKeyNotApproved;
 }
 
 class _AppLocalizationsDelegate

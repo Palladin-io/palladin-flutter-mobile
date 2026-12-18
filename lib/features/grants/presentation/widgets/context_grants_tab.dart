@@ -34,6 +34,7 @@ class ContextGrantsTab extends StatelessWidget {
     this.vaultId,
     this.entryId,
     this.mcpVaultId,
+    this.keyChangedGrantIds = const {},
     required this.emptyTitle,
     required this.emptyHint,
     // Leading gap is owned by the host (AppScreen.appBar, a tab bar, or a
@@ -53,6 +54,9 @@ class ContextGrantsTab extends StatelessWidget {
   /// Set for an MCP server [entryId]: its Vault, whose whole-Vault access also
   /// covers the server.
   final String? mcpVaultId;
+
+  /// MCP grants whose Agent key no member approved.
+  final Set<String> keyChangedGrantIds;
   final String emptyTitle;
   final String emptyHint;
 
@@ -72,6 +76,7 @@ class ContextGrantsTab extends StatelessWidget {
         ),
       child: _ContextGrantsView(
         forMcpServer: mcpVaultId != null,
+        keyChangedGrantIds: keyChangedGrantIds,
         emptyTitle: emptyTitle,
         emptyHint: emptyHint,
         contentPadding: contentPadding,
@@ -83,12 +88,14 @@ class ContextGrantsTab extends StatelessWidget {
 class _ContextGrantsView extends StatelessWidget {
   const _ContextGrantsView({
     required this.forMcpServer,
+    required this.keyChangedGrantIds,
     required this.emptyTitle,
     required this.emptyHint,
     required this.contentPadding,
   });
 
   final bool forMcpServer;
+  final Set<String> keyChangedGrantIds;
   final String emptyTitle;
   final String emptyHint;
   final EdgeInsets contentPadding;
@@ -253,6 +260,9 @@ class _ContextGrantsView extends StatelessWidget {
                         isChangingScope:
                             state.changingGrantId == state.grants[i].id,
                         coversMcpServer: forMcpServer,
+                        agentKeyNotApproved: keyChangedGrantIds.contains(
+                          state.grants[i].id,
+                        ),
                         canManage: canManage,
                         onChangeScope:
                             state.grants[i].mcpScope == null ||

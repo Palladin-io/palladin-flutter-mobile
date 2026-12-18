@@ -34,6 +34,8 @@ final class McpServerLoaded extends McpServerState {
     this.pendingSetting,
     this.error,
     this.errorTick = 0,
+    this.accessTick = 0,
+    this.keyChangedGrantIds = const {},
   });
 
   final McpServer server;
@@ -47,6 +49,12 @@ final class McpServerLoaded extends McpServerState {
   /// A failed write; [errorTick] changes with each one.
   final McpErrorKind? error;
   final int errorTick;
+
+  /// Changes when access was renewed and its cards must be read again.
+  final int accessTick;
+
+  /// Grants whose Agent key no member approved; they need a revoke.
+  final Set<String> keyChangedGrantIds;
 
   bool isOn(McpSetting setting) => switch (pendingSetting) {
     (final pending, final value) when pending == setting => value,
@@ -77,6 +85,11 @@ class McpServerCubit extends Cubit<McpServerState> {
   final String entryId;
   late final StreamSubscription<String> _updates;
 
+  /// The Entry revision whose access was checked.
+  String? _checkedRevision;
+  int _accessTick = 0;
+  Set<String> _keyChanged = const {};
+
   /// Replaced by every load, write and lock, so a late answer is dropped.
   Object _turn = Object();
 
@@ -87,6 +100,7 @@ class McpServerCubit extends Cubit<McpServerState> {
 
   void lock() {
     _turn = Object();
+    _checkedRevision = null;
     emit(const McpServerLocked());
   }
 
@@ -112,6 +126,8 @@ class McpServerCubit extends Cubit<McpServerState> {
         server,
         error: error,
         errorTick: error == null ? tick : tick + 1,
+        accessTick: _accessTick,
+        keyChangedGrantIds: _keyChanged,
       );
     } on McpException catch (failure) {
       next = McpServerFailed(failure.kind);
@@ -120,6 +136,38 @@ class McpServerCubit extends Cubit<McpServerState> {
     }
     if (isClosed || !identical(turn, _turn)) return;
     emit(next);
+    if (next is McpServerLoaded) unawaited(_renewAccess(next.server));
+  }
+
+  /// Agents whose package stopped working, e.g. after a restore, get a new one
+  /// when a member who may do it opens the server. Checked once per revision.
+  Future<void> _renewAccess(McpServer server) async {
+    if (_checkedRevision == server.entry.currentRevision) return;
+    _checkedRevision = server.entry.currentRevision;
+    final McpRepair result;
+    try {
+      result = await repository.repairGrants(server);
+    } catch (_) {
+      // The next opening tries again; nothing on this page depends on it.
+      return;
+    }
+    if (isClosed || (result.repaired.isEmpty && result.keyChanged.isEmpty)) {
+      return;
+    }
+    if (result.repaired.isNotEmpty) _accessTick++;
+    _keyChanged = result.keyChanged;
+    final current = state;
+    if (current is! McpServerLoaded) return;
+    emit(
+      McpServerLoaded(
+        current.server,
+        busy: current.busy,
+        pendingSetting: current.pendingSetting,
+        errorTick: current.errorTick,
+        accessTick: _accessTick,
+        keyChangedGrantIds: _keyChanged,
+      ),
+    );
   }
 
   Future<void> changeSetting(McpSetting setting, {required bool enabled}) {
@@ -157,6 +205,8 @@ class McpServerCubit extends Cubit<McpServerState> {
         busy: true,
         pendingSetting: pendingSetting,
         errorTick: current.errorTick,
+        accessTick: _accessTick,
+        keyChangedGrantIds: _keyChanged,
       ),
     );
     McpErrorKind? error;
@@ -175,6 +225,8 @@ class McpServerCubit extends Cubit<McpServerState> {
           current.server,
           error: error,
           errorTick: current.errorTick + 1,
+          accessTick: _accessTick,
+          keyChangedGrantIds: _keyChanged,
         ),
       );
       return;

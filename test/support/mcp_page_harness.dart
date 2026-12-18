@@ -10,6 +10,7 @@ import 'package:mobile_palladin/core/theme/app_theme.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile_palladin/features/grants/domain/repositories/grants_repository.dart';
 import 'package:mobile_palladin/features/grants/presentation/cubit/org_grants_cubit.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
 import 'package:mobile_palladin/features/mcp/presentation/cubit/mcp_server_cubit.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -48,6 +49,9 @@ class McpPageHarness {
       const Stream<EditEntryState>.empty(),
       initialState: const EditEntryInitial(),
     );
+    when(
+      () => repository.repairGrants(any()),
+    ).thenAnswer((_) async => const McpRepair());
     getIt
       ..registerFactory<EditEntryCubit>(() => edit)
       ..registerFactory<OrgGrantsCubit>(

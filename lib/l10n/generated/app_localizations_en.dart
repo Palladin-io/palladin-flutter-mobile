@@ -6519,4 +6519,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpGrantExpired => 'This access has expired.';
+
+  @override
+  String get mcpAgentKeyLabel => 'Agent key';
+
+  @override
+  String get mcpAgentKeyNotApproved =>
+      'Not approved. Revoke access, then grant it again.';
 }

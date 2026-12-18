@@ -806,6 +806,11 @@ void configureDependencies(EnvConfig config) {
       remote: getIt<McpRemoteDatasource>(),
       reader: getIt<McpEntryReader>(),
       grants: getIt<McpGrantService>(),
+      canRepairGrants: () async {
+        const needed = Permissions.vaultManage | Permissions.grantManage;
+        final permissions = await getIt<AuthRepository>().getPermissions();
+        return (permissions & needed) == needed;
+      },
     ),
   );
   getIt.registerFactoryParam<McpServerCubit, EntryEntity, void>(
@@ -882,6 +887,7 @@ void configureDependencies(EnvConfig config) {
       index: getIt<MemberSyncService>(),
       sync: getIt<MemberEntryListService>(),
       restorer: getIt<CanonicalEntryDetailService>(),
+      mcp: getIt<McpRepository>(),
     ),
   );
   getIt.registerFactoryParam<RecentlyDeletedCubit, String, void>(

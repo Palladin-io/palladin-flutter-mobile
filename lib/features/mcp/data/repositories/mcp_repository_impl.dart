@@ -23,6 +23,7 @@ class McpRepositoryImpl implements McpRepository {
     required this._remote,
     required this._reader,
     required this._grants,
+    required this._canRepairGrants,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
   });
@@ -30,6 +31,7 @@ class McpRepositoryImpl implements McpRepository {
   final McpRemoteDatasource _remote;
   final McpEntryReader _reader;
   final McpGrantService _grants;
+  final Future<bool> Function() _canRepairGrants;
   final McpCryptoService _crypto;
   final DateTime Function() _now;
 
@@ -240,6 +242,12 @@ class McpRepositoryImpl implements McpRepository {
     Grant grant,
     McpGrantScope scope,
   ) => _guard(() => _grants.changeScope(server, grant, scope));
+
+  @override
+  Future<McpRepair> repairGrants(McpServer server) async =>
+      await _canRepairGrants()
+      ? await _guard(() => _grants.repair(server))
+      : const McpRepair();
 
   Future<void> _updatePolicy(
     McpServer server,

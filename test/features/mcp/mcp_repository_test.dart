@@ -22,6 +22,7 @@ void main() {
     remote: remote,
     reader: harness.reader,
     grants: mcpGrantService(harness, remote),
+    canRepairGrants: () async => true,
     now: () => now,
   );
 

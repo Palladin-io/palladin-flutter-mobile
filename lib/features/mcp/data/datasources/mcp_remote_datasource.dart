@@ -42,6 +42,19 @@ class McpRemoteDatasource {
     return (response.data!['mcpEntryIds'] as List).cast<String>();
   }
 
+  Future<List<McpDependentGrantModel>> dependentGrants(
+    String vaultId,
+    String entryId,
+  ) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/vaults/$vaultId/entries/$entryId/mcp-dependents',
+    );
+    return [
+      for (final grant in response.data!['grants'] as List)
+        McpDependentGrantModel.fromJson(grant as Map<String, dynamic>),
+    ];
+  }
+
   Future<void> publishCatalog(
     String vaultId,
     String entryId,

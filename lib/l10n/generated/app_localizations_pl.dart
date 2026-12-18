@@ -6572,4 +6572,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpGrantExpired => 'Ten dostęp wygasł.';
+
+  @override
+  String get mcpAgentKeyLabel => 'Klucz Agenta';
+
+  @override
+  String get mcpAgentKeyNotApproved =>
+      'Niezatwierdzony. Odbierz dostęp, potem nadaj go ponownie.';
 }

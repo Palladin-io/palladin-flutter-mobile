@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import '../../../../core/crypto/member_key_authority.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../grants/data/datasources/grants_remote_datasource.dart';
@@ -154,6 +157,49 @@ class McpGrantService {
     });
   }
 
+  /// Seals again, with unchanged scopes, the packages an Agent cannot use any
+  /// more, for example after the server was restored. It seals only [server]
+  /// as the member sees it, and only for the Agent key the member approved.
+  Future<McpRepair> repair(McpServer server) async {
+    final session = _reader.session();
+    final outdated = [
+      for (final grant in await _remote.dependentGrants(
+        server.entry.vaultId,
+        server.entry.id,
+      ))
+        if (grant.needsRefresh && grant.mcpEntryId == server.entry.id) grant,
+    ];
+    final repaired = <String>{};
+    final keyChanged = <String>{};
+    if (outdated.isEmpty) return const McpRepair();
+    await _withPackages(session, server, (seal) async {
+      for (final grant in outdated) {
+        try {
+          final change = seal(
+            grantId: grant.grantId,
+            packageRevision: grant.packageRevision,
+            memberScope: grant.memberScope,
+            recipient: grant.recipient,
+          );
+          await _send(session, server, grant.grantId, change);
+          repaired.add(grant.grantId);
+        } on core.PalladinCryptoException catch (error) {
+          // The core refuses an Agent key the member did not approve; only a
+          // revoke and a new grant change it. One failure stops no other grant.
+          if (error.message == 'mcp-recipient-changed') {
+            keyChanged.add(grant.grantId);
+          }
+          AppLogger.w('Mcp', 'A grant was not sealed again');
+        } on DioException catch (error) {
+          // 409: another client repaired it first.
+          if (error.response == null) rethrow;
+          AppLogger.w('Mcp', 'A grant was not repaired');
+        }
+      }
+    });
+    return McpRepair(repaired: repaired, keyChanged: keyChanged);
+  }
+
   Future<void> _send(
     McpSession session,
     McpServer server,
@@ -204,8 +250,8 @@ class McpGrantService {
                 required grantId,
                 required packageRevision,
                 required memberScope,
-                required scope,
                 required recipient,
+                scope,
               }) {
                 final opened = _crypto.openGrantScope(
                   material,
@@ -224,7 +270,7 @@ class McpGrantService {
                   key: key,
                   grantId: grantId,
                   packageRevision: packageRevision,
-                  scope: scope,
+                  scope: scope ?? opened.scope,
                   recipient: recipient,
                   signer: signing,
                   vaultKey: vaultKey,
@@ -311,6 +357,8 @@ typedef _PackageSealer =
       required String grantId,
       required String packageRevision,
       required Map<String, dynamic> memberScope,
-      required McpGrantScope scope,
       required McpPackageRecipient recipient,
+
+      /// Null keeps the scope of the opened copy.
+      McpGrantScope? scope,
     });

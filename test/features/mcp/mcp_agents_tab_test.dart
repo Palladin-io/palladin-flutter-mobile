@@ -293,4 +293,32 @@ void main() {
     expect(findText('Change scope'), findsNothing);
     expect(findText('Revoke grant'), findsOneWidget);
   });
+
+  testWidgets('access is renewed once per server revision', (tester) async {
+    final harness = McpPageHarness();
+    serveGrants(harness, [_grant()]);
+    when(
+      () => harness.repository.repairGrants(any()),
+    ).thenAnswer((_) async => const McpRepair(repaired: {'grant'}));
+    await openAgents(tester, harness);
+    harness.updates.add('vault');
+    await tester.pumpAndSettle();
+    verify(() => harness.repository.repairGrants(server)).called(1);
+    expect(inCard('Wise Owl', 'Read only'), findsOneWidget);
+  });
+
+  testWidgets('access for an unapproved Agent key asks for a revoke', (
+    tester,
+  ) async {
+    final harness = McpPageHarness();
+    serveGrants(harness, [_grant()]);
+    when(
+      () => harness.repository.repairGrants(any()),
+    ).thenAnswer((_) async => const McpRepair(keyChanged: {'grant'}));
+    await openAgents(tester, harness);
+    expect(
+      inCard('Wise Owl', 'Not approved. Revoke access, then grant it again.'),
+      findsOneWidget,
+    );
+  });
 }

@@ -53,9 +53,11 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    another Agent key (`recipientChanged`, the message names the Agent and asks to revoke
    first) and expired access (`expired`). A MemberSecret whose OAuth `resource` names another
    server does not open.
-9. Nothing seals a package in the background: the recipient's key comes from the backend, and
-   the sealed scope does not name the key a member approved yet. After an archive restore,
-   Agents wait for a scope change.
+9. Outdated packages (`needsRefresh` in `mcp-dependents`) are renewed after an archive restore
+   and when the server is opened, once per shown revision, by a member with VaultManage and
+   GrantManage, with the scope unchanged. Each reseal passes the opened copy to the core, so an
+   Agent key no member approved is never sealed: that grant's card asks for a revoke. Expired
+   access is left out, and failures stay quiet.
 10. Details show the URL with masked query values, and the sign-in host when it is not the
    server's own.
 11. Text an Agent or a server supplied (server and tool names, descriptions, header names) is

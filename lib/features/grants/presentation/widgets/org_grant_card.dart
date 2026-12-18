@@ -33,6 +33,7 @@ class OrgGrantCard extends StatelessWidget {
     this.onChangeScope,
     this.coversMcpServer = false,
     this.canManage = true,
+    this.agentKeyNotApproved = false,
   });
 
   final Grant grant;
@@ -53,6 +54,9 @@ class OrgGrantCard extends StatelessWidget {
 
   /// False hides every action of a member who may not manage access.
   final bool canManage;
+
+  /// The Agent's key is not the one a member approved; only a revoke helps.
+  final bool agentKeyNotApproved;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +131,14 @@ class OrgGrantCard extends StatelessWidget {
                   ],
                   const SizedBox(height: AppSpacing.innerGap),
                   GrantDetailRow(label: reason.label, value: reason.text),
+                  if (agentKeyNotApproved) ...[
+                    const SizedBox(height: AppSpacing.innerGap),
+                    GrantDetailRow(
+                      label: l10n.mcpAgentKeyLabel,
+                      value: l10n.mcpAgentKeyNotApproved,
+                      maxLines: null,
+                    ),
+                  ],
                 ],
               ),
             ),

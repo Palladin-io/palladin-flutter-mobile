@@ -163,3 +163,12 @@ class McpLinkedEntry {
   /// Null when the Entry is missing, deleted or unreadable.
   final EntryEntity? entry;
 }
+
+/// What a repair did: [repaired] grants work again; [keyChanged] grants name
+/// an Agent key the member never approved.
+final class McpRepair {
+  const McpRepair({this.repaired = const {}, this.keyChanged = const {}});
+
+  final Set<String> repaired;
+  final Set<String> keyChanged;
+}
