@@ -100,6 +100,9 @@ abstract class AgentGuardians extends ChangeNotifier {
   /// Vaults that would lose their last member.
   int soleVaultCount(String userId);
 
+  /// Layout of the member removal sheet; 0 is the default. Design review only.
+  int get removalVariant => 0;
+
   /// The member who paired a pending Agent; it stays its owner on approval.
   GuardianPerson? pairedBy(String agentId);
 

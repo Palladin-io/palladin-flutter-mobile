@@ -1965,5 +1965,14 @@
   "guardiansSoleBody": "Najpierw trzeba dodać do nich kogoś innego.",
   "guardiansOneByOne": "Każdy agent osobno",
   "guardiansVisibleTo": "Widoczny dla agentów",
-  "guardiansMixed": "Różnie dla agentów"
+  "guardiansMixed": "Różnie dla agentów",
+  "guardiansAgentsN": "Agenci ({count})",
+  "guardiansAgentsCount": "{count, plural, =1{1 agent} few{{count} agenci} many{{count} agentów} other{{count} agentów}}",
+  "guardiansChangeEach": "Zmień osobno",
+  "guardiansHandOverAgents": "Przekaż agentów",
+  "guardiansShowAllCount": "Pokaż wszystkie ({count})",
+  "guardiansDeactivateAgentsN": "Dezaktywuj agentów ({count})",
+  "guardiansHandOverAgentsN": "Przekaż agentów ({count})",
+  "guardiansChangeAction": "Zmień",
+  "guardiansNewAgentsOwner": "Nowy właściciel agentów"
 }

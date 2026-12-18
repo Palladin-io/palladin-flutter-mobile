@@ -5,6 +5,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_menu_sheet.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
+import '../../../../core/widgets/app_toggle.dart';
+import '../../../../core/widgets/app_segmented_control.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/agent_guardians.dart';
@@ -15,6 +17,8 @@ import '../widgets/agent_format.dart';
 import '../widgets/agent_metadata_card.dart';
 import 'guardian_rows.dart';
 import 'guardian_sheets.dart';
+
+part 'remove_member_variants.dart';
 
 /// Confirms removing a member and decides what happens to the Agents they own:
 /// one choice for all of them, changed one by one when needed.
@@ -54,6 +58,11 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   final _owners = <String, GuardianPerson>{};
   bool _eachOpen = false;
 
+  // Variant state for the design review sheets.
+  bool _stepTwo = false;
+  bool _radioTransfer = false;
+  bool _defaultApplied = false;
+
   RevokedAccess _remove({bool dryRun = false}) => widget.guardians.removeMember(
     widget.person.id,
     {for (final entry in _owners.entries) entry.key: entry.value.id},
@@ -63,12 +72,17 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    if (widget.guardians.removalVariant == 10) _defaultToMe();
     final sole = widget.guardians.soleVaultCount(widget.person.id);
     final revoked = sole > 0 ? null : _remove(dryRun: true);
     final perAgent = <String, int>{
       for (final item in revoked?.byAgent ?? const [])
         item.agentId: item.names.length + item.foreign,
     };
+    if (widget.guardians.removalVariant case final variant
+        when variant > 0 && _agents.isNotEmpty) {
+      return _variant(variant, l10n, sole, revoked, perAgent);
+    }
     final rows = [
       for (final agent in _agents) _agentRow(l10n, agent, perAgent),
     ];
@@ -272,6 +286,8 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     );
   }
 
+  void _update(VoidCallback change) => setState(change);
+
   Future<void> _choose(
     AppLocalizations l10n,
     String title,
@@ -308,13 +324,16 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
 /// The first few Agents and how many more, so the shared choice reads as
 /// these Agents.
 class _AgentStack extends StatelessWidget {
-  const _AgentStack({required this.agents});
+  const _AgentStack({required this.agents, this.compact = false});
 
   static const _shown = 3;
   static const _size = 22.0;
   static const _step = 14.0;
 
   final List<Agent> agents;
+
+  /// Fits the 40dp leading slot of a row, without the count.
+  final bool compact;
 
   static double marksWidth(List<Agent> agents) =>
       _size + _step * (agents.length.clamp(1, _shown) - 1) + AppSpacing.xs;
@@ -325,24 +344,26 @@ class _AgentStack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final first = agents.take(_shown).toList();
-    final more = agents.length - first.length;
+    final more = compact ? 0 : agents.length - first.length;
+    final size = compact ? 20.0 : _size;
+    final step = compact ? 10.0 : _step;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: _size + _step * (first.length - 1),
-          height: _size,
+          width: size + step * (first.length - 1),
+          height: size,
           child: Stack(
             children: [
               for (final (index, agent) in first.indexed)
                 Positioned(
-                  left: _step * index,
+                  left: step * index,
                   child: AgentAvatar(
                     agentId: agent.agentId,
                     name: agent.name,
                     iconKey: agent.iconKey,
                     iconColor: agent.iconColor,
-                    size: _size,
+                    size: size,
                   ),
                 ),
             ],

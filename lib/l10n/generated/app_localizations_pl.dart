@@ -6623,4 +6623,49 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansMixed => 'Różnie dla agentów';
+
+  @override
+  String guardiansAgentsN(int count) {
+    return 'Agenci ($count)';
+  }
+
+  @override
+  String guardiansAgentsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count agentów',
+      many: '$count agentów',
+      few: '$count agenci',
+      one: '1 agent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansChangeEach => 'Zmień osobno';
+
+  @override
+  String get guardiansHandOverAgents => 'Przekaż agentów';
+
+  @override
+  String guardiansShowAllCount(int count) {
+    return 'Pokaż wszystkie ($count)';
+  }
+
+  @override
+  String guardiansDeactivateAgentsN(int count) {
+    return 'Dezaktywuj agentów ($count)';
+  }
+
+  @override
+  String guardiansHandOverAgentsN(int count) {
+    return 'Przekaż agentów ($count)';
+  }
+
+  @override
+  String get guardiansChangeAction => 'Zmień';
+
+  @override
+  String get guardiansNewAgentsOwner => 'Nowy właściciel agentów';
 }

@@ -5328,5 +5328,19 @@
   "guardiansSoleBody": "Someone else must be added to them first.",
   "guardiansOneByOne": "Each agent",
   "guardiansVisibleTo": "Visible to agents",
-  "guardiansMixed": "Different per agent"
+  "guardiansMixed": "Different per agent",
+  "guardiansAgentsN": "Agents ({count})",
+  "@guardiansAgentsN": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansAgentsCount": "{count, plural, =1{1 agent} other{{count} agents}}",
+  "@guardiansAgentsCount": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansChangeEach": "Change one by one",
+  "guardiansHandOverAgents": "Hand over agents",
+  "guardiansShowAllCount": "Show all ({count})",
+  "@guardiansShowAllCount": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansDeactivateAgentsN": "Deactivate agents ({count})",
+  "@guardiansDeactivateAgentsN": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansHandOverAgentsN": "Hand over agents ({count})",
+  "@guardiansHandOverAgentsN": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansChangeAction": "Change",
+  "guardiansNewAgentsOwner": "New owner of the agents"
 }

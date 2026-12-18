@@ -29,6 +29,7 @@ void main() {
     String viewer,
     String route, {
     String? scenario,
+    int? variant,
   }) async {
     tester.view
       ..devicePixelRatio = 1
@@ -41,6 +42,7 @@ void main() {
     preview = guardiansPreview = prepareGuardiansPreview({
       'as': viewer,
       'scenario': ?scenario,
+      'variant': ?variant?.toString(),
     })!;
     await registerPreviewBootstrap();
     await registerVaultPreview();
@@ -416,5 +418,37 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  group('removal sheet variants', () {
+    for (final (person, route) in [
+      ('kamil', '/settings/team/demo-kamil'),
+      ('marta', '/settings/team/demo-marta'),
+    ]) {
+      for (var variant = 1; variant <= 10; variant++) {
+        testWidgets('variant $variant removes $person', (tester) async {
+          await open(
+            tester,
+            'patryk',
+            route,
+            scenario: 'devops',
+            variant: variant,
+          );
+          await tester.tap(find.byIcon(Icons.person_remove_outlined));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          if (variant == 6) {
+            await tester.tap(find.text('Next').last);
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(find.text('Remove').last);
+          await tester.pumpAndSettle();
+          expect(
+            preview.members.map((member) => member.id),
+            isNot(contains('demo-$person')),
+          );
+        });
+      }
+    }
   });
 }
