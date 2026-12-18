@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
 import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
@@ -307,7 +308,18 @@ void main() {
         'organizationId': _org,
         'memberKeyGeneration': 3,
         'currentKeyEpoch': {'vaultKeyVersion': 4, 'vdkVersion': 6},
-        'discoveryKey': <String, dynamic>{},
+        // Sealed for real: restore opens it with the current-format opener.
+        'discoveryKey': VaultCryptoService.sealUnderVaultKey(
+          organizationId: _org,
+          vaultId: _vault,
+          purpose: EnvelopePurpose.vaultDiscoveryKeyByVk,
+          resourceRevision: 1,
+          keyVersion: 6,
+          memberKeyGeneration: 3,
+          vaultKeyVersion: 4,
+          vaultKey: testVaultKey(),
+          key: testVaultDiscoveryKey(),
+        ),
         'memberVaultKey': {
           'wrappedVaultKey': {
             'descriptor': {
@@ -330,9 +342,6 @@ void main() {
         expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
       ),
     ).thenAnswer((_) async => testVaultKey());
-    when(
-      () => keys.openDiscoveryKey(any(), any()),
-    ).thenAnswer((_) async => testVaultDiscoveryKey());
     when(
       () => vaultCrypto.openVaultProjection(
         json: any(named: 'json'),
@@ -485,33 +494,36 @@ void main() {
     expect((await stored())['content']['notes'], isNull);
   });
 
-  test('deleting and restoring keeps the whole passkey', () async {
-    await store(_secret());
-    final original = await stored();
+  for (final discoverable in [true, false]) {
+    test('deleting and restoring keeps the whole passkey '
+        '(discoverable=$discoverable)', () async {
+      await store(_secret(discoverable: discoverable));
+      final original = await stored();
 
-    await service.deleteEntry(
-      expected: expected(),
-      memberPrivateKey: memberKey(),
-      isSessionCurrent: () => true,
-    );
-    expect(await stored(), original);
+      await service.deleteEntry(
+        expected: expected(),
+        memberPrivateKey: memberKey(),
+        isSessionCurrent: () => true,
+      );
+      expect(await stored(), original);
 
-    await service.restoreRecoverable(
-      vaultId: _vault,
-      entry: MemberIndexEntry(
-        entryId: _entry,
-        entryType: EntryType.passkey.toWire(),
-        memberLabel: 'Example',
-        searchFields: const [],
-        revision: head['currentRevision'] as String,
-        currentKeyVersion: head['currentKeyVersion'] as int,
-        state: MemberEntryState.deleted,
-      ),
-      memberPrivateKey: memberKey(),
-    );
-    expect(head['state'], 'active');
-    expect(await stored(), original);
-  });
+      await service.restoreRecoverable(
+        vaultId: _vault,
+        entry: MemberIndexEntry(
+          entryId: _entry,
+          entryType: EntryType.passkey.toWire(),
+          memberLabel: 'Example',
+          searchFields: const [],
+          revision: head['currentRevision'] as String,
+          currentKeyVersion: head['currentKeyVersion'] as int,
+          state: MemberEntryState.deleted,
+        ),
+        memberPrivateKey: memberKey(),
+      );
+      expect(head['state'], 'active');
+      expect(await stored(), original);
+    });
+  }
 
   test('restoring a version without extensions drops their policy', () async {
     await store(_secret());
