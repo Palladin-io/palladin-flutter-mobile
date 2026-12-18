@@ -231,6 +231,12 @@ class EntryV2CryptoService {
         currentDek,
         EnvelopePurpose.memberSecret,
       );
+      if (_isMcp(secretBytes)) {
+        core.mcpCheckMemberSecretSuccessor(
+          previous: secretBytes,
+          next: secretBytes,
+        );
+      }
       entryDek = generateKey('entry-key');
       return await _sealPlaintexts(
         organizationId: organizationId,
@@ -340,8 +346,21 @@ class EntryV2CryptoService {
       );
       if (next != null) {
         final current = secretBytes;
-        secretBytes = next(current);
-        current.fillRange(0, current.length, 0);
+        try {
+          secretBytes = next(current);
+          // Only a state key rotation may change the MCP keys, and only so.
+          core.mcpCheckMemberSecretSuccessor(
+            previous: current,
+            next: secretBytes,
+          );
+        } finally {
+          current.fillRange(0, current.length, 0);
+        }
+      } else {
+        core.mcpCheckMemberSecretSuccessor(
+          previous: secretBytes,
+          next: secretBytes,
+        );
       }
       secret = VaultPlaintextCodec.parse(
         VaultPlaintextKind.memberSecret,
@@ -393,6 +412,17 @@ class EntryV2CryptoService {
       secretBytes?.fillRange(0, secretBytes.length, 0);
       indexBytes?.fillRange(0, indexBytes.length, 0);
       discoveryBytes?.fillRange(0, discoveryBytes.length, 0);
+    }
+  }
+
+  /// Reads only the type: an unsupported Entry has a schema this app does
+  /// not know.
+  static bool _isMcp(Uint8List memberSecret) {
+    final secret = jsonDecode(utf8.decode(memberSecret));
+    try {
+      return secret is Map && secret['entryType'] == 'mcp';
+    } finally {
+      if (secret is Map) secret.clear();
     }
   }
 

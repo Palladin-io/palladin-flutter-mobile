@@ -97,7 +97,9 @@ nothing is blocked.
 
 `CanonicalEntryDetailService` seals the exact MemberSecret bytes again
 (`deleteOpaqueEntry`, `restoreRecoverable`), so the MCP keys stay the ones the stored token
-state, catalog and policy are encrypted with. Both refuse a revision below the floor.
+state, catalog and policy are encrypted with. Both refuse a revision below the floor. Every
+MCP MemberSecret write (delete, restore, rotation) first passes `mcpCheckMemberSecretSuccessor`
+from the current to the next bytes; only a state key rotation may change the keys.
 
 ## Tests
 

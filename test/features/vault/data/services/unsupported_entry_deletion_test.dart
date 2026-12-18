@@ -22,6 +22,8 @@ import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.d
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import 'package:mobile_palladin/features/mcp/data/services/mcp_crypto_service.dart';
+
 import '../../../../support/mcp_fixture.dart' show MemoryRevisionFloors;
 import '../../../../support/vector_helpers.dart';
 
@@ -551,6 +553,58 @@ void main() {
         verifyNothingSent();
       },
     );
+
+    group('the next revision of an MCP server', () {
+      final server = EntryEntity(
+        id: _entry,
+        vaultId: _vault,
+        label: 'Company VPN',
+        type: EntryType.mcp,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+        currentRevision: '7',
+        currentKeyVersion: 2,
+      );
+
+      Uint8List withNewCatalogKey(Uint8List current) {
+        final json = jsonDecode(utf8.decode(current)) as Map<String, dynamic>;
+        final content = json['content'] as Map<String, dynamic>;
+        final fresh =
+            jsonDecode(core.mcpGenerateKeys()) as Map<String, dynamic>;
+        content['catalogKey'] = fresh['catalogKey'];
+        return canonicalVaultJson(json);
+      }
+
+      test('a state key rotation passes the key check', () async {
+        serve(await head(type: 'mcp', secret: secret));
+        final prepared = await service.prepareMcpUpdate(
+          expected: server,
+          memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          next: McpCryptoService.rotatedMemberSecret,
+        );
+        expect(prepared.revision, '8');
+        prepared.secret.fillRange(0, prepared.secret.length, 0);
+      });
+
+      test('any other key change is refused and nothing is sent', () async {
+        serve(await head(type: 'mcp', secret: secret));
+        await expectLater(
+          service.prepareMcpUpdate(
+            expected: server,
+            memberPrivateKey: testSessionMemberKey(organizationId: _org),
+            next: withNewCatalogKey,
+          ),
+          throwsA(
+            isA<core.PalladinCryptoException>().having(
+              (error) => error.message,
+              'message',
+              'mcp-keys-changed',
+            ),
+          ),
+        );
+        verifyNothingSent();
+      });
+    });
 
     test('the generic update never writes an MCP server', () async {
       final mcp = EntryEntity(

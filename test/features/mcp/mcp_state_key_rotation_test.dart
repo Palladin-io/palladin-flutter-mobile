@@ -187,4 +187,28 @@ void main() {
     await repository.resumeRotations();
     expect(remote.rotations, hasLength(1));
   });
+
+  test('a refused key change sends nothing and keeps the record', () async {
+    await revoked.addRevoked(mcpVaultId, mcpEntryId, mcpIds['grantId']!);
+    when(
+      () => canonical.prepareMcpUpdate(
+        expected: any(named: 'expected'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        next: any(named: 'next'),
+      ),
+    ).thenThrow(
+      const core.PalladinCryptoException(
+        kind: 'Error',
+        message: 'mcp-keys-changed',
+      ),
+    );
+    await expectLater(
+      repository.rotateStateKey(mcpVaultId, mcpEntryId),
+      failsWith(McpErrorKind.accessNotEnded),
+    );
+    expect(remote.rotations, isEmpty);
+    expect(await revoked.revokedOn(mcpVaultId, mcpEntryId), {
+      mcpIds['grantId'],
+    });
+  });
 }

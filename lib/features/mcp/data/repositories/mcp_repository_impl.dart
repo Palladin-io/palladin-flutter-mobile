@@ -318,6 +318,9 @@ class McpRepositoryImpl implements McpRepository {
         if (!_lostRace.contains(code) || attempt >= _maximumAttempts) {
           throw const McpException(McpErrorKind.accessNotEnded);
         }
+      } on core.PalladinCryptoException {
+        // Includes `mcp-keys-changed`: nothing was sent.
+        throw const McpException(McpErrorKind.accessNotEnded);
       } on McpException catch (error) {
         if (error.kind == McpErrorKind.locked) rethrow;
         if (error.kind != McpErrorKind.changed || attempt >= _maximumAttempts) {
