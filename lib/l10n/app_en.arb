@@ -5350,5 +5350,8 @@
   "mcpFieldSignInHost": "Sign-in host",
   "mcpFieldServerUrl": "Server URL",
   "mcpErrorBehind": "Palladin returned older data than this device has already seen. Changes are blocked.",
-  "mcpBehindTitle": "Older data"
+  "mcpBehindTitle": "Older data",
+  "mcpDependentsKey": "These MCP servers stop working",
+  "mcpDependentsSignIn": "Agents can no longer sign in to these MCP servers",
+  "mcpDependentsUnchecked": "Some MCP servers could not be checked."
 }

@@ -140,6 +140,16 @@ class McpReaderHarness {
 
 /// Serves one server built from the vectors and records every write.
 class FakeMcpRemote extends Fake implements McpRemoteDatasource {
+  /// `mcpEntryIds` of `GET …/mcp-dependents`; an error is thrown instead.
+  Object dependentServerIds = <String>[];
+
+  @override
+  Future<List<String>> dependentServers(String vaultId, String entryId) async =>
+      switch (dependentServerIds) {
+        final List<String> ids => ids,
+        final error => throw error,
+      };
+
   /// The fields of `GET …/mcp-servers/{entryId}`; a test overrides them.
   Map<String, dynamic> body = {
     'connectionState': 'connected',

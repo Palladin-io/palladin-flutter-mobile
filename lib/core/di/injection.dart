@@ -33,6 +33,7 @@ import '../../features/vault/domain/entities/entry_entity.dart';
 import '../../features/mcp/data/datasources/mcp_remote_datasource.dart';
 import '../../features/mcp/data/repositories/mcp_repository_impl.dart';
 import '../../features/mcp/data/services/mcp_entry_reader.dart';
+import '../../features/mcp/data/services/mcp_dependency_service.dart';
 import '../../features/mcp/data/services/mcp_grant_service.dart';
 import '../../features/mcp/domain/repositories/mcp_repository.dart';
 import '../../features/mcp/presentation/cubit/mcp_server_cubit.dart';
@@ -783,6 +784,13 @@ void configureDependencies(EnvConfig config) {
   );
   getIt.registerLazySingleton<McpRemoteDatasource>(
     () => McpRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerLazySingleton<McpDependencyService>(
+    () => McpDependencyService(
+      remote: getIt<McpRemoteDatasource>(),
+      reader: getIt<McpEntryReader>(),
+      index: getIt<MemberSyncService>(),
+    ),
   );
   getIt.registerLazySingleton<McpGrantService>(
     () => McpGrantService(

@@ -11296,6 +11296,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Older data'**
   String get mcpBehindTitle;
+
+  /// No description provided for @mcpDependentsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'These MCP servers stop working'**
+  String get mcpDependentsKey;
+
+  /// No description provided for @mcpDependentsSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents can no longer sign in to these MCP servers'**
+  String get mcpDependentsSignIn;
+
+  /// No description provided for @mcpDependentsUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Some MCP servers could not be checked.'**
+  String get mcpDependentsUnchecked;
 }
 
 class _AppLocalizationsDelegate

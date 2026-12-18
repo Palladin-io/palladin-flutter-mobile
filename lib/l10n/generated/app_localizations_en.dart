@@ -6491,4 +6491,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpBehindTitle => 'Older data';
+
+  @override
+  String get mcpDependentsKey => 'These MCP servers stop working';
+
+  @override
+  String get mcpDependentsSignIn =>
+      'Agents can no longer sign in to these MCP servers';
+
+  @override
+  String get mcpDependentsUnchecked => 'Some MCP servers could not be checked.';
 }

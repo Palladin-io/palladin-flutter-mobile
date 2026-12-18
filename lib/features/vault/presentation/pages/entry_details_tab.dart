@@ -35,6 +35,7 @@ import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
+import '../../../mcp/data/services/mcp_dependency_service.dart';
 import '../widgets/confirm_entry_delete.dart';
 import '../widgets/custom_fields_editor.dart';
 import '../widgets/entry_field_row.dart';
@@ -1068,7 +1069,13 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await confirmEntryDelete(context);
+    final dependencies = await getIt<McpDependencyService>().of(widget.entry);
+    if (!mounted) return;
+    final confirmed = await confirmEntryDelete(
+      context,
+      type: widget.entry.type,
+      mcpDependencies: dependencies,
+    );
     if (!confirmed || !mounted) return;
     // ignore: use_build_context_synchronously
     await context.read<EditEntryCubit>().deleteEntry(

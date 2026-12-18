@@ -34,6 +34,14 @@ class McpRemoteDatasource {
     data: change,
   );
 
+  /// The MCP servers whose API key is this Key Entry.
+  Future<List<String>> dependentServers(String vaultId, String entryId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/vaults/$vaultId/entries/$entryId/mcp-dependents',
+    );
+    return (response.data!['mcpEntryIds'] as List).cast<String>();
+  }
+
   Future<void> publishCatalog(
     String vaultId,
     String entryId,

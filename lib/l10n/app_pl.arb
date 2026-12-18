@@ -1956,5 +1956,8 @@
   "mcpFieldSignInHost": "Host logowania",
   "mcpFieldServerUrl": "Adres URL serwera",
   "mcpErrorBehind": "Palladin zwrócił starsze dane, niż to urządzenie już widziało. Zmiany są zablokowane.",
-  "mcpBehindTitle": "Starsze dane"
+  "mcpBehindTitle": "Starsze dane",
+  "mcpDependentsKey": "Te serwery MCP przestaną działać",
+  "mcpDependentsSignIn": "Agenci nie zalogują się już sami do tych serwerów MCP",
+  "mcpDependentsUnchecked": "Nie udało się sprawdzić wszystkich serwerów MCP."
 }

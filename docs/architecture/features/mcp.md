@@ -50,6 +50,12 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
 
 ## Delete and restore
 
+Deleting a Key or a Credential first asks `McpDependencyService` which servers use it: for a
+Key the backend's `mcp-dependents`, for a sign-in Credential every server of the Vault opened
+from the local cache. The dialog names them, or says that a server could not be checked;
+nothing is blocked.
+
+
 `CanonicalEntryDetailService` seals the exact MemberSecret bytes again
 (`deleteOpaqueEntry`, `restoreRecoverable`), so the MCP keys stay the ones the stored token
 state, catalog and policy are encrypted with. Both refuse a revision below the floor.
