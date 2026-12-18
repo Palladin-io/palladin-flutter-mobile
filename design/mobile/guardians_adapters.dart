@@ -276,19 +276,18 @@ class GuardiansPreview extends AgentGuardians {
       for (final id in ['demo-agent-reports', 'demo-agent-marta'])
         id: PreviewGuard(owner: 'demo-marta', shown: showing(['demo-marta'])),
       if (devops)
-        for (final (number, _, _, status, vaults, piotr) in devopsAgents)
-          if (status != 'pending')
-            'demo-agent-devops-$number': PreviewGuard(
-              owner: devopsId,
-              guardians: {if (piotr) 'demo-piotr'},
-              shown: {
-                for (final id in vaults)
-                  'demo-vault-devops-$id': {
-                    devopsId,
-                    if (piotr && id == 'release') 'demo-piotr',
-                  },
-              },
-            ),
+        for (final (id, _, _, vaults, _, piotr) in devopsAgents)
+          'demo-agent-$id': PreviewGuard(
+            owner: devopsId,
+            guardians: {if (piotr) 'demo-piotr'},
+            shown: {
+              for (final vault in vaults)
+                'demo-vault-$vault': {
+                  devopsId,
+                  if (piotr && vault == 'k8s') 'demo-piotr',
+                },
+            },
+          ),
     });
     activity = GuardiansActivity(this, many: many, devops: devops);
     _enterVaults();
@@ -489,15 +488,25 @@ class GuardiansPreview extends AgentGuardians {
   ];
 
   @override
+  GuardianPerson? pairedBy(String agentId) => person(guards[agentId]?.owner);
+
+  @override
   void hideOnApproval(Set<String> vaultIds) => _hideOnApproval = vaultIds;
 
   /// The approver becomes the owner and shows every Vault not hidden before.
+  ///
+  /// An Agent a member paired keeps that member as its owner, showing all
+  /// their Vaults; the approver's choice applies only to the approver's own.
   void approved(String agentId) {
+    final owner = guards[agentId]?.owner ?? viewerId;
     guards[agentId] = PreviewGuard(
-      owner: viewerId,
+      owner: owner,
       shown: {
-        for (final vault in myVaults)
-          if (!_hideOnApproval.contains(vault.id)) vault.id: {viewerId},
+        for (final MapEntry(key: vaultId, value: members)
+            in vaultMembers.entries)
+          if (members.contains(owner) &&
+              (owner != viewerId || !_hideOnApproval.contains(vaultId)))
+            vaultId: {owner},
       },
     );
     _hideOnApproval = const {};
@@ -885,10 +894,10 @@ class GuardiansActivity extends ActivityPreviewStore {
     agent,
     DateTime now,
   ) {
-    for (final (number, name, icon, status, _, _) in devopsAgents) {
+    for (final (id, name, icon, _, status, _) in devopsAgents) {
       agents.add(
         agent(
-          'devops-$number',
+          id,
           name,
           icon,
           status: switch (status) {
@@ -899,29 +908,31 @@ class GuardiansActivity extends ActivityPreviewStore {
         ),
       );
     }
-    for (final (index, (number, vault, entry, hours, method))
-        in devopsAccess.indexed) {
-      _grant(
-        'demo-access-devops-$index',
-        'demo-agent-devops-$number',
-        'demo-vault-devops-$vault',
-        'entry-devops-$vault-$entry',
-        devopsId,
-        now.subtract(Duration(hours: hours)),
-        methods: [method],
-      );
-    }
-    for (final (index, (number, vault, entry, minutes, method, reason))
-        in devopsRequests.indexed) {
-      _requests.add((
-        id: 'demo-access-devops-request-$index',
-        agentId: 'demo-agent-devops-$number',
-        vaultId: 'demo-vault-devops-$vault',
-        entryId: 'entry-devops-$vault-$entry',
-        method: method,
-        reason: reason,
-        at: now.subtract(Duration(minutes: minutes)),
-      ));
+    for (final (id, agentId, entry, minutes, method, reason) in devopsAccess) {
+      final vaultId = 'demo-vault-${entry.split('-').first}';
+      final at = now.subtract(Duration(minutes: minutes));
+      if (id.startsWith('request-')) {
+        _requests.add((
+          id: 'demo-access-$id',
+          agentId: 'demo-agent-$agentId',
+          vaultId: vaultId,
+          entryId: 'entry-$entry',
+          method: method,
+          reason: reason,
+          at: at,
+        ));
+      } else {
+        _grant(
+          'demo-access-$id',
+          'demo-agent-$agentId',
+          vaultId,
+          'entry-$entry',
+          devopsId,
+          at,
+          methods: [method],
+          reason: reason,
+        );
+      }
     }
   }
 
@@ -1550,7 +1561,7 @@ GuardiansPreview? prepareGuardiansPreview(Map<String, String> params) {
   final preview = GuardiansPreview(
     viewerId: viewerId,
     many: params['scenario'] == 'many',
-    devops: params['scenario'] == 'devops',
+    devops: params['scenario'] == 'devops' || params['as'] == 'kamil',
   );
   previewViewer = preview.viewer;
   activityPreview = preview.activity;

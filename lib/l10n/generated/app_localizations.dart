@@ -11318,32 +11318,14 @@ abstract class AppLocalizations {
   /// No description provided for @guardiansAllAgents.
   ///
   /// In en, this message translates to:
-  /// **'All agents ({count})'**
+  /// **'Agents: {count}'**
   String guardiansAllAgents(int count);
 
   /// No description provided for @guardiansOneByOne.
   ///
   /// In en, this message translates to:
-  /// **'One by one'**
+  /// **'Each agent'**
   String get guardiansOneByOne;
-
-  /// No description provided for @guardiansChangedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Changed: {count}'**
-  String guardiansChangedCount(int count);
-
-  /// No description provided for @guardiansShowDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'Details'**
-  String get guardiansShowDetails;
-
-  /// No description provided for @guardiansRevokedAgents.
-  ///
-  /// In en, this message translates to:
-  /// **'for agents: {count}'**
-  String guardiansRevokedAgents(int count);
 
   /// No description provided for @guardiansVisibleTo.
   ///
@@ -11351,11 +11333,11 @@ abstract class AppLocalizations {
   /// **'Visible to agents'**
   String get guardiansVisibleTo;
 
-  /// No description provided for @guardiansShowToAll.
+  /// No description provided for @guardiansMixed.
   ///
   /// In en, this message translates to:
-  /// **'Show to all'**
-  String get guardiansShowToAll;
+  /// **'Different per agent'**
+  String get guardiansMixed;
 }
 
 class _AppLocalizationsDelegate

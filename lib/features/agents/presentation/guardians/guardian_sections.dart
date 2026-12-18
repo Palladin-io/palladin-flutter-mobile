@@ -181,9 +181,16 @@ class AgentVaultsTab extends StatelessWidget {
 /// Owner and visible Vaults in an approval sheet. The choice is kept by
 /// [AgentGuardians.hideOnApproval] until the approval succeeds.
 class ApprovalOwnershipCard extends StatefulWidget {
-  const ApprovalOwnershipCard({super.key, required this.guardians});
+  const ApprovalOwnershipCard({
+    super.key,
+    required this.guardians,
+    this.agentId,
+  });
 
   final AgentGuardians guardians;
+
+  /// A pending Agent another member paired keeps that member as its owner.
+  final String? agentId;
 
   @override
   State<ApprovalOwnershipCard> createState() => _ApprovalOwnershipCardState();
@@ -203,6 +210,20 @@ class _ApprovalOwnershipCardState extends State<ApprovalOwnershipCard> {
     final l10n = AppLocalizations.of(context)!;
     final vaults = widget.guardians.myVaults;
     final shown = vaults.length - _hidden.length;
+    final owner = switch (widget.agentId) {
+      final agentId? => widget.guardians.pairedBy(agentId),
+      null => null,
+    };
+    if (owner != null && owner.id != widget.guardians.me.id) {
+      return AgentMetadataCard(
+        rows: [
+          AgentMetadataRow(
+            label: l10n.guardiansOwner,
+            value: guardianName(l10n, owner),
+          ),
+        ],
+      );
+    }
     return AgentMetadataCard(
       rows: [
         AgentMetadataRow(

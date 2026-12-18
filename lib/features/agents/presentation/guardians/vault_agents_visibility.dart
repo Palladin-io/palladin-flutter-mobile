@@ -76,25 +76,15 @@ class _VaultAgentsSheet extends StatelessWidget {
     listenable: guardians,
     builder: (context, _) {
       final l10n = AppLocalizations.of(context)!;
-      final items = guardians.agentsForVault(vault.id);
-      final hidden = [
-        for (final item in items)
-          if (!item.vault.shownByMe) item,
+      // Agents that do not see the Vault yet come first.
+      final items = [
+        for (final visible in [false, true])
+          for (final item in guardians.agentsForVault(vault.id))
+            if (item.vault.isVisible == visible) item,
       ];
       return AppSheetFrame(
         title: l10n.guardiansVisibleTo,
         subtitle: Text(vault.name),
-        // Showing adds nothing to revoke, so it may apply to all at once.
-        headerTrailing: hidden.isEmpty
-            ? null
-            : GuardianRowAction(
-                label: l10n.guardiansShowToAll,
-                onPressed: () {
-                  for (final item in hidden) {
-                    guardians.setVaultShown(item.agent.agentId, vault.id, true);
-                  }
-                },
-              ),
         body: AgentMetadataCard(
           rows: [
             for (final item in items)

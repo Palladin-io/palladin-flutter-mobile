@@ -6602,28 +6602,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String guardiansAllAgents(int count) {
-    return 'Wszyscy agenci ($count)';
+    return 'Agenci: $count';
   }
 
   @override
-  String get guardiansOneByOne => 'Pojedynczo';
-
-  @override
-  String guardiansChangedCount(int count) {
-    return 'Zmienione: $count';
-  }
-
-  @override
-  String get guardiansShowDetails => 'Szczegóły';
-
-  @override
-  String guardiansRevokedAgents(int count) {
-    return 'u agentów: $count';
-  }
+  String get guardiansOneByOne => 'Każdy agent osobno';
 
   @override
   String get guardiansVisibleTo => 'Widoczny dla agentów';
 
   @override
-  String get guardiansShowToAll => 'Pokaż wszystkim';
+  String get guardiansMixed => 'Różnie dla agentów';
 }

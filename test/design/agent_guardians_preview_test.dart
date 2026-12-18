@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:mobile_palladin/features/agents/presentation/guardians/guardian_rows.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/agent_card.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile_palladin/features/notifications/presentation/widgets/notification_card.dart';
@@ -250,7 +251,7 @@ void main() {
     await open(tester, 'patryk', '/settings/team/demo-marta');
     await tester.tap(find.byIcon(Icons.person_remove_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('Deactivate'), findsNWidgets(3));
+    expect(find.textContaining('Deactivate'), findsNWidgets(2));
     expect(find.text('in vaults you are not in: 1'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     await tap(tester, 'Owner: Piotr Nowak');
@@ -336,9 +337,7 @@ void main() {
   });
 
   group('devops scenario', () {
-    testWidgets('one choice hands over all Agents, one can differ', (
-      tester,
-    ) async {
+    Future<void> openRemoval(WidgetTester tester) async {
       await open(
         tester,
         'patryk',
@@ -347,43 +346,71 @@ void main() {
       );
       await tester.tap(find.byIcon(Icons.person_remove_outlined));
       await tester.pumpAndSettle();
-      expect(find.text('All agents (17)'), findsOneWidget);
-      expect(find.text('Deploy prod'), findsNothing);
-      await tap(tester, 'All agents (17)');
-      await tap(tester, 'Owner: Piotr Nowak');
-      await tap(tester, 'One by one');
-      await tap(tester, 'Deploy prod');
-      await tester.tap(find.text('Deactivate').last);
+    }
+
+    Future<void> chooseAll(WidgetTester tester, String choice) async {
+      await tap(tester, 'Agents: 20');
+      await tester.tap(find.text(choice).last);
       await tester.pumpAndSettle();
-      expect(find.text('Changed: 1'), findsOneWidget);
-      await tap(tester, 'Details');
-      expect(find.text('Route 53'), findsWidgets);
-      await tester.tap(find.byIcon(Icons.close).last);
+    }
+
+    testWidgets('one choice hands over all Agents, one can differ', (
+      tester,
+    ) async {
+      await openRemoval(tester);
+      expect(find.text('Accesses to revoke: 16'), findsOneWidget);
+      expect(find.text('Raport kosztów AWS'), findsNothing);
+      await chooseAll(tester, 'Owner: Piotr Nowak');
+      expect(find.text('Accesses to revoke: 7'), findsOneWidget);
+      await tap(tester, 'Each agent');
+      expect(find.text('Piotr Nowak: 20'), findsOneWidget);
+      await tap(tester, 'Raport kosztów AWS');
+      await tester.tap(find.text('Owner: Patryk · You').last);
       await tester.pumpAndSettle();
+      expect(find.text('Different per agent'), findsOneWidget);
+      expect(find.text('Piotr Nowak: 19 · Patryk: 1'), findsOneWidget);
+      expect(find.text('Accesses to revoke: 6'), findsOneWidget);
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
-      expect(preview.of('demo-agent-devops-2').owner?.name, 'Piotr Nowak');
-      expect(preview.of('demo-agent-devops-1').owner, isNull);
-      expect(preview.activity.isActive('demo-agent-devops-1'), isFalse);
-      expect(preview.activity.isActive('demo-agent-devops-2'), isTrue);
+      expect(preview.of('demo-agent-costs').owner?.name, 'Patryk');
+      expect(preview.of('demo-agent-gha-1').owner?.name, 'Piotr Nowak');
     });
 
-    testWidgets('a Vault shows to all own Agents at once', (tester) async {
+    testWidgets('Kamil keeps the Agents he paired after approval', (
+      tester,
+    ) async {
       await open(
         tester,
-        'kamil',
-        '/vaults/demo-vault-devops-db',
+        'patryk',
+        '/agents/demo-agent-oncall',
         scenario: 'devops',
       );
+      await tap(tester, 'Approve Agent');
+      expect(find.text('Kamil Wójcik'), findsOneWidget);
+      expect(find.text('All (5)'), findsNothing);
+      await tap(tester, 'Connect');
+      expect(preview.of('demo-agent-oncall').owner?.name, 'Kamil Wójcik');
+    });
+
+    testWidgets('a Vault lists own Agents, those not seeing it first', (
+      tester,
+    ) async {
+      await open(tester, 'kamil', '/vaults/demo-vault-aws');
       await tap(tester, 'Agents', index: 0);
-      expect(find.text('3 of 17'), findsOneWidget);
       await tap(tester, 'Visible to agents');
-      await tap(tester, 'Show to all');
+      final titles = find.descendant(
+        of: find.byType(GuardianRow),
+        matching: find.byType(Text),
+      );
       expect(
-        preview.isVaultVisible('demo-agent-devops-1', 'demo-vault-devops-db'),
+        tester.widget<Text>(titles.first).data,
+        isNot('Deploy bot – produkcja'),
+      );
+      await tap(tester, 'GitHub Actions runner 01');
+      expect(
+        preview.isVaultVisible('demo-agent-gha-1', 'demo-vault-aws'),
         isTrue,
       );
-      expect(find.text('Show to all'), findsNothing);
     });
   });
 }

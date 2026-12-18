@@ -188,7 +188,10 @@ class _ApproveAgentSheetState extends State<ApproveAgentSheet> {
           ),
           if (AgentGuardians.maybeInstance case final guardians?) ...[
             const SizedBox(height: AppSpacing.section),
-            ApprovalOwnershipCard(guardians: guardians),
+            ApprovalOwnershipCard(
+              guardians: guardians,
+              agentId: widget.agentId,
+            ),
           ],
           const SizedBox(height: AppSpacing.lg),
           OnboardingTextField(

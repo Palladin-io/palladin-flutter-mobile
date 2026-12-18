@@ -31,10 +31,14 @@ class GuardianRiskZone extends StatelessWidget {
     required this.title,
     required this.text,
     this.action,
+    this.maxLines,
   });
 
   final String title;
   final String text;
+
+  /// Bounds a long list of names pinned next to the actions.
+  final int? maxLines;
 
   /// Opens more detail, next to the title.
   final Widget? action;
@@ -46,6 +50,8 @@ class GuardianRiskZone extends StatelessWidget {
     trailing: action,
     child: Text(
       text,
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: 13,
         height: 1.4,
@@ -57,7 +63,8 @@ class GuardianRiskZone extends StatelessWidget {
 
 /// Names of the access a change revokes, then a count for foreign Vaults.
 String revokedAccessText(AppLocalizations l10n, RevokedAccess revoked) => [
-  ...revoked.names,
+  // Each Entry is named once even when several Agents lose access to it.
+  ...{...revoked.names},
   if (revoked.foreign > 0) l10n.guardiansRevokedForeign(revoked.foreign),
 ].join(', ');
 
@@ -77,6 +84,7 @@ class GuardianSheetFooter extends StatelessWidget {
       : GuardianRiskZone(
           title: l10n.guardiansRevoked(revoked.count),
           text: revokedAccessText(l10n, revoked),
+          maxLines: 2,
         );
 
   final Widget? zone;
