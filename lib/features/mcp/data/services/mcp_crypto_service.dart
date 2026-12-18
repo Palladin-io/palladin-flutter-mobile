@@ -383,6 +383,91 @@ class McpCryptoService {
     'stateKeyVersion': material.stateKeyVersion,
   }, policy);
 
+  /// The first catalog, the default policy and the submitted tokens of a new
+  /// server, all at revision 1. Digests and the catalog reference come from
+  /// the new catalog key; the Agent that submitted the server has none.
+  Map<String, Object?> sealNewObjects(
+    McpServerMaterial material, {
+    required Map<String, dynamic> catalog,
+    required Map<String, dynamic>? tokenState,
+  }) {
+    final scope = jsonEncode(material.scope);
+    final tools = [
+      for (final tool in (catalog['tools'] as List).cast<Map>())
+        {
+          ...tool.cast<String, Object?>(),
+          'toolDigest': core.mcpToolDigest(
+            catalogKey: material.catalogKey,
+            scopeJson: scope,
+            toolJson: jsonEncode(tool),
+          ),
+          'change': null,
+        },
+    ];
+    final catalogRef = core.mcpCatalogRef(
+      catalogKey: material.catalogKey,
+      scopeJson: scope,
+      toolsJson: jsonEncode(tools),
+    );
+    final issuer = material.issuer;
+    final Map<String, dynamic>? sealedState;
+    if (tokenState == null || issuer == null) {
+      sealedState = null;
+    } else {
+      final context = {
+        ...material.scope,
+        'stateRevision': '1',
+        'stateKeyVersion': material.stateKeyVersion,
+      };
+      sealedState = _seal(
+        'mcpTokenState',
+        material.stateKey,
+        context,
+        tokenState,
+      );
+      // The tokens must belong to the issuer and the server just approved.
+      _open('mcpTokenState', material.stateKey, {
+        ...context,
+        'issuer': issuer,
+        'serverOrigin': core.mcpServerOrigin(url: material.serverUrl),
+      }, sealedState).clear();
+    }
+    return {
+      'catalogRef': catalogRef,
+      'catalog': _seal(
+        'mcpCatalog',
+        material.catalogKey,
+        {...material.scope, 'catalogRevision': '1'},
+        {
+          'schema': 'palladin.mcp-catalog.v1',
+          'catalogRef': catalogRef,
+          'protocolVersion': catalog['protocolVersion'],
+          'tools': tools,
+          'skippedToolCount': catalog['skippedToolCount'],
+          'removedTools': const <Object?>[],
+        },
+      ),
+      'policy': _seal(
+        'mcpToolPolicy',
+        material.policyKey,
+        {
+          ...material.scope,
+          'policyRevision': '1',
+          'stateKeyVersion': material.stateKeyVersion,
+        },
+        {
+          'schema': 'palladin.mcp-tool-policy.v1',
+          'autoApproveToolChanges': true,
+          'agentsCanReconnect': true,
+          'approvedCatalogRef': null,
+          'approvedToolsDigest': null,
+          'classifications': const <Object?>[],
+        },
+      ),
+      'tokenState': ?sealedState,
+    };
+  }
+
   /// The `reason` and requested scope of an MCP access request. The core
   /// checks the Agent's signature and every binding against [expected], which
   /// comes from the session and the request route, never from the envelope.

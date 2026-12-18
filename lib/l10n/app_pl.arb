@@ -1988,5 +1988,16 @@
   "mcpAccessNotEnded": "Nie udało się w pełni zakończyć dostępu.",
   "mcpToolUsedBy": "Używane przez",
   "mcpChipCatalogChange": "Zmiana katalogu",
-  "mcpChipReconnect": "Połącz ponownie"
+  "mcpChipReconnect": "Połącz ponownie",
+  "mcpReviewSubmissionTitle": "Nowy serwer MCP",
+  "mcpReviewGrantToAgent": "Daj dostęp: {agent}",
+  "mcpAddAccount": "Konto",
+  "mcpGrantDurationLabel": "Czas",
+  "mcpReviewAccess": "Dostęp",
+  "mcpReviewKeySeen": "{agent} może znać ten klucz API.",
+  "mcpAddKeyHeader": "Nagłówek z kluczem API",
+  "mcpFieldAddress": "Adres",
+  "mcpAccountUnknown": "Nieznane konto",
+  "mcpProvidedByAgent": "Podane przez agenta",
+  "mcpReviewKeyName": "Klucz API {name}"
 }

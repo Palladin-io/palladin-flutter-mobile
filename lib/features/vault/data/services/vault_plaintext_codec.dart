@@ -49,6 +49,10 @@ abstract final class VaultPlaintextCodec {
   static Map<String, Object?> memberIndex(MemberSecret secret) =>
       _project(VaultPlaintextKind.memberIndex, secret)!;
 
+  /// [memberIndex] of a canonical MemberSecret object.
+  static Map<String, Object?> memberIndexOfJson(Map<String, Object?> secret) =>
+      _projectJson(VaultPlaintextKind.memberIndex, secret)!;
+
   /// The Agent Discovery plaintext, or `null` for a non-discoverable Entry.
   static Map<String, Object?>? agentDiscovery(MemberSecret secret) =>
       _project(VaultPlaintextKind.agentDiscovery, secret);

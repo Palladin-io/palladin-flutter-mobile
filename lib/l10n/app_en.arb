@@ -5403,5 +5403,37 @@
   "mcpAccessNotEnded": "The access could not be fully ended.",
   "mcpToolUsedBy": "Used by",
   "mcpChipCatalogChange": "Catalog change",
-  "mcpChipReconnect": "Reconnect"
+  "mcpChipReconnect": "Reconnect",
+  "mcpReviewSubmissionTitle": "New MCP server",
+  "mcpReviewGrantToAgent": "Grant access to {agent}",
+  "@mcpReviewGrantToAgent": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAddAccount": "Account",
+  "mcpGrantDurationLabel": "Duration",
+  "mcpReviewAccess": "Access",
+  "mcpReviewKeySeen": "{agent} may have seen this API key.",
+  "@mcpReviewKeySeen": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAddKeyHeader": "API key header",
+  "mcpFieldAddress": "Address",
+  "mcpAccountUnknown": "Unknown account",
+  "mcpProvidedByAgent": "Provided by the agent",
+  "mcpReviewKeyName": "{name} API key",
+  "@mcpReviewKeyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

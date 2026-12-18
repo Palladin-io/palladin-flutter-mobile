@@ -321,6 +321,66 @@ class McpGrantService {
     });
   }
 
+  /// The first package of a new server's grant, sealed from the server and
+  /// Key Entry this device is about to create. [recipient] is the Agent key
+  /// the member approves now.
+  Future<Map<String, Object?>> sealNewServerGrant({
+    required String vaultId,
+    required String grantId,
+    required McpPackageSecret server,
+    required McpPackageSecret? key,
+    required McpPackageRecipient recipient,
+    required McpGrantScope scope,
+    DateTime? expiresAt,
+  }) async {
+    if (!scope.isComplete) throw const McpException(McpErrorKind.changed);
+    final session = _reader.session();
+    late Map<String, Object?> sealed;
+    await _withVaultKey(session, vaultId, (vault, vaultKey) async {
+      final signer = await _keys.openVaultSigner(
+        vault: vault,
+        vaultKey: vaultKey.handle,
+      );
+      McpServerMaterial? material;
+      try {
+        material = McpServerMaterial.open(
+          server.bytes,
+          scope: {
+            'organizationId': session.organizationId,
+            'vaultId': vaultId,
+            'entryId': server.entryId,
+          },
+        );
+        if (material.keyEntryId != key?.entryId) {
+          throw const McpException(McpErrorKind.changed);
+        }
+        final package = _crypto.sealNextPackage(
+          material,
+          server: server,
+          key: key,
+          grantId: grantId,
+          packageRevision: '0',
+          scope: scope,
+          recipient: recipient,
+          signer: signer,
+          vaultKey: vaultKey,
+          expiresAt: expiresAt,
+          now: _now(),
+        );
+        sealed = {
+          'grantId': grantId,
+          'package': package.package,
+          'memberScope': package.memberScope,
+        };
+      } finally {
+        material?.dispose();
+        signer.dispose();
+      }
+    });
+    session.requireCurrent();
+    return sealed;
+  }
+
   /// Fresh packages for a state key rotation: every grant of [server] except
   /// [excluded], sealed with the new MemberSecret [nextSecret]. Copies open
   /// with the previous state key version; the core keeps each approved

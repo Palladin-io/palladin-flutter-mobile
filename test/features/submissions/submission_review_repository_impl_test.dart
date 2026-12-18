@@ -8,6 +8,8 @@ import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/agents/data/datasources/agents_remote_data_source.dart';
 import 'package:mobile_palladin/features/autofill/data/autofill_mutation_notifier.dart';
 import 'package:mobile_palladin/features/grants/data/datasources/grants_remote_datasource.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_grant_service.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/submissions/data/datasources/submission_remote_datasource.dart';
 import 'package:mobile_palladin/features/submissions/data/repositories/submission_review_repository_impl.dart';
 import 'package:mobile_palladin/features/submissions/domain/entities/submission_review.dart';
@@ -210,6 +212,7 @@ void main() {
       keys: keys,
       agents: agents,
       grants: _Grants(),
+      mcpGrants: _McpGrants(),
       vaults: _Vaults(),
       entries: _Entries(),
       vaultCrypto: VaultCryptoService(),
@@ -284,6 +287,135 @@ void main() {
     remote.detailGate!.complete();
     await expectLater(opening, _throwsKind(SubmissionErrorKind.decided));
     expect(remote.denied, [_submissionId]);
+  });
+
+  group('MCP server', () {
+    const mcpId = '0f0f0f0f-1111-4f0f-8f0f-0f0f0f0f0f0f';
+    Map<String, dynamic> content({bool header = false}) => {
+      'server': {
+        'url': header
+            ? 'https://mcp.example.com/mcp?team=private'
+            : 'https://mcp.example.com/mcp',
+        'host': 'mcp.example.com',
+      },
+      'auth': header
+          ? {'kind': 'header', 'headerName': 'X-Api-Key', 'prefix': ''}
+          : {
+              'kind': 'oauth',
+              'issuer': 'https://auth.example.com',
+              'resource': 'https://mcp.example.com/mcp',
+              'scopes': ['mcp'],
+              'preRegisteredClient': null,
+              'subject': 'synthetic-user-0123456789',
+              'accountLabel': null,
+            },
+      'extraHeaders': [
+        {'name': 'X-Region', 'value': 'synthetic-region'},
+      ],
+      'signInEntryId': null,
+      if (header) 'apiKey': {'value': 'synthetic-api-key'},
+      'catalog': {
+        'protocolVersion': '2026-07-28',
+        'tools': [
+          {
+            'name': 'query-run',
+            'title': null,
+            'description': 'Runs a query.',
+            'inputSchema': null,
+            'outputSchema': null,
+            'annotations': {'readOnlyHint': true},
+            'reduced': null,
+          },
+        ],
+        'skippedToolCount': 1,
+      },
+    };
+
+    void serve(Map<String, dynamic> content) {
+      final mcp = Map<String, dynamic>.from(
+        jsonDecode(
+              vectors.buildTestAgentSubmission(
+                identityJson: jsonEncode({
+                  'organizationId': _organizationId,
+                  'submissionId': mcpId,
+                  'agentId': _agentId,
+                  'submissionKind': 1,
+                  'entryType': 5,
+                  'target': {'kind': 'new'},
+                }),
+                approverManifestJson: jsonEncode(keySet['manifest']),
+                contentJson: jsonEncode(content),
+                label: 'Analytics',
+                agentAccessEpoch: 1,
+              ),
+            )
+            as Map,
+      );
+      remote.pending.add({'submissionId': mcpId, 'agentId': _agentId});
+      remote.extraDetails[mcpId] = {
+        'submission': mcp['submission'],
+        'agentSigningKey': mcp['agentSigningKey'],
+      };
+    }
+
+    test('opens for review without any secret', () async {
+      serve(content());
+      final review = await repository.open(mcpId, memberPrivateKey: memberKey);
+      expect(review.entryType, SubmissionEntryType.mcp);
+      expect(review.canCreate, isFalse);
+      final mcp = review.mcp!;
+      expect(mcp.host, 'mcp.example.com');
+      expect(mcp.authKind, McpAuthKind.oauth);
+      expect(mcp.account, 'syntheti…456789');
+      expect(mcp.signInHost, 'auth.example.com');
+      expect(mcp.extraHeaderNames, ['X-Region']);
+      expect(mcp.tools.single.name, 'query-run');
+      expect(mcp.skippedToolCount, 1);
+      // The Agent's key could not be read, so it gets no access offer.
+      expect(mcp.agentCanReceiveAccess, isFalse);
+    });
+
+    test('an API key server names its header', () async {
+      serve(content(header: true));
+      final mcp = (await repository.open(
+        mcpId,
+        memberPrivateKey: memberKey,
+      )).mcp!;
+      expect(mcp.authKind, McpAuthKind.apiKey);
+      expect(mcp.keyHeader, 'X-Api-Key');
+      // A query value can be private, so the review never shows it.
+      expect(mcp.address, isNot(contains('private')));
+      expect(mcp.account, isNull);
+    });
+
+    test('is never saved as an ordinary Entry', () async {
+      serve(content());
+      await expectLater(
+        repository.approveNewEntry(
+          mcpId,
+          label: 'Analytics',
+          vaultId: _vaultId,
+          grantAgent: false,
+          memberPrivateKey: memberKey,
+        ),
+        _throwsKind(SubmissionErrorKind.unverified),
+      );
+      expect(remote.decisions, isEmpty);
+    });
+
+    test('an ordinary submission is never saved as a server', () async {
+      await expectLater(
+        repository.approveNewMcp(
+          _submissionId,
+          vaultId: _vaultId,
+          keyLabel: 'Key',
+          grant: null,
+          memberPrivateKey: memberKey,
+        ),
+        _throwsKind(SubmissionErrorKind.unverified),
+      );
+      expect(remote.decisions, isEmpty);
+    });
   });
 
   group('approve as update', () {
@@ -455,6 +587,8 @@ class _Remote extends SubmissionRemoteDatasource {
 class _Agents extends Mock implements AgentsRemoteDataSource {}
 
 class _Grants extends Mock implements GrantsRemoteDatasource {}
+
+class _McpGrants extends Mock implements McpGrantService {}
 
 class _Vaults extends Mock implements VaultRemoteDatasource {}
 

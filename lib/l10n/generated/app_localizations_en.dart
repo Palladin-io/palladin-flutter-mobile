@@ -6597,4 +6597,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpChipReconnect => 'Reconnect';
+
+  @override
+  String get mcpReviewSubmissionTitle => 'New MCP server';
+
+  @override
+  String mcpReviewGrantToAgent(String agent) {
+    return 'Grant access to $agent';
+  }
+
+  @override
+  String get mcpAddAccount => 'Account';
+
+  @override
+  String get mcpGrantDurationLabel => 'Duration';
+
+  @override
+  String get mcpReviewAccess => 'Access';
+
+  @override
+  String mcpReviewKeySeen(String agent) {
+    return '$agent may have seen this API key.';
+  }
+
+  @override
+  String get mcpAddKeyHeader => 'API key header';
+
+  @override
+  String get mcpFieldAddress => 'Address';
+
+  @override
+  String get mcpAccountUnknown => 'Unknown account';
+
+  @override
+  String get mcpProvidedByAgent => 'Provided by the agent';
+
+  @override
+  String mcpReviewKeyName(String name) {
+    return '$name API key';
+  }
 }

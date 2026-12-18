@@ -37,6 +37,17 @@ abstract interface class SubmissionReviewRepository {
     required core.SecretKeyHandle memberPrivateKey,
   });
 
+  /// Creates the proposed MCP server, the Key Entry of a submitted API key
+  /// and, with [grant], the submitting Agent's access, in one request.
+  Future<SubmissionApproval> approveNewMcp(
+    String submissionId, {
+    required String vaultId,
+    required String keyLabel,
+    required McpSubmissionGrant? grant,
+    String? iconReference,
+    required core.SecretKeyHandle memberPrivateKey,
+  });
+
   Future<SubmissionApproval> approveUpdate(
     String submissionId, {
     required bool grantAgent,

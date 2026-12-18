@@ -11488,6 +11488,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reconnect'**
   String get mcpChipReconnect;
+
+  /// No description provided for @mcpReviewSubmissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New MCP server'**
+  String get mcpReviewSubmissionTitle;
+
+  /// No description provided for @mcpReviewGrantToAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access to {agent}'**
+  String mcpReviewGrantToAgent(String agent);
+
+  /// No description provided for @mcpAddAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get mcpAddAccount;
+
+  /// No description provided for @mcpGrantDurationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get mcpGrantDurationLabel;
+
+  /// No description provided for @mcpReviewAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get mcpReviewAccess;
+
+  /// No description provided for @mcpReviewKeySeen.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} may have seen this API key.'**
+  String mcpReviewKeySeen(String agent);
+
+  /// No description provided for @mcpAddKeyHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'API key header'**
+  String get mcpAddKeyHeader;
+
+  /// No description provided for @mcpFieldAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get mcpFieldAddress;
+
+  /// No description provided for @mcpAccountUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown account'**
+  String get mcpAccountUnknown;
+
+  /// No description provided for @mcpProvidedByAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Provided by the agent'**
+  String get mcpProvidedByAgent;
+
+  /// No description provided for @mcpReviewKeyName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} API key'**
+  String mcpReviewKeyName(String name);
 }
 
 class _AppLocalizationsDelegate

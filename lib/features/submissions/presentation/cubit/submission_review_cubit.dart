@@ -181,6 +181,22 @@ class SubmissionReviewCubit extends Cubit<SubmissionReviewState> {
     ),
   );
 
+  Future<void> approveMcp({
+    required String vaultId,
+    required String keyLabel,
+    required McpSubmissionGrant? grant,
+    String? iconReference,
+  }) => _decide(
+    (key) => _repository.approveNewMcp(
+      submissionId,
+      vaultId: vaultId,
+      keyLabel: keyLabel,
+      grant: grant,
+      iconReference: iconReference,
+      memberPrivateKey: key,
+    ),
+  );
+
   Future<void> approveUpdate({required bool grantAgent}) => _decide(
     (key) => _repository.approveUpdate(
       submissionId,

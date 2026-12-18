@@ -159,6 +159,7 @@ List<({String label, String value})> notificationRows(
           value: switch (_str(n, 'submissionEntryType')) {
             'key' => l10n.submissionTypeKey,
             'credential' => l10n.submissionTypeCredential,
+            'mcp' => l10n.mcpType,
             _ => dash,
           },
         ),

@@ -6650,4 +6650,43 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpChipReconnect => 'Połącz ponownie';
+
+  @override
+  String get mcpReviewSubmissionTitle => 'Nowy serwer MCP';
+
+  @override
+  String mcpReviewGrantToAgent(String agent) {
+    return 'Daj dostęp: $agent';
+  }
+
+  @override
+  String get mcpAddAccount => 'Konto';
+
+  @override
+  String get mcpGrantDurationLabel => 'Czas';
+
+  @override
+  String get mcpReviewAccess => 'Dostęp';
+
+  @override
+  String mcpReviewKeySeen(String agent) {
+    return '$agent może znać ten klucz API.';
+  }
+
+  @override
+  String get mcpAddKeyHeader => 'Nagłówek z kluczem API';
+
+  @override
+  String get mcpFieldAddress => 'Adres';
+
+  @override
+  String get mcpAccountUnknown => 'Nieznane konto';
+
+  @override
+  String get mcpProvidedByAgent => 'Podane przez agenta';
+
+  @override
+  String mcpReviewKeyName(String name) {
+    return 'Klucz API $name';
+  }
 }

@@ -1088,6 +1088,7 @@ void configureDependencies(EnvConfig config) {
       canonical: getIt<CanonicalEntryDetailService>(),
       index: getIt<MemberSyncService>(),
       autoFill: getIt<AutoFillMutationNotifier>(),
+      mcpGrants: getIt<McpGrantService>(),
     ),
   );
   getIt.registerLazySingleton<SubmissionsCubit>(

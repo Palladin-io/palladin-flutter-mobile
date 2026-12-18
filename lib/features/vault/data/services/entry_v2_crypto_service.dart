@@ -137,6 +137,44 @@ class EntryV2CryptoService {
     required core.SecretKeyHandle vaultKey,
     required core.SecretKeyHandle vaultDiscoveryKey,
     core.SecretKeyHandle? existingEntryDek,
+  }) => sealJson(
+    organizationId: organizationId,
+    vaultId: vaultId,
+    entryId: entryId,
+    revision: revision,
+    entryKeyRevision: entryKeyRevision,
+    memberIndexRevision: memberIndexRevision,
+    agentDiscoveryRevision: agentDiscoveryRevision,
+    entryKeyVersion: entryKeyVersion,
+    vaultKeyVersion: vaultKeyVersion,
+    vdkVersion: vdkVersion,
+    memberKeyGeneration: memberKeyGeneration,
+    operation: operation,
+    secret: secret.toJson(),
+    vaultKey: vaultKey,
+    vaultDiscoveryKey: vaultDiscoveryKey,
+    existingEntryDek: existingEntryDek,
+  );
+
+  /// [seal] for a canonical MemberSecret object, such as an MCP server's,
+  /// which has no typed model. The core validates it while encoding.
+  Future<EntryEnvelopeBundleModel> sealJson({
+    required String organizationId,
+    required String vaultId,
+    required String entryId,
+    required int revision,
+    int? entryKeyRevision,
+    int? memberIndexRevision,
+    int? agentDiscoveryRevision,
+    int entryKeyVersion = 1,
+    required int vaultKeyVersion,
+    required int vdkVersion,
+    required int memberKeyGeneration,
+    required int operation,
+    required Map<String, Object?> secret,
+    required core.SecretKeyHandle vaultKey,
+    required core.SecretKeyHandle vaultDiscoveryKey,
+    core.SecretKeyHandle? existingEntryDek,
   }) async {
     final entryDek = existingEntryDek ?? generateKey('entry-key');
     Uint8List? secretBytes, indexBytes, discoveryBytes;
@@ -150,13 +188,13 @@ class EntryV2CryptoService {
       );
       secretBytes = VaultPlaintextCodec.encode(
         VaultPlaintextKind.memberSecret,
-        secret.toJson(),
+        secret,
       );
       indexBytes = VaultPlaintextCodec.encode(
         VaultPlaintextKind.memberIndex,
-        VaultPlaintextCodec.memberIndex(secret),
+        VaultPlaintextCodec.memberIndexOfJson(secret),
       );
-      final discovery = VaultPlaintextCodec.agentDiscovery(secret);
+      final discovery = VaultPlaintextCodec.agentDiscoveryOfJson(secret);
       discoveryBytes = discovery == null
           ? null
           : VaultPlaintextCodec.encode(

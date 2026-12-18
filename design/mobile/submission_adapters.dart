@@ -160,6 +160,19 @@ class PreviewSubmissionReviewRepository implements SubmissionReviewRepository {
   }
 
   @override
+  Future<SubmissionApproval> approveNewMcp(
+    String submissionId, {
+    required String vaultId,
+    required String keyLabel,
+    required McpSubmissionGrant? grant,
+    String? iconReference,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
+    _removePending(submissionId);
+    return SubmissionApproval(vaultId: vaultId, entryId: 'entry-figma');
+  }
+
+  @override
   Future<SubmissionApproval> approveUpdate(
     String submissionId, {
     required bool grantAgent,

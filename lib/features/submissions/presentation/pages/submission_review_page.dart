@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/permissions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/secure_clipboard.dart';
@@ -30,6 +31,7 @@ import '../../../vault/presentation/widgets/entry_list_icon.dart';
 import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../domain/entities/submission_review.dart';
 import '../cubit/submission_review_cubit.dart';
+import '../widgets/mcp_submission_review_body.dart';
 
 /// Review of one pending Agent submission: identity, the Entry it creates or
 /// updates, the proposed values read-only (secrets masked), the Agent's
@@ -91,7 +93,9 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
       }
     }
     // Only the public hostname leaves the device for the icon lookup.
-    final asset = await getIt<WebsiteIconService>().ensureOne(review.url);
+    final asset = await getIt<WebsiteIconService>().ensureOne(
+      review.mcp?.host ?? review.url,
+    );
     if (mounted && asset != null) {
       setState(() => _websiteIcon = asset.reference);
     }
@@ -122,6 +126,9 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
       _vault = vault;
       _vaultName.text = vault.name;
     });
+    final current = context.read<SubmissionReviewCubit>().state;
+    // A new MCP server gets access only through its own grant.
+    if (current is SubmissionReviewReady && current.review.mcp != null) return;
     context.read<SubmissionReviewCubit>().loadAccess(vault.id);
   }
 
@@ -181,7 +188,13 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
           icon: const Icon(Icons.arrow_back_ios_new, size: 18),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: AppBarTitle(title: l10n.submissionReviewTitle),
+        title: AppBarTitle(
+          title: switch (context.watch<SubmissionReviewCubit>().state) {
+            SubmissionReviewReady(:final review) when review.mcp != null =>
+              l10n.mcpReviewSubmissionTitle,
+            _ => l10n.submissionReviewTitle,
+          },
+        ),
       ),
       body: BlocConsumer<SubmissionReviewCubit, SubmissionReviewState>(
         listenWhen: (previous, current) =>
@@ -197,6 +210,8 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
           _onState(context, state);
         },
         builder: (context, state) => switch (state) {
+          SubmissionReviewReady(review: SubmissionReview(:final mcp?)) =>
+            _mcpReady(context, state, mcp),
           SubmissionReviewReady() => _ready(context, state),
           SubmissionReviewUnavailable(:final kind) => _unavailable(
             context,
@@ -414,6 +429,36 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
                     : cubit.approveUpdate(grantAgent: grant),
         ),
       ],
+    );
+  }
+
+  Widget _mcpReady(
+    BuildContext context,
+    SubmissionReviewReady state,
+    McpSubmission server,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final cubit = context.read<SubmissionReviewCubit>();
+    final auth = context.read<AuthBloc>().state;
+    const both = Permissions.vaultManage | Permissions.grantManage;
+    // Creating the server needs both, as does the access in the same request.
+    final canDecide =
+        auth is AuthAuthenticated && (auth.permissions & both) == both;
+    return McpSubmissionReviewBody(
+      review: state.review,
+      server: server,
+      vault: _vault,
+      onChooseVault: _chooseVault,
+      busy: state.busy,
+      canApprove: canDecide,
+      canGrant: canDecide && server.agentCanReceiveAccess,
+      onDeny: cubit.deny,
+      onApprove: (grant) => cubit.approveMcp(
+        vaultId: _vault!.id,
+        keyLabel: l10n.mcpReviewKeyName(state.review.label ?? server.host),
+        grant: grant,
+        iconReference: _websiteIcon,
+      ),
     );
   }
 

@@ -31,6 +31,8 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
   the route; purposes are mapped to registry numbers). Approval may only narrow the scope and
   seals the first package as a new decision naming the Agent key approved now; it is refused
   while an ended access waits for the state key rotation. Deny runs the existing deny sheet.
+- **Submissions:** a server proposed by an Agent is created by the submissions
+  feature from this feature's pieces; see `submissions.md`.
 - **Agents:** the shared `ContextGrantsTab` with `mcpVaultId`. `McpGrantScopeSheet` returns the
   new scope; `OrgGrantsCubit.changeMcpScope` passes it on. An `McpAccess` card offers no
   grant-again.

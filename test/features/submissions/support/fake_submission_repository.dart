@@ -79,6 +79,23 @@ class FakeSubmissionRepository implements SubmissionReviewRepository {
   }
 
   @override
+  Future<SubmissionApproval> approveNewMcp(
+    String submissionId, {
+    required String vaultId,
+    required String keyLabel,
+    required McpSubmissionGrant? grant,
+    String? iconReference,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
+    calls.add(
+      'approveMcp:$submissionId:$vaultId:$keyLabel:'
+      '${grant?.scope.kind.name}:${grant?.expiresAt != null}',
+    );
+    _throwIfFailing();
+    return SubmissionApproval(vaultId: vaultId, entryId: 'mcp-new');
+  }
+
+  @override
   Future<SubmissionApproval> approveUpdate(
     String submissionId, {
     required bool grantAgent,
