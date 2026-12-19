@@ -444,13 +444,6 @@ class McpGrantService {
         );
         try {
           for (final grant in grants) {
-            final scope = _crypto.openGrantScope(
-              current,
-              vaultKey: vaultKey,
-              grantId: grant.grantId,
-              packageRevision: grant.packageRevision,
-              envelope: grant.memberScope,
-            );
             final sealed = _crypto.sealNextPackage(
               next,
               server: McpPackageSecret(
@@ -461,7 +454,7 @@ class McpGrantService {
               key: key,
               grantId: grant.grantId,
               packageRevision: grant.packageRevision,
-              scope: scope,
+              scope: null,
               recipient: grant.recipient,
               signer: signer,
               vaultKey: vaultKey,
@@ -538,17 +531,7 @@ class McpGrantService {
                 scope,
                 expiresAt,
               }) {
-                final opened = memberScope == null
-                    ? null
-                    : _crypto.openGrantScope(
-                        material,
-                        vaultKey: vaultKey,
-                        grantId: grantId,
-                        packageRevision: packageRevision,
-                        envelope: memberScope,
-                      );
-                final chosen = scope ?? opened;
-                if (chosen == null) {
+                if (memberScope == null && scope == null) {
                   throw const McpException(McpErrorKind.changed);
                 }
                 final sealed = _crypto.sealNextPackage(
@@ -561,7 +544,7 @@ class McpGrantService {
                   key: key,
                   grantId: grantId,
                   packageRevision: packageRevision,
-                  scope: chosen,
+                  scope: scope,
                   recipient: recipient,
                   signer: signing,
                   vaultKey: vaultKey,

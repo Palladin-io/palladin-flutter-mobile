@@ -67,9 +67,12 @@ MCP server Entries (`EntryType.mcp`). Protocol: `mcp-access/v1` in
    seals a fresh package at `packageRevision + 1`. Any difference fails as `changed`; nothing
    is signed again by itself. The Member copy of a scope is sealed with the Vault key, whose
    version comes from the member's own opened key envelope; it names the Agent key the member
-   approved and the expiry. Every later package passes the encrypted copy and the Vault key to
-   the core (`mcpResealAccessPackage`), which opens it itself, so no client can edit it, and
-   refuses another Agent key (`recipientChanged`, the message names the Agent and asks to revoke
+   approved and the expiry. Only a member's decision names a scope, inside the seal basis:
+   `newDecision` for the first package, `scopeChange` for a change. Every later package passes
+   the encrypted copy and the Vault key to the core (`mcpResealAccessPackage`), which opens it
+   itself and, outside `scopeChange`, keeps its scope (`openedScope`, `rotatedScope`); the client
+   never opens a copy just to pass the scope on, so no client can edit it. A copy of another
+   grant fails in the core (`InvalidDescriptor`). The core refuses another Agent key (`recipientChanged`, the message names the Agent and asks to revoke
    first) and expired access (`expired`). A MemberSecret whose OAuth `resource` names another
    server does not open.
 9. Outdated packages (`needsRefresh` in `mcp-dependents`) are renewed after an archive restore

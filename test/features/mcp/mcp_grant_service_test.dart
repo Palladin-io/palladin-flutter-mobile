@@ -11,6 +11,7 @@ import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../support/mcp_fixture.dart';
 
@@ -175,6 +176,28 @@ void main() {
       );
     });
 
+    test('the copy of another grant never carries its scope over', () async {
+      final json = mcpGrantJson()
+        ..['memberScope'] = mcpGrantJson(id: mcpIds['otherId'])['memberScope'];
+      final grant = await show(json);
+      await expectLater(
+        service.changeScope(
+          await load(),
+          grant,
+          const McpGrantScope.selected(['query-run']),
+        ),
+        // The core opens the copy under this grant's descriptor itself.
+        throwsA(
+          isA<core.PalladinCryptoException>().having(
+            (error) => error.message,
+            'message',
+            'cryptographic envelope descriptor is invalid',
+          ),
+        ),
+      );
+      expect(remote.scopes, isEmpty);
+    });
+
     test('joins a server with the key revision the member saw', () async {
       start('header');
       final grant = await show(mcpGrantJson(server: 'header'));
@@ -304,15 +327,15 @@ void main() {
       final current = mcpGrantJson(id: mcpIds['otherId']);
       remote.dependents = [
         mcpDependentJson(current, needsRefresh: false),
-        mcpDependentJson(mcpGrantJson(scope: tools, packageRevision: '4')),
+        mcpDependentJson(mcpGrantJson(scope: tools)),
       ];
       expect((await repository.repairGrants(await load())).repaired, {
         mcpIds['grantId'],
       });
       final change = remote.scopes.single;
       expect(change.$1, mcpIds['grantId']);
-      expect(change.$2['expectedPackageRevision'], '4');
-      expect(openScope(change, packageRevision: '5')['tools'], ['query-run']);
+      expect(change.$2['expectedPackageRevision'], '1');
+      expect(openScope(change, packageRevision: '2')['tools'], ['query-run']);
     });
 
     test('one grant that fails does not stop the others', () async {

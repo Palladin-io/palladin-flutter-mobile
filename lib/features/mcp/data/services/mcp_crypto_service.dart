@@ -645,8 +645,9 @@ class McpCryptoService {
   ///
   /// [copy] is the encrypted Member copy of a later revision; the core opens
   /// it itself and keeps its recipient and expiry, so no client can edit it.
-  /// Null is a member's new decision. In a state key rotation [previous] is
-  /// the verified MemberSecret the new one replaces.
+  /// Without [copy] the seal is a member's new decision of [scope]; with it,
+  /// [scope] is a member's scope change and null keeps the copy's scope. In a
+  /// state key rotation [previous] is the verified MemberSecret replaced.
   ({Map<String, dynamic> package, Map<String, dynamic> memberScope})
   sealNextPackage(
     McpServerMaterial material, {
@@ -654,7 +655,7 @@ class McpCryptoService {
     required McpPackageSecret? key,
     required String grantId,
     required String packageRevision,
-    required McpGrantScope scope,
+    required McpGrantScope? scope,
     required McpPackageRecipient recipient,
     required VaultSigner signer,
     required McpVaultKey vaultKey,
@@ -664,13 +665,19 @@ class McpCryptoService {
     DateTime? expiresAt,
   }) {
     final revision = nextRevision(packageRevision);
-    final scopeJson = {
-      'kind': scope.kind.name,
-      // Tool names are ASCII, so code unit order is the byte order the
-      // contract asks for.
-      if (scope.kind == McpScopeKind.selected)
-        'tools': scope.tools.toSet().toList()..sort(),
-    };
+    final scopeJson = scope == null
+        ? null
+        : {
+            'kind': scope.kind.name,
+            // Tool names are ASCII, so code unit order is the byte order the
+            // contract asks for.
+            if (scope.kind == McpScopeKind.selected)
+              'tools': scope.tools.toSet().toList()..sort(),
+          };
+    if ((copy == null && scopeJson == null) ||
+        (scopeJson != null && previous != null)) {
+      throw ArgumentError('No seal basis');
+    }
     final input = {
       ...material.scope,
       'mcpRevision': server.revision,
@@ -680,17 +687,23 @@ class McpCryptoService {
       'grantId': grantId,
       'agentId': recipient.agentId,
       'agentAccessEpoch': recipient.accessEpoch,
-      'scope': scopeJson,
       'recipientKeySuiteId': recipient.keySuiteId,
       'recipientAgentKeyVersion': recipient.keyVersion,
       'vaultSigningPublication': signer.publication.toJson(),
+      // Only a member's decision names a scope; every other seal keeps the
+      // scope inside the encrypted copy.
       'basis': copy == null
-          ? {'kind': 'newDecision'}
+          ? {'kind': 'newDecision', 'scope': scopeJson}
           : {
-              'kind': previous == null ? 'openedScope' : 'rotatedScope',
+              'kind': scopeJson != null
+                  ? 'scopeChange'
+                  : previous == null
+                  ? 'openedScope'
+                  : 'rotatedScope',
               'copy': copy,
               'vaultKeyVersion': vaultKey.version,
               'now': instant(now),
+              'scope': ?scopeJson,
             },
     };
     final recipientKey = base64Decode(recipient.publicKey);
