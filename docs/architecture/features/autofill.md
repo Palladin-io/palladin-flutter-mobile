@@ -1146,7 +1146,7 @@ selected, request-scoped MemberSecret, which is cleared after use.
   can store an Entry itself (it has no API session).
 - **Android:** `PasskeyProviderService` (Credential Manager) sits beside
   `PalladinAutofillService`, which keeps passwords. Begin requests cannot see
-  encrypted Entries, so they offer a create entry and a sign-in action that
+  encrypted Entries, so they offer a create entry and one sign-in credential entry that
   open `PasskeyProviderActivity`. It owns the original result and hands a
   `PASSKEY` request to the app through the existing request broker; Flutter
   shows `PasskeyPickerPage` or `PasskeySavePage`. A registration completes
