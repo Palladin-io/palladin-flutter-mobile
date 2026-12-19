@@ -1422,7 +1422,7 @@
   "permissionOrganizationManagement": "Zarządzanie organizacją",
   "permissionVaultCreate": "Tworzenie sejfów",
   "permissionVaultManage": "Zarządzanie sejfami",
-  "permissionAgentManage": "Zarządzanie agentami",
+  "permissionAgentManage": "Administracja agentami",
   "permissionGrantManage": "Zarządzanie dostępami",
   "permissionAuditView": "Wyświetlanie dzienników audytu",
   "permissionMultipleVaults": "Wiele sejfów",
@@ -1975,5 +1975,6 @@
   "guardiansLosesEntries": "Agent straci dostęp do: {names}",
   "guardiansConfirmCount": "{label} ({count})",
   "guardiansRevokedLabel": "Cofane dostępy",
-  "guardiansPersonOnlyVaultsLabel": "Sejfy tylko tej osoby"
+  "guardiansPersonOnlyVaultsLabel": "Sejfy tylko tej osoby",
+  "permissionAgentOwn": "Zarządzanie agentami"
 }

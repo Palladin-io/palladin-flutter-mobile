@@ -568,6 +568,7 @@ without losing changes; a reload resets them. Combine with `route=`, `lang=pl`,
 `theme=light`, `scenario=many` (20 Vaults and long names), `as=kamil` (the
 DevOps scenario: a member who paired 20 Agents; `scenario=devops` adds it for
 the others), `scenario=team` (about 25 members), `access=team` (the viewer
-manages the team without Agent management), `sheet=addGuardian|changeOwner`
+manages the team without Agent administration), `access=agentsOwn` (Agent
+management only: own and guarded Agents; a paired Agent waits for approval), `sheet=addGuardian|changeOwner`
 (opens that sheet over an Agent `route=`),
 `phone=small|large` and `scale=1.3`. Without `as` the preview is unchanged.

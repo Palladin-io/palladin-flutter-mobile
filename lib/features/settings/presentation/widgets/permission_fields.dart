@@ -103,6 +103,7 @@ class PermissionFields extends StatelessWidget {
       'organizationmanagement' => l10n.permissionOrganizationManagement,
       'vaultcreate' => l10n.permissionVaultCreate,
       'vaultmanage' => l10n.permissionVaultManage,
+      'agentown' => l10n.permissionAgentOwn,
       'agentmanage' => l10n.permissionAgentManage,
       'grantmanage' => l10n.permissionGrantManage,
       'auditview' => l10n.permissionAuditView,

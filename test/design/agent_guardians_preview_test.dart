@@ -525,6 +525,45 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Agent management alone pairs a pending Agent', (tester) async {
+    await open(
+      tester,
+      'ania',
+      '/agent-pairing/${previewPairingIds['hardened']}',
+      access: 'agentsOwn',
+    );
+    await tap(tester, 'Connect');
+    final paired = activityPreview.agents.singleWhere(
+      (agent) => agent.agentId == 'agent-paired-hardened',
+    );
+    expect(paired.isPending, isTrue);
+    expect(preview.pairedBy(paired.agentId)?.name, 'Ania Kowalska');
+    expect(find.byIcon(Icons.tune), findsNothing, reason: 'no "All" filter');
+    await preview.switchTo('demo-user');
+    final inbox = (await activityPreview.list()).items;
+    expect(
+      inbox.where(
+        (item) =>
+            item.type == 'agent_pending' &&
+            item.metadata['agentId'] == paired.agentId,
+      ),
+      hasLength(1),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Agent management alone shows no Agents tab of a member', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      'ania',
+      '/settings/team/demo-marta',
+      access: 'agentsOwn',
+    );
+    expect(find.byType(TabBar), findsNothing);
+  });
+
   testWidgets('member Agents tab marks guardianship', (tester) async {
     await open(tester, 'patryk', '/settings/team/demo-piotr');
     await tap(tester, 'Agents');

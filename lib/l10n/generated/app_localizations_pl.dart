@@ -4661,7 +4661,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get permissionVaultManage => 'Zarządzanie sejfami';
 
   @override
-  String get permissionAgentManage => 'Zarządzanie agentami';
+  String get permissionAgentManage => 'Administracja agentami';
 
   @override
   String get permissionGrantManage => 'Zarządzanie dostępami';
@@ -6670,4 +6670,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansPersonOnlyVaultsLabel => 'Sejfy tylko tej osoby';
+
+  @override
+  String get permissionAgentOwn => 'Zarządzanie agentami';
 }

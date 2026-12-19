@@ -4611,7 +4611,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get permissionVaultManage => 'Manage Vaults';
 
   @override
-  String get permissionAgentManage => 'Manage agents';
+  String get permissionAgentManage => 'Agent administration';
 
   @override
   String get permissionGrantManage => 'Manage grants';
@@ -6595,4 +6595,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get guardiansPersonOnlyVaultsLabel =>
       'Vaults only this person can access';
+
+  @override
+  String get permissionAgentOwn => 'Agent management';
 }

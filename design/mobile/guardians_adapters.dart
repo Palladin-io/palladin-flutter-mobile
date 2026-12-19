@@ -146,7 +146,7 @@ class GuardiansPreview extends AgentGuardians {
     this.viewerId = 'demo-user',
     bool many = false,
     bool devops = false,
-    bool teamAccess = false,
+    String? access,
     bool crowd = false,
   }) {
     final everyone = <PreviewPerson>[
@@ -195,19 +195,25 @@ class GuardiansPreview extends AgentGuardians {
           ),
       ]);
     }
-    // A viewer who manages the team without Agent management.
+    // `team` manages the team without Agent administration; `agentsOwn` has
+    // Agent management only: own and guarded Agents, pairing needs approval.
+    int? permissionsFor(PreviewPerson p) => switch (access) {
+      'team' =>
+        p.permissions |
+            Permissions.addUser |
+            Permissions.organizationManagement,
+      'agentsOwn' =>
+        Permissions.vaultCreate |
+            Permissions.vaultManage |
+            Permissions.agentOwn |
+            Permissions.readApiKey |
+            Permissions.writeApiKey,
+      _ => null,
+    };
     people = [
       for (final p in everyone)
-        if (teamAccess && p.id == viewerId)
-          (
-            id: p.id,
-            name: p.name,
-            email: p.email,
-            permissions:
-                p.permissions |
-                Permissions.addUser |
-                Permissions.organizationManagement,
-          )
+        if (p.id == viewerId ? permissionsFor(p) : null case final permissions?)
+          (id: p.id, name: p.name, email: p.email, permissions: permissions)
         else
           p,
     ];
@@ -1686,7 +1692,7 @@ GuardiansPreview? prepareGuardiansPreview(Map<String, String> params) {
     viewerId: viewerId,
     many: params['scenario'] == 'many',
     devops: params['scenario'] == 'devops' || params['as'] == 'kamil',
-    teamAccess: params['access'] == 'team',
+    access: params['access'],
     crowd: params['scenario'] == 'team',
   );
   previewViewer = preview.viewer;
