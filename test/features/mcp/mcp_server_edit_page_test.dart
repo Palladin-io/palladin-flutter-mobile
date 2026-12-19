@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/exceptions/mcp_exceptions.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -208,5 +209,29 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     verifyNever(() => harness.repository.updateServer(any(), any()));
+  });
+
+  testWidgets('a lock ends an unsaved sign-in even with a sheet open', (
+    tester,
+  ) async {
+    final harness = serve(auth: McpAuthKind.oauth, headers: const []);
+    await openEdit(tester, harness);
+    showModalBottomSheet<void>(
+      context: tester.element(find.text('Save')),
+      useRootNavigator: true,
+      builder: (_) => const Text('Sheet'),
+    );
+    await tester.pumpAndSettle();
+    harness.authStates.add(
+      const AuthAuthenticated(
+        userId: 'user',
+        isOnboarded: true,
+        isVaultLocked: true,
+      ),
+    );
+    await tester.pump();
+    verify(
+      () => harness.repository.cancelEditSignIn(),
+    ).called(greaterThanOrEqualTo(1));
   });
 }

@@ -290,7 +290,14 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
       // What the member entered stays only until the Vault locks.
       listenWhen: (_, state) =>
           state is! AuthAuthenticated || state.isVaultLocked,
-      listener: (context, _) => Navigator.of(context).maybePop(),
+      listener: (context, _) {
+        // A sign-in not saved ends now, also while a sheet covers the page.
+        context.read<McpServerEditCubit>().repository.cancelEditSignIn();
+        final page = ModalRoute.of(context);
+        Navigator.of(context)
+          ..popUntil((route) => route == page || route.isFirst)
+          ..maybePop();
+      },
       child: BlocConsumer<McpServerEditCubit, McpServerEditState>(
         listener: _onState,
         builder: (context, state) => AppScreen.appBar(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -43,15 +45,19 @@ void main() {
     addTearDown(getIt.reset);
   });
 
+  late StreamController<AuthState> authStates;
+
   Future<List<Object?>> open(WidgetTester tester) async {
     tester.view
       ..physicalSize = const Size(1170, 2532)
       ..devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final auth = _Auth();
+    authStates = StreamController<AuthState>();
+    addTearDown(authStates.close);
     whenListen(
       auth,
-      const Stream<AuthState>.empty(),
+      authStates.stream,
       initialState: const AuthAuthenticated(
         userId: 'user',
         isOnboarded: true,
@@ -220,5 +226,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Test connection'), findsOneWidget);
     verifyNever(() => add.signIn());
+  });
+
+  testWidgets('a lock wipes the add even with a sheet open', (tester) async {
+    await open(tester);
+    showModalBottomSheet<void>(
+      context: tester.element(find.byType(TextField)),
+      useRootNavigator: true,
+      builder: (_) => const Text('Sheet'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sheet'), findsOneWidget);
+    clearInteractions(add);
+    authStates.add(
+      const AuthAuthenticated(
+        userId: 'user',
+        isOnboarded: true,
+        isVaultLocked: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    verify(() => add.clear()).called(greaterThanOrEqualTo(1));
+    expect(find.text('Sheet'), findsNothing);
+    expect(find.byType(McpAddPage), findsNothing);
   });
 }

@@ -109,10 +109,17 @@ class _McpAddViewState extends State<_McpAddView> {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     return BlocListener<AuthBloc, AuthState>(
-      // A lock drops the key, the address and the unfinished add.
+      // A lock drops the key, the address and the unfinished add at once,
+      // also while a sheet or menu covers the page.
       listenWhen: (_, state) =>
           state is! AuthAuthenticated || state.isVaultLocked,
-      listener: (context, _) => Navigator.of(context).maybePop(),
+      listener: (context, _) {
+        context.read<McpAddCubit>().repository.clear();
+        final page = ModalRoute.of(context);
+        Navigator.of(context)
+          ..popUntil((route) => route == page || route.isFirst)
+          ..maybePop();
+      },
       child: BlocConsumer<McpAddCubit, McpAddState>(
         listener: _onState,
         builder: (context, state) => AppScreen.appBar(
