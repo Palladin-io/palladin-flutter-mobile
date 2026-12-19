@@ -401,6 +401,7 @@ void main() {
         editing: mcpEditing(harness, remote),
         rotation: MockRotation(),
         revoked: MemoryRevisionFloors(),
+        crypto: hostMcpCrypto,
         remote: remote,
         reader: harness.reader,
         grants: service,
