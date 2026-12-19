@@ -326,8 +326,12 @@ class GuardianSectionLabel extends StatelessWidget {
               richMessage: hintSpan(hint),
               triggerMode: TooltipTriggerMode.tap,
               showDuration: const Duration(seconds: 10),
+              // Web SectionHeader: gap-2 (8 px) between the label and its hint.
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.innerGap,
+                  right: AppSpacing.xs,
+                ),
                 child: Icon(
                   Icons.info_outline,
                   size: 16,
