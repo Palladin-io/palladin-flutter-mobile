@@ -168,28 +168,63 @@ class VaultVisibilityRow extends StatelessWidget {
 }
 
 class GuardianSectionLabel extends StatelessWidget {
-  const GuardianSectionLabel(this.text, {super.key, this.gapAbove = false});
+  const GuardianSectionLabel(
+    this.text, {
+    super.key,
+    this.gapAbove = false,
+    this.hint,
+  });
 
   final String text;
+
+  /// Opens on tap from an info icon at the end of the label.
+  final String? hint;
 
   /// Adds the section gap when another card precedes the label.
   final bool gapAbove;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(
-      top: gapAbove ? AppSpacing.section : 0,
-      bottom: AppSpacing.innerGap,
-    ),
-    child: Text(
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final label = Text(
       text,
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: AppColors.onSurface(Theme.of(context).brightness),
+        color: AppColors.onSurface(brightness),
       ),
-    ),
-  );
+    );
+    return Padding(
+      padding: EdgeInsets.only(
+        top: gapAbove ? AppSpacing.section : 0,
+        bottom: hint == null ? AppSpacing.innerGap : 0,
+      ),
+      child: switch (hint) {
+        null => label,
+        final hint => Row(
+          children: [
+            Expanded(child: label),
+            Tooltip(
+              message: hint,
+              triggerMode: TooltipTriggerMode.tap,
+              showDuration: const Duration(seconds: 10),
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.sm,
+                  bottom: AppSpacing.innerGap,
+                ),
+                child: Icon(
+                  Icons.info_outline,
+                  size: 18,
+                  color: AppColors.onSurfaceSubtle(brightness),
+                ),
+              ),
+            ),
+          ],
+        ),
+      },
+    );
+  }
 }
 
 /// Compact text action at the end of a guardian row.

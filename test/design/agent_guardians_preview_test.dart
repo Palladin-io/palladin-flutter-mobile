@@ -454,13 +454,22 @@ void main() {
         find.text('Cost Explorer, Rola wdrożeniowa, Konto główne AWS\u00A0+1'),
         findsOneWidget,
       );
+      expect(find.byIcon(Icons.info_outline), findsNWidgets(2));
+      await tester.tap(find.byIcon(Icons.info_outline).first);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.textContaining('already deactivated will be deleted'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.info_outline).last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(
-        find.textContaining('Every user has their own private Vault.'),
+        find.textContaining('Every user has their own Personal Vault.'),
         findsOneWidget,
       );
-      await tester.pump(const Duration(seconds: 9));
+      await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
       expect(find.textContaining('vaults you are not in'), findsNothing);
       expect(find.text('Owner of 19 Agents'), findsOneWidget);

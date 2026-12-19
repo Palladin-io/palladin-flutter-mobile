@@ -6546,10 +6546,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get guardiansPersonOnlyVaultsHint =>
-      'Every user has their own private Vault. Vaults only this person can access are deleted with them.';
-
-  @override
   String guardiansMoreCount(int count) {
     return '+$count';
   }
@@ -6563,4 +6559,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get teamMemberAgentsEmpty => 'No Agents';
+
+  @override
+  String get guardiansRemoveAgentsHint =>
+      'Agents this person owns. A deactivated Agent loses all its access. A handed-over Agent keeps working with its new owner. Agents that are already deactivated will be deleted.';
+
+  @override
+  String get guardiansRemoveVaultsHint =>
+      'This person\'s access to Vaults will be revoked, and the other members will be reminded to rotate keys. Every user has their own Personal Vault. Vaults only this person can access will be deleted with them.';
 }

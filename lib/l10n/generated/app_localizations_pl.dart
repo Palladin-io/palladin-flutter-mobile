@@ -6621,10 +6621,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get guardiansPersonOnlyVaultsHint =>
-      'Każdy użytkownik ma swój prywatny sejf. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.';
-
-  @override
   String guardiansMoreCount(int count) {
     return '+$count';
   }
@@ -6638,4 +6634,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get teamMemberAgentsEmpty => 'Brak agentów';
+
+  @override
+  String get guardiansRemoveAgentsHint =>
+      'Agenci, których właścicielem jest ta osoba. Dezaktywowany agent traci wszystkie dostępy. Przekazany agent działa dalej z nowym właścicielem. Agenci już dezaktywowani zostaną usunięci.';
+
+  @override
+  String get guardiansRemoveVaultsHint =>
+      'Dostępy tej osoby do sejfów zostaną cofnięte, a pozostali członkowie dostaną przypomnienie o rotacji kluczy. Każdy użytkownik ma swój sejf Personal. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.';
 }

@@ -11339,12 +11339,6 @@ abstract class AppLocalizations {
   /// **'Vaults only this person can access: {count}'**
   String guardiansPersonOnlyVaults(int count);
 
-  /// No description provided for @guardiansPersonOnlyVaultsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Every user has their own private Vault. Vaults only this person can access are deleted with them.'**
-  String get guardiansPersonOnlyVaultsHint;
-
   /// No description provided for @guardiansMoreCount.
   ///
   /// In en, this message translates to:
@@ -11368,6 +11362,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No Agents'**
   String get teamMemberAgentsEmpty;
+
+  /// No description provided for @guardiansRemoveAgentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents this person owns. A deactivated Agent loses all its access. A handed-over Agent keeps working with its new owner. Agents that are already deactivated will be deleted.'**
+  String get guardiansRemoveAgentsHint;
+
+  /// No description provided for @guardiansRemoveVaultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This person\'s access to Vaults will be revoked, and the other members will be reminded to rotate keys. Every user has their own Personal Vault. Vaults only this person can access will be deleted with them.'**
+  String get guardiansRemoveVaultsHint;
 }
 
 class _AppLocalizationsDelegate

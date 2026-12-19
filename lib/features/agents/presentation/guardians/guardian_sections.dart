@@ -34,26 +34,9 @@ class GuardiansSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(child: GuardianSectionLabel(l10n.guardiansTitle)),
-            Tooltip(
-              message: l10n.guardiansRolesHint,
-              triggerMode: TooltipTriggerMode.tap,
-              showDuration: const Duration(seconds: 10),
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  left: AppSpacing.sm,
-                  bottom: AppSpacing.innerGap,
-                ),
-                child: Icon(
-                  Icons.info_outline,
-                  size: 18,
-                  color: AppColors.onSurfaceSubtle(brightness),
-                ),
-              ),
-            ),
-          ],
+        GuardianSectionLabel(
+          l10n.guardiansTitle,
+          hint: l10n.guardiansRolesHint,
         ),
         AgentMetadataCard(
           rows: [

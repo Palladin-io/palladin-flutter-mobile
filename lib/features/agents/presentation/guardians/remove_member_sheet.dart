@@ -98,7 +98,11 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
             ],
           ),
           if (_agents.isNotEmpty) ...[
-            GuardianSectionLabel(l10n.guardiansAgentsSection, gapAbove: true),
+            GuardianSectionLabel(
+              l10n.guardiansAgentsSection,
+              gapAbove: true,
+              hint: l10n.guardiansRemoveAgentsHint,
+            ),
             AgentMetadataCard(
               rows: _agents.length <= _collapseAbove
                   ? rows
@@ -106,7 +110,11 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
             ),
           ],
           if (_vaultsCard(l10n, revoked) case final card?) ...[
-            GuardianSectionLabel(l10n.guardiansVaultsTab, gapAbove: true),
+            GuardianSectionLabel(
+              l10n.guardiansVaultsTab,
+              gapAbove: true,
+              hint: l10n.guardiansRemoveVaultsHint,
+            ),
             card,
           ],
           const SizedBox(height: AppSpacing.section),
@@ -251,26 +259,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
         if (solo > 0)
           Padding(
             padding: _rowPadding,
-            child: Row(
-              children: [
-                Expanded(
-                  child: title(l10n.guardiansPersonOnlyVaults(solo), solo),
-                ),
-                Tooltip(
-                  message: l10n.guardiansPersonOnlyVaultsHint,
-                  triggerMode: TooltipTriggerMode.tap,
-                  showDuration: const Duration(seconds: 8),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    child: Icon(
-                      Icons.info_outline,
-                      size: 18,
-                      color: AppColors.onSurfaceSubtle(brightness),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: title(l10n.guardiansPersonOnlyVaults(solo), solo),
           ),
       ],
     );
