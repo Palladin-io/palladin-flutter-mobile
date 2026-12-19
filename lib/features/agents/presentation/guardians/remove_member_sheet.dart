@@ -241,53 +241,24 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   Widget? _vaultsCard(AppLocalizations l10n, RevokedAccess revoked) {
     final solo = widget.guardians.personOnlyVaultCount(widget.person.id);
     if (revoked.count == 0 && solo == 0) return null;
-    final brightness = Theme.of(context).brightness;
-    final titleStyle = TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      color: AppColors.onSurface(brightness),
-    );
-    // Only the number is red.
-    Widget title(String text, int count) => Text.rich(
-      TextSpan(
-        text: text.substring(0, text.length - '$count'.length),
-        style: titleStyle,
-        children: [
-          TextSpan(
-            text: '$count',
-            style: titleStyle.copyWith(color: AppColors.brandRed),
-          ),
-        ],
-      ),
-    );
-    final names = cappedNames(l10n, {...revoked.names});
+    final names = cappedNames(l10n, {...revoked.names}, max: 10);
     return AgentMetadataCard(
       rows: [
         if (revoked.count > 0)
-          Padding(
-            padding: _rowPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title(l10n.guardiansRevoked(revoked.count), revoked.count),
-                if (names.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    names,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: AppColors.onSurfaceMuted(brightness),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+          GuardianValueRow(
+            label: l10n.guardiansRevokedLabel,
+            value: '${revoked.count}',
+            valueColor: AppColors.brandRed,
+            details: [
+              if (names.isNotEmpty) names,
+              if (revoked.foreignVaults > 0)
+                l10n.guardiansLosesForeignVaults(revoked.foreignVaults),
+            ].join('\n'),
           ),
         if (solo > 0)
-          Padding(
-            padding: _rowPadding,
-            child: title(l10n.guardiansPersonOnlyVaults(solo), solo),
+          GuardianValueRow(
+            label: l10n.guardiansPersonOnlyVaultsLabel,
+            value: '$solo',
           ),
       ],
     );
@@ -431,8 +402,7 @@ class _ChoiceRow extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: AppColors.onSurface(brightness),
     );
-    final valueStyle = TextStyle(
-      fontSize: 12,
+    final valueStyle = labelStyle.copyWith(
       color: valueColor ?? AppColors.onSurfaceMuted(brightness),
     );
     final head = Row(

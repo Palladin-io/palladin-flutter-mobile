@@ -5321,8 +5321,6 @@
   "guardiansOneByOne": "Each agent",
   "guardiansVisibleTo": "Visible to agents",
   "guardiansMixed": "Different per agent",
-  "guardiansPersonOnlyVaults": "Vaults only this person can access: {count}",
-  "@guardiansPersonOnlyVaults": {"placeholders": {"count": {"type": "int"}}},
   "guardiansMoreCount": "+{count}",
   "@guardiansMoreCount": {"placeholders": {"count": {"type": "int"}}},
   "teamMemberAgentsTab": "Agents",
@@ -5338,5 +5336,7 @@
   "guardiansLosesEntries": "The Agent will lose access to: {names}",
   "@guardiansLosesEntries": {"placeholders": {"names": {"type": "String"}}},
   "guardiansConfirmCount": "{label} ({count})",
-  "@guardiansConfirmCount": {"placeholders": {"label": {"type": "String"}, "count": {"type": "int"}}}
+  "@guardiansConfirmCount": {"placeholders": {"label": {"type": "String"}, "count": {"type": "int"}}},
+  "guardiansRevokedLabel": "Accesses to revoke",
+  "guardiansPersonOnlyVaultsLabel": "Vaults only this person can access"
 }

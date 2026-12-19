@@ -1962,7 +1962,6 @@
   "guardiansOneByOne": "Każdy agent osobno",
   "guardiansVisibleTo": "Widoczny dla agentów",
   "guardiansMixed": "Różnie dla agentów",
-  "guardiansPersonOnlyVaults": "Sejfy tylko tej osoby: {count}",
   "guardiansMoreCount": "+{count}",
   "teamMemberAgentsTab": "Agenci",
   "teamMemberAgentsEmpty": "Brak agentów",
@@ -1974,5 +1973,7 @@
   "guardiansRoleGuardianHint": "Decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.",
   "guardiansLosesForeignVaults": "{count, plural, =1{Agent straci dostęp do 1 sejfu, do którego nie masz dostępu} other{Agent straci dostęp do {count} sejfów, do których nie masz dostępu}}",
   "guardiansLosesEntries": "Agent straci dostęp do: {names}",
-  "guardiansConfirmCount": "{label} ({count})"
+  "guardiansConfirmCount": "{label} ({count})",
+  "guardiansRevokedLabel": "Cofane dostępy",
+  "guardiansPersonOnlyVaultsLabel": "Sejfy tylko tej osoby"
 }

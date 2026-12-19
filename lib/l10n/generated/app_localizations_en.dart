@@ -6536,11 +6536,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guardiansMixed => 'Different per agent';
 
   @override
-  String guardiansPersonOnlyVaults(int count) {
-    return 'Vaults only this person can access: $count';
-  }
-
-  @override
   String guardiansMoreCount(int count) {
     return '+$count';
   }
@@ -6593,4 +6588,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String guardiansConfirmCount(String label, int count) {
     return '$label ($count)';
   }
+
+  @override
+  String get guardiansRevokedLabel => 'Accesses to revoke';
+
+  @override
+  String get guardiansPersonOnlyVaultsLabel =>
+      'Vaults only this person can access';
 }

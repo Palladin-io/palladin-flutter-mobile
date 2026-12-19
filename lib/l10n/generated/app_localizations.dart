@@ -11327,12 +11327,6 @@ abstract class AppLocalizations {
   /// **'Different per agent'**
   String get guardiansMixed;
 
-  /// No description provided for @guardiansPersonOnlyVaults.
-  ///
-  /// In en, this message translates to:
-  /// **'Vaults only this person can access: {count}'**
-  String guardiansPersonOnlyVaults(int count);
-
   /// No description provided for @guardiansMoreCount.
   ///
   /// In en, this message translates to:
@@ -11404,6 +11398,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label} ({count})'**
   String guardiansConfirmCount(String label, int count);
+
+  /// No description provided for @guardiansRevokedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Accesses to revoke'**
+  String get guardiansRevokedLabel;
+
+  /// No description provided for @guardiansPersonOnlyVaultsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults only this person can access'**
+  String get guardiansPersonOnlyVaultsLabel;
 }
 
 class _AppLocalizationsDelegate

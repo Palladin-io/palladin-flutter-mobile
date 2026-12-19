@@ -58,6 +58,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder valueRow(String label, String value) => find.byWidgetPredicate(
+    (widget) =>
+        widget is GuardianValueRow &&
+        widget.label == label &&
+        widget.value == value,
+  );
+
   Future<void> hideVault(WidgetTester tester, String name) async {
     final row = find.ancestor(
       of: find.text(name),
@@ -292,7 +299,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Deactivate'), findsNWidgets(2));
     expect(find.text('Owner of 2 Agents'), findsOneWidget);
-    expect(find.text('Vaults only this person can access: 1'), findsOneWidget);
+    expect(valueRow('Vaults only this person can access', '1'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     await tap(tester, 'Owner: Piotr Nowak');
     expect(
@@ -336,7 +343,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_remove_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('Only person'), findsNothing);
-    expect(find.text('Vaults only this person can access: 2'), findsOneWidget);
+    expect(valueRow('Vaults only this person can access', '2'), findsOneWidget);
     await tester.tap(find.text('Remove').last);
     await tester.pumpAndSettle();
     expect(preview.members, hasLength(3));
@@ -590,15 +597,22 @@ void main() {
       tester,
     ) async {
       await openRemoval(tester);
-      expect(find.text('Accesses to revoke: 16'), findsOneWidget);
+      expect(valueRow('Accesses to revoke', '16'), findsOneWidget);
       expect(
-        find.text('Vaults only this person can access: 1'),
+        valueRow('Vaults only this person can access', '1'),
         findsOneWidget,
       );
+      expect(find.textContaining('Cost Explorer'), findsNothing);
+      await tester.tap(find.text('16'));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(
-        find.text('Cost Explorer, Rola wdrożeniowa, Konto główne AWS\u00A0+1'),
+        find.textContaining(
+          'Cost Explorer, Rola wdrożeniowa, Konto główne AWS',
+        ),
         findsOneWidget,
       );
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
       expect(find.byIcon(Icons.info_outline), findsNWidgets(2));
       await tester.tap(find.byIcon(Icons.info_outline).first);
       await tester.pump(const Duration(milliseconds: 300));
@@ -621,7 +635,7 @@ void main() {
       expect(find.text('Czyszczenie logów'), findsNothing);
       expect(find.text('Raport kosztów AWS'), findsNothing);
       await chooseAll(tester, 'Owner: Piotr Nowak');
-      expect(find.text('Accesses to revoke: 7'), findsOneWidget);
+      expect(valueRow('Accesses to revoke', '7'), findsOneWidget);
       await tap(tester, 'Each agent');
       expect(find.text('Piotr Nowak: 19'), findsOneWidget);
       await tap(tester, 'Raport kosztów AWS');
@@ -629,7 +643,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Different per agent'), findsOneWidget);
       expect(find.text('Piotr Nowak: 18 · Patryk: 1'), findsOneWidget);
-      expect(find.text('Accesses to revoke: 6'), findsOneWidget);
+      expect(valueRow('Accesses to revoke', '6'), findsOneWidget);
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       expect(preview.of('demo-agent-costs').owner?.name, 'Patryk');

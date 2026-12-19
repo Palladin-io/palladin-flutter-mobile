@@ -26,16 +26,17 @@ TextSpan hintSpan(List<HintBlock> blocks) => TextSpan(
   ],
 );
 
-/// At most three names, then "+N", so a long list cannot stretch a line.
+/// At most [max] names, then "+N", so a long list cannot stretch a line.
 String cappedNames(
   AppLocalizations l10n,
   Iterable<String> names, {
   String separator = ', ',
+  int max = 3,
 }) {
   final all = names.toList();
   return [
-    all.take(3).join(separator),
-    if (all.length > 3) l10n.guardiansMoreCount(all.length - 3),
+    all.take(max).join(separator),
+    if (all.length > max) l10n.guardiansMoreCount(all.length - max),
   ].join('\u00A0'); // "+N" never wraps away from the last name.
 }
 
@@ -316,11 +317,11 @@ class GuardianSectionLabel extends StatelessWidget {
         top: gapAbove ? AppSpacing.section : 0,
         bottom: AppSpacing.innerGap,
       ),
-      child: switch (hint) {
-        null => label,
-        final hint => Row(
-          children: [
-            Flexible(child: label),
+      // Label, info icon, then a rule to the edge, as in the web SectionHeader.
+      child: Row(
+        children: [
+          label,
+          if (hint case final hint?)
             Tooltip(
               richMessage: hintSpan(hint),
               triggerMode: TooltipTriggerMode.tap,
@@ -334,9 +335,60 @@ class GuardianSectionLabel extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
-      },
+          const SizedBox(width: AppSpacing.innerGap),
+          Expanded(
+            child: Divider(height: 1, color: AppColors.cardBorder(brightness)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Label on the left and its value on the right, in the same style; the
+/// value can open a tap tooltip with details.
+class GuardianValueRow extends StatelessWidget {
+  const GuardianValueRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.details,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final String? details;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+      color: AppColors.onSurface(Theme.of(context).brightness),
+    );
+    final valueText = Text(value, style: style.copyWith(color: valueColor));
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: AppSpacing.innerGap),
+          switch (details) {
+            null => valueText,
+            final details => Tooltip(
+              message: details,
+              triggerMode: TooltipTriggerMode.tap,
+              showDuration: const Duration(seconds: 10),
+              child: valueText,
+            ),
+          },
+        ],
+      ),
     );
   }
 }
