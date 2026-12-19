@@ -4,6 +4,8 @@ import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
 import 'package:mobile_palladin/features/grants/presentation/cubit/org_grants_cubit.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_add.dart';
+import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_add_repository.dart';
 import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
 import 'package:mobile_palladin/features/mcp/presentation/cubit/mcp_server_cubit.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
@@ -19,6 +21,7 @@ void registerMcpPreview() {
   getIt
     ..allowReassignment = true
     ..registerSingleton<McpRepository>(mcp)
+    ..registerSingleton<McpAddRepository>(PreviewMcpAddRepository())
     ..registerFactory<OrgGrantsCubit>(
       () => OrgGrantsCubit(repository: activityPreview, mcp: mcp),
     )
@@ -457,4 +460,65 @@ class PreviewMcpRepository implements McpRepository {
     McpServer server, {
     required bool approve,
   }) async {}
+}
+
+/// Adding a server in the preview: only the typed host is echoed back; the
+/// sign-in, the tools and the save are fixtures and nothing is sent. A host
+/// starting with `key.` asks for an API key, any other signs in.
+class PreviewMcpAddRepository implements McpAddRepository {
+  String? _host;
+
+  @override
+  McpAddSource read(String input) {
+    final uri = Uri.tryParse(input.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const McpAddException(McpAddErrorKind.invalidInput);
+    }
+    final host = _host = uri.host;
+    return McpAddSource(
+      host: host,
+      name: host,
+      extraHeaderNames: const [],
+      keyHeaderName: null,
+      hasPastedKey: false,
+      keyHeaderCandidates: const [],
+    );
+  }
+
+  @override
+  Future<McpAddDetection> detect() async {
+    final host = _host ?? '';
+    return host.startsWith('key.')
+        ? const McpAddDetection(authKind: McpAuthKind.apiKey)
+        : const McpAddDetection(
+            authKind: McpAuthKind.oauth,
+            signInHost: 'auth.posthog.example',
+          );
+  }
+
+  @override
+  Future<McpAddTools> connectWithKey({
+    required String headerName,
+    String? value,
+    EntryEntity? keyEntry,
+  }) async => McpAddTools(tools: _metricsTools, skippedToolCount: 0);
+
+  @override
+  Future<McpAddTools> signIn() async => McpAddTools(
+    tools: _posthogTools,
+    skippedToolCount: 1,
+    account: 'member@example.invalid',
+    automaticRefresh: true,
+  );
+
+  @override
+  Future<String> save({
+    required String vaultId,
+    required String name,
+    required String keyLabel,
+    String? iconReference,
+  }) async => 'preview-new-mcp';
+
+  @override
+  void clear() => _host = null;
 }
