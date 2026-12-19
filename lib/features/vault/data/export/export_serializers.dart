@@ -45,9 +45,15 @@ final class ProtectedExportWriter implements ExportWriter {
     } else if (_format == ExportFormat.cxf) {
       await _append(cxfEnvelope().$1);
     } else {
+      // The web panel's Palladin JSON (schema v1), so every client imports it.
+      final header = jsonEncode({
+        'version': 1,
+        'exportedAt': DateTime.now().toUtc().toIso8601String(),
+        'encrypted': false,
+      });
       await _append(
-        '{"format":"palladin","formatVersion":2,'
-        '"lifecycleSchemaVersion":1,"vault":${jsonEncode({'id': vaultId, 'name': vaultName})},'
+        '${header.substring(0, header.length - 1)},"vaults":['
+        '${jsonEncode({'id': vaultId, 'name': vaultName}).replaceFirst(RegExp(r'}$'), '')},'
         '"entries":[',
       );
     }
@@ -77,24 +83,14 @@ final class ProtectedExportWriter implements ExportWriter {
       await _append('\r\n');
     } else {
       if (_records > 0) await _append(',');
-      await _append(
-        jsonEncode({
-          'entryId': record.entryId,
-          'name': record.name,
-          'type': record.entryType,
-          'lifecycle': record.lifecycle,
-          'revision': record.revision,
-          'historical': record.historical,
-          'payload': record.payload,
-        }),
-      );
+      await _append(jsonEncode(_palladinEntry(record)));
     }
     _records++;
   }
 
   @override
   Future<String> finish() async {
-    if (_format == ExportFormat.json) await _append(']}');
+    if (_format == ExportFormat.json) await _append(']}]}');
     if (_format == ExportFormat.cxf) await _append(cxfEnvelope().$2);
     return (_sink ?? (throw StateError('Writer not started'))).finish();
   }
@@ -113,6 +109,46 @@ final class ProtectedExportWriter implements ExportWriter {
     } finally {
       bytes.fillRange(0, bytes.length, 0);
     }
+  }
+
+  /// One Entry as the web panel writes it; a passkey keeps every stored
+  /// field in `passkey`, as in the web export.
+  static Map<String, Object?> _palladinEntry(ExportRecord record) {
+    final payload = record.payload;
+    final type = EntryTypeExtension.parse(record.entryType);
+    final passkey = type == EntryType.passkey
+        ? (Map<String, Object?>.of(payload)
+            ..remove('notes')
+            ..remove('fields')
+            ..remove('customFields'))
+        : null;
+    return {
+      'id': record.entryId,
+      'name': record.name,
+      'type': type.toWire(),
+      if (passkey == null) ...{
+        'username': payload['username'],
+        'password': payload['password'],
+        'value': payload['value'],
+        'urlDomain': payload['url'],
+        'totp': payload['totp'],
+        'cardholderName': payload['cardholderName'],
+        'cardNumber': payload['cardNumber'],
+        'cvv': payload['cvv'],
+        'expiryMonth': payload['expiryMonth'],
+        'expiryYear': payload['expiryYear'],
+        'billingAddress': payload['billingAddress'],
+        'interpreter': payload['interpreter'],
+        'execution': payload['execution'],
+        'refs': payload['refs'],
+      },
+      'notes': payload['notes'],
+      'passkey': ?passkey,
+      'customFields': payload['fields'],
+      'state': record.lifecycle,
+      'revision': record.revision,
+      'historical': record.historical,
+    }..removeWhere((_, value) => value == null);
   }
 
   static CxfItem _cxfItem(ExportRecord record) {

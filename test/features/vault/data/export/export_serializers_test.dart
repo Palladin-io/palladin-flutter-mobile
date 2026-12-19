@@ -10,53 +10,123 @@ import 'package:mobile_palladin/features/vault/data/import/import_models.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 void main() {
-  test('JSON streams format/lifecycle revisions and records', () async {
-    final staging = _MemoryStaging();
-    final writer = ProtectedExportWriter(
-      staging: staging,
-      format: ExportFormat.json,
+  test(
+    'JSON uses the web schema and imports back, passkeys included',
+    () async {
+      final passkey = _passkey();
+      final staging = _MemoryStaging();
+      final writer = ProtectedExportWriter(
+        staging: staging,
+        format: ExportFormat.json,
+      );
+      await writer.start(vaultId: 'v-1', vaultName: 'Personal');
+      for (final record in [
+        ExportRecord(
+          entryId: 'e-1',
+          name: 'GitHub',
+          entryType: '1',
+          lifecycle: 'archived',
+          revision: '7',
+          payload: {
+            'username': 'octocat',
+            'password': 'secret',
+            'url': 'https://github.com',
+            'fields': <Object>[],
+          },
+        ),
+        ExportRecord(
+          entryId: 'e-1',
+          name: 'GitHub',
+          entryType: '1',
+          lifecycle: 'archived',
+          revision: '6',
+          historical: true,
+          payload: {'username': 'octocat', 'password': 'old'},
+        ),
+        ExportRecord(
+          entryId: 'e-2',
+          name: 'Example',
+          entryType: '4',
+          lifecycle: 'active',
+          revision: '1',
+          payload: {...passkey, 'notes': 'n', 'fields': <Object>[]},
+        ),
+      ]) {
+        await writer.write(record);
+      }
+      expect(await writer.finish(), '/protected/export.json');
+      final root = jsonDecode(staging.text) as Map<String, dynamic>;
+      expect(root['version'], 1);
+      expect(root['encrypted'], isFalse);
+      final vault = (root['vaults'] as List).single as Map<String, dynamic>;
+      expect(vault['name'], 'Personal');
+      final entries = vault['entries'] as List;
+      expect(entries.first, containsPair('state', 'archived'));
+      expect(entries.first, containsPair('revision', '7'));
+      expect((entries.last as Map)['passkey'], isNot(contains('notes')));
+      expect(staging.appendSizes.length, greaterThan(2));
+
+      final outcome = ImportEngine.parse(
+        Uint8List.fromList(utf8.encode(staging.text)),
+      );
+      final parsed = (outcome as ImportParsed).result;
+      expect(parsed.entries.map((entry) => entry.name), ['GitHub', 'Example']);
+      expect(parsed.entries.first.password, 'secret');
+      expect(parsed.skippedCount, 1, reason: 'a previous revision');
+      expect(
+        parsed.entries.last.passkey!.content!['privateKey'],
+        passkey['privateKey'],
+      );
+      expect(parsed.entries.last.notes, 'n');
+    },
+  );
+
+  test('the earlier mobile JSON file still imports', () {
+    final passkey = _passkey();
+    final file = jsonEncode({
+      'format': 'palladin',
+      'formatVersion': 2,
+      'lifecycleSchemaVersion': 1,
+      'vault': {'id': 'v-1', 'name': 'Personal'},
+      'entries': [
+        {
+          'entryId': 'e-1',
+          'name': 'GitHub',
+          'type': '1',
+          'lifecycle': 'active',
+          'revision': '1',
+          'historical': false,
+          'payload': {
+            'username': 'octocat',
+            'password': 'secret',
+            'url': 'https://github.com',
+          },
+        },
+        {
+          'entryId': 'e-2',
+          'name': 'Example',
+          'type': '4',
+          'lifecycle': 'active',
+          'revision': '1',
+          'historical': false,
+          'payload': {...passkey, 'notes': 'n'},
+        },
+      ],
+    });
+    final parsed =
+        (ImportEngine.parse(Uint8List.fromList(utf8.encode(file)))
+                as ImportParsed)
+            .result;
+    expect(parsed.format, ImportFormat.palladinJson);
+    expect(parsed.entries.first.password, 'secret');
+    expect(
+      parsed.entries.last.passkey!.content!['privateKey'],
+      passkey['privateKey'],
     );
-    await writer.start(vaultId: 'v-1', vaultName: 'Personal');
-    await writer.write(
-      ExportRecord(
-        entryId: 'e-1',
-        name: 'GitHub',
-        entryType: '1',
-        lifecycle: 'archived',
-        revision: '7',
-        historical: true,
-        payload: {'username': 'octocat', 'password': 'secret'},
-      ),
-    );
-    expect(await writer.finish(), '/protected/export.json');
-    final root = jsonDecode(staging.text) as Map<String, dynamic>;
-    expect(root['formatVersion'], 2);
-    expect(root['lifecycleSchemaVersion'], 1);
-    final record = (root['entries'] as List).single as Map<String, dynamic>;
-    expect(record['lifecycle'], 'archived');
-    expect(record['revision'], '7');
-    expect(record['historical'], isTrue);
-    expect(staging.appendSizes.length, greaterThan(2));
   });
 
   test('CXF streams logins and passkeys that import back', () async {
-    final passkey = Map<String, Object?>.from(
-      (jsonDecode(
-                core.passkeyCreate(
-                  inputJson: jsonEncode({
-                    'rpId': 'example.com',
-                    'rpName': null,
-                    'userHandle': 'dXNlcg',
-                    'username': 'alice',
-                    'userDisplayName': null,
-                    'algorithms': [-49],
-                    'createdAt': '2026-12-16T10:20:30.000Z',
-                  }),
-                ),
-              )
-              as Map)['content']
-          as Map,
-    );
+    final passkey = _passkey(algorithm: -49);
     final staging = _MemoryStaging();
     final writer = ProtectedExportWriter(
       staging: staging,
@@ -261,3 +331,22 @@ final class _MemorySink implements ProtectedExportSink {
   @override
   Future<String> finish() async => '/protected/export.json';
 }
+
+Map<String, Object?> _passkey({int algorithm = -7}) =>
+    Map<String, Object?>.from(
+      (jsonDecode(
+                core.passkeyCreate(
+                  inputJson: jsonEncode({
+                    'rpId': 'example.com',
+                    'rpName': null,
+                    'userHandle': 'dXNlcg',
+                    'username': 'alice',
+                    'userDisplayName': null,
+                    'algorithms': [algorithm],
+                    'createdAt': '2026-12-16T10:20:30.000Z',
+                  }),
+                ),
+              )
+              as Map)['content']
+          as Map,
+    )..remove('customFields');

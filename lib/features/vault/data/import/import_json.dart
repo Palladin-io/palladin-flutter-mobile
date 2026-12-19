@@ -215,6 +215,37 @@ class ImportJsonParser {
     );
   }
 
+  /// The earlier mobile JSON export (`format: palladin`, `formatVersion: 2`,
+  /// one `vault` and `payload` per record), read as the current schema.
+  static ParsedFile parseMobileV2(Map<String, dynamic> root) {
+    final entries = <Map<String, dynamic>>[];
+    for (final raw in _list(root['entries'])) {
+      final record = _map(raw);
+      final payload = _map(record?['payload']);
+      if (record == null || payload == null) continue;
+      final type = EntryTypeExtension.parse(record['type']);
+      entries.add({
+        'name': record['name'],
+        'type': type.toWire(),
+        'historical': record['historical'],
+        'notes': payload['notes'],
+        if (type == EntryType.passkey)
+          'passkey': payload
+        else ...{
+          'username': payload['username'],
+          'password': payload['password'],
+          'urlDomain': payload['url'],
+          'totp': payload['totp'],
+        },
+      });
+    }
+    return parsePalladin({
+      'vaults': [
+        {'name': _map(root['vault'])?['name'], 'entries': entries},
+      ],
+    });
+  }
+
   /// Palladin's own JSON export — `{ vaults: [{ entries: [...] }] }`.
   static ParsedFile parsePalladin(Map<String, dynamic> root) {
     final entries = <ParsedEntry>[];
@@ -225,6 +256,11 @@ class ImportJsonParser {
       for (final entryRaw in _list(vault?['entries'])) {
         final e = _map(entryRaw);
         if (e == null) continue;
+        // A previous revision is history of an Entry, not another Entry.
+        if (e['historical'] == true) {
+          skipped++;
+          continue;
+        }
         final type = e['type'];
         if (type != null &&
             EntryTypeExtension.parse(type) == EntryType.passkey) {
