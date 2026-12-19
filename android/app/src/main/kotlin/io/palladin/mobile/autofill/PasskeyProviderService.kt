@@ -59,17 +59,16 @@ class PasskeyProviderService : CredentialProviderService() {
             runCatching { PasskeyCaller.authorize(this, info, JSONObject(option.requestJson).optString("rpId").takeIf(String::isNotEmpty)) }
                 .getOrNull()
         }
-        val hints = caller?.let { PasskeyAccountHints.forRpId(AutoFillRequestBroker.currentSourceSession(), it.rpId) }
-        // Locked app or unverified caller: one row into Palladin, where the account is chosen.
-        if (caller == null || hints == null) {
+        val session = AutoFillRequestBroker.currentSourceSession()
+        // Locked app or unauthorized caller: one row into Palladin, where the account is chosen.
+        if (caller == null || PasskeyAccountHints.rowsFor(caller.rpId, session, session, verified = true) == null) {
             callback.onResult(generic(options))
             return
         }
-        val session = AutoFillRequestBroker.currentSourceSession()
         // Rows are read again when answering: a lock, logout or new session during the lookup ends them.
         val respond = { verified: Boolean ->
-            val current = PasskeyAccountHints.forRpId(AutoFillRequestBroker.currentSourceSession().takeIf { it == session }, caller.rpId)
-            callback.onResult(if (verified && current != null) accounts(option, current) else generic(options))
+            val rows = PasskeyAccountHints.rowsFor(caller.rpId, session, AutoFillRequestBroker.currentSourceSession(), verified)
+            callback.onResult(if (rows != null) accounts(option, rows) else generic(options))
         }
         val key = if (caller.nativePackage == null) null else caller.delegationKey(this)
         when {

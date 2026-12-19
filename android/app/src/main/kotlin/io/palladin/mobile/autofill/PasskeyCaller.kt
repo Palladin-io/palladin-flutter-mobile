@@ -77,6 +77,15 @@ internal object PasskeyAccountHints {
 
     @Synchronized fun clear() { session = null; hints = emptyList() }
 
+    /**
+     * Account rows for the sheet, or null for the generic row: only for an authorized (and, for
+     * a native app, delegation-verified) rpId while the request's own session is still current.
+     */
+    @Synchronized fun rowsFor(authorizedRpId: String?, requestSession: String?, currentSession: String?, verified: Boolean): List<PasskeyAccountHint>? {
+        if (authorizedRpId == null || !verified || requestSession == null || currentSession != requestSession) return null
+        return forRpId(currentSession, authorizedRpId)
+    }
+
     /** Null when no unlocked session published hints, so the caller offers a generic row. */
     @Synchronized fun forRpId(currentSession: String?, rpId: String): List<PasskeyAccountHint>? {
         if (currentSession == null || session != currentSession) return null
