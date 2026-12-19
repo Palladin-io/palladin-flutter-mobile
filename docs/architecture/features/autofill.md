@@ -1126,9 +1126,10 @@ selected, request-scoped MemberSecret, which is cleared after use.
   explicit choice of a passkey is `UV=1` (plan decision 2026-12-15).
 - **Origin authority:** iOS supplies the rpId and client data hash after its
   own associated-domain/Safari check. Android accepts a browser origin only
-  from `CallingAppInfo.getOrigin` with the bundled privileged allowlist
-  (Chrome release signer, matching the existing Chrome-only AutoFill policy)
-  and requires the rpId to be the HTTPS origin host or a registrable parent of
+  from `CallingAppInfo.getOrigin` with the bundled privileged allowlist of the
+  Chrome release signer, matching the existing Chrome-only AutoFill policy.
+  Chrome reports `https://host/`; the serialized origin is scheme and host. It
+  requires the rpId to be the HTTPS origin host or a registrable parent of
   it under the Public Suffix List. Other callers are native apps: the rpId
   must delegate `get_login_creds` to their exact package and single signer
   through Digital Asset Links. The statement is fetched for each request and
@@ -1159,8 +1160,9 @@ selected, request-scoped MemberSecret, which is cleared after use.
   original result and hands a `PASSKEY` request to the app through the existing
   request broker; Flutter shows `PasskeyPickerPage` or `PasskeySavePage`, or
   signs the row already chosen in the sheet after resolving it against the
-  current index. A registration completes after its own Entry write, which
-  advances the source epoch, so native binds it to the request's session and
-  authorization instead of the pre-write epoch. Cancellation, no match, a
+  current index. An authorized registration marks itself natively before it
+  stores the Entry; that Entry's own source mutation (`revokeSourceSession`)
+  then revokes source reads but not the request. It completes bound to the
+  request's session and authorization instead of the pre-write epoch. Cancellation, no match, a
   duplicate or any failure hands the request
   back so the caller can use another authenticator.
