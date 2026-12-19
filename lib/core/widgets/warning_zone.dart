@@ -38,3 +38,75 @@ class WarningZone extends StatelessWidget {
     );
   }
 }
+
+/// A form field followed by an amber warning toggle. The [warning] stays
+/// collapsed until the toggle is tapped and disappears with the toggle when
+/// [warning] becomes null, so a risky choice reopens collapsed.
+class WarningZoneField extends StatefulWidget {
+  const WarningZoneField({super.key, required this.field, this.warning});
+
+  final Widget field;
+  final WarningZone? warning;
+
+  @override
+  State<WarningZoneField> createState() => _WarningZoneFieldState();
+}
+
+class _WarningZoneFieldState extends State<WarningZoneField> {
+  bool _open = false;
+
+  @override
+  void didUpdateWidget(WarningZoneField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.warning == null) _open = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final warning = widget.warning;
+    final visible = _open ? warning : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: widget.field),
+            if (warning != null) ...[
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                onPressed: () => setState(() => _open = !_open),
+                tooltip: _open ? l10n.warningZoneHide : l10n.warningZoneShow,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
+                ),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 22,
+                  color: AppColors.premium(Theme.of(context).brightness),
+                ),
+              ),
+            ],
+          ],
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: visible == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.innerGap),
+                    child: visible,
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}

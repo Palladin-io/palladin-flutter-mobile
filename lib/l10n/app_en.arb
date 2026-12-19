@@ -5164,6 +5164,14 @@
   "agentKeyProtectionHardenedHint": "The system the Agent runs on offers secure key storage, for example the macOS Keychain or a dedicated Linux account, so other programs cannot read the Agent's key. The level depends on what that system supports.",
   "agentKeyProtectionConvenienceHint": "The system the Agent runs on, for example a hosted AI sandbox, has no secure key storage, so other programs there can read the Agent's key. The level depends on what that system supports.",
   "infoZoneTitle": "Information",
+  "warningZoneShow": "Show warning",
+  "@warningZoneShow": {
+    "description": "Tooltip of the amber triangle that expands a collapsed warning zone"
+  },
+  "warningZoneHide": "Hide warning",
+  "@warningZoneHide": {
+    "description": "Tooltip of the amber triangle that collapses an expanded warning zone"
+  },
   "warningZoneTitle": "Warning Zone",
   "@warningZoneTitle": {
     "description": "Amber label that opens every warning zone heading"

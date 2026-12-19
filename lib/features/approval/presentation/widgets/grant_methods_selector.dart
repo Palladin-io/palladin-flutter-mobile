@@ -48,7 +48,7 @@ class GrantMethodsHeading extends StatelessWidget {
 /// Multi-select for delivery channels. "All" selects the explicit set of
 /// selectable channels (every channel, or the ones the agent requested); the
 /// grant never stores an open-ended flag, so a channel added later does not
-/// widen existing grants. The Direct warning follows the control.
+/// widen existing grants. Direct adds a collapsed warning after the field.
 class GrantMethodsSelector extends StatelessWidget {
   const GrantMethodsSelector({
     super.key,
@@ -84,21 +84,23 @@ class GrantMethodsSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final choice = _ChannelChoice(allowed);
-    final control = _SummaryField(
-      summary: grantMethodsSummary(
-        AppLocalizations.of(context)!,
-        value,
-        collapseAll: !choice.restricted,
+    return WarningZoneField(
+      field: _SummaryField(
+        summary: grantMethodsSummary(
+          l10n,
+          value,
+          collapseAll: !choice.restricted,
+        ),
+        onTap: enabled ? () => _openPicker(context) : null,
       ),
-      onTap: enabled ? () => _openPicker(context) : null,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        control,
-        _DirectWarning(visible: value.contains(GrantMethod.get)),
-      ],
+      warning: value.contains(GrantMethod.get)
+          ? WarningZone(
+              title: l10n.approvalMethodWarningZone,
+              message: l10n.approvalMethodGetWarning,
+            )
+          : null,
     );
   }
 }
@@ -179,7 +181,7 @@ class _SummaryField extends StatelessWidget {
   }
 }
 
-/// Animated Direct warning, shown below the field and inside the picker.
+/// Animated Direct warning inside the picker.
 class _DirectWarning extends StatelessWidget {
   const _DirectWarning({required this.visible});
 

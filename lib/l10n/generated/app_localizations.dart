@@ -10511,6 +10511,18 @@ abstract class AppLocalizations {
   /// **'Information'**
   String get infoZoneTitle;
 
+  /// Tooltip of the amber triangle that expands a collapsed warning zone
+  ///
+  /// In en, this message translates to:
+  /// **'Show warning'**
+  String get warningZoneShow;
+
+  /// Tooltip of the amber triangle that collapses an expanded warning zone
+  ///
+  /// In en, this message translates to:
+  /// **'Hide warning'**
+  String get warningZoneHide;
+
   /// Amber label that opens every warning zone heading
   ///
   /// In en, this message translates to:

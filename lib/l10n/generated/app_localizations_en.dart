@@ -6030,6 +6030,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get infoZoneTitle => 'Information';
 
   @override
+  String get warningZoneShow => 'Show warning';
+
+  @override
+  String get warningZoneHide => 'Hide warning';
+
+  @override
   String get warningZoneTitle => 'Warning Zone';
 
   @override
