@@ -39,6 +39,35 @@ String cappedNames(
   ].join('\u00A0'); // "+N" never wraps away from the last name.
 }
 
+/// Fades and resizes a filtered list when its rows change.
+class FilterTransition extends StatelessWidget {
+  const FilterTransition({super.key, required this.rows, required this.child});
+
+  /// Identifies the visible rows; a change starts the transition.
+  final Object rows;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    return AnimatedSize(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: duration,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        child: KeyedSubtree(key: ValueKey(rows), child: child),
+      ),
+    );
+  }
+}
+
 /// Search above a list that may hold any number of items.
 class GuardianSearch extends StatefulWidget {
   const GuardianSearch({super.key, required this.hint, required this.builder});
@@ -82,21 +111,26 @@ class _GuardianSearchState extends State<GuardianSearch> {
         const SizedBox(height: AppSpacing.fieldGap),
         Flexible(
           child: SingleChildScrollView(
-            child:
-                list ??
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                  child: Text(
-                    AppLocalizations.of(context)!.searchResultsEmpty,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.onSurfaceMuted(
-                        Theme.of(context).brightness,
+            child: FilterTransition(
+              rows: _search.text.trim().toLowerCase(),
+              child:
+                  list ??
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xxl,
+                    ),
+                    child: Text(
+                      AppLocalizations.of(context)!.searchResultsEmpty,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.onSurfaceMuted(
+                          Theme.of(context).brightness,
+                        ),
                       ),
                     ),
                   ),
-                ),
+            ),
           ),
         ),
       ],

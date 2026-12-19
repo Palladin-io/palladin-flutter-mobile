@@ -5336,5 +5336,7 @@
   "guardiansLosesForeignVaults": "{count, plural, =1{The Agent will lose access to 1 vault you are not in} other{The Agent will lose access to {count} vaults you are not in}}",
   "@guardiansLosesForeignVaults": {"placeholders": {"count": {"type": "int"}}},
   "guardiansLosesEntries": "The Agent will lose access to: {names}",
-  "@guardiansLosesEntries": {"placeholders": {"names": {"type": "String"}}}
+  "@guardiansLosesEntries": {"placeholders": {"names": {"type": "String"}}},
+  "guardiansConfirmCount": "{label} ({count})",
+  "@guardiansConfirmCount": {"placeholders": {"label": {"type": "String"}, "count": {"type": "int"}}}
 }

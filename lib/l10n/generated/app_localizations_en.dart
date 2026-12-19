@@ -6588,4 +6588,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String guardiansLosesEntries(String names) {
     return 'The Agent will lose access to: $names';
   }
+
+  @override
+  String guardiansConfirmCount(String label, int count) {
+    return '$label ($count)';
+  }
 }

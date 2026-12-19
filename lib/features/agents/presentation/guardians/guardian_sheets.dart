@@ -232,46 +232,48 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (items.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xxl,
-                      ),
-                      child: Text(
-                        widget.emptyText(l10n),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.onSurfaceMuted(brightness),
-                        ),
-                      ),
-                    )
-                  else
-                    AgentMetadataCard(
-                      rows: [
-                        for (final item in items)
-                          Semantics(
-                            inMutuallyExclusiveGroup: !widget.multiple,
-                            selected: _selected.contains(item),
-                            child: GuardianRow(
-                              leading: widget.leading(item),
-                              title: widget.label(l10n, item),
-                              trailing: widget.confirmLabel == null
-                                  ? null
-                                  : Icon(
-                                      _selected.contains(item) ? on : off,
-                                      size: 22,
-                                      color: _selected.contains(item)
-                                          ? AppColors.brandRed
-                                          : AppColors.onSurfaceSubtle(
-                                              brightness,
-                                            ),
-                                    ),
-                              onTap: () => _toggle(item),
+                  FilterTransition(
+                    rows: Object.hashAll(items),
+                    child: items.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.xxl,
                             ),
+                            child: Text(
+                              widget.emptyText(l10n),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.onSurfaceMuted(brightness),
+                              ),
+                            ),
+                          )
+                        : AgentMetadataCard(
+                            rows: [
+                              for (final item in items)
+                                Semantics(
+                                  inMutuallyExclusiveGroup: !widget.multiple,
+                                  selected: _selected.contains(item),
+                                  child: GuardianRow(
+                                    leading: widget.leading(item),
+                                    title: widget.label(l10n, item),
+                                    trailing: widget.confirmLabel == null
+                                        ? null
+                                        : Icon(
+                                            _selected.contains(item) ? on : off,
+                                            size: 22,
+                                            color: _selected.contains(item)
+                                                ? AppColors.brandRed
+                                                : AppColors.onSurfaceSubtle(
+                                                    brightness,
+                                                  ),
+                                          ),
+                                    onTap: () => _toggle(item),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
+                  ),
                   if (widget.details case final details?
                       when _selected.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.section),
@@ -297,7 +299,12 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
                 ? null
                 : () => Navigator.of(context).pop(_selected.toList()),
             cancelLabel: l10n.vaultCancel,
-            confirmLabel: confirmLabel(_selected.toList()),
+            confirmLabel: widget.multiple && _selected.isNotEmpty
+                ? l10n.guardiansConfirmCount(
+                    confirmLabel(_selected.toList()),
+                    _selected.length,
+                  )
+                : confirmLabel(_selected.toList()),
             confirmColor: AppColors.primaryAction,
             equalActions: true,
           ),

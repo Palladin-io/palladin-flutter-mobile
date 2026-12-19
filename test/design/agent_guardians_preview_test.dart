@@ -105,7 +105,7 @@ void main() {
     await tap(tester, 'Guardians');
     await tapTip(tester, 'Add guardian');
     await tap(tester, 'Ania Kowalska');
-    await tap(tester, 'Next');
+    await tap(tester, 'Next (1)');
     expect(
       find.textContaining('Ania Kowalska can learn the names'),
       findsOneWidget,
@@ -406,6 +406,34 @@ void main() {
     expect(find.text('Ania Kowalska'), findsNothing);
   });
 
+  testWidgets('a selection survives search and shows its count', (
+    tester,
+  ) async {
+    await open(tester, 'ania', '/agents/$_shared', scenario: 'team');
+    await tap(tester, 'Guardians');
+    await tapTip(tester, 'Add guardian');
+    final search = find.byType(TextField).last;
+    await tester.enterText(search, 'Zofia');
+    await tester.pumpAndSettle();
+    await tap(tester, 'Zofia Nowicka');
+    await tester.enterText(search, 'Oskar');
+    await tester.pumpAndSettle();
+    expect(find.text('Zofia Nowicka'), findsNothing);
+    await tap(tester, 'Oskar Dudek');
+    expect(find.text('Add (2)'), findsOneWidget);
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    final checked = find.descendant(
+      of: find.ancestor(
+        of: find.text('Zofia Nowicka'),
+        matching: find.byType(GuardianRow),
+      ),
+      matching: find.byIcon(Icons.check_box),
+    );
+    expect(checked, findsOneWidget);
+    expect(find.byIcon(Icons.check_box), findsNWidgets(2));
+  });
+
   testWidgets('Agent Vaults list only own Vaults, searchable when long', (
     tester,
   ) async {
@@ -443,7 +471,7 @@ void main() {
     expect(find.text('Kadry'), findsNothing);
     await tapTip(tester, 'Show');
     await tap(tester, 'Kadry');
-    await tap(tester, 'Show');
+    await tap(tester, 'Show (1)');
     expect(preview.isVaultVisible(_personal, 'demo-vault-hr'), isTrue);
     expect(find.text('Kadry'), findsOneWidget);
     expect(find.byTooltip('Show'), findsNothing);

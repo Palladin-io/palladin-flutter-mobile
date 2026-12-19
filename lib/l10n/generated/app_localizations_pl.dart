@@ -6664,4 +6664,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String guardiansLosesEntries(String names) {
     return 'Agent straci dostęp do: $names';
   }
+
+  @override
+  String guardiansConfirmCount(String label, int count) {
+    return '$label ($count)';
+  }
 }

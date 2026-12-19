@@ -219,7 +219,15 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
-                for (final row in rows) ...[divider, row],
+                FilterTransition(
+                  rows: _eachSearch.text.trim().toLowerCase(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final row in rows) ...[divider, row],
+                    ],
+                  ),
+                ),
               ],
             ],
           ),

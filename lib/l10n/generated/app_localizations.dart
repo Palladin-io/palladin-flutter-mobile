@@ -11398,6 +11398,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The Agent will lose access to: {names}'**
   String guardiansLosesEntries(String names);
+
+  /// No description provided for @guardiansConfirmCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({count})'**
+  String guardiansConfirmCount(String label, int count);
 }
 
 class _AppLocalizationsDelegate

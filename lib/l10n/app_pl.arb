@@ -1973,5 +1973,6 @@
   "guardiansRoleOwnerHint": "Dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.",
   "guardiansRoleGuardianHint": "Decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.",
   "guardiansLosesForeignVaults": "{count, plural, =1{Agent straci dostęp do 1 sejfu, do którego nie masz dostępu} other{Agent straci dostęp do {count} sejfów, do których nie masz dostępu}}",
-  "guardiansLosesEntries": "Agent straci dostęp do: {names}"
+  "guardiansLosesEntries": "Agent straci dostęp do: {names}",
+  "guardiansConfirmCount": "{label} ({count})"
 }
