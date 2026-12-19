@@ -5339,5 +5339,7 @@
   "@guardiansConfirmCount": {"placeholders": {"label": {"type": "String"}, "count": {"type": "int"}}},
   "guardiansRevokedLabel": "Accesses to revoke",
   "guardiansPersonOnlyVaultsLabel": "Vaults only this person can access",
-  "permissionAgentOwn": "Manage agents"
+  "permissionAgentOwn": "Manage agents",
+  "permissionAgentOwnHint": "Connect your own Agents and manage the Agents you own or look after.",
+  "permissionAgentManageHint": "See all Agents, cut off any Agent and choose its owner."
 }

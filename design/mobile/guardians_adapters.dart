@@ -196,7 +196,7 @@ class GuardiansPreview extends AgentGuardians {
       ]);
     }
     // `team` manages the team without Agent administration; `agentsOwn` has
-    // Agent management only: own and guarded Agents, pairing needs approval.
+    // Agent management only: own and guarded Agents.
     int? permissionsFor(PreviewPerson p) => switch (access) {
       'team' =>
         p.permissions |
@@ -205,9 +205,7 @@ class GuardiansPreview extends AgentGuardians {
       'agentsOwn' =>
         Permissions.vaultCreate |
             Permissions.vaultManage |
-            Permissions.agentOwn |
-            Permissions.readApiKey |
-            Permissions.writeApiKey,
+            Permissions.agentOwn,
       _ => null,
     };
     people = [

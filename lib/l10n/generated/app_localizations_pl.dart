@@ -6673,4 +6673,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get permissionAgentOwn => 'Zarządzanie agentami';
+
+  @override
+  String get permissionAgentOwnHint =>
+      'Łącz własnych agentów i zarządzaj agentami, których jesteś właścicielem lub opiekunem.';
+
+  @override
+  String get permissionAgentManageHint =>
+      'Widzisz wszystkich agentów, odcinasz dowolnego i wskazujesz właściciela.';
 }

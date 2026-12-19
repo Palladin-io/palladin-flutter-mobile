@@ -1,7 +1,6 @@
 // Offline, fictional browser-pairing fixtures for the mobile preview.
 import 'package:dio/dio.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
-import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/features/agents/data/repositories/agent_pairing_repository.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
@@ -116,10 +115,7 @@ class _PairingFixtures extends Interceptor {
         name: body['displayName'] as String,
         type: body['type'] as String? ?? _declaredType(fixture),
         iconKey: body['iconKey'] as String?,
-        // Without Agent administration the Agent waits for an administrator.
-        status: (previewViewer.permissions & Permissions.agentManage) != 0
-            ? AgentStatus.active
-            : AgentStatus.pending,
+        status: AgentStatus.active,
         publicKeyPrefix: 'MCowBQYD',
         publicKeySuffix: 'Ed3k=',
         createdAt: DateTime.now(),

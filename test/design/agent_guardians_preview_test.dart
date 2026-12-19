@@ -525,7 +525,9 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Agent management alone pairs a pending Agent', (tester) async {
+  testWidgets('Agent management alone pairs an active Agent it owns', (
+    tester,
+  ) async {
     await open(
       tester,
       'ania',
@@ -536,20 +538,9 @@ void main() {
     final paired = activityPreview.agents.singleWhere(
       (agent) => agent.agentId == 'agent-paired-hardened',
     );
-    expect(paired.isPending, isTrue);
-    expect(preview.pairedBy(paired.agentId)?.name, 'Ania Kowalska');
+    expect(paired.isActive, isTrue);
+    expect(preview.of(paired.agentId).owner?.name, 'Ania Kowalska');
     expect(find.byIcon(Icons.tune), findsNothing, reason: 'no "All" filter');
-    await preview.switchTo('demo-user');
-    final inbox = (await activityPreview.list()).items;
-    expect(
-      inbox.where(
-        (item) =>
-            item.type == 'agent_pending' &&
-            item.metadata['agentId'] == paired.agentId,
-      ),
-      hasLength(1),
-    );
-    await tester.pumpAndSettle();
   });
 
   testWidgets('Agent management alone shows no Agents tab of a member', (

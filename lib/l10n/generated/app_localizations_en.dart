@@ -6598,4 +6598,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permissionAgentOwn => 'Manage agents';
+
+  @override
+  String get permissionAgentOwnHint =>
+      'Connect your own Agents and manage the Agents you own or look after.';
+
+  @override
+  String get permissionAgentManageHint =>
+      'See all Agents, cut off any Agent and choose its owner.';
 }

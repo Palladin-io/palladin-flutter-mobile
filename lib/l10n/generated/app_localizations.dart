@@ -11416,6 +11416,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage agents'**
   String get permissionAgentOwn;
+
+  /// No description provided for @permissionAgentOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your own Agents and manage the Agents you own or look after.'**
+  String get permissionAgentOwnHint;
+
+  /// No description provided for @permissionAgentManageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'See all Agents, cut off any Agent and choose its owner.'**
+  String get permissionAgentManageHint;
 }
 
 class _AppLocalizationsDelegate

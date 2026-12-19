@@ -1976,5 +1976,7 @@
   "guardiansConfirmCount": "{label} ({count})",
   "guardiansRevokedLabel": "Cofane dostępy",
   "guardiansPersonOnlyVaultsLabel": "Sejfy tylko tej osoby",
-  "permissionAgentOwn": "Zarządzanie agentami"
+  "permissionAgentOwn": "Zarządzanie agentami",
+  "permissionAgentOwnHint": "Łącz własnych agentów i zarządzaj agentami, których jesteś właścicielem lub opiekunem.",
+  "permissionAgentManageHint": "Widzisz wszystkich agentów, odcinasz dowolnego i wskazujesz właściciela."
 }

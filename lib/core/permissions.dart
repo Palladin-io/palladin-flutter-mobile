@@ -21,12 +21,12 @@ abstract final class Permissions {
   /// Manage organization vaults.
   static const int vaultManage = 8;
 
-  /// Agent administration — see every agent, approve new ones, cut off any
-  /// agent and assign an owner.
+  /// Agent administration — see every agent, cut off any agent and assign an
+  /// owner.
   static const int agentManage = 16;
 
   /// Agent management — connect own agents and manage those one owns or
-  /// guards. CVT-940 design value; the backend bit is not assigned yet.
+  /// guards.
   static const int agentOwn = 1024;
 
   /// Manage grants — list, view, approve, deny and revoke agent grants.
@@ -42,10 +42,7 @@ abstract final class Permissions {
   static const int readApiKey = 4096;
   static const int writeApiKey = 8192;
 
-  /// Mirrors web `canPairAgent`: Agent management or administration plus a
-  /// way to bind an API key (an existing readable key or a new one). The
+  /// Mirrors web `canPairAgent`: pairing needs Agent management only. The
   /// backend re-checks.
-  static bool canPairAgent(int permissions) =>
-      (permissions & (agentOwn | agentManage)) != 0 &&
-      (permissions & (readApiKey | writeApiKey)) != 0;
+  static bool canPairAgent(int permissions) => (permissions & agentOwn) != 0;
 }
