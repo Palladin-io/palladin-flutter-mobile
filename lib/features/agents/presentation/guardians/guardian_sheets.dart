@@ -145,12 +145,35 @@ class GuardianConfirmSheet extends StatelessWidget {
 }
 
 /// Member picker; resolves to the confirmed people.
-class MemberPickerSheet extends StatefulWidget {
-  const MemberPickerSheet({
+class MemberPickerSheet extends PickerSheet<GuardianPerson> {
+  MemberPickerSheet({
+    super.key,
+    required super.title,
+    required super.confirmLabel,
+    required List<GuardianPerson> people,
+    super.multiple,
+    super.details,
+    super.revokedBy,
+  }) : super(
+         items: people,
+         label: (l10n, person) => guardianName(l10n, person),
+         leading: (person) => GuardianAvatar(person: person),
+         searchHint: (l10n) => l10n.guardiansSearch,
+         emptyText: (l10n) => l10n.guardiansNoPeople,
+       );
+}
+
+/// Searchable picker of people or Vaults; resolves to the confirmed items.
+class PickerSheet<T> extends StatefulWidget {
+  const PickerSheet({
     super.key,
     required this.title,
     required this.confirmLabel,
-    required this.people,
+    required this.items,
+    required this.label,
+    required this.leading,
+    required this.searchHint,
+    required this.emptyText,
     this.multiple = false,
     this.details,
     this.revokedBy,
@@ -159,25 +182,29 @@ class MemberPickerSheet extends StatefulWidget {
   final String title;
 
   /// Depends on the choice: some choices need another step.
-  final String Function(List<GuardianPerson> chosen) confirmLabel;
-  final List<GuardianPerson> people;
+  final String Function(List<T> chosen) confirmLabel;
+  final List<T> items;
+  final String Function(AppLocalizations l10n, T item) label;
+  final Widget Function(T item) leading;
+  final String Function(AppLocalizations l10n) searchHint;
+  final String Function(AppLocalizations l10n) emptyText;
   final bool multiple;
 
   /// What a single choice changes.
-  final Widget Function(GuardianPerson person)? details;
+  final Widget Function(T item)? details;
 
   /// Access revoked by the choice itself, when no later step shows it.
-  final RevokedAccess Function(GuardianPerson person)? revokedBy;
+  final RevokedAccess Function(T item)? revokedBy;
 
   @override
-  State<MemberPickerSheet> createState() => _MemberPickerSheetState();
+  State<PickerSheet<T>> createState() => _PickerSheetState<T>();
 }
 
-class _MemberPickerSheetState extends State<MemberPickerSheet> {
+class _PickerSheetState<T> extends State<PickerSheet<T>> {
   static const _searchThreshold = 5;
 
   final _search = TextEditingController();
-  final _selected = <GuardianPerson>{};
+  final _selected = <T>{};
 
   @override
   void dispose() {
@@ -185,10 +212,10 @@ class _MemberPickerSheetState extends State<MemberPickerSheet> {
     super.dispose();
   }
 
-  void _toggle(GuardianPerson person) => setState(() {
-    if (_selected.remove(person)) return;
+  void _toggle(T item) => setState(() {
+    if (_selected.remove(item)) return;
     if (!widget.multiple) _selected.clear();
-    _selected.add(person);
+    _selected.add(item);
   });
 
   @override
@@ -196,9 +223,9 @@ class _MemberPickerSheetState extends State<MemberPickerSheet> {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final needle = _search.text.trim().toLowerCase();
-    final people = [
-      for (final person in widget.people)
-        if (person.name.toLowerCase().contains(needle)) person,
+    final items = [
+      for (final item in widget.items)
+        if (widget.label(l10n, item).toLowerCase().contains(needle)) item,
     ];
     final (on, off) = widget.multiple
         ? (Icons.check_box, Icons.check_box_outline_blank)
@@ -208,19 +235,19 @@ class _MemberPickerSheetState extends State<MemberPickerSheet> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.people.length > _searchThreshold) ...[
+          if (widget.items.length > _searchThreshold) ...[
             AppSearchField(
               controller: _search,
-              hint: l10n.guardiansSearch,
+              hint: widget.searchHint(l10n),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: AppSpacing.fieldGap),
           ],
-          if (people.isEmpty)
+          if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
               child: Text(
-                l10n.guardiansNoPeople,
+                widget.emptyText(l10n),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -231,21 +258,21 @@ class _MemberPickerSheetState extends State<MemberPickerSheet> {
           else
             AgentMetadataCard(
               rows: [
-                for (final person in people)
+                for (final item in items)
                   Semantics(
                     inMutuallyExclusiveGroup: !widget.multiple,
-                    selected: _selected.contains(person),
+                    selected: _selected.contains(item),
                     child: GuardianRow(
-                      leading: GuardianAvatar(person: person),
-                      title: guardianName(l10n, person),
+                      leading: widget.leading(item),
+                      title: widget.label(l10n, item),
                       trailing: Icon(
-                        _selected.contains(person) ? on : off,
+                        _selected.contains(item) ? on : off,
                         size: 22,
-                        color: _selected.contains(person)
+                        color: _selected.contains(item)
                             ? AppColors.brandRed
                             : AppColors.onSurfaceSubtle(brightness),
                       ),
-                      onTap: () => _toggle(person),
+                      onTap: () => _toggle(item),
                     ),
                   ),
               ],

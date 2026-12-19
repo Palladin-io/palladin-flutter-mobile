@@ -6570,4 +6570,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentsTabVisibleVaults => 'Visible Vaults';
+
+  @override
+  String get guardiansShowVaults => 'Show';
 }

@@ -6,6 +6,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../notifications/presentation/cubit/notification_center_cubit.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
+import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
 import '../bloc/agents_cubit.dart';
@@ -152,6 +153,36 @@ class GuardianFlows {
     );
     if (confirmed != true) return;
     await _finish(() => guardians.removeGuardian(agent.agentId, person.id));
+  }
+
+  /// Shows the caller's Vaults the Agent does not see yet.
+  Future<void> showVaults() async {
+    final hidden = [
+      for (final item in guardians.of(agent.agentId).vaults)
+        if (!item.isVisible) item.vault,
+    ];
+    final chosen = await showGuardianSheet<List<VaultEntity>>(
+      context,
+      PickerSheet<VaultEntity>(
+        title: _l10n.agentsTabVisibleVaults,
+        confirmLabel: (_) => _l10n.guardiansShowVaults,
+        items: hidden,
+        multiple: true,
+        label: (_, vault) => vault.name,
+        leading: (vault) =>
+            VaultIcon(icon: vault.icon, color: vault.color, vaultId: vault.id),
+        searchHint: (l10n) => l10n.vaultSearchHint,
+        emptyText: (l10n) => l10n.vaultSearchEmpty,
+      ),
+    );
+    if (chosen == null || chosen.isEmpty) return;
+    // Showing a Vault never revokes access.
+    await _finish(() {
+      for (final vault in chosen.skip(1)) {
+        guardians.setVaultShown(agent.agentId, vault.id, true);
+      }
+      return guardians.setVaultShown(agent.agentId, chosen.first.id, true);
+    });
   }
 
   Future<void> setVaultShown(VaultEntity vault, bool shown) async {

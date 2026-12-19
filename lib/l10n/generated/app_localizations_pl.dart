@@ -6645,4 +6645,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get agentsTabVisibleVaults => 'Widoczne sejfy';
+
+  @override
+  String get guardiansShowVaults => 'Pokaż';
 }

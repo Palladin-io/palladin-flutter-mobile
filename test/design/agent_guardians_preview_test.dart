@@ -58,6 +58,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> hideVault(WidgetTester tester, String name) async {
+    final row = find.ancestor(
+      of: find.text(name),
+      matching: find.byType(VaultCard),
+    );
+    await tester.tap(
+      find.descendant(of: row, matching: find.byTooltip('Hide vault')),
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> tapTip(WidgetTester tester, String tooltip) async {
     await tester.tap(find.byTooltip(tooltip));
     await tester.pumpAndSettle();
@@ -117,11 +128,11 @@ void main() {
   ) async {
     await open(tester, 'ania', '/agents/$_shared');
     await tap(tester, 'Visible Vaults');
-    await tap(tester, 'Produkcja');
+    await hideVault(tester, 'Produkcja');
     expect(find.textContaining('Shown by Piotr Nowak'), findsOneWidget);
     expect(preview.isVaultVisible(_shared, 'demo-vault-b'), isTrue);
 
-    await tap(tester, 'Marketing');
+    await hideVault(tester, 'Marketing');
     expect(find.text('Accesses to revoke: 1'), findsOneWidget);
     await tap(tester, 'Hide vault', index: 1);
     expect(find.text('Key rotation recommended'), findsOneWidget);
@@ -135,7 +146,7 @@ void main() {
     await open(tester, 'patryk', '/agents/$_personal');
     await tap(tester, 'Visible Vaults');
     for (final name in ['Kadry', 'Umowy']) {
-      await tap(tester, name);
+      await hideVault(tester, name);
       expect(find.textContaining('Accesses to revoke'), findsNothing);
       expect(find.text('Key rotation recommended'), findsOneWidget);
       await tap(tester, 'Done');
@@ -336,31 +347,6 @@ void main() {
     expect(find.byType(AgentCard), findsOneWidget);
   });
 
-  testWidgets('a new Vault is visible only to Agents of a sole guardian', (
-    tester,
-  ) async {
-    await open(tester, 'ania', '/agents/$_shared');
-    for (final (agentId, visible) in [(_shared, false), (_personal, true)]) {
-      final viewer = visible ? 'demo-user' : 'demo-ania';
-      await preview.switchTo(viewer);
-      final old = vaultPreview.vaults.values.first;
-      final vaultId = 'vault-new-$viewer';
-      vaultPreview.vaults[vaultId] = VaultEntity(
-        id: vaultId,
-        name: 'New',
-        grantMode: old.grantMode,
-        createdAt: old.createdAt,
-        updatedAt: old.updatedAt,
-        entryCount: 0,
-        activeGrantCount: 0,
-        memberCount: 1,
-      );
-      expect(preview.myVaults.map((vault) => vault.id), contains(vaultId));
-      expect(preview.isVaultVisible(agentId, vaultId), visible);
-    }
-    await tester.pumpAndSettle();
-  });
-
   testWidgets('member details list their Agents with roles', (tester) async {
     await open(tester, 'patryk', '/settings/team/demo-marta');
     await tap(tester, 'Agents');
@@ -432,6 +418,61 @@ void main() {
     expect(find.text('Adam Kaczmarek'), findsOneWidget);
     expect(find.text('Piotr Nowak'), findsNothing);
     expect(find.byTooltip('Remove'), findsOneWidget);
+  });
+
+  testWidgets('the add button shows hidden Vaults again', (tester) async {
+    await open(tester, 'patryk', '/agents/$_personal');
+    await tap(tester, 'Visible Vaults');
+    await hideVault(tester, 'Kadry');
+    await tap(tester, 'Done');
+    expect(find.text('Kadry'), findsNothing);
+    await tapTip(tester, 'Show');
+    await tap(tester, 'Kadry');
+    await tap(tester, 'Show');
+    expect(preview.isVaultVisible(_personal, 'demo-vault-hr'), isTrue);
+    expect(find.text('Kadry'), findsOneWidget);
+    expect(find.byTooltip('Show'), findsNothing);
+  });
+
+  testWidgets('a new Vault is visible to Agents its creator owns', (
+    tester,
+  ) async {
+    void create(String id) {
+      final date = DateTime.utc(2026, 12, 19);
+      vaultPreview.vaults[id] = VaultEntity(
+        id: id,
+        name: id,
+        icon: 'lock',
+        color: '#E54645',
+        grantMode: GrantMode.granular,
+        createdAt: date,
+        updatedAt: date,
+        entryCount: 0,
+        activeGrantCount: 0,
+        memberCount: 1,
+      );
+      preview.collect();
+    }
+
+    await open(tester, 'piotr', '/agents/demo-agent-foreign');
+    create('demo-vault-piotr-new');
+    expect(
+      preview.isVaultVisible('demo-agent-foreign', 'demo-vault-piotr-new'),
+      isTrue,
+    );
+    expect(
+      preview.isVaultVisible(_shared, 'demo-vault-piotr-new'),
+      isFalse,
+      reason: 'Piotr only guards this Agent',
+    );
+    await preview.switchTo('demo-ania');
+    create('demo-vault-ania-new');
+    expect(
+      preview.isVaultVisible(_shared, 'demo-vault-ania-new'),
+      isTrue,
+      reason: 'Ania owns it although Piotr guards it too',
+    );
+    await tester.pumpAndSettle();
   });
 
   testWidgets('member Agents tab marks guardianship', (tester) async {

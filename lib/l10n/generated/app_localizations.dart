@@ -11380,6 +11380,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Visible Vaults'**
   String get agentsTabVisibleVaults;
+
+  /// No description provided for @guardiansShowVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get guardiansShowVaults;
 }
 
 class _AppLocalizationsDelegate

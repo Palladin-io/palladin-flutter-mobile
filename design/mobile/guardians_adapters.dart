@@ -390,7 +390,8 @@ class GuardiansPreview extends AgentGuardians {
   String entryName(String? id) => _allEntries[id]?.label ?? '';
 
   /// Takes over Vaults and Entries the current person created in the real
-  /// screens. A new Vault of a sole owner becomes visible by itself.
+  /// screens. A new Vault is visible to every Agent its creator owns, not to
+  /// those the creator only guards.
   void collect() {
     for (final vault in vaultPreview.vaults.values) {
       if (_allVaults.containsKey(vault.id)) {
@@ -400,7 +401,7 @@ class GuardiansPreview extends AgentGuardians {
       _allVaults[vault.id] = vault;
       vaultMembers[vault.id] = {viewerId};
       for (final guard in guards.values) {
-        if (guard.owner == viewerId && guard.guardians.isEmpty) {
+        if (guard.owner == viewerId) {
           guard.shown[vault.id] = {viewerId};
         }
       }

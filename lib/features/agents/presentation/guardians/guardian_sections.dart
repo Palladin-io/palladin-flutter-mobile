@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_empty_state.dart';
+import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/app_record_list.dart';
 import '../../../../core/widgets/app_search_field.dart';
-import '../../../../core/widgets/app_toggle.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
@@ -175,14 +175,15 @@ class _AgentVaultsTabState extends State<AgentVaultsTab> {
     final flows = GuardianFlows(context, widget.guardians, widget.agent);
     final own = [
       for (final item in data.vaults)
-        if (data.isMine || item.isVisible) item,
+        if (item.isVisible) item,
     ];
+    final canAdd = data.isMine && data.vaults.any((item) => !item.isVisible);
     final query = _search.text.trim().toLowerCase();
     final shown = [
       for (final item in own)
         if (item.vault.name.toLowerCase().contains(query)) item,
     ];
-    return CustomScrollView(
+    final list = CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         if (own.length >= _searchFrom)
@@ -213,43 +214,47 @@ class _AgentVaultsTabState extends State<AgentVaultsTab> {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AppSpacing.screenH,
               AppSpacing.section,
               AppSpacing.screenH,
-              AppSpacing.section,
+              canAdd ? AppFab.scrollClearance(context) : AppSpacing.section,
             ),
             sliver: AppRecordList(
               itemCount: shown.length,
               itemBuilder: (context, index) {
                 final item = shown[index];
-                final onChanged = data.isMine
-                    ? (bool value) => flows.setVaultShown(item.vault, value)
-                    : null;
-                return MergeSemantics(
-                  child: Semantics(
-                    toggled: onChanged == null ? null : item.shownByMe,
-                    child: VaultCard(
-                      compact: true,
-                      vault: item.vault,
-                      detail: _subtitle(l10n, item),
-                      trailing: onChanged == null
-                          ? const SizedBox.shrink()
-                          : IgnorePointer(
-                              child: AppToggle(
-                                value: item.shownByMe,
-                                onChanged: (_) {},
-                              ),
-                            ),
-                      onTap: onChanged == null
-                          ? null
-                          : () => onChanged(!item.shownByMe),
-                    ),
-                  ),
+                return VaultCard(
+                  compact: true,
+                  vault: item.vault,
+                  detail: _subtitle(l10n, item),
+                  onTap: null,
+                  trailing: data.isMine && item.shownByMe
+                      ? GuardianIconAction(
+                          icon: Icons.visibility_off_outlined,
+                          tooltip: l10n.guardiansHide,
+                          onPressed: () =>
+                              flows.setVaultShown(item.vault, false),
+                        )
+                      : const SizedBox.shrink(),
                 );
               },
             ),
           ),
+      ],
+    );
+    if (!canAdd) return list;
+    return Stack(
+      children: [
+        Positioned.fill(child: list),
+        Positioned(
+          right: AppSpacing.screenH,
+          bottom: AppFab.overlayInset(context),
+          child: AppFab(
+            onPressed: flows.showVaults,
+            tooltip: l10n.guardiansShowVaults,
+          ),
+        ),
       ],
     );
   }
