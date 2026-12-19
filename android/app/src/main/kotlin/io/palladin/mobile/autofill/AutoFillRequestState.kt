@@ -92,6 +92,23 @@ internal class AutoFillRequestState(private val source: AutoFillSourceAuthority,
         true
     }
 
+    /**
+     * Returns a passkey registration's attestation. The Entry was stored by this request's own
+     * mutation, which advances the source epoch; registration releases no stored secret, so it
+     * requires the same bound session and authorization instead of the pre-write epoch.
+     */
+    fun consumeRegistration(id: String, binding: String, authorization: String, host: String, origin: () -> Boolean, handoff: () -> Unit): Boolean = synchronized(AutoFillMutationLock.monitor) {
+        try {
+            requireBinding(id, binding)
+            val current = requireRequest(id)
+            if (current.mode != AutofillOriginMode.PASSKEY || this.authorization == null || this.authorization != authorization ||
+                host !in current.hosts || !origin()) return@synchronized false
+            cancel()
+            handoff()
+            true
+        } catch (_: AutoFillSourceException) { false }
+    }
+
     fun sourceChanged() = synchronized(AutoFillMutationLock.monitor) { consent = null }
 
     fun sourceSessionChanged() = synchronized(AutoFillMutationLock.monitor) {

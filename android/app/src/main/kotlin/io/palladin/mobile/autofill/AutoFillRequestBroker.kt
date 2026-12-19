@@ -10,13 +10,20 @@ import android.os.SystemClock
 import io.palladin.mobile.MainActivity
 import java.lang.ref.WeakReference
 
+/** The non-exported activity that owns one OS request's original result. */
+internal interface AutoFillRequestOwner {
+    fun ownerGone(): Boolean
+    fun originVerified(host: String): Boolean
+    fun cancel()
+}
+
 /** One live OS request, owned by the original non-exported authentication activity. */
 internal object AutoFillRequestBroker {
     const val CHANNEL = "io.palladin.mobile/autofill-request"
     private val handler = Handler(Looper.getMainLooper())
     private var store: AutoFillSourceStore? = null
     private var requestState: AutoFillRequestState? = null
-    private var owner = WeakReference<SourceAutofillAuthenticationActivity>(null)
+    private var owner = WeakReference<AutoFillRequestOwner>(null)
     private var metadata: Map<String, Any>? = null
     private var openedAt = 0L
     private val expiry = Runnable { cancel(null) }
@@ -94,16 +101,35 @@ internal object AutoFillRequestBroker {
 
     fun open(activity: SourceAutofillAuthenticationActivity, mode: AutofillOriginMode, hosts: Set<String>, usernameOnly: Boolean) {
         initialize(activity)
+        require(mode != AutofillOriginMode.PASSKEY)
         trace("OPEN")
         cancel(null)
         val id = state.open(mode, hosts, usernameOnly)
-        owner = WeakReference(activity)
-        openedAt = SystemClock.elapsedRealtime()
-        metadata = if (mode == AutofillOriginMode.MANUAL_WEB) {
+        val request = if (mode == AutofillOriginMode.MANUAL_WEB) {
             mapOf("id" to id, "mode" to mode.name, "verifiedHosts" to emptyList<String>(),
                 "reportedHost" to hosts.single(), "destinationApp" to activity.destinationApp,
                 "usernameOnly" to usernameOnly)
         } else mapOf("id" to id, "mode" to mode.name, "verifiedHosts" to hosts.sorted(), "usernameOnly" to usernameOnly)
+        present(activity, activity, request)
+    }
+
+    /**
+     * A passkey request: [rpId] is already authorized for the caller's origin by
+     * the owner; [passkey] carries only WebAuthn request fields, never a key.
+     */
+    fun openPasskey(activity: PasskeyProviderActivity, rpId: String, passkey: Map<String, Any?>) {
+        initialize(activity)
+        trace("OPEN_PASSKEY")
+        cancel(null)
+        val id = state.open(AutofillOriginMode.PASSKEY, setOf(rpId), false)
+        present(activity, activity, mapOf("id" to id, "mode" to AutofillOriginMode.PASSKEY.name,
+            "verifiedHosts" to listOf(rpId), "usernameOnly" to false, "passkey" to passkey))
+    }
+
+    private fun present(activity: Activity, requestOwner: AutoFillRequestOwner, request: Map<String, Any>) {
+        owner = WeakReference(requestOwner)
+        openedAt = SystemClock.elapsedRealtime()
+        metadata = request
         handler.postDelayed(expiry, AutoFillRequestState.MAX_AGE_MS)
         val route = Intent(activity, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -117,7 +143,7 @@ internal object AutoFillRequestBroker {
     fun pending(): Map<String, Any>? {
         val value = metadata ?: return null
         val remaining = AutoFillRequestState.MAX_AGE_MS - (SystemClock.elapsedRealtime() - openedAt)
-        if (remaining <= 0 || owner.get()?.isDestroyed != false) { cancel(null); return null }
+        if (remaining <= 0 || owner.get()?.ownerGone() != false) { cancel(null); return null }
         return value + ("remainingMs" to remaining)
     }
     fun bind(id: String, principal: String, organization: String, session: String): String {
@@ -140,12 +166,34 @@ internal object AutoFillRequestBroker {
     fun validate(id: String, binding: String, authorization: String, host: String, sourceEpoch: Long): Boolean =
         state.validate(id, binding, authorization, host, sourceEpoch) && owner.get()?.originVerified(host) == true
     fun complete(id: String, binding: String, authorization: String, selection: AutoFillSelection, consent: String?, notAfter: Long, sourceEpoch: Long, username: String, password: String): Boolean {
-        val activity = owner.get() ?: return false
+        val activity = owner.get() as? SourceAutofillAuthenticationActivity ?: return false
+        return consume(id, binding, authorization, selection, consent, notAfter, sourceEpoch, activity) {
+            activity.complete(username, password, selection.host)
+        }
+    }
+
+    /** [response] is the WebAuthn JSON the shared core produced for this request. */
+    fun completePasskey(id: String, binding: String, authorization: String, selection: AutoFillSelection, notAfter: Long, sourceEpoch: Long, response: String): Boolean {
+        val activity = owner.get() as? PasskeyProviderActivity ?: return false
+        if (!activity.registration) {
+            return consume(id, binding, authorization, selection, null, notAfter, sourceEpoch, activity) { activity.complete(response) }
+        }
+        val result = try {
+            state.consumeRegistration(id, binding, authorization, selection.host,
+                { !activity.ownerGone() && activity.originVerified(selection.host) }) { activity.complete(response) }
+        } catch (error: Exception) {
+            cancel(id)
+            throw error
+        }
+        if (result) clearMetadata()
+        return result
+    }
+
+    private fun consume(id: String, binding: String, authorization: String, selection: AutoFillSelection, consent: String?, notAfter: Long,
+                        sourceEpoch: Long, activity: AutoFillRequestOwner, handoff: () -> Unit): Boolean {
         val result = try {
             state.consume(id, binding, authorization, selection, consent, notAfter, sourceEpoch,
-                { !activity.isDestroyed && activity.originVerified(selection.host) }) {
-                activity.complete(username, password, selection.host)
-            }
+                { !activity.ownerGone() && activity.originVerified(selection.host) }, handoff)
         } catch (error: Exception) {
             // A failed OS return consumes no reusable grant and ends the
             // original result owner as canceled, never reporting a false fill.
@@ -173,7 +221,7 @@ internal object AutoFillRequestBroker {
         if (invalidated != null) onInvalidated?.invoke(invalidated)
         return invalidated != null
     }
-    fun destroyed(activity: SourceAutofillAuthenticationActivity) { if (owner.get() === activity) { trace("OWNER_DESTROYED"); cancel(null) } }
+    fun destroyed(activity: AutoFillRequestOwner) { if (owner.get() === activity) { trace("OWNER_DESTROYED"); cancel(null) } }
     private fun clearMetadata() {
         handler.removeCallbacks(expiry)
         owner.clear(); metadata = null; boundSession = null

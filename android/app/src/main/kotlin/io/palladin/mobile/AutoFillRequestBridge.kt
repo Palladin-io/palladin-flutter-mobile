@@ -60,6 +60,8 @@ internal class AutoFillRequestBridge(private val activity: FragmentActivity, mes
                             args["consentToken"] as? String, number("effectiveNotAfterMillis"), number("sourceEpoch"), args["username"] as? String ?: "", args["password"] as? String ?: "")
                         result.success(completed)
                     }
+                    "completePasskey" -> result.success(AutoFillRequestBroker.completePasskey(string("id"), string("bindingToken"),
+                        string("authorizationToken"), selection(), number("effectiveNotAfterMillis"), number("sourceEpoch"), string("response")))
                     "cancel" -> { val canceled = AutoFillRequestBroker.cancel(string("id")); result.success(null); if (canceled) activity.moveTaskToBack(true) }
                     else -> result.notImplemented()
                 }

@@ -1099,3 +1099,56 @@ Host tests cover real SQLite/libsodium cold reconstruction and persisted reopen,
 plus synthetic HTTP counts, update/delete, corruption, quota and concurrent-state
 changes. They are not S22 latency or native OS integration evidence. Network
 synchronization before app preparation remains a separate potential waiting cost.
+
+## Passkeys (iOS 17+, Android 14+)
+
+Palladin is a system passkey provider for passkey Entries (`EntryType` 4).
+The semantics match the browser extension: ML-DSA-65 (-49) whenever the
+service accepts it, else ES256 (-7); `UP|UV|BE|BS` flags, Palladin's AAGUID,
+counter 0, `none` attestation and `credProps.rk`. Key generation, attestation
+and signatures come only from the shared Rust core (`passkeyCreate`,
+`passkeySign`); Dart, Swift and Kotlin never handle the private key outside a
+selected, request-scoped MemberSecret, which is cleared after use.
+
+- **Shared service** (`lib/features/autofill/data/`):
+  `PasskeyCredentialSource` lists passkeys whose MemberIndex `urlDomain`
+  equals the authorized rpId without opening secrets, opens only the chosen
+  one to sign, and rechecks revision, key version, Vault/organization binding
+  and the offline lease. `allowCredentials` is enforced after opening.
+  `PasskeyRegistrationService` refuses a second passkey for the same rpId and
+  user handle or an excluded credential, preselects the Vault of the account's
+  login, then the last Vault used in this session (memory only), then the
+  default Vault, and stores the Entry before the service receives a
+  credential.
+- **User verification:** each use authenticates the provider exactly as for
+  passwords (iOS: master password or enrolled biometric unlock; Android: the
+  unlocked app session under the existing request binding). That plus the
+  explicit choice of a passkey is `UV=1` (plan decision 2026-12-15).
+- **Origin authority:** iOS supplies the rpId and client data hash after its
+  own associated-domain/Safari check. Android accepts a browser origin only
+  from `CallingAppInfo.getOrigin` with the bundled privileged allowlist
+  (Chrome release signer, matching the existing Chrome-only AutoFill policy)
+  and requires the rpId to be the HTTPS origin host or a registrable parent of
+  it under the Public Suffix List. Other callers are native apps: the rpId
+  must delegate `get_login_creds` to their exact package and single signer
+  through Digital Asset Links; client data then uses
+  `android:apk-key-hash:<signer SHA-256>` and `androidPackageName`.
+- **iOS:** the extension declares `ProvidesPasskeys`. `prepareCredentialList(for:requestParameters:)`
+  and a chosen `ASPasskeyCredentialIdentity` run through the existing
+  `SharedMemberCredentialRequest` (variant `PASSKEY`) and the headless Dart
+  runtime (`PasskeyExtensionSession`). A chosen identity with one current
+  match signs right after unlock. The app publishes `ASPasskeyCredentialIdentity`
+  suggestions (rpId, username, credential ID, user handle; no secret) after
+  each source preparation, only while the source session is active;
+  revocation clears them. Registration on iOS is declined until the extension
+  can store an Entry itself (it has no API session).
+- **Android:** `PasskeyProviderService` (Credential Manager) sits beside
+  `PalladinAutofillService`, which keeps passwords. Begin requests cannot see
+  encrypted Entries, so they offer a create entry and a sign-in action that
+  open `PasskeyProviderActivity`. It owns the original result and hands a
+  `PASSKEY` request to the app through the existing request broker; Flutter
+  shows `PasskeyPickerPage` or `PasskeySavePage`. A registration completes
+  after its own Entry write, which advances the source epoch, so native binds
+  it to the request's session and authorization instead of the pre-write
+  epoch. Cancellation, no match, a duplicate or any failure hands the request
+  back so the caller can use another authenticator.
