@@ -1,4 +1,5 @@
 import '../../domain/entities/entry_entity.dart';
+import 'import_passkey.dart';
 
 /// A password-manager export format the import wizard can recognise and
 /// map onto a Palladin entry.
@@ -24,6 +25,9 @@ enum ImportFormat {
   roboformCsv('roboform-csv'),
   palladinJson('palladin-json'),
   palladinCsv('palladin-csv'),
+
+  /// FIDO Credential Exchange Format 1.0 (JSON): logins and passkeys.
+  cxfJson('cxf-json'),
 
   /// The CSV could not be matched to a known profile — the user maps the
   /// columns manually before the entries are built.
@@ -67,6 +71,7 @@ class ParsedEntry {
     this.totp,
     this.folder,
     this.unsupportedType = false,
+    this.passkey,
   });
 
   /// Display label (maps to [EntryEntity.label]), or `null` when the source
@@ -98,11 +103,22 @@ class ParsedEntry {
   /// the preview but never imported, and carries no secret.
   final bool unsupportedType;
 
+  /// Set when the row is a passkey, which imports as its own Entry. A passkey
+  /// that cannot be kept stays in the preview with its reason.
+  final ParsedPasskey? passkey;
+
+  /// A passkey row that cannot be imported; never selectable.
+  bool get skippedPasskey => passkey?.supported == false;
+
   /// Builds the plaintext credential payload for on-device encryption.
   ///
   /// Every imported login becomes an [EntryType.credential]; the source
   /// managers export username/password logins, not standalone API keys.
   Map<String, dynamic> toPayload() {
+    final passkeyContent = passkey?.content;
+    if (passkeyContent != null) {
+      return {...passkeyContent, 'notes': notes};
+    }
     return CredentialPayload(
       username: username ?? '',
       password: password ?? '',

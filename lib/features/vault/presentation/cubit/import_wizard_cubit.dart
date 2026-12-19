@@ -54,6 +54,11 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
   /// Existing entries keyed by trimmed, lower-cased label — the conflict
   /// index rebuilt on each parse.
   Map<String, EntryEntity> _existingByLabel = const {};
+
+  /// Passkeys and other Entries do not collide by name; a passkey only
+  /// conflicts with a stored passkey.
+  Map<String, EntryEntity> _existingPasskeysByLabel = const {};
+  List<ImportPreviewItem> _previewItems = const [];
   int _sessionEpoch = 0;
   WebsiteIconPreparationCancellation? _activeIconPreparation;
 
@@ -167,6 +172,7 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
     final creates = <ImportEntryDraft>[];
     final overwrites = <ImportEntryOverwrite>[];
     final existingLabels = _existingByLabel.keys.toSet();
+    final existingPasskeyLabels = _existingPasskeysByLabel.keys.toSet();
     // Two source rows can collide with the same existing entry — only the
     // first may overwrite it, or the batch issues two PUTs to one entryId.
     final overwrittenIds = <String>{};
@@ -202,7 +208,11 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
       if (!item.effectiveIncluded(current.conflictStrategy)) continue;
       final parsed = item.parsed;
       final baseName = parsed.name ?? untitledLabel;
-      if (item.hasConflict &&
+      final passkey = parsed.passkey != null;
+      final taken = passkey ? existingPasskeyLabels : existingLabels;
+      // Overwriting a stored passkey would destroy its key: it is renamed.
+      if (!passkey &&
+          item.hasConflict &&
           current.conflictStrategy == ImportConflictStrategy.overwrite) {
         if (!overwrittenIds.add(item.conflict!.id)) continue;
         overwrites.add(
@@ -221,20 +231,19 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
         // Under the rename strategy, dedup both against the vault's existing
         // labels and against earlier rows in this same batch (two identical
         // names in the source file would otherwise collide).
-        final collidesInBatch = existingLabels.contains(
-          baseName.trim().toLowerCase(),
-        );
+        final collidesInBatch = taken.contains(baseName.trim().toLowerCase());
         final label =
-            current.conflictStrategy == ImportConflictStrategy.rename &&
+            (current.conflictStrategy == ImportConflictStrategy.rename ||
+                    passkey) &&
                 (item.hasConflict || collidesInBatch)
-            ? _uniqueLabel(baseName, existingLabels)
+            ? _uniqueLabel(baseName, taken)
             : baseName;
-        existingLabels.add(label.trim().toLowerCase());
+        taken.add(label.trim().toLowerCase());
         creates.add(
           ImportEntryDraft(
             label: _clamp(label, _maxLabel),
             description: _clampOrNull(parsed.folder, _maxDescription),
-            type: EntryType.credential,
+            type: passkey ? EntryType.passkey : EntryType.credential,
             payload: parsed.toPayload(),
             urlDomain: _clampOrNull(parsed.urlDomain, _maxUrlDomain),
             icon: _iconReference(parsed.urlDomain, publicAssets),
@@ -280,6 +289,9 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
           skippedCount:
               current.skippedCount +
               current.items.where((item) => item.parsed.unsupportedType).length,
+          skippedPasskeyCount: current.items
+              .where((item) => item.parsed.skippedPasskey)
+              .length,
         ),
       );
     } on EntryException catch (e) {
@@ -328,7 +340,12 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
   Future<void> _loadExistingEntries() async {
     final existing = await repository.listEntries(vaultId);
     _existingByLabel = {
-      for (final e in existing) e.label.trim().toLowerCase(): e,
+      for (final e in existing)
+        if (e.type != EntryType.passkey) e.label.trim().toLowerCase(): e,
+    };
+    _existingPasskeysByLabel = {
+      for (final e in existing)
+        if (e.type == EntryType.passkey) e.label.trim().toLowerCase(): e,
     };
   }
 
@@ -342,11 +359,14 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
       for (final parsed in result.entries)
         ImportPreviewItem(
           parsed: parsed,
-          conflict: parsed.unsupportedType
+          conflict: parsed.unsupportedType || parsed.skippedPasskey
               ? null
-              : _existingByLabel[parsed.name?.trim().toLowerCase()],
+              : (parsed.passkey != null
+                    ? _existingPasskeysByLabel
+                    : _existingByLabel)[parsed.name?.trim().toLowerCase()],
         ),
     ];
+    _previewItems = items;
     emit(
       ImportWizardPreview(
         format: result.format,
@@ -385,7 +405,13 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
 
   void _clearPlaintextCaches() {
     _pendingTable = null;
+    // Imported passkey keys live only until the import ends.
+    for (final item in _previewItems) {
+      item.parsed.passkey?.content?.clear();
+    }
+    _previewItems = const [];
     _existingByLabel = const {};
+    _existingPasskeysByLabel = const {};
   }
 
   bool _isCurrent(int epoch) => !isClosed && epoch == _sessionEpoch;

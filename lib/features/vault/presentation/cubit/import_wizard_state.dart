@@ -118,11 +118,15 @@ final class ImportWizardSuccess extends ImportWizardState {
     required this.createdCount,
     required this.updatedCount,
     required this.skippedCount,
+    this.skippedPasskeyCount = 0,
   });
 
   final int createdCount;
   final int updatedCount;
   final int skippedCount;
+
+  /// Passkeys the file held that could not be kept, counted on their own.
+  final int skippedPasskeyCount;
 }
 
 /// The whole flow failed (unsupported file, parse error, or a network /
@@ -149,7 +153,9 @@ extension ImportPreviewItemResolution on ImportPreviewItem {
   /// [strategy] into account: a conflicting item set to "skip" is
   /// excluded even if the user left it toggled on.
   bool effectiveIncluded(ImportConflictStrategy strategy) {
-    if (!included || parsed.unsupportedType) return false;
+    if (!included || parsed.unsupportedType || parsed.skippedPasskey) {
+      return false;
+    }
     if (hasConflict && strategy == ImportConflictStrategy.skip) return false;
     return true;
   }

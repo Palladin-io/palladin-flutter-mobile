@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../support/vector_helpers.dart';
 import 'package:mobile_palladin/core/widgets/app_action_footer.dart';
 import 'dart:async';
@@ -282,7 +283,15 @@ void main() {
       );
       await tester.tap(copy);
       await tester.pump();
-      expect(copied, key);
+      // The whole passkey as one CXF 1.0 item, not the bare PKCS#8 key.
+      final cxf = jsonDecode(copied!) as Map<String, dynamic>;
+      final item = ((cxf['accounts'] as List).single as Map)['items'][0] as Map;
+      final credential = (item['credentials'] as List).first as Map;
+      expect(item['title'], entry.label);
+      expect(credential['type'], 'passkey');
+      expect(credential['credentialId'], 'Y3JlZGVudGlhbA');
+      expect(credential['key'], key);
+      expect(credential['fido2Extensions'], {'prf': 'c2VjcmV0'});
       expect(find.text(key), findsNothing);
 
       await tester.tap(find.byIcon(Icons.visibility));

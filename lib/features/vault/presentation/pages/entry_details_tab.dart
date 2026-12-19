@@ -44,6 +44,7 @@ import '../widgets/entry_form_widgets.dart';
 import '../widgets/entry_icon_tile.dart';
 import '../widgets/entry_notes_section.dart';
 import '../widgets/passkey_fields.dart';
+import '../../data/export/cxf_export.dart';
 import '../widgets/script_editor_field.dart';
 import '../widgets/script_parameters_editor.dart';
 import '../widgets/script_refs_editor.dart';
@@ -1319,8 +1320,11 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             revealed: _secretRevealed,
             onToggleReveal: () =>
                 setState(() => _secretRevealed = !_secretRevealed),
-            onCopy: () =>
-                _copy(passkey.privateKey, l10n.passkeyPrivateKeyLabel),
+            // The whole passkey as one CXF item, importable elsewhere.
+            onCopy: () => _copy(
+              cxfPasskeyJson(widget.entry.label, payload),
+              l10n.entryTypePasskey,
+            ),
           ),
         );
       case EntryType.unsupported:

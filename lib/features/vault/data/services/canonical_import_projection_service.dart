@@ -3,6 +3,7 @@ import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/import_draft.dart';
+import '../../domain/entities/passkey_payload.dart';
 import '../../domain/entities/totp_config.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../import/import_normalizer.dart';
@@ -134,13 +135,17 @@ class CanonicalImportProjectionService {
       final output = <Map<String, dynamic>>[];
       for (var index = 0; index < drafts.length; index++) {
         final draft = drafts[index];
-        if (draft.type != EntryType.credential) {
+        if (draft.type != EntryType.credential &&
+            draft.type != EntryType.passkey) {
           throw const FormatException('Import type is not supported');
         }
 
         late final MemberSecret secret;
         try {
-          secret = _credentialSecret(draft);
+          // The private key was already checked by the shared core on parse.
+          secret = draft.type == EntryType.passkey
+              ? passkeyMemberSecret(label: draft.label, content: draft.payload)
+              : _credentialSecret(draft);
         } catch (error) {
           throw CanonicalImportPreparationException(
             CanonicalImportPreparationStage.entryPlaintext,

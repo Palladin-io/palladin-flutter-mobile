@@ -140,6 +140,14 @@ class ImportEngine {
     // Proton Pass keys `vaults` as an object; Palladin as an array.
     if (root['vaults'] is Map) return ImportParsed(ImportJsonParser.parseProtonPass(root));
     if (root['vaults'] is List) return ImportParsed(ImportJsonParser.parsePalladin(root));
+    // CXF before 1Password, whose export also lists `accounts`.
+    final version = root['version'];
+    if (version is Map &&
+        version['major'] == 1 &&
+        root['exporterRpId'] is String &&
+        root['accounts'] is List) {
+      return ImportParsed(ImportJsonParser.parseCxf(root));
+    }
     if (root['items'] is List &&
         (root['folders'] is List || root['collections'] is List)) {
       return ImportParsed(ImportJsonParser.parseBitwarden(root));

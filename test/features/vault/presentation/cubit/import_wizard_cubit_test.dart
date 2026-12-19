@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import 'dart:typed_data';
 
 import '../../../../support/vector_helpers.dart';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -138,6 +142,109 @@ void main() {
       expect(preview.conflictCount, 0);
       await cubit.close();
     });
+
+    test(
+      'a passkey conflicts only with a stored passkey and is never overwritten',
+      () async {
+        final key =
+            (jsonDecode(
+                      core.passkeyCreate(
+                        inputJson: jsonEncode({
+                          'rpId': 'example.com',
+                          'rpName': null,
+                          'userHandle': 'dXNlcg',
+                          'username': 'alice',
+                          'userDisplayName': null,
+                          'algorithms': [-7],
+                          'createdAt': '2026-12-16T10:20:30.000Z',
+                        }),
+                      ),
+                    )
+                    as Map)['content']['privateKey']
+                as String;
+        when(() => repository.listEntries(any())).thenAnswer(
+          (_) async => [
+            existing('Other'),
+            EntryEntity(
+              id: 'e-passkey',
+              vaultId: 'v-1',
+              label: 'Example',
+              type: EntryType.passkey,
+              createdAt: DateTime.utc(2026, 1, 1),
+              updatedAt: DateTime.utc(2026, 1, 1),
+            ),
+          ],
+        );
+        List<ImportEntryDraft>? creates;
+        when(
+          () => repository.importEntriesEncrypted(
+            vaultId: any(named: 'vaultId'),
+            format: any(named: 'format'),
+            creates: any(named: 'creates'),
+            overwrites: any(named: 'overwrites'),
+            privateKey: any(named: 'privateKey'),
+            chunkSize: any(named: 'chunkSize'),
+            onProgress: any(named: 'onProgress'),
+          ),
+        ).thenAnswer((invocation) async {
+          creates = List.of(
+            invocation.namedArguments[#creates] as List<ImportEntryDraft>,
+          );
+          return const ImportResult(createdCount: 2, updatedCount: 0);
+        });
+        final cubit = build();
+        await cubit.parseBytes(
+          _bytes(
+            jsonEncode({
+              'folders': <Object>[],
+              'items': [
+                {
+                  'type': 1,
+                  'name': 'Example',
+                  'login': {
+                    'username': 'alice',
+                    'password': 'p',
+                    'fido2Credentials': [
+                      {
+                        'credentialId': 'b64.Y3JlZA',
+                        'keyAlgorithm': 'ECDSA',
+                        'keyCurve': 'P-256',
+                        'keyValue': key,
+                        'rpId': 'example.com',
+                        'userName': 'alice',
+                        'counter': '0',
+                      },
+                      {
+                        'keyAlgorithm': 'ECDSA',
+                        'keyCurve': 'P-256',
+                        'counter': '7',
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          ),
+        );
+        final preview = cubit.state as ImportWizardPreview;
+        expect(preview.items.map((item) => item.hasConflict), [
+          false,
+          true,
+          false,
+        ]);
+        expect(preview.includedCount, 2);
+        cubit.setConflictStrategy(ImportConflictStrategy.overwrite);
+        await cubit.import(privateKey: privateKey, untitledLabel: 'Untitled');
+
+        expect(creates!.map((draft) => (draft.label, draft.type)), [
+          ('Example', EntryType.credential),
+          ('Example (2)', EntryType.passkey),
+        ]);
+        expect(creates!.last.payload['privateKey'], key);
+        expect((cubit.state as ImportWizardSuccess).skippedPasskeyCount, 1);
+        await cubit.close();
+      },
+    );
 
     test('lock clears state and suppresses a late parse result', () async {
       final entries = Completer<List<EntryEntity>>();
