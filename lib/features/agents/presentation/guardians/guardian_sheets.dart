@@ -34,6 +34,15 @@ String revokedAccessMessage(AppLocalizations l10n, RevokedAccess revoked) => [
     l10n.guardiansLosesForeignVaults(revoked.foreignVaults),
 ].join('\n');
 
+/// Equal gaps from the header to the body, the body to a pinned warning and
+/// the warning to the actions.
+const guardianSheetBodyPadding = EdgeInsets.fromLTRB(
+  AppSpacing.screenH,
+  AppSpacing.lg,
+  AppSpacing.screenH,
+  AppSpacing.lg,
+);
+
 /// Sheet actions with consequences pinned above them, so a long list cannot
 /// scroll the warning out of view.
 class GuardianSheetFooter extends StatelessWidget {
@@ -61,10 +70,13 @@ class GuardianSheetFooter extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (zone != null)
+        // The body ends one gap above; the same gap separates the footer.
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screenH,
-            vertical: AppSpacing.md,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenH,
+            0,
+            AppSpacing.screenH,
+            AppSpacing.lg,
           ),
           child: zone,
         ),
@@ -91,6 +103,7 @@ class GuardianConfirmSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppSheetFrame(
     title: title,
+    bodyPadding: guardianSheetBodyPadding,
     body: AgentMetadataCard(rows: [subject]),
     footer: GuardianSheetFooter(
       zone: GuardianSheetFooter.revokedZone(
@@ -200,6 +213,7 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
         : (Icons.radio_button_checked, Icons.radio_button_unchecked);
     return AppSheetFrame(
       title: widget.title,
+      bodyPadding: guardianSheetBodyPadding,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -323,6 +337,7 @@ class _VisibleVaultsSheetState extends State<VisibleVaultsSheet> {
     final anyOwnShown = _hidden.length < widget.vaults.length;
     return AppSheetFrame(
       title: l10n.guardiansVisibleVaults,
+      bodyPadding: guardianSheetBodyPadding,
       headerTrailing: widget.vaults.length < _bulkThreshold
           ? null
           : GuardianRowAction(
