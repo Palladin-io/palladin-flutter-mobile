@@ -87,5 +87,7 @@ is null and every screen keeps its current behaviour; the fixtures in
 `presentation/guardians/`: `GuardiansSection` (Guardians tab), `AgentVaultsTab`,
 `ApprovalOwnershipCard` (both approval sheets), `RemoveMemberSheet` (Team and
 Vault members), `MemberAgentsTab` (Agents tab of a Team member, reusing
-`AgentCard` with the member's role) and `GuardianFlows` (picker, visible-Vault confirmation, revoked
+`AgentCard` with the member's role); the tab requires `agentManage`. Only an
+administrator, the owner or a guardian opens an Agent (`AgentGuardians.canOpen`):
+other cards and grant footers offer no link and the route shows not-found and `GuardianFlows` (picker, visible-Vault confirmation, revoked
 access, rotation advice).

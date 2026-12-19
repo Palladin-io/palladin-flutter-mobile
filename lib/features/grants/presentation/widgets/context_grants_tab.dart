@@ -136,10 +136,20 @@ class _ContextGrantsView extends StatelessWidget {
           onRegrant: () {},
           onReviewPending: () {},
           onShowActiveGrant: () {},
-          onViewContext: () => _viewContext(context, activeGrant),
+          onViewContext: _viewContextOf(context, activeGrant),
         ),
       ),
     );
+  }
+
+  /// Null for an Agent the caller may not open.
+  VoidCallback? _viewContextOf(BuildContext context, Grant grant) {
+    final agentId = grant.agentId;
+    if (agentId != null &&
+        !(AgentGuardians.maybeInstance?.canOpen(agentId) ?? true)) {
+      return null;
+    }
+    return () => _viewContext(context, grant);
   }
 
   void _viewContext(BuildContext context, Grant grant) {
@@ -215,8 +225,7 @@ class _ContextGrantsView extends StatelessWidget {
                         onReviewPending: () => _reviewPending(context),
                         onShowActiveGrant: () =>
                             _showActiveGrant(context, state.grants[i]),
-                        onViewContext: () =>
-                            _viewContext(context, state.grants[i]),
+                        onViewContext: _viewContextOf(context, state.grants[i]),
                       ),
                     ),
                   ),

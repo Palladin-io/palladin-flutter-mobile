@@ -121,8 +121,9 @@ class GuardiansPreview extends AgentGuardians {
     this.viewerId = 'demo-user',
     bool many = false,
     bool devops = false,
+    bool teamAccess = false,
   }) {
-    people = [
+    final everyone = <PreviewPerson>[
       (
         id: 'demo-user',
         name: 'Patryk',
@@ -156,6 +157,22 @@ class GuardiansPreview extends AgentGuardians {
           email: 'kamil@example.com',
           permissions: _memberPermissions,
         ),
+    ];
+    // A viewer who manages the team without Agent management.
+    people = [
+      for (final p in everyone)
+        if (teamAccess && p.id == viewerId)
+          (
+            id: p.id,
+            name: p.name,
+            email: p.email,
+            permissions:
+                p.permissions |
+                Permissions.addUser |
+                Permissions.organizationManagement,
+          )
+        else
+          p,
     ];
     const patryk = {'demo-user'};
     final seeds = <_VaultSeed>[
@@ -1599,6 +1616,7 @@ GuardiansPreview? prepareGuardiansPreview(Map<String, String> params) {
     viewerId: viewerId,
     many: params['scenario'] == 'many',
     devops: params['scenario'] == 'devops' || params['as'] == 'kamil',
+    teamAccess: params['access'] == 'team',
   );
   previewViewer = preview.viewer;
   activityPreview = preview.activity;

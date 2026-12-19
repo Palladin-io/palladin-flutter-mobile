@@ -291,7 +291,10 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
         ],
       );
       final guardians = AgentGuardians.maybeInstance;
-      if (guardians == null) return details;
+      if (guardians == null ||
+          (widget.callerPermissions & Permissions.agentManage) == 0) {
+        return details;
+      }
       return DefaultTabController(
         length: 2,
         child: Column(

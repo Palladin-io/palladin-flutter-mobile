@@ -85,6 +85,12 @@ abstract class AgentGuardians extends ChangeNotifier {
 
   AgentGuardianship of(String agentId);
 
+  /// Only an administrator, the owner or a guardian opens an Agent.
+  bool canOpen(String agentId) {
+    final guardianship = of(agentId);
+    return guardianship.isAdministrator || guardianship.isMine;
+  }
+
   /// The caller's own active Agents and how they see [vaultId]: the same
   /// switch as in each Agent's Vaults, seen from the Vault.
   List<({Agent agent, GuardedVault vault})> agentsForVault(String vaultId);

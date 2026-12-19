@@ -98,9 +98,11 @@ class _MemberAgentsTabState extends State<MemberAgentsTab> {
                       role: item.isOwner
                           ? l10n.guardiansOwner
                           : l10n.guardiansGuardian,
-                      onTap: () => context.push(
-                        AppRoutes.agentDetail(item.agent.agentId),
-                      ),
+                      onTap: widget.guardians.canOpen(item.agent.agentId)
+                          ? () => context.push(
+                              AppRoutes.agentDetail(item.agent.agentId),
+                            )
+                          : null,
                     );
                   },
                 ),

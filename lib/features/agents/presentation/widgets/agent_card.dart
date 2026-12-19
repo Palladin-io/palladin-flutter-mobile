@@ -28,7 +28,7 @@ class AgentCard extends StatelessWidget {
   /// Follows the type when someone else owns the Agent.
   final String? ownerName;
   final Agent agent;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// When true the card is highlighted — used by the split-view layout
   /// to indicate which agent is open in the detail pane.

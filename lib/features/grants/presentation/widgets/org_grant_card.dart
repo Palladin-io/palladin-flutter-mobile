@@ -24,7 +24,7 @@ class OrgGrantCard extends StatelessWidget {
     required this.onRegrant,
     required this.onReviewPending,
     required this.onShowActiveGrant,
-    required this.onViewContext,
+    this.onViewContext,
     this.isRevoking = false,
     this.vaultAccessible = true,
   });
@@ -37,7 +37,7 @@ class OrgGrantCard extends StatelessWidget {
   final VoidCallback onRegrant;
   final VoidCallback onReviewPending;
   final VoidCallback onShowActiveGrant;
-  final VoidCallback onViewContext;
+  final VoidCallback? onViewContext;
   final bool isRevoking;
 
   @override
@@ -286,7 +286,7 @@ class _Footer extends StatelessWidget {
   final VoidCallback onRegrant;
   final VoidCallback onReviewPending;
   final VoidCallback onShowActiveGrant;
-  final VoidCallback onViewContext;
+  final VoidCallback? onViewContext;
   final Brightness brightness;
 
   @override
@@ -364,7 +364,9 @@ class _FooterInfoAction extends StatelessWidget {
   final Color color;
   final String message;
   final String actionLabel;
-  final VoidCallback onPressed;
+
+  /// Null hides the action, e.g. for an Agent the caller may not open.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -384,19 +386,21 @@ class _FooterInfoAction extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.chipGap),
-        TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.brandRed,
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        if (onPressed != null) ...[
+          const SizedBox(width: AppSpacing.chipGap),
+          TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.brandRed,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
           ),
-          child: Text(
-            actionLabel,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-        ),
+        ],
       ],
     );
   }

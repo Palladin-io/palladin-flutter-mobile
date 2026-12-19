@@ -29,6 +29,7 @@ void main() {
     String viewer,
     String route, {
     String? scenario,
+    String? access,
   }) async {
     tester.view
       ..devicePixelRatio = 1
@@ -41,6 +42,7 @@ void main() {
     preview = guardiansPreview = prepareGuardiansPreview({
       'as': viewer,
       'scenario': ?scenario,
+      'access': ?access,
     })!;
     await registerPreviewBootstrap();
     await registerVaultPreview();
@@ -361,6 +363,25 @@ void main() {
     expect(find.text('Search agents…'), findsNothing);
     await tap(tester, 'Raporty tygodniowe');
     expect(find.text('Guardians'), findsOneWidget);
+  });
+
+  testWidgets('only an administrator, owner or guardian opens an Agent', (
+    tester,
+  ) async {
+    await open(tester, 'member', '/agents/$_shared');
+    expect(find.text('Agent not found'), findsOneWidget);
+    expect(find.text('Guardians'), findsNothing);
+    expect(preview.canOpen(_shared), isFalse);
+    expect(preview.canOpen('demo-agent-marta'), isTrue);
+  });
+
+  testWidgets('team access without Agent management hides the Agents tab', (
+    tester,
+  ) async {
+    await open(tester, 'ania', '/settings/team/demo-marta', access: 'team');
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.text('Details'), findsNothing);
+    expect(find.text('marta@example.com'), findsWidgets);
   });
 
   testWidgets('member Agents tab marks guardianship', (tester) async {

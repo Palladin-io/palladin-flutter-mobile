@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
 import '../bloc/agents_cubit.dart';
 import '../widgets/agent_detail_body.dart';
@@ -183,7 +184,8 @@ class _LoadedBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final agent = state.agentById(agentId);
-    if (agent == null) {
+    if (agent == null ||
+        !(AgentGuardians.maybeInstance?.canOpen(agentId) ?? true)) {
       return _CenteredMessage(message: l10n.agentsDetailNotFound);
     }
     return AgentDetailBody(
