@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/status_badge.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
 import '../../domain/agent_guardians.dart';
@@ -33,7 +34,27 @@ class GuardiansSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GuardianSectionLabel(l10n.guardiansTitle),
+        Row(
+          children: [
+            Expanded(child: GuardianSectionLabel(l10n.guardiansTitle)),
+            Tooltip(
+              message: l10n.guardiansRolesHint,
+              triggerMode: TooltipTriggerMode.tap,
+              showDuration: const Duration(seconds: 10),
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.sm,
+                  bottom: AppSpacing.innerGap,
+                ),
+                child: Icon(
+                  Icons.info_outline,
+                  size: 18,
+                  color: AppColors.onSurfaceSubtle(brightness),
+                ),
+              ),
+            ),
+          ],
+        ),
         AgentMetadataCard(
           rows: [
             GuardianRow(
@@ -46,7 +67,12 @@ class GuardiansSection extends StatelessWidget {
               title: owner == null
                   ? l10n.guardiansNoOwner
                   : guardianName(l10n, owner),
-              subtitle: owner == null ? null : l10n.guardiansOwner,
+              badge: owner == null
+                  ? null
+                  : StatusBadge(
+                      label: l10n.guardiansOwner,
+                      color: AppColors.onSurfaceMuted(brightness),
+                    ),
               trailing: data.canManage
                   ? GuardianRowAction(
                       label: owner == null
@@ -60,7 +86,10 @@ class GuardiansSection extends StatelessWidget {
               GuardianRow(
                 leading: GuardianAvatar(person: person),
                 title: guardianName(l10n, person),
-                subtitle: l10n.guardiansGuardian,
+                badge: StatusBadge(
+                  label: l10n.guardiansGuardian,
+                  color: AppColors.onSurfaceMuted(brightness),
+                ),
                 trailing: person.id == guardians.me.id
                     ? GuardianRowAction(
                         label: l10n.guardiansResign,

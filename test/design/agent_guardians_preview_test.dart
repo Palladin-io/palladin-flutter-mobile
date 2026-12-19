@@ -83,6 +83,7 @@ void main() {
 
   testWidgets('first guardian confirms the visible Vaults', (tester) async {
     await open(tester, 'patryk', '/agents/$_personal');
+    await tap(tester, 'Guardians');
     await tap(tester, 'Add guardian');
     await tap(tester, 'Ania Kowalska');
     await tap(tester, 'Next');
@@ -155,7 +156,15 @@ void main() {
     tester,
   ) async {
     await open(tester, 'patryk', '/agents/$_shared');
+    await tap(tester, 'Guardians');
     expect(find.text('Add guardian'), findsNothing);
+    expect(find.text('Owner'), findsOneWidget);
+    expect(find.text('Guardian'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.info_outline));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('Owner: adds guardians'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
     expect(find.text('Remove'), findsOneWidget);
     await tap(tester, 'Hand over');
     await tap(tester, 'Marta Zielińska');
@@ -178,6 +187,7 @@ void main() {
     tester,
   ) async {
     await open(tester, 'ania', '/agents/$_shared');
+    await tap(tester, 'Guardians');
     await tap(tester, 'Hand over');
     await tap(tester, 'Piotr Nowak', index: 1);
     expect(find.text('Next'), findsNothing);
@@ -308,6 +318,7 @@ void main() {
     tester,
   ) async {
     await open(tester, 'piotr', '/agents/$_shared');
+    await tap(tester, 'Guardians');
     await tap(tester, 'Step down');
     await tap(tester, 'Step down', index: 1);
     expect(find.text('Key rotation recommended'), findsOneWidget);

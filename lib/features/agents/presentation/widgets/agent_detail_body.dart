@@ -32,7 +32,7 @@ import 'agent_format.dart';
 
 /// Tab segments shown on the agent detail screen — mirrors the web
 /// panel's `AgentDetail` so the two surfaces feel consistent.
-enum _AgentDetailTab { details, vaults, grants, logs }
+enum _AgentDetailTab { details, guardians, vaults, grants, logs }
 
 /// Scrollable detail body for a single agent.
 ///
@@ -72,7 +72,10 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
   final AgentGuardians? _guardians = AgentGuardians.maybeInstance;
   late final List<_AgentDetailTab> _tabOrder = [
     _AgentDetailTab.details,
-    if (_guardians != null) _AgentDetailTab.vaults,
+    if (_guardians != null) ...[
+      _AgentDetailTab.guardians,
+      _AgentDetailTab.vaults,
+    ],
     _AgentDetailTab.grants,
     _AgentDetailTab.logs,
   ];
@@ -211,7 +214,10 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
           controller: _tabs,
           tabs: [
             Tab(text: l10n.agentsTabDetails),
-            if (guardians != null) Tab(text: l10n.guardiansVaultsTab),
+            if (guardians != null) ...[
+              Tab(text: l10n.guardiansTitle),
+              Tab(text: l10n.guardiansVaultsTab),
+            ],
             Tab(text: l10n.agentsTabGrants),
             Tab(text: l10n.agentsTabLogs),
           ],
@@ -240,13 +246,6 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                           : AppSpacing.section,
                     ),
                     children: [
-                      if (guardians != null && !widget.agent.isPending) ...[
-                        GuardiansSection(
-                          guardians: guardians,
-                          agent: widget.agent,
-                        ),
-                        const SizedBox(height: AppSpacing.section),
-                      ],
                       _MetadataList(agent: widget.agent),
                       if (canAct &&
                           (canManage || !widget.agent.isDeactivated)) ...[
@@ -282,6 +281,16 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                       icon: Icons.edit_outlined,
                     ),
                   ),
+              ],
+            ),
+            _AgentDetailTab.guardians => ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.screenH,
+                vertical: AppSpacing.section,
+              ),
+              children: [
+                GuardiansSection(guardians: guardians!, agent: widget.agent),
               ],
             ),
             _AgentDetailTab.vaults => AgentVaultsTab(

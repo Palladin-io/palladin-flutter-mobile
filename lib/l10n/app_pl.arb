@@ -1965,5 +1965,6 @@
   "guardiansMixed": "Różnie dla agentów",
   "guardiansPersonOnlyVaults": "Sejfy tylko tej osoby: {count}",
   "guardiansPersonOnlyVaultsHint": "Każdy użytkownik ma swój prywatny sejf. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.",
-  "guardiansMoreCount": "+{count}"
+  "guardiansMoreCount": "+{count}",
+  "guardiansRolesHint": "Właściciel: dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.\nOpiekun: decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy."
 }

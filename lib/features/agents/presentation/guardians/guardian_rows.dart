@@ -23,9 +23,13 @@ class GuardianRow extends StatelessWidget {
     this.subtitleColor,
     this.trailing,
     this.onTap,
+    this.badge,
   });
 
   final Widget leading;
+
+  /// Short label next to the title, e.g. a role.
+  final Widget? badge;
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
@@ -55,15 +59,25 @@ class GuardianRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.onSurface(brightness),
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onSurface(brightness),
+                              ),
+                            ),
+                          ),
+                          if (badge != null) ...[
+                            const SizedBox(width: AppSpacing.innerGap),
+                            badge!,
+                          ],
+                        ],
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: AppSpacing.xxs),
