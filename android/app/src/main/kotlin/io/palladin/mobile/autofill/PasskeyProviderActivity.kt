@@ -30,6 +30,9 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
     private lateinit var rpId: String
     private var nativeCaller: String? = null
     private var nativeSigner: ByteArray? = null
+    /** This request's own Digital Asset Links proof; never a cached password-AutoFill one. */
+    private var delegation: CredentialAssociationKey? = null
+    private var stopLookup: (() -> Unit)? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -37,9 +40,34 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
         try {
             create = intent.action == ACTION_CREATE
             val passkey = if (create) createRequest() else getRequest()
-            AutoFillRequestBroker.openPasskey(this, rpId, passkey)
+            if (nativeCaller == null) AutoFillRequestBroker.openPasskey(this, rpId, passkey)
+            else requireDelegation(passkey)
         } catch (_: Exception) {
             cancel()
+        }
+    }
+
+    /**
+     * A native app may use a passkey only when the rpId's Digital Asset Links delegate
+     * `get_login_creds` to its exact package and signer. A verified App Link alone is not
+     * credential authority, so the statement is fetched for this request.
+     */
+    private fun requireDelegation(passkey: Map<String, Any?>) {
+        val key = requireNotNull(CredentialAssociationIdentity.current(this, requireNotNull(nativeCaller), rpId))
+        // The installed package must be signed by exactly the signer the platform reported.
+        require(key.signers == setOf(java.security.MessageDigest.getInstance("SHA-256").digest(requireNotNull(nativeSigner))
+            .joinToString(":") { "%02X".format(it.toInt() and 255) }))
+        stopLookup = delegationLookup.submit(key) { allowed ->
+            runOnUiThread {
+                stopLookup = null
+                if (ownerGone()) return@runOnUiThread
+                if (!allowed || CredentialAssociationIdentity.current(this, key.packageName, key.host) != key) {
+                    cancel()
+                    return@runOnUiThread
+                }
+                delegation = key
+                try { AutoFillRequestBroker.openPasskey(this, rpId, passkey) } catch (_: Exception) { cancel() }
+            }
         }
     }
 
@@ -111,17 +139,17 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
         require(signers.size == 1 && !caller.signingInfo.hasMultipleSigners())
         rpId = requireNotNull(requested)
         require(AutoFillCacheStore.normalizeDomain(rpId) == rpId)
+        require(!AutofillOriginVerifier(this).isBrowser(caller.packageName))
         nativeCaller = caller.packageName
         nativeSigner = signers.single().toByteArray()
-        require(nativeOriginVerified())
         return PasskeyRpIdPolicy.apkKeyHashOrigin(requireNotNull(nativeSigner))
     }
 
     private fun nativeOriginVerified(): Boolean {
         val caller = nativeCaller ?: return false
-        val verifier = AutofillOriginVerifier(this)
-        return !verifier.isBrowser(caller) &&
-            verifier.credentialFillStatus(caller, rpId) == OriginStatus.VERIFIED
+        val proof = delegation ?: return false
+        return !AutofillOriginVerifier(this).isBrowser(caller) &&
+            CredentialAssociationIdentity.current(this, caller, rpId) == proof
     }
 
     override fun ownerGone(): Boolean = isDestroyed || isFinishing
@@ -153,6 +181,7 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
     }
 
     override fun onDestroy() {
+        stopLookup?.invoke()
         AutoFillRequestBroker.destroyed(this)
         super.onDestroy()
     }
@@ -167,5 +196,6 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
     companion object {
         const val ACTION_GET = "io.palladin.mobile.passkey.GET"
         const val ACTION_CREATE = "io.palladin.mobile.passkey.CREATE"
+        private val delegationLookup = CredentialAssociationLookup(CredentialAssociationNetwork()::fetch)
     }
 }

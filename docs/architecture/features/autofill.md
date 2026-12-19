@@ -1131,7 +1131,9 @@ selected, request-scoped MemberSecret, which is cleared after use.
   and requires the rpId to be the HTTPS origin host or a registrable parent of
   it under the Public Suffix List. Other callers are native apps: the rpId
   must delegate `get_login_creds` to their exact package and single signer
-  through Digital Asset Links; client data then uses
+  through Digital Asset Links. The statement is fetched for each request and
+  held only by that request; a verified App Link or a cached password-AutoFill
+  proof is not passkey authority. Client data then uses
   `android:apk-key-hash:<signer SHA-256>` and `androidPackageName`.
 - **iOS:** the extension declares `ProvidesPasskeys`. `prepareCredentialList(for:requestParameters:)`
   and a chosen `ASPasskeyCredentialIdentity` run through the existing
