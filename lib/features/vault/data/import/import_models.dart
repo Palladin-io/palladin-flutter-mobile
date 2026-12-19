@@ -50,12 +50,20 @@ enum ImportUnsupportedReason {
 }
 
 /// Non-secret summary of a passkey found in a source file.
+/// Why an imported passkey cannot be kept.
+enum PasskeySkipReason { algorithm, counter, invalid }
+
 class ParsedPasskey {
-  const ParsedPasskey({required this.algorithm, required this.supported});
+  const ParsedPasskey({
+    required this.algorithm,
+    required this.supported,
+    this.skipReason,
+  });
 
   /// Display name such as `ES256`.
   final String algorithm;
   final bool supported;
+  final PasskeySkipReason? skipReason;
 }
 
 /// A single login entry extracted and normalised from a source file.

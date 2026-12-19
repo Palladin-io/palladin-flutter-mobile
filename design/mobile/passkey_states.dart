@@ -27,7 +27,9 @@ void openPasskeyState(GoRouter router, String? state) {
   if (state == null) return;
   router.go(switch (state) {
     'inbox' || 'approve' || 'approve-login' || 'methods' => '/inbox',
-    'vault' || 'export' => AppRoutes.vaultDetail('vault-development'),
+    'vault' ||
+    'export' ||
+    'export-cxf' => AppRoutes.vaultDetail('vault-development'),
     _ => '/entries',
   });
   passkeyStateReady.value = false;
@@ -126,6 +128,10 @@ Future<void> _open(GoRouter router, String state) async {
     case 'export':
       await PreviewDriver.tapIcon(Icons.more_vert);
       await PreviewDriver.tapText(l10n.vaultActionExport);
+    case 'export-cxf':
+      await PreviewDriver.tapIcon(Icons.more_vert);
+      await PreviewDriver.tapText(l10n.vaultActionExport);
+      await PreviewDriver.tapText(l10n.exportFormatCxf);
     case 'unsupported-detail':
       await detail(unsupportedEntry);
     case 'android-save':

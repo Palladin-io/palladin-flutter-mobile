@@ -6180,6 +6180,41 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get importPasskeyCounter =>
+      'Skipped - used on one device (counter is not zero)';
+
+  @override
+  String get importPasskeyInvalid => 'Skipped - incomplete passkey';
+
+  @override
+  String get exportFormatCxf => 'CXF';
+
+  @override
+  String get exportCxfHint => 'Logins and passkeys, FIDO standard';
+
+  @override
+  String exportCxfOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'CXF leaves out $count Entries of other types',
+      one: 'CXF leaves out 1 Entry of another type',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importSkippedPasskeys(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passkeys skipped',
+      one: '1 passkey skipped',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String exportPasskeysOmitted(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

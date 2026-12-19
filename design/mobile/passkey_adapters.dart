@@ -116,7 +116,21 @@ class PreviewImportWizard extends ImportWizardCubit {
             'alice@example.com',
             'fjord.example',
             'RS256',
-            supported: false,
+            reason: PasskeySkipReason.algorithm,
+          ),
+          _passkey(
+            'Harbour Post',
+            'alice@example.com',
+            'harbour.example',
+            'ES256',
+            reason: PasskeySkipReason.counter,
+          ),
+          _passkey(
+            'Tundra Mail',
+            'alice@example.com',
+            'tundra.example',
+            'ES256',
+            reason: PasskeySkipReason.invalid,
           ),
         ],
       ),
@@ -138,13 +152,17 @@ class PreviewImportWizard extends ImportWizardCubit {
     String user,
     String host,
     String algorithm, {
-    bool supported = true,
+    PasskeySkipReason? reason,
   }) => ImportPreviewItem(
     parsed: ParsedEntry(
       name: name,
       username: user,
       urlDomain: host,
-      passkey: ParsedPasskey(algorithm: algorithm, supported: supported),
+      passkey: ParsedPasskey(
+        algorithm: algorithm,
+        supported: reason == null,
+        skipReason: reason,
+      ),
     ),
   );
 }

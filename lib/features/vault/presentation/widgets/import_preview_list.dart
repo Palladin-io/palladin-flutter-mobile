@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_symbols.dart';
+import '../../data/import/import_models.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/widgets/primary_button.dart';
@@ -329,9 +330,13 @@ class _PreviewRow extends StatelessWidget {
                     if (!passkey.supported) ...[
                       const SizedBox(height: AppSpacing.innerGap),
                       Text(
-                        l10n.importPasskeyUnsupportedAlgorithm(
-                          passkey.algorithm,
-                        ),
+                        switch (passkey.skipReason) {
+                          PasskeySkipReason.counter => l10n.importPasskeyCounter,
+                          PasskeySkipReason.invalid => l10n.importPasskeyInvalid,
+                          _ => l10n.importPasskeyUnsupportedAlgorithm(
+                            passkey.algorithm,
+                          ),
+                        },
                         style: TextStyle(
                           color: AppColors.onSurface(brightness),
                           fontSize: 12,

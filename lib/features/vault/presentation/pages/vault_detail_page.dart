@@ -283,19 +283,25 @@ class _VaultDetailViewState extends State<_VaultDetailView>
     if (detailState is! VaultDetailLoaded) return;
     final vault = detailState.vault;
     final entries = context.read<EntryListCubit>().state;
+    final active = entries is EntryListLoaded
+        ? entries.entries
+              .where((entry) => entry.lifecycleState == MemberEntryState.active)
+              .toList()
+        : const <EntryEntity>[];
     await ExportSheet.show(
       context,
       vaultId: widget.vaultId,
       vaultName: vault.name,
-      passkeyCount: entries is EntryListLoaded
-          ? entries.entries
-                .where(
-                  (entry) =>
-                      entry.type == EntryType.passkey &&
-                      entry.lifecycleState == MemberEntryState.active,
-                )
-                .length
-          : 0,
+      passkeyCount: active
+          .where((entry) => entry.type == EntryType.passkey)
+          .length,
+      otherCount: active
+          .where(
+            (entry) =>
+                entry.type != EntryType.passkey &&
+                entry.type != EntryType.credential,
+          )
+          .length,
     );
   }
 

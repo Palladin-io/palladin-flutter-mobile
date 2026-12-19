@@ -25,10 +25,14 @@ class ExportSheet extends StatelessWidget {
     required this.vaultId,
     required this.vaultName,
     this.passkeyCount = 0,
+    this.otherCount = 0,
   });
 
   final String vaultId;
   final String vaultName;
+
+  /// Active Entries that are neither logins nor passkeys; CXF cannot carry them.
+  final int otherCount;
 
   /// Active passkeys of the Vault; CSV cannot carry them.
   final int passkeyCount;
@@ -38,6 +42,7 @@ class ExportSheet extends StatelessWidget {
     required String vaultId,
     required String vaultName,
     int passkeyCount = 0,
+    int otherCount = 0,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -48,6 +53,7 @@ class ExportSheet extends StatelessWidget {
         vaultId: vaultId,
         vaultName: vaultName,
         passkeyCount: passkeyCount,
+        otherCount: otherCount,
       ),
     );
   }
@@ -60,6 +66,7 @@ class ExportSheet extends StatelessWidget {
         vaultId: vaultId,
         vaultName: vaultName,
         passkeyCount: passkeyCount,
+        otherCount: otherCount,
       ),
     );
   }
@@ -70,11 +77,13 @@ class _ExportSheetView extends StatefulWidget {
     required this.vaultId,
     required this.vaultName,
     required this.passkeyCount,
+    required this.otherCount,
   });
 
   final String vaultId;
   final String vaultName;
   final int passkeyCount;
+  final int otherCount;
 
   @override
   State<_ExportSheetView> createState() => _ExportSheetViewState();
@@ -160,11 +169,24 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
                       ? null
                       : () => setState(() => _format = ExportFormat.json),
                 ),
+                const SizedBox(height: AppSpacing.cardGap),
+                _FormatOption(
+                  label: l10n.exportFormatCxf,
+                  hint: l10n.exportCxfHint,
+                  selected: _format == ExportFormat.cxf,
+                  onTap: busy
+                      ? null
+                      : () => setState(() => _format = ExportFormat.cxf),
+                ),
                 if (_format == ExportFormat.csv && widget.passkeyCount > 0) ...[
                   const SizedBox(height: AppSpacing.cardGap),
                   InfoZone(
                     heading: l10n.exportPasskeysOmitted(widget.passkeyCount),
                   ),
+                ],
+                if (_format == ExportFormat.cxf && widget.otherCount > 0) ...[
+                  const SizedBox(height: AppSpacing.cardGap),
+                  InfoZone(heading: l10n.exportCxfOmitted(widget.otherCount)),
                 ],
                 const SizedBox(height: AppSpacing.section),
                 _ScopeOption(

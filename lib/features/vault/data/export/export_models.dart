@@ -1,7 +1,8 @@
 /// Export file format selected by the user.
 enum ExportFormat {
   csv('csv', 'text/csv'),
-  json('json', 'application/json');
+  json('json', 'application/json'),
+  cxf('json', 'application/json');
 
   const ExportFormat(this.extension, this.mimeType);
 
