@@ -1,5 +1,4 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
-
 import '../../../grants/domain/entities/grant_method.dart';
 import '../entities/pending_grant.dart';
 
@@ -98,7 +97,6 @@ abstract interface class ApprovalRepository {
   Future<void> createGranularGrant({
     required String vaultId,
     required String entryId,
-    List<String>? selectedFieldIds,
     required String agentId,
     required String agentPublicKey,
     required String agentKeySuiteId,

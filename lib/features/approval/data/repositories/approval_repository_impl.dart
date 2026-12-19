@@ -158,15 +158,15 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
           !reviewedFieldIds.containsAll(grantableFieldIds)) {
         throw const FormatException('Approved fields differ from review');
       }
+      // The approver may narrow or widen the requested channels; the backend
+      // owns which methods an Entry's delivery policy admits.
+      final approvedMethods = _methodBits(methods);
+      if (approvedMethods == 0) {
+        throw const FormatException('Approval has no methods');
+      }
       final approvedFieldIds = reviewedFieldIds.toList(growable: false)..sort();
       if (approvedFieldIds.isEmpty) {
         throw const FormatException('Entry has no grantable fields');
-      }
-      final approvedMethods = _methodBits(methods);
-      final requestedMethods = reason.requestedMethods;
-      if (approvedMethods == 0 ||
-          (approvedMethods & requestedMethods) != approvedMethods) {
-        throw const FormatException('Approval methods exceed request');
       }
       final wire = limit.toWire();
       final agentKeySuite = _sealingSuite(candidate.keySuiteId);
@@ -341,7 +341,6 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
   Future<void> createGranularGrant({
     required String vaultId,
     required String entryId,
-    List<String>? selectedFieldIds,
     required String agentId,
     required String agentPublicKey,
     required String agentKeySuiteId,
@@ -402,13 +401,7 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
           secret: canonical,
           approvedFieldIds: AgentVisibilityProjector.grantMemberSecretFieldIds(
             canonical,
-            selectedFieldIds == null
-                ? approved
-                : AgentVisibilityProjector.retainGrantableFields(
-                    type: type,
-                    selectedFieldIds: selectedFieldIds,
-                    grantableFieldIds: approved,
-                  ),
+            approved,
           ),
           expiresAt: wire.expiresAt == null
               ? null
@@ -421,7 +414,6 @@ class ApprovalRepositoryImpl implements ApprovalRepository {
           grantId: grantId,
           agentId: agentId,
           grantEntry: Map<String, dynamic>.from(envelope),
-          selectedFieldIds: selectedFieldIds,
           expiresAt: wire.expiresAt,
           queryLimit: wire.queryLimit,
           methods: serializeGrantMethods(methods),

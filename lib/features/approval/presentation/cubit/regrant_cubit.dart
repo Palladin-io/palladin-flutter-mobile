@@ -28,11 +28,9 @@ final class GranularRegrantArgs extends RegrantArgs {
     required super.vaultId,
     required super.agentId,
     required this.entryId,
-    this.selectedFieldIds,
   });
 
   final String entryId;
-  final List<String>? selectedFieldIds;
 }
 
 final class ScriptExecutionRegrantArgs extends RegrantArgs {
@@ -188,30 +186,9 @@ final class GranularRegrantCubit extends RegrantCubit {
     required super.vaultId,
     required super.agentId,
     required this.entryId,
-    this.selectedFieldIds,
   });
 
   final String entryId;
-  final List<String>? selectedFieldIds;
-
-  /// A previous selection with no fields cannot form a field-set commitment.
-  @override
-  Future<void> submit({
-    required core.SecretKeyHandle privateKey,
-    required GrantLimit limit,
-    required List<GrantMethod> methods,
-  }) async {
-    if (selectedFieldIds?.isEmpty ?? false) {
-      emit(
-        state.copyWith(
-          status: RegrantStatus.error,
-          error: ApprovalErrorKind.noFields,
-        ),
-      );
-      return;
-    }
-    return super.submit(privateKey: privateKey, limit: limit, methods: methods);
-  }
 
   @override
   Future<void> _createGrant({
@@ -225,7 +202,6 @@ final class GranularRegrantCubit extends RegrantCubit {
   }) => repository.createGranularGrant(
     vaultId: vaultId,
     entryId: entryId,
-    selectedFieldIds: selectedFieldIds,
     agentId: agentId,
     agentPublicKey: agentPublicKey,
     agentKeySuiteId: agentKeySuiteId,

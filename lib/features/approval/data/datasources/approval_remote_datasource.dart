@@ -48,7 +48,6 @@ class ApprovalRemoteDatasource {
   Future<String> createGranularGrant({
     required String vaultId,
     required String entryId,
-    List<String>? selectedFieldIds,
     required String grantId,
     required String agentId,
     required Map<String, dynamic> grantEntry,
@@ -60,7 +59,9 @@ class ApprovalRemoteDatasource {
       'grantId': grantId,
       'agentId': agentId,
       'grantEntry': grantEntry,
-      'fieldSelectionMode': selectedFieldIds == null ? 'all' : 'selected',
+      // Agents always receive every shareable field, including fields added
+      // later; Entry edits refresh `all` grants with the new fields.
+      'fieldSelectionMode': 'all',
       'expiresAt': ?expiresAt,
       'queryLimit': ?queryLimit,
       'methods': ?methods,
@@ -141,6 +142,7 @@ class ApprovalRemoteDatasource {
   }) async {
     final body = <String, dynamic>{
       'grantEntry': grantEntry,
+      'fieldSelectionMode': 'all',
       'expiresAt': ?expiresAt,
       'queryLimit': ?queryLimit,
       'methods': ?methods,

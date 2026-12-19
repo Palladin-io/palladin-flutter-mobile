@@ -4,6 +4,8 @@
 ///
 /// Declaration order is the canonical protocol (flag bit) order that
 /// serialization depends on; [kGrantMethodsDisplayOrder] is the UI order.
+/// Bit 8 is the MCP `Call` method of FULL grants, not a delivery channel; it
+/// is skipped like any other unknown token.
 ///
 /// The backend `Grant.Methods` is a `[Flags]` enum serialized as a combined
 /// comma-separated string ("get, exec"). [parseGrantMethods] /
@@ -12,8 +14,8 @@ enum GrantMethod {
   get(1, 'Get'),
   exec(2, 'Exec'),
   inject(4, 'Inject'),
-  hermes(8, 'Hermes'),
-  playwright(16, 'Playwright');
+  hermes(16, 'Hermes'),
+  playwright(32, 'Playwright');
 
   const GrantMethod(this.bit, this.wireName);
 
@@ -43,6 +45,10 @@ const List<GrantMethod> kDefaultGrantMethods = [
 /// Combined flag mask of [methods].
 int grantMethodsMask(Iterable<GrantMethod> methods) =>
     methods.fold(0, (mask, method) => mask | method.bit);
+
+/// Hermes and Playwright, registered only by GrantPayload v5.
+final int kGrantPayloadV5MethodsMask =
+    GrantMethod.hermes.bit | GrantMethod.playwright.bit;
 
 /// Parse the backend's combined-flags string ("get, exec") into a canonically
 /// ordered, de-duplicated list. Tolerates casing/spacing; skips unknown tokens.
