@@ -32,8 +32,9 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
 
 ## Browser pairing (Add Agent)
 
-- **Add Agent** (Agents FAB, shown when `Permissions.canPairAgent`: AgentManage
-  plus ReadApiKey or WriteApiKey) builds the same non-secret message as the web
+- **Add Agent** (Agents FAB, shown when `Permissions.canPairAgent`: Agent
+  management or administration; choosing an existing API key also needs
+  ReadApiKey) builds the same non-secret message as the web
   panel: `palladin pair-agent --id <profile> [--host <origin>] --setup-descriptor
   <descriptor>`. `--host` is omitted for `https://api.palladin.io`; local
   `localhost`/`10.0.2.2` become `127.0.0.1`. `AgentPairingMetadata` ports the web
@@ -78,16 +79,35 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
   universal links bypass the Entry-share native ingress and reach `app_links`.
   The web host must list `/agent-pairing/*` in its AASA and assetlinks.
 
-## Agent guardians (CVT-940, design preview only)
+## Agent guardians (CVT-940)
 
-`domain/agent_guardians.dart` is the only boundary of the proposed guardians
-model. Production registers no `AgentGuardians`, so `AgentGuardians.maybeInstance`
-is null and every screen keeps its current behaviour; the fixtures in
-`design/mobile/guardians_adapters.dart` register one. UI lives in
-`presentation/guardians/`: `GuardiansSection` (Guardians tab), `AgentVaultsTab` (Visible Vaults tab),
-`ApprovalOwnershipCard` (both approval sheets), `RemoveMemberSheet` (Team and
-Vault members), `MemberAgentsTab` (Agents tab of a Team member, reusing
-`AgentCard` with the member's role); the tab requires `agentManage`. Only an
-administrator, the owner or a guardian opens an Agent (`AgentGuardians.canOpen`):
-other cards and grant footers offer no link and the route shows not-found and `GuardianFlows` (picker, visible-Vault confirmation, revoked
-access, rotation advice).
+Every Agent has an owner and optional guardians; each of them chooses which of
+their own Vaults the Agent sees. `domain/agent_guardians.dart` is the boundary
+the screens use. Production registers `RemoteAgentGuardians` in `app.dart`
+(it follows the app's `AuthBloc`); the offline preview registers the fixtures
+in `design/mobile/guardians_adapters.dart`.
+
+- **Data:** `AgentGuardianshipRepository` (guardianship, show/hide Vault,
+  guardians, hand-over vs. reassignment as separate methods, guardian
+  candidates, a Vault's `agent-visibility`, member-removal preflight and
+  removal with `agentOwnerReassignments`). Every change has a read-only
+  preview (`RevocationPreview`) shown before confirmation. `hiddenVaultIds`
+  keeps adding guardians, hand-over and pairing approval atomic.
+- **RemoteAgentGuardians** caches guardianship per Agent and drops it whenever
+  the Agents list refreshes. Lists use `listed()` (Agent summary only); an
+  opened Agent uses `of()`, which loads its Vaults. Vault names come from the
+  unlocked Vault list, revoked Entry names from the local Member index (only
+  the caller's Vaults; other Vaults are counted) and person names from the
+  member directory. After a change it reports the caller's Vaults the Agent
+  stopped seeing, for rotation advice.
+- **Lists:** `GET api/agents` uses `scope=all` with Agent administration and
+  `scope=mine` otherwise.
+- **UI** in `presentation/guardians/`: `GuardiansSection` (Guardians tab),
+  `AgentVaultsTab` (Visible Vaults tab), `ApprovalOwnershipCard` (both approval
+  sheets), `RemoveMemberSheet` (Team and Vault members), `MemberAgentsTab`
+  (Agents tab of a Team member; requires `agentManage`), `VaultAgentsVisibility`
+  (Vault settings) and `GuardianFlows` (pickers, visible-Vault confirmation,
+  previews, rotation advice). Only an administrator, the owner or a guardian
+  opens an Agent (`AgentGuardians.canOpen`).
+- **Discovery:** provisioning a Vault the Agent does not see returns 409; the
+  reconciler skips it.

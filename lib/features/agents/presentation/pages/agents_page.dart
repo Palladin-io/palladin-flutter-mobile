@@ -194,7 +194,7 @@ class _AgentsViewState extends State<_AgentsView> {
     }
     return [
       for (final agent in agents)
-        if (agent.isPending || guardians.of(agent.agentId).isMine) agent,
+        if (agent.isPending || guardians.listed(agent.agentId).isMine) agent,
     ];
   }
 
@@ -400,7 +400,7 @@ class _Body extends StatelessWidget {
   }
 
   String? _ownerName(AppLocalizations l10n, Agent agent) {
-    final data = agent.isPending ? null : guardians?.of(agent.agentId);
+    final data = agent.isPending ? null : guardians?.listed(agent.agentId);
     if (data == null || data.isOwner) return null;
     return switch (data.owner) {
       final owner? => owner.name,

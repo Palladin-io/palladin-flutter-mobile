@@ -1,4 +1,8 @@
 import 'core/analytics/analytics_service.dart';
+import 'features/agents/domain/agent_guardians.dart';
+import 'features/agents/domain/repositories/agent_guardianship_repository.dart';
+import 'features/agents/presentation/guardians/remote_agent_guardians.dart';
+import 'features/vault/data/services/member_entry_list_service.dart';
 import 'features/privacy/data/consent_remote_datasource.dart';
 import 'features/privacy/presentation/consent_cubit.dart';
 import 'features/privacy/presentation/privacy_runtime.dart';
@@ -188,6 +192,24 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    // Agent guardians follow the app's own session.
+    if (!getIt.isRegistered<AgentGuardians>()) {
+      getIt.registerSingleton<AgentGuardians>(
+        RemoteAgentGuardians(
+          repository: getIt<AgentGuardianshipRepository>(),
+          agents: getIt<AgentsCubit>(),
+          vaults: () => switch (_vaultList.state) {
+            VaultListLoaded(:final vaults) => vaults,
+            _ => const [],
+          },
+          vaultChanges: _vaultList.stream,
+          resolveNames: _memberDirectory.resolve,
+          entries: getIt<MemberEntryListService>(),
+          auth: _authBloc.state,
+          authChanges: _authBloc.stream,
+        ),
+      );
+    }
     WidgetsBinding.instance.addObserver(this);
     AppAuthPrompt.active.addListener(_syncPrivacyCover);
     _autoFillSave.biometricPrompt = () {

@@ -99,9 +99,13 @@ abstract class AgentGuardians extends ChangeNotifier {
   /// notifies listeners when it arrives.
   AgentGuardianship of(String agentId);
 
+  /// What the Agents list already says about [agentId], without loading its
+  /// Vaults; for lists that show many Agents at once.
+  AgentGuardianship listed(String agentId) => of(agentId);
+
   /// Only an administrator, the owner or a guardian opens an Agent.
   bool canOpen(String agentId) {
-    final guardianship = of(agentId);
+    final guardianship = listed(agentId);
     return guardianship.isAdministrator || guardianship.isMine;
   }
 
