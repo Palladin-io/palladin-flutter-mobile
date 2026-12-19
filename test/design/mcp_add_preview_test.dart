@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_add_repository.dart';
+import 'package:mobile_palladin/features/mcp/domain/repositories/mcp_repository.dart';
 
 import '../../design/mobile/mcp_adapters.dart';
 
@@ -30,5 +31,18 @@ void main() {
       await add.save(vaultId: 'vault-work', name: 'Metrics', keyLabel: 'Key'),
       isNotEmpty,
     );
+  });
+
+  test('the preview edits sign in from fixtures only', () async {
+    registerMcpPreview();
+    // The real McpEditSignIn lives only in McpRepositoryImpl.
+    final mcp = getIt<McpRepository>();
+    expect(mcp, isA<PreviewMcpRepository>());
+    final server = await mcp.server('vault-work', 'mcp-posthog');
+    final account = await mcp.signInForEdit(
+      server,
+      'https://eu.posthog.example/mcp',
+    );
+    expect(account.signInHost, 'eu.posthog.example');
   });
 }
