@@ -384,6 +384,21 @@ void main() {
     expect(find.text('marta@example.com'), findsWidgets);
   });
 
+  testWidgets('a long picker searches and scrolls inside the sheet', (
+    tester,
+  ) async {
+    await open(tester, 'patryk', '/agents/$_personal', scenario: 'team');
+    await tap(tester, 'Guardians');
+    await tap(tester, 'Add guardian');
+    expect(find.text('Search people…'), findsOneWidget);
+    await tap(tester, 'Zofia Nowicka');
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Ewa');
+    await tester.pumpAndSettle();
+    expect(find.text('Ewa Pawłowska'), findsOneWidget);
+    expect(find.text('Ania Kowalska'), findsNothing);
+  });
+
   testWidgets('member Agents tab marks guardianship', (tester) async {
     await open(tester, 'patryk', '/settings/team/demo-piotr');
     await tap(tester, 'Agents');
@@ -448,22 +463,28 @@ void main() {
       await tester.pump(const Duration(seconds: 9));
       await tester.pumpAndSettle();
       expect(find.textContaining('vaults you are not in'), findsNothing);
-      expect(find.text('Owner of 20 Agents'), findsOneWidget);
+      expect(find.text('Owner of 19 Agents'), findsOneWidget);
+      expect(find.text('Czyszczenie logów'), findsNothing);
       expect(find.text('Raport kosztów AWS'), findsNothing);
       await chooseAll(tester, 'Owner: Piotr Nowak');
       expect(find.text('Accesses to revoke: 7'), findsOneWidget);
       await tap(tester, 'Each agent');
-      expect(find.text('Piotr Nowak: 20'), findsOneWidget);
+      expect(find.text('Piotr Nowak: 19'), findsOneWidget);
       await tap(tester, 'Raport kosztów AWS');
       await tester.tap(find.text('Owner: Patryk · You').last);
       await tester.pumpAndSettle();
       expect(find.text('Different per agent'), findsOneWidget);
-      expect(find.text('Piotr Nowak: 19 · Patryk: 1'), findsOneWidget);
+      expect(find.text('Piotr Nowak: 18 · Patryk: 1'), findsOneWidget);
       expect(find.text('Accesses to revoke: 6'), findsOneWidget);
       await tester.tap(find.text('Remove').last);
       await tester.pumpAndSettle();
       expect(preview.of('demo-agent-costs').owner?.name, 'Patryk');
       expect(preview.of('demo-agent-gha-1').owner?.name, 'Piotr Nowak');
+      expect(
+        preview.activity.agents.map((agent) => agent.agentId),
+        isNot(contains('demo-agent-logs')),
+        reason: 'a deactivated Agent is deleted with its owner',
+      );
     });
 
     testWidgets('Kamil keeps the Agents he paired after approval', (

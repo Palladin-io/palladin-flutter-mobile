@@ -567,5 +567,7 @@ Add `as=patryk|ania|piotr|member` to sign in a person of the guardians fixtures
 without losing changes; a reload resets them. Combine with `route=`, `lang=pl`,
 `theme=light`, `scenario=many` (20 Vaults and long names), `as=kamil` (the
 DevOps scenario: a member who paired 20 Agents; `scenario=devops` adds it for
-the others),
+the others), `scenario=team` (about 25 members), `access=team` (the viewer
+manages the team without Agent management), `sheet=addGuardian|changeOwner`
+(opens that sheet over an Agent `route=`),
 `phone=small|large` and `scale=1.3`. Without `as` the preview is unchanged.

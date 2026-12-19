@@ -150,7 +150,8 @@ abstract class AgentGuardians extends ChangeNotifier {
   });
 
   /// Removes a member. [successors] maps owned Agents to a new owner, as in
-  /// [reassignOwner]; an Agent without one is deactivated.
+  /// [reassignOwner]; an Agent without one is deactivated. Agents the member
+  /// owns that are already deactivated are deleted with them.
   RevokedAccess removeMember(
     String userId,
     Map<String, String> successors, {

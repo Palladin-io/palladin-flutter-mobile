@@ -48,7 +48,11 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   /// Above this, single Agents hide behind the shared choice.
   static const _collapseAbove = 3;
 
-  late final _agents = widget.guardians.ownedBy(widget.person.id);
+  /// Deactivated Agents are deleted with their owner, without a choice.
+  late final _agents = [
+    for (final agent in widget.guardians.ownedBy(widget.person.id))
+      if (!agent.isDeactivated) agent,
+  ];
 
   /// Next owner per Agent; absent deactivates.
   final _owners = <String, GuardianPerson>{};

@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mobile_palladin/features/agents/presentation/guardians/guardian_flows.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/theme/app_colors.dart';
@@ -53,6 +54,30 @@ typedef _VaultSeed = (
   Set<String> members,
   List<String> entries,
 );
+
+/// Extra members of the `scenario=team` organization (about 25 people).
+const _crowd = [
+  'Adam Kaczmarek',
+  'Agnieszka Mazur',
+  'Bartosz Krawczyk',
+  'Beata Piotrowska',
+  'Damian Grabowski',
+  'Ewa Pawłowska',
+  'Filip Michalski',
+  'Gabriela Król',
+  'Hubert Wieczorek',
+  'Iwona Jabłońska',
+  'Jakub Wróbel',
+  'Joanna Nowakowska',
+  'Karol Majewski',
+  'Katarzyna Olszewska',
+  'Łukasz Stępień',
+  'Magdalena Malinowska',
+  'Michał Jaworski',
+  'Natalia Adamczyk',
+  'Oskar Dudek',
+  'Zofia Nowicka',
+];
 
 /// Same people, Vaults, Agents and access as the web workbench proposal.
 const _viewers = {
@@ -122,6 +147,7 @@ class GuardiansPreview extends AgentGuardians {
     bool many = false,
     bool devops = false,
     bool teamAccess = false,
+    bool crowd = false,
   }) {
     final everyone = <PreviewPerson>[
       (
@@ -158,6 +184,17 @@ class GuardiansPreview extends AgentGuardians {
           permissions: _memberPermissions,
         ),
     ];
+    if (crowd) {
+      everyone.addAll([
+        for (final (index, name) in _crowd.indexed)
+          (
+            id: 'demo-crowd-$index',
+            name: name,
+            email: 'crowd$index@example.com',
+            permissions: _memberPermissions,
+          ),
+      ]);
+    }
     // A viewer who manages the team without Agent management.
     people = [
       for (final p in everyone)
@@ -718,10 +755,18 @@ class GuardiansPreview extends AgentGuardians {
     Map<String, String> successors, {
     bool dryRun = false,
   }) {
-    final owned = [for (final agent in ownedBy(userId)) agent.agentId];
+    final owned = [
+      for (final agent in ownedBy(userId))
+        if (!agent.isDeactivated) agent.agentId,
+    ];
+    final deleted = {
+      for (final agent in ownedBy(userId))
+        if (agent.isDeactivated) agent.agentId,
+    };
     final result = _apply(() {
       for (final entry in guards.entries) {
         final guard = entry.value;
+        if (deleted.contains(entry.key)) continue;
         if (guard.owner == userId) {
           if (successors[entry.key] case final successor?) {
             _replaceOwner(guard, successor);
@@ -740,6 +785,10 @@ class GuardiansPreview extends AgentGuardians {
     if (dryRun) return result;
     for (final agentId in owned) {
       if (successors[agentId] == null) activity.markDeactivated(agentId);
+    }
+    for (final agentId in deleted) {
+      guards.remove(agentId);
+      activity.deleteAgent(agentId);
     }
     people.removeWhere((person) => person.id == userId);
     _syncSettings();
@@ -1056,6 +1105,11 @@ class GuardiansActivity extends ActivityPreviewStore {
       _updates
           .putIfAbsent(userId, () => [])
           .insert(0, build('update-${++_sequence}'));
+
+  void deleteAgent(String agentId) {
+    agents.removeWhere((agent) => agent.agentId == agentId);
+    grants.removeWhere((grant) => grant.agentId == agentId);
+  }
 
   void markDeactivated(String agentId) => _replaceAgent(
     agents.indexWhere((agent) => agent.agentId == agentId),
@@ -1617,6 +1671,7 @@ GuardiansPreview? prepareGuardiansPreview(Map<String, String> params) {
     many: params['scenario'] == 'many',
     devops: params['scenario'] == 'devops' || params['as'] == 'kamil',
     teamAccess: params['access'] == 'team',
+    crowd: params['scenario'] == 'team',
   );
   previewViewer = preview.viewer;
   activityPreview = preview.activity;
@@ -1678,4 +1733,26 @@ class GuardiansViewerSwitch extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// `sheet=addGuardian|changeOwner` opens that sheet over the Agent route.
+void openPreviewSheet(
+  BuildContext context,
+  GuardiansPreview preview,
+  String sheet,
+  String route,
+) {
+  final agentId = Uri.parse(route).pathSegments.lastOrNull;
+  if (agentId == null) return;
+  final agent = preview.activity.agents
+      .where((item) => item.agentId == agentId)
+      .firstOrNull;
+  if (agent == null) return;
+  final flows = GuardianFlows(context, preview, agent);
+  switch (sheet) {
+    case 'addGuardian':
+      flows.addGuardians();
+    case 'changeOwner':
+      flows.changeOwner();
+  }
 }

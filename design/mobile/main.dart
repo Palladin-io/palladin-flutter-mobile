@@ -79,6 +79,18 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
     if (params.containsKey('inbox') || params.containsKey('submission')) {
       router.go('/inbox');
     }
+    if ((params['sheet'], route, guardiansPreview) case (
+      final sheet?,
+      final route?,
+      final preview?,
+    )) {
+      Future<void>.delayed(const Duration(milliseconds: 600), () {
+        final context = router.routerDelegate.navigatorKey.currentContext;
+        if (context != null && context.mounted) {
+          openPreviewSheet(context, preview, sheet, route);
+        }
+      });
+    }
     final submission = params['submission'];
     if (submission != null) {
       WidgetsBinding.instance.addPostFrameCallback(
