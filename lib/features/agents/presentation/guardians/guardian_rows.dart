@@ -197,25 +197,22 @@ class GuardianSectionLabel extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(
         top: gapAbove ? AppSpacing.section : 0,
-        bottom: hint == null ? AppSpacing.innerGap : 0,
+        bottom: AppSpacing.innerGap,
       ),
       child: switch (hint) {
         null => label,
         final hint => Row(
           children: [
-            Expanded(child: label),
+            Flexible(child: label),
             Tooltip(
               message: hint,
               triggerMode: TooltipTriggerMode.tap,
               showDuration: const Duration(seconds: 10),
               child: Padding(
-                padding: const EdgeInsets.only(
-                  left: AppSpacing.sm,
-                  bottom: AppSpacing.innerGap,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                 child: Icon(
                   Icons.info_outline,
-                  size: 18,
+                  size: 16,
                   color: AppColors.onSurfaceSubtle(brightness),
                 ),
               ),

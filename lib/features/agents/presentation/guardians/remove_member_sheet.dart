@@ -221,14 +221,14 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     Widget title(String text, int count) => Text.rich(
       TextSpan(
         text: text.substring(0, text.length - '$count'.length),
+        style: titleStyle,
         children: [
           TextSpan(
             text: '$count',
-            style: const TextStyle(color: AppColors.brandRed),
+            style: titleStyle.copyWith(color: AppColors.brandRed),
           ),
         ],
       ),
-      style: titleStyle,
     );
     final names = _capped(l10n, [
       ...{...revoked.names},
