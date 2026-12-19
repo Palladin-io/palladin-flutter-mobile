@@ -20,6 +20,8 @@ class PasskeyRpIdPolicyTest {
         assertTrue(authorizes("https://login.example.com", "login.example.com"))
         assertTrue(authorizes("https://login.example.com", "example.com"))
         assertTrue(authorizes("https://a.b.example.co.uk", "example.co.uk"))
+        // Chrome reports the origin with an empty path.
+        assertTrue(authorizes("https://webauthn.io/", "webauthn.io"))
     }
 
     @Test

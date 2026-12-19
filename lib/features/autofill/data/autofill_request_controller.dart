@@ -570,6 +570,28 @@ final class AutoFillRequestController extends ChangeNotifier {
     }
   }
 
+  /// Marks an authorized registration before it stores its Entry, so the
+  /// Entry's own source mutation does not end this request.
+  Future<void> beginPasskeyRegistration() async {
+    final guard = captureGuard();
+    final pending = _requireRequest();
+    final passkey = pending.passkey;
+    if (passkey == null || !passkey.create) {
+      throw const AutoFillRequestInvalidated();
+    }
+    final accepted = await _channel.invokeMethod<bool>(
+      'beginPasskeyRegistration',
+      {
+        'id': pending.id,
+        'bindingToken': _binding!,
+        'authorizationToken': _authorization!,
+        'selectedHost': passkey.rpId,
+      },
+    );
+    guard();
+    if (accepted != true) throw const AutoFillRequestInvalidated();
+  }
+
   /// Native still holds this request's original authority for [host].
   Future<void> validatePasskey(AutoFillSourceTicket source) async {
     final guard = captureGuard();

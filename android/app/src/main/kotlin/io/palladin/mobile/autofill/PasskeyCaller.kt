@@ -28,7 +28,8 @@ internal data class PasskeyCaller(
                 require(AutofillOriginVerifier.isKnownBrowserPackage(caller.packageName))
                 val rpId = requested ?: requireNotNull(PasskeyRpIdPolicy.webOriginHost(browserOrigin))
                 require(PasskeyRpIdPolicy.authorizesWeb(browserOrigin, rpId))
-                return PasskeyCaller(rpId, browserOrigin, null, null)
+                // Serialized WebAuthn origin: scheme and host only.
+                return PasskeyCaller(rpId, "https://${PasskeyRpIdPolicy.webOriginHost(browserOrigin)}", null, null)
             }
             require(!caller.isOriginPopulated())
             val signers = caller.signingInfo.apkContentsSigners

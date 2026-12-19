@@ -16,11 +16,11 @@ import java.util.Locale
 internal object PasskeyRpIdPolicy {
     private val host = Regex("^[a-z0-9.-]{1,253}$")
 
-    /** The host of an HTTPS origin without user info, port or path. */
+    /** The host of an HTTPS origin without user info, port or path; Chrome reports `https://host/`. */
     fun webOriginHost(origin: String): String? = runCatching {
         val uri = URI(origin)
         if (!uri.scheme.equals("https", ignoreCase = false) || uri.rawUserInfo != null || uri.port != -1 ||
-            !uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null) return null
+            (!uri.rawPath.isNullOrEmpty() && uri.rawPath != "/") || uri.rawQuery != null || uri.rawFragment != null) return null
         uri.host?.lowercase(Locale.ROOT)?.takeIf { host.matches(it) && !it.endsWith('.') && !isIpAddress(it) }
     }.getOrNull()
 

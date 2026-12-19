@@ -156,6 +156,7 @@ class _PasskeyRequestPageState extends State<PasskeyRequestPage> {
     try {
       final ticket = await widget.access.ticket();
       await widget.controller.validatePasskey(ticket);
+      await widget.controller.beginPasskeyRegistration();
       final registration = await widget.registrations.register(
         request: _request.registration!,
         vaultId: vault.id,

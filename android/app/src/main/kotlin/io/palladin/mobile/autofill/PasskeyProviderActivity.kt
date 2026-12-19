@@ -41,7 +41,11 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
             val passkey = if (create) createRequest() else getRequest()
             if (nativeCaller == null) AutoFillRequestBroker.openPasskey(this, rpId, passkey)
             else requireDelegation(passkey)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            // Debug builds only; the exception type and frame carry no request values.
+            if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                android.util.Log.d("PalladinPasskeyTrace", "REJECTED ${error.javaClass.simpleName} at ${error.stackTrace.firstOrNull()}")
+            }
             cancel()
         }
     }

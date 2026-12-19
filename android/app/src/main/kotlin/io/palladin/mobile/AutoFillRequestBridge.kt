@@ -70,6 +70,8 @@ internal class AutoFillRequestBridge(private val activity: FragmentActivity, mes
                         AutoFillRequestBroker.setPasskeyHints(string("sessionId"), hints)
                         result.success(null)
                     }
+                    "beginPasskeyRegistration" -> result.success(AutoFillRequestBroker.beginPasskeyRegistration(string("id"),
+                        string("bindingToken"), string("authorizationToken"), string("selectedHost")))
                     "completePasskey" -> result.success(AutoFillRequestBroker.completePasskey(string("id"), string("bindingToken"),
                         string("authorizationToken"), selection(), number("effectiveNotAfterMillis"), number("sourceEpoch"), string("response")))
                     "cancel" -> { val canceled = AutoFillRequestBroker.cancel(string("id")); result.success(null); if (canceled) activity.moveTaskToBack(true) }

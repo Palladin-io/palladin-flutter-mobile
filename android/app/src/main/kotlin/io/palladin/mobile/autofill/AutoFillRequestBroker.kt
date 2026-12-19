@@ -90,7 +90,10 @@ internal object AutoFillRequestBroker {
         if (source.sessionEpoch(profile, session) != epoch) throw AutoFillSourceException("SOURCE_STALE_EPOCH")
         // Revoke this fill authorization, retaining the owner's exact-CAS repair session.
         PasskeyAccountHints.clear()
-        try { source.invalidate(session, epoch) } finally { trace("REVOKE_SESSION_CANCEL"); cancel(null) }
+        try { source.invalidate(session, epoch) } finally {
+            // A passkey registration's own Entry write revokes source reads, never that request.
+            if (!state.isRegistering()) { trace("REVOKE_SESSION_CANCEL"); cancel(null) }
+        }
     }
     fun currentSourceSession(): String? = synchronized(AutoFillMutationLock.monitor) { sourceSession }
 
@@ -182,6 +185,11 @@ internal object AutoFillRequestBroker {
         return consume(id, binding, authorization, selection, consent, notAfter, sourceEpoch, activity) {
             activity.complete(username, password, selection.host)
         }
+    }
+
+    fun beginPasskeyRegistration(id: String, binding: String, authorization: String, host: String): Boolean {
+        if ((owner.get() as? PasskeyProviderActivity)?.registration != true) return false
+        return state.beginRegistration(id, binding, authorization, host)
     }
 
     /** [response] is the WebAuthn JSON the shared core produced for this request. */
