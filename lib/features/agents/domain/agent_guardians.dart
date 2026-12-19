@@ -13,6 +13,9 @@ typedef GuardianPerson = ({String id, String name});
 typedef RevokedAccess = ({
   List<String> names,
   int foreign,
+
+  /// Vaults the caller is not in that hold the [foreign] access.
+  int foreignVaults,
   List<VaultEntity> hiddenVaults,
 
   /// The same access per Agent, for a breakdown on demand.

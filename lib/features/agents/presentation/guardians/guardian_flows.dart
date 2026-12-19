@@ -244,7 +244,7 @@ class GuardianFlows {
     var hidden = const <String>{};
     if (needsVaults(chosen)) {
       String names(GuardedVault item) =>
-          item.shownByOthers.map((person) => person.name).join(', ');
+          cappedNames(_l10n, item.shownByOthers.map((person) => person.name));
       final confirmed = await showGuardianSheet<Set<String>>(
         context,
         VisibleVaultsSheet(
@@ -260,26 +260,18 @@ class GuardianFlows {
                   names(item),
                 ),
           },
-          lockedRows: [
+          locked: [
             for (final item in current.vaults)
               if (!item.shownByMe && item.isVisible)
-                VaultVisibilityRow(
+                (
                   vault: item.vault,
-                  shown: true,
                   subtitle: _l10n.guardiansShownBy(
                     item.shownByOthers.length,
                     names(item),
                   ),
                 ),
           ],
-          othersRows: [
-            for (final item in current.otherVaults)
-              GuardianRow(
-                leading: GuardianAvatar(person: item.person),
-                title: item.person.name,
-                subtitle: _l10n.guardiansVaultCount(item.count),
-              ),
-          ],
+          others: current.otherVaults,
           newcomers: chosen,
           revokedBy: (hidden) => apply(chosen, hidden, true),
           confirmLabel: confirmLabel,

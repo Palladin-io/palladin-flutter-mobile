@@ -6455,11 +6455,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String guardiansRevokedForeign(int count) {
-    return 'in vaults you are not in: $count';
-  }
-
-  @override
   String get guardiansNamesRiskTitle => 'Entry names';
 
   @override
@@ -6551,10 +6546,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get guardiansRolesHint =>
-      'Owner: adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.\nGuardian: decides on the Agent\'s requests in their own Vaults and can show it their Vaults.';
-
-  @override
   String get teamMemberAgentsTab => 'Agents';
 
   @override
@@ -6573,4 +6564,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guardiansShowVaults => 'Show';
+
+  @override
+  String get guardiansRoleOwnerHint =>
+      'Adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.';
+
+  @override
+  String get guardiansRoleGuardianHint =>
+      'Decides on the Agent\'s requests in their own Vaults and can show it their Vaults.';
+
+  @override
+  String guardiansLosesForeignVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The Agent will lose access to $count vaults you are not in',
+      one: 'The Agent will lose access to 1 vault you are not in',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansLosesEntries(String names) {
+    return 'The Agent will lose access to: $names';
+  }
 }

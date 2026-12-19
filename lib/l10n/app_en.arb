@@ -5300,8 +5300,6 @@
   "guardiansHide": "Hide vault",
   "guardiansRevoked": "Accesses to revoke: {count}",
   "@guardiansRevoked": {"placeholders": {"count": {"type": "int"}}},
-  "guardiansRevokedForeign": "in vaults you are not in: {count}",
-  "@guardiansRevokedForeign": {"placeholders": {"count": {"type": "int"}}},
   "guardiansNamesRiskTitle": "Entry names",
   "guardiansNamesRisk": "{count, plural, =1{{names} can learn the names of entries in the visible vaults through the agent.} other{{names} can learn the names of entries in the visible vaults through the agent.}}",
   "@guardiansNamesRisk": {"placeholders": {"count": {"type": "int"}, "names": {"type": "String"}}},
@@ -5327,11 +5325,16 @@
   "@guardiansPersonOnlyVaults": {"placeholders": {"count": {"type": "int"}}},
   "guardiansMoreCount": "+{count}",
   "@guardiansMoreCount": {"placeholders": {"count": {"type": "int"}}},
-  "guardiansRolesHint": "Owner: adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.\nGuardian: decides on the Agent's requests in their own Vaults and can show it their Vaults.",
   "teamMemberAgentsTab": "Agents",
   "teamMemberAgentsEmpty": "No Agents",
   "guardiansRemoveAgentsHint": "Agents this person owns. A deactivated Agent loses all its access. A handed-over Agent keeps working with its new owner. Agents that are already deactivated will be deleted.",
   "guardiansRemoveVaultsHint": "This person's access to Vaults will be revoked, and the other members will be reminded to rotate keys. Every user has their own Personal Vault. Vaults only this person can access will be deleted with them.",
   "agentsTabVisibleVaults": "Visible Vaults",
-  "guardiansShowVaults": "Show"
+  "guardiansShowVaults": "Show",
+  "guardiansRoleOwnerHint": "Adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.",
+  "guardiansRoleGuardianHint": "Decides on the Agent's requests in their own Vaults and can show it their Vaults.",
+  "guardiansLosesForeignVaults": "{count, plural, =1{The Agent will lose access to 1 vault you are not in} other{The Agent will lose access to {count} vaults you are not in}}",
+  "@guardiansLosesForeignVaults": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansLosesEntries": "The Agent will lose access to: {names}",
+  "@guardiansLosesEntries": {"placeholders": {"names": {"type": "String"}}}
 }

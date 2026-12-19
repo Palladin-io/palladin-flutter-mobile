@@ -112,7 +112,7 @@ void main() {
     );
     await tap(tester, 'Zarząd');
     expect(
-      find.textContaining('Accesses to revoke: 1 (Bank firmowy)'),
+      find.textContaining('The Agent will lose access to: Bank firmowy'),
       findsOneWidget,
     );
     await tap(tester, 'Add');
@@ -181,7 +181,14 @@ void main() {
     expect(find.text('Guardian'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.info_outline));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Owner: adds guardians'), findsOneWidget);
+    expect(
+      find.textContaining('Owner\nAdds guardians', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('\n\nGuardian\nDecides', findRichText: true),
+      findsOneWidget,
+    );
     await tester.pump(const Duration(seconds: 11));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Remove'), findsOneWidget);
@@ -189,7 +196,10 @@ void main() {
     await tap(tester, 'Marta Zielińska');
     expect(find.text('No longer looks after the agent'), findsOneWidget);
     expect(find.text('1 vault'), findsOneWidget);
-    expect(find.text('in vaults you are not in: 1'), findsOneWidget);
+    expect(
+      find.text('The Agent will lose access to 1 vault you are not in'),
+      findsOneWidget,
+    );
     expect(find.text('Next'), findsNothing);
     await tap(tester, 'Hand over');
     final data = preview.of(_shared);
@@ -352,7 +362,7 @@ void main() {
     await tap(tester, 'Agents');
     expect(find.byType(AgentCard), findsNWidgets(2));
     expect(find.textContaining('· Owner'), findsNWidgets(2));
-    expect(find.text('Search agents…'), findsNothing);
+    expect(find.text('Search agents…'), findsOneWidget);
     await tap(tester, 'Raporty tygodniowe');
     expect(find.text('Guardians'), findsOneWidget);
   });
@@ -382,10 +392,10 @@ void main() {
     await open(tester, 'patryk', '/agents/$_personal', scenario: 'team');
     await tap(tester, 'Guardians');
     await tap(tester, 'Add guardian');
-    expect(find.text('Search people…'), findsOneWidget);
+    expect(find.text('Search people…'), findsNWidgets(2));
     await tap(tester, 'Zofia Nowicka');
     expect(find.byIcon(Icons.check_box), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Ewa');
+    await tester.enterText(find.byType(TextField).last, 'Ewa');
     await tester.pumpAndSettle();
     expect(find.text('Ewa Pawłowska'), findsOneWidget);
     expect(find.text('Ania Kowalska'), findsNothing);
@@ -407,7 +417,7 @@ void main() {
     await tap(tester, 'Visible Vaults');
     expect(find.text("Other people's vaults"), findsNothing);
     expect(find.byType(VaultCard), findsWidgets);
-    expect(find.text('Search vaults…'), findsNothing);
+    expect(find.text('Search vaults…'), findsOneWidget);
   });
 
   testWidgets('a long guardian list is searchable', (tester) async {
@@ -516,6 +526,32 @@ void main() {
       await tester.tap(find.text(choice).last);
       await tester.pumpAndSettle();
     }
+
+    testWidgets('each Agent can be found by name in the removal sheet', (
+      tester,
+    ) async {
+      await openRemoval(tester);
+      await tap(tester, 'Each agent');
+      await tester.enterText(find.byType(TextField).last, 'Terraform');
+      await tester.pumpAndSettle();
+      expect(find.text('Terraform plan'), findsOneWidget);
+      expect(find.text('Kopie S3'), findsNothing);
+    });
+
+    testWidgets('member Agents tab filters by status', (tester) async {
+      await open(
+        tester,
+        'patryk',
+        '/settings/team/demo-kamil',
+        scenario: 'devops',
+      );
+      await tap(tester, 'Agents');
+      await tester.tap(find.byIcon(Icons.tune));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Deactivated');
+      expect(find.byType(AgentCard), findsOneWidget);
+      expect(find.text('Czyszczenie logów'), findsOneWidget);
+    });
 
     testWidgets('one choice hands over all Agents, one can differ', (
       tester,

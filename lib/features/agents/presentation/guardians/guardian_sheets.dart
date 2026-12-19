@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
+import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
 import '../../domain/agent_guardians.dart';
@@ -24,49 +24,15 @@ Future<T?> showGuardianSheet<T>(BuildContext context, Widget sheet) =>
       builder: (_) => sheet,
     );
 
-/// Red security note kept next to the sheet actions.
-class GuardianRiskZone extends StatelessWidget {
-  const GuardianRiskZone({
-    super.key,
-    required this.title,
-    required this.text,
-    this.action,
-    this.maxLines,
-  });
-
-  final String title;
-  final String text;
-
-  /// Bounds a long list of names pinned next to the actions.
-  final int? maxLines;
-
-  /// Opens more detail, next to the title.
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) => ActionZone(
-    title: title,
-    semanticColor: AppColors.brandRed,
-    trailing: action,
-    child: Text(
-      text,
-      maxLines: maxLines,
-      overflow: maxLines == null ? null : TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 13,
-        height: 1.4,
-        color: AppColors.onSurfaceMuted(Theme.of(context).brightness),
-      ),
-    ),
-  );
-}
-
-/// Names of the access a change revokes, then a count for foreign Vaults.
-String revokedAccessText(AppLocalizations l10n, RevokedAccess revoked) => [
+/// What the Agent loses: Entries by name, at most three, then a count of
+/// Vaults the caller is not in.
+String revokedAccessMessage(AppLocalizations l10n, RevokedAccess revoked) => [
   // Each Entry is named once even when several Agents lose access to it.
-  ...{...revoked.names},
-  if (revoked.foreign > 0) l10n.guardiansRevokedForeign(revoked.foreign),
-].join(', ');
+  if (revoked.names.isNotEmpty)
+    l10n.guardiansLosesEntries(cappedNames(l10n, {...revoked.names})),
+  if (revoked.foreignVaults > 0)
+    l10n.guardiansLosesForeignVaults(revoked.foreignVaults),
+].join('\n');
 
 /// Sheet actions with consequences pinned above them, so a long list cannot
 /// scroll the warning out of view.
@@ -81,10 +47,9 @@ class GuardianSheetFooter extends StatelessWidget {
   static Widget? revokedZone(AppLocalizations l10n, RevokedAccess revoked) =>
       revoked.count == 0
       ? null
-      : GuardianRiskZone(
+      : WarningZone(
           title: l10n.guardiansRevoked(revoked.count),
-          text: revokedAccessText(l10n, revoked),
-          maxLines: 2,
+          message: revokedAccessMessage(l10n, revoked),
         );
 
   final Widget? zone;
@@ -181,8 +146,9 @@ class PickerSheet<T> extends StatefulWidget {
 
   final String title;
 
-  /// Depends on the choice: some choices need another step.
-  final String Function(List<T> chosen) confirmLabel;
+  /// Depends on the choice: some choices need another step. Without it a
+  /// single choice applies on tap.
+  final String Function(List<T> chosen)? confirmLabel;
   final List<T> items;
   final String Function(AppLocalizations l10n, T item) label;
   final Widget Function(T item) leading;
@@ -201,8 +167,6 @@ class PickerSheet<T> extends StatefulWidget {
 }
 
 class _PickerSheetState<T> extends State<PickerSheet<T>> {
-  static const _searchThreshold = 5;
-
   final _search = TextEditingController();
   final _selected = <T>{};
 
@@ -213,6 +177,10 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
   }
 
   void _toggle(T item) => setState(() {
+    if (widget.confirmLabel == null) {
+      Navigator.of(context).pop([item]);
+      return;
+    }
     if (_selected.remove(item)) return;
     if (!widget.multiple) _selected.clear();
     _selected.add(item);
@@ -235,14 +203,12 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.items.length > _searchThreshold) ...[
-            AppSearchField(
-              controller: _search,
-              hint: widget.searchHint(l10n),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: AppSpacing.fieldGap),
-          ],
+          AppSearchField(
+            controller: _search,
+            hint: widget.searchHint(l10n),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.fieldGap),
           if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
@@ -265,13 +231,15 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
                     child: GuardianRow(
                       leading: widget.leading(item),
                       title: widget.label(l10n, item),
-                      trailing: Icon(
-                        _selected.contains(item) ? on : off,
-                        size: 22,
-                        color: _selected.contains(item)
-                            ? AppColors.brandRed
-                            : AppColors.onSurfaceSubtle(brightness),
-                      ),
+                      trailing: widget.confirmLabel == null
+                          ? null
+                          : Icon(
+                              _selected.contains(item) ? on : off,
+                              size: 22,
+                              color: _selected.contains(item)
+                                  ? AppColors.brandRed
+                                  : AppColors.onSurfaceSubtle(brightness),
+                            ),
                       onTap: () => _toggle(item),
                     ),
                   ),
@@ -283,23 +251,26 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
           ],
         ],
       ),
-      footer: GuardianSheetFooter(
-        zone: switch (widget.revokedBy) {
-          final revokedBy? when _selected.isNotEmpty =>
-            GuardianSheetFooter.revokedZone(l10n, revokedBy(_selected.first)),
-          _ => null,
-        },
-        actions: SheetActionButtons(
-          onCancel: () => Navigator.of(context).pop(),
-          onConfirm: _selected.isEmpty
-              ? null
-              : () => Navigator.of(context).pop(_selected.toList()),
-          cancelLabel: l10n.vaultCancel,
-          confirmLabel: widget.confirmLabel(_selected.toList()),
-          confirmColor: AppColors.primaryAction,
-          equalActions: true,
+      footer: switch (widget.confirmLabel) {
+        null => null,
+        final confirmLabel => GuardianSheetFooter(
+          zone: switch (widget.revokedBy) {
+            final revokedBy? when _selected.isNotEmpty =>
+              GuardianSheetFooter.revokedZone(l10n, revokedBy(_selected.first)),
+            _ => null,
+          },
+          actions: SheetActionButtons(
+            onCancel: () => Navigator.of(context).pop(),
+            onConfirm: _selected.isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_selected.toList()),
+            cancelLabel: l10n.vaultCancel,
+            confirmLabel: confirmLabel(_selected.toList()),
+            confirmColor: AppColors.primaryAction,
+            equalActions: true,
+          ),
         ),
-      ),
+      },
     );
   }
 }
@@ -313,8 +284,8 @@ class VisibleVaultsSheet extends StatefulWidget {
     super.key,
     required this.vaults,
     this.hidden = const {},
-    this.lockedRows = const [],
-    this.othersRows = const [],
+    this.locked = const [],
+    this.others = const [],
     this.subtitles = const {},
     this.newcomers = const [],
     this.revokedBy,
@@ -325,10 +296,10 @@ class VisibleVaultsSheet extends StatefulWidget {
   final Set<String> hidden;
 
   /// The caller's Vaults that only other guardians show.
-  final List<Widget> lockedRows;
+  final List<({VaultEntity vault, String subtitle})> locked;
 
   /// Guardians with Vaults the caller is not in.
-  final List<Widget> othersRows;
+  final List<({GuardianPerson person, int count})> others;
 
   /// Who else shows each Vault, by Vault id.
   final Map<String, String> subtitles;
@@ -364,35 +335,54 @@ class _VisibleVaultsSheetState extends State<VisibleVaultsSheet> {
                     : _hidden.clear(),
               ),
             ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.vaults.isNotEmpty || widget.lockedRows.isNotEmpty)
-            AgentMetadataCard(
-              rows: [
-                for (final vault in widget.vaults)
-                  VaultVisibilityRow(
-                    vault: vault,
-                    shown: !_hidden.contains(vault.id),
-                    subtitle: widget.subtitles[vault.id],
-                    onChanged: (shown) => setState(
-                      () => shown
-                          ? _hidden.remove(vault.id)
-                          : _hidden.add(vault.id),
-                    ),
+      body: GuardianSearch(
+        hint: l10n.vaultSearchHint,
+        builder: (context, matches) {
+          final own = [
+            for (final vault in widget.vaults)
+              if (matches(vault.name))
+                VaultVisibilityRow(
+                  vault: vault,
+                  shown: !_hidden.contains(vault.id),
+                  subtitle: widget.subtitles[vault.id],
+                  onChanged: (shown) => setState(
+                    () => shown
+                        ? _hidden.remove(vault.id)
+                        : _hidden.add(vault.id),
                   ),
-                ...widget.lockedRows,
+                ),
+            for (final item in widget.locked)
+              if (matches(item.vault.name))
+                VaultVisibilityRow(
+                  vault: item.vault,
+                  shown: true,
+                  subtitle: item.subtitle,
+                ),
+          ];
+          final others = [
+            for (final item in widget.others)
+              if (matches(item.person.name))
+                GuardianRow(
+                  leading: GuardianAvatar(person: item.person),
+                  title: item.person.name,
+                  subtitle: l10n.guardiansVaultCount(item.count),
+                ),
+          ];
+          if (own.isEmpty && others.isEmpty) return null;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (own.isNotEmpty) AgentMetadataCard(rows: own),
+              if (others.isNotEmpty) ...[
+                GuardianSectionLabel(
+                  l10n.guardiansOtherVaults,
+                  gapAbove: own.isNotEmpty,
+                ),
+                AgentMetadataCard(rows: others),
               ],
-            ),
-          if (widget.othersRows.isNotEmpty) ...[
-            GuardianSectionLabel(
-              l10n.guardiansOtherVaults,
-              gapAbove:
-                  widget.vaults.isNotEmpty || widget.lockedRows.isNotEmpty,
-            ),
-            AgentMetadataCard(rows: widget.othersRows),
-          ],
-        ],
+            ],
+          );
+        },
       ),
       footer: newcomers.isEmpty
           ? AppActionFooter(
@@ -404,8 +394,8 @@ class _VisibleVaultsSheetState extends State<VisibleVaultsSheet> {
           : _confirmation(
               l10n,
               anyOwnShown ||
-                  widget.lockedRows.isNotEmpty ||
-                  widget.othersRows.isNotEmpty,
+                  widget.locked.isNotEmpty ||
+                  widget.others.isNotEmpty,
             ),
     );
   }
@@ -415,16 +405,14 @@ class _VisibleVaultsSheetState extends State<VisibleVaultsSheet> {
     return GuardianSheetFooter(
       zone: !anyVisible
           ? GuardianSheetFooter.revokedZone(l10n, revoked)
-          : GuardianRiskZone(
+          : WarningZone(
               title: l10n.guardiansNamesRiskTitle,
-              text: [
+              message: [
                 l10n.guardiansNamesRisk(
                   widget.newcomers.length,
-                  widget.newcomers.map((person) => person.name).join(', '),
+                  cappedNames(l10n, widget.newcomers.map((p) => p.name)),
                 ),
-                if (revoked.count > 0)
-                  '${l10n.guardiansRevoked(revoked.count)} '
-                      '(${revokedAccessText(l10n, revoked)})',
+                if (revoked.count > 0) revokedAccessMessage(l10n, revoked),
               ].join('\n'),
             ),
       actions: SheetActionButtons(
@@ -458,11 +446,16 @@ class RotationAdviceSheet extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AgentMetadataCard(
-            rows: [
-              for (final vault in vaults)
-                VaultVisibilityRow(vault: vault, shown: false),
-            ],
+          GuardianSearch(
+            hint: l10n.vaultSearchHint,
+            builder: (context, matches) {
+              final rows = [
+                for (final vault in vaults)
+                  if (matches(vault.name))
+                    VaultVisibilityRow(vault: vault, shown: false),
+              ];
+              return rows.isEmpty ? null : AgentMetadataCard(rows: rows);
+            },
           ),
           const SizedBox(height: AppSpacing.section),
           Text(

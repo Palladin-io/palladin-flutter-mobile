@@ -6531,11 +6531,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String guardiansRevokedForeign(int count) {
-    return 'w sejfach, do których nie masz dostępu: $count';
-  }
-
-  @override
   String get guardiansNamesRiskTitle => 'Nazwy wpisów';
 
   @override
@@ -6626,10 +6621,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get guardiansRolesHint =>
-      'Właściciel: dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.\nOpiekun: decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.';
-
-  @override
   String get teamMemberAgentsTab => 'Agenci';
 
   @override
@@ -6648,4 +6639,29 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get guardiansShowVaults => 'Pokaż';
+
+  @override
+  String get guardiansRoleOwnerHint =>
+      'Dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.';
+
+  @override
+  String get guardiansRoleGuardianHint =>
+      'Decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.';
+
+  @override
+  String guardiansLosesForeignVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Agent straci dostęp do $count sejfów, do których nie masz dostępu',
+      one: 'Agent straci dostęp do 1 sejfu, do którego nie masz dostępu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansLosesEntries(String names) {
+    return 'Agent straci dostęp do: $names';
+  }
 }

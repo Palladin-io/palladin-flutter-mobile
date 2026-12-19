@@ -1945,7 +1945,6 @@
   "guardiansNoVisibleVaults": "Brak widocznych sejfów",
   "guardiansHide": "Ukryj sejf",
   "guardiansRevoked": "Cofane dostępy: {count}",
-  "guardiansRevokedForeign": "w sejfach, do których nie masz dostępu: {count}",
   "guardiansNamesRiskTitle": "Nazwy wpisów",
   "guardiansNamesRisk": "{count, plural, =1{{names} może przez agenta poznać nazwy wpisów z widocznych sejfów.} other{{names} mogą przez agenta poznać nazwy wpisów z widocznych sejfów.}}",
   "guardiansRotationTitle": "Zalecana rotacja kluczy",
@@ -1965,11 +1964,14 @@
   "guardiansMixed": "Różnie dla agentów",
   "guardiansPersonOnlyVaults": "Sejfy tylko tej osoby: {count}",
   "guardiansMoreCount": "+{count}",
-  "guardiansRolesHint": "Właściciel: dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.\nOpiekun: decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.",
   "teamMemberAgentsTab": "Agenci",
   "teamMemberAgentsEmpty": "Brak agentów",
   "guardiansRemoveAgentsHint": "Agenci, których właścicielem jest ta osoba. Dezaktywowany agent traci wszystkie dostępy. Przekazany agent działa dalej z nowym właścicielem. Agenci już dezaktywowani zostaną usunięci.",
   "guardiansRemoveVaultsHint": "Dostępy tej osoby do sejfów zostaną cofnięte, a pozostali członkowie dostaną przypomnienie o rotacji kluczy. Każdy użytkownik ma swój sejf Personal. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.",
   "agentsTabVisibleVaults": "Widoczne sejfy",
-  "guardiansShowVaults": "Pokaż"
+  "guardiansShowVaults": "Pokaż",
+  "guardiansRoleOwnerHint": "Dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.",
+  "guardiansRoleGuardianHint": "Decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.",
+  "guardiansLosesForeignVaults": "{count, plural, =1{Agent straci dostęp do 1 sejfu, do którego nie masz dostępu} other{Agent straci dostęp do {count} sejfów, do których nie masz dostępu}}",
+  "guardiansLosesEntries": "Agent straci dostęp do: {names}"
 }

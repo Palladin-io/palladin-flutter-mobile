@@ -638,6 +638,10 @@ class GuardiansPreview extends AgentGuardians {
     final result = (
       names: [for (final grant in own) entryName(grant.entryId)],
       foreign: cut.length - own.length,
+      foreignVaults: {
+        for (final grant in cut)
+          if (!own.contains(grant)) grant.vaultId,
+      }.length,
       byAgent: [
         for (final agentId in {for (final grant in cut) grant.agentId!})
           (
@@ -1504,7 +1508,12 @@ class GuardiansActivity extends ActivityPreviewStore {
           subjectId: agentId,
           agentId: agentId,
           at: rotation.at,
-          rotationVaults: rotation.vaultIds.map(guardians.vaultName).join(', '),
+          // Like the server summary: three names, then "+N".
+          rotationVaults: [
+            rotation.vaultIds.take(3).map(guardians.vaultName).join(', '),
+            if (rotation.vaultIds.length > 3)
+              '+${rotation.vaultIds.length - 3}',
+          ].join('\u00A0'),
           open: guardians.canRotate,
         ),
     ...?_updates[guardians.viewerId],

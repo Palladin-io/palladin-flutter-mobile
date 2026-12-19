@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_record_list.dart';
 import '../../../../core/widgets/app_search_field.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/agent_guardians.dart';
+import '../../domain/entities/agent.dart';
 import '../widgets/agent_card.dart';
 import '../widgets/agent_format.dart';
 
@@ -27,8 +28,11 @@ class MemberAgentsTab extends StatefulWidget {
 }
 
 class _MemberAgentsTabState extends State<MemberAgentsTab> {
-  static const _searchFrom = 6;
   final _search = TextEditingController();
+  bool _filtersOpen = false;
+
+  /// Null shows every status.
+  AgentStatus? _status;
 
   @override
   void dispose() {
@@ -46,30 +50,61 @@ class _MemberAgentsTabState extends State<MemberAgentsTab> {
         final query = _search.text.trim().toLowerCase();
         final shown = [
           for (final item in all)
-            if (agentDisplayName(
-              l10n,
-              item.agent,
-            ).toLowerCase().contains(query))
+            if ((_status == null || item.agent.status == _status) &&
+                agentDisplayName(
+                  l10n,
+                  item.agent,
+                ).toLowerCase().contains(query))
               item,
         ];
         return CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            if (all.length >= _searchFrom)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.section,
-                  AppSpacing.screenH,
-                  0,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: AppSearchField(
-                    controller: _search,
-                    hint: l10n.agentsSearchHint,
-                  ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenH,
+                AppSpacing.section,
+                AppSpacing.screenH,
+                0,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppSearchField(
+                      controller: _search,
+                      hint: l10n.agentsSearchHint,
+                      filterActive: _filtersOpen,
+                      onToggleFilter: () =>
+                          setState(() => _filtersOpen = !_filtersOpen),
+                    ),
+                    if (_filtersOpen) ...[
+                      const SizedBox(height: AppSpacing.innerGap),
+                      Wrap(
+                        spacing: AppSpacing.chipGap,
+                        children: [
+                          for (final (label, status) in [
+                            (l10n.guardiansAll, null),
+                            (l10n.agentsStatusActive, AgentStatus.active),
+                            (l10n.agentsStatusPending, AgentStatus.pending),
+                            (
+                              l10n.agentsStatusDeactivated,
+                              AgentStatus.deactivated,
+                            ),
+                          ])
+                            ChoiceChip(
+                              label: Text(label),
+                              selected: _status == status,
+                              onSelected: (_) =>
+                                  setState(() => _status = status),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
               ),
+            ),
             if (shown.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,

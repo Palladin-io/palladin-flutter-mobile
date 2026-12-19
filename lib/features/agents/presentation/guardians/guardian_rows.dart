@@ -2,11 +2,98 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/app_toggle.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
 import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../domain/agent_guardians.dart';
+
+/// A bold heading on its own line above its description.
+typedef HintBlock = ({String title, String body});
+
+/// Blocks separated by an empty line, for a tap-to-explain tooltip.
+TextSpan hintSpan(List<HintBlock> blocks) => TextSpan(
+  children: [
+    for (final (index, block) in blocks.indexed) ...[
+      if (index > 0) const TextSpan(text: '\n\n'),
+      TextSpan(
+        text: '${block.title}\n',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      TextSpan(text: block.body),
+    ],
+  ],
+);
+
+/// At most three names, then "+N", so a long list cannot stretch a line.
+String cappedNames(
+  AppLocalizations l10n,
+  Iterable<String> names, {
+  String separator = ', ',
+}) {
+  final all = names.toList();
+  return [
+    all.take(3).join(separator),
+    if (all.length > 3) l10n.guardiansMoreCount(all.length - 3),
+  ].join('\u00A0'); // "+N" never wraps away from the last name.
+}
+
+/// Search above a list that may hold any number of items.
+class GuardianSearch extends StatefulWidget {
+  const GuardianSearch({super.key, required this.hint, required this.builder});
+
+  final String hint;
+
+  /// Builds the filtered list; null when nothing matches.
+  final Widget? Function(BuildContext context, bool Function(String) matches)
+  builder;
+
+  @override
+  State<GuardianSearch> createState() => _GuardianSearchState();
+}
+
+class _GuardianSearchState extends State<GuardianSearch> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final list = widget.builder(
+      context,
+      (text) => text.toLowerCase().contains(query),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSearchField(
+          controller: _search,
+          hint: widget.hint,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: AppSpacing.fieldGap),
+        list ??
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+              child: Text(
+                AppLocalizations.of(context)!.searchResultsEmpty,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.onSurfaceMuted(Theme.of(context).brightness),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
 
 String guardianName(AppLocalizations l10n, GuardianPerson person) =>
     person.id == AgentGuardians.maybeInstance?.me.id
@@ -177,8 +264,8 @@ class GuardianSectionLabel extends StatelessWidget {
 
   final String text;
 
-  /// Opens on tap from an info icon at the end of the label.
-  final String? hint;
+  /// Opens on tap from an info icon after the label.
+  final List<HintBlock>? hint;
 
   /// Adds the section gap when another card precedes the label.
   final bool gapAbove;
@@ -205,7 +292,7 @@ class GuardianSectionLabel extends StatelessWidget {
           children: [
             Flexible(child: label),
             Tooltip(
-              message: hint,
+              richMessage: hintSpan(hint),
               triggerMode: TooltipTriggerMode.tap,
               showDuration: const Duration(seconds: 10),
               child: Padding(
@@ -224,7 +311,6 @@ class GuardianSectionLabel extends StatelessWidget {
   }
 }
 
-/// Compact text action at the end of a guardian row.
 /// Compact icon action at the end of a guardian row, as in Vault members.
 class GuardianIconAction extends StatelessWidget {
   const GuardianIconAction({
@@ -251,6 +337,7 @@ class GuardianIconAction extends StatelessWidget {
   );
 }
 
+/// Compact text action, e.g. in a sheet header.
 class GuardianRowAction extends StatelessWidget {
   const GuardianRowAction({
     super.key,

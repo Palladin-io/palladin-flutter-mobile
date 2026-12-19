@@ -11225,12 +11225,6 @@ abstract class AppLocalizations {
   /// **'Accesses to revoke: {count}'**
   String guardiansRevoked(int count);
 
-  /// No description provided for @guardiansRevokedForeign.
-  ///
-  /// In en, this message translates to:
-  /// **'in vaults you are not in: {count}'**
-  String guardiansRevokedForeign(int count);
-
   /// No description provided for @guardiansNamesRiskTitle.
   ///
   /// In en, this message translates to:
@@ -11345,12 +11339,6 @@ abstract class AppLocalizations {
   /// **'+{count}'**
   String guardiansMoreCount(int count);
 
-  /// No description provided for @guardiansRolesHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Owner: adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.\nGuardian: decides on the Agent\'s requests in their own Vaults and can show it their Vaults.'**
-  String get guardiansRolesHint;
-
   /// No description provided for @teamMemberAgentsTab.
   ///
   /// In en, this message translates to:
@@ -11386,6 +11374,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show'**
   String get guardiansShowVaults;
+
+  /// No description provided for @guardiansRoleOwnerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.'**
+  String get guardiansRoleOwnerHint;
+
+  /// No description provided for @guardiansRoleGuardianHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Decides on the Agent\'s requests in their own Vaults and can show it their Vaults.'**
+  String get guardiansRoleGuardianHint;
+
+  /// No description provided for @guardiansLosesForeignVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The Agent will lose access to 1 vault you are not in} other{The Agent will lose access to {count} vaults you are not in}}'**
+  String guardiansLosesForeignVaults(int count);
+
+  /// No description provided for @guardiansLosesEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'The Agent will lose access to: {names}'**
+  String guardiansLosesEntries(String names);
 }
 
 class _AppLocalizationsDelegate

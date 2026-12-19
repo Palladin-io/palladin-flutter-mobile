@@ -33,7 +33,6 @@ class GuardiansSection extends StatefulWidget {
 }
 
 class _GuardiansSectionState extends State<GuardiansSection> {
-  static const _searchFrom = 6;
   final _search = TextEditingController();
 
   @override
@@ -58,7 +57,7 @@ class _GuardiansSectionState extends State<GuardiansSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (everyone.length >= _searchFrom) ...[
+        ...[
           AppSearchField(
             controller: _search,
             hint: l10n.guardiansSearch,
@@ -68,7 +67,13 @@ class _GuardiansSectionState extends State<GuardiansSection> {
         ],
         GuardianSectionLabel(
           l10n.guardiansTitle,
-          hint: l10n.guardiansRolesHint,
+          hint: [
+            (title: l10n.guardiansOwner, body: l10n.guardiansRoleOwnerHint),
+            (
+              title: l10n.guardiansGuardian,
+              body: l10n.guardiansRoleGuardianHint,
+            ),
+          ],
         ),
         AgentMetadataCard(
           rows: [
@@ -159,7 +164,6 @@ class AgentVaultsTab extends StatefulWidget {
 }
 
 class _AgentVaultsTabState extends State<AgentVaultsTab> {
-  static const _searchFrom = 6;
   final _search = TextEditingController();
 
   @override
@@ -186,22 +190,21 @@ class _AgentVaultsTabState extends State<AgentVaultsTab> {
     final list = CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        if (own.length >= _searchFrom)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.section,
-              AppSpacing.screenH,
-              0,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: AppSearchField(
-                controller: _search,
-                hint: l10n.vaultSearchHint,
-                onChanged: (_) => setState(() {}),
-              ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenH,
+            AppSpacing.section,
+            AppSpacing.screenH,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: AppSearchField(
+              controller: _search,
+              hint: l10n.vaultSearchHint,
+              onChanged: (_) => setState(() {}),
             ),
           ),
+        ),
         if (shown.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -260,7 +263,7 @@ class _AgentVaultsTabState extends State<AgentVaultsTab> {
   }
 
   static String? _subtitle(AppLocalizations l10n, GuardedVault item) {
-    final others = item.shownByOthers.map((p) => p.name).join(', ');
+    final others = cappedNames(l10n, item.shownByOthers.map((p) => p.name));
     final parts = [
       if (item.accessCount > 0) l10n.guardiansAccessCount(item.accessCount),
       if (others.isNotEmpty)

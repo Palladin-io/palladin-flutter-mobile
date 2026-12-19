@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/app_menu_sheet.dart';
+import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -57,6 +57,13 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   /// Next owner per Agent; absent deactivates.
   final _owners = <String, GuardianPerson>{};
   bool _eachOpen = false;
+  final _eachSearch = TextEditingController();
+
+  @override
+  void dispose() {
+    _eachSearch.dispose();
+    super.dispose();
+  }
 
   RevokedAccess _remove({bool dryRun = false}) => widget.guardians.removeMember(
     widget.person.id,
@@ -101,19 +108,29 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
             GuardianSectionLabel(
               l10n.guardiansAgentsSection,
               gapAbove: true,
-              hint: l10n.guardiansRemoveAgentsHint,
+              hint: [
+                (
+                  title: l10n.guardiansAgentsSection,
+                  body: l10n.guardiansRemoveAgentsHint,
+                ),
+              ],
             ),
             AgentMetadataCard(
               rows: _agents.length <= _collapseAbove
                   ? rows
-                  : [_allRow(l10n), _eachRow(l10n, rows)],
+                  : [_allRow(l10n), _eachRow(l10n, perAgent)],
             ),
           ],
           if (_vaultsCard(l10n, revoked) case final card?) ...[
             GuardianSectionLabel(
               l10n.guardiansVaultsTab,
               gapAbove: true,
-              hint: l10n.guardiansRemoveVaultsHint,
+              hint: [
+                (
+                  title: l10n.guardiansVaultsTab,
+                  body: l10n.guardiansRemoveVaultsHint,
+                ),
+              ],
             ),
             card,
           ],
@@ -161,7 +178,13 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   );
 
   /// The per-Agent rows open inside the same card; the sheet grows smoothly.
-  Widget _eachRow(AppLocalizations l10n, List<Widget> rows) {
+  Widget _eachRow(AppLocalizations l10n, Map<String, int> perAgent) {
+    final query = _eachSearch.text.trim().toLowerCase();
+    final rows = [
+      for (final agent in _agents)
+        if (agentDisplayName(l10n, agent).toLowerCase().contains(query))
+          _agentRow(l10n, agent, perAgent),
+    ];
     final divider = Divider(
       height: 1,
       color: AppColors.cardBorder(Theme.of(context).brightness),
@@ -186,25 +209,24 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_eachOpen)
+              if (_eachOpen) ...[
+                divider,
+                Padding(
+                  padding: _rowPadding,
+                  child: AppSearchField(
+                    controller: _eachSearch,
+                    hint: l10n.agentsSearchHint,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
                 for (final row in rows) ...[divider, row],
+              ],
             ],
           ),
         ),
       ],
     );
   }
-
-  /// Revoked access, or the Vaults that would lose their last member.
-  /// At most three names, then "+N", so a long list cannot stretch the row.
-  static String _capped(
-    AppLocalizations l10n,
-    List<String> names,
-    String separator,
-  ) => [
-    names.take(3).join(separator),
-    if (names.length > 3) l10n.guardiansMoreCount(names.length - 3),
-  ].join('\u00A0'); // "+N" never wraps away from the last name.
 
   /// Access revoked from other people's Vaults, then the Vaults that go with
   /// this person.
@@ -230,9 +252,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
         ],
       ),
     );
-    final names = _capped(l10n, [
-      ...{...revoked.names},
-    ], ', ');
+    final names = cappedNames(l10n, {...revoked.names});
     return AgentMetadataCard(
       rows: [
         if (revoked.count > 0)
@@ -287,10 +307,10 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
         ifAbsent: () => 1,
       );
     }
-    return _capped(l10n, [
+    return cappedNames(l10n, separator: ' · ', [
       for (final MapEntry(key: owner, value: count) in counts.entries)
         '${owner == null ? l10n.guardiansDeactivate : owner.name}: $count',
-    ], ' · ');
+    ]);
   }
 
   Widget _chevron(BuildContext context) => Icon(
@@ -342,24 +362,30 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
       for (final person in widget.guardians.members)
         if (person.id != widget.person.id) person,
     ];
-    final choice = await showAppMenuSheet<String>(
-      context: context,
-      title: title,
-      items: [
-        AppMenuItem(
-          value: deactivate,
-          icon: Icons.block,
-          label: l10n.guardiansDeactivate,
-          danger: true,
-        ),
-        for (final person in people)
-          AppMenuItem(
-            value: person.id,
-            icon: Icons.person_outline,
-            label: l10n.guardiansOwnerNamed(guardianName(l10n, person)),
-          ),
-      ],
+    final chosen = await showGuardianSheet<List<String>>(
+      context,
+      PickerSheet<String>(
+        title: title,
+        confirmLabel: null,
+        items: [deactivate, for (final person in people) person.id],
+        label: (l10n, id) => id == deactivate
+            ? l10n.guardiansDeactivate
+            : l10n.guardiansOwnerNamed(
+                guardianName(
+                  l10n,
+                  people.firstWhere((person) => person.id == id),
+                ),
+              ),
+        leading: (id) => id == deactivate
+            ? const Icon(Icons.block, color: AppColors.brandRed)
+            : GuardianAvatar(
+                person: people.firstWhere((person) => person.id == id),
+              ),
+        searchHint: (l10n) => l10n.guardiansSearch,
+        emptyText: (l10n) => l10n.guardiansNoPeople,
+      ),
     );
+    final choice = chosen?.firstOrNull;
     if (choice == null || !mounted) return;
     onChosen(people.where((person) => person.id == choice).firstOrNull);
   }

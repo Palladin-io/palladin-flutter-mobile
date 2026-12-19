@@ -85,43 +85,51 @@ class _VaultAgentsSheet extends StatelessWidget {
       return AppSheetFrame(
         title: l10n.guardiansVisibleTo,
         subtitle: Text(vault.name),
-        body: AgentMetadataCard(
-          rows: [
-            for (final item in items)
-              MergeSemantics(
-                child: Semantics(
-                  toggled: item.vault.shownByMe,
-                  child: GuardianRow(
-                    leading: AgentAvatar(
-                      agentId: item.agent.agentId,
-                      name: item.agent.name,
-                      iconKey: item.agent.iconKey,
-                      iconColor: item.agent.iconColor,
-                    ),
-                    title: agentDisplayName(l10n, item.agent),
-                    subtitle: _subtitle(l10n, item.vault),
-                    trailing: IgnorePointer(
-                      child: AppToggle(
-                        value: item.vault.shownByMe,
-                        onChanged: (_) {},
+        body: GuardianSearch(
+          hint: l10n.agentsSearchHint,
+          builder: (context, matches) {
+            final rows = [
+              for (final item in items)
+                if (matches(agentDisplayName(l10n, item.agent)))
+                  MergeSemantics(
+                    child: Semantics(
+                      toggled: item.vault.shownByMe,
+                      child: GuardianRow(
+                        leading: AgentAvatar(
+                          agentId: item.agent.agentId,
+                          name: item.agent.name,
+                          iconKey: item.agent.iconKey,
+                          iconColor: item.agent.iconColor,
+                        ),
+                        title: agentDisplayName(l10n, item.agent),
+                        subtitle: _subtitle(l10n, item.vault),
+                        trailing: IgnorePointer(
+                          child: AppToggle(
+                            value: item.vault.shownByMe,
+                            onChanged: (_) {},
+                          ),
+                        ),
+                        onTap: () => GuardianFlows(
+                          context,
+                          guardians,
+                          item.agent,
+                        ).setVaultShown(vault, !item.vault.shownByMe),
                       ),
                     ),
-                    onTap: () => GuardianFlows(
-                      context,
-                      guardians,
-                      item.agent,
-                    ).setVaultShown(vault, !item.vault.shownByMe),
                   ),
-                ),
-              ),
-          ],
+            ];
+            return rows.isEmpty ? null : AgentMetadataCard(rows: rows);
+          },
         ),
       );
     },
   );
 
   static String? _subtitle(AppLocalizations l10n, GuardedVault item) {
-    final others = item.shownByOthers.map((person) => person.name).join(', ');
+    final others = cappedNames(
+      l10n,
+      item.shownByOthers.map((person) => person.name),
+    );
     final parts = [
       if (item.accessCount > 0) l10n.guardiansAccessCount(item.accessCount),
       if (others.isNotEmpty)
