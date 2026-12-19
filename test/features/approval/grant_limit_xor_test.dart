@@ -44,15 +44,10 @@ void main() {
         const GrantLifetime(),
       ]) {
         final wire = limit.toWire();
-        final nonNull = [
-          wire.expiresAt,
-          wire.queryLimit,
-        ].where((v) => v != null).length;
-        expect(
-          nonNull,
-          lessThanOrEqualTo(1),
-          reason: 'over-specified for $limit',
-        );
+        final nonNull = [wire.expiresAt, wire.queryLimit]
+            .where((v) => v != null)
+            .length;
+        expect(nonNull, lessThanOrEqualTo(1), reason: 'over-specified for $limit');
       }
     });
   });

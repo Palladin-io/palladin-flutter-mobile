@@ -1,8 +1,6 @@
 import '../../support/vector_helpers.dart';
-
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/core/widgets/approve_action_button.dart';
-
 import 'dart:typed_data';
 import 'dart:async';
 

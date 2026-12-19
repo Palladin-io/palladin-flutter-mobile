@@ -17,8 +17,9 @@ void main() {
         ),
       );
 
-    await ApprovalRemoteDatasource(dio)
-        .denyGrant(vaultId: 'vault', grantId: 'grant');
+    await ApprovalRemoteDatasource(
+      dio,
+    ).denyGrant(vaultId: 'vault', grantId: 'grant');
 
     expect(body, isNull);
   });
