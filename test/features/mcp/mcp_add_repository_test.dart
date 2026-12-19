@@ -42,6 +42,8 @@ void main() {
   );
   final callbacks = McpOAuthCallbacks(redirectUri: redirect);
   final launched = <Uri>[];
+  late MockRevoker revoker;
+  final revokedAt = <String>[];
   late Uri Function(Uri url) browser;
 
   setUp(() {
@@ -118,7 +120,20 @@ void main() {
         ),
       ),
     );
+    revoker = MockRevoker();
+    revokedAt.clear();
+    when(
+      () => revoker.revoke(
+        issuer: any(named: 'issuer'),
+        tokens: any(named: 'tokens'),
+        client: any(named: 'client'),
+      ),
+    ).thenAnswer((invocation) async {
+      revokedAt.add(invocation.namedArguments[#issuer] as String);
+      return true;
+    });
     repository = McpAddRepositoryImpl(
+      revoker: revoker,
       remote: remote,
       reader: harness.reader,
       vaults: vaults,
@@ -396,6 +411,27 @@ void main() {
         );
       },
     );
+
+    test('a sign-in the add drops ends at the provider', () async {
+      serveProvider();
+      repository.read(fakeMcpUrl);
+      await repository.detect();
+      await repository.signIn();
+      repository.clear();
+      await pumpEventQueue();
+      expect(revokedAt, ['https://auth.example.com']);
+    });
+
+    test('a saved sign-in is never revoked', () async {
+      serveProvider();
+      repository.read(fakeMcpUrl);
+      await repository.detect();
+      await repository.signIn();
+      await repository.save(vaultId: mcpVaultId, name: 'Docs', keyLabel: '');
+      repository.clear();
+      await pumpEventQueue();
+      expect(revokedAt, isEmpty);
+    });
 
     test('a refused sign-in saves nothing and can be repeated', () async {
       serveProvider();

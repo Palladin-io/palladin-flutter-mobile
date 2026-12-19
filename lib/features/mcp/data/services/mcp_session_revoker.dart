@@ -1,3 +1,4 @@
+import '../upstream/mcp_oauth_client.dart';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -5,6 +6,22 @@ import 'package:dio/dio.dart';
 /// Ends an OAuth session at the issuer that created it (RFC 7009). Used only
 /// after a saved change has removed the session from Palladin, with the tokens
 /// of the previous state: they never reach a new server or a new issuer.
+/// Ends the tokens of a sign-in nobody in Palladin keeps, at the issuer that
+/// issued them; their only copy in memory is cleared first.
+Future<void> discardMcpSignIn(
+  McpSessionRevoker revoker,
+  McpSignedIn signedIn,
+) async {
+  final tokens = Map<String, dynamic>.of(signedIn.tokenState);
+  signedIn.tokenState.clear();
+  if (tokens.isEmpty) return;
+  try {
+    await revoker.revoke(issuer: signedIn.issuer, tokens: tokens);
+  } finally {
+    tokens.clear();
+  }
+}
+
 class McpSessionRevoker {
   McpSessionRevoker({Dio? dio})
     : _dio =

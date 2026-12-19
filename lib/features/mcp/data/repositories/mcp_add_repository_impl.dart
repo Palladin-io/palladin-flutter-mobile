@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -20,6 +21,7 @@ import '../services/mcp_entry_reader.dart';
 import '../services/mcp_new_server_sealer.dart';
 import '../services/mcp_new_server_secret.dart';
 import '../upstream/mcp_config_input.dart';
+import '../services/mcp_session_revoker.dart';
 import '../upstream/mcp_oauth_client.dart';
 import '../upstream/mcp_oauth_rules.dart';
 import '../upstream/mcp_sign_in_discovery.dart';
@@ -45,12 +47,14 @@ class _Flow {
   McpSignedIn? signedIn;
   Map<String, dynamic>? catalog;
 
-  void wipe() {
+  /// The sign-in, if any, is handed back to be ended at the provider.
+  McpSignedIn? wipe() {
     headers.clear();
     key = null;
-    signedIn?.tokenState.clear();
+    final dropped = signedIn;
     signedIn = null;
     catalog?.clear();
+    return dropped;
   }
 }
 
@@ -63,6 +67,7 @@ class McpAddRepositoryImpl implements McpAddRepository {
     required this._vaultCrypto,
     required this._sealer,
     required this._oauth,
+    required this._revoker,
     McpUpstream? upstream,
     this._crypto = const McpCryptoService(),
     this._now = DateTime.now,
@@ -75,6 +80,7 @@ class McpAddRepositoryImpl implements McpAddRepository {
   final VaultCryptoService _vaultCrypto;
   final McpNewServerSealer _sealer;
   final McpOAuthClient _oauth;
+  final McpSessionRevoker _revoker;
   final McpUpstream _upstream;
   final McpCryptoService _crypto;
   final DateTime Function() _now;
@@ -211,6 +217,11 @@ class McpAddRepositoryImpl implements McpAddRepository {
       );
       flow.session.requireCurrent();
       final catalog = _catalog(pages);
+      // A key replaces a sign-in made earlier in this add.
+      if (flow.signedIn case final earlier?) {
+        flow.signedIn = null;
+        unawaited(discardMcpSignIn(_revoker, earlier));
+      }
       flow
         ..key = (
           headerName: header,
@@ -251,6 +262,10 @@ class McpAddRepositoryImpl implements McpAddRepository {
             });
         flow.session.requireCurrent();
         final catalog = _catalog(pages);
+        // Only the newest sign-in is kept; an earlier one ends.
+        if (flow.signedIn case final earlier?) {
+          unawaited(discardMcpSignIn(_revoker, earlier));
+        }
         flow
           ..signedIn = signedIn
           ..key = null
@@ -265,7 +280,7 @@ class McpAddRepositoryImpl implements McpAddRepository {
         );
       } catch (_) {
         if (!identical(flow.signedIn, signedIn)) {
-          signedIn.tokenState.clear();
+          unawaited(discardMcpSignIn(_revoker, signedIn));
         }
         rethrow;
       }
@@ -371,6 +386,8 @@ class McpAddRepositoryImpl implements McpAddRepository {
               );
         session.requireCurrent();
         await _remote.createServer(vaultId, {'vaultId': vaultId, ...server});
+        // The tokens now belong to the saved server.
+        flow.signedIn = null;
         clear();
         return entryId;
       } finally {
@@ -384,8 +401,9 @@ class McpAddRepositoryImpl implements McpAddRepository {
   void clear() {
     // A sign-in waiting in the browser ends with the add.
     _oauth.cancel();
-    _flow?.wipe();
+    final dropped = _flow?.wipe();
     _flow = null;
+    if (dropped != null) unawaited(discardMcpSignIn(_revoker, dropped));
   }
 
   McpSession _session() {

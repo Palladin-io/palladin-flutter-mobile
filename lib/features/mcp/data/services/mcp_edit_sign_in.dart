@@ -90,13 +90,6 @@ class McpEditSignIn {
   }
 
   /// Ends tokens nobody in Palladin keeps, at the issuer that issued them.
-  Future<void> discard(McpSignedIn signedIn) async {
-    final tokens = Map<String, dynamic>.of(signedIn.tokenState);
-    signedIn.tokenState.clear();
-    try {
-      await _revoker.revoke(issuer: signedIn.issuer, tokens: tokens);
-    } finally {
-      tokens.clear();
-    }
-  }
+  Future<void> discard(McpSignedIn signedIn) =>
+      discardMcpSignIn(_revoker, signedIn);
 }

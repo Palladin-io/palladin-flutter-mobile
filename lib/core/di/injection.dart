@@ -893,6 +893,7 @@ void configureDependencies(EnvConfig config) {
         grants: getIt<McpGrantService>(),
       ),
       oauth: getIt<McpOAuthClient>(),
+      revoker: McpSessionRevoker(),
     ),
   );
   getIt.registerLazySingleton<McpServerStatesCubit>(
