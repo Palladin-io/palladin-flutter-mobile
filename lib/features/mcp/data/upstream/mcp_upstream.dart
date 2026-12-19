@@ -43,14 +43,19 @@ class McpByteAllowance {
 
 /// One answer, read in chunks; nothing is buffered beyond the allowance.
 class McpUpstreamResponse {
-  McpUpstreamResponse(this._response, this._cancel, this._timer);
+  McpUpstreamResponse(
+    this._response,
+    this._cancel,
+    this._timer, {
+    this.redirected = false,
+  });
 
   final Response<ResponseBody> _response;
   final CancelToken _cancel;
   final Timer _timer;
+  final bool redirected;
 
   int get status => _response.statusCode ?? 0;
-  bool get redirected => _response.redirects.isNotEmpty;
   String? header(String name) => _response.headers.value(name);
 
   /// The body; stops as soon as the allowance is used up.
@@ -108,6 +113,11 @@ class McpUpstream {
 
   final Dio _dio;
 
+  static const _maxRedirects = 3;
+  static const _redirectStatuses = {301, 302, 303, 307, 308};
+
+  /// [followRedirects] is for public metadata only: each hop is followed
+  /// here, at most [_maxRedirects], and only to a public `https:` address.
   Future<McpUpstreamResponse> send(
     Uri url, {
     String method = 'GET',
@@ -117,6 +127,45 @@ class McpUpstream {
     required Duration timeout,
     Duration? silence,
   }) async {
+    var target = url;
+    for (var hop = 0; ; hop++) {
+      final response = await _send(
+        target,
+        method: method,
+        headers: headers,
+        body: body,
+        timeout: timeout,
+        silence: silence,
+        redirected: hop > 0,
+      );
+      final location = response.header('location');
+      if (!followRedirects ||
+          method != 'GET' ||
+          !_redirectStatuses.contains(response.status) ||
+          location == null) {
+        return response;
+      }
+      response.close();
+      if (hop == _maxRedirects) {
+        throw const McpUpstreamException(McpUpstreamCode.invalidUrl);
+      }
+      target = target.resolve(location);
+    }
+  }
+
+  Future<McpUpstreamResponse> _send(
+    Uri url, {
+    String method = 'GET',
+    Map<String, String> headers = const {},
+    Object? body,
+    required Duration timeout,
+    Duration? silence,
+    required bool redirected,
+  }) async {
+    // Every address, the first and each redirect, must be public `https:`.
+    if (mcpPublicHttpsUrl(url.toString()) == null) {
+      throw const McpUpstreamException(McpUpstreamCode.invalidUrl);
+    }
     final cancel = CancelToken();
     final timer = Timer(timeout, () => cancel.cancel('timeout'));
     final Response<ResponseBody> response;
@@ -128,8 +177,8 @@ class McpUpstream {
         options: Options(
           method: method,
           headers: headers,
-          followRedirects: followRedirects,
-          maxRedirects: followRedirects ? 5 : 0,
+          followRedirects: false,
+          maxRedirects: 0,
           validateStatus: (_) => true,
           responseType: ResponseType.stream,
           receiveTimeout: silence ?? timeout,
@@ -143,13 +192,7 @@ class McpUpstream {
       );
     }
     // The timer keeps running while the body is read.
-    final upstream = McpUpstreamResponse(response, cancel, timer);
-    if (upstream.redirected &&
-        mcpPublicHttpsUrl(response.realUri.toString()) == null) {
-      upstream.close();
-      throw const McpUpstreamException(McpUpstreamCode.invalidUrl);
-    }
-    return upstream;
+    return McpUpstreamResponse(response, cancel, timer, redirected: redirected);
   }
 }
 
