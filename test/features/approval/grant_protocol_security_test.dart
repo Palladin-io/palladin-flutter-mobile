@@ -3,10 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../support/vector_helpers.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_suite.dart';
+
 import '../../support/xwing.dart';
+
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/features/vault/data/services/agent_visibility_projector.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
@@ -18,6 +21,7 @@ import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
 import '../../support/agent_key_wrapper.dart';
 
 Map<String, Object?> _object(Map value) => value.cast<String, Object?>();
@@ -26,24 +30,18 @@ void main() {
   test(
     'encrypted reason authenticates frozen scope and rejects substitutions',
     () async {
-      final fixture =
-          jsonDecode(
-                File(
-                  'test/fixtures/vault_protocol_2/vectors/envelopes.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
+      final fixture = jsonDecode(
+        File('test/fixtures/vault_protocol_2/vectors/envelopes.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>;
       final vector = (fixture['aeadVectors'] as List).cast<Map>().singleWhere(
         (item) => item['id'] == 'encrypted-reason',
       );
       final envelope = _object(vector['envelope'] as Map);
-      final signatures =
-          jsonDecode(
-                File(
-                  'test/fixtures/vault_protocol_2/vectors/signatures.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
+      final signatures = jsonDecode(
+        File('test/fixtures/vault_protocol_2/vectors/signatures.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>;
       final signatureVector = (signatures['vectors'] as List)
           .cast<Map>()
           .singleWhere((item) => item['id'] == 'encrypted-reason');

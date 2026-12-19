@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../support/vector_helpers.dart';
+
 import 'package:dio/dio.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/approval/data/datasources/approval_remote_datasource.dart';
@@ -146,9 +147,8 @@ void main() {
     );
     expect(
       () => requireBoundGrantReason(
-        PendingGrantModel.fromJson(
-          wire('palladin-x25519-sealed-box-v1'),
-        ).toEntity(),
+        PendingGrantModel.fromJson(wire('palladin-x25519-sealed-box-v1'))
+            .toEntity(),
       ),
       throwsFormatException,
     );

@@ -13,7 +13,7 @@ void main() {
   Future<List<List<GrantMethod>>> pumpSelector(
     WidgetTester tester, {
     required List<GrantMethod> value,
-    List<GrantMethod>? allowed,
+    List<GrantMethod> requested = const [],
   }) async {
     final changes = <List<GrantMethod>>[];
     tester.view.physicalSize = const Size(390, 1200);
@@ -27,7 +27,7 @@ void main() {
         home: Scaffold(
           body: GrantMethodsSelector(
             value: value,
-            allowed: allowed,
+            requested: requested,
             onChanged: changes.add,
           ),
         ),
@@ -100,18 +100,12 @@ void main() {
     final changes = await pumpSelector(
       tester,
       value: const [GrantMethod.inject],
-      allowed: requested,
+      requested: requested,
     );
     await tester.tap(find.text('Palladin extension'));
     await tester.pumpAndSettle();
 
     expect(find.text('Every method the agent requested.'), findsOneWidget);
-    await tester.tap(find.text('Direct'));
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('The agent sees the secret', findRichText: true),
-      findsNothing,
-    );
     await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
@@ -124,13 +118,27 @@ void main() {
   ) async {
     await pumpSelector(
       tester,
-      value: kGrantMethodsDisplayOrder,
-      allowed: kGrantMethodsDisplayOrder,
+      value: const [GrantMethod.inject, GrantMethod.hermes],
+      requested: const [GrantMethod.inject, GrantMethod.hermes],
     );
     expect(find.text('All'), findsNothing);
-    expect(
-      find.text('Palladin extension, Script, Hermes, Playwright, Direct'),
-      findsOneWidget,
+    expect(find.text('Palladin extension, Hermes'), findsOneWidget);
+  });
+
+  testWidgets('the approver can add a channel the agent did not request', (
+    tester,
+  ) async {
+    final changes = await pumpSelector(
+      tester,
+      value: const [GrantMethod.inject],
+      requested: const [GrantMethod.inject],
     );
+    await tester.tap(find.text('Palladin extension'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Script'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(changes.single, [GrantMethod.inject, GrantMethod.exec]);
   });
 }

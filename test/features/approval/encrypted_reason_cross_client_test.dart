@@ -11,6 +11,7 @@ import 'package:mobile_palladin/features/approval/domain/entities/encrypted_reas
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_fingerprint.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
 import '../../support/agent_key_wrapper.dart';
 
 String _base64Url(List<int> bytes) =>

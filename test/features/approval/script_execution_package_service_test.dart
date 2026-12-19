@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/crypto/envelope/envelope_contract.dart';
+
 import '../../support/xwing.dart';
+
 import 'package:mobile_palladin/core/crypto/recipient_key_wrapper.dart';
 import 'package:mobile_palladin/core/crypto/signature/signature_suite.dart';
 import 'package:mobile_palladin/features/approval/data/services/script_execution_package_service.dart';
@@ -13,6 +15,7 @@ import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vaul
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_signing_key.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
+
 import '../../support/vector_helpers.dart';
 import '../../support/agent_key_wrapper.dart';
 
@@ -289,15 +292,13 @@ void main() {
         RecipientKeyKind.agentEncryption.id,
         agentPublicKey,
       );
-      final container =
-          jsonDecode(
-                utf8.decode(
-                  VaultProtocolBytes.base64UrlDecode(
-                    package['encodedPackageCiphertext'] as String,
-                  ),
-                ),
-              )
-              as Map<String, dynamic>;
+      final container = jsonDecode(
+        utf8.decode(
+          VaultProtocolBytes.base64UrlDecode(
+            package['encodedPackageCiphertext'] as String,
+          ),
+        ),
+      ) as Map<String, dynamic>;
       expect(package['wrapperSuiteId'], 'palladin-xwing-v1');
       final context = WrapperContext(
         suiteId: WrapperSuite.xwingV1,
@@ -355,15 +356,13 @@ void main() {
           'entryRevision',
           'encodedGrantPayload',
         });
-        final projection =
-            jsonDecode(
-                  utf8.decode(
-                    VaultProtocolBytes.base64UrlDecode(
-                      payloadEntries[index]['encodedGrantPayload'] as String,
-                    ),
-                  ),
-                )
-                as Map<String, dynamic>;
+        final projection = jsonDecode(
+          utf8.decode(
+            VaultProtocolBytes.base64UrlDecode(
+              payloadEntries[index]['encodedGrantPayload'] as String,
+            ),
+          ),
+        ) as Map<String, dynamic>;
         expect(projection['schema'], 'palladin.grant-payload.v1');
         final fields = (projection['fields'] as List).cast<Map>();
         expect(fields, hasLength(1));

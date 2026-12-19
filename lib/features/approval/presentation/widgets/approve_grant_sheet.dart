@@ -231,9 +231,6 @@ class _ApproveSheetBodyState extends State<_ApproveSheetBody>
               GrantMethodsSelector(
                 value: _methods,
                 requested: grant.requestedMethods,
-                allowed: grant.requestedMethods.isEmpty
-                    ? null
-                    : grant.requestedMethods,
                 enabled: !state.isSubmitting,
                 onChanged: (m) => setState(() => _methods = m),
               ),
