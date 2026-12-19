@@ -122,7 +122,7 @@ class McpServerEditing {
           current: current,
           edit: edit,
           oauth: oauth,
-          keyEntryId: after.keyEntryId,
+          keyEntry: _seenKey(server, edit, after.keyEntryId),
           reset: reset,
           excluded: excluded,
           // Only once everything is sealed: no API ends a lease except the
@@ -168,7 +168,7 @@ class McpServerEditing {
     required McpServerMaterial current,
     required McpServerEdit edit,
     required Map<String, Object?>? oauth,
-    required String? keyEntryId,
+    required EntryEntity? keyEntry,
     required bool reset,
     required Set<String> excluded,
     required Future<void> Function() beforeSend,
@@ -201,15 +201,15 @@ class McpServerEditing {
             key: key,
             excluded: excluded,
           );
-      final packages = keyEntryId == null
+      final packages = keyEntry == null
           ? await seal(null)
-          : await _withKey(session, entry.vaultId, keyEntryId, seal);
+          : await _withKey(session, keyEntry, seal);
       session.requireCurrent();
       await beforeSend();
       session.requireCurrent();
       await _remote.updateServer(entry.vaultId, entry.id, {
         'update': {...prepared.body, 'mcpGrantPackages': packages},
-        'keyEntryId': ?keyEntryId,
+        'keyEntryId': ?keyEntry?.id,
         'resetConnection': reset,
       });
       // The edit is saved: nothing after it may skip ending the old session.
@@ -311,16 +311,34 @@ class McpServerEditing {
     }
   }
 
-  /// The chosen Key Entry, opened only when it is not older than this device
-  /// has seen.
+  /// The Key Entry the saved server will use, as the member saw it: the one
+  /// chosen in the form, else the one shown with the server.
+  static EntryEntity? _seenKey(
+    McpServer server,
+    McpServerEdit edit,
+    String? keyEntryId,
+  ) {
+    if (keyEntryId == null) return null;
+    final seen =
+        edit.keyConnection?.keyEntry ??
+        switch (server.keyEntry) {
+          final linked? when linked.entryId == keyEntryId => linked.entry,
+          _ => null,
+        };
+    if (seen == null || seen.id != keyEntryId) {
+      throw const McpException(McpErrorKind.changed);
+    }
+    return seen;
+  }
+
+  /// [key] opened only at exactly the revision the member saw and never
+  /// below the floor; another revision fails as `changed`.
   Future<T> _withKey<T>(
     McpSession session,
-    String vaultId,
-    String keyEntryId,
+    EntryEntity key,
     Future<T> Function(McpPackageSecret key) run,
   ) {
-    final key = _reader.find(vaultId, keyEntryId);
-    if (key == null || key.type != EntryType.key) {
+    if (key.type != EntryType.key) {
       throw const McpException(McpErrorKind.notFound);
     }
     return _reader.withSecret(

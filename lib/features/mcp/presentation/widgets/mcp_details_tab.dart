@@ -106,7 +106,8 @@ class McpDetailsTab extends StatelessWidget {
               l10n.mcpFieldToolChanges,
               l10n.mcpAutoApproveToolChanges,
             ),
-            _row(l10n.mcpFieldStatus, mcpStatusLabel(l10n, server.status)),
+            if (server.status case final status?)
+              _row(l10n.mcpFieldStatus, mcpStatusLabel(l10n, status)),
             _row(
               l10n.mcpFieldLastRefresh,
               server.lastRefreshedAt == null

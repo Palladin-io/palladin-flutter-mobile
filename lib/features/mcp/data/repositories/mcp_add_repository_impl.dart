@@ -253,6 +253,10 @@ class McpAddRepositoryImpl implements McpAddRepository {
         clientMetadataUrl: flow.clientMetadataUrl,
       );
       try {
+        // A cleared add keeps nothing that finishes after it.
+        if (!identical(_flow, flow)) {
+          throw const McpAddException(McpAddErrorKind.signInNotCompleted);
+        }
         flow.session.requireCurrent();
         // The token goes to the server alone.
         final pages = await McpToolsClient(_upstream)
@@ -261,6 +265,9 @@ class McpAddRepositoryImpl implements McpAddRepository {
               'Authorization': 'Bearer ${signedIn.tokenState['accessToken']}',
             });
         flow.session.requireCurrent();
+        if (!identical(_flow, flow)) {
+          throw const McpAddException(McpAddErrorKind.signInNotCompleted);
+        }
         final catalog = _catalog(pages);
         // Only the newest sign-in is kept; an earlier one ends.
         if (flow.signedIn case final earlier?) {

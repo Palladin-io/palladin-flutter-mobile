@@ -116,7 +116,7 @@ void main() {
         keyConnection: McpKeyConnection(
           url: url,
           headerName: 'X-Api-Key',
-          keyEntryId: mcpKeyEntryId,
+          keyEntry: harness.reader.find(mcpVaultId, mcpKeyEntryId)!,
         ),
         extraHeaders: headers,
       );
@@ -224,6 +224,22 @@ void main() {
       McpPreviousSession.revoked,
     );
     expect(remote.events, ['update', 'revoke']);
+  });
+
+  test('a Key that changed after the member chose it is not sealed', () async {
+    final edit = keyEdit('https://mcp.example.com/mcp?tenant=1');
+    harness.index.put(mcpKeyEntryId, EntryType.key, '6');
+    await expectLater(
+      save(edit),
+      throwsA(
+        isA<McpException>().having(
+          (error) => error.kind,
+          'kind',
+          McpErrorKind.changed,
+        ),
+      ),
+    );
+    expect(remote.events, isEmpty);
   });
 
   test('tokens taken without the lease leave a warning', () async {

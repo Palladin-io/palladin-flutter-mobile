@@ -23,6 +23,7 @@ import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../vault/presentation/widgets/entry_form_widgets.dart';
 import '../../../vault/presentation/widgets/entry_icon_tile.dart';
 import '../../../vault/presentation/widgets/vault_visuals.dart';
+import '../../../vault/domain/entities/entry_entity.dart';
 import '../../domain/entities/mcp_server.dart';
 import '../../domain/repositories/mcp_repository.dart';
 import '../cubit/mcp_server_edit_cubit.dart';
@@ -68,7 +69,10 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
   final _header = TextEditingController();
   McpServerConnection? _saved;
   McpAuthKind _auth = McpAuthKind.oauth;
-  String? _keyEntryId;
+
+  /// The Key Entry as the member saw it when choosing it; the save refuses
+  /// another revision.
+  EntryEntity? _key;
 
   /// Shown icon reference; changes only when the member or the address does.
   String? _icon;
@@ -119,7 +123,17 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
     _auth = connection.authKind;
     _url.text = connection.url;
     _header.text = connection.headerName ?? '';
-    _keyEntryId = connection.keyEntryId;
+    final keyId = connection.keyEntryId;
+    _key = keyId == null
+        ? null
+        : switch (_server.keyEntry) {
+                final linked? when linked.entryId == keyId => linked.entry,
+                _ => null,
+              } ??
+              getIt<McpRepository>()
+                  .keyEntries(_server.entry.vaultId)
+                  .where((key) => key.id == keyId)
+                  .firstOrNull;
   }
 
   Future<void> _chooseIcon() async {
@@ -160,12 +174,12 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
   }
 
   McpKeyConnection? get _keyConnection {
-    final key = _keyEntryId;
+    final key = _key;
     if (_auth != McpAuthKind.apiKey || key == null) return null;
     return McpKeyConnection(
       url: _url.text.trim(),
       headerName: _header.text.trim(),
-      keyEntryId: key,
+      keyEntry: key,
     );
   }
 
@@ -353,7 +367,7 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
         (!apiKey ||
             (_origin(_url.text) != null &&
                 _header.text.trim().isNotEmpty &&
-                _keyEntryId != null)) &&
+                _key != null)) &&
         (!needsSignIn || signedIn != null);
     const gap = SizedBox(height: AppSpacing.fieldGap);
     return Column(
@@ -422,7 +436,7 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
                       if (kind == null) return;
                       setState(() {
                         _auth = kind;
-                        _keyEntryId ??= keys.firstOrNull?.id;
+                        _key ??= keys.firstOrNull;
                       });
                     },
                   ),
@@ -463,8 +477,8 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
                   gap,
                   AppDropdownField<String>(
                     label: l10n.mcpFieldKeyEntry,
-                    value: keys.any((key) => key.id == _keyEntryId)
-                        ? _keyEntryId
+                    value: keys.any((key) => key.id == _key?.id)
+                        ? _key?.id
                         : null,
                     enabled: !busy,
                     items: [
@@ -477,7 +491,10 @@ class _McpServerEditViewState extends State<_McpServerEditView> {
                           ),
                         ),
                     ],
-                    onChanged: (id) => setState(() => _keyEntryId = id),
+                    onChanged: (id) => setState(
+                      () =>
+                          _key = keys.where((key) => key.id == id).firstOrNull,
+                    ),
                   ),
                 ],
               ],

@@ -320,25 +320,30 @@ class EntryV2CryptoService {
     required Map<String, dynamic> memberSecret,
     required core.SecretKeyHandle vaultKey,
     required core.SecretKeyHandle vaultDiscoveryKey,
-  }) async => (await resealMcp(
-    organizationId: organizationId,
-    vaultId: vaultId,
-    entryId: entryId,
-    revision: revision,
-    entryKeyRevision: entryKeyRevision,
-    memberIndexRevision: memberIndexRevision,
-    agentDiscoveryRevision: agentDiscoveryRevision,
-    entryKeyVersion: entryKeyVersion,
-    vaultKeyVersion: vaultKeyVersion,
-    vdkVersion: vdkVersion,
-    memberKeyGeneration: memberKeyGeneration,
-    entryKey: entryKey,
-    memberIndex: memberIndex,
-    memberSecret: memberSecret,
-    vaultKey: vaultKey,
-    vaultDiscoveryKey: vaultDiscoveryKey,
-    operation: 4,
-  )).bundle;
+  }) async {
+    final sealed = await resealMcp(
+      organizationId: organizationId,
+      vaultId: vaultId,
+      entryId: entryId,
+      revision: revision,
+      entryKeyRevision: entryKeyRevision,
+      memberIndexRevision: memberIndexRevision,
+      agentDiscoveryRevision: agentDiscoveryRevision,
+      entryKeyVersion: entryKeyVersion,
+      vaultKeyVersion: vaultKeyVersion,
+      vdkVersion: vdkVersion,
+      memberKeyGeneration: memberKeyGeneration,
+      entryKey: entryKey,
+      memberIndex: memberIndex,
+      memberSecret: memberSecret,
+      vaultKey: vaultKey,
+      vaultDiscoveryKey: vaultDiscoveryKey,
+      operation: 4,
+    );
+    // The returned MemberSecret holds the state, catalog and policy keys.
+    sealed.secret.fillRange(0, sealed.secret.length, 0);
+    return sealed.bundle;
+  }
 
   /// Seals the next revision of an MCP server from its current head. [next]
   /// derives the new MemberSecret from the current one; without it the bytes

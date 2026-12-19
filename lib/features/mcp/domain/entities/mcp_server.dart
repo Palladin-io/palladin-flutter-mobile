@@ -135,7 +135,9 @@ class McpServer {
 
   /// Credential an Agent may use to sign in again.
   final McpLinkedEntry? signInEntry;
-  final McpConnectionStatus status;
+
+  /// Null for a state this release does not know.
+  final McpConnectionStatus? status;
   final DateTime? lastRefreshedAt;
 
   /// Null for an API key and when the stored session cannot be read.
@@ -173,12 +175,16 @@ class McpKeyConnection {
   const McpKeyConnection({
     required this.url,
     required this.headerName,
-    required this.keyEntryId,
+    required this.keyEntry,
   });
 
   final String url;
   final String headerName;
-  final String keyEntryId;
+
+  /// The Key Entry exactly as the member saw it.
+  final EntryEntity keyEntry;
+
+  String get keyEntryId => keyEntry.id;
 }
 
 /// A server's connection as its edit form shows it. The address can hold

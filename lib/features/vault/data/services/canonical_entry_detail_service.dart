@@ -1881,6 +1881,8 @@ class CanonicalEntryDetailService
           'memberSecret': sealed.bundle.memberSecret,
           'memberIndex': sealed.bundle.memberIndex,
           'agentDiscoveryChanged': sealed.discoveryChanged,
+          if (sealed.discoveryChanged)
+            'agentDiscovery': sealed.bundle.agentDiscovery,
           'deliveryPolicy': EntryType.mcp.deliveryPolicyWire(),
           'grantEnvelopes': const <Object>[],
           'scriptGrantPackages': const <Object>[],

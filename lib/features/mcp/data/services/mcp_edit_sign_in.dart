@@ -28,10 +28,14 @@ class McpEditSignIn {
 
   ({String entryId, String url, McpSignedIn signedIn})? _pending;
 
+  /// Raised by [clear]; a sign-in that finishes after it is not kept.
+  var _generation = 0;
+
   /// Signs in for the server at [url]; the discovery always starts at the
   /// new address, never from the saved entry.
   Future<McpSignInAccount> signIn(String entryId, String url) async {
     clear();
+    final generation = _generation;
     final server = readMcpSource(url).servers.firstOrNull;
     if (server == null ||
         server.url != url ||
@@ -53,6 +57,11 @@ class McpEditSignIn {
         serverUrl: url,
         clientMetadataUrl: clientMetadataUrl,
       );
+      // The page closed or the Vault locked while the code was exchanged.
+      if (generation != _generation) {
+        unawaited(discard(signedIn));
+        throw const McpException(McpErrorKind.signInNotCompleted);
+      }
       _pending = (entryId: entryId, url: url, signedIn: signedIn);
       return McpSignInAccount(
         signInHost: Uri.parse(signedIn.issuer).host,
@@ -83,6 +92,7 @@ class McpEditSignIn {
 
   /// Drops a pending sign-in and ends one still waiting in the browser.
   void clear() {
+    _generation++;
     _oauth.cancel();
     final pending = _pending;
     _pending = null;

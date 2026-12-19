@@ -121,6 +121,16 @@ void main() {
       expect(harness.opened.single.every((byte) => byte == 0), isTrue);
     });
 
+    test(
+      'a connection state this release does not know is not shown',
+      () async {
+        remote.body['connectionState'] = 'pausedByProvider';
+        final server = await load();
+        expect(server.status, isNull);
+        expect(server.tools, isNotEmpty);
+      },
+    );
+
     test('links the Key Entry of a server with an API key', () async {
       harness = McpReaderHarness(server: 'header');
       remote.body['tokenState'] = null;

@@ -18,9 +18,11 @@ void main() {
   late MockRevoker revoker;
   late McpEditSignIn signIn;
   final revokedAt = <String>[];
+  var clearAfterCallback = false;
 
   setUp(() {
     revokedAt.clear();
+    clearAfterCallback = false;
     provider = FakeMcpProvider()
       ..apiKey = (name: 'Authorization', value: 'Bearer synthetic-access')
       ..documents.addAll({
@@ -67,16 +69,18 @@ void main() {
         upstream: provider.upstream(),
         callbacks: callbacks,
         launch: (url) async {
-          scheduleMicrotask(
-            () => callbacks.accept(
+          scheduleMicrotask(() {
+            callbacks.accept(
               redirect.replace(
                 queryParameters: {
                   'code': 'synthetic-code',
                   'state': url.queryParameters['state'],
                 },
               ),
-            ),
-          );
+            );
+            // The page closes while the code is being exchanged.
+            if (clearAfterCallback) scheduleMicrotask(signIn.clear);
+          });
           return true;
         },
         clientName: 'Palladin',
@@ -102,6 +106,26 @@ void main() {
   test('a sign-in the edit drops ends at its own issuer', () async {
     await signIn.signIn('entry', fakeMcpUrl);
     signIn.clear();
+    await pumpEventQueue();
+    expect(revokedAt, ['https://auth.example.com']);
+    expect(
+      () => signIn.take('entry', fakeMcpUrl),
+      throwsA(isA<McpException>()),
+    );
+  });
+
+  test('a sign-in that finishes after a clear is ended, not kept', () async {
+    clearAfterCallback = true;
+    await expectLater(
+      signIn.signIn('entry', fakeMcpUrl),
+      throwsA(
+        isA<McpException>().having(
+          (error) => error.kind,
+          'kind',
+          McpErrorKind.signInNotCompleted,
+        ),
+      ),
+    );
     await pumpEventQueue();
     expect(revokedAt, ['https://auth.example.com']);
     expect(

@@ -196,7 +196,8 @@ class McpRepositoryImpl implements McpRepository {
       authKind: keyEntry == null ? McpAuthKind.oauth : McpAuthKind.apiKey,
       keyEntry: keyEntry,
       signInEntry: details.signInEntry,
-      status: McpConnectionStatus.values.byName(model.connectionState),
+      // A state this release does not know is only not shown.
+      status: McpConnectionStatus.values.asNameMap()[model.connectionState],
       lastRefreshedAt: switch (model.lastRefreshedAt) {
         null => null,
         final at => DateTime.parse(at).toLocal(),

@@ -587,6 +587,7 @@ void main() {
         expect(prepared.revision, '8');
         // Agents discover nothing new: the catalog key stays.
         expect(prepared.body['agentDiscoveryChanged'], isFalse);
+        expect(prepared.body.containsKey('agentDiscovery'), isFalse);
         prepared.secret.fillRange(0, prepared.secret.length, 0);
       });
 
@@ -603,6 +604,9 @@ void main() {
           ),
         );
         expect(renamed.body['agentDiscoveryChanged'], isTrue);
+        // The new Agent-visible projection travels with the flag.
+        expect(renamed.body['agentDiscovery'], isA<Map<String, dynamic>>());
+        renamed.secret.fillRange(0, renamed.secret.length, 0);
       });
 
       test('any other key change is refused and nothing is sent', () async {
