@@ -184,8 +184,8 @@ void main() {
     await open(tester, 'patryk', '/agents/$_shared');
     await tap(tester, 'Guardians');
     expect(find.byTooltip('Add guardian'), findsNothing);
-    expect(find.text('ania@example.com · Owner'), findsOneWidget);
-    expect(find.text('piotr@example.com · Guardian'), findsOneWidget);
+    expect(find.text('Owner'), findsOneWidget);
+    expect(find.text('Guardian'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.info_outline));
     await tester.pump(const Duration(milliseconds: 300));
     expect(

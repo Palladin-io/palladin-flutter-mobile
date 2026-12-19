@@ -383,9 +383,7 @@ class GuardiansPreview extends AgentGuardians {
 
   GuardianPerson? person(String? id) {
     final match = people.where((p) => p.id == id).firstOrNull;
-    return match == null
-        ? null
-        : (id: match.id, name: match.name, email: match.email);
+    return match == null ? null : (id: match.id, name: match.name);
   }
 
   Iterable<String> _vaultsOf(String userId) => vaultMembers.entries
@@ -452,7 +450,7 @@ class GuardiansPreview extends AgentGuardians {
   GuardianPerson get me => person(viewerId)!;
   @override
   List<GuardianPerson> get members => [
-    for (final p in people) (id: p.id, name: p.name, email: p.email),
+    for (final p in people) (id: p.id, name: p.name),
   ];
   @override
   bool get isAdministrator => viewerId == 'demo-user';

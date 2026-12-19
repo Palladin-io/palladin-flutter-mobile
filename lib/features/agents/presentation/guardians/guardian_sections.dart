@@ -52,13 +52,8 @@ class _GuardiansSectionState extends State<GuardiansSection> {
     final canAdd = data.isOwner && everyone.length < guardians.members.length;
     final query = _search.text.trim().toLowerCase();
     bool matches(GuardianPerson person) =>
-        '${guardianName(l10n, person)} '
-                '${person.email}'
-            .toLowerCase()
-            .contains(query);
+        guardianName(l10n, person).toLowerCase().contains(query);
     final showOwner = owner == null ? query.isEmpty : matches(owner);
-    String meta(GuardianPerson person, String role) =>
-        '${person.email} · $role';
     final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
@@ -103,9 +98,7 @@ class _GuardiansSectionState extends State<GuardiansSection> {
                 title: owner == null
                     ? l10n.guardiansNoOwner
                     : guardianName(l10n, owner),
-                subtitle: owner == null
-                    ? null
-                    : meta(owner, l10n.guardiansOwner),
+                subtitle: owner == null ? null : l10n.guardiansOwner,
                 trailing: data.canManage
                     ? GuardianIconAction(
                         icon: owner == null
@@ -123,7 +116,7 @@ class _GuardiansSectionState extends State<GuardiansSection> {
                 GuardianRow(
                   leading: GuardianAvatar(person: person),
                   title: guardianName(l10n, person),
-                  subtitle: meta(person, l10n.guardiansGuardian),
+                  subtitle: l10n.guardiansGuardian,
                   trailing: person.id == guardians.me.id
                       ? GuardianIconAction(
                           icon: Icons.logout,

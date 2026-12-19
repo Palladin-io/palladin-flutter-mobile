@@ -74,7 +74,7 @@ void main() {
     when(() => auth.state).thenReturn(
       _session(
         locked: false,
-        permissions: Permissions.agentManage | Permissions.readApiKey,
+        permissions: Permissions.readApiKey | Permissions.writeApiKey,
       ),
     );
     expect(await resolve(tester, '/agent-pairing/$_id'), '/');

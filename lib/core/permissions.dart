@@ -42,7 +42,8 @@ abstract final class Permissions {
   static const int readApiKey = 4096;
   static const int writeApiKey = 8192;
 
-  /// Mirrors web `canPairAgent`: pairing needs Agent management only. The
-  /// backend re-checks.
-  static bool canPairAgent(int permissions) => (permissions & agentOwn) != 0;
+  /// Mirrors web `canPairAgent`: Agent management or administration. Choosing
+  /// an existing API key also needs ReadApiKey; the backend re-checks.
+  static bool canPairAgent(int permissions) =>
+      (permissions & (agentOwn | agentManage)) != 0;
 }
