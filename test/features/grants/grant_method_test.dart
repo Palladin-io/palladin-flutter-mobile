@@ -57,7 +57,31 @@ void main() {
   });
 
   test('grantMethodsMask uses the protocol flag bits', () {
-    expect(grantMethodsMask(const [GrantMethod.inject, GrantMethod.hermes]), 12);
-    expect(grantMethodsMask(kGrantMethodsDisplayOrder), 31);
+    expect(grantMethodsMask(const [GrantMethod.get, GrantMethod.hermes]), 17);
+    expect(
+      grantMethodsMask(const [
+        GrantMethod.get,
+        GrantMethod.inject,
+        GrantMethod.hermes,
+      ]),
+      21,
+    );
+    expect(
+      grantMethodsMask(const [GrantMethod.hermes, GrantMethod.playwright]),
+      48,
+    );
+    expect(grantMethodsMask(kGrantMethodsDisplayOrder), 0x37);
+  });
+
+  test('MCP Call (bit 8) is not a delivery channel and is skipped', () {
+    final methods = parseGrantMethods('Get, Exec, Inject, Call, Hermes');
+    expect(methods, [
+      GrantMethod.get,
+      GrantMethod.exec,
+      GrantMethod.inject,
+      GrantMethod.hermes,
+    ]);
+    expect(grantMethodsMask(methods) & 8, 0);
+    expect(serializeGrantMethods(methods), 'Get, Exec, Inject, Hermes');
   });
 }
