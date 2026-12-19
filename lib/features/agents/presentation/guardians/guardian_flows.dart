@@ -123,6 +123,12 @@ class GuardianFlows {
 
   Future<void> removeGuardian(GuardianPerson person) async {
     final resigning = person.id == guardians.me.id;
+    final revoked = await guardians.removeGuardian(
+      agent.agentId,
+      person.id,
+      dryRun: true,
+    );
+    if (!context.mounted) return;
     final confirmed = await showGuardianSheet<bool>(
       context,
       GuardianConfirmSheet(
@@ -143,11 +149,7 @@ class GuardianFlows {
                 leading: GuardianAvatar(person: person),
                 title: person.name,
               ),
-        revoked: guardians.removeGuardian(
-          agent.agentId,
-          person.id,
-          dryRun: true,
-        ),
+        revoked: revoked,
         confirmLabel: resigning ? _l10n.guardiansResign : _l10n.guardiansRemove,
       ),
     );
@@ -177,18 +179,19 @@ class GuardianFlows {
     );
     if (chosen == null || chosen.isEmpty) return;
     // Showing a Vault never revokes access.
-    await _finish(() {
+    await _finish(() async {
       for (final vault in chosen.skip(1)) {
-        guardians.setVaultShown(agent.agentId, vault.id, true);
+        await guardians.setVaultShown(agent.agentId, vault.id, true);
       }
       return guardians.setVaultShown(agent.agentId, chosen.first.id, true);
     });
   }
 
   Future<void> setVaultShown(VaultEntity vault, bool shown) async {
-    RevokedAccess change({bool dryRun = false}) =>
+    Future<RevokedAccess> change({bool dryRun = false}) =>
         guardians.setVaultShown(agent.agentId, vault.id, shown, dryRun: dryRun);
-    final revoked = change(dryRun: true);
+    final revoked = await change(dryRun: true);
+    if (!context.mounted) return;
     if (revoked.count > 0) {
       final confirmed = await showGuardianSheet<bool>(
         context,
@@ -212,7 +215,7 @@ class GuardianFlows {
     required String confirmLabel,
     required List<GuardianPerson> people,
     required bool Function(List<GuardianPerson> chosen) confirmsVaults,
-    required RevokedAccess Function(
+    required Future<RevokedAccess> Function(
       List<GuardianPerson> people,
       Set<String> hidden,
       bool dryRun,
@@ -220,7 +223,7 @@ class GuardianFlows {
     apply,
     bool multiple = false,
     Widget Function(GuardianPerson person)? details,
-    RevokedAccess Function(GuardianPerson person)? revokedBy,
+    Future<RevokedAccess> Function(GuardianPerson person)? revokedBy,
   }) async {
     final anyVisible =
         current.otherVaults.isNotEmpty ||
@@ -283,14 +286,14 @@ class GuardianFlows {
     await _finish(() => apply(chosen, hidden, false));
   }
 
-  Future<void> _finish(RevokedAccess Function() apply) async {
+  Future<void> _finish(Future<RevokedAccess> Function() apply) async {
     if (!context.mounted) return;
     final name = agentDisplayName(_l10n, agent);
     // Stepping down can remove the Agent page below; the advice outlives it.
     final root = Navigator.of(context, rootNavigator: true);
     final router = GoRouter.maybeOf(context);
     final agents = getIt<AgentsCubit>();
-    final revoked = apply();
+    final revoked = await apply();
     await agents.refresh(ensureFresh: true);
     await getIt<NotificationCenterCubit>().refresh();
     if (agents.state.agentById(agent.agentId) == null) {

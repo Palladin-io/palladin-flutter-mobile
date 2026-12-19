@@ -693,42 +693,43 @@ class GuardiansPreview extends AgentGuardians {
   }
 
   @override
-  RevokedAccess setVaultShown(
+  Future<RevokedAccess> setVaultShown(
     String agentId,
     String vaultId,
     bool shown, {
     bool dryRun = false,
-  }) => _apply(() {
+  }) async => _apply(() {
     final showing = guards[agentId]!.shown.putIfAbsent(vaultId, () => {});
     shown ? showing.add(viewerId) : showing.remove(viewerId);
   }, dryRun: dryRun);
 
   @override
-  RevokedAccess addGuardians(
+  Future<RevokedAccess> addGuardians(
     String agentId,
     List<String> userIds, {
     Set<String> hiddenVaultIds = const {},
     bool dryRun = false,
-  }) => _apply(() {
+  }) async => _apply(() {
     final guard = guards[agentId]!;
     _hide(guard, hiddenVaultIds);
     guard.guardians.addAll(userIds);
   }, dryRun: dryRun);
 
   @override
-  RevokedAccess removeGuardian(
+  Future<RevokedAccess> removeGuardian(
     String agentId,
     String userId, {
     bool dryRun = false,
-  }) => _apply(() => guards[agentId]!.guardians.remove(userId), dryRun: dryRun);
+  }) async =>
+      _apply(() => guards[agentId]!.guardians.remove(userId), dryRun: dryRun);
 
   @override
-  RevokedAccess handOver(
+  Future<RevokedAccess> handOver(
     String agentId,
     String userId, {
     Set<String> hiddenVaultIds = const {},
     bool dryRun = false,
-  }) => _apply(() {
+  }) async => _apply(() {
     final guard = guards[agentId]!;
     _hide(guard, hiddenVaultIds);
     guard.guardians
@@ -738,11 +739,12 @@ class GuardiansPreview extends AgentGuardians {
   }, dryRun: dryRun);
 
   @override
-  RevokedAccess reassignOwner(
+  Future<RevokedAccess> reassignOwner(
     String agentId,
     String userId, {
     bool dryRun = false,
-  }) => _apply(() => _replaceOwner(guards[agentId]!, userId), dryRun: dryRun);
+  }) async =>
+      _apply(() => _replaceOwner(guards[agentId]!, userId), dryRun: dryRun);
 
   void _replaceOwner(PreviewGuard guard, String userId) {
     for (final MapEntry(key: vaultId, value: showing) in guard.shown.entries) {
@@ -763,11 +765,11 @@ class GuardiansPreview extends AgentGuardians {
   }
 
   @override
-  RevokedAccess removeMember(
+  Future<RevokedAccess> removeMember(
     String userId,
     Map<String, String> successors, {
     bool dryRun = false,
-  }) {
+  }) async {
     final owned = [
       for (final agent in ownedBy(userId))
         if (!agent.isDeactivated) agent.agentId,

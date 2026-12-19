@@ -69,11 +69,11 @@ class AgentGuardianship {
   bool get canDeactivate => isMine || isAdministrator;
 }
 
-/// Agent guardians (CVT-940). Design preview only: production registers no
-/// implementation, so every screen keeps its current behaviour.
+/// Agent guardians (CVT-940). Screens use it only when an implementation is
+/// registered; without one every screen keeps its previous behaviour.
 ///
 /// Mutations revoke access in Vaults nobody shows any more; with `dryRun` they
-/// only report what would be revoked.
+/// only report what would be revoked and change nothing.
 abstract class AgentGuardians extends ChangeNotifier {
   static AgentGuardians? get maybeInstance =>
       GetIt.instance.isRegistered<AgentGuardians>()
@@ -119,26 +119,26 @@ abstract class AgentGuardians extends ChangeNotifier {
   /// Vaults left hidden by the next approval; the approver becomes the owner.
   void hideOnApproval(Set<String> vaultIds);
 
-  RevokedAccess setVaultShown(
+  Future<RevokedAccess> setVaultShown(
     String agentId,
     String vaultId,
     bool shown, {
     bool dryRun = false,
   });
-  RevokedAccess addGuardians(
+  Future<RevokedAccess> addGuardians(
     String agentId,
     List<String> userIds, {
     Set<String> hiddenVaultIds = const {},
     bool dryRun = false,
   });
-  RevokedAccess removeGuardian(
+  Future<RevokedAccess> removeGuardian(
     String agentId,
     String userId, {
     bool dryRun = false,
   });
 
   /// The owner passes the Agent on and stays its guardian.
-  RevokedAccess handOver(
+  Future<RevokedAccess> handOver(
     String agentId,
     String userId, {
     Set<String> hiddenVaultIds = const {},
@@ -147,7 +147,7 @@ abstract class AgentGuardians extends ChangeNotifier {
 
   /// An administrator changes the owner, who then leaves the Agent. Of their
   /// Vaults the new owner keeps showing those they are in themselves.
-  RevokedAccess reassignOwner(
+  Future<RevokedAccess> reassignOwner(
     String agentId,
     String userId, {
     bool dryRun = false,
@@ -156,12 +156,21 @@ abstract class AgentGuardians extends ChangeNotifier {
   /// Removes a member. [successors] maps owned Agents to a new owner, as in
   /// [reassignOwner]; an Agent without one is deactivated. Agents the member
   /// owns that are already deactivated are deleted with them.
-  RevokedAccess removeMember(
+  Future<RevokedAccess> removeMember(
     String userId,
     Map<String, String> successors, {
     bool dryRun = false,
   });
 }
+
+/// Nothing revoked; also shown before the first preview arrives.
+const RevokedAccess noRevokedAccess = (
+  names: <String>[],
+  foreign: 0,
+  foreignVaults: 0,
+  hiddenVaults: <VaultEntity>[],
+  byAgent: <({String agentId, List<String> names, int foreign})>[],
+);
 
 extension RevokedAccessCount on RevokedAccess {
   int get count => names.length + foreign;

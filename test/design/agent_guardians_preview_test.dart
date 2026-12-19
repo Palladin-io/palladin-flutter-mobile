@@ -167,7 +167,7 @@ void main() {
 
   testWidgets('rotation counts for members of the Vault only', (tester) async {
     await open(tester, 'patryk', '/agents/$_shared');
-    preview.removeGuardian(_shared, 'demo-piotr');
+    await preview.removeGuardian(_shared, 'demo-piotr');
     await tap(tester, 'Piotr');
     expect(inboxBadge(tester), 1);
     await tester.tap(find.byIcon(Icons.notifications_outlined).last);

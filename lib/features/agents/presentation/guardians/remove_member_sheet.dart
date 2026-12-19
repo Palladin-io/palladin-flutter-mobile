@@ -65,16 +65,44 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     super.dispose();
   }
 
-  RevokedAccess _remove({bool dryRun = false}) => widget.guardians.removeMember(
-    widget.person.id,
-    {for (final entry in _owners.entries) entry.key: entry.value.id},
-    dryRun: dryRun,
-  );
+  Future<RevokedAccess> _remove({bool dryRun = false}) =>
+      widget.guardians.removeMember(widget.person.id, {
+        for (final entry in _owners.entries) entry.key: entry.value.id,
+      }, dryRun: dryRun);
+
+  /// The last preview stays on screen while the next one loads.
+  RevokedAccess _revoked = noRevokedAccess;
+  String? _previewKey;
+  bool _busy = false;
+
+  void _preview() {
+    final key = [
+      for (final entry in _owners.entries) '${entry.key}:${entry.value.id}',
+    ].join(',');
+    if (key == _previewKey) return;
+    _previewKey = key;
+    _remove(dryRun: true).then((revoked) {
+      if (mounted && _previewKey == key) setState(() => _revoked = revoked);
+    }, onError: (Object _) {});
+  }
+
+  Future<void> _confirm() async {
+    setState(() => _busy = true);
+    try {
+      await _remove();
+    } on Exception {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    getIt<AgentsCubit>().refresh(ensureFresh: true);
+    if (mounted) Navigator.of(context).pop(true);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final revoked = _remove(dryRun: true);
+    _preview();
+    final revoked = _revoked;
     final perAgent = <String, int>{
       for (final item in revoked.byAgent)
         item.agentId: item.names.length + item.foreign,
@@ -139,11 +167,8 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
       ),
       footer: SheetActionButtons(
         onCancel: () => Navigator.of(context).pop(false),
-        onConfirm: () {
-          _remove();
-          getIt<AgentsCubit>().refresh(ensureFresh: true);
-          Navigator.of(context).pop(true);
-        },
+        onConfirm: _busy ? null : _confirm,
+        busy: _busy,
         cancelLabel: l10n.vaultCancel,
         confirmLabel: l10n.guardiansRemove,
         confirmColor: AppColors.primaryAction,
