@@ -56,8 +56,9 @@ class GuardianSheetFooter extends StatelessWidget {
   static Widget? revokedZone(AppLocalizations l10n, RevokedAccess revoked) =>
       revoked.count == 0
       ? null
+      // Titles are uppercase like every WarningZone in the product.
       : WarningZone(
-          title: l10n.guardiansRevoked(revoked.count),
+          title: l10n.guardiansRevoked(revoked.count).toUpperCase(),
           message: revokedAccessMessage(l10n, revoked),
         );
 
@@ -214,7 +215,10 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
     return AppSheetFrame(
       title: widget.title,
       bodyPadding: guardianSheetBodyPadding,
+      // The search stays pinned; only the list scrolls below it.
+      scrollable: false,
       body: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppSearchField(
@@ -223,46 +227,60 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: AppSpacing.fieldGap),
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-              child: Text(
-                widget.emptyText(l10n),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.onSurfaceMuted(brightness),
-                ),
-              ),
-            )
-          else
-            AgentMetadataCard(
-              rows: [
-                for (final item in items)
-                  Semantics(
-                    inMutuallyExclusiveGroup: !widget.multiple,
-                    selected: _selected.contains(item),
-                    child: GuardianRow(
-                      leading: widget.leading(item),
-                      title: widget.label(l10n, item),
-                      trailing: widget.confirmLabel == null
-                          ? null
-                          : Icon(
-                              _selected.contains(item) ? on : off,
-                              size: 22,
-                              color: _selected.contains(item)
-                                  ? AppColors.brandRed
-                                  : AppColors.onSurfaceSubtle(brightness),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xxl,
+                      ),
+                      child: Text(
+                        widget.emptyText(l10n),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.onSurfaceMuted(brightness),
+                        ),
+                      ),
+                    )
+                  else
+                    AgentMetadataCard(
+                      rows: [
+                        for (final item in items)
+                          Semantics(
+                            inMutuallyExclusiveGroup: !widget.multiple,
+                            selected: _selected.contains(item),
+                            child: GuardianRow(
+                              leading: widget.leading(item),
+                              title: widget.label(l10n, item),
+                              trailing: widget.confirmLabel == null
+                                  ? null
+                                  : Icon(
+                                      _selected.contains(item) ? on : off,
+                                      size: 22,
+                                      color: _selected.contains(item)
+                                          ? AppColors.brandRed
+                                          : AppColors.onSurfaceSubtle(
+                                              brightness,
+                                            ),
+                                    ),
+                              onTap: () => _toggle(item),
                             ),
-                      onTap: () => _toggle(item),
+                          ),
+                      ],
                     ),
-                  ),
-              ],
+                  if (widget.details case final details?
+                      when _selected.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.section),
+                    details(_selected.first),
+                  ],
+                ],
+              ),
             ),
-          if (widget.details case final details? when _selected.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.section),
-            details(_selected.first),
-          ],
+          ),
         ],
       ),
       footer: switch (widget.confirmLabel) {
@@ -338,6 +356,7 @@ class _VisibleVaultsSheetState extends State<VisibleVaultsSheet> {
     return AppSheetFrame(
       title: l10n.guardiansVisibleVaults,
       bodyPadding: guardianSheetBodyPadding,
+      scrollable: false,
       headerTrailing: widget.vaults.length < _bulkThreshold
           ? null
           : GuardianRowAction(
@@ -421,7 +440,7 @@ class _VisibleVaultsSheetState extends State<VisibleVaultsSheet> {
       zone: !anyVisible
           ? GuardianSheetFooter.revokedZone(l10n, revoked)
           : WarningZone(
-              title: l10n.guardiansNamesRiskTitle,
+              title: l10n.guardiansNamesRiskTitle.toUpperCase(),
               message: [
                 l10n.guardiansNamesRisk(
                   widget.newcomers.length,
@@ -458,19 +477,23 @@ class RotationAdviceSheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return AppSheetFrame(
       title: l10n.guardiansRotationTitle,
+      scrollable: false,
       body: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GuardianSearch(
-            hint: l10n.vaultSearchHint,
-            builder: (context, matches) {
-              final rows = [
-                for (final vault in vaults)
-                  if (matches(vault.name))
-                    VaultVisibilityRow(vault: vault, shown: false),
-              ];
-              return rows.isEmpty ? null : AgentMetadataCard(rows: rows);
-            },
+          Flexible(
+            child: GuardianSearch(
+              hint: l10n.vaultSearchHint,
+              builder: (context, matches) {
+                final rows = [
+                  for (final vault in vaults)
+                    if (matches(vault.name))
+                      VaultVisibilityRow(vault: vault, shown: false),
+                ];
+                return rows.isEmpty ? null : AgentMetadataCard(rows: rows);
+              },
+            ),
           ),
           const SizedBox(height: AppSpacing.section),
           Text(

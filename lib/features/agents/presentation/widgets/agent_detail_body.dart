@@ -279,15 +279,9 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                   ),
               ],
             ),
-            _AgentDetailTab.guardians => ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenH,
-                vertical: AppSpacing.section,
-              ),
-              children: [
-                GuardiansSection(guardians: guardians!, agent: widget.agent),
-              ],
+            _AgentDetailTab.guardians => GuardiansSection(
+              guardians: guardians!,
+              agent: widget.agent,
             ),
             _AgentDetailTab.vaults => AgentVaultsTab(
               guardians: guardians!,

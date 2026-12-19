@@ -5,7 +5,7 @@ import '../../vault/domain/entities/vault_entity.dart';
 import 'entities/agent.dart';
 
 /// Organization member as named by guardianship screens.
-typedef GuardianPerson = ({String id, String name});
+typedef GuardianPerson = ({String id, String name, String email});
 
 /// Active access that a change revokes: names from the caller's Vaults and a
 /// count for other Vaults. [hiddenVaults] are the caller's Vaults the Agent no

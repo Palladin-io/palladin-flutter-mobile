@@ -85,6 +85,10 @@ class _VaultAgentsSheet extends StatelessWidget {
       return AppSheetFrame(
         title: l10n.guardiansVisibleTo,
         subtitle: Text(vault.name),
+        scrollable: false,
+        bodyPadding: guardianSheetBodyPadding.copyWith(
+          bottom: AppSpacing.lg + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         body: GuardianSearch(
           hint: l10n.agentsSearchHint,
           builder: (context, matches) {

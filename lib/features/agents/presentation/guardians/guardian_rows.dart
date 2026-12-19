@@ -69,7 +69,9 @@ class _GuardianSearchState extends State<GuardianSearch> {
       context,
       (text) => text.toLowerCase().contains(query),
     );
+    // The search stays pinned; only the list scrolls below it.
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppSearchField(
@@ -78,18 +80,25 @@ class _GuardianSearchState extends State<GuardianSearch> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: AppSpacing.fieldGap),
-        list ??
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-              child: Text(
-                AppLocalizations.of(context)!.searchResultsEmpty,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.onSurfaceMuted(Theme.of(context).brightness),
+        Flexible(
+          child: SingleChildScrollView(
+            child:
+                list ??
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                  child: Text(
+                    AppLocalizations.of(context)!.searchResultsEmpty,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.onSurfaceMuted(
+                        Theme.of(context).brightness,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
+          ),
+        ),
       ],
     );
   }
@@ -110,13 +119,10 @@ class GuardianRow extends StatelessWidget {
     this.subtitleColor,
     this.trailing,
     this.onTap,
-    this.badge,
   });
 
   final Widget leading;
 
-  /// Short label next to the title, e.g. a role.
-  final Widget? badge;
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
@@ -146,25 +152,15 @@ class GuardianRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.onSurface(brightness),
-                              ),
-                            ),
-                          ),
-                          if (badge != null) ...[
-                            const SizedBox(width: AppSpacing.innerGap),
-                            badge!,
-                          ],
-                        ],
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onSurface(brightness),
+                        ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: AppSpacing.xxs),

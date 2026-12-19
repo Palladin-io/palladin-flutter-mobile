@@ -6,7 +6,6 @@ import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_fab.dart';
 import '../../../../core/widgets/app_record_list.dart';
 import '../../../../core/widgets/app_search_field.dart';
-import '../../../../core/widgets/status_badge.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
 import '../../../vault/presentation/widgets/vault_card.dart';
@@ -50,31 +49,47 @@ class _GuardiansSectionState extends State<GuardiansSection> {
     final flows = GuardianFlows(context, guardians, widget.agent);
     final owner = data.owner;
     final everyone = {?owner?.id, for (final p in data.guardians) p.id};
+    final canAdd = data.isOwner && everyone.length < guardians.members.length;
     final query = _search.text.trim().toLowerCase();
     bool matches(GuardianPerson person) =>
-        guardianName(l10n, person).toLowerCase().contains(query);
+        '${guardianName(l10n, person)} '
+                '${person.email}'
+            .toLowerCase()
+            .contains(query);
     final showOwner = owner == null ? query.isEmpty : matches(owner);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    String meta(GuardianPerson person, String role) =>
+        '${person.email} · $role';
+    final list = ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.screenH,
+        AppSpacing.section,
+        AppSpacing.screenH,
+        canAdd ? AppFab.scrollClearance(context) : AppSpacing.section,
+      ),
       children: [
-        ...[
-          AppSearchField(
-            controller: _search,
-            hint: l10n.guardiansSearch,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: AppSpacing.fieldGap),
-        ],
-        GuardianSectionLabel(
-          l10n.guardiansTitle,
-          hint: [
-            (title: l10n.guardiansOwner, body: l10n.guardiansRoleOwnerHint),
-            (
-              title: l10n.guardiansGuardian,
-              body: l10n.guardiansRoleGuardianHint,
+        AppSearchField(
+          controller: _search,
+          hint: l10n.guardiansSearch,
+          onChanged: (_) => setState(() {}),
+          trailing: Tooltip(
+            richMessage: hintSpan([
+              (title: l10n.guardiansOwner, body: l10n.guardiansRoleOwnerHint),
+              (
+                title: l10n.guardiansGuardian,
+                body: l10n.guardiansRoleGuardianHint,
+              ),
+            ]),
+            triggerMode: TooltipTriggerMode.tap,
+            showDuration: const Duration(seconds: 10),
+            child: const Icon(
+              Icons.info_outline,
+              size: 18,
+              color: AppColors.textTertiaryMobile,
             ),
-          ],
+          ),
         ),
+        const SizedBox(height: AppSpacing.fieldGap),
         AgentMetadataCard(
           rows: [
             if (showOwner)
@@ -88,12 +103,9 @@ class _GuardiansSectionState extends State<GuardiansSection> {
                 title: owner == null
                     ? l10n.guardiansNoOwner
                     : guardianName(l10n, owner),
-                badge: owner == null
+                subtitle: owner == null
                     ? null
-                    : StatusBadge(
-                        label: l10n.guardiansOwner,
-                        color: AppColors.onSurfaceMuted(brightness),
-                      ),
+                    : meta(owner, l10n.guardiansOwner),
                 trailing: data.canManage
                     ? GuardianIconAction(
                         icon: owner == null
@@ -111,10 +123,7 @@ class _GuardiansSectionState extends State<GuardiansSection> {
                 GuardianRow(
                   leading: GuardianAvatar(person: person),
                   title: guardianName(l10n, person),
-                  badge: StatusBadge(
-                    label: l10n.guardiansGuardian,
-                    color: AppColors.onSurfaceMuted(brightness),
-                  ),
+                  subtitle: meta(person, l10n.guardiansGuardian),
                   trailing: person.id == guardians.me.id
                       ? GuardianIconAction(
                           icon: Icons.logout,
@@ -131,17 +140,21 @@ class _GuardiansSectionState extends State<GuardiansSection> {
                         )
                       : null,
                 ),
-            if (data.isOwner && everyone.length < guardians.members.length)
-              GuardianRow(
-                leading: Icon(
-                  Icons.person_add_alt_outlined,
-                  size: 20,
-                  color: AppColors.onSurface(brightness),
-                ),
-                title: l10n.guardiansAdd,
-                onTap: flows.addGuardians,
-              ),
           ],
+        ),
+      ],
+    );
+    if (!canAdd) return list;
+    return Stack(
+      children: [
+        Positioned.fill(child: list),
+        Positioned(
+          right: AppSpacing.screenH,
+          bottom: AppFab.overlayInset(context),
+          child: AppFab(
+            onPressed: flows.addGuardians,
+            tooltip: l10n.guardiansAdd,
+          ),
         ),
       ],
     );

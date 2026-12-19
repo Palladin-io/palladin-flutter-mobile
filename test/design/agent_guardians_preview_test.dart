@@ -103,7 +103,7 @@ void main() {
   testWidgets('first guardian confirms the visible Vaults', (tester) async {
     await open(tester, 'patryk', '/agents/$_personal');
     await tap(tester, 'Guardians');
-    await tap(tester, 'Add guardian');
+    await tapTip(tester, 'Add guardian');
     await tap(tester, 'Ania Kowalska');
     await tap(tester, 'Next');
     expect(
@@ -133,7 +133,7 @@ void main() {
     expect(preview.isVaultVisible(_shared, 'demo-vault-b'), isTrue);
 
     await hideVault(tester, 'Marketing');
-    expect(find.text('Accesses to revoke: 1'), findsOneWidget);
+    expect(find.text('ACCESSES TO REVOKE: 1'), findsOneWidget);
     await tap(tester, 'Hide vault', index: 1);
     expect(find.text('Key rotation recommended'), findsOneWidget);
     expect(preview.isVaultVisible(_shared, 'demo-vault-a'), isFalse);
@@ -147,7 +147,7 @@ void main() {
     await tap(tester, 'Visible Vaults');
     for (final name in ['Kadry', 'Umowy']) {
       await hideVault(tester, name);
-      expect(find.textContaining('Accesses to revoke'), findsNothing);
+      expect(find.textContaining('ACCESSES TO REVOKE'), findsNothing);
       expect(find.text('Key rotation recommended'), findsOneWidget);
       await tap(tester, 'Done');
     }
@@ -176,9 +176,9 @@ void main() {
   ) async {
     await open(tester, 'patryk', '/agents/$_shared');
     await tap(tester, 'Guardians');
-    expect(find.text('Add guardian'), findsNothing);
-    expect(find.text('Owner'), findsOneWidget);
-    expect(find.text('Guardian'), findsOneWidget);
+    expect(find.byTooltip('Add guardian'), findsNothing);
+    expect(find.text('ania@example.com · Owner'), findsOneWidget);
+    expect(find.text('piotr@example.com · Guardian'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.info_outline));
     await tester.pump(const Duration(milliseconds: 300));
     expect(
@@ -391,8 +391,13 @@ void main() {
   ) async {
     await open(tester, 'patryk', '/agents/$_personal', scenario: 'team');
     await tap(tester, 'Guardians');
-    await tap(tester, 'Add guardian');
+    await tapTip(tester, 'Add guardian');
     expect(find.text('Search people…'), findsNWidgets(2));
+    final search = find.text('Search people…').last;
+    final pinned = tester.getTopLeft(search);
+    await tester.drag(find.text('Bartosz Krawczyk'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(search), pinned, reason: 'only the list scrolls');
     await tap(tester, 'Zofia Nowicka');
     expect(find.byIcon(Icons.check_box), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Ewa');
