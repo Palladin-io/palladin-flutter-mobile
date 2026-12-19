@@ -201,8 +201,8 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     if (revoked.count == 0 && solo == 0) return null;
     final brightness = Theme.of(context).brightness;
     final titleStyle = TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
       color: AppColors.onSurface(brightness),
     );
     // Only the number is red.
