@@ -23,6 +23,10 @@ enum EntryType {
   /// Payment card details stored only inside the encrypted Entry payload.
   creditCard,
 
+  /// Passkey (WebAuthn credential) for an external service. Arrives from a
+  /// registration or an import, never from the Add Entry form.
+  passkey,
+
   /// Connection to a remote MCP server. It has its own detail, update and
   /// grant flows; see [EntryTypeExtension.isGeneric].
   mcp,
@@ -44,6 +48,7 @@ extension EntryTypeExtension on EntryType {
     EntryType.credential => 1,
     EntryType.script => 2,
     EntryType.creditCard => 3,
+    EntryType.passkey => 4,
     EntryType.mcp => 5,
     // Local only: a future ordinal here would become valid after an update.
     EntryType.unsupported => -1,
@@ -53,7 +58,7 @@ extension EntryTypeExtension on EntryType {
   /// runtime receives it only through the atomic Script execution package.
   String deliveryPolicyWire() => switch (this) {
     EntryType.script => 'execOnly',
-    EntryType.creditCard => 'injectOnly',
+    EntryType.creditCard || EntryType.passkey => 'injectOnly',
     EntryType.mcp => 'callOnly',
     EntryType.key || EntryType.credential => 'standard',
     EntryType.unsupported => throw const FormatException(
@@ -63,7 +68,7 @@ extension EntryTypeExtension on EntryType {
 
   int deliveryPolicyCode() => switch (this) {
     EntryType.script => 1,
-    EntryType.creditCard => 2,
+    EntryType.creditCard || EntryType.passkey => 2,
     EntryType.mcp => 3,
     EntryType.key || EntryType.credential => 0,
     EntryType.unsupported => throw const FormatException(
@@ -71,11 +76,17 @@ extension EntryTypeExtension on EntryType {
     ),
   };
 
+  /// Whether the Entry can be shared, granted to an Agent, referenced by a
+  /// Script, exported or imported.
+  bool get isTransferable =>
+      this != EntryType.passkey && this != EntryType.unsupported;
+
   static EntryType fromWire(int value) => switch (value) {
     0 => EntryType.key,
     1 => EntryType.credential,
     2 => EntryType.script,
     3 => EntryType.creditCard,
+    4 => EntryType.passkey,
     5 => EntryType.mcp,
     _ => EntryType.unsupported,
   };
@@ -90,6 +101,7 @@ extension EntryTypeExtension on EntryType {
     'creditCard' ||
     'CREDIT_CARD' ||
     '3' => EntryType.creditCard,
+    'Passkey' || 'passkey' || 'PASSKEY' || '4' => EntryType.passkey,
     'Mcp' || 'mcp' || 'MCP' || '5' => EntryType.mcp,
     _ => EntryType.unsupported,
   };

@@ -6944,4 +6944,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpErrorSignInUnavailable => 'This address offers no sign-in';
+
+  @override
+  String get entryTypePasskey => 'Passkey';
+
+  @override
+  String get entryFilterCredentials => 'Logins';
+
+  @override
+  String get entryFilterPasskeys => 'Passkeys';
+
+  @override
+  String get entryFilterKeys => 'Keys';
+
+  @override
+  String get entryFilterScripts => 'Scripts';
+
+  @override
+  String get entryFilterCreditCards => 'Credit cards';
+
+  @override
+  String get passkeyServiceLabel => 'Service';
+
+  @override
+  String get passkeyAccountLabel => 'Account';
+
+  @override
+  String get passkeySignatureLabel => 'Signature';
+
+  @override
+  String passkeySignaturePostQuantum(String algorithm) {
+    return 'Post-quantum ($algorithm)';
+  }
+
+  @override
+  String passkeySignatureStandard(String algorithm) {
+    return 'Standard ($algorithm)';
+  }
+
+  @override
+  String get passkeyCreatedLabel => 'Created';
+
+  @override
+  String get passkeyPrivateKeyLabel => 'Private key';
+
+  @override
+  String get passkeyPrivateKeyDanger =>
+      'Anyone with this key can sign in to this account.';
+
+  @override
+  String get approvalErrorPasskey => 'Agents cannot use passkeys yet.';
 }

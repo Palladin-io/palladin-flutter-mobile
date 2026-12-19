@@ -14,6 +14,7 @@ enum VaultEntryType {
   credential,
   script,
   creditCard,
+  passkey,
   mcp,
 
   /// Reported by the core for an unknown type in a MemberIndex only; no
@@ -25,6 +26,7 @@ enum VaultEntryType {
     'credential' => credential,
     'script' => script,
     'creditCard' => creditCard,
+    'passkey' => passkey,
     'mcp' => mcp,
     _ => throw VaultPlaintextFormatException('Unknown entryType.'),
   };
@@ -519,6 +521,30 @@ final class CreditCardSecretContent extends MemberSecretContent {
   };
 }
 
+/// Passkey content is carried as read: an edit changes only the notes, so every
+/// other field, including ones the UI never shows, is written back unchanged.
+final class PasskeySecretContent extends MemberSecretContent {
+  const PasskeySecretContent({
+    required this.values,
+    required super.customFields,
+  });
+
+  /// Every content field except `customFields`.
+  final Map<String, Object?> values;
+
+  @override
+  Map<String, Object?> toJson() => {
+    ...values,
+    'customFields': customFields.map((field) => field.toJson()).toList(),
+  };
+
+  @override
+  Map<String, Object?> fieldValues() => {
+    for (final entry in values.entries)
+      entry.key == 'notes' ? 'notes' : 'passkey.${entry.key}': entry.value,
+  };
+}
+
 /// Canonical complete Entry state and exact Agent policy.
 final class MemberSecret {
   MemberSecret({
@@ -606,7 +632,7 @@ final class MemberSecret {
 
   void _validateMode(String id, AgentFieldAccess access) {
     final allowed = switch (id) {
-      'creditCard.cvv' => {AgentFieldAccess.never},
+      'creditCard.cvv' || 'passkey.fido2Extensions' => {AgentFieldAccess.never},
       'memberLabel' || 'icon' || 'color' => {AgentFieldAccess.never},
       'description' => {AgentFieldAccess.never, AgentFieldAccess.discovery},
       'entryType' ||
@@ -639,7 +665,16 @@ final class MemberSecret {
         AgentFieldAccess.never,
         AgentFieldAccess.discovery,
       },
+      'passkey.rpId' || 'passkey.username' => {
+        AgentFieldAccess.never,
+        AgentFieldAccess.discovery,
+        AgentFieldAccess.onGrantRuntime,
+      },
       _ when id.startsWith('custom:') => _customAllowed(id),
+      _ when entryType == VaultEntryType.passkey => {
+        AgentFieldAccess.never,
+        AgentFieldAccess.onGrantRuntime,
+      },
       _ => {AgentFieldAccess.never, AgentFieldAccess.onGrantValue},
     };
     if (!allowed.contains(access)) {
@@ -665,6 +700,9 @@ final class MemberSecret {
           AgentFieldAccess.discovery,
       },
       'totp' => {AgentFieldAccess.never, AgentFieldAccess.onGrantDerived},
+      'text' || 'multiline' || 'concealed'
+          when entryType == VaultEntryType.passkey =>
+        {AgentFieldAccess.never, AgentFieldAccess.onGrantRuntime},
       'text' || 'multiline' || 'concealed' => {
         AgentFieldAccess.never,
         if (entryType == VaultEntryType.script ||

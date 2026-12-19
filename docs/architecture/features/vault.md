@@ -77,8 +77,9 @@ insets used by other screens. The remembered view is a
 device-local UI preference and persists no decrypted library content.
 
 Global Entries joins the accessible Vault list with active, non-corrupt runtime
-MemberIndex records. Search is the only exposed filter and alphabetical ordering
-stays local. Sliver list
+MemberIndex records. Search and one Entry type filter (`EntryTypeFilter`, behind
+the search field's `tune` toggle) are exposed, as in the per-Vault list;
+alphabetical ordering stays local. Sliver list
 rendering is lazy, while the full supported index remains searchable. Per-Vault
 sync failures are isolated; index invalidations re-read the authoritative runtime
 projection, and lock/disposal fences late completions and wipes borrowed key
@@ -105,6 +106,24 @@ subtitle in its header. The sheet dismisses on lock,
 shows list errors, and offers first-Vault creation when no Vault exists. Pushed
 creation/details return to the global list. Search/scroll controllers belong to
 the library route and are cleared on lock even while the Vaults segment is active.
+
+### Passkeys
+
+A passkey (`EntryType.passkey`, ordinal 4, always `injectOnly`) is never created
+by a form. Lists and the header name its type and account; search matches the
+name, service (`rpId`) and account through MemberIndex. Details show service,
+account, signature, creation date, notes and the private key, which is masked
+like a password, needs no second authentication and shows `PasskeyDangerZone`
+while revealed (product-owner decision of 2026-12-15).
+
+Edit changes only the name, icon, description and notes.
+`PasskeySecretContent` carries every other content field and the field policy
+unchanged, so data this app never shows (for example `fido2Extensions`)
+survives. `EntryType.isTransferable` gates what the shared core refuses for a
+passkey: sharing, Agent grants, Script references and, until they are
+implemented, export (counted as skipped) and import. Its Details page
+therefore has no Agents or Sharing tab, and System AutoFill offers only
+Credentials.
 
 ### Entry types from newer releases
 

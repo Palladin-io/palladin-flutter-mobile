@@ -5718,5 +5718,22 @@
   "mcpAddWaiting": "Waiting for sign-in",
   "mcpAddNotCompleted": "Sign-in not completed",
   "mcpAddUseApiKey": "Use an API key",
-  "mcpErrorSignInUnavailable": "This address offers no sign-in"
+  "mcpErrorSignInUnavailable": "This address offers no sign-in",
+  "entryTypePasskey": "Passkey",
+  "entryFilterCredentials": "Logins",
+  "entryFilterPasskeys": "Passkeys",
+  "entryFilterKeys": "Keys",
+  "entryFilterScripts": "Scripts",
+  "entryFilterCreditCards": "Credit cards",
+  "passkeyServiceLabel": "Service",
+  "passkeyAccountLabel": "Account",
+  "passkeySignatureLabel": "Signature",
+  "passkeySignaturePostQuantum": "Post-quantum ({algorithm})",
+  "@passkeySignaturePostQuantum": {"placeholders": {"algorithm": {"type": "String"}}},
+  "passkeySignatureStandard": "Standard ({algorithm})",
+  "@passkeySignatureStandard": {"placeholders": {"algorithm": {"type": "String"}}},
+  "passkeyCreatedLabel": "Created",
+  "passkeyPrivateKeyLabel": "Private key",
+  "passkeyPrivateKeyDanger": "Anyone with this key can sign in to this account.",
+  "approvalErrorPasskey": "Agents cannot use passkeys yet."
 }

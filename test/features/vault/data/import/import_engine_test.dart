@@ -11,50 +11,65 @@ Uint8List _bytes(String s) => Uint8List.fromList(utf8.encode(s));
 
 ParsedFile _parsed(String s) {
   final outcome = ImportEngine.parse(_bytes(s));
-  expect(outcome, isA<ImportParsed>(),
-      reason: 'expected ImportParsed, got ${outcome.runtimeType}');
+  expect(
+    outcome,
+    isA<ImportParsed>(),
+    reason: 'expected ImportParsed, got ${outcome.runtimeType}',
+  );
   return (outcome as ImportParsed).result;
 }
 
 void main() {
-  test('Palladin JSON marks an unknown type and drops its secret', () {
-    final result = _parsed(
-      jsonEncode({
-        'vaults': [
-          {
-            'name': 'Dev',
-            'entries': [
-              {'type': '1', 'name': 'GitHub', 'password': 'p'},
-              {'type': 'passkey', 'name': 'VPN', 'password': 'p'},
-            ],
-          },
-        ],
-      }),
-    );
-    expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
-      ('GitHub', false),
-      ('VPN', true),
-    ]);
-    expect(result.entries.last.password, isNull);
-  });
+  test(
+    'Palladin JSON marks a passkey and an unknown type and drops its secret',
+    () {
+      final result = _parsed(
+        jsonEncode({
+          'vaults': [
+            {
+              'name': 'Dev',
+              'entries': [
+                {'type': '1', 'name': 'GitHub', 'password': 'p'},
+                {'type': 'passkey', 'name': 'Passkey', 'password': 'p'},
+                {'type': '4', 'name': 'Exported passkey', 'password': 'p'},
+                {'type': 'mcp', 'name': 'VPN', 'password': 'p'},
+              ],
+            },
+          ],
+        }),
+      );
+      expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
+        ('GitHub', false),
+        ('Passkey', true),
+        ('Exported passkey', true),
+        ('VPN', true),
+      ]);
+      expect(result.entries.last.password, isNull);
+    },
+  );
 
-  test('Palladin CSV marks an unknown type and drops its secret', () {
-    final result = _parsed(
-      'name,url,username,password,note,totp,folder,state,revision,historical,'
-      'type,cardholderName,cardNumber\n'
-      'GitHub,,octocat,p,,,Dev,active,1,false,1,,\n'
-      'Untyped,,octocat,p,,,Dev,active,1,false,,,\n'
-      'VPN,,alice,p,,,Dev,active,1,false,4,,\n',
-    );
-    expect(result.format, ImportFormat.palladinCsv);
-    expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
-      ('GitHub', false),
-      ('Untyped', false),
-      ('VPN', true),
-    ]);
-    expect(result.entries.last.password, isNull);
-    expect(result.entries.last.username, isNull);
-  });
+  test(
+    'Palladin CSV marks a passkey and an unknown type and drops its secret',
+    () {
+      final result = _parsed(
+        'name,url,username,password,note,totp,folder,state,revision,historical,'
+        'type,cardholderName,cardNumber\n'
+        'GitHub,,octocat,p,,,Dev,active,1,false,1,,\n'
+        'Untyped,,octocat,p,,,Dev,active,1,false,,,\n'
+        'VPN,,alice,p,,,Dev,active,1,false,5,,\n'
+        'Passkey,,alice,p,,,Dev,active,1,false,4,,\n',
+      );
+      expect(result.format, ImportFormat.palladinCsv);
+      expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
+        ('GitHub', false),
+        ('Untyped', false),
+        ('VPN', true),
+        ('Passkey', true),
+      ]);
+      expect(result.entries.last.password, isNull);
+      expect(result.entries.last.username, isNull);
+    },
+  );
 
   test('the type column of another manager keeps its rows importable', () {
     final proton = _parsed(
@@ -74,7 +89,8 @@ void main() {
 
   group('CSV detection + parsing', () {
     test('generic / chromium CSV', () {
-      const csv = 'name,url,username,password,note\n'
+      const csv =
+          'name,url,username,password,note\n'
           'GitHub,https://github.com,octocat,S3cr3t!,personal';
       final result = _parsed(csv);
       expect(result.format, ImportFormat.genericCsv);
@@ -88,7 +104,8 @@ void main() {
     });
 
     test('generic CSV handles a quoted multi-line note', () {
-      const csv = 'name,url,username,password,note\n'
+      const csv =
+          'name,url,username,password,note\n'
           'AWS,https://console.aws.amazon.com,admin@acme.io,pw,"multi,\nline notes"';
       final result = _parsed(csv);
       expect(result.entries, hasLength(1));
@@ -96,7 +113,8 @@ void main() {
     });
 
     test('strips a leading UTF-8 BOM', () {
-      const csv = '﻿name,url,username,password,note\n'
+      const csv =
+          '﻿name,url,username,password,note\n'
           'GitHub,https://github.com,octocat,pw,';
       final result = _parsed(csv);
       expect(result.format, ImportFormat.genericCsv);
@@ -116,13 +134,16 @@ void main() {
     });
 
     test('Safari CSV — maps OTPAuth to a passthrough otpauth URI', () {
-      const csv = 'Title,URL,Username,Password,Notes,OTPAuth\n'
+      const csv =
+          'Title,URL,Username,Password,Notes,OTPAuth\n'
           'GitHub,https://github.com,octocat,S3cr3t!,,'
           'otpauth://totp/GitHub:octocat?secret=JBSWY3DPEHPK3PXP&issuer=GitHub';
       final result = _parsed(csv);
       expect(result.format, ImportFormat.safariCsv);
-      expect(result.entries.first.totp,
-          startsWith('otpauth://totp/GitHub:octocat'));
+      expect(
+        result.entries.first.totp,
+        startsWith('otpauth://totp/GitHub:octocat'),
+      );
     });
 
     test('Bitwarden CSV', () {
@@ -138,7 +159,8 @@ void main() {
     });
 
     test('LastPass CSV — secure note (url == http://sn) is skipped', () {
-      const csv = 'url,username,password,totp,extra,name,grouping,fav\n'
+      const csv =
+          'url,username,password,totp,extra,name,grouping,fav\n'
           'https://github.com,octocat,S3cr3t!,,notes,GitHub,Work,0\n'
           'http://sn,,,,secure note body,My Note,Notes,0';
       final result = _parsed(csv);
@@ -196,7 +218,8 @@ void main() {
     });
 
     test('RoboForm CSV', () {
-      const csv = 'Name,Url,Login,Pwd,Note,Folder\n'
+      const csv =
+          'Name,Url,Login,Pwd,Note,Folder\n'
           'GitHub,https://github.com,octocat,S3cr3t!,note,Dev';
       final result = _parsed(csv);
       expect(result.format, ImportFormat.roboformCsv);
@@ -206,7 +229,8 @@ void main() {
     });
 
     test('Palladin CSV round-trips totp + folder', () {
-      const csv = 'name,url,username,password,note,totp,folder\n'
+      const csv =
+          'name,url,username,password,note,totp,folder\n'
           'GitHub,https://github.com,octocat,S3cr3t!,note,'
           'otpauth://totp/x?secret=ABC,Dev';
       final result = _parsed(csv);
@@ -216,15 +240,18 @@ void main() {
       expect(e.folder, 'Dev');
     });
 
-    test('row with only a password yields a null name (UI supplies fallback)',
-        () {
-      const csv = 'name,url,username,password,note\n'
-          ',,,S3cr3t!,';
-      final result = _parsed(csv);
-      final e = result.entries.first;
-      expect(e.name, isNull);
-      expect(e.password, 'S3cr3t!');
-    });
+    test(
+      'row with only a password yields a null name (UI supplies fallback)',
+      () {
+        const csv =
+            'name,url,username,password,note\n'
+            ',,,S3cr3t!,';
+        final result = _parsed(csv);
+        final e = result.entries.first;
+        expect(e.name, isNull);
+        expect(e.password, 'S3cr3t!');
+      },
+    );
 
     test('unrecognised CSV yields a manual-mapping outcome', () {
       const csv = 'col_a,col_b,col_c\nfoo,bar,baz';
@@ -254,7 +281,7 @@ void main() {
       final json = jsonEncode({
         'encrypted': false,
         'folders': [
-          {'id': 'f1', 'name': 'Work'}
+          {'id': 'f1', 'name': 'Work'},
         ],
         'items': [
           {
@@ -265,19 +292,15 @@ void main() {
             'login': {
               'uris': [
                 {'uri': 'https://github.com'},
-                {'uri': 'https://gist.github.com'}
+                {'uri': 'https://gist.github.com'},
               ],
               'username': 'octocat',
               'password': 'S3cr3t!',
-              'totp': 'otpauth://totp/x?secret=ABC'
-            }
+              'totp': 'otpauth://totp/x?secret=ABC',
+            },
           },
-          {
-            'type': 2,
-            'name': 'A secure note',
-            'notes': 'not a login'
-          }
-        ]
+          {'type': 2, 'name': 'A secure note', 'notes': 'not a login'},
+        ],
       });
       final result = _parsed(json);
       expect(result.format, ImportFormat.bitwardenJson);
@@ -300,10 +323,10 @@ void main() {
             'login_url': 'https://github.com',
             'notes': 'note',
             'folders': [
-              {'folder': 'Dev'}
-            ]
-          }
-        ]
+              {'folder': 'Dev'},
+            ],
+          },
+        ],
       });
       final result = _parsed(json);
       expect(result.format, ImportFormat.keeperJson);
@@ -324,13 +347,13 @@ void main() {
                     'itemEmail': 'octo@acme.io',
                     'password': 'S3cr3t!',
                     'urls': ['https://github.com'],
-                    'totpUri': 'otpauth://totp/x?secret=ABC'
-                  }
-                }
-              }
-            ]
-          }
-        }
+                    'totpUri': 'otpauth://totp/x?secret=ABC',
+                  },
+                },
+              },
+            ],
+          },
+        },
       });
       final result = _parsed(json);
       expect(result.format, ImportFormat.protonPassJson);
@@ -350,10 +373,10 @@ void main() {
               {'type': 'username', 'value': 'octocat'},
               {'type': 'password', 'value': 'S3cr3t!'},
               {'type': 'url', 'value': 'https://github.com'},
-              {'type': 'totp', 'value': 'otpauth://totp/x?secret=ABC'}
-            ]
-          }
-        ]
+              {'type': 'totp', 'value': 'otpauth://totp/x?secret=ABC'},
+            ],
+          },
+        ],
       });
       final result = _parsed(json);
       expect(result.format, ImportFormat.enpassJson);
@@ -377,11 +400,11 @@ void main() {
                 'username': 'octocat',
                 'password': 'S3cr3t!',
                 'urlDomain': 'github.com',
-                'totp': 'otpauth://totp/x?secret=ABC'
-              }
-            ]
-          }
-        ]
+                'totp': 'otpauth://totp/x?secret=ABC',
+              },
+            ],
+          },
+        ],
       });
       final result = _parsed(json);
       expect(result.format, ImportFormat.palladinJson);
@@ -434,13 +457,13 @@ void main() {
                       'title': 'GitHub',
                       'url': 'https://github.com',
                       'urls': [
-                        {'label': 'website', 'url': 'https://github.com'}
-                      ]
+                        {'label': 'website', 'url': 'https://github.com'},
+                      ],
                     },
                     'details': {
                       'loginFields': [
                         {'value': 'octocat', 'designation': 'username'},
-                        {'value': 'S3cr3t!', 'designation': 'password'}
+                        {'value': 'S3cr3t!', 'designation': 'password'},
                       ],
                       'notesPlain': 'note',
                       'sections': [
@@ -448,22 +471,24 @@ void main() {
                           'fields': [
                             {
                               'id': 'TOTP_abc',
-                              'value': 'otpauth://totp/x?secret=ABC'
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
+                              'value': 'otpauth://totp/x?secret=ABC',
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
       });
 
       final archive = Archive();
-      final attrs = utf8.encode('{"description":"1Password Unencrypted Export"}');
+      final attrs = utf8.encode(
+        '{"description":"1Password Unencrypted Export"}',
+      );
       archive.addFile(ArchiveFile('export.attributes', attrs.length, attrs));
       final data = utf8.encode(exportData);
       archive.addFile(ArchiveFile('export.data', data.length, data));
@@ -498,9 +523,14 @@ void main() {
 
   group('unsupported files', () {
     test('empty file', () {
-      expect(ImportEngine.parse(Uint8List(0)),
-          isA<ImportUnsupported>().having((o) => o.reason, 'reason',
-              ImportUnsupportedReason.empty));
+      expect(
+        ImportEngine.parse(Uint8List(0)),
+        isA<ImportUnsupported>().having(
+          (o) => o.reason,
+          'reason',
+          ImportUnsupportedReason.empty,
+        ),
+      );
     });
 
     test('binary / random bytes are unrecognised', () {
@@ -513,7 +543,8 @@ void main() {
     test('derives domain from reverse-DNS package id', () {
       expect(
         ImportNormalizer.hostFrom(
-            'android://zQxb6hXv1MJiC1Yyotdhi8HP@com.facebook.katana/'),
+          'android://zQxb6hXv1MJiC1Yyotdhi8HP@com.facebook.katana/',
+        ),
         'facebook.com',
       );
       expect(

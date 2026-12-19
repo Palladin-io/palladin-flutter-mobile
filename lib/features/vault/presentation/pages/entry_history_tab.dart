@@ -19,10 +19,12 @@ import '../../data/services/encrypted_presentation_asset_service.dart';
 import '../../data/services/entry_history_service.dart';
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/passkey_payload.dart';
 import '../../domain/entities/totp_config.dart';
 import '../cubit/entry_history_cubit.dart';
 import '../widgets/encrypted_asset_image.dart';
 import '../widgets/entry_field_row.dart';
+import '../widgets/passkey_fields.dart';
 import '../widgets/totp_display.dart';
 import '../widgets/vault_visuals.dart';
 
@@ -408,7 +410,7 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
         : widget.entry.type;
     final fields = <Widget>[];
 
-    void add(String label, Widget value) {
+    void addRow(Widget row) {
       if (fields.isNotEmpty) {
         fields.add(
           Divider(
@@ -418,8 +420,11 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
           ),
         );
       }
-      fields.add(_HistoryField(label: label, child: value));
+      fields.add(row);
     }
+
+    void add(String label, Widget value) =>
+        addRow(_HistoryField(label: label, child: value));
 
     final label = secret['memberLabel'] as String? ?? '';
     add(
@@ -554,6 +559,18 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
           l10n.entryBillingAddressLabel,
           payload['billingAddress'],
           Icons.home,
+        );
+      case EntryType.passkey:
+        final passkey = PasskeyPayload.fromJson(payload);
+        passkeyIdentityFields(l10n, passkey).forEach(addRow);
+        addRow(
+          PasskeyPrivateKeyField(
+            value: passkey.privateKey,
+            revealed: _mainSecretRevealed,
+            onToggleReveal: () =>
+                setState(() => _mainSecretRevealed = !_mainSecretRevealed),
+            onCopy: () => _copy(passkey.privateKey),
+          ),
         );
       case EntryType.mcp:
       case EntryType.unsupported:
@@ -850,6 +867,7 @@ String _typeLabel(AppLocalizations l10n, EntryType type) => switch (type) {
   EntryType.credential => l10n.entryTypeCredential,
   EntryType.script => l10n.entryTypeScript,
   EntryType.creditCard => l10n.entryTypeCreditCard,
+  EntryType.passkey => l10n.entryTypePasskey,
   EntryType.mcp => l10n.mcpType,
   EntryType.unsupported => l10n.entryTypeUnsupported,
 };

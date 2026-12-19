@@ -24,7 +24,7 @@ void main() {
     expect(EntryType.mcp.toWire(), 5);
     expect(EntryType.mcp.deliveryPolicyWire(), 'callOnly');
     expect(EntryType.mcp.isGeneric, isFalse);
-    expect(EntryTypeExtension.fromWire(4), EntryType.unsupported);
+    expect(EntryTypeExtension.fromWire(6), EntryType.unsupported);
   });
 
   test('the type enums share their order', () {

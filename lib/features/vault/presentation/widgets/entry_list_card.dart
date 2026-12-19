@@ -8,6 +8,7 @@ import '../../../mcp/presentation/cubit/mcp_server_states_cubit.dart';
 import '../../../mcp/presentation/widgets/mcp_attention_badge.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
+import '../passkey_subtitle.dart';
 import 'entry_field_row.dart';
 import 'entry_list_icon.dart';
 import 'entry_username_label.dart';
@@ -71,6 +72,8 @@ class EntryListCard extends StatelessWidget {
   /// Attention badges of MCP server rows; null where the member cannot see
   /// server states.
   final McpServerStatesCubit? mcpStates;
+  bool get _showsUsername =>
+      entry.type == EntryType.credential || entry.type == EntryType.passkey;
 
   bool _labelRepeatsDomain(String domain) {
     final label = entry.label.trim().toLowerCase();
@@ -110,7 +113,7 @@ class EntryListCard extends StatelessWidget {
         : switch (entry.lifecycleState) {
             MemberEntryState.active =>
               // An MCP server is recognised by its host, as a login by its account.
-              (entry.type == EntryType.credential || entry.type == EntryType.mcp
+              (_showsUsername || entry.type == EntryType.mcp
                       ? null
                       : vaultName) ??
                   entry.urlDomain ??
@@ -181,7 +184,7 @@ class EntryListCard extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: AppSpacing.xs),
-                            if (entry.type == EntryType.credential &&
+                            if (_showsUsername &&
                                 !entry.corrupt &&
                                 entry.lifecycleState == MemberEntryState.active)
                               EntryUsernameLabel(
@@ -192,7 +195,9 @@ class EntryListCard extends StatelessWidget {
                                   entry.currentKeyVersion,
                                   entry.username,
                                 )),
-                                username: entry.username,
+                                username: entry.type == EntryType.passkey
+                                    ? passkeySubtitle(l10n, entry.username)
+                                    : entry.username,
                                 load: loadUsername,
                               )
                             else
@@ -258,7 +263,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.xxs),
-                            if (entry.type == EntryType.credential &&
+                            if (_showsUsername &&
                                 !entry.corrupt &&
                                 entry.lifecycleState == MemberEntryState.active)
                               EntryUsernameLabel(
@@ -269,7 +274,9 @@ class EntryListCard extends StatelessWidget {
                                   entry.currentKeyVersion,
                                   entry.username,
                                 )),
-                                username: entry.username,
+                                username: entry.type == EntryType.passkey
+                                    ? passkeySubtitle(l10n, entry.username)
+                                    : entry.username,
                                 load: loadUsername,
                               )
                             else
@@ -286,7 +293,7 @@ class EntryListCard extends StatelessWidget {
                               ),
                             const SizedBox(height: AppSpacing.xxs),
                             Text(
-                              entry.type == EntryType.credential
+                              _showsUsername
                                   ? (meta.isEmpty || _labelRepeatsDomain(meta)
                                         ? '—'
                                         : meta)
@@ -313,7 +320,7 @@ class EntryListCard extends StatelessWidget {
                             tooltip: l10n.vaultRevealEntry,
                             onPressed: onToggleReveal!,
                           ),
-                        if (onShare != null && !unsupported) ...[
+                        if (onShare != null && entry.type.isTransferable) ...[
                           const SizedBox(width: AppSpacing.chipGap),
                           EntrySmallIconButton(
                             icon: Icons.share_outlined,
@@ -457,7 +464,7 @@ class _RevealPanel extends StatelessWidget {
                 actionIconSize: 12,
                 onCopy: () => onCopy(payload[cardField.$1] as String),
               ),
-        ] else ...[
+        ] else if (entry.type == EntryType.credential) ...[
           if ((payload['username'] as String?)?.isNotEmpty ?? false)
             EntryFieldRow(
               icon: Icons.person,

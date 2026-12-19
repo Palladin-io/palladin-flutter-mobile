@@ -42106,7 +42106,7 @@ The `palladin_crypto` plugin links the Rust core (including mldsa-native). Its n
 
 ## Bundled fonts
 
-Roboto (`assets/fonts/Roboto-Regular.ttf`, `Roboto-Bold.ttf`) renders the Emergency Kit PDF. Licensed under the Apache License 2.0:
+Roboto (`assets/fonts/Roboto-Regular.ttf`, `Roboto-Bold.ttf`) renders the Emergency Kit PDF. The passkey glyph of Material Symbols (`assets/fonts/MaterialSymbols-Passkey.ttf`) renders the passkey icon. Both are licensed under the Apache License 2.0:
 
     
                                      Apache License

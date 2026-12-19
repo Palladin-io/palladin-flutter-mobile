@@ -144,6 +144,7 @@ abstract final class AgentVisibilityProjector {
         'credential' => EntryType.credential,
         'script' => EntryType.script,
         'creditCard' => EntryType.creditCard,
+        'passkey' => EntryType.passkey,
         _ => throw const FormatException('Unknown canonical Entry type'),
       };
 

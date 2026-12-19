@@ -1,6 +1,7 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../../core/utils/app_logger.dart';
 import '../../../vault/data/services/member_entry_list_service.dart';
+import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/domain/entities/member_index_entry.dart';
 import '../../domain/entities/grant.dart';
 import '../models/grant_model.dart';
@@ -11,6 +12,9 @@ typedef GrantEntryLabelTarget = ({
   String vaultId,
   String entryId,
 });
+
+/// Local label of a granted Entry and whether its type can be granted at all.
+typedef GrantEntryPresentation = ({String label, bool transferable});
 
 /// Resolves Grant Entry labels from the unlocked, runtime-only MemberIndex.
 final class GrantEntryLabelResolver {
@@ -41,7 +45,7 @@ final class GrantEntryLabelResolver {
     );
   }
 
-  Future<Map<GrantEntryLabelTarget, String>> resolve({
+  Future<Map<GrantEntryLabelTarget, GrantEntryPresentation>> resolve({
     required List<GrantModel> grants,
     required core.SecretKeyHandle memberPrivateKey,
     required bool Function() isSessionCurrent,
@@ -54,7 +58,7 @@ final class GrantEntryLabelResolver {
     }
 
     final vaults = grantsByVault.entries.toList(growable: false);
-    final resolved = <GrantEntryLabelTarget, String>{};
+    final resolved = <GrantEntryLabelTarget, GrantEntryPresentation>{};
     var nextVaultIndex = 0;
     var invalidated = false;
 
@@ -79,7 +83,10 @@ final class GrantEntryLabelResolver {
           final labels = {
             for (final entry in index)
               if (!entry.corrupt && entry.memberLabel.trim().isNotEmpty)
-                entry.entryId: entry.memberLabel.trim(),
+                entry.entryId: (
+                  label: entry.memberLabel.trim(),
+                  transferable: entry.type.isTransferable,
+                ),
           };
           for (final grant in vault.value) {
             final target = targetFor(grant)!;

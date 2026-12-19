@@ -23,6 +23,7 @@ import '../cubit/vault_list_cubit.dart';
 import '../widgets/choose_entry_vault_sheet.dart';
 import '../widgets/create_vault_sheet.dart';
 import '../widgets/entry_list_card.dart';
+import '../widgets/entry_type_filter.dart';
 import '../widgets/vault_library_switch.dart';
 import 'add_entry_page.dart';
 import 'entry_detail_page.dart';
@@ -32,8 +33,12 @@ import 'entry_share_creation_page.dart';
 class GlobalEntriesPreferences {
   final search = TextEditingController();
   final scroll = ScrollController();
+  EntryType? type;
+  bool filterOpen = false;
   void clear() {
     search.clear();
+    type = null;
+    filterOpen = false;
     if (scroll.hasClients) scroll.jumpTo(0);
   }
 
@@ -270,7 +275,10 @@ class _GlobalEntriesPageState extends State<GlobalEntriesPage>
       child: BlocBuilder<GlobalEntriesCubit, GlobalEntriesState>(
         bloc: _entries,
         builder: (context, state) {
-          final rows = state.filter(query: ui.search.text);
+          final rows = state.filter(
+            query: ui.search.text,
+            types: {?ui.type?.toWire()},
+          );
           final vaultState = _vaults.state;
           return EntriesListView(
             key: const PageStorageKey('global-entries-scroll'),
@@ -278,6 +286,13 @@ class _GlobalEntriesPageState extends State<GlobalEntriesPage>
             search: ui.search,
             scrollController: ui.scroll,
             onSearchChanged: (_) => setState(() {}),
+            filterOpen: ui.filterOpen,
+            onToggleFilter: () =>
+                setState(() => ui.filterOpen = !ui.filterOpen),
+            filter: EntryTypeFilter(
+              selected: ui.type,
+              onSelected: (type) => setState(() => ui.type = type),
+            ),
             onRefresh: _refresh,
             actions: const [VaultLibrarySwitch(entries: true)],
             floatingActionButton: FabRegistrar(
@@ -309,7 +324,13 @@ class _GlobalEntriesPageState extends State<GlobalEntriesPage>
               else if (rows.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(child: Text(l10n.globalEntriesEmpty)),
+                  child: Center(
+                    child: Text(
+                      state.rows.isEmpty
+                          ? l10n.globalEntriesEmpty
+                          : l10n.searchResultsEmpty,
+                    ),
+                  ),
                 )
               else
                 SliverPadding(

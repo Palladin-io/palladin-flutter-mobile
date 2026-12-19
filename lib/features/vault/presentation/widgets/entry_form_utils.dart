@@ -122,9 +122,9 @@ class EntryFormUtils {
         notes: notesOrNull,
         fields: fields,
       ).toJson(),
-      EntryType.mcp || EntryType.unsupported => throw const FormatException(
-        'Unsupported Entry type',
-      ),
+      // Passkey edits keep the stored payload; see PasskeyPayload.withNotes.
+      EntryType.passkey || EntryType.mcp || EntryType.unsupported =>
+        throw const FormatException('Unsupported Entry type'),
     };
   }
 
@@ -168,6 +168,7 @@ class EntryFormUtils {
             ).hasMatch(cardNumber.replaceAll(RegExp(r'[ -]'), '')) &&
             RegExp(r'^(0[1-9]|1[0-2])$').hasMatch(expiryMonth) &&
             RegExp(r'^\d{4}$').hasMatch(expiryYear),
+      EntryType.passkey => true,
       EntryType.mcp || EntryType.unsupported => false,
     };
   }

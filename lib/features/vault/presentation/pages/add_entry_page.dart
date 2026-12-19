@@ -418,7 +418,12 @@ class _AddEntryViewState extends State<_AddEntryView> {
       if (!mounted) return;
       setState(() {
         _vaultEntries = entries
-            .where((e) => e.type != EntryType.script && e.type.isGeneric)
+            .where(
+              (e) =>
+                  e.type != EntryType.script &&
+                  e.type.isGeneric &&
+                  e.type.isTransferable,
+            )
             .toList(growable: false);
       });
     } catch (_) {
@@ -673,7 +678,7 @@ class _AddEntryViewState extends State<_AddEntryView> {
           controller: _billingAddressController,
         ),
       ],
-      EntryType.mcp || EntryType.unsupported => const [],
+      EntryType.passkey || EntryType.mcp || EntryType.unsupported => const [],
     };
   }
 

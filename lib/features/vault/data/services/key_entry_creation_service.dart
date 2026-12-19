@@ -395,9 +395,9 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
         notes: raw['notes'] as String?,
         customFields: custom,
       ),
-      EntryType.mcp || EntryType.unsupported => throw const FormatException(
-        'Unsupported Entry type',
-      ),
+      // A passkey comes from a registration or an import, never from a form.
+      EntryType.passkey || EntryType.mcp || EntryType.unsupported =>
+        throw const FormatException('Unsupported Entry type'),
     };
     final fields = newEntryFieldAccess(
       VaultEntryType.values[type.index],
@@ -445,7 +445,9 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
       EntryType.credential => const {1, 'CREDENTIAL'},
       EntryType.script => const {2, 'SCRIPT'},
       EntryType.creditCard => const {3, 'CREDIT_CARD'},
-      EntryType.mcp || EntryType.unsupported => const <Object>{},
+      EntryType.passkey ||
+      EntryType.mcp ||
+      EntryType.unsupported => const <Object>{},
     };
     if (!acceptedType.contains(content['type'])) {
       throw const FormatException('Entry content type mismatch');

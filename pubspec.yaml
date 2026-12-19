@@ -172,3 +172,8 @@ flutter:
       fonts:
         - asset: assets/fonts/Inter.ttf
           weight: 800
+    # One glyph of Material Symbols (Apache 2.0, same license text as Roboto);
+    # Flutter's Material Icons font has no passkey icon.
+    - family: MaterialSymbolsPasskey
+      fonts:
+        - asset: assets/fonts/MaterialSymbols-Passkey.ttf

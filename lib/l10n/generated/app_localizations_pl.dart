@@ -6999,4 +6999,55 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mcpErrorSignInUnavailable => 'Ten adres nie oferuje logowania';
+
+  @override
+  String get entryTypePasskey => 'Passkey';
+
+  @override
+  String get entryFilterCredentials => 'Loginy';
+
+  @override
+  String get entryFilterPasskeys => 'Passkeye';
+
+  @override
+  String get entryFilterKeys => 'Klucze';
+
+  @override
+  String get entryFilterScripts => 'Skrypty';
+
+  @override
+  String get entryFilterCreditCards => 'Karty';
+
+  @override
+  String get passkeyServiceLabel => 'Serwis';
+
+  @override
+  String get passkeyAccountLabel => 'Konto';
+
+  @override
+  String get passkeySignatureLabel => 'Podpis';
+
+  @override
+  String passkeySignaturePostQuantum(String algorithm) {
+    return 'Postkwantowy ($algorithm)';
+  }
+
+  @override
+  String passkeySignatureStandard(String algorithm) {
+    return 'Standardowy ($algorithm)';
+  }
+
+  @override
+  String get passkeyCreatedLabel => 'Utworzono';
+
+  @override
+  String get passkeyPrivateKeyLabel => 'Klucz prywatny';
+
+  @override
+  String get passkeyPrivateKeyDanger =>
+      'Kto ma ten klucz, może zalogować się na to konto.';
+
+  @override
+  String get approvalErrorPasskey =>
+      'Agenci nie mogą jeszcze używać passkeyów.';
 }

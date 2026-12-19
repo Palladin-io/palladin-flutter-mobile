@@ -109,34 +109,39 @@ void main() {
     verify(() => session.close()).called(1);
   });
 
-  test('an unsupported type is counted and never opened', () async {
-    final known = _entry('a', MemberEntryState.active);
-    final unsupported = _entry('b', MemberEntryState.active, type: -1);
-    final mcp = _entry('d', MemberEntryState.active, type: 5);
-    final archived = _entry('c', MemberEntryState.archived, type: -1);
-    when(
-      () => index.load(
+  test(
+    'a passkey, an MCP server or a newer type is counted and never opened',
+    () async {
+      final passkey = _entry('p', MemberEntryState.active, type: 4);
+      final known = _entry('a', MemberEntryState.active);
+      final unsupported = _entry('b', MemberEntryState.active, type: -1);
+      final mcp = _entry('d', MemberEntryState.active, type: 5);
+      final archived = _entry('c', MemberEntryState.archived, type: -1);
+      when(
+        () => index.load(
+          vaultId: 'v',
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+        ),
+      ).thenAnswer((_) async => [known, unsupported, passkey, mcp, archived]);
+      when(
+        () => session.revealCurrent(known),
+      ).thenAnswer((_) async => _snapshot(known));
+      when(() => writer.write(any())).thenAnswer((_) async {});
+
+      final result = await service.export(
         vaultId: 'v',
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-      ),
-    ).thenAnswer((_) async => [known, unsupported, mcp, archived]);
-    when(
-      () => session.revealCurrent(known),
-    ).thenAnswer((_) async => _snapshot(known));
-    when(() => writer.write(any())).thenAnswer((_) async {});
+        vaultName: 'Vault',
+        options: const ExportOptions(format: ExportFormat.json),
+        memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+      );
 
-    final result = await service.export(
-      vaultId: 'v',
-      vaultName: 'Vault',
-      options: const ExportOptions(format: ExportFormat.json),
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
-    );
-
-    expect(result.entryCount, 1);
-    expect(result.unsupportedCount, 2);
-    verifyNever(() => session.revealCurrent(unsupported));
-    verifyNever(() => session.revealCurrent(mcp));
-  });
+      expect(result.entryCount, 1);
+      expect(result.unsupportedCount, 3);
+      verifyNever(() => session.revealCurrent(unsupported));
+      verifyNever(() => session.revealCurrent(passkey));
+      verifyNever(() => session.revealCurrent(mcp));
+    },
+  );
 
   for (final (name, loaded, count) in [
     ('an empty Vault', <MemberIndexEntry>[], 0),

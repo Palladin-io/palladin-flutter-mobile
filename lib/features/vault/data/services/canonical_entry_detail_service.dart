@@ -853,6 +853,7 @@ class CanonicalEntryDetailService
       'credential' => EntryType.credential.toWire(),
       'script' => EntryType.script.toWire(),
       'creditCard' => EntryType.creditCard.toWire(),
+      'passkey' => EntryType.passkey.toWire(),
       _ => throw const FormatException('Unknown canonical Entry type'),
     };
     final content = Map<String, dynamic>.from(value['content'] as Map);
@@ -1288,9 +1289,10 @@ class CanonicalEntryDetailService
         vaultId: expected.vaultId,
         entryId: expected.id,
         revision: nextRevision,
-        entryKeyRevision:
-            int.parse(descriptor['resourceRevision'] as String) +
-            (rewrap ? 1 : 0),
+        // A new Entry key starts its own wrapper revision history.
+        entryKeyRevision: rewrap
+            ? 1
+            : int.parse(descriptor['resourceRevision'] as String),
         memberIndexRevision: nextIndexRevision,
         agentDiscoveryRevision: nextDiscoveryRevision,
         entryKeyVersion: keyVersion,
@@ -1368,6 +1370,7 @@ class CanonicalEntryDetailService
         description: description.isEmpty ? null : description,
         icon: icon.isEmpty ? null : icon,
         type: type,
+        username: content['username'] as String?,
         createdAt: expected.createdAt,
         updatedAt: DateTime.now().toUtc(),
         currentRevision: nextRevision.toString(),
@@ -1754,11 +1757,14 @@ class CanonicalEntryDetailService
         expectedOrganizationId: member.organizationId,
         expectedVaultId: vaultId,
       );
-      discoveryKey = await _keys.openDiscoveryKey(
-        _map(vault, 'discoveryKey'),
-        vaultKey,
-      );
       if (_entryV2 != null && wrapper['descriptor'] is Map) {
+        discoveryKey = VaultCryptoService.openVaultDiscoveryKey(
+          envelope: _map(vault, 'discoveryKey'),
+          vaultKey: vaultKey,
+          organizationId: organizationId,
+          vaultId: vaultId,
+          vdkVersion: _int(epoch, 'vdkVersion'),
+        );
         await _restoreCanonicalV2(
           snapshot: snapshot,
           archived: archived,
@@ -1782,6 +1788,10 @@ class CanonicalEntryDetailService
       rethrow;
     } on DioException catch (error) {
       throw CanonicalEntryDetailException(_classifyDio(error));
+    } on EnvelopeException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
     } on FormatException {
       throw const CanonicalEntryDetailException(
         CanonicalEntryDetailError.corrupt,
@@ -2000,8 +2010,9 @@ class CanonicalEntryDetailService
         vaultId: vaultId,
         type: type,
         label: archived.memberLabel,
-        agentLabel:
-            snapshot.secret['agentLabel'] as String? ?? archived.memberLabel,
+        agentLabel: policy.discoverable
+            ? snapshot.secret['agentLabel'] as String? ?? archived.memberLabel
+            : null,
         description: snapshot.secret['description'] as String? ?? '',
         icon: archived.iconReference ?? '',
         color: snapshot.secret['color'] as String?,
@@ -2025,9 +2036,10 @@ class CanonicalEntryDetailService
         vaultId: vaultId,
         entryId: archived.entryId,
         revision: nextRevision,
-        entryKeyRevision:
-            int.parse(descriptor['resourceRevision'] as String) +
-            (rewrap ? 1 : 0),
+        // A new Entry key starts its own wrapper revision history.
+        entryKeyRevision: rewrap
+            ? 1
+            : int.parse(descriptor['resourceRevision'] as String),
         memberIndexRevision: nextIndexRevision,
         agentDiscoveryRevision: nextDiscoveryRevision,
         entryKeyVersion: keyVersion,
@@ -2199,6 +2211,10 @@ class CanonicalEntryDetailService
         notes: content['notes'] as String?,
         customFields: custom,
       ),
+      EntryType.passkey => PasskeySecretContent(
+        values: Map<String, Object?>.from(content)..remove('fields'),
+        customFields: custom,
+      ),
       EntryType.mcp || EntryType.unsupported => throw const FormatException(
         'Unsupported Entry type',
       ),
@@ -2259,6 +2275,8 @@ class CanonicalEntryDetailService
             ? AgentFieldAccess.onGrantDerived
             : id.startsWith('script.') && id != 'script.interpreter'
             ? AgentFieldAccess.onGrantRuntime
+            : type == EntryType.passkey
+            ? AgentFieldAccess.never
             : AgentFieldAccess.onGrantValue,
       );
     }
@@ -2964,7 +2982,9 @@ class CanonicalEntryDetailService
         customFields[id] = switch (rawField['type']) {
           'totp' => visibility.AgentFieldAccess.onGrantDerived,
           'text' || 'multiline' || 'concealed'
-              when type == EntryType.creditCard || type == EntryType.script =>
+              when type == EntryType.creditCard ||
+                  type == EntryType.script ||
+                  type == EntryType.passkey =>
             visibility.AgentFieldAccess.onGrantRuntime,
           'text' ||
           'multiline' ||

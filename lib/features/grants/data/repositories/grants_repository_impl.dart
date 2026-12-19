@@ -188,7 +188,8 @@ class GrantsRepositoryImpl implements GrantsRepository {
     core.SecretKeyHandle? memberPrivateKey;
     int? memberKeySessionGeneration;
     var resolvedReasons = const <String, String>{};
-    var resolvedEntryLabels = const <GrantEntryLabelTarget, String>{};
+    var resolvedEntryLabels =
+        const <GrantEntryLabelTarget, GrantEntryPresentation>{};
     var mcpScopes = const <String, McpGrantScope>{};
     try {
       memberKeySessionGeneration = session.memberKeySessionGeneration;
@@ -234,13 +235,15 @@ class GrantsRepositoryImpl implements GrantsRepository {
     return models
         .map((model) {
           final entryTarget = GrantEntryLabelResolver.targetFor(model);
+          final entry = !projectionIsCurrent || entryTarget == null
+              ? null
+              : resolvedEntryLabels[entryTarget];
           return model.toEntity(
             resolvedReason: projectionIsCurrent
                 ? resolvedReasons[model.id]
                 : null,
-            resolvedEntryLabel: !projectionIsCurrent || entryTarget == null
-                ? null
-                : resolvedEntryLabels[entryTarget],
+            resolvedEntryLabel: entry?.label,
+            entryTransferable: entry?.transferable ?? true,
             mcpScope: projectionIsCurrent ? mcpScopes[model.id] : null,
           );
         })

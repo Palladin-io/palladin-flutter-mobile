@@ -88,7 +88,10 @@ final class AgentVisibilityPolicy {
         AgentFieldAccess.never,
         AgentFieldAccess.discovery,
       },
-      'notes' when type == EntryType.script || type == EntryType.creditCard =>
+      'notes'
+          when type == EntryType.script ||
+              type == EntryType.creditCard ||
+              type == EntryType.passkey =>
         const {AgentFieldAccess.never, AgentFieldAccess.onGrantRuntime},
       'script.notes' when type == EntryType.script => const {
         AgentFieldAccess.never,
@@ -139,6 +142,17 @@ final class AgentVisibilityPolicy {
       'cardNumber' || 'expiryMonth' || 'expiryYear' || 'billingAddress'
           when type == EntryType.creditCard =>
         const {AgentFieldAccess.never, AgentFieldAccess.onGrantRuntime},
+      'passkey.fido2Extensions' => const {AgentFieldAccess.never},
+      'passkey.rpId' ||
+      'passkey.username' when type == EntryType.passkey => const {
+        AgentFieldAccess.never,
+        AgentFieldAccess.discovery,
+        AgentFieldAccess.onGrantRuntime,
+      },
+      _ when type == EntryType.passkey && id.startsWith('passkey.') => const {
+        AgentFieldAccess.never,
+        AgentFieldAccess.onGrantRuntime,
+      },
       _ => _customAllowed(type, id, content),
     };
   }
@@ -182,7 +196,9 @@ final class AgentVisibilityPolicy {
         fieldType != 'concealed') {
       return const {AgentFieldAccess.never};
     }
-    return type == EntryType.script || type == EntryType.creditCard
+    return type == EntryType.script ||
+            type == EntryType.creditCard ||
+            type == EntryType.passkey
         ? const {AgentFieldAccess.never, AgentFieldAccess.onGrantRuntime}
         : const {
             AgentFieldAccess.never,
