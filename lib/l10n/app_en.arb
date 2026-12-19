@@ -4144,7 +4144,7 @@
   "permissionOrganizationManagement": "Manage organization",
   "permissionVaultCreate": "Create Vaults",
   "permissionVaultManage": "Manage Vaults",
-  "permissionAgentManage": "Agent administration",
+  "permissionAgentManage": "Administer agents",
   "permissionGrantManage": "Manage grants",
   "permissionAuditView": "View audit logs",
   "permissionMultipleVaults": "Multiple Vaults",
@@ -5339,5 +5339,5 @@
   "@guardiansConfirmCount": {"placeholders": {"label": {"type": "String"}, "count": {"type": "int"}}},
   "guardiansRevokedLabel": "Accesses to revoke",
   "guardiansPersonOnlyVaultsLabel": "Vaults only this person can access",
-  "permissionAgentOwn": "Agent management"
+  "permissionAgentOwn": "Manage agents"
 }

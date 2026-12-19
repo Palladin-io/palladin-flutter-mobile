@@ -8189,7 +8189,7 @@ abstract class AppLocalizations {
   /// No description provided for @permissionAgentManage.
   ///
   /// In en, this message translates to:
-  /// **'Agent administration'**
+  /// **'Administer agents'**
   String get permissionAgentManage;
 
   /// No description provided for @permissionGrantManage.
@@ -11414,7 +11414,7 @@ abstract class AppLocalizations {
   /// No description provided for @permissionAgentOwn.
   ///
   /// In en, this message translates to:
-  /// **'Agent management'**
+  /// **'Manage agents'**
   String get permissionAgentOwn;
 }
 
