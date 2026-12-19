@@ -6732,4 +6732,108 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get permissionAgentManageHint =>
       'Widzisz wszystkich agentów, odcinasz dowolnego i wskazujesz właściciela.';
+
+  @override
+  String get auditGroupAgentGuardians => 'Właściciele i opiekunowie agentów';
+
+  @override
+  String get auditEventAgentOwnerChanged => 'Zmieniono właściciela agenta';
+
+  @override
+  String get auditEventAgentGuardianAdded => 'Dodano opiekuna';
+
+  @override
+  String get auditEventAgentGuardianRemoved => 'Usunięto opiekuna';
+
+  @override
+  String get auditEventAgentVaultShown => 'Pokazano sejf agentowi';
+
+  @override
+  String get auditEventAgentVaultHidden => 'Ukryto sejf przed agentem';
+
+  @override
+  String auditSentenceAgentOwnerHandedOver(
+    String actor,
+    String agent,
+    String member,
+  ) {
+    return '$actor przekazał $agent osobie $member';
+  }
+
+  @override
+  String auditSentenceAgentOwnerReassigned(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor wskazał $member jako właściciela $agent';
+  }
+
+  @override
+  String auditSentenceAgentOwnerAfterMemberRemoved(
+    String member,
+    String agent,
+  ) {
+    return '$member przejął $agent po usunięciu właściciela';
+  }
+
+  @override
+  String auditSentenceAgentOwnerless(String agent, String member) {
+    return '$agent nie ma właściciela po usunięciu $member';
+  }
+
+  @override
+  String auditSentenceAgentGuardianAdded(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor dodał opiekuna $member do $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianRemoved(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor usunął opiekuna $member z $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianResigned(String member, String agent) {
+    return '$member przestał być opiekunem $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianMemberRemoved(String member, String agent) {
+    return '$member przestał być opiekunem $agent po usunięciu z organizacji';
+  }
+
+  @override
+  String auditSentenceAgentVaultShown(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor pokazał sejf $vault agentowi $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultHidden(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor ukrył sejf $vault przed $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultNoLongerShownBy(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor przestał pokazywać sejf $vault agentowi $agent';
+  }
 }

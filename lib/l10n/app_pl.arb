@@ -1993,5 +1993,22 @@
   "guardiansPersonOnlyVaultsLabel": "Sejfy tylko tej osoby",
   "permissionAgentOwn": "Zarządzanie agentami",
   "permissionAgentOwnHint": "Łącz własnych agentów i zarządzaj agentami, których jesteś właścicielem lub opiekunem.",
-  "permissionAgentManageHint": "Widzisz wszystkich agentów, odcinasz dowolnego i wskazujesz właściciela."
+  "permissionAgentManageHint": "Widzisz wszystkich agentów, odcinasz dowolnego i wskazujesz właściciela.",
+  "auditGroupAgentGuardians": "Właściciele i opiekunowie agentów",
+  "auditEventAgentOwnerChanged": "Zmieniono właściciela agenta",
+  "auditEventAgentGuardianAdded": "Dodano opiekuna",
+  "auditEventAgentGuardianRemoved": "Usunięto opiekuna",
+  "auditEventAgentVaultShown": "Pokazano sejf agentowi",
+  "auditEventAgentVaultHidden": "Ukryto sejf przed agentem",
+  "auditSentenceAgentOwnerHandedOver": "{actor} przekazał {agent} osobie {member}",
+  "auditSentenceAgentOwnerReassigned": "{actor} wskazał {member} jako właściciela {agent}",
+  "auditSentenceAgentOwnerAfterMemberRemoved": "{member} przejął {agent} po usunięciu właściciela",
+  "auditSentenceAgentOwnerless": "{agent} nie ma właściciela po usunięciu {member}",
+  "auditSentenceAgentGuardianAdded": "{actor} dodał opiekuna {member} do {agent}",
+  "auditSentenceAgentGuardianRemoved": "{actor} usunął opiekuna {member} z {agent}",
+  "auditSentenceAgentGuardianResigned": "{member} przestał być opiekunem {agent}",
+  "auditSentenceAgentGuardianMemberRemoved": "{member} przestał być opiekunem {agent} po usunięciu z organizacji",
+  "auditSentenceAgentVaultShown": "{actor} pokazał sejf {vault} agentowi {agent}",
+  "auditSentenceAgentVaultHidden": "{actor} ukrył sejf {vault} przed {agent}",
+  "auditSentenceAgentVaultNoLongerShownBy": "{actor} przestał pokazywać sejf {vault} agentowi {agent}"
 }

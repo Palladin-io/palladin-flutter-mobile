@@ -6656,4 +6656,108 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get permissionAgentManageHint =>
       'See all Agents, cut off any Agent and choose its owner.';
+
+  @override
+  String get auditGroupAgentGuardians => 'Agent owners and guardians';
+
+  @override
+  String get auditEventAgentOwnerChanged => 'Agent owner changed';
+
+  @override
+  String get auditEventAgentGuardianAdded => 'Guardian added';
+
+  @override
+  String get auditEventAgentGuardianRemoved => 'Guardian removed';
+
+  @override
+  String get auditEventAgentVaultShown => 'Vault shown to agent';
+
+  @override
+  String get auditEventAgentVaultHidden => 'Vault hidden from agent';
+
+  @override
+  String auditSentenceAgentOwnerHandedOver(
+    String actor,
+    String agent,
+    String member,
+  ) {
+    return '$actor handed $agent over to $member';
+  }
+
+  @override
+  String auditSentenceAgentOwnerReassigned(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor made $member the owner of $agent';
+  }
+
+  @override
+  String auditSentenceAgentOwnerAfterMemberRemoved(
+    String member,
+    String agent,
+  ) {
+    return '$member took over $agent after its owner was removed';
+  }
+
+  @override
+  String auditSentenceAgentOwnerless(String agent, String member) {
+    return '$agent has no owner after $member was removed';
+  }
+
+  @override
+  String auditSentenceAgentGuardianAdded(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor added $member as a guardian of $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianRemoved(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor removed guardian $member from $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianResigned(String member, String agent) {
+    return '$member stepped down as guardian of $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianMemberRemoved(String member, String agent) {
+    return '$member is no longer a guardian of $agent after leaving the organization';
+  }
+
+  @override
+  String auditSentenceAgentVaultShown(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor showed vault $vault to $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultHidden(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor hid vault $vault from $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultNoLongerShownBy(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor stopped showing vault $vault to $agent';
+  }
 }

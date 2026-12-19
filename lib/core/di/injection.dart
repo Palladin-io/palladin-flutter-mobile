@@ -1134,6 +1134,7 @@ void configureDependencies(EnvConfig config) {
       vaultMembersRepository: getIt<VaultMembersRepository>(),
       memberIndex: getIt<MemberSyncService>(),
       grantsRepository: getIt<GrantsRepository>(),
+      resolveMemberNames: getIt<OrganizationMemberDirectoryService>().resolve,
     ),
   );
 

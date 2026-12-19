@@ -11518,6 +11518,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'See all Agents, cut off any Agent and choose its owner.'**
   String get permissionAgentManageHint;
+
+  /// No description provided for @auditGroupAgentGuardians.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent owners and guardians'**
+  String get auditGroupAgentGuardians;
+
+  /// No description provided for @auditEventAgentOwnerChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent owner changed'**
+  String get auditEventAgentOwnerChanged;
+
+  /// No description provided for @auditEventAgentGuardianAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian added'**
+  String get auditEventAgentGuardianAdded;
+
+  /// No description provided for @auditEventAgentGuardianRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian removed'**
+  String get auditEventAgentGuardianRemoved;
+
+  /// No description provided for @auditEventAgentVaultShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault shown to agent'**
+  String get auditEventAgentVaultShown;
+
+  /// No description provided for @auditEventAgentVaultHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault hidden from agent'**
+  String get auditEventAgentVaultHidden;
+
+  /// No description provided for @auditSentenceAgentOwnerHandedOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} handed {agent} over to {member}'**
+  String auditSentenceAgentOwnerHandedOver(
+    String actor,
+    String agent,
+    String member,
+  );
+
+  /// No description provided for @auditSentenceAgentOwnerReassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} made {member} the owner of {agent}'**
+  String auditSentenceAgentOwnerReassigned(
+    String actor,
+    String member,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentOwnerAfterMemberRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} took over {agent} after its owner was removed'**
+  String auditSentenceAgentOwnerAfterMemberRemoved(String member, String agent);
+
+  /// No description provided for @auditSentenceAgentOwnerless.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} has no owner after {member} was removed'**
+  String auditSentenceAgentOwnerless(String agent, String member);
+
+  /// No description provided for @auditSentenceAgentGuardianAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} added {member} as a guardian of {agent}'**
+  String auditSentenceAgentGuardianAdded(
+    String actor,
+    String member,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentGuardianRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} removed guardian {member} from {agent}'**
+  String auditSentenceAgentGuardianRemoved(
+    String actor,
+    String member,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentGuardianResigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} stepped down as guardian of {agent}'**
+  String auditSentenceAgentGuardianResigned(String member, String agent);
+
+  /// No description provided for @auditSentenceAgentGuardianMemberRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} is no longer a guardian of {agent} after leaving the organization'**
+  String auditSentenceAgentGuardianMemberRemoved(String member, String agent);
+
+  /// No description provided for @auditSentenceAgentVaultShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} showed vault {vault} to {agent}'**
+  String auditSentenceAgentVaultShown(String actor, String vault, String agent);
+
+  /// No description provided for @auditSentenceAgentVaultHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} hid vault {vault} from {agent}'**
+  String auditSentenceAgentVaultHidden(
+    String actor,
+    String vault,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentVaultNoLongerShownBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} stopped showing vault {vault} to {agent}'**
+  String auditSentenceAgentVaultNoLongerShownBy(
+    String actor,
+    String vault,
+    String agent,
+  );
 }
 
 class _AppLocalizationsDelegate
