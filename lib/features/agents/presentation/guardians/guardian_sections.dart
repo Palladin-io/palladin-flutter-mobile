@@ -326,6 +326,9 @@ class _ApprovalOwnershipCardState extends State<ApprovalOwnershipCard> {
         ],
       );
     }
+    // Without an atomic choice the row is shown but not editable.
+    final editable =
+        widget.agentId == null || widget.guardians.hidesOnAgentApproval;
     return AgentMetadataCard(
       rows: [
         AgentMetadataRow(
@@ -335,7 +338,7 @@ class _ApprovalOwnershipCardState extends State<ApprovalOwnershipCard> {
         Material(
           color: AppColors.transparent,
           child: InkWell(
-            onTap: () => _edit(vaults),
+            onTap: editable ? () => _edit(vaults) : null,
             child: Row(
               children: [
                 Expanded(
@@ -348,16 +351,17 @@ class _ApprovalOwnershipCardState extends State<ApprovalOwnershipCard> {
                         : l10n.guardiansVaultsSome(shown, vaults.length),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.lg),
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 20,
-                    color: AppColors.onSurfaceSubtle(
-                      Theme.of(context).brightness,
+                if (editable)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.lg),
+                    child: Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: AppColors.onSurfaceSubtle(
+                        Theme.of(context).brightness,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

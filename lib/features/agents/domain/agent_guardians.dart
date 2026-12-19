@@ -137,6 +137,10 @@ abstract class AgentGuardians extends ChangeNotifier {
   /// Vaults left hidden by the next approval; the approver becomes the owner.
   void hideOnApproval(Set<String> vaultIds);
 
+  /// Whether approving a waiting (API-key) Agent can leave Vaults hidden.
+  /// Pairing always can; otherwise the new owner hides them afterwards.
+  bool get hidesOnAgentApproval => true;
+
   /// Vaults the next approval leaves hidden; read once by the approval.
   Set<String> takeHiddenOnApproval();
 

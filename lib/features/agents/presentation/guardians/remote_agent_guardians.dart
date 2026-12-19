@@ -276,6 +276,10 @@ class RemoteAgentGuardians extends AgentGuardians {
   @override
   void hideOnApproval(Set<String> vaultIds) => _hiddenOnApproval = vaultIds;
 
+  /// `POST api/agents/{id}/approve` takes no hidden Vaults.
+  @override
+  bool get hidesOnAgentApproval => false;
+
   @override
   Set<String> takeHiddenOnApproval() {
     final hidden = _hiddenOnApproval;
