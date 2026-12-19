@@ -334,7 +334,11 @@ class GuardiansPreview extends AgentGuardians {
       ),
       'demo-agent-shared': PreviewGuard(
         owner: 'demo-ania',
-        guardians: {'demo-piotr'},
+        guardians: {
+          'demo-piotr',
+          if (crowd)
+            for (final index in [0, 1, 2, 3, 4, 5]) 'demo-crowd-$index',
+        },
         shown: showing(['demo-ania', 'demo-piotr']),
       ),
       'demo-agent-foreign': PreviewGuard(

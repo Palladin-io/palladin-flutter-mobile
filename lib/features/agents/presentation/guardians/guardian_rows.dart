@@ -225,6 +225,32 @@ class GuardianSectionLabel extends StatelessWidget {
 }
 
 /// Compact text action at the end of a guardian row.
+/// Compact icon action at the end of a guardian row, as in Vault members.
+class GuardianIconAction extends StatelessWidget {
+  const GuardianIconAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    icon: Icon(icon),
+    color: danger
+        ? AppColors.brandRed
+        : AppColors.onSurface(Theme.of(context).brightness),
+    onPressed: onPressed,
+  );
+}
+
 class GuardianRowAction extends StatelessWidget {
   const GuardianRowAction({
     super.key,

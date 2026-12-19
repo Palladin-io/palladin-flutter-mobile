@@ -58,6 +58,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> tapTip(WidgetTester tester, String tooltip) async {
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> tap(WidgetTester tester, String text, {int index = 0}) async {
     final target = find.text(text).at(index);
     await tester.ensureVisible(target);
@@ -168,14 +173,14 @@ void main() {
     expect(find.textContaining('Owner: adds guardians'), findsOneWidget);
     await tester.pump(const Duration(seconds: 11));
     await tester.pumpAndSettle();
-    expect(find.text('Remove'), findsOneWidget);
-    await tap(tester, 'Hand over');
+    expect(find.byTooltip('Remove'), findsOneWidget);
+    await tapTip(tester, 'Hand over');
     await tap(tester, 'Marta Zielińska');
     expect(find.text('No longer looks after the agent'), findsOneWidget);
     expect(find.text('1 vault'), findsOneWidget);
     expect(find.text('in vaults you are not in: 1'), findsOneWidget);
     expect(find.text('Next'), findsNothing);
-    await tap(tester, 'Hand over', index: 1);
+    await tap(tester, 'Hand over');
     final data = preview.of(_shared);
     expect(data.owner?.name, 'Marta Zielińska');
     expect(data.guardians.single.name, 'Piotr Nowak');
@@ -191,14 +196,14 @@ void main() {
   ) async {
     await open(tester, 'ania', '/agents/$_shared');
     await tap(tester, 'Guardians');
-    await tap(tester, 'Hand over');
+    await tapTip(tester, 'Hand over');
     await tap(tester, 'Piotr Nowak', index: 1);
     expect(find.text('Next'), findsNothing);
     await tap(tester, 'Marta Zielińska');
     expect(find.text('Ania Kowalska · Guardian'), findsOneWidget);
     await tap(tester, 'Next');
     expect(find.text('Also shown by Piotr Nowak'), findsOneWidget);
-    await tap(tester, 'Hand over', index: 1);
+    await tap(tester, 'Hand over');
     final data = preview.of(_shared);
     expect(data.owner?.name, 'Marta Zielińska');
     expect(data.isGuardian, isTrue);
@@ -322,8 +327,8 @@ void main() {
   ) async {
     await open(tester, 'piotr', '/agents/$_shared');
     await tap(tester, 'Guardians');
+    await tapTip(tester, 'Step down');
     await tap(tester, 'Step down');
-    await tap(tester, 'Step down', index: 1);
     expect(find.text('Key rotation recommended'), findsOneWidget);
     await tap(tester, 'Done');
     expect(preview.of(_shared).guardians, isEmpty);
@@ -417,6 +422,16 @@ void main() {
     expect(find.text("Other people's vaults"), findsNothing);
     expect(find.byType(VaultCard), findsWidgets);
     expect(find.text('Search vaults…'), findsNothing);
+  });
+
+  testWidgets('a long guardian list is searchable', (tester) async {
+    await open(tester, 'ania', '/agents/$_shared', scenario: 'team');
+    await tap(tester, 'Guardians');
+    await tester.enterText(find.byType(TextField), 'Adam');
+    await tester.pumpAndSettle();
+    expect(find.text('Adam Kaczmarek'), findsOneWidget);
+    expect(find.text('Piotr Nowak'), findsNothing);
+    expect(find.byTooltip('Remove'), findsOneWidget);
   });
 
   testWidgets('member Agents tab marks guardianship', (tester) async {

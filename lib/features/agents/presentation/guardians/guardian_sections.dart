@@ -18,7 +18,7 @@ import 'guardian_rows.dart';
 import 'guardian_sheets.dart';
 
 /// Owner and guardians of an Agent, shown first in its details.
-class GuardiansSection extends StatelessWidget {
+class GuardiansSection extends StatefulWidget {
   const GuardiansSection({
     super.key,
     required this.guardians,
@@ -29,69 +29,103 @@ class GuardiansSection extends StatelessWidget {
   final Agent agent;
 
   @override
+  State<GuardiansSection> createState() => _GuardiansSectionState();
+}
+
+class _GuardiansSectionState extends State<GuardiansSection> {
+  static const _searchFrom = 6;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final data = guardians.of(agent.agentId);
-    final flows = GuardianFlows(context, guardians, agent);
+    final guardians = widget.guardians;
+    final data = guardians.of(widget.agent.agentId);
+    final flows = GuardianFlows(context, guardians, widget.agent);
     final owner = data.owner;
     final everyone = {?owner?.id, for (final p in data.guardians) p.id};
+    final query = _search.text.trim().toLowerCase();
+    bool matches(GuardianPerson person) =>
+        guardianName(l10n, person).toLowerCase().contains(query);
+    final showOwner = owner == null ? query.isEmpty : matches(owner);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (everyone.length >= _searchFrom) ...[
+          AppSearchField(
+            controller: _search,
+            hint: l10n.guardiansSearch,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.fieldGap),
+        ],
         GuardianSectionLabel(
           l10n.guardiansTitle,
           hint: l10n.guardiansRolesHint,
         ),
         AgentMetadataCard(
           rows: [
-            GuardianRow(
-              leading: owner == null
-                  ? Icon(
-                      Icons.person_off_outlined,
-                      color: AppColors.premium(brightness),
-                    )
-                  : GuardianAvatar(person: owner),
-              title: owner == null
-                  ? l10n.guardiansNoOwner
-                  : guardianName(l10n, owner),
-              badge: owner == null
-                  ? null
-                  : StatusBadge(
-                      label: l10n.guardiansOwner,
-                      color: AppColors.onSurfaceMuted(brightness),
-                    ),
-              trailing: data.canManage
-                  ? GuardianRowAction(
-                      label: owner == null
-                          ? l10n.guardiansSetOwner
-                          : l10n.guardiansTransfer,
-                      onPressed: flows.changeOwner,
-                    )
-                  : null,
-            ),
-            for (final person in data.guardians)
+            if (showOwner)
               GuardianRow(
-                leading: GuardianAvatar(person: person),
-                title: guardianName(l10n, person),
-                badge: StatusBadge(
-                  label: l10n.guardiansGuardian,
-                  color: AppColors.onSurfaceMuted(brightness),
-                ),
-                trailing: person.id == guardians.me.id
-                    ? GuardianRowAction(
-                        label: l10n.guardiansResign,
-                        danger: true,
-                        onPressed: () => flows.removeGuardian(person),
+                leading: owner == null
+                    ? Icon(
+                        Icons.person_off_outlined,
+                        color: AppColors.premium(brightness),
                       )
-                    : data.canManage
-                    ? GuardianRowAction(
-                        label: l10n.guardiansRemove,
-                        danger: true,
-                        onPressed: () => flows.removeGuardian(person),
+                    : GuardianAvatar(person: owner),
+                title: owner == null
+                    ? l10n.guardiansNoOwner
+                    : guardianName(l10n, owner),
+                badge: owner == null
+                    ? null
+                    : StatusBadge(
+                        label: l10n.guardiansOwner,
+                        color: AppColors.onSurfaceMuted(brightness),
+                      ),
+                trailing: data.canManage
+                    ? GuardianIconAction(
+                        icon: owner == null
+                            ? Icons.manage_accounts_outlined
+                            : Icons.swap_horiz,
+                        tooltip: owner == null
+                            ? l10n.guardiansSetOwner
+                            : l10n.guardiansTransfer,
+                        onPressed: flows.changeOwner,
                       )
                     : null,
               ),
+            for (final person in data.guardians)
+              if (matches(person))
+                GuardianRow(
+                  leading: GuardianAvatar(person: person),
+                  title: guardianName(l10n, person),
+                  badge: StatusBadge(
+                    label: l10n.guardiansGuardian,
+                    color: AppColors.onSurfaceMuted(brightness),
+                  ),
+                  trailing: person.id == guardians.me.id
+                      ? GuardianIconAction(
+                          icon: Icons.logout,
+                          tooltip: l10n.guardiansResign,
+                          danger: true,
+                          onPressed: () => flows.removeGuardian(person),
+                        )
+                      : data.canManage
+                      ? GuardianIconAction(
+                          icon: Icons.person_remove_outlined,
+                          tooltip: l10n.guardiansRemove,
+                          danger: true,
+                          onPressed: () => flows.removeGuardian(person),
+                        )
+                      : null,
+                ),
             if (data.isOwner && everyone.length < guardians.members.length)
               GuardianRow(
                 leading: Icon(
