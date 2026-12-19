@@ -5,6 +5,11 @@ import 'package:mobile_palladin/features/grants/domain/entities/grant_method.dar
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
 void main() {
+  final directWarning = find.textContaining(
+    'The agent sees the secret',
+    findRichText: true,
+  );
+
   Future<List<List<GrantMethod>>> pumpSelector(
     WidgetTester tester, {
     required List<GrantMethod> value,
@@ -52,15 +57,40 @@ void main() {
     );
   });
 
-  testWidgets('summarises every channel as All and warns about Direct', (
-    tester,
-  ) async {
-    await pumpSelector(tester, value: kGrantMethodsDisplayOrder);
-    expect(find.text('All'), findsOneWidget);
-    expect(
-      find.textContaining('The agent sees the secret', findRichText: true),
-      findsOneWidget,
-    );
+  testWidgets(
+    'summarises every channel as All with a collapsed Direct warning',
+    (tester) async {
+      await pumpSelector(tester, value: kGrantMethodsDisplayOrder);
+      expect(find.text('All'), findsOneWidget);
+      expect(directWarning, findsNothing);
+
+      await tester.tap(find.byTooltip('Show warning'));
+      await tester.pumpAndSettle();
+      expect(directWarning, findsOneWidget);
+
+      await tester.tap(find.byTooltip('Hide warning'));
+      await tester.pumpAndSettle();
+      expect(directWarning, findsNothing);
+    },
+  );
+
+  testWidgets('deselecting Direct hides the toggle and reselecting starts '
+      'collapsed', (tester) async {
+    await pumpSelector(tester, value: const [GrantMethod.get]);
+    await tester.tap(find.byTooltip('Show warning'));
+    await tester.pumpAndSettle();
+    expect(directWarning, findsOneWidget);
+
+    await pumpSelector(tester, value: const [GrantMethod.inject]);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Show warning'), findsNothing);
+    expect(find.byTooltip('Hide warning'), findsNothing);
+    expect(directWarning, findsNothing);
+
+    await pumpSelector(tester, value: const [GrantMethod.get]);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Show warning'), findsOneWidget);
+    expect(directWarning, findsNothing);
   });
 
   testWidgets('in a restricted request All selects exactly the requested set', (

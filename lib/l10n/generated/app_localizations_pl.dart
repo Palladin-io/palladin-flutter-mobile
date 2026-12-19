@@ -6091,6 +6091,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get infoZoneTitle => 'Informacja';
 
   @override
+  String get warningZoneShow => 'Pokaż ostrzeżenie';
+
+  @override
+  String get warningZoneHide => 'Ukryj ostrzeżenie';
+
+  @override
   String get warningZoneTitle => 'Strefa ostrzeżenia';
 
   @override
