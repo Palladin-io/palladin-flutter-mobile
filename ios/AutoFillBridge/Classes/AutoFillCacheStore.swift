@@ -1459,6 +1459,40 @@ final class AutoFillCacheStore {
         }
     }
 
+    /// Passkey suggestions are navigation hints only; a request still unlocks
+    /// and resolves the current Member index. Serialized with clearIdentities so
+    /// a revoke that lands during replacement still empties the store.
+    @available(iOS 17.0, *)
+    static func replacePasskeyIdentities(
+        store: AutoFillCacheStore,
+        identities: [ASPasskeyCredentialIdentity],
+        isCurrent: @escaping () -> Bool,
+        completion: @escaping (Error?) -> Void
+    ) {
+        identityQueue.async {
+            do {
+                let lease = try store.acquireProcessLock(fileName: Self.identityLockFileName)
+                defer { lease.release() }
+                guard isCurrent() else { completion(AutoFillCacheError.staleSession); return }
+                func completed(_ body: (@escaping (Bool, Error?) -> Void) -> Void) -> Bool {
+                    let semaphore = DispatchSemaphore(value: 0)
+                    var succeeded = false
+                    body { success, _ in succeeded = success; semaphore.signal() }
+                    return semaphore.wait(timeout: .now() + 10) == .success && succeeded
+                }
+                let replaced = completed { ASCredentialIdentityStore.shared.replaceCredentialIdentities(identities, completion: $0) }
+                if !replaced || !isCurrent() {
+                    _ = completed { ASCredentialIdentityStore.shared.removeAllCredentialIdentities($0) }
+                    completion(AutoFillCacheError.staleSession)
+                    return
+                }
+                completion(nil)
+            } catch {
+                completion(error)
+            }
+        }
+    }
+
     private func readActiveAuthorityLocked() throws -> (counter: Int, fence: AutoFillFence) {
         let counter = try readCounterLocked()
         let fence = try readFenceLocked()

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import '../../vault/data/models/member_sync_models.dart';
 import '../../vault/data/services/local_current_entry_service.dart';
 import '../../vault/data/services/member_sync_service.dart';
 import '../../vault/domain/entities/entry_entity.dart';
@@ -42,17 +43,22 @@ final class PasskeyAssertion {
     required this.authenticatorData,
     required this.signature,
     required this.userHandle,
+    required this.accessContext,
   });
   final String credentialId;
   final String authenticatorData;
   final String signature;
   final String? userHandle;
 
+  /// The lease the native owner rechecks under its source fence.
+  final MemberOfflineAccessContext accessContext;
+
   Map<String, Object?> toJson() => {
     'credentialId': credentialId,
     'authenticatorData': authenticatorData,
     'signature': signature,
     'userHandle': userHandle,
+    'accessContext': accessContext.toJson(),
   };
 }
 
@@ -153,7 +159,7 @@ class PasskeyCredentialSource {
     rpId: rpId,
     memberPrivateKey: memberPrivateKey,
     validateRequest: validateRequest,
-    use: (secret, content) {
+    use: (secret, content, context) {
       if (allowCredentials.isNotEmpty &&
           !allowCredentials.contains(content['credentialId'])) {
         throw const AutoFillCredentialException(
@@ -172,6 +178,7 @@ class PasskeyCredentialSource {
         authenticatorData: result['authenticatorData'] as String,
         signature: result['signature'] as String,
         userHandle: result['userHandle'] as String?,
+        accessContext: context,
       );
     },
   );
@@ -196,13 +203,38 @@ class PasskeyCredentialSource {
         rpId: rpId,
         memberPrivateKey: memberPrivateKey,
         validateRequest: validateRequest,
-        use: (_, content) =>
+        use: (_, content, _) =>
             content['userHandle'] == userHandle ||
             excludeCredentials.contains(content['credentialId']),
       );
       if (match) return candidate;
     }
     return null;
+  }
+
+  /// Changes whenever a passkey that could be suggested changes; metadata only.
+  Future<String> identityRevision({
+    required Iterable<String> vaultIds,
+    required void Function() validateRequest,
+  }) async {
+    final parts = <String>[];
+    for (final vaultId in vaultIds.toSet()) {
+      await _memberIndex.waitForCurrent(vaultId);
+      validateRequest();
+      for (final entry in _memberIndex.entries(vaultId)) {
+        if (!_eligible(entry)) continue;
+        parts.add(
+          [
+            vaultId,
+            entry.entryId,
+            entry.revision,
+            entry.currentKeyVersion,
+            ...(_domains(entry).toList()..sort()),
+          ].join('\u0000'),
+        );
+      }
+    }
+    return (parts..sort()).join('\n');
   }
 
   /// Identities of every current passkey, for the OS suggestion list.
@@ -230,7 +262,7 @@ class PasskeyCredentialSource {
             rpId: rpId,
             memberPrivateKey: memberPrivateKey,
             validateRequest: validateRequest,
-            use: (_, content) {
+            use: (_, content, _) {
               final userHandle = content['userHandle'];
               // An imported passkey without a user handle cannot be offered
               // as a discoverable credential.
@@ -260,6 +292,7 @@ class PasskeyCredentialSource {
     required T Function(
       Map<String, dynamic> secret,
       Map<String, dynamic> content,
+      MemberOfflineAccessContext context,
     )
     use,
   }) async {
@@ -294,7 +327,7 @@ class PasskeyCredentialSource {
         );
       }
       validateAutoFillLease(context, _now());
-      return use(secret, content);
+      return use(secret, content, context);
     } finally {
       reveal?.clear();
     }

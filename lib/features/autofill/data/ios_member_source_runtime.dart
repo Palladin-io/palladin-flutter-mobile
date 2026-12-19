@@ -27,6 +27,8 @@ import 'autofill_credential_source.dart';
 import 'autofill_extension_session.dart';
 import 'autofill_mutation_notifier.dart';
 import 'autofill_request_controller.dart';
+import 'passkey_credential_source.dart';
+import 'passkey_extension_session.dart';
 
 enum IosMemberSourceFailure { unavailable, invalidated, networkDisabled }
 
@@ -44,6 +46,17 @@ final class IosMemberSourceRuntime {
   final MemberSyncService _memberSync;
   final Dio _offlineDio;
   late final AutoFillExtensionSession session;
+  PasskeyExtensionSession? _passkeySession;
+
+  /// The passkey session of a `PASSKEY` request; credential requests have none.
+  PasskeyExtensionSession get passkeySession =>
+      _passkeySession ??
+      (throw const IosMemberSourceException(
+        IosMemberSourceFailure.invalidated,
+      ));
+
+  Future<List<Map<String, Object?>>> candidates() =>
+      _passkeySession?.candidates() ?? session.candidates();
   // Owned here; the session and the Member index only borrow it.
   core.SecretKeyHandle? _memberPrivateKey;
   bool _closed = false;
@@ -92,7 +105,13 @@ final class IosMemberSourceRuntime {
           IosMemberSourceFailure.unavailable,
         );
       }
-      final request = AutoFillRequest.parse(arguments['request'] as Map);
+      final rawRequest = arguments['request'] as Map;
+      final passkeyRequest = rawRequest['mode'] == 'PASSKEY'
+          ? PasskeyProviderRequest.parse(rawRequest)
+          : null;
+      final request = passkeyRequest == null
+          ? AutoFillRequest.parse(rawRequest)
+          : null;
       final rawClaims = arguments['claims'] as Map;
       final claims = MemberSyncSessionAuthority(
         principalId: rawClaims['principalId'] as String,
@@ -222,8 +241,23 @@ final class IosMemberSourceRuntime {
           IosMemberSourceFailure.invalidated,
         );
       }
+      if (passkeyRequest != null) {
+        owner._passkeySession = PasskeyExtensionSession(
+          request: passkeyRequest,
+          source: PasskeyCredentialSource(
+            memberIndex: sync,
+            localEntries: localEntries,
+          ),
+          vaultIds: vaultIds,
+          privateKey: unlocked.privateKey,
+          validateNative: validate,
+          completeNative: completeNative,
+          clearRuntime: owner._invalidate,
+        );
+        return owner;
+      }
       owner.session = AutoFillExtensionSession(
-        request: request,
+        request: request!,
         source: AutoFillCredentialSource(
           memberIndex: sync,
           localEntries: localEntries,
@@ -261,7 +295,12 @@ final class IosMemberSourceRuntime {
   }
 
   Future<void> close() async {
-    session.close();
+    final passkey = _passkeySession;
+    if (passkey != null) {
+      passkey.close();
+    } else {
+      session.close();
+    }
     _invalidate();
     await _database.close();
     _offlineDio.close(force: true);

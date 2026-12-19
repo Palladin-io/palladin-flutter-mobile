@@ -19,3 +19,5 @@
 "credential_provider_master_password" = "Hasło główne";
 "credential_provider_unlock_password" = "Odblokuj hasłem";
 "credential_provider_unlock_biometric" = "Użyj biometrii";
+"credential_provider_passkey_title" = "Zaloguj passkeyem";
+"credential_provider_passkey_unlock_choice" = "Odblokuj Palladina, aby zalogować się passkeyem.";
