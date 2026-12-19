@@ -448,10 +448,25 @@ class GuardiansPreview extends AgentGuardians {
 
   @override
   GuardianPerson get me => person(viewerId)!;
-  @override
   List<GuardianPerson> get members => [
     for (final p in people) (id: p.id, name: p.name),
   ];
+
+  @override
+  Future<List<GuardianPerson>> candidates(
+    String agentId, {
+    required bool owner,
+  }) async {
+    final guard = guards[agentId];
+    return [
+      for (final person in members)
+        if (owner
+            ? person.id != guard?.owner
+            : person.id != guard?.owner &&
+                  !(guard?.guardians.contains(person.id) ?? false))
+          person,
+    ];
+  }
   @override
   bool get isAdministrator => viewerId == 'demo-user';
 
@@ -483,7 +498,7 @@ class GuardiansPreview extends AgentGuardians {
       guards[agentId]?.people.contains(viewerId) ?? false;
 
   @override
-  int nextOwnerVaultCount(String agentId, String userId) {
+  Future<int> nextOwnerVaultCount(String agentId, String userId) async {
     final guard = guards[agentId]!;
     return guard.shown.entries
         .where(
@@ -542,7 +557,9 @@ class GuardiansPreview extends AgentGuardians {
   }
 
   @override
-  List<({Agent agent, GuardedVault vault})> agentsForVault(String vaultId) => [
+  Future<List<({Agent agent, GuardedVault vault})>> agentsForVault(
+    String vaultId,
+  ) async => [
     for (final agent in activity.agents)
       if (agent.isActive && _guards(agent.agentId))
         (
@@ -561,12 +578,10 @@ class GuardiansPreview extends AgentGuardians {
         (agent: agent, isOwner: false),
   ];
 
-  @override
   int personOnlyVaultCount(String userId) => vaultMembers.values
       .where((members) => members.length == 1 && members.contains(userId))
       .length;
 
-  @override
   List<Agent> ownedBy(String userId) => [
     for (final agent in activity.agents)
       if (guards[agent.agentId]?.owner == userId) agent,
@@ -577,6 +592,9 @@ class GuardiansPreview extends AgentGuardians {
 
   @override
   void hideOnApproval(Set<String> vaultIds) => _hideOnApproval = vaultIds;
+
+  @override
+  Set<String> takeHiddenOnApproval() => _hideOnApproval;
 
   /// The approver becomes the owner and shows every Vault not hidden before.
   ///
@@ -765,7 +783,37 @@ class GuardiansPreview extends AgentGuardians {
   }
 
   @override
-  Future<RevokedAccess> removeMember(
+  Future<MemberRemovalPreview> previewMemberRemoval(
+    String userId,
+    Map<String, String> successors,
+  ) async {
+    final revoked = await _removeMember(userId, successors, dryRun: true);
+    return (
+      revoked: revoked,
+      deletedVaultCount: personOnlyVaultCount(userId),
+      ownedAgents: [
+        for (final agent in ownedBy(userId))
+          (
+            agent: agent,
+            revokedCount: [
+              for (final item in revoked.byAgent)
+                if (item.agentId == agent.agentId)
+                  item.names.length + item.foreign,
+            ].fold(0, (sum, count) => sum + count),
+          ),
+      ],
+      ownerCandidates: [
+        for (final person in members)
+          if (person.id != userId) person,
+      ],
+    );
+  }
+
+  @override
+  Future<void> removeMember(String userId, Map<String, String> successors) =>
+      _removeMember(userId, successors);
+
+  Future<RevokedAccess> _removeMember(
     String userId,
     Map<String, String> successors, {
     bool dryRun = false,

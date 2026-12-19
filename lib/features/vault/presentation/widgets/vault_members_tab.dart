@@ -163,10 +163,10 @@ class _MemberCard extends StatelessWidget {
   ) async {
     final l10n = AppLocalizations.of(context)!;
     if (AgentGuardians.maybeInstance case final guardians?) {
-      final person = guardians.members.firstWhere(
-        (person) => person.id == member.id,
-      );
-      final removed = await RemoveMemberSheet.show(context, guardians, person);
+      final removed = await RemoveMemberSheet.show(context, guardians, (
+        id: member.id,
+        name: name,
+      ));
       if (removed && context.mounted) {
         await context.read<VaultMembersCubit>().load(preserveContent: true);
       }

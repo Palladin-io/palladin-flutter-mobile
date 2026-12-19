@@ -48,8 +48,7 @@ class _GuardiansSectionState extends State<GuardiansSection> {
     final data = guardians.of(widget.agent.agentId);
     final flows = GuardianFlows(context, guardians, widget.agent);
     final owner = data.owner;
-    final everyone = {?owner?.id, for (final p in data.guardians) p.id};
-    final canAdd = data.isOwner && everyone.length < guardians.members.length;
+    final canAdd = data.isOwner;
     final query = _search.text.trim().toLowerCase();
     bool matches(GuardianPerson person) =>
         guardianName(l10n, person).toLowerCase().contains(query);

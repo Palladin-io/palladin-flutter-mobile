@@ -27,40 +27,43 @@ class VaultAgentsVisibility extends StatelessWidget {
     if (guardians == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: guardians,
-      builder: (context, _) {
-        final l10n = AppLocalizations.of(context)!;
-        final items = guardians.agentsForVault(vaultId);
-        if (items.isEmpty) return const SizedBox.shrink();
-        final shown = items.where((item) => item.vault.isVisible).length;
-        return Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.section),
-          child: AgentMetadataCard(
-            rows: [
-              GuardianRow(
-                leading: const Icon(Icons.smart_toy_outlined, size: 22),
-                title: l10n.guardiansVisibleTo,
-                subtitle: shown == items.length
-                    ? l10n.guardiansVaultsAll(shown)
-                    : l10n.guardiansVaultsSome(shown, items.length),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: AppColors.onSurfaceSubtle(
-                    Theme.of(context).brightness,
+      builder: (context, _) => FutureBuilder(
+        future: guardians.agentsForVault(vaultId),
+        builder: (context, snapshot) {
+          final l10n = AppLocalizations.of(context)!;
+          final items = snapshot.data ?? const [];
+          if (items.isEmpty) return const SizedBox.shrink();
+          final shown = items.where((item) => item.vault.isVisible).length;
+          return Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.section),
+            child: AgentMetadataCard(
+              rows: [
+                GuardianRow(
+                  leading: const Icon(Icons.smart_toy_outlined, size: 22),
+                  title: l10n.guardiansVisibleTo,
+                  subtitle: shown == items.length
+                      ? l10n.guardiansVaultsAll(shown)
+                      : l10n.guardiansVaultsSome(shown, items.length),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: AppColors.onSurfaceSubtle(
+                      Theme.of(context).brightness,
+                    ),
+                  ),
+                  onTap: () => showGuardianSheet<void>(
+                    context,
+                    _VaultAgentsSheet(
+                      guardians: guardians,
+                      vault: items.first.vault.vault,
+                    ),
                   ),
                 ),
-                onTap: () => showGuardianSheet<void>(
-                  context,
-                  _VaultAgentsSheet(
-                    guardians: guardians,
-                    vault: items.first.vault.vault,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -74,59 +77,62 @@ class _VaultAgentsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: guardians,
-    builder: (context, _) {
-      final l10n = AppLocalizations.of(context)!;
-      // Agents that do not see the Vault yet come first.
-      final items = [
-        for (final visible in [false, true])
-          for (final item in guardians.agentsForVault(vault.id))
-            if (item.vault.isVisible == visible) item,
-      ];
-      return AppSheetFrame(
-        title: l10n.guardiansVisibleTo,
-        subtitle: Text(vault.name),
-        scrollable: false,
-        bodyPadding: guardianSheetBodyPadding.copyWith(
-          bottom: AppSpacing.lg + MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        body: GuardianSearch(
-          hint: l10n.agentsSearchHint,
-          builder: (context, matches) {
-            final rows = [
-              for (final item in items)
-                if (matches(agentDisplayName(l10n, item.agent)))
-                  MergeSemantics(
-                    child: Semantics(
-                      toggled: item.vault.shownByMe,
-                      child: GuardianRow(
-                        leading: AgentAvatar(
-                          agentId: item.agent.agentId,
-                          name: item.agent.name,
-                          iconKey: item.agent.iconKey,
-                          iconColor: item.agent.iconColor,
-                        ),
-                        title: agentDisplayName(l10n, item.agent),
-                        subtitle: _subtitle(l10n, item.vault),
-                        trailing: IgnorePointer(
-                          child: AppToggle(
-                            value: item.vault.shownByMe,
-                            onChanged: (_) {},
+    builder: (context, _) => FutureBuilder(
+      future: guardians.agentsForVault(vault.id),
+      builder: (context, snapshot) {
+        final l10n = AppLocalizations.of(context)!;
+        // Agents that do not see the Vault yet come first.
+        final items = [
+          for (final visible in [false, true])
+            for (final item in snapshot.data ?? const [])
+              if (item.vault.isVisible == visible) item,
+        ];
+        return AppSheetFrame(
+          title: l10n.guardiansVisibleTo,
+          subtitle: Text(vault.name),
+          scrollable: false,
+          bodyPadding: guardianSheetBodyPadding.copyWith(
+            bottom: AppSpacing.lg + MediaQuery.viewPaddingOf(context).bottom,
+          ),
+          body: GuardianSearch(
+            hint: l10n.agentsSearchHint,
+            builder: (context, matches) {
+              final rows = [
+                for (final item in items)
+                  if (matches(agentDisplayName(l10n, item.agent)))
+                    MergeSemantics(
+                      child: Semantics(
+                        toggled: item.vault.shownByMe,
+                        child: GuardianRow(
+                          leading: AgentAvatar(
+                            agentId: item.agent.agentId,
+                            name: item.agent.name,
+                            iconKey: item.agent.iconKey,
+                            iconColor: item.agent.iconColor,
                           ),
+                          title: agentDisplayName(l10n, item.agent),
+                          subtitle: _subtitle(l10n, item.vault),
+                          trailing: IgnorePointer(
+                            child: AppToggle(
+                              value: item.vault.shownByMe,
+                              onChanged: (_) {},
+                            ),
+                          ),
+                          onTap: () => GuardianFlows(
+                            context,
+                            guardians,
+                            item.agent,
+                          ).setVaultShown(vault, !item.vault.shownByMe),
                         ),
-                        onTap: () => GuardianFlows(
-                          context,
-                          guardians,
-                          item.agent,
-                        ).setVaultShown(vault, !item.vault.shownByMe),
                       ),
                     ),
-                  ),
-            ];
-            return rows.isEmpty ? null : AgentMetadataCard(rows: rows);
-          },
-        ),
-      );
-    },
+              ];
+              return rows.isEmpty ? null : AgentMetadataCard(rows: rows);
+            },
+          ),
+        );
+      },
+    ),
   );
 
   static String? _subtitle(AppLocalizations l10n, GuardedVault item) {

@@ -95,10 +95,10 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
     AgentGuardians guardians,
     OrganizationMember member,
   ) async {
-    final person = guardians.members.firstWhere(
-      (person) => person.id == member.userId,
-    );
-    final removed = await RemoveMemberSheet.show(context, guardians, person);
+    final removed = await RemoveMemberSheet.show(context, guardians, (
+      id: member.userId,
+      name: member.displayName,
+    ));
     if (removed && mounted) Navigator.of(context).pop();
   }
 

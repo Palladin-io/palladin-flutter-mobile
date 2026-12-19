@@ -69,6 +69,15 @@ class AgentGuardianship {
   bool get canDeactivate => isMine || isAdministrator;
 }
 
+/// What removing a member does: revoked access, Vaults deleted with the
+/// member, the Agents they own and who may take each over.
+typedef MemberRemovalPreview = ({
+  RevokedAccess revoked,
+  int deletedVaultCount,
+  List<({Agent agent, int revokedCount})> ownedAgents,
+  List<GuardianPerson> ownerCandidates,
+});
+
 /// Agent guardians (CVT-940). Screens use it only when an implementation is
 /// registered; without one every screen keeps its previous behaviour.
 ///
@@ -81,12 +90,13 @@ abstract class AgentGuardians extends ChangeNotifier {
       : null;
 
   GuardianPerson get me;
-  List<GuardianPerson> get members;
   bool get isAdministrator;
 
   /// Every Vault the caller belongs to.
   List<VaultEntity> get myVaults;
 
+  /// The latest known guardianship; an unknown Agent starts loading and
+  /// notifies listeners when it arrives.
   AgentGuardianship of(String agentId);
 
   /// Only an administrator, the owner or a guardian opens an Agent.
@@ -95,29 +105,36 @@ abstract class AgentGuardians extends ChangeNotifier {
     return guardianship.isAdministrator || guardianship.isMine;
   }
 
-  /// The caller's own active Agents and how they see [vaultId]: the same
-  /// switch as in each Agent's Vaults, seen from the Vault.
-  List<({Agent agent, GuardedVault vault})> agentsForVault(String vaultId);
+  /// The caller's own and guarded Agents and how they see [vaultId]: the same
+  /// choice as in each Agent's Vaults, seen from the Vault.
+  Future<List<({Agent agent, GuardedVault vault})>> agentsForVault(
+    String vaultId,
+  );
   bool hasVault(String vaultId);
 
   /// Guardians grant access up front, only in Vaults visible to the Agent.
   bool canGrant(String agentId, {String? vaultId});
 
-  /// Vaults the next owner will show right after the change.
-  int nextOwnerVaultCount(String agentId, String userId);
-  List<Agent> ownedBy(String userId);
+  /// Members who may become a guardian, or with [owner] the next owner.
+  Future<List<GuardianPerson>> candidates(
+    String agentId, {
+    required bool owner,
+  });
+
+  /// Vaults the next owner shows right after the change.
+  Future<int> nextOwnerVaultCount(String agentId, String userId);
 
   /// Agents [userId] owns or guards, owned first.
   List<({Agent agent, bool isOwner})> agentsOf(String userId);
-
-  /// Vaults only this member can open; they are deleted with the member.
-  int personOnlyVaultCount(String userId);
 
   /// The member who paired a pending Agent; it stays its owner on approval.
   GuardianPerson? pairedBy(String agentId);
 
   /// Vaults left hidden by the next approval; the approver becomes the owner.
   void hideOnApproval(Set<String> vaultIds);
+
+  /// Vaults the next approval leaves hidden; read once by the approval.
+  Set<String> takeHiddenOnApproval();
 
   Future<RevokedAccess> setVaultShown(
     String agentId,
@@ -131,6 +148,8 @@ abstract class AgentGuardians extends ChangeNotifier {
     Set<String> hiddenVaultIds = const {},
     bool dryRun = false,
   });
+
+  /// Also used by a guardian to step down.
   Future<RevokedAccess> removeGuardian(
     String agentId,
     String userId, {
@@ -153,14 +172,14 @@ abstract class AgentGuardians extends ChangeNotifier {
     bool dryRun = false,
   });
 
-  /// Removes a member. [successors] maps owned Agents to a new owner, as in
-  /// [reassignOwner]; an Agent without one is deactivated. Agents the member
-  /// owns that are already deactivated are deleted with them.
-  Future<RevokedAccess> removeMember(
+  /// [successors] maps owned Agents to a new owner, as in [reassignOwner];
+  /// an Agent without one is deactivated. Agents the member owns that are
+  /// already deactivated are deleted with them.
+  Future<MemberRemovalPreview> previewMemberRemoval(
     String userId,
-    Map<String, String> successors, {
-    bool dryRun = false,
-  });
+    Map<String, String> successors,
+  );
+  Future<void> removeMember(String userId, Map<String, String> successors);
 }
 
 /// Nothing revoked; also shown before the first preview arrives.

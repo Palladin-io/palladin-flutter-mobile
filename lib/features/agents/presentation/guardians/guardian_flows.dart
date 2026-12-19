@@ -29,20 +29,15 @@ class GuardianFlows {
 
   Future<void> addGuardians() async {
     final current = guardians.of(agent.agentId);
-    final taken = {
-      ?current.owner?.id,
-      for (final person in current.guardians) person.id,
-    };
+    final people = await guardians.candidates(agent.agentId, owner: false);
+    if (!context.mounted) return;
     await _choosePeople(
       current,
       title: _l10n.guardiansAdd,
       confirmLabel: _l10n.guardiansAddConfirm,
       multiple: true,
       confirmsVaults: (_) => current.guardians.isEmpty,
-      people: [
-        for (final person in guardians.members)
-          if (!taken.contains(person.id)) person,
-      ],
+      people: people,
       apply: (people, hidden, dryRun) => guardians.addGuardians(
         agent.agentId,
         [for (final person in people) person.id],
@@ -59,6 +54,10 @@ class GuardianFlows {
     final owner = current.owner;
     final handsOver = current.isOwner;
     final guardianIds = {for (final person in current.guardians) person.id};
+    final people = await guardians.candidates(agent.agentId, owner: true);
+    if (!context.mounted) return;
+    // One count per candidate, kept while the picker rebuilds.
+    final counts = <String, Future<int>>{};
     await _choosePeople(
       current,
       title: owner == null
@@ -67,15 +66,19 @@ class GuardianFlows {
       confirmLabel: owner == null
           ? _l10n.guardiansSetOwner
           : _l10n.guardiansTransfer,
-      people: [
-        for (final person in guardians.members)
-          if (person.id != owner?.id) person,
-      ],
+      people: people,
       confirmsVaults: (chosen) =>
           handsOver && !guardianIds.contains(chosen.single.id),
       details: owner == null
           ? null
-          : (person) => _handover(owner, person, handsOver: handsOver),
+          : (person) => _handover(
+              owner,
+              counts.putIfAbsent(
+                person.id,
+                () => guardians.nextOwnerVaultCount(agent.agentId, person.id),
+              ),
+              handsOver: handsOver,
+            ),
       revokedBy: handsOver
           ? null
           : (person) =>
@@ -97,11 +100,11 @@ class GuardianFlows {
 
   Widget _handover(
     GuardianPerson owner,
-    GuardianPerson next, {
+    Future<int> nextOwnerVaults, {
     required bool handsOver,
-  }) {
-    final shown = guardians.nextOwnerVaultCount(agent.agentId, next.id);
-    return AgentMetadataCard(
+  }) => FutureBuilder<int>(
+    future: nextOwnerVaults,
+    builder: (context, snapshot) => AgentMetadataCard(
       rows: [
         AgentMetadataRow(
           label: handsOver
@@ -113,13 +116,15 @@ class GuardianFlows {
         ),
         AgentMetadataRow(
           label: _l10n.guardiansNewOwnerVaults,
-          value: shown == 0
-              ? _l10n.guardiansVaultsHidden
-              : _l10n.guardiansVaultCount(shown),
+          value: switch (snapshot.data) {
+            null => '…',
+            0 => _l10n.guardiansVaultsHidden,
+            final shown => _l10n.guardiansVaultCount(shown),
+          },
         ),
       ],
-    );
-  }
+    ),
+  );
 
   Future<void> removeGuardian(GuardianPerson person) async {
     final resigning = person.id == guardians.me.id;

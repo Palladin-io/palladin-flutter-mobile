@@ -49,9 +49,9 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   static const _collapseAbove = 3;
 
   /// Deactivated Agents are deleted with their owner, without a choice.
-  late final _agents = [
-    for (final agent in widget.guardians.ownedBy(widget.person.id))
-      if (!agent.isDeactivated) agent,
+  List<Agent> get _agents => [
+    for (final item in _plan?.ownedAgents ?? const [])
+      if (!item.agent.isDeactivated) item.agent,
   ];
 
   /// Next owner per Agent; absent deactivates.
@@ -65,13 +65,12 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     super.dispose();
   }
 
-  Future<RevokedAccess> _remove({bool dryRun = false}) =>
-      widget.guardians.removeMember(widget.person.id, {
-        for (final entry in _owners.entries) entry.key: entry.value.id,
-      }, dryRun: dryRun);
+  Map<String, String> get _successors => {
+    for (final entry in _owners.entries) entry.key: entry.value.id,
+  };
 
   /// The last preview stays on screen while the next one loads.
-  RevokedAccess _revoked = noRevokedAccess;
+  MemberRemovalPreview? _plan;
   String? _previewKey;
   bool _busy = false;
 
@@ -81,15 +80,18 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     ].join(',');
     if (key == _previewKey) return;
     _previewKey = key;
-    _remove(dryRun: true).then((revoked) {
-      if (mounted && _previewKey == key) setState(() => _revoked = revoked);
-    }, onError: (Object _) {});
+    widget.guardians.previewMemberRemoval(widget.person.id, _successors).then(
+      (plan) {
+        if (mounted && _previewKey == key) setState(() => _plan = plan);
+      },
+      onError: (Object _) {},
+    );
   }
 
   Future<void> _confirm() async {
     setState(() => _busy = true);
     try {
-      await _remove();
+      await widget.guardians.removeMember(widget.person.id, _successors);
     } on Exception {
       if (mounted) setState(() => _busy = false);
       return;
@@ -102,10 +104,11 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     _preview();
-    final revoked = _revoked;
+    final plan = _plan;
+    final revoked = plan?.revoked ?? noRevokedAccess;
     final perAgent = <String, int>{
-      for (final item in revoked.byAgent)
-        item.agentId: item.names.length + item.foreign,
+      for (final item in plan?.ownedAgents ?? const [])
+        item.agent.agentId: item.revokedCount,
     };
     final rows = [
       for (final agent in _agents) _agentRow(l10n, agent, perAgent),
@@ -167,7 +170,8 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
       ),
       footer: SheetActionButtons(
         onCancel: () => Navigator.of(context).pop(false),
-        onConfirm: _busy ? null : _confirm,
+        // The member's Agents are known only once the first preview arrives.
+        onConfirm: _busy || _plan == null ? null : _confirm,
         busy: _busy,
         cancelLabel: l10n.vaultCancel,
         confirmLabel: l10n.guardiansRemove,
@@ -264,7 +268,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   /// Access revoked from other people's Vaults, then the Vaults that go with
   /// this person.
   Widget? _vaultsCard(AppLocalizations l10n, RevokedAccess revoked) {
-    final solo = widget.guardians.personOnlyVaultCount(widget.person.id);
+    final solo = _plan?.deletedVaultCount ?? 0;
     if (revoked.count == 0 && solo == 0) return null;
     final names = cappedNames(l10n, {...revoked.names}, max: 10);
     return AgentMetadataCard(
@@ -363,7 +367,7 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   ) async {
     const deactivate = '';
     final people = [
-      for (final person in widget.guardians.members)
+      for (final person in _plan?.ownerCandidates ?? const <GuardianPerson>[])
         if (person.id != widget.person.id) person,
     ];
     final chosen = await showGuardianSheet<List<String>>(
