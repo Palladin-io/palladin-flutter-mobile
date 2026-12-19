@@ -192,6 +192,8 @@ class _PairingFormState extends State<_PairingForm> {
           : ExistingPairingKey(choice),
       type: _typeValue,
       iconKey: _iconKey,
+      hiddenVaultIds:
+          AgentGuardians.maybeInstance?.takeHiddenOnApproval() ?? const {},
     );
   }
 

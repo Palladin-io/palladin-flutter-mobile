@@ -147,6 +147,7 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
     required AgentPairingKeyChoice key,
     String? type,
     String? iconKey,
+    Set<String> hiddenVaultIds = const {},
   }) async {
     final ready = state;
     if (ready is! AgentPairingReady || ready.action != null) return;
@@ -177,6 +178,7 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
             apiKeyId: apiKeyId,
             type: typeOverride,
             iconKey: iconKey,
+            hiddenVaultIds: hiddenVaultIds,
           ),
         NewPairingKey(name: final keyName) =>
           await _repository.approveWithNewKey(
@@ -185,6 +187,7 @@ class AgentPairingCubit extends Cubit<AgentPairingState> {
             newApiKeyName: keyName.trim(),
             type: typeOverride,
             iconKey: iconKey,
+            hiddenVaultIds: hiddenVaultIds,
           ),
       };
       _deadline?.cancel();

@@ -20,11 +20,13 @@ class AgentVaultVisibility {
     required this.visible,
     required this.shownByMe,
     required this.shownBy,
+    this.activeGrantCount = 0,
   });
 
   final String vaultId;
   final bool visible;
   final bool shownByMe;
+  final int activeGrantCount;
 
   /// User ids of everyone who shows the Vault, the caller included.
   final List<String> shownBy;
@@ -70,4 +72,77 @@ class AgentVaultHidden {
   final bool visible;
   final int revokedGrantCount;
   final bool rotationRequired;
+}
+
+/// One active grant a change would revoke, in one of the caller's Vaults.
+class RevokedGrantRef {
+  const RevokedGrantRef({
+    required this.grantId,
+    required this.vaultId,
+    this.entryId,
+  });
+
+  final String grantId;
+  final String vaultId;
+
+  /// `null` for a Vault-wide grant.
+  final String? entryId;
+}
+
+/// Read-only preview of the active grants a change revokes. Grants in Vaults
+/// the caller is not in are only counted, never listed.
+class RevocationPreview {
+  const RevocationPreview({
+    required this.revokedGrantCount,
+    required this.revokedGrants,
+    required this.foreignVaultCount,
+    this.newOwnerVaultCount,
+  });
+
+  static const none = RevocationPreview(
+    revokedGrantCount: 0,
+    revokedGrants: [],
+    foreignVaultCount: 0,
+  );
+
+  final int revokedGrantCount;
+  final List<RevokedGrantRef> revokedGrants;
+  final int foreignVaultCount;
+
+  /// Only for a reassignment: the Vaults the new owner keeps showing.
+  final int? newOwnerVaultCount;
+}
+
+/// An owned Agent in the member-removal preview.
+class OwnedAgentRemoval {
+  const OwnedAgentRemoval({
+    required this.agentId,
+    required this.name,
+    required this.status,
+    required this.revokedGrantCount,
+  });
+
+  final String agentId;
+  final String? name;
+
+  /// Wire status, e.g. `active` or `deactivated`.
+  final String status;
+  final int revokedGrantCount;
+}
+
+/// What removing a member does, for the chosen Agent reassignments.
+class MemberRemovalPreflight {
+  const MemberRemovalPreflight({
+    required this.vaultCount,
+    required this.deletedVaultCount,
+    required this.ownedAgents,
+    required this.revocation,
+    required this.ownerCandidates,
+  });
+
+  final int vaultCount;
+  final int deletedVaultCount;
+  final List<OwnedAgentRemoval> ownedAgents;
+  final RevocationPreview revocation;
+  final List<({String userId, String displayName})> ownerCandidates;
 }

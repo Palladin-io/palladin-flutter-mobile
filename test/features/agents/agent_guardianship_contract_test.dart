@@ -138,9 +138,9 @@ void main() {
 
     await remote.showVault('agent-1', 'vault-a');
     final hidden = await remote.hideVault('agent-1', 'vault-a');
-    await remote.addGuardians('agent-1', ['user-marta']);
+    await remote.addGuardians('agent-1', ['user-marta'], {'vault-a'});
     await remote.removeGuardian('agent-1', 'user-marta');
-    await remote.handOver('agent-1', 'user-marta');
+    await remote.handOver('agent-1', 'user-marta', const {});
     final revoked = await remote.reassign('agent-1', 'user-ania');
 
     expect(
@@ -156,11 +156,117 @@ void main() {
     );
     expect(requests[2].data, {
       'userIds': ['user-marta'],
+      'hiddenVaultIds': ['vault-a'],
     });
     expect(requests[4].data, {'newOwnerId': 'user-marta'});
     expect(hidden.revokedGrantCount, 2);
     expect(hidden.rotationRequired, isTrue);
     expect(revoked, 3);
+  });
+
+  test('reads previews, visibility, candidates and member removal', () async {
+    final requests = <RequestOptions>[];
+    const preview = {
+      'revokedGrantCount': 3,
+      'revokedGrants': [
+        {'grantId': 'grant-1', 'vaultId': 'vault-a', 'entryId': 'entry-1'},
+        {'grantId': 'grant-2', 'vaultId': 'vault-a', 'entryId': null},
+      ],
+      'foreignVaultCount': 1,
+    };
+    final remote = AgentGuardianshipRemoteDataSource(
+      _dio(
+        requests,
+        (options) => switch (options.path) {
+          '/api/agents/agent-1/owner/reassign/preview' => {
+            ...preview,
+            'newOwnerVaultCount': 2,
+          },
+          '/api/vaults/vault-a/agent-visibility' => {
+            'items': [
+              {
+                'agentId': 'agent-1',
+                'visible': true,
+                'shownByMe': false,
+                'shownBy': ['user-piotr'],
+              },
+            ],
+          },
+          '/api/agents/agent-1/guardian-candidates' => [
+            {'userId': 'user-marta', 'displayName': 'Marta'},
+          ],
+          '/api/vault-memberships/user-kamil/removal-preflight' => {
+            ...preview,
+            'memberId': 'user-kamil',
+            'vaultCount': 4,
+            'deletedVaultCount': 1,
+            'ownedAgents': [
+              {
+                'agentId': 'agent-1',
+                'name': 'Deploy',
+                'status': 'active',
+                'revokedGrantCount': 3,
+              },
+            ],
+            'ownerCandidates': [
+              {'userId': 'user-marta', 'displayName': 'Marta'},
+            ],
+          },
+          _ => preview,
+        },
+      ),
+    );
+
+    final hide = await remote.hidePreview('agent-1', 'vault-a');
+    await remote.guardianRemovalPreview('agent-1', 'user-piotr');
+    await remote.addGuardiansPreview('agent-1', ['user-marta'], const {});
+    await remote.handOverPreview('agent-1', 'user-marta', {'vault-a'});
+    final reassign = await remote.reassignPreview('agent-1', 'user-marta');
+    final visibility = await remote.agentVisibility('vault-a');
+    final candidates = await remote.candidates('agent-1', owner: true);
+    final removal = await remote.memberRemovalPreflight('user-kamil', {
+      'agent-1': 'user-marta',
+    });
+    await remote.removeMember('user-kamil', {'agent-1': 'user-marta'});
+
+    expect(
+      [for (final r in requests) '${r.method} ${r.path}'],
+      [
+        'GET /api/agents/agent-1/visible-vaults/vault-a/hide-preview',
+        'GET /api/agents/agent-1/guardians/user-piotr/removal-preview',
+        'POST /api/agents/agent-1/guardians/preview',
+        'POST /api/agents/agent-1/owner/hand-over/preview',
+        'POST /api/agents/agent-1/owner/reassign/preview',
+        'GET /api/vaults/vault-a/agent-visibility',
+        'GET /api/agents/agent-1/guardian-candidates',
+        'POST /api/vault-memberships/user-kamil/removal-preflight',
+        'DELETE /api/organization/members/user-kamil',
+      ],
+    );
+    expect(requests[2].data, {
+      'userIds': ['user-marta'],
+    });
+    expect(requests[3].data, {
+      'newOwnerId': 'user-marta',
+      'hiddenVaultIds': ['vault-a'],
+    });
+    expect(requests[6].queryParameters, {'purpose': 'owner'});
+    const reassignment = {
+      'agentOwnerReassignments': [
+        {'agentId': 'agent-1', 'newOwnerId': 'user-marta'},
+      ],
+    };
+    expect(requests[7].data, reassignment);
+    expect(requests[8].data, reassignment);
+    expect(hide.revokedGrantCount, 3);
+    expect(hide.revokedGrants.last.entryId, isNull);
+    expect(hide.foreignVaultCount, 1);
+    expect(reassign.newOwnerVaultCount, 2);
+    expect(visibility.single.visibility.shownBy, ['user-piotr']);
+    expect(candidates.single.displayName, 'Marta');
+    expect(removal.deletedVaultCount, 1);
+    expect(removal.ownedAgents.single.revokedGrantCount, 3);
+    expect(removal.ownerCandidates.single.userId, 'user-marta');
   });
 
   test('a state conflict surfaces as a typed error', () async {
@@ -171,7 +277,7 @@ void main() {
     );
 
     await expectLater(
-      repository.handOver('agent-1', 'user-marta'),
+      repository.handOver('agent-1', 'user-marta', const {}),
       throwsA(
         isA<AgentsException>().having(
           (e) => e.kind,

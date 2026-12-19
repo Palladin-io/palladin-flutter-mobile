@@ -80,12 +80,11 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     ].join(',');
     if (key == _previewKey) return;
     _previewKey = key;
-    widget.guardians.previewMemberRemoval(widget.person.id, _successors).then(
-      (plan) {
-        if (mounted && _previewKey == key) setState(() => _plan = plan);
-      },
-      onError: (Object _) {},
-    );
+    widget.guardians.previewMemberRemoval(widget.person.id, _successors).then((
+      plan,
+    ) {
+      if (mounted && _previewKey == key) setState(() => _plan = plan);
+    }, onError: (Object _) {});
   }
 
   Future<void> _confirm() async {
