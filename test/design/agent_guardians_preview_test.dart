@@ -8,6 +8,7 @@ import 'package:mobile_palladin/features/notifications/presentation/widgets/noti
 import 'package:mobile_palladin/features/shell/presentation/widgets/app_bottom_nav.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
+import 'package:mobile_palladin/features/vault/presentation/widgets/vault_card.dart';
 
 import '../../design/mobile/activity_adapters.dart';
 import '../../design/mobile/bootstrap.dart';
@@ -397,6 +398,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ewa Pawłowska'), findsOneWidget);
     expect(find.text('Ania Kowalska'), findsNothing);
+  });
+
+  testWidgets('Agent Vaults list only own Vaults, searchable when long', (
+    tester,
+  ) async {
+    await open(tester, 'patryk', '/agents/$_personal', scenario: 'many');
+    await tap(tester, 'Vaults', index: 0);
+    expect(find.text('Search vaults…'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Zarząd');
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultCard), findsOneWidget);
+  });
+
+  testWidgets('Agent Vaults hide other people\'s Vaults', (tester) async {
+    await open(tester, 'ania', '/agents/$_shared');
+    await tap(tester, 'Vaults', index: 0);
+    expect(find.text("Other people's vaults"), findsNothing);
+    expect(find.byType(VaultCard), findsWidgets);
+    expect(find.text('Search vaults…'), findsNothing);
   });
 
   testWidgets('member Agents tab marks guardianship', (tester) async {

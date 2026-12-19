@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_empty_state.dart';
+import '../../../../core/widgets/app_record_list.dart';
+import '../../../../core/widgets/app_search_field.dart';
+import '../../../../core/widgets/app_toggle.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
+import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
 import '../widgets/agent_metadata_card.dart';
@@ -105,7 +110,7 @@ class GuardiansSection extends StatelessWidget {
 }
 
 /// The caller's Vaults with their visibility, then counts for other people.
-class AgentVaultsTab extends StatelessWidget {
+class AgentVaultsTab extends StatefulWidget {
   const AgentVaultsTab({
     super.key,
     required this.guardians,
@@ -116,61 +121,99 @@ class AgentVaultsTab extends StatelessWidget {
   final Agent agent;
 
   @override
+  State<AgentVaultsTab> createState() => _AgentVaultsTabState();
+}
+
+class _AgentVaultsTabState extends State<AgentVaultsTab> {
+  static const _searchFrom = 6;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final data = guardians.of(agent.agentId);
-    final flows = GuardianFlows(context, guardians, agent);
+    final data = widget.guardians.of(widget.agent.agentId);
+    final flows = GuardianFlows(context, widget.guardians, widget.agent);
     final own = [
       for (final item in data.vaults)
         if (data.isMine || item.isVisible) item,
     ];
-    return ListView(
+    final query = _search.text.trim().toLowerCase();
+    final shown = [
+      for (final item in own)
+        if (item.vault.name.toLowerCase().contains(query)) item,
+    ];
+    return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.screenH,
-        vertical: AppSpacing.section,
-      ),
-      children: [
-        if (own.isNotEmpty)
-          AgentMetadataCard(
-            rows: [
-              for (final item in own)
-                VaultVisibilityRow(
-                  vault: item.vault,
-                  shown: item.shownByMe,
-                  subtitle: _subtitle(l10n, item),
-                  onChanged: data.isMine
-                      ? (shown) => flows.setVaultShown(item.vault, shown)
-                      : null,
-                ),
-            ],
-          ),
-        if (data.otherVaults.isNotEmpty) ...[
-          GuardianSectionLabel(
-            l10n.guardiansOtherVaults,
-            gapAbove: own.isNotEmpty,
-          ),
-          AgentMetadataCard(
-            rows: [
-              for (final item in data.otherVaults)
-                GuardianRow(
-                  leading: GuardianAvatar(person: item.person),
-                  title: item.person.name,
-                  subtitle: l10n.guardiansVaultCount(item.count),
-                ),
-            ],
-          ),
-        ],
-        if (own.isEmpty && data.otherVaults.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xxxl),
-            child: Text(
-              l10n.guardiansNoVisibleVaults,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.onSurfaceMuted(Theme.of(context).brightness),
+      slivers: [
+        if (own.length >= _searchFrom)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.section,
+              AppSpacing.screenH,
+              0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: AppSearchField(
+                controller: _search,
+                hint: l10n.vaultSearchHint,
+                onChanged: (_) => setState(() {}),
               ),
+            ),
+          ),
+        if (shown.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: AppEmptyState(
+              icon: own.isEmpty ? Icons.shield_outlined : Icons.search,
+              title: own.isEmpty
+                  ? l10n.guardiansNoVisibleVaults
+                  : l10n.vaultSearchEmpty,
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.section,
+              AppSpacing.screenH,
+              AppSpacing.section,
+            ),
+            sliver: AppRecordList(
+              itemCount: shown.length,
+              itemBuilder: (context, index) {
+                final item = shown[index];
+                final onChanged = data.isMine
+                    ? (bool value) => flows.setVaultShown(item.vault, value)
+                    : null;
+                return MergeSemantics(
+                  child: Semantics(
+                    toggled: onChanged == null ? null : item.shownByMe,
+                    child: VaultCard(
+                      compact: true,
+                      vault: item.vault,
+                      detail: _subtitle(l10n, item),
+                      trailing: onChanged == null
+                          ? const SizedBox.shrink()
+                          : IgnorePointer(
+                              child: AppToggle(
+                                value: item.shownByMe,
+                                onChanged: (_) {},
+                              ),
+                            ),
+                      onTap: onChanged == null
+                          ? null
+                          : () => onChanged(!item.shownByMe),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
       ],
