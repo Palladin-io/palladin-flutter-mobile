@@ -111,7 +111,7 @@ void main() {
     tester,
   ) async {
     await open(tester, 'ania', '/agents/$_shared');
-    await tap(tester, 'Vaults', index: 0);
+    await tap(tester, 'Visible Vaults');
     await tap(tester, 'Produkcja');
     expect(find.textContaining('Shown by Piotr Nowak'), findsOneWidget);
     expect(preview.isVaultVisible(_shared, 'demo-vault-b'), isTrue);
@@ -128,7 +128,7 @@ void main() {
     tester,
   ) async {
     await open(tester, 'patryk', '/agents/$_personal');
-    await tap(tester, 'Vaults');
+    await tap(tester, 'Visible Vaults');
     for (final name in ['Kadry', 'Umowy']) {
       await tap(tester, name);
       expect(find.textContaining('Accesses to revoke'), findsNothing);
@@ -404,7 +404,7 @@ void main() {
     tester,
   ) async {
     await open(tester, 'patryk', '/agents/$_personal', scenario: 'many');
-    await tap(tester, 'Vaults', index: 0);
+    await tap(tester, 'Visible Vaults');
     expect(find.text('Search vaults…'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Zarząd');
     await tester.pumpAndSettle();
@@ -413,7 +413,7 @@ void main() {
 
   testWidgets('Agent Vaults hide other people\'s Vaults', (tester) async {
     await open(tester, 'ania', '/agents/$_shared');
-    await tap(tester, 'Vaults', index: 0);
+    await tap(tester, 'Visible Vaults');
     expect(find.text("Other people's vaults"), findsNothing);
     expect(find.byType(VaultCard), findsWidgets);
     expect(find.text('Search vaults…'), findsNothing);

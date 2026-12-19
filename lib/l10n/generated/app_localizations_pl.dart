@@ -6642,4 +6642,7 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get guardiansRemoveVaultsHint =>
       'Dostępy tej osoby do sejfów zostaną cofnięte, a pozostali członkowie dostaną przypomnienie o rotacji kluczy. Każdy użytkownik ma swój sejf Personal. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.';
+
+  @override
+  String get agentsTabVisibleVaults => 'Widoczne sejfy';
 }

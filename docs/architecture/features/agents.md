@@ -84,7 +84,7 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
 model. Production registers no `AgentGuardians`, so `AgentGuardians.maybeInstance`
 is null and every screen keeps its current behaviour; the fixtures in
 `design/mobile/guardians_adapters.dart` register one. UI lives in
-`presentation/guardians/`: `GuardiansSection` (Guardians tab), `AgentVaultsTab`,
+`presentation/guardians/`: `GuardiansSection` (Guardians tab), `AgentVaultsTab` (Visible Vaults tab),
 `ApprovalOwnershipCard` (both approval sheets), `RemoveMemberSheet` (Team and
 Vault members), `MemberAgentsTab` (Agents tab of a Team member, reusing
 `AgentCard` with the member's role); the tab requires `agentManage`. Only an

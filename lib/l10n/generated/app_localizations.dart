@@ -11374,6 +11374,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This person\'s access to Vaults will be revoked, and the other members will be reminded to rotate keys. Every user has their own Personal Vault. Vaults only this person can access will be deleted with them.'**
   String get guardiansRemoveVaultsHint;
+
+  /// No description provided for @agentsTabVisibleVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible Vaults'**
+  String get agentsTabVisibleVaults;
 }
 
 class _AppLocalizationsDelegate
