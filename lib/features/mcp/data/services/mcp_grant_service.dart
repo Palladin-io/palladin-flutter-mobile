@@ -431,10 +431,7 @@ class McpGrantService {
           grant,
     ];
     if (grants.isEmpty) return const [];
-    final next = McpServerMaterial.open(
-      Uint8List.fromList(nextSecret),
-      scope: current.scope,
-    );
+    final next = McpServerMaterial.open(nextSecret, scope: current.scope);
     final packages = <Map<String, Object?>>[];
     try {
       await _withVaultKey(session, vaultId, (vault, vaultKey) async {

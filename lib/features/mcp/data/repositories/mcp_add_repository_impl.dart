@@ -41,7 +41,10 @@ class _Flow {
   final McpSession session;
   final McpSourceServer source;
   final headers = <McpHeader>[];
-  ({String headerName, String prefix, String? value, String? keyEntryId})? key;
+
+  /// [keyEntry] is the existing Key exactly as it listed the tools.
+  ({String headerName, String prefix, String? value, EntryEntity? keyEntry})?
+  key;
   McpSignInOffer? offer;
   String? clientMetadataUrl;
   McpSignedIn? signedIn;
@@ -108,7 +111,7 @@ class McpAddRepositoryImpl implements McpAddRepository {
         headerName: auth.headerName,
         prefix: auth.prefix,
         value: auth.secret,
-        keyEntryId: null,
+        keyEntry: null,
       );
     }
     return McpAddSource(
@@ -227,7 +230,7 @@ class McpAddRepositoryImpl implements McpAddRepository {
           headerName: header,
           prefix: prefix,
           value: keyEntry == null ? secret : null,
-          keyEntryId: keyEntry?.id,
+          keyEntry: keyEntry,
         )
         ..catalog = catalog;
       return McpAddTools(
@@ -322,14 +325,14 @@ class McpAddRepositoryImpl implements McpAddRepository {
       );
       Map<String, Object?>? secret;
       try {
-        final newKey = key != null && key.keyEntryId == null;
+        final newKey = key != null && key.keyEntry == null;
         final ids = await _entries.issueCreationChallenges(
           vaultId,
           count: newKey ? 2 : 1,
         );
         session.requireCurrent();
         final entryId = ids.first;
-        final keyEntryId = key == null ? null : key.keyEntryId ?? ids.last;
+        final keyEntryId = key == null ? null : key.keyEntry?.id ?? ids.last;
         secret = newMcpServerSecret(
           label: name,
           description: null,
@@ -372,10 +375,10 @@ class McpAddRepositoryImpl implements McpAddRepository {
                   : null,
               existingKey: existing,
             )).server;
-        final keyEntity = newKey || keyEntryId == null
-            ? null
-            : _reader.find(vaultId, keyEntryId);
-        if (keyEntryId != null && !newKey && keyEntity?.type != EntryType.key) {
+        // The Key that listed the tools; withSecret refuses a newer revision.
+        final keyEntity = newKey ? null : key?.keyEntry;
+        if (keyEntity != null &&
+            (keyEntity.type != EntryType.key || keyEntity.vaultId != vaultId)) {
           throw const McpAddException(McpAddErrorKind.invalidInput);
         }
         final server = keyEntity == null

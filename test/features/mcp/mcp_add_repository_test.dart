@@ -15,6 +15,7 @@ import 'package:mobile_palladin/features/vault/data/models/vault_v2_contracts.da
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:mobile_palladin/features/vault/data/services/entry_v2_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_crypto_service.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
@@ -296,6 +297,23 @@ void main() {
       );
     },
   );
+
+  test('an existing Key that changed after the test is not saved', () async {
+    provider.apiKey = null;
+    repository.read(fakeMcpUrl);
+    await repository.connectWithKey(
+      headerName: 'X-Api-Key',
+      keyEntry: harness.reader.find(mcpVaultId, mcpKeyEntryId)!,
+    );
+    harness.index.put(mcpKeyEntryId, EntryType.key, '6');
+    expect(
+      await failure(
+        () => repository.save(vaultId: mcpVaultId, name: 'Docs', keyLabel: ''),
+      ),
+      McpAddErrorKind.unknown,
+    );
+    expect(created, isEmpty);
+  });
 
   test('a lock ends the add', () async {
     repository.read(fakeMcpUrl);

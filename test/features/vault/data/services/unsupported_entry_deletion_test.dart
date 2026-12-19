@@ -102,7 +102,7 @@ void main() {
   Future<Map<String, dynamic>> head({
     String type = 'futureType',
     Uint8List? secret,
-    String state = 'active',
+    Object state = 'active',
   }) async {
     final bundle = await crypto.seal(
       organizationId: _org,
@@ -588,6 +588,22 @@ void main() {
         // Agents discover nothing new: the catalog key stays.
         expect(prepared.body['agentDiscoveryChanged'], isFalse);
         expect(prepared.body.containsKey('agentDiscovery'), isFalse);
+        prepared.secret.fillRange(0, prepared.secret.length, 0);
+      });
+
+      test('the numeric active state is accepted', () async {
+        serve(await head(type: 'mcp', secret: secret, state: 1));
+        final prepared = await service.prepareMcpUpdate(
+          expected: server,
+          memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          next: (current) => canonicalVaultJson(
+            editedMcpServerSecret(
+              jsonDecode(utf8.decode(current)) as Map<String, dynamic>,
+              const McpServerEdit(name: 'Analytics', description: ''),
+            ),
+          ),
+        );
+        expect(prepared.revision, '8');
         prepared.secret.fillRange(0, prepared.secret.length, 0);
       });
 

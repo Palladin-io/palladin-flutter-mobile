@@ -83,10 +83,7 @@ class McpStateKeyRotation {
     );
     McpServerMaterial? next;
     try {
-      next = McpServerMaterial.open(
-        Uint8List.fromList(prepared.secret),
-        scope: previous.scope,
-      );
+      next = McpServerMaterial.open(prepared.secret, scope: previous.scope);
       // The head the new keys were added to must be the server shown here.
       if (next.stateKeyVersion != previous.stateKeyVersion + 1) {
         throw const McpException(McpErrorKind.changed);

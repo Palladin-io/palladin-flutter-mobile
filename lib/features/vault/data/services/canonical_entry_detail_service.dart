@@ -1807,7 +1807,12 @@ class CanonicalEntryDetailService
     MemberEntryState expected,
   ) {
     final name = expected.name;
-    final code = expected == MemberEntryState.archived ? 2 : 3;
+    final code = switch (expected) {
+      MemberEntryState.active => 1,
+      MemberEntryState.archived => 2,
+      MemberEntryState.deleted => 3,
+      MemberEntryState.unknown => -1,
+    };
     final state = entry['state'];
     if (state != code &&
         state != name &&
