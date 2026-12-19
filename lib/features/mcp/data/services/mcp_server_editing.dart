@@ -212,8 +212,13 @@ class McpServerEditing {
         'keyEntryId': ?keyEntryId,
         'resetConnection': reset,
       });
-      await _floors.raise(entry.vaultId, {entry.id: prepared.revision});
-      await afterSave?.call(prepared.secret);
+      // The edit is saved: nothing after it may skip ending the old session.
+      try {
+        await _floors.raise(entry.vaultId, {entry.id: prepared.revision});
+      } catch (_) {}
+      try {
+        await afterSave?.call(prepared.secret);
+      } catch (_) {}
     } finally {
       prepared.secret.fillRange(0, prepared.secret.length, 0);
     }

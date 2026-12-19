@@ -709,9 +709,13 @@ class MemoryRevisionFloors implements EntryRevisionFloors, RevokedMcpGrants {
     return floors['$vaultId:$entryId'];
   }
 
+  /// [raise] to this revision fails.
+  String? failRaiseTo;
+
   @override
   Future<void> raise(String vaultId, Map<String, String> revisions) async {
     _requireAccount();
+    if (revisions.values.contains(failRaiseTo)) throw StateError('storage');
     for (final MapEntry(key: entryId, value: revision) in revisions.entries) {
       final key = '$vaultId:$entryId';
       final value = BigInt.parse(revision);

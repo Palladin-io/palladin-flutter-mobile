@@ -217,6 +217,15 @@ void main() {
     expect(revokedWith!.tokens['refreshToken'], isNotNull);
   });
 
+  test('a failure after the save still ends the old session', () async {
+    harness.floors.failRaiseTo = '4';
+    expect(
+      await save(keyEdit('https://mcp.example.com/mcp?tenant=1')),
+      McpPreviousSession.revoked,
+    );
+    expect(remote.events, ['update', 'revoke']);
+  });
+
   test('tokens taken without the lease leave a warning', () async {
     remote.leaseFailure = conflict('mcp-lease-held');
     expect(
