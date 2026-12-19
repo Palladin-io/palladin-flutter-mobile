@@ -1,6 +1,5 @@
 package io.palladin.mobile.autofill
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.RequiresApi
@@ -137,8 +136,7 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
         } else {
             PendingIntentHandler.setGetCredentialResponse(result, GetCredentialResponse(PublicKeyCredential(response)))
         }
-        setResult(Activity.RESULT_OK, result)
-        finish()
+        completeAutoFillResult(this, result)
     }
 
     /** Hands the request back, so the caller can use another authenticator. */
@@ -150,8 +148,8 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
         } else {
             PendingIntentHandler.setGetCredentialException(result, GetCredentialCancellationException())
         }
-        setResult(Activity.RESULT_OK, result)
-        finish()
+        if (isDestroyed) return
+        completeAutoFillResult(this, result)
     }
 
     override fun onDestroy() {
