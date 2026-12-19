@@ -77,3 +77,17 @@ Its AppActionFooter owns the bottom safe-area inset, matching Add/Edit Entry.
   dedicated activity. On iOS, `AgentPairingLinkPolicy` lets only exact pairing
   universal links bypass the Entry-share native ingress and reach `app_links`.
   The web host must list `/agent-pairing/*` in its AASA and assetlinks.
+
+## Agent guardians (CVT-940, design preview only)
+
+`domain/agent_guardians.dart` is the only boundary of the proposed guardians
+model. Production registers no `AgentGuardians`, so `AgentGuardians.maybeInstance`
+is null and every screen keeps its current behaviour; the fixtures in
+`design/mobile/guardians_adapters.dart` register one. UI lives in
+`presentation/guardians/`: `GuardiansSection` (Guardians tab), `AgentVaultsTab` (Visible Vaults tab),
+`ApprovalOwnershipCard` (both approval sheets), `RemoveMemberSheet` (Team and
+Vault members), `MemberAgentsTab` (Agents tab of a Team member, reusing
+`AgentCard` with the member's role); the tab requires `agentManage`. Only an
+administrator, the owner or a guardian opens an Agent (`AgentGuardians.canOpen`):
+other cards and grant footers offer no link and the route shows not-found and `GuardianFlows` (picker, visible-Vault confirmation, revoked
+access, rotation advice).

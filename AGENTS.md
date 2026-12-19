@@ -217,7 +217,7 @@ lib/
 | `AppScreen` | `lib/core/widgets/app_screen.dart` | Gradient background + transparent Scaffold. `.titled(title, subtitle, actions, body)` for list tabs; `.appBar(appBar, body)` for pushed detail screens; default `(header, body)` is legacy. Also `floatingActionButton`, `endDrawer` |
 | `AppHeaderSurface` / `AppDetailTabs` | `lib/core/widgets/app_header_surface.dart`, `app_detail_tabs.dart` | Shadow-free gradient header with separator; full-width framed detail tabs with neutral active outline and overflow scrolling |
 | `ListScreenHeader` | `lib/core/widgets/list_screen_header.dart` | In-body title row used by `AppScreen.titled` (owns the `headerGap` below the title). Params: `title`, `subtitle`, `actions` |
-| `AppSearchField` | `lib/core/widgets/app_search_field.dart` | Search input (wraps `OnboardingTextField`) with optional filter toggle (`tune` icon). Params: `controller`, `hint`, `onChanged`, `filterActive`, `onToggleFilter` |
+| `AppSearchField` | `lib/core/widgets/app_search_field.dart` | Search input (wraps `OnboardingTextField`) with optional filter toggle (`tune` icon). Params: `controller`, `hint`, `onChanged`, `filterActive`, `onToggleFilter`, `trailing` (another control in the `tune` position) |
 | `SkeletonBox` | `lib/core/widgets/skeleton_box.dart` | The only skeleton primitive — never reimplement the opacity loop. Params: `height`, `borderRadius` (default 12), `delay` (stagger) |
 | `SetupCard` | `lib/core/widgets/setup_card.dart` | Shared device-setup card surface, title, description paragraphs and action column. AutoFill/biometric owners supply copy, actions and optional warning border; no lifecycle logic |
 | `CardActionFooter` + `CardFooterAction` | `lib/core/widgets/card_action_footer.dart` | Compact card actions shared by Inbox/Sharing/grants: top separator, no distinct fill, 44dp text/icon actions; separate from form footers |
@@ -235,7 +235,7 @@ lib/
 | `AppFab` | `lib/core/widgets/app_fab.dart` | Brand-red 44×44 FAB with shadow, zero elevation. Params: nullable `onPressed` (disabled while busy), `tooltip`, `icon` (add by default; share/edit in Entry details). `.shell` includes the established shell right/bottom inset |
 | `AppFabToast` | `lib/core/widgets/app_fab_toast.dart` | Shell action slot: sequential FAB fade-out → localized hint → current FAB return; latest hint wins, supports reduced motion |
 | `AppFormSection` | `lib/core/widgets/app_form_section.dart` | Initially collapsed form group with current-choice summary; opens for a new error and retains feedback when collapsed. Params: `label`, `summary`, `child`, `error` |
-| `AppEmptyState` | `lib/core/widgets/app_empty_state.dart` | Centered icon, title, hint and optional primary action; shared by empty Vault Entries and Sharing. |
+| `AppEmptyState` | `lib/core/widgets/app_empty_state.dart` | Centered icon, title, optional hint and optional primary action; shared by empty Vault Entries and Sharing. |
 | `CardActionFooter` / `CardRevokeButton` | `lib/core/widgets/card_action_footer.dart` | Shared transparent card-footer band and compact revoke action, used by Grant and Entry-sharing cards. |
 | `SheetDragHandle` | `lib/core/widgets/sheet_drag_handle.dart` | The 36×4 rounded pill at the top of a modal sheet; `AppSheetFrame` includes it |
 | `FabRegistrar` | `lib/core/widgets/fab_registrar.dart` | 0×0 widget that claims the shell FAB slot for the current page. Param: `fab` (null = suppress a covered page's leaked FAB) |

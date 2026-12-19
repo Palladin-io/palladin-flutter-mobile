@@ -33,9 +33,13 @@ class AgentsRemoteDataSource {
 
   final Dio _dio;
 
-  /// `GET /api/agents` → list of agents for the organization.
-  Future<List<AgentModel>> listAgents() async {
-    final response = await _dio.get<Map<String, dynamic>>('/api/agents');
+  /// `GET /api/agents` → the caller's own and guarded agents, or with
+  /// [all] (Agent administration only) every agent of the organization.
+  Future<List<AgentModel>> listAgents({bool all = false}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/agents',
+      queryParameters: {'scope': all ? 'all' : 'mine'},
+    );
     final data = response.data;
     if (data == null) {
       throw _emptyBody(response);

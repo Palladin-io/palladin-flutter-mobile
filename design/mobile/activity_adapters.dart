@@ -24,7 +24,7 @@ import 'package:mobile_palladin/features/audit/domain/repositories/audit_reposit
 import 'package:mobile_palladin/features/audit/presentation/audit_presentation_resolver.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 
-final activityPreview = ActivityPreviewStore();
+ActivityPreviewStore activityPreview = ActivityPreviewStore();
 
 void registerActivityPreview() {
   getIt.allowReassignment = true;

@@ -18,12 +18,20 @@ class VaultCard extends StatelessWidget {
     required this.vault,
     required this.onTap,
     this.compact = false,
+    this.detail,
+    this.trailing,
   });
 
   final bool compact;
 
   final VaultEntity vault;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// Follows the Entry count in the meta line.
+  final String? detail;
+
+  /// Replaces the chevron.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +53,8 @@ class VaultCard extends StatelessWidget {
             entryCount: vault.entryCount,
             vault: vault,
             l10n: l10n,
+            detail: detail,
+            trailing: trailing,
           ),
         ),
       ),
@@ -67,8 +77,12 @@ class _CardHeader extends StatelessWidget {
     required this.entryCount,
     required this.vault,
     required this.l10n,
+    required this.detail,
+    required this.trailing,
   });
 
+  final String? detail;
+  final Widget? trailing;
   final String vaultName;
   final int entryCount;
   final VaultEntity vault;
@@ -100,7 +114,7 @@ class _CardHeader extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                l10n.vaultEntryCount(entryCount),
+                [l10n.vaultEntryCount(entryCount), ?detail].join(' · '),
                 style: TextStyle(
                   color: AppColors.onSurfaceSubtle(brightness),
                   fontSize: 12,
@@ -111,11 +125,12 @@ class _CardHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.innerGap),
-        Icon(
-          Icons.chevron_right,
-          size: 18,
-          color: AppColors.onSurfaceSubtle(brightness),
-        ),
+        trailing ??
+            Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AppColors.onSurfaceSubtle(brightness),
+            ),
       ],
     );
   }

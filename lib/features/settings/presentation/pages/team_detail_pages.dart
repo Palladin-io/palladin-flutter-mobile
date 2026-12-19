@@ -12,6 +12,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/permissions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/app_action_footer.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_dropdown_field.dart';
@@ -19,6 +20,10 @@ import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/domain/agent_guardians.dart';
+import '../../../agents/presentation/guardians/member_agents_tab.dart';
+import '../../../agents/presentation/guardians/remove_member_sheet.dart';
+import '../../../../core/widgets/app_detail_tabs.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../domain/entities/organization_management.dart';
@@ -84,6 +89,17 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
       ),
     );
     if (mounted) setState(() => _editorOpen = false);
+  }
+
+  Future<void> _removeMember(
+    AgentGuardians guardians,
+    OrganizationMember member,
+  ) async {
+    final person = guardians.members.firstWhere(
+      (person) => person.id == member.userId,
+    );
+    final removed = await RemoveMemberSheet.show(context, guardians, person);
+    if (removed && mounted) Navigator.of(context).pop();
   }
 
   void _syncRoles(OrganizationMember member) {
@@ -192,7 +208,7 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
     ).format(member.joinedAt.toLocal());
 
     if (!widget.editing) {
-      return Stack(
+      final details = Stack(
         children: [
           ListView(
             padding: EdgeInsets.fromLTRB(
@@ -240,6 +256,16 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
                   ],
                 ],
               ),
+              if (AgentGuardians.maybeInstance case final guardians?
+                  when canEdit && member.userId != guardians.me.id) ...[
+                const SizedBox(height: AppSpacing.section),
+                CompactDangerZone(
+                  title: l10n.entryDangerZone,
+                  heading: l10n.guardiansRemoveMember,
+                  icon: Icons.person_remove_outlined,
+                  onPressed: () => _removeMember(guardians, member),
+                ),
+              ],
               if (!canEdit) ...[
                 const SizedBox(height: AppSpacing.section),
                 Text(
@@ -263,6 +289,33 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
               ),
             ),
         ],
+      );
+      final guardians = AgentGuardians.maybeInstance;
+      if (guardians == null ||
+          (widget.callerPermissions & Permissions.agentManage) == 0) {
+        return details;
+      }
+      return DefaultTabController(
+        length: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppDetailTabs(
+              tabs: [
+                Tab(text: l10n.agentsTabDetails),
+                Tab(text: l10n.teamMemberAgentsTab),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  details,
+                  MemberAgentsTab(guardians: guardians, userId: member.userId),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     }
     return Column(

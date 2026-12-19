@@ -559,3 +559,16 @@ At the scroll limit, the last card ends 16dp above the FAB, matching the gap
 between data and Danger Zone. Never clip content above a reserved FAB lane.
 
 Read-only TOTP retains the standard field typography and height. Its 24dp countdown ring shows remaining seconds before Copy; Copy stays aligned with other field actions. Detail content starts with the same 16dp section gap used between its cards.
+
+## Agent guardians preview (CVT-940)
+
+Add `as=patryk|ania|piotr|member` to sign in a person of the guardians fixtures
+(same data as the web workbench). The names beside the phone switch the person
+without losing changes; a reload resets them. Combine with `route=`, `lang=pl`,
+`theme=light`, `scenario=many` (20 Vaults and long names), `as=kamil` (the
+DevOps scenario: a member who paired 20 Agents; `scenario=devops` adds it for
+the others), `scenario=team` (about 25 members), `access=team` (the viewer
+manages the team without Agent administration), `access=agentsOwn` (Agent
+management only: own and guarded Agents; a paired Agent is active at once), `sheet=addGuardian|changeOwner`
+(opens that sheet over an Agent `route=`),
+`phone=small|large` and `scale=1.3`. Without `as` the preview is unchanged.

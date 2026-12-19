@@ -61,12 +61,9 @@ void main() {
   ) async {
     expect(await resolve(tester, '/agent-pairing/$_id'), '/unlock');
 
-    when(() => auth.state).thenReturn(
-      _session(
-        locked: false,
-        permissions: Permissions.agentManage | Permissions.readApiKey,
-      ),
-    );
+    when(
+      () => auth.state,
+    ).thenReturn(_session(locked: false, permissions: Permissions.agentOwn));
     expect(await resolve(tester, '/unlock'), '/agents?pairing=$_id');
     expect(await resolve(tester, '/unlock'), '/');
   });
@@ -74,21 +71,21 @@ void main() {
   testWidgets('members who cannot pair are not shown the approval', (
     tester,
   ) async {
-    when(
-      () => auth.state,
-    ).thenReturn(_session(locked: false, permissions: Permissions.agentManage));
+    when(() => auth.state).thenReturn(
+      _session(
+        locked: false,
+        permissions: Permissions.agentManage | Permissions.readApiKey,
+      ),
+    );
     expect(await resolve(tester, '/agent-pairing/$_id'), '/');
   });
 
   testWidgets('a malformed id never reaches the approval sheet', (
     tester,
   ) async {
-    when(() => auth.state).thenReturn(
-      _session(
-        locked: false,
-        permissions: Permissions.agentManage | Permissions.writeApiKey,
-      ),
-    );
+    when(
+      () => auth.state,
+    ).thenReturn(_session(locked: false, permissions: Permissions.agentOwn));
     expect(await resolve(tester, '/agent-pairing/not-a-uuid'), '/agents');
   });
 }

@@ -6,6 +6,7 @@
 /// they can access vaults.
 library;
 
+import 'agent_guardianship.dart';
 import 'agent_key_protection.dart';
 
 /// Lifecycle status of an agent.
@@ -72,6 +73,10 @@ class Agent {
     this.lastIp,
     this.lastHostname,
     this.keyProtection,
+    this.ownerId,
+    this.ownerName,
+    this.guardians = const [],
+    this.viewerRole,
   });
 
   /// Stable, server-issued identifier.
@@ -150,6 +155,14 @@ class Agent {
 
   /// Key protection declared at pairing, or `null` when not reported.
   final AgentKeyProtection? keyProtection;
+
+  /// `null` for an Agent whose owner left the organization.
+  final String? ownerId;
+  final String? ownerName;
+  final List<({String userId, String displayName})> guardians;
+
+  /// How the caller relates to the Agent; `null` grants nothing.
+  final AgentViewerRole? viewerRole;
 
   bool get isPending => status == AgentStatus.pending;
 

@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/domain/agent_guardians.dart';
 import '../../../agents/domain/entities/agent.dart';
 import '../../../agents/domain/repositories/agents_repository.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -121,6 +122,7 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
         final agents = await getIt<AgentsRepository>().listAgents();
         options = agents
             .where((a) => a.status == AgentStatus.active)
+            .where((a) => _isVisible(a.agentId))
             .map((a) => (id: a.agentId, label: _agentLabel(a)))
             .toList(growable: false);
       } else {
@@ -130,6 +132,7 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
           _ => throw StateError('Unlocked Vault projections are unavailable'),
         };
         options = vaults
+            .where((v) => _isVisible(v.id))
             .map((v) => (id: v.id, label: v.name))
             .toList(growable: false);
       }
@@ -145,6 +148,20 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
         _loadingOptions = false;
       });
     }
+  }
+
+  /// Guardians grant access, only in Vaults visible to the Agent.
+  bool _isVisible(String optionId) {
+    final guardians = AgentGuardians.maybeInstance;
+    return guardians == null ||
+        switch (widget.mode) {
+          GrantForAgent(:final agentId) => guardians.canGrant(
+            agentId,
+            vaultId: optionId,
+          ),
+          GrantForVault(:final vaultId) || GrantForEntry(:final vaultId) =>
+            guardians.canGrant(optionId, vaultId: vaultId),
+        };
   }
 
   String _agentLabel(Agent a) {

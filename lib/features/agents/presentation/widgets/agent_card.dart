@@ -16,11 +16,19 @@ class AgentCard extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.compact = false,
+    this.ownerName,
+    this.role,
   });
 
+  /// The viewed person's role, e.g. owner or guardian.
+  final String? role;
+
   final bool compact;
+
+  /// Follows the type when someone else owns the Agent.
+  final String? ownerName;
   final Agent agent;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// When true the card is highlighted — used by the split-view layout
   /// to indicate which agent is open in the detail pane.
@@ -30,7 +38,11 @@ class AgentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
-    final typeLabel = agentTypeLabel(l10n, agent.type);
+    final typeLabel = [
+      agentTypeLabel(l10n, agent.type) ?? l10n.agentsTypeUnknown,
+      ?ownerName,
+      ?role,
+    ].join(' · ');
 
     if (compact) {
       return Material(
