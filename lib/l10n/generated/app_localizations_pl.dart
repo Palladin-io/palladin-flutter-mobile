@@ -6632,4 +6632,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get guardiansRolesHint =>
       'Właściciel: dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.\nOpiekun: decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.';
+
+  @override
+  String get teamMemberAgentsTab => 'Agenci';
+
+  @override
+  String get teamMemberAgentsEmpty => 'Brak agentów';
 }

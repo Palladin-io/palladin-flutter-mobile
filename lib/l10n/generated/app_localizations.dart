@@ -11356,6 +11356,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Owner: adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.\nGuardian: decides on the Agent\'s requests in their own Vaults and can show it their Vaults.'**
   String get guardiansRolesHint;
+
+  /// No description provided for @teamMemberAgentsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get teamMemberAgentsTab;
+
+  /// No description provided for @teamMemberAgentsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No Agents'**
+  String get teamMemberAgentsEmpty;
 }
 
 class _AppLocalizationsDelegate

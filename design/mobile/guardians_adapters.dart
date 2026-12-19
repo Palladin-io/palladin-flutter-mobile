@@ -491,6 +491,14 @@ class GuardiansPreview extends AgentGuardians {
   ];
 
   @override
+  List<({Agent agent, bool isOwner})> agentsOf(String userId) => [
+    for (final agent in ownedBy(userId)) (agent: agent, isOwner: true),
+    for (final agent in activity.agents)
+      if (guards[agent.agentId]?.guardians.contains(userId) ?? false)
+        (agent: agent, isOwner: false),
+  ];
+
+  @override
   int personOnlyVaultCount(String userId) => vaultMembers.values
       .where((members) => members.length == 1 && members.contains(userId))
       .length;

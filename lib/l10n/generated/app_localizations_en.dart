@@ -6557,4 +6557,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get guardiansRolesHint =>
       'Owner: adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.\nGuardian: decides on the Agent\'s requests in their own Vaults and can show it their Vaults.';
+
+  @override
+  String get teamMemberAgentsTab => 'Agents';
+
+  @override
+  String get teamMemberAgentsEmpty => 'No Agents';
 }

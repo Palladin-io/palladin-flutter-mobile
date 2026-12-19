@@ -353,7 +353,40 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('member details list their Agents with roles', (tester) async {
+    await open(tester, 'patryk', '/settings/team/demo-marta');
+    await tap(tester, 'Agents');
+    expect(find.byType(AgentCard), findsNWidgets(2));
+    expect(find.textContaining('· Owner'), findsNWidgets(2));
+    expect(find.text('Search agents…'), findsNothing);
+    await tap(tester, 'Raporty tygodniowe');
+    expect(find.text('Guardians'), findsOneWidget);
+  });
+
+  testWidgets('member Agents tab marks guardianship', (tester) async {
+    await open(tester, 'patryk', '/settings/team/demo-piotr');
+    await tap(tester, 'Agents');
+    expect(find.textContaining('· Guardian'), findsWidgets);
+  });
+
   group('devops scenario', () {
+    testWidgets('member Agents tab searches a long list', (tester) async {
+      await open(
+        tester,
+        'patryk',
+        '/settings/team/demo-kamil',
+        scenario: 'devops',
+      );
+      await tap(tester, 'Agents');
+      await tester.enterText(find.byType(TextField), 'Terraform');
+      await tester.pumpAndSettle();
+      expect(find.byType(AgentCard), findsWidgets);
+      expect(find.text('Terraform plan'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No results for this search'), findsOneWidget);
+    });
+
     Future<void> openRemoval(WidgetTester tester) async {
       await open(
         tester,

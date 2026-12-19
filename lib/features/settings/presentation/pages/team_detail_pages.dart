@@ -21,7 +21,9 @@ import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/domain/agent_guardians.dart';
+import '../../../agents/presentation/guardians/member_agents_tab.dart';
 import '../../../agents/presentation/guardians/remove_member_sheet.dart';
+import '../../../../core/widgets/app_detail_tabs.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../domain/entities/organization_management.dart';
@@ -206,7 +208,7 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
     ).format(member.joinedAt.toLocal());
 
     if (!widget.editing) {
-      return Stack(
+      final details = Stack(
         children: [
           ListView(
             padding: EdgeInsets.fromLTRB(
@@ -287,6 +289,30 @@ class _TeamMemberViewState extends State<_TeamMemberView> {
               ),
             ),
         ],
+      );
+      final guardians = AgentGuardians.maybeInstance;
+      if (guardians == null) return details;
+      return DefaultTabController(
+        length: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppDetailTabs(
+              tabs: [
+                Tab(text: l10n.agentsTabDetails),
+                Tab(text: l10n.teamMemberAgentsTab),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  details,
+                  MemberAgentsTab(guardians: guardians, userId: member.userId),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     }
     return Column(

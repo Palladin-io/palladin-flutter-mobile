@@ -17,7 +17,11 @@ class AgentCard extends StatelessWidget {
     this.selected = false,
     this.compact = false,
     this.ownerName,
+    this.role,
   });
+
+  /// The viewed person's role, e.g. owner or guardian.
+  final String? role;
 
   final bool compact;
 
@@ -37,6 +41,7 @@ class AgentCard extends StatelessWidget {
     final typeLabel = [
       agentTypeLabel(l10n, agent.type) ?? l10n.agentsTypeUnknown,
       ?ownerName,
+      ?role,
     ].join(' · ');
 
     if (compact) {

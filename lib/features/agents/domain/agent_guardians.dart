@@ -97,6 +97,9 @@ abstract class AgentGuardians extends ChangeNotifier {
   int nextOwnerVaultCount(String agentId, String userId);
   List<Agent> ownedBy(String userId);
 
+  /// Agents [userId] owns or guards, owned first.
+  List<({Agent agent, bool isOwner})> agentsOf(String userId);
+
   /// Vaults only this member can open; they are deleted with the member.
   int personOnlyVaultCount(String userId);
 
