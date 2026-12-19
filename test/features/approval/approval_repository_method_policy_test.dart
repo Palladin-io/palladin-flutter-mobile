@@ -436,12 +436,10 @@ void main() {
               agentSignature: 'synthetic',
             ),
           );
-          when(
-            () => approval.getGrant(vaultId, grantId),
-          ).thenAnswer((_) async => pending);
-          when(
-            () => vaults.getEncryptedVault(vaultId),
-          ).thenAnswer((_) async => {'memberKeyGeneration': 3});
+          when(() => approval.getGrant(vaultId, grantId))
+              .thenAnswer((_) async => pending);
+          when(() => vaults.getEncryptedVault(vaultId))
+              .thenAnswer((_) async => {'memberKeyGeneration': 3});
           when(() => discovery.list(vaultId)).thenAnswer(
             (_) async => [
               AgentDiscoveryProvisioning(
@@ -454,9 +452,8 @@ void main() {
               ),
             ],
           );
-          when(
-            () => entries.getCanonicalEntry(vaultId, entryId),
-          ).thenAnswer((_) async => {'currentRevision': '7'});
+          when(() => entries.getCanonicalEntry(vaultId, entryId))
+              .thenAnswer((_) async => {'currentRevision': '7'});
           when(
             () => approval.approveGrant(
               vaultId: vaultId,
@@ -678,168 +675,163 @@ void main() {
     );
   }
 
-  test(
-    'FULL seals one Vault key wrapper, never creates a per-Entry envelope, and wipes the opened key',
-    () async {
-      final approval = _Approval();
-      final entries = _Entries();
-      final vaults = _Vaults();
-      final crypto = _Crypto();
-      final vaultKeys = _VaultKeys();
-      final canonical = _CanonicalEntries();
-      final discovery = _Discovery();
-      final openedVaultKey = testKeyFrom(
-        'vault-key',
-        List<int>.generate(32, (i) => i + 1),
-      );
-      final signer = VaultSigner.generate(suites: suites, keyVersion: 9);
-      final migration = _hybridVaults();
-      const wrappedVaultKey = <String, Object?>{
-        'wrappedVaultKey': <String, Object?>{
-          'encodedSealedKeyPackage': 'synthetic',
+  test('FULL seals one Vault key wrapper, never creates a per-Entry envelope, and wipes the opened key', () async {
+    final approval = _Approval();
+    final entries = _Entries();
+    final vaults = _Vaults();
+    final crypto = _Crypto();
+    final vaultKeys = _VaultKeys();
+    final canonical = _CanonicalEntries();
+    final discovery = _Discovery();
+    final openedVaultKey = testKeyFrom(
+      'vault-key',
+      List<int>.generate(32, (i) => i + 1),
+    );
+    final signer = VaultSigner.generate(suites: suites, keyVersion: 9);
+    final migration = _hybridVaults();
+    const wrappedVaultKey = <String, Object?>{
+      'wrappedVaultKey': <String, Object?>{
+        'encodedSealedKeyPackage': 'synthetic',
+      },
+    };
+
+    when(() => vaults.getEncryptedVault(vaultId)).thenAnswer(
+      (_) async => <String, dynamic>{
+        'organizationId': '11111111-1111-4111-8111-111111111111',
+        'memberKeyGeneration': 4,
+        'currentKeyEpoch': <String, dynamic>{
+          'vaultKeyVersion': 7,
+          'manifestSigningKeyVersion': 9,
         },
-      };
-
-      when(() => vaults.getEncryptedVault(vaultId)).thenAnswer(
-        (_) async => <String, dynamic>{
-          'organizationId': '11111111-1111-4111-8111-111111111111',
-          'memberKeyGeneration': 4,
-          'currentKeyEpoch': <String, dynamic>{
-            'vaultKeyVersion': 7,
-            'manifestSigningKeyVersion': 9,
-          },
-          'memberVaultKey': <String, dynamic>{
-            'wrappedVaultKey': <String, dynamic>{},
-          },
-          'vaultPrivateKeys': <Map<String, dynamic>>[
-            <String, dynamic>{
-              'descriptor': <String, dynamic>{'purpose': 4},
-            },
-          ],
+        'memberVaultKey': <String, dynamic>{
+          'wrappedVaultKey': <String, dynamic>{},
         },
-      );
-      when(
-        () => vaultKeys.openMemberVaultKey(
-          any(),
-          any(),
-          expectedOrganizationId: any(named: 'expectedOrganizationId'),
-          expectedVaultId: any(named: 'expectedVaultId'),
-          expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
-          expectedMemberKeyGeneration: any(
-            named: 'expectedMemberKeyGeneration',
-          ),
-          memberKeyVersion: any(named: 'memberKeyVersion'),
-        ),
-      ).thenAnswer((_) async => openedVaultKey);
-      when(
-        () => vaultKeys.openVaultSigner(
-          vault: any(named: 'vault'),
-          vaultKey: any(named: 'vaultKey'),
-        ),
-      ).thenAnswer((_) async => signer);
-      when(
-        () => crypto.sealAgentVaultKey(
-          vaultKey: any(named: 'vaultKey'),
-          organizationId: any(named: 'organizationId'),
-          vaultId: any(named: 'vaultId'),
-          grantId: any(named: 'grantId'),
-          agentId: any(named: 'agentId'),
-          agentAccessEpoch: any(named: 'agentAccessEpoch'),
-          vaultKeyVersion: any(named: 'vaultKeyVersion'),
-          agentPublicKey: any(named: 'agentPublicKey'),
-          agentKeySuite: any(named: 'agentKeySuite'),
-          recipientKeyVersion: any(named: 'recipientKeyVersion'),
-          signer: any(named: 'signer'),
-        ),
-      ).thenAnswer((_) async => wrappedVaultKey);
-      when(
-        () => approval.createFullGrant(
-          vaultId: any(named: 'vaultId'),
-          grantId: any(named: 'grantId'),
-          agentId: any(named: 'agentId'),
-          agentWrappedVaultKey: any(named: 'agentWrappedVaultKey'),
-          expiresAt: any(named: 'expiresAt'),
-          queryLimit: any(named: 'queryLimit'),
-          methods: any(named: 'methods'),
-        ),
-      ).thenAnswer((_) async => 'grant-id');
+        'vaultPrivateKeys': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'descriptor': <String, dynamic>{'purpose': 4},
+          },
+        ],
+      },
+    );
+    when(
+      () => vaultKeys.openMemberVaultKey(
+        any(),
+        any(),
+        expectedOrganizationId: any(named: 'expectedOrganizationId'),
+        expectedVaultId: any(named: 'expectedVaultId'),
+        expectedVaultKeyVersion: any(named: 'expectedVaultKeyVersion'),
+        expectedMemberKeyGeneration: any(named: 'expectedMemberKeyGeneration'),
+        memberKeyVersion: any(named: 'memberKeyVersion'),
+      ),
+    ).thenAnswer((_) async => openedVaultKey);
+    when(
+      () => vaultKeys.openVaultSigner(
+        vault: any(named: 'vault'),
+        vaultKey: any(named: 'vaultKey'),
+      ),
+    ).thenAnswer((_) async => signer);
+    when(
+      () => crypto.sealAgentVaultKey(
+        vaultKey: any(named: 'vaultKey'),
+        organizationId: any(named: 'organizationId'),
+        vaultId: any(named: 'vaultId'),
+        grantId: any(named: 'grantId'),
+        agentId: any(named: 'agentId'),
+        agentAccessEpoch: any(named: 'agentAccessEpoch'),
+        vaultKeyVersion: any(named: 'vaultKeyVersion'),
+        agentPublicKey: any(named: 'agentPublicKey'),
+        agentKeySuite: any(named: 'agentKeySuite'),
+        recipientKeyVersion: any(named: 'recipientKeyVersion'),
+        signer: any(named: 'signer'),
+      ),
+    ).thenAnswer((_) async => wrappedVaultKey);
+    when(
+      () => approval.createFullGrant(
+        vaultId: any(named: 'vaultId'),
+        grantId: any(named: 'grantId'),
+        agentId: any(named: 'agentId'),
+        agentWrappedVaultKey: any(named: 'agentWrappedVaultKey'),
+        expiresAt: any(named: 'expiresAt'),
+        queryLimit: any(named: 'queryLimit'),
+        methods: any(named: 'methods'),
+      ),
+    ).thenAnswer((_) async => 'grant-id');
 
-      final repository = ApprovalRepositoryImpl(
-        approvalDatasource: approval,
-        entryDatasource: entries,
-        vaultDatasource: vaults,
-        cryptoService: crypto,
-        vaultKeys: vaultKeys,
-        canonicalEntries: canonical,
-        discovery: discovery,
-        signingKeyMigration: migration,
-      );
+    final repository = ApprovalRepositoryImpl(
+      approvalDatasource: approval,
+      entryDatasource: entries,
+      vaultDatasource: vaults,
+      cryptoService: crypto,
+      vaultKeys: vaultKeys,
+      canonicalEntries: canonical,
+      discovery: discovery,
+      signingKeyMigration: migration,
+    );
 
-      await repository.createFullGrant(
+    await repository.createFullGrant(
+      vaultId: vaultId,
+      agentId: agentId,
+      agentPublicKey: base64.encode(List<int>.filled(32, 4)),
+      agentKeySuiteId: 'palladin-xwing-v1',
+      recipientKeyVersion: 3,
+      agentAccessEpoch: 2,
+      privateKey: testSessionMemberKeyFrom(
+        Uint8List.fromList(List<int>.filled(32, 7)),
+        organizationId: '11111111-1111-4111-8111-111111111111',
+      ),
+      limit: const GrantUseLimit(5),
+      methods: const [GrantMethod.get, GrantMethod.inject],
+    );
+
+    verify(
+      () => crypto.sealAgentVaultKey(
+        vaultKey: openedVaultKey,
+        organizationId: '11111111-1111-4111-8111-111111111111',
         vaultId: vaultId,
+        grantId: any(named: 'grantId'),
         agentId: agentId,
-        agentPublicKey: base64.encode(List<int>.filled(32, 4)),
-        agentKeySuiteId: 'palladin-xwing-v1',
-        recipientKeyVersion: 3,
         agentAccessEpoch: 2,
-        privateKey: testSessionMemberKeyFrom(
-          Uint8List.fromList(List<int>.filled(32, 7)),
-          organizationId: '11111111-1111-4111-8111-111111111111',
-        ),
-        limit: const GrantUseLimit(5),
-        methods: const [GrantMethod.get, GrantMethod.inject],
-      );
-
-      verify(
-        () => crypto.sealAgentVaultKey(
-          vaultKey: openedVaultKey,
-          organizationId: '11111111-1111-4111-8111-111111111111',
-          vaultId: vaultId,
-          grantId: any(named: 'grantId'),
-          agentId: agentId,
-          agentAccessEpoch: 2,
-          vaultKeyVersion: 7,
-          agentPublicKey: any(named: 'agentPublicKey'),
-          agentKeySuite: any(named: 'agentKeySuite'),
-          recipientKeyVersion: 3,
-          signer: signer,
-        ),
-      ).called(1);
-      verify(
-        () => migration.requireHybridSigningKey(
-          organizationId: '11111111-1111-4111-8111-111111111111',
-          vaultId: vaultId,
-          memberPrivateKey: any(named: 'memberPrivateKey'),
-          vault: any(named: 'vault'),
-        ),
-      ).called(1);
-      verify(
-        () => approval.createFullGrant(
-          vaultId: vaultId,
-          grantId: any(named: 'grantId'),
-          agentId: agentId,
-          agentWrappedVaultKey: wrappedVaultKey,
-          expiresAt: null,
-          queryLimit: 5,
-          methods: 'Get, Inject',
-        ),
-      ).called(1);
-      verifyNever(
-        () => approval.createGranularGrant(
-          vaultId: any(named: 'vaultId'),
-          entryId: any(named: 'entryId'),
-          grantId: any(named: 'grantId'),
-          agentId: any(named: 'agentId'),
-          grantEntry: any(named: 'grantEntry'),
-          expiresAt: any(named: 'expiresAt'),
-          queryLimit: any(named: 'queryLimit'),
-          methods: any(named: 'methods'),
-        ),
-      );
-      expect(openedVaultKey.isDisposed, isTrue);
-      expect(signer.privateKey.isDisposed, isTrue);
-    },
-  );
+        vaultKeyVersion: 7,
+        agentPublicKey: any(named: 'agentPublicKey'),
+        agentKeySuite: any(named: 'agentKeySuite'),
+        recipientKeyVersion: 3,
+        signer: signer,
+      ),
+    ).called(1);
+    verify(
+      () => migration.requireHybridSigningKey(
+        organizationId: '11111111-1111-4111-8111-111111111111',
+        vaultId: vaultId,
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        vault: any(named: 'vault'),
+      ),
+    ).called(1);
+    verify(
+      () => approval.createFullGrant(
+        vaultId: vaultId,
+        grantId: any(named: 'grantId'),
+        agentId: agentId,
+        agentWrappedVaultKey: wrappedVaultKey,
+        expiresAt: null,
+        queryLimit: 5,
+        methods: 'Get, Inject',
+      ),
+    ).called(1);
+    verifyNever(
+      () => approval.createGranularGrant(
+        vaultId: any(named: 'vaultId'),
+        entryId: any(named: 'entryId'),
+        grantId: any(named: 'grantId'),
+        agentId: any(named: 'agentId'),
+        grantEntry: any(named: 'grantEntry'),
+        expiresAt: any(named: 'expiresAt'),
+        queryLimit: any(named: 'queryLimit'),
+        methods: any(named: 'methods'),
+      ),
+    );
+    expect(openedVaultKey.isDisposed, isTrue);
+    expect(signer.privateKey.isDisposed, isTrue);
+  });
 
   test(
     'a Vault too large to migrate its signing key is reported, not signed',

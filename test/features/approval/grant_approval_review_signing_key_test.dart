@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../support/vector_helpers.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
@@ -184,9 +185,8 @@ void main() {
     final keys = _Keys();
     final entries = _Entries();
     final crypto = _ReasonCrypto(rejection);
-    when(
-      () => approval.getGrant('v-1', 'g-1'),
-    ).thenAnswer((_) async => PendingGrantModel.fromJson(wire));
+    when(() => approval.getGrant('v-1', 'g-1'))
+        .thenAnswer((_) async => PendingGrantModel.fromJson(wire));
     when(() => vaults.getEncryptedVault('v-1')).thenAnswer(
       (_) async => {
         'organizationId': _organizationId,

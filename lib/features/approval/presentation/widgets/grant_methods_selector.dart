@@ -46,7 +46,7 @@ class GrantMethodsHeading extends StatelessWidget {
 }
 
 /// Multi-select for delivery channels. "All" selects the explicit set of
-/// selectable channels (every channel, or the ones the agent requested); the
+/// channels the agent requested (or every channel when nothing was requested); the
 /// grant never stores an open-ended flag, so a channel added later does not
 /// widen existing grants. Direct adds a collapsed warning after the field.
 class GrantMethodsSelector extends StatelessWidget {
@@ -55,15 +55,12 @@ class GrantMethodsSelector extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.requested = const [],
-    this.allowed,
     this.enabled = true,
   });
 
   final List<GrantMethod> value;
   final List<GrantMethod> requested;
 
-  /// Channels that may be chosen; null means every channel.
-  final List<GrantMethod>? allowed;
   final bool enabled;
   final ValueChanged<List<GrantMethod>> onChanged;
 
@@ -73,11 +70,7 @@ class GrantMethodsSelector extends StatelessWidget {
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _MethodsPickerSheet(
-        initial: value,
-        requested: requested,
-        allowed: allowed,
-      ),
+      builder: (_) => _MethodsPickerSheet(initial: value, requested: requested),
     );
     if (result != null) onChanged(result);
   }
@@ -85,7 +78,7 @@ class GrantMethodsSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final choice = _ChannelChoice(allowed);
+    final choice = _ChannelChoice(requested);
     return WarningZoneField(
       field: _SummaryField(
         summary: grantMethodsSummary(
@@ -107,24 +100,22 @@ class GrantMethodsSelector extends StatelessWidget {
 
 /// Selection rules shared by every presentation.
 class _ChannelChoice {
-  const _ChannelChoice(this.allowed);
+  const _ChannelChoice(this.requested);
 
-  final List<GrantMethod>? allowed;
+  final List<GrantMethod> requested;
 
-  bool get restricted => allowed != null;
+  // On an approval "All" means every requested channel; others stay selectable one by one.
+  List<GrantMethod> get _allSet => requested.isEmpty
+      ? kGrantMethodsDisplayOrder
+      : [...kGrantMethodsDisplayOrder.where(requested.contains)];
 
-  List<GrantMethod> get options => [
-    for (final m in kGrantMethodsDisplayOrder)
-      if (canSelect(m)) m,
-  ];
-
-  bool canSelect(GrantMethod m) => allowed?.contains(m) ?? true;
+  bool get restricted => _allSet.length < kGrantMethodsDisplayOrder.length;
 
   bool allSelected(List<GrantMethod> value) =>
-      options.isNotEmpty && options.every(value.contains);
+      _allSet.isNotEmpty && _allSet.every(value.contains);
 
   List<GrantMethod> toggleAll(List<GrantMethod> value) =>
-      allSelected(value) ? const [] : options;
+      allSelected(value) ? const [] : _allSet;
 
   List<GrantMethod> toggle(List<GrantMethod> value, GrantMethod m) =>
       value.contains(m) ? [...value.where((v) => v != m)] : [...value, m];
@@ -248,8 +239,7 @@ class _ChannelRows extends StatelessWidget {
                 ? l10n.approvalMethodRequested
                 : null,
             brightness: brightness,
-            dimmed: !choice.canSelect(m),
-            onTap: change == null || !choice.canSelect(m)
+            onTap: change == null
                 ? null
                 : () => change(choice.toggle(value, m)),
           ),
@@ -261,15 +251,10 @@ class _ChannelRows extends StatelessWidget {
 /// Bottom-sheet picker over [_ChannelRows] plus the Direct warning. Returns
 /// the chosen list on "Done".
 class _MethodsPickerSheet extends StatefulWidget {
-  const _MethodsPickerSheet({
-    required this.initial,
-    required this.requested,
-    required this.allowed,
-  });
+  const _MethodsPickerSheet({required this.initial, required this.requested});
 
   final List<GrantMethod> initial;
   final List<GrantMethod> requested;
-  final List<GrantMethod>? allowed;
 
   @override
   State<_MethodsPickerSheet> createState() => _MethodsPickerSheetState();
@@ -288,7 +273,7 @@ class _MethodsPickerSheetState extends State<_MethodsPickerSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _ChannelRows(
-            choice: _ChannelChoice(widget.allowed),
+            choice: _ChannelChoice(widget.requested),
             value: _selected,
             requested: widget.requested,
             onChanged: (value) => setState(() => _selected = value),
@@ -316,7 +301,6 @@ class _MethodRow extends StatelessWidget {
     required this.brightness,
     required this.onTap,
     this.warning = false,
-    this.dimmed = false,
     this.requestedLabel,
   });
 
@@ -324,14 +308,13 @@ class _MethodRow extends StatelessWidget {
   final String description;
   final bool selected;
   final bool warning;
-  final bool dimmed;
   final String? requestedLabel;
   final Brightness brightness;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final row = InkWell(
+    return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
@@ -353,12 +336,15 @@ class _MethodRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: AppColors.onSurface(brightness),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.onSurface(brightness),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       if (warning) ...[
@@ -398,6 +384,5 @@ class _MethodRow extends StatelessWidget {
         ),
       ),
     );
-    return dimmed ? Opacity(opacity: 0.4, child: row) : row;
   }
 }
