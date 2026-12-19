@@ -65,7 +65,12 @@ class PasskeyProviderService : CredentialProviderService() {
             callback.onResult(generic(options))
             return
         }
-        val respond = { verified: Boolean -> callback.onResult(if (verified) accounts(option, hints) else generic(options)) }
+        val session = AutoFillRequestBroker.currentSourceSession()
+        // Rows are read again when answering: a lock, logout or new session during the lookup ends them.
+        val respond = { verified: Boolean ->
+            val current = PasskeyAccountHints.forRpId(AutoFillRequestBroker.currentSourceSession().takeIf { it == session }, caller.rpId)
+            callback.onResult(if (verified && current != null) accounts(option, current) else generic(options))
+        }
         val key = if (caller.nativePackage == null) null else caller.delegationKey(this)
         when {
             caller.nativePackage == null -> respond(true)
