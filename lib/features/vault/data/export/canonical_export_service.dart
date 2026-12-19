@@ -72,9 +72,17 @@ final class CanonicalExportService {
               })
               .toList(growable: false)
             ..sort((left, right) => left.entryId.compareTo(right.entryId));
+      final passkeys = inScope
+          .where((entry) => entry.type == EntryType.passkey)
+          .length;
       final selected = inScope
-          .where((entry) => entry.type.isTransferable)
+          .where((entry) => _written(entry.type, options.format))
           .toList(growable: false);
+      // CSV cannot carry a passkey; it is counted on its own, not as unknown.
+      final leftOut =
+          inScope.length -
+          selected.length -
+          (options.format == ExportFormat.csv ? passkeys : 0);
       if (selected.isEmpty) {
         throw ExportException(
           ExportErrorKind.empty,
@@ -101,7 +109,8 @@ final class CanonicalExportService {
             snapshot.clear();
           }
           _checkLimit(count);
-          if (options.includeHistory) {
+          // CXF has no versions; history would be decrypted and never written.
+          if (options.includeHistory && options.format != ExportFormat.cxf) {
             count += await _writeHistory(
               epoch: epoch,
               indexed: indexed,
@@ -118,7 +127,8 @@ final class CanonicalExportService {
       return ExportResult(
         path: path,
         entryCount: count,
-        unsupportedCount: inScope.length - selected.length,
+        unsupportedCount: leftOut,
+        passkeyCount: passkeys,
       );
     } on ExportException {
       rethrow;
@@ -213,6 +223,13 @@ final class CanonicalExportService {
       payload: snapshot.payload,
     );
   }
+
+  static bool _written(EntryType type, ExportFormat format) => switch (format) {
+    ExportFormat.csv => type.isTransferable,
+    ExportFormat.json => type.isTransferable || type == EntryType.passkey,
+    ExportFormat.cxf =>
+      type == EntryType.credential || type == EntryType.passkey,
+  };
 
   void cancel() => _epoch++;
 

@@ -1,7 +1,10 @@
 /// Export file format selected by the user.
 enum ExportFormat {
   csv('csv', 'text/csv'),
-  json('json', 'application/json');
+  json('json', 'application/json'),
+
+  /// FIDO CXF 1.0 JSON: current logins and passkeys only, no history.
+  cxf('json', 'application/json');
 
   const ExportFormat(this.extension, this.mimeType);
 
@@ -54,12 +57,17 @@ final class ExportResult {
     required this.path,
     required this.entryCount,
     this.unsupportedCount = 0,
+    this.passkeyCount = 0,
   });
 
   final String path;
   final int entryCount;
 
-  /// Entries left out because this app does not know their type.
+  /// Passkeys in the scope: written to JSON and CXF, left out of CSV.
+  final int passkeyCount;
+
+  /// Entries never written: types this app does not know and, in CXF, every
+  /// type other than logins and passkeys.
   final int unsupportedCount;
 }
 

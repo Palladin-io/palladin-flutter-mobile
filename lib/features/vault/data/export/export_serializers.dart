@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../domain/entities/entry_entity.dart';
+import 'cxf_export.dart';
 import 'export_models.dart';
 import 'protected_export_staging.dart';
 
@@ -40,6 +42,8 @@ final class ProtectedExportWriter implements ExportWriter {
       await _append(
         'entryId,name,type,lifecycle,revision,historical,payload\r\n',
       );
+    } else if (_format == ExportFormat.cxf) {
+      await _append(cxfEnvelope().$1);
     } else {
       await _append(
         '{"format":"palladin","formatVersion":2,'
@@ -51,6 +55,12 @@ final class ProtectedExportWriter implements ExportWriter {
 
   @override
   Future<void> write(ExportRecord record) async {
+    if (_format == ExportFormat.cxf) {
+      if (_records > 0) await _append(',');
+      await _append(jsonEncode(cxfItem(_cxfItem(record))));
+      _records++;
+      return;
+    }
     if (_format == ExportFormat.csv) {
       final metadata = [
         record.entryId,
@@ -85,6 +95,7 @@ final class ProtectedExportWriter implements ExportWriter {
   @override
   Future<String> finish() async {
     if (_format == ExportFormat.json) await _append(']}');
+    if (_format == ExportFormat.cxf) await _append(cxfEnvelope().$2);
     return (_sink ?? (throw StateError('Writer not started'))).finish();
   }
 
@@ -102,6 +113,28 @@ final class ProtectedExportWriter implements ExportWriter {
     } finally {
       bytes.fillRange(0, bytes.length, 0);
     }
+  }
+
+  static CxfItem _cxfItem(ExportRecord record) {
+    final payload = record.payload;
+    String? text(String key) => payload[key] as String?;
+    if (EntryTypeExtension.parse(record.entryType) == EntryType.passkey) {
+      return CxfItem.passkey(
+        id: record.entryId,
+        title: record.name,
+        passkey: Map<String, Object?>.of(payload),
+        notes: text('notes'),
+      );
+    }
+    return CxfItem.login(
+      id: record.entryId,
+      title: record.name,
+      username: text('username'),
+      password: text('password'),
+      url: text('url'),
+      notes: text('notes'),
+      totp: text('totp'),
+    );
   }
 
   static String _neutraliseFormula(String value) =>

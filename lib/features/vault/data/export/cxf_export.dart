@@ -68,6 +68,25 @@ String cxfPasskeyJson(String name, Map<String, Object?> passkey) => cxfJson([
   ),
 ]);
 
+/// The CXF item of one Entry, for a streaming writer.
+Map<String, Object?> cxfItem(CxfItem item) => _item(item);
+
+/// A streaming writer's file prefix up to the item list, and its suffix.
+(String, String) cxfEnvelope({DateTime? now}) {
+  final time = now ?? DateTime.now();
+  final prefix = jsonEncode({
+    'version': {'major': 1, 'minor': 0},
+    'exporterRpId': 'palladin.io',
+    'exporterDisplayName': 'Palladin',
+    'timestamp': time.millisecondsSinceEpoch ~/ 1000,
+  });
+  return (
+    '${prefix.substring(0, prefix.length - 1)},"accounts":[{"id":"${_textId('palladin')}",'
+        '"username":"","email":"","collections":[],"items":[',
+    ']}]}',
+  );
+}
+
 Map<String, Object?> _item(CxfItem item) {
   final passkey = item.passkey;
   final credentials = passkey == null ? _login(item) : [_passkey(passkey)];

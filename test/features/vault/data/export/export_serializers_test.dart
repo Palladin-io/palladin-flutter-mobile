@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/vault/data/export/export_models.dart';
 import 'package:mobile_palladin/features/vault/data/export/export_serializers.dart';
 import 'package:mobile_palladin/features/vault/data/export/protected_export_staging.dart';
+import 'package:mobile_palladin/features/vault/data/import/import_engine.dart';
+import 'package:mobile_palladin/features/vault/data/import/import_models.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 void main() {
   test('JSON streams format/lifecycle revisions and records', () async {
@@ -34,6 +37,70 @@ void main() {
     expect(record['revision'], '7');
     expect(record['historical'], isTrue);
     expect(staging.appendSizes.length, greaterThan(2));
+  });
+
+  test('CXF streams logins and passkeys that import back', () async {
+    final passkey = Map<String, Object?>.from(
+      (jsonDecode(
+                core.passkeyCreate(
+                  inputJson: jsonEncode({
+                    'rpId': 'example.com',
+                    'rpName': null,
+                    'userHandle': 'dXNlcg',
+                    'username': 'alice',
+                    'userDisplayName': null,
+                    'algorithms': [-49],
+                    'createdAt': '2026-12-16T10:20:30.000Z',
+                  }),
+                ),
+              )
+              as Map)['content']
+          as Map,
+    );
+    final staging = _MemoryStaging();
+    final writer = ProtectedExportWriter(
+      staging: staging,
+      format: ExportFormat.cxf,
+    );
+    await writer.start(vaultId: 'v-1', vaultName: 'Personal');
+    for (final record in [
+      ExportRecord(
+        entryId: 'e-1',
+        name: 'GitHub',
+        entryType: '1',
+        lifecycle: 'active',
+        revision: '1',
+        payload: {
+          'username': 'octocat',
+          'password': 'secret',
+          'url': 'https://github.com',
+          'notes': 'n',
+        },
+      ),
+      ExportRecord(
+        entryId: 'e-2',
+        name: 'Example',
+        entryType: '4',
+        lifecycle: 'active',
+        revision: '1',
+        payload: passkey,
+      ),
+    ]) {
+      await writer.write(record);
+    }
+    await writer.finish();
+    final root = jsonDecode(staging.text) as Map<String, dynamic>;
+    expect(root['version'], {'major': 1, 'minor': 0});
+    expect(root['exporterRpId'], 'palladin.io');
+
+    final outcome = ImportEngine.parse(
+      Uint8List.fromList(utf8.encode(staging.text)),
+    );
+    final entries = (outcome as ImportParsed).result.entries;
+    expect(entries.first.password, 'secret');
+    expect(entries.first.notes, 'n');
+    expect(entries.last.passkey!.content!['privateKey'], passkey['privateKey']);
+    expect(entries.last.passkey!.algorithm, -49);
   });
 
   test('CSV escapes payload and carries revision metadata', () async {
