@@ -39,8 +39,11 @@ class PasskeyRpIdPolicyTest {
 
     @Test
     fun nativeOriginIsTheUnpaddedHashOfTheSigner() {
+        // SHA-256 of an empty input, FIPS 180-2 test vector.
+        val digest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         assertEquals(
-            "android:apk-key-hash:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU",
+            "android:apk-key-hash:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest),
             PasskeyRpIdPolicy.apkKeyHashOrigin(ByteArray(0)),
         )
     }
