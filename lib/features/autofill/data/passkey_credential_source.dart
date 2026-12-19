@@ -212,6 +212,39 @@ class PasskeyCredentialSource {
     return null;
   }
 
+  /// Every current passkey with its rpId, from metadata only. Account names
+  /// for system suggestions; never authority to sign.
+  Future<List<PasskeyCandidate>> metadata({
+    required Iterable<String> vaultIds,
+    required void Function() validateRequest,
+  }) async {
+    final result = <PasskeyCandidate>[];
+    for (final vaultId in vaultIds.toSet()) {
+      await _memberIndex.waitForCurrent(vaultId);
+      validateRequest();
+      for (final entry in _memberIndex.entries(vaultId)) {
+        if (!_eligible(entry)) continue;
+        for (final rpId in _domains(entry)) {
+          result.add(
+            PasskeyCandidate._(
+              vaultId: vaultId,
+              entryId: entry.entryId,
+              label: entry.memberLabel,
+              username: entry.username,
+              icon: entry.iconReference,
+              revision: entry.revision,
+              keyVersion: entry.currentKeyVersion,
+              rpId: rpId,
+              owner: this,
+            ),
+          );
+        }
+      }
+    }
+    validateRequest();
+    return List.unmodifiable(result);
+  }
+
   /// Changes whenever a passkey that could be suggested changes; metadata only.
   Future<String> identityRevision({
     required Iterable<String> vaultIds,

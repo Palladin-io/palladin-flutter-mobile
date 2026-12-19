@@ -802,9 +802,17 @@ void configureDependencies(EnvConfig config) {
       source: getIt<AutoFillSourceAccessService>(),
       metadata: getIt<MemberSyncService>(),
       authority: getIt<MemberSyncSessionAuthorityProvider>(),
-      passkeyIdentities: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-          ? PasskeyIdentityPublisher(source: getIt<PasskeyCredentialSource>())
-          : null,
+      passkeyIdentities: kIsWeb
+          ? null
+          : switch (defaultTargetPlatform) {
+              TargetPlatform.iOS => PasskeyIdentityPublisher(
+                source: getIt<PasskeyCredentialSource>(),
+              ),
+              TargetPlatform.android => PasskeyAccountHintPublisher(
+                source: getIt<PasskeyCredentialSource>(),
+              ),
+              _ => null,
+            },
     ),
   );
   getIt.registerLazySingleton<AutoFillSourceInvalidator>(

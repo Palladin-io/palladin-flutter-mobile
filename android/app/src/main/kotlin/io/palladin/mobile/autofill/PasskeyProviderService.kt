@@ -20,12 +20,13 @@ import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import io.palladin.mobile.R
+import org.json.JSONObject
 
 /**
  * Android 14+ passkey provider beside [PalladinAutofillService], which keeps passwords.
  * Begin requests run without UI and see no Entry: the Vault is encrypted until the user
- * authenticates in [PasskeyProviderActivity], so each offers one entry into Palladin, where
- * the user picks the passkey.
+ * authenticates. While the app session is unlocked, RAM-only [PasskeyAccountHints] name the
+ * accounts; otherwise one row opens [PasskeyProviderActivity], where the user picks the passkey.
  */
 @RequiresApi(34)
 class PasskeyProviderService : CredentialProviderService() {
@@ -48,10 +49,60 @@ class PasskeyProviderService : CredentialProviderService() {
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException>,
     ) {
+        val options = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
+        val option = options.firstOrNull()
+        if (option == null) {
+            callback.onResult(BeginGetCredentialResponse())
+            return
+        }
+        val caller = request.callingAppInfo?.let { info ->
+            runCatching { PasskeyCaller.authorize(this, info, JSONObject(option.requestJson).optString("rpId").takeIf(String::isNotEmpty)) }
+                .getOrNull()
+        }
+        val hints = caller?.let { PasskeyAccountHints.forRpId(AutoFillRequestBroker.currentSourceSession(), it.rpId) }
+        // Locked app or unverified caller: one row into Palladin, where the account is chosen.
+        if (caller == null || hints == null) {
+            callback.onResult(generic(options))
+            return
+        }
+        val respond = { verified: Boolean -> callback.onResult(if (verified) accounts(option, hints) else generic(options)) }
+        val key = if (caller.nativePackage == null) null else caller.delegationKey(this)
+        when {
+            caller.nativePackage == null -> respond(true)
+            key == null -> respond(false)
+            else -> {
+                val stop = delegationLookup.submit(key) { verified ->
+                    respond(verified && CredentialAssociationIdentity.current(this, key.packageName, key.host) == key)
+                }
+                cancellationSignal.setOnCancelListener { stop() }
+            }
+        }
+    }
+
+    /** Account rows for an rpId the caller is authorized for, from the unlocked session's hints. */
+    private fun accounts(option: BeginGetPublicKeyCredentialOption, hints: List<PasskeyAccountHint>): BeginGetCredentialResponse {
         val response = BeginGetCredentialResponse.Builder()
-        // One credential entry per passkey option: only a credential entry's launch receives
-        // the final request. The account is chosen in Palladin after authentication.
-        request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>().forEachIndexed { index, option ->
+        hints.forEach { hint ->
+            val intent = Intent(this, PasskeyProviderActivity::class.java).setAction(PasskeyProviderActivity.ACTION_GET)
+                .setPackage(packageName)
+                .putExtra(PasskeyProviderActivity.EXTRA_VAULT_ID, hint.vaultId)
+                .putExtra(PasskeyProviderActivity.EXTRA_ENTRY_ID, hint.entryId)
+            response.addCredentialEntry(
+                PublicKeyCredentialEntry.Builder(this, hint.username.ifEmpty { hint.label },
+                    PendingIntent.getActivity(this, "${hint.vaultId}/${hint.entryId}".hashCode(), intent,
+                        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), option)
+                    .setDisplayName(hint.label)
+                    .setAutoSelectAllowed(false)
+                    .build(),
+            )
+        }
+        return response.build()
+    }
+
+    // Only a credential entry's launch receives the final request.
+    private fun generic(options: List<BeginGetPublicKeyCredentialOption>): BeginGetCredentialResponse {
+        val response = BeginGetCredentialResponse.Builder()
+        options.forEachIndexed { index, option ->
             response.addCredentialEntry(
                 PublicKeyCredentialEntry.Builder(this, getString(R.string.passkey_provider_sign_in),
                     pendingIntent(PasskeyProviderActivity.ACTION_GET, index), option)
@@ -60,7 +111,7 @@ class PasskeyProviderService : CredentialProviderService() {
                     .build(),
             )
         }
-        callback.onResult(response.build())
+        return response.build()
     }
 
     override fun onClearCredentialStateRequest(
@@ -76,4 +127,8 @@ class PasskeyProviderService : CredentialProviderService() {
         Intent(this, PasskeyProviderActivity::class.java).setAction(action).setPackage(packageName),
         PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private companion object {
+        val delegationLookup = CredentialAssociationLookup(CredentialAssociationNetwork()::fetch)
+    }
 }

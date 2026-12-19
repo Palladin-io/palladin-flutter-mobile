@@ -55,6 +55,7 @@ internal object AutoFillRequestBroker {
             val epoch = source.begin(profile.digest(), session, AutoFillSourceConfiguration.create(profile, accountUnlock), forceQuarantine)
             currentProfile = profile
             sourceSession = session
+            PasskeyAccountHints.clear()
             if (owner.get() != null && metadata != null) onPending?.invoke()
             return epoch
         }
@@ -67,6 +68,7 @@ internal object AutoFillRequestBroker {
         try {
             val result = source.revokeSnapshot(epoch, profile)
             sourceSession = null
+            PasskeyAccountHints.clear()
             trace("REVOKE_SNAPSHOT_CANCEL")
             cancel(null)
             return result
@@ -87,13 +89,23 @@ internal object AutoFillRequestBroker {
         val profile = requireProfileBinding(profileBinding).digest()
         if (source.sessionEpoch(profile, session) != epoch) throw AutoFillSourceException("SOURCE_STALE_EPOCH")
         // Revoke this fill authorization, retaining the owner's exact-CAS repair session.
+        PasskeyAccountHints.clear()
         try { source.invalidate(session, epoch) } finally { trace("REVOKE_SESSION_CANCEL"); cancel(null) }
     }
+    fun currentSourceSession(): String? = synchronized(AutoFillMutationLock.monitor) { sourceSession }
+
+    /** Only the current unlocked source session may name accounts for the system sheet. */
+    fun setPasskeyHints(session: String, hints: List<PasskeyAccountHint>) = synchronized(AutoFillMutationLock.monitor) {
+        if (session != sourceSession || currentProfile == null) throw AutoFillSourceException("SOURCE_STALE_SESSION")
+        PasskeyAccountHints.replace(session, hints)
+    }
+
     private fun requireProfileBinding(value: String): AutoFillSourceProfile = currentProfile?.takeIf { it.profileBinding == value }
         ?: throw AutoFillSourceException("SOURCE_STALE_SESSION")
     fun lock(session: String) = synchronized(AutoFillMutationLock.monitor) {
         source.lock(session)
         if (sourceSession == session) sourceSession = null
+        PasskeyAccountHints.clear()
         // A stale Dart callback must not cancel a replacement request.
         if (boundSession == session) { trace("LOCK_CANCEL"); cancel(null) }
     }

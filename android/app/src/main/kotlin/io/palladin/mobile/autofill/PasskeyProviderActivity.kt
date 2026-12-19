@@ -13,7 +13,6 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.provider.CallingAppInfo
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
-import io.palladin.mobile.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Base64
@@ -28,8 +27,8 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
     private var create = false
     internal val registration get() = create
     private lateinit var rpId: String
+    private var caller: PasskeyCaller? = null
     private var nativeCaller: String? = null
-    private var nativeSigner: ByteArray? = null
     /** This request's own Digital Asset Links proof; never a cached password-AutoFill one. */
     private var delegation: CredentialAssociationKey? = null
     private var stopLookup: (() -> Unit)? = null
@@ -53,10 +52,7 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
      * credential authority, so the statement is fetched for this request.
      */
     private fun requireDelegation(passkey: Map<String, Any?>) {
-        val key = requireNotNull(CredentialAssociationIdentity.current(this, requireNotNull(nativeCaller), rpId))
-        // The installed package must be signed by exactly the signer the platform reported.
-        require(key.signers == setOf(java.security.MessageDigest.getInstance("SHA-256").digest(requireNotNull(nativeSigner))
-            .joinToString(":") { "%02X".format(it.toInt() and 255) }))
+        val key = requireNotNull(requireNotNull(caller).delegationKey(this))
         stopLookup = delegationLookup.submit(key) { allowed ->
             runOnUiThread {
                 stopLookup = null
@@ -85,6 +81,9 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
             "challenge" to json.getString("challenge"),
             "clientDataHash" to option.clientDataHash?.let(::base64Url),
             "allowCredentials" to credentialIds(json.optJSONArray("allowCredentials")),
+            // The account row chosen in the system sheet; Flutter resolves it against the current index.
+            "selectedVaultId" to intent.getStringExtra(EXTRA_VAULT_ID),
+            "selectedEntryId" to intent.getStringExtra(EXTRA_ENTRY_ID),
         )
     }
 
@@ -118,31 +117,12 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
         )
     }
 
-    /**
-     * A privileged browser's origin counts only for an allowlisted, platform-authenticated
-     * browser; any other caller is a native app whose rpId must delegate credentials to its
-     * exact package and signer through Digital Asset Links.
-     */
     private fun authorize(caller: CallingAppInfo, requested: String?): String {
-        val allowlist = resources.openRawResource(R.raw.passkey_privileged_browsers).bufferedReader().use { it.readText() }
-        val browserOrigin = runCatching { caller.getOrigin(allowlist) }.getOrNull()
-        if (browserOrigin != null) {
-            PasskeyRpIdPolicy.initialize(this)
-            require(AutofillOriginVerifier.isKnownBrowserPackage(caller.packageName))
-            val host = requireNotNull(PasskeyRpIdPolicy.webOriginHost(browserOrigin))
-            rpId = requested ?: host
-            require(PasskeyRpIdPolicy.authorizesWeb(browserOrigin, rpId))
-            return browserOrigin
-        }
-        require(!caller.isOriginPopulated())
-        val signers = caller.signingInfo.apkContentsSigners
-        require(signers.size == 1 && !caller.signingInfo.hasMultipleSigners())
-        rpId = requireNotNull(requested)
-        require(AutoFillCacheStore.normalizeDomain(rpId) == rpId)
-        require(!AutofillOriginVerifier(this).isBrowser(caller.packageName))
-        nativeCaller = caller.packageName
-        nativeSigner = signers.single().toByteArray()
-        return PasskeyRpIdPolicy.apkKeyHashOrigin(requireNotNull(nativeSigner))
+        val authorized = PasskeyCaller.authorize(this, caller, requested)
+        this.caller = authorized
+        rpId = authorized.rpId
+        nativeCaller = authorized.nativePackage
+        return authorized.origin
     }
 
     private fun nativeOriginVerified(): Boolean {
@@ -196,6 +176,8 @@ class PasskeyProviderActivity : FragmentActivity(), AutoFillRequestOwner {
     companion object {
         const val ACTION_GET = "io.palladin.mobile.passkey.GET"
         const val ACTION_CREATE = "io.palladin.mobile.passkey.CREATE"
+        const val EXTRA_VAULT_ID = "io.palladin.mobile.passkey.VAULT_ID"
+        const val EXTRA_ENTRY_ID = "io.palladin.mobile.passkey.ENTRY_ID"
         private val delegationLookup = CredentialAssociationLookup(CredentialAssociationNetwork()::fetch)
     }
 }

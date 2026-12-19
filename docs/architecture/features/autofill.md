@@ -1145,12 +1145,22 @@ selected, request-scoped MemberSecret, which is cleared after use.
   revocation clears them. Registration on iOS is declined until the extension
   can store an Entry itself (it has no API session).
 - **Android:** `PasskeyProviderService` (Credential Manager) sits beside
-  `PalladinAutofillService`, which keeps passwords. Begin requests cannot see
-  encrypted Entries, so they offer a create entry and one sign-in credential entry that
-  open `PasskeyProviderActivity`. It owns the original result and hands a
-  `PASSKEY` request to the app through the existing request broker; Flutter
-  shows `PasskeyPickerPage` or `PasskeySavePage`. A registration completes
-  after its own Entry write, which advances the source epoch, so native binds
-  it to the request's session and authorization instead of the pre-write
-  epoch. Cancellation, no match, a duplicate or any failure hands the request
+  `PalladinAutofillService`, which keeps passwords. While the app's source
+  session is unlocked, Dart publishes passkey metadata (Vault/Entry IDs, rpId,
+  username, label; no secret) after each source preparation into RAM-only
+  `PasskeyAccountHints` in the native process; lock, logout, a new source
+  session and process death clear them. A begin request first authorizes the
+  caller for the rpId (allowlisted browser origin, or a fresh Digital Asset
+  Links proof for a native app) and only then returns one account row per
+  matching passkey, which signs right after request authorization. Without
+  hints (locked app) or an authorized caller it returns one generic row, and
+  the account is chosen in Palladin. Only a credential entry's launch receives
+  the final request, so no `Action` is used. `PasskeyProviderActivity` owns the
+  original result and hands a `PASSKEY` request to the app through the existing
+  request broker; Flutter shows `PasskeyPickerPage` or `PasskeySavePage`, or
+  signs the row already chosen in the sheet after resolving it against the
+  current index. A registration completes after its own Entry write, which
+  advances the source epoch, so native binds it to the request's session and
+  authorization instead of the pre-write epoch. Cancellation, no match, a
+  duplicate or any failure hands the request
   back so the caller can use another authenticator.

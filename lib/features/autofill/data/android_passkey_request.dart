@@ -19,6 +19,7 @@ final class AndroidPasskeyRequest {
     required this._clientDataHash,
     required this.allowCredentials,
     required this.registration,
+    required this.selected,
   });
 
   final bool create;
@@ -33,6 +34,10 @@ final class AndroidPasskeyRequest {
   final Uint8List? _clientDataHash;
   final Set<String> allowCredentials;
   final PasskeyRegistrationRequest? registration;
+
+  /// The account row chosen in the system sheet: a hint resolved against the
+  /// current index, never trusted on its own.
+  final ({String vaultId, String entryId})? selected;
 
   static AndroidPasskeyRequest? parse(Object? raw, Set<String> verifiedHosts) {
     if (raw is! Map) return null;
@@ -86,6 +91,15 @@ final class AndroidPasskeyRequest {
       clientDataHash: digest,
       allowCredentials: create ? const {} : _ids(raw['allowCredentials']),
       registration: registration,
+      selected:
+          !create &&
+              raw['selectedVaultId'] is String &&
+              raw['selectedEntryId'] is String
+          ? (
+              vaultId: raw['selectedVaultId'] as String,
+              entryId: raw['selectedEntryId'] as String,
+            )
+          : null,
     );
   }
 

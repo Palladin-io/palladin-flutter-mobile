@@ -22,7 +22,7 @@ final class AutoFillSourcePreparationService
   final AutoFillSourceAccessService _source;
   final MemberAutoFillMetadataReader _metadata;
   final MemberSyncSessionAuthorityProvider _authority;
-  final PasskeyIdentityPublisher? _passkeyIdentities;
+  final PasskeySuggestionPublisher? _passkeyIdentities;
   final List<AutoFillSourceMutation> _failedRepairs = [];
 
   List<String>? _preparedVaultIds;

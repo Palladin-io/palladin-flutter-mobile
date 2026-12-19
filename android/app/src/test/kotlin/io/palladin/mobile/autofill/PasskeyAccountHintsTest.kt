@@ -1,0 +1,22 @@
+package io.palladin.mobile.autofill
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PasskeyAccountHintsTest {
+    private val hint = PasskeyAccountHint("vault", "entry", "example.com", "alice", "Example")
+
+    @After fun clear() = PasskeyAccountHints.clear()
+
+    @Test fun hintsBelongToTheirUnlockedSessionAndRpId() {
+        PasskeyAccountHints.replace("session", listOf(hint, hint.copy(entryId = "other", rpId = "other.com")))
+        assertEquals(listOf(hint), PasskeyAccountHints.forRpId("session", "example.com"))
+        assertEquals(emptyList<PasskeyAccountHint>(), PasskeyAccountHints.forRpId("session", "login.example.com"))
+        assertNull(PasskeyAccountHints.forRpId("replacement", "example.com"))
+        assertNull(PasskeyAccountHints.forRpId(null, "example.com"))
+        PasskeyAccountHints.clear()
+        assertNull(PasskeyAccountHints.forRpId("session", "example.com"))
+    }
+}

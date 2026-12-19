@@ -683,4 +683,81 @@ void main() {
       expect(clientData['origin'], 'https://$_rpId');
     });
   });
+
+  test('Android account hints carry metadata only, per rpId', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const sourceChannel = MethodChannel('test/hint-source');
+    const hintChannel = MethodChannel('test/hints');
+    final calls = <Map<dynamic, dynamic>>[];
+    messenger.setMockMethodCallHandler(sourceChannel, (_) async => 1);
+    messenger.setMockMethodCallHandler(hintChannel, (call) async {
+      calls.add(call.arguments as Map);
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(sourceChannel, null);
+      messenger.setMockMethodCallHandler(hintChannel, null);
+    });
+    final access = AutoFillSourceAccessService(channel: sourceChannel);
+    await access.begin(
+      authority: const MemberSyncSessionAuthority(
+        principalId: 'p',
+        organizationId: 'o',
+        organizationMembershipGeneration: '1',
+        offlinePolicy: '24h',
+        offlinePolicyVersion: 1,
+      ),
+      profileBinding: 'a' * 64,
+      accountUnlock: const {},
+    );
+    final ticket = await access.ticket();
+    index.values = [
+      syntheticAutoFillEntry('passkey', type: 4, domain: _rpId),
+      syntheticAutoFillEntry('login', domain: _rpId),
+    ];
+    await PasskeyAccountHintPublisher(
+      source: source,
+      channel: hintChannel,
+    ).publish(
+      privateKey: key,
+      vaultIds: ['vault'],
+      ticket: ticket,
+      validate: guard,
+    );
+    expect(calls.single, {
+      'sessionId': ticket.sessionId,
+      'hints': [
+        {
+          'vaultId': 'vault',
+          'entryId': 'passkey',
+          'rpId': _rpId,
+          'username': 'account-passkey',
+          'label': 'passkey',
+        },
+      ],
+    });
+    verifyZeroInteractions(entries);
+  });
+
+  test('a sheet selection is parsed only for sign-in', () {
+    final request = AutoFillRequest.parse({
+      'id': 'request',
+      'remainingMs': 60000,
+      'mode': 'PASSKEY',
+      'verifiedHosts': [_rpId],
+      'usernameOnly': false,
+      'passkey': {
+        'kind': 'get',
+        'rpId': _rpId,
+        'origin': 'https://$_rpId',
+        'challenge': 'AAEC',
+        'allowCredentials': <String>[],
+        'selectedVaultId': 'vault',
+        'selectedEntryId': 'passkey',
+      },
+    }).passkey!;
+    expect(request.selected, (vaultId: 'vault', entryId: 'passkey'));
+  });
 }

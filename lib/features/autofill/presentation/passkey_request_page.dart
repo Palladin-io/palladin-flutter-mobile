@@ -99,6 +99,20 @@ class _PasskeyRequestPageState extends State<PasskeyRequestPage> {
           validateRequest: _guard,
         );
         if (candidates.isEmpty) return await _handBack();
+        final selected = _request.selected;
+        if (selected != null) {
+          // Chosen in the system sheet; the unlocked session plus that choice
+          // is the user verification.
+          final chosen = candidates
+              .where(
+                (c) =>
+                    c.vaultId == selected.vaultId &&
+                    c.entryId == selected.entryId,
+              )
+              .firstOrNull;
+          if (chosen == null) return await _handBack();
+          return await _sign(chosen);
+        }
         if (mounted) setState(() => _candidates = candidates);
       }
     } catch (_) {
