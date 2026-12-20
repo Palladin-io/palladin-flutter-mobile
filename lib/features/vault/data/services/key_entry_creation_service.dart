@@ -234,81 +234,55 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     requireSession();
     if (passkeySecret == null) _validateContent(type, content, vaultId);
     final sessionPrivateKey = _sessions.memberPrivateKey();
-    OpenedVaultProjection? opened;
-    try {
-      if (!identical(sessionPrivateKey, memberPrivateKey)) {
-        throw StateError('Unlock session changed');
-      }
-      final vault = await _vaults.getEncryptedVault(vaultId);
-      requireSession();
-      final entryId = await _entries.issueCreationChallenge(vaultId);
-      requireSession();
-      opened = await _vaultCrypto.openVaultProjection(
-        json: vault,
-        memberPrivateKey: sessionPrivateKey,
-        memberKeyVersion: MemberKeyAuthority.of(sessionPrivateKey).keyVersion,
-        organizationId: MemberKeyAuthority.of(sessionPrivateKey).organizationId,
-        vaultId: vaultId,
-      );
-      requireSession();
-      final discoveryKey = opened.vaultDiscoveryKey;
-      if (discoveryKey == null) {
-        throw const FormatException('Vault discovery key is missing');
-      }
-      final secret =
-          passkeySecret ??
-          _memberSecret(
-            type,
-            label,
-            description,
-            icon,
-            content,
-            signInDiscovery: signInDiscovery,
-            exposeUsername: exposeUsername,
-            exposeDomain: exposeDomain,
-            discoverDescription: discoverDescription,
-          );
-      final envelopes = await _entryCrypto.seal(
-        organizationId: opened.organizationId,
-        vaultId: opened.vaultId,
-        entryId: entryId,
-        revision: 1,
-        vaultKeyVersion: opened.epoch.vaultKeyVersion,
-        vdkVersion: opened.epoch.vdkVersion,
-        memberKeyGeneration: opened.memberKeyGeneration,
-        operation: 1,
-        secret: secret,
-        vaultKey: opened.vaultKey,
-        vaultDiscoveryKey: discoveryKey,
-      );
-      requireSession();
-      final request = CreateEntryV2Request(
-        vaultId: vaultId,
-        entryId: entryId,
-        envelopes: envelopes,
-        deliveryPolicy: type.deliveryPolicyWire(),
-      ).toJson();
-      await _commitCanonicalCreate(
-        vaultId,
-        request,
-        isSessionCurrent,
-        validateOperation,
-      );
-      requireSession();
-      final now = DateTime.now().toUtc();
-      return EntryEntity(
-        id: entryId,
-        vaultId: vaultId,
-        label: label,
-        description: description.isEmpty ? null : description,
-        icon: icon.isEmpty ? null : icon,
-        type: type,
-        createdAt: now,
-        updatedAt: now,
-      );
-    } finally {
-      opened?.dispose();
+    if (!identical(sessionPrivateKey, memberPrivateKey)) {
+      throw StateError('Unlock session changed');
     }
+    final vault = await _vaults.getEncryptedVault(vaultId);
+    requireSession();
+    final entryId = await _entries.issueCreationChallenge(vaultId);
+    requireSession();
+    final secret =
+        passkeySecret ??
+        _memberSecret(
+          type,
+          label,
+          description,
+          icon,
+          content,
+          signInDiscovery: signInDiscovery,
+          exposeUsername: exposeUsername,
+          exposeDomain: exposeDomain,
+          discoverDescription: discoverDescription,
+        );
+    final request = await sealCanonicalCreate(
+      vaultCrypto: _vaultCrypto,
+      entryCrypto: _entryCrypto,
+      vaultJson: vault,
+      vaultId: vaultId,
+      entryId: entryId,
+      secret: secret,
+      type: type,
+      memberPrivateKey: sessionPrivateKey,
+      requireCurrent: requireSession,
+    );
+    await _commitCanonicalCreate(
+      vaultId,
+      request,
+      isSessionCurrent,
+      validateOperation,
+    );
+    requireSession();
+    final now = DateTime.now().toUtc();
+    return EntryEntity(
+      id: entryId,
+      vaultId: vaultId,
+      label: label,
+      description: description.isEmpty ? null : description,
+      icon: icon.isEmpty ? null : icon,
+      type: type,
+      createdAt: now,
+      updatedAt: now,
+    );
   }
 
   Future<void> _commitCanonicalCreate(
@@ -553,4 +527,58 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
   }
 
   String? _domain(String raw) => boundaryCredentialHost(raw);
+}
+
+/// Opens the Vault key from its encrypted projection and seals one new
+/// canonical Entry revision for the server-issued [entryId]. Shared by the app
+/// and the iOS Credential Provider, which reach the same contract over
+/// different authenticated routes.
+Future<Map<String, dynamic>> sealCanonicalCreate({
+  required VaultCryptoService vaultCrypto,
+  required EntryV2CryptoService entryCrypto,
+  required Map<String, dynamic> vaultJson,
+  required String vaultId,
+  required String entryId,
+  required MemberSecret secret,
+  required EntryType type,
+  required core.SecretKeyHandle memberPrivateKey,
+  required void Function() requireCurrent,
+}) async {
+  final authority = MemberKeyAuthority.of(memberPrivateKey);
+  final opened = await vaultCrypto.openVaultProjection(
+    json: vaultJson,
+    memberPrivateKey: memberPrivateKey,
+    memberKeyVersion: authority.keyVersion,
+    organizationId: authority.organizationId,
+    vaultId: vaultId,
+  );
+  try {
+    requireCurrent();
+    final discoveryKey = opened.vaultDiscoveryKey;
+    if (discoveryKey == null) {
+      throw const FormatException('Vault discovery key is missing');
+    }
+    final envelopes = await entryCrypto.seal(
+      organizationId: opened.organizationId,
+      vaultId: opened.vaultId,
+      entryId: entryId,
+      revision: 1,
+      vaultKeyVersion: opened.epoch.vaultKeyVersion,
+      vdkVersion: opened.epoch.vdkVersion,
+      memberKeyGeneration: opened.memberKeyGeneration,
+      operation: 1,
+      secret: secret,
+      vaultKey: opened.vaultKey,
+      vaultDiscoveryKey: discoveryKey,
+    );
+    requireCurrent();
+    return CreateEntryV2Request(
+      vaultId: vaultId,
+      entryId: entryId,
+      envelopes: envelopes,
+      deliveryPolicy: type.deliveryPolicyWire(),
+    ).toJson();
+  } finally {
+    opened.dispose();
+  }
 }

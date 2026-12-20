@@ -126,10 +126,22 @@ class PasskeyRegistrationService {
   String? defaultVaultId({
     required PasskeyRegistrationRequest request,
     required List<VaultEntity> vaults,
+  }) => defaultVaultIdFor(
+    request: request,
+    vaults: [
+      for (final vault in vaults) (id: vault.id, isDefault: vault.isDefault),
+    ],
+  );
+
+  /// [defaultVaultId] over plain Vault choices, for the iOS provider that
+  /// opens Vault metadata itself.
+  String? defaultVaultIdFor({
+    required PasskeyRegistrationRequest request,
+    required List<({String id, bool isDefault})> vaults,
   }) {
     if (vaults.isEmpty) return null;
     final ids = {for (final vault in vaults) vault.id};
-    return accountLogin(request: request, vaults: vaults)?.vaultId ??
+    return accountLogin(request: request, vaultIds: ids)?.vaultId ??
         (ids.contains(_lastVaultId) ? _lastVaultId : null) ??
         vaults.where((vault) => vault.isDefault).firstOrNull?.id ??
         vaults.first.id;
@@ -138,13 +150,13 @@ class PasskeyRegistrationService {
   /// The login Entry of the same account on the rpId or a host below it.
   ({String vaultId, String entryId})? accountLogin({
     required PasskeyRegistrationRequest request,
-    required List<VaultEntity> vaults,
+    required Iterable<String> vaultIds,
   }) {
     final account = request.username.trim().toLowerCase();
     if (account.isEmpty) return null;
     final logins = <({String vaultId, MemberIndexEntry entry})>[];
-    for (final vault in vaults) {
-      for (final entry in _memberIndex.entries(vault.id)) {
+    for (final vaultId in vaultIds) {
+      for (final entry in _memberIndex.entries(vaultId)) {
         if (entry.corrupt ||
             entry.state != MemberEntryState.active ||
             entry.entryType != EntryType.credential.toWire() ||
@@ -158,7 +170,7 @@ class PasskeyRegistrationService {
                 )) {
           continue;
         }
-        logins.add((vaultId: vault.id, entry: entry));
+        logins.add((vaultId: vaultId, entry: entry));
       }
     }
     logins.sort((a, b) => a.entry.memberLabel.compareTo(b.entry.memberLabel));

@@ -28,6 +28,7 @@ public final class PalladinAutoFillBridgePlugin: NSObject, FlutterPlugin {
             binaryMessenger: registrar.messenger()
         )
         PendingPasswordSavePlugin.register(with: registrar)
+        ProviderDeviceKeyPlugin.register(with: registrar)
         let instance = PalladinAutoFillBridgePlugin()
         if let bridge = instance.memberSource {
             SharedBiometricUnlockPlugin.register(with: registrar, source: bridge.source,
