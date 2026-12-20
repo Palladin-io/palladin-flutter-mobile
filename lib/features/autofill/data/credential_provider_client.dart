@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 /// The device key the app registered, as the iOS extension's native side
 /// reports it for the unlocked account. Public values only.
@@ -93,18 +94,21 @@ class CredentialProviderClient {
   static const _tokenPath = '/api/credential-provider/tokens';
 
   Future<Map<String, dynamic>> getEncryptedVault(String vaultId) async {
+    final path = '/api/credential-provider/vaults/$vaultId';
     final response = await _dio.get<Map<String, dynamic>>(
-      '/api/credential-provider/vaults/$vaultId',
-      options: await _authorized(),
+      path,
+      options: await _authorized('GET', path),
     );
     return response.data ?? (throw const FormatException('Empty Vault'));
   }
 
   Future<String> issueCreationChallenge(String vaultId) async {
+    final path =
+        '/api/credential-provider/vaults/$vaultId/entries/creation-challenges';
     final response = await _dio.post<Map<String, dynamic>>(
-      '/api/credential-provider/vaults/$vaultId/entries/creation-challenges',
+      path,
       data: {'count': 1},
-      options: await _authorized(),
+      options: await _authorized('POST', path),
     );
     final items = response.data?['items'];
     final entryId = items is List && items.length == 1
@@ -120,10 +124,11 @@ class CredentialProviderClient {
     String vaultId,
     Map<String, dynamic> request,
   ) async {
+    final path = '/api/credential-provider/vaults/$vaultId/entries';
     await _dio.post<void>(
-      '/api/credential-provider/vaults/$vaultId/entries',
+      path,
       data: request,
-      options: await _authorized(),
+      options: await _authorized('POST', path),
     );
   }
 
@@ -133,7 +138,9 @@ class CredentialProviderClient {
     _dio.close(force: true);
   }
 
-  Future<Options> _authorized() async {
+  /// The token is DPoP-bound (`cnf.jkt`, RFC 9449 §7): every request carries
+  /// a fresh proof for its method and target, bound to the token by `ath`.
+  Future<Options> _authorized(String method, String path) async {
     final expiry = _tokenExpiry;
     var token = _token;
     if (token == null ||
@@ -141,7 +148,8 @@ class CredentialProviderClient {
         !_now().isBefore(expiry.subtract(const Duration(seconds: 10)))) {
       token = await _exchange();
     }
-    return Options(headers: {'Authorization': 'Bearer $token'});
+    final proof = await _proof(method: method, path: path, accessToken: token);
+    return Options(headers: {'Authorization': 'DPoP $token', 'DPoP': proof});
   }
 
   Future<String> _exchange() async {
@@ -155,7 +163,15 @@ class CredentialProviderClient {
       final response = await _dio.post<Map<String, dynamic>>(
         _tokenPath,
         data: {'keyId': _binding.keyId},
-        options: Options(headers: {'DPoP': await _proof(value)}),
+        options: Options(
+          headers: {
+            'DPoP': await _proof(
+              method: 'POST',
+              path: _tokenPath,
+              nonce: value,
+            ),
+          },
+        ),
       );
       final body = response.data ?? const {};
       final token = body['accessToken'];
@@ -181,8 +197,14 @@ class CredentialProviderClient {
     }
   }
 
-  /// A compact JWS proof (RFC 9449 §4.2) for the token request.
-  Future<String> _proof(String nonce) async {
+  /// A compact JWS proof (RFC 9449 §4.2): with the server nonce for the
+  /// token request, with `ath` for a resource request.
+  Future<String> _proof({
+    required String method,
+    required String path,
+    String? nonce,
+    String? accessToken,
+  }) async {
     final header = {
       'typ': 'dpop+jwt',
       'alg': 'ES256',
@@ -191,10 +213,12 @@ class CredentialProviderClient {
     final random = Random.secure();
     final payload = {
       'jti': _encode(List<int>.generate(16, (_) => random.nextInt(256))),
-      'htm': 'POST',
-      'htu': _tokenUri(),
+      'htm': method,
+      'htu': _target(path),
       'iat': _now().toUtc().millisecondsSinceEpoch ~/ 1000,
-      'nonce': nonce,
+      'nonce': ?nonce,
+      if (accessToken != null)
+        'ath': _encode(core.sha256(input: ascii.encode(accessToken))),
     };
     final input =
         '${_encode(utf8.encode(jsonEncode(header)))}.'
@@ -204,9 +228,9 @@ class CredentialProviderClient {
     return '$input.${_encode(signature)}';
   }
 
-  /// The token endpoint as Dio reaches it (base path kept), without query
-  /// or fragment (RFC 9449 §4.2).
-  String _tokenUri() {
+  /// The endpoint as Dio reaches it (base path kept), without query or
+  /// fragment (RFC 9449 §4.2).
+  String _target(String path) {
     final base = Uri.parse(_binding.apiBaseUrl);
     final prefix = base.path.endsWith('/')
         ? base.path.substring(0, base.path.length - 1)
@@ -215,7 +239,7 @@ class CredentialProviderClient {
       scheme: base.scheme,
       host: base.host,
       port: base.hasPort ? base.port : null,
-      path: '$prefix$_tokenPath',
+      path: '$prefix$path',
     ).toString();
   }
 

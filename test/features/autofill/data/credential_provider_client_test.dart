@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,10 +122,33 @@ void main() {
     expect(payload['nonce'], 'server-nonce');
     expect(payload['iat'], now.millisecondsSinceEpoch ~/ 1000);
     expect(payload['jti'], isA<String>());
-    expect(ascii.decode(signed.single), '${parts[0]}.${parts[1]}');
-    for (final request in server.requests.skip(2)) {
-      expect(request.headers['Authorization'], 'Bearer narrow-token');
+    expect(payload.containsKey('ath'), isFalse);
+    expect(ascii.decode(signed.first), '${parts[0]}.${parts[1]}');
+
+    // The token is DPoP-bound: each resource request has its own proof for
+    // its method and target, tied to the token by `ath` (RFC 9449 §7).
+    final ath = base64Url
+        .encode(sha256.convert(ascii.encode('narrow-token')).bytes)
+        .replaceAll('=', '');
+    final jtis = {payload['jti']};
+    for (final (request, method) in [
+      (server.requests[2], 'POST'),
+      (server.requests[3], 'POST'),
+    ]) {
+      expect(request.headers['Authorization'], 'DPoP narrow-token');
+      final resourceProof = _decodePart(
+        (request.headers['DPoP'] as String).split('.')[1],
+      );
+      expect(resourceProof['htm'], method);
+      expect(
+        resourceProof['htu'],
+        'https://api.example.invalid${request.path}',
+      );
+      expect(resourceProof['ath'], ath);
+      expect(resourceProof.containsKey('nonce'), isFalse);
+      expect(jtis.add(resourceProof['jti']), isTrue);
     }
+    expect(signed, hasLength(3));
   });
 
   test(

@@ -1157,9 +1157,11 @@ selected, request-scoped MemberSecret, which is cleared after use.
     organization and API origin; it holds no token.
   - After the provider unlock the extension signs an RFC 9449 style proof
     (`dpop+jwt`, ES256) over a single-use 60-second server nonce and receives
-    a 120-second bearer token whose only scope is `passkey.create`
-    (`CredentialProviderClient`). It refuses a token for another account or
-    organization. The token works only on `api/credential-provider/vaults/…`
+    a 120-second token whose only scope is `passkey.create`
+    (`CredentialProviderClient`). The token is bound to the key (`cnf.jkt`):
+    every resource request sends `Authorization: DPoP` plus a fresh proof
+    for its method and target with `ath`, and the server rejects a repeated
+    `jti`. It refuses a token for another account or organization. The token works only on `api/credential-provider/vaults/…`
     (Vault projection, one creation challenge, an `injectOnly` Entry).
   - Rows are the account's Vaults, default first (account login, last Vault,
     default Vault); a duplicate passkey is refused before any key is made.
