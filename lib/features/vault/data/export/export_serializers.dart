@@ -64,7 +64,12 @@ final class ProtectedExportWriter implements ExportWriter {
   Future<void> write(ExportRecord record) async {
     if (_format == ExportFormat.cxf) {
       if (_records > 0) await _append(',');
-      await _append(jsonEncode(cxfItem(_cxfItem(record))));
+      final item = cxfItem(_cxfItem(record));
+      try {
+        await _append(jsonEncode(item));
+      } finally {
+        _clearCopies(item);
+      }
       _records++;
       return;
     }
@@ -84,7 +89,12 @@ final class ProtectedExportWriter implements ExportWriter {
       await _append('\r\n');
     } else {
       if (_records > 0) await _append(',');
-      await _append(jsonEncode(_palladinEntry(record)));
+      final entry = _palladinEntry(record);
+      try {
+        await _append(jsonEncode(entry));
+      } finally {
+        _clearCopies(entry);
+      }
     }
     _records++;
   }
@@ -131,7 +141,9 @@ final class ProtectedExportWriter implements ExportWriter {
         'username': payload['username'],
         'password': payload['password'],
         // A Script's executable text is its single secret, as in the web schema.
-        'value': type == EntryType.script ? payload['source'] : payload['value'],
+        'value': type == EntryType.script
+            ? payload['source']
+            : payload['value'],
         'urlDomain': payload['url'],
         'totp': _totpUri(payload['totp']),
         'cardholderName': payload['cardholderName'],
@@ -154,6 +166,21 @@ final class ProtectedExportWriter implements ExportWriter {
     }..removeWhere((_, value) => value == null);
   }
 
+  /// Drops the serializer's own maps, which hold copied secrets such as a
+  /// passkey key; the record's payload is cleared by its owner.
+  static void _clearCopies(Object? value) {
+    if (value is Map) {
+      value.values.forEach(_clearCopies);
+      try {
+        value.clear();
+      } on UnsupportedError {
+        // A constant collection holds no copied secret.
+      }
+    } else if (value is List) {
+      value.forEach(_clearCopies);
+    }
+  }
+
   /// Canonical content holds TOTP as an object; both file formats carry the
   /// `otpauth://` URI.
   static String? _totpUri(Object? totp) =>
@@ -166,7 +193,7 @@ final class ProtectedExportWriter implements ExportWriter {
       return CxfItem.passkey(
         id: record.entryId,
         title: record.name,
-        passkey: Map<String, Object?>.of(payload),
+        passkey: payload,
         notes: text('notes'),
       );
     }

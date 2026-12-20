@@ -14,19 +14,21 @@ Map<String, Object?> _passkey({
   int algorithm = -7,
   String rpId = 'example.com',
 }) {
-  final created = jsonDecode(
-    core.passkeyCreate(
-      inputJson: jsonEncode({
-        'rpId': rpId,
-        'rpName': 'Example',
-        'userHandle': 'dXNlcg',
-        'username': 'alice@example.com',
-        'userDisplayName': 'Alice',
-        'algorithms': [algorithm],
-        'createdAt': '2026-12-16T10:20:30.000Z',
-      }),
-    ),
-  ) as Map<String, dynamic>;
+  final created =
+      jsonDecode(
+            core.passkeyCreate(
+              inputJson: jsonEncode({
+                'rpId': rpId,
+                'rpName': 'Example',
+                'userHandle': 'dXNlcg',
+                'username': 'alice@example.com',
+                'userDisplayName': 'Alice',
+                'algorithms': [algorithm],
+                'createdAt': '2026-12-16T10:20:30.000Z',
+              }),
+            ),
+          )
+          as Map<String, dynamic>;
   return Map<String, Object?>.from(created['content'] as Map)
     ..remove('customFields');
 }
@@ -157,18 +159,20 @@ void main() {
 
   test('a CXF item with a login and passkeys imports each one', () {
     final passkey = _passkey(algorithm: -49);
-    final file = jsonDecode(
-      cxfJson([
-        const CxfItem.login(
-          id: 'login',
-          title: 'Example',
-          username: 'alice',
-          password: 'secret',
-          url: 'https://example.com',
-          totp: 'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=6',
-        ),
-      ]),
-    ) as Map<String, dynamic>;
+    final file =
+        jsonDecode(
+              cxfJson([
+                const CxfItem.login(
+                  id: 'login',
+                  title: 'Example',
+                  username: 'alice',
+                  password: 'secret',
+                  url: 'https://example.com',
+                  totp: 'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=6',
+                ),
+              ]),
+            )
+            as Map<String, dynamic>;
     final item =
         ((file['accounts'] as List).single['items'] as List).single as Map;
     (item['credentials'] as List)
@@ -222,5 +226,33 @@ void main() {
       secret.toJson()['agentFieldAccess'],
       containsPair('passkey.fido2Extensions', 'never'),
     );
+  });
+
+  test('a CXF item with only a TOTP keeps it as a login', () {
+    final entries = _parse({
+      'version': {'major': 1, 'minor': 0},
+      'exporterRpId': 'example.org',
+      'accounts': [
+        {
+          'items': [
+            {
+              'title': 'Example',
+              'credentials': [
+                {
+                  'type': 'totp',
+                  'secret': 'JBSWY3DPEHPK3PXP',
+                  'username': 'alice',
+                  'period': 30,
+                  'digits': 6,
+                  'algorithm': 'sha1',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(entries.single.username, 'alice');
+    expect(entries.single.totp, contains('JBSWY3DPEHPK3PXP'));
   });
 }

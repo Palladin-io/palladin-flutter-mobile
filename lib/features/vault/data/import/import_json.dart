@@ -326,6 +326,11 @@ class ImportJsonParser {
               password = _fieldValue(credential['password']);
             case 'totp':
               totp = _cxfTotp(credential, label);
+              // A standalone TOTP is a login of its own account.
+              final account = credential['username'];
+              if (account is String && account.trim().isNotEmpty) {
+                username ??= account.trim();
+              }
             case 'note':
               notes = _fieldValue(credential['content']);
             case 'passkey':
