@@ -87,7 +87,7 @@ class CreateEntryCubit extends Cubit<CreateEntryState> {
           memberPrivateKey: privateKey,
           discoverDescription: discoverDescription,
         ),
-        EntryType.passkey || EntryType.unsupported =>
+        EntryType.passkey || EntryType.mcp || EntryType.unsupported =>
           throw const EntryException(EntryErrorKind.validation),
       };
       AppLogger.i('Entry', 'Entry created: id=${entry.id}');

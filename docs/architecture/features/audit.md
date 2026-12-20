@@ -98,3 +98,16 @@ Agent Details uses AuditLogContent/AuditLogList with an immutable server-side ag
 AuditLogCubit fences fetch, name resolution and pagination completions by its
 load generation and closed state, so leaving Agent Logs cannot publish stale
 results or emit into a disposed tab.
+
+## MCP server events
+
+The audit names a tool only by its keyed reference (`toolRef`; catalog changes list up to 50
+references per kind with a count). `LocalAuditPresentationResolver` asks
+`McpRepository.toolNames` for each MCP server among the rows of Vaults this member sees; the
+repository opens that server's catalog on this device and keeps the names in memory only for the
+unlocked key and Entry revision they were read with. An unresolved reference shows as
+`prefix…suffix`, and tool names are isolated like every text an Agent or server supplies. Calls,
+connections and approvals are green; failures, blocks, rejections and a required reconnect are
+red; token refresh and catalog changes are grey; classification, settings and scope changes
+(`grant.updated`) are blue. An `interrupted` call has its own label, because its result is unknown.
+The Logs tab of a server offers `AuditEventType.mcpServerRelevant` as filters.

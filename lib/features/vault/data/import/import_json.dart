@@ -204,7 +204,9 @@ class ImportJsonParser {
         final e = _map(entryRaw);
         if (e == null) continue;
         final type = e['type'];
-        if (type != null && !EntryTypeExtension.parse(type).isTransferable) {
+        if (type != null &&
+            !(EntryTypeExtension.parse(type).isGeneric &&
+                EntryTypeExtension.parse(type).isTransferable)) {
           entries.add(
             ParsedEntry(
               name: (e['name'] as String?)?.trim(),

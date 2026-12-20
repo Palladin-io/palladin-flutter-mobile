@@ -133,7 +133,7 @@ binding failures still reject the Entry as before. Such an Entry is listed and
 searchable with a neutral icon, and `EntryDetailPage.push` opens
 `UnsupportedEntryPage`, whose only action is Delete. Its secret never parses, so
 reveal, edit, sharing, grants, restore and AutoFill fail closed; a pending Agent
-request can only be denied. `deleteUnsupportedEntry` seals the current
+request can only be denied. `deleteOpaqueEntry` seals the current
 MemberIndex and MemberSecret bytes unchanged under a fresh Entry DEK, so a newer
 client can restore them. Export skips and counts these Entries, and Palladin JSON
 import shows an unknown type as skipped. The encrypted search cache is bound to

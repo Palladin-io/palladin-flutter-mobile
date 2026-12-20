@@ -15,7 +15,9 @@ class OrgGrantsState {
     this.statusFilter = const {},
     this.query = '',
     this.revokingGrantId,
+    this.changingGrantId,
     this.mutationError,
+    this.mutationAgentName,
   });
 
   final OrgGrantsStatus status;
@@ -35,8 +37,14 @@ class OrgGrantsState {
   /// Grant currently being revoked (drives a per-card spinner), or `null`.
   final String? revokingGrantId;
 
-  /// Transient revoke error surfaced as a snackbar, then acknowledged.
+  /// Grant whose tool scope is being opened or changed, or `null`.
+  final String? changingGrantId;
+
+  /// Transient mutation error surfaced as a snackbar, then acknowledged.
   final GrantsErrorKind? mutationError;
+
+  /// The Agent of the access [mutationError] is about.
+  final String? mutationAgentName;
 
   /// The list after applying the status filter and search query.
   List<Grant> get filtered {
@@ -75,7 +83,10 @@ class OrgGrantsState {
     String? query,
     String? revokingGrantId,
     bool clearRevokingGrantId = false,
+    String? changingGrantId,
+    bool clearChangingGrantId = false,
     GrantsErrorKind? mutationError,
+    String? mutationAgentName,
     bool clearMutationError = false,
   }) {
     return OrgGrantsState(
@@ -87,9 +98,15 @@ class OrgGrantsState {
       revokingGrantId: clearRevokingGrantId
           ? null
           : (revokingGrantId ?? this.revokingGrantId),
+      changingGrantId: clearChangingGrantId
+          ? null
+          : (changingGrantId ?? this.changingGrantId),
       mutationError: clearMutationError
           ? null
           : (mutationError ?? this.mutationError),
+      mutationAgentName: clearMutationError
+          ? null
+          : (mutationAgentName ?? this.mutationAgentName),
     );
   }
 }

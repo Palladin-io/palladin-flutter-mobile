@@ -32,6 +32,7 @@ InboxNotification withSubmissionPresentation(
       'submissionEntryType': switch (listed.entryType) {
         SubmissionEntryType.credential => 'credential',
         SubmissionEntryType.key => 'key',
+        SubmissionEntryType.mcp => 'mcp',
         SubmissionEntryType.unknown => null,
       },
     },

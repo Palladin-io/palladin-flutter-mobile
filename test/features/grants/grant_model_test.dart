@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/grants/data/models/grant_model.dart';
 import 'package:mobile_palladin/features/grants/domain/entities/grant.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 
 Map<String, dynamic> _encryptedReason() => {
   'descriptor': {
@@ -35,6 +36,32 @@ Map<String, dynamic> _encryptedReason() => {
 
 void main() {
   group('GrantModel.fromJson → toEntity', () {
+    test('maps MCP access with a scope opened on this device', () {
+      const scope = McpGrantScope.selected(['query-run']);
+      final model = GrantModel.fromJson(<String, dynamic>{
+        'id': 'g-1',
+        'vaultId': 'v-1',
+        'agentId': 'a-1',
+        'status': 'active',
+        'type': 'mcpAccess',
+        'methods': 'call',
+        'entryId': 'e-1',
+        'packageRevision': '4',
+        'memberScope': <String, dynamic>{'descriptor': <String, dynamic>{}},
+        'createdAt': '2026-06-01T10:00:00Z',
+      });
+      final entity = model.toEntity(
+        resolvedEntryLabel: 'PostHog',
+        mcpScope: scope,
+      );
+      expect(entity.scope, GrantScope.mcpAccess);
+      expect(entity.mcpScope, same(scope));
+      expect(entity.mcpPackageRevision, '4');
+      expect(entity.allowsMcpCalls, isTrue);
+      expect(entity.methods, isEmpty);
+      expect(model.toEntity().mcpScope, isNull);
+    });
+
     test('maps a granular pending grant with a locally resolved entry', () {
       final model = GrantModel.fromJson(<String, dynamic>{
         'id': 'g-1',

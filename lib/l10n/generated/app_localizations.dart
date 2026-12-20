@@ -10991,6 +10991,1076 @@ abstract class AppLocalizations {
   /// **'New custom fields are not shared with agents.'**
   String get submissionCustomFieldsPolicy;
 
+  /// No description provided for @mcpType.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get mcpType;
+
+  /// No description provided for @mcpTabTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get mcpTabTools;
+
+  /// No description provided for @mcpFieldHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get mcpFieldHost;
+
+  /// No description provided for @mcpFieldAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication'**
+  String get mcpFieldAuth;
+
+  /// No description provided for @mcpAuthOauth.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth'**
+  String get mcpAuthOauth;
+
+  /// No description provided for @mcpAuthApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get mcpAuthApiKey;
+
+  /// No description provided for @mcpFieldKeyEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Key entry'**
+  String get mcpFieldKeyEntry;
+
+  /// No description provided for @mcpFieldSignInCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in credential'**
+  String get mcpFieldSignInCredential;
+
+  /// No description provided for @mcpFieldReconnectByAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get mcpFieldReconnectByAgents;
+
+  /// No description provided for @mcpAgentsCanReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents can reconnect'**
+  String get mcpAgentsCanReconnect;
+
+  /// No description provided for @mcpFieldToolChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool changes'**
+  String get mcpFieldToolChanges;
+
+  /// No description provided for @mcpAutoApproveToolChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-approve tool changes'**
+  String get mcpAutoApproveToolChanges;
+
+  /// No description provided for @mcpFieldStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get mcpFieldStatus;
+
+  /// No description provided for @mcpStatusConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get mcpStatusConnected;
+
+  /// No description provided for @mcpStatusReconnectRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect recommended'**
+  String get mcpStatusReconnectRecommended;
+
+  /// No description provided for @mcpStatusReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get mcpStatusReconnectRequired;
+
+  /// No description provided for @mcpFieldLastRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Last refresh'**
+  String get mcpFieldLastRefresh;
+
+  /// No description provided for @mcpFieldRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get mcpFieldRefresh;
+
+  /// No description provided for @mcpRefreshManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get mcpRefreshManual;
+
+  /// No description provided for @mcpToolCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool} other{{count} tools}}'**
+  String mcpToolCount(int count);
+
+  /// No description provided for @mcpErrorChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This server changed. Check it and try again.'**
+  String get mcpErrorChanged;
+
+  /// No description provided for @mcpErrorUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'This server could not be verified.'**
+  String get mcpErrorUnverified;
+
+  /// No description provided for @mcpAccessRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get mcpAccessRead;
+
+  /// No description provided for @mcpAccessWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get mcpAccessWrite;
+
+  /// No description provided for @mcpAccessDestructive.
+  ///
+  /// In en, this message translates to:
+  /// **'Destructive'**
+  String get mcpAccessDestructive;
+
+  /// No description provided for @mcpAccessUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get mcpAccessUnknown;
+
+  /// No description provided for @mcpToolsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tools'**
+  String get mcpToolsSearch;
+
+  /// No description provided for @mcpToolsShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String mcpToolsShown(int shown, int total);
+
+  /// No description provided for @mcpToolsNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching tools'**
+  String get mcpToolsNoMatches;
+
+  /// No description provided for @mcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get mcpCatalogChanged;
+
+  /// No description provided for @mcpRecentNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get mcpRecentNew;
+
+  /// No description provided for @mcpToolClassification.
+  ///
+  /// In en, this message translates to:
+  /// **'Classification'**
+  String get mcpToolClassification;
+
+  /// No description provided for @mcpAccessServerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server label'**
+  String get mcpAccessServerLabel;
+
+  /// No description provided for @mcpToolTextReduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortened description, not verified'**
+  String get mcpToolTextReduced;
+
+  /// No description provided for @mcpToolsSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool skipped} other{{count} tools skipped}}'**
+  String mcpToolsSkipped(int count);
+
+  /// No description provided for @mcpToolsSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all shown'**
+  String get mcpToolsSelectAll;
+
+  /// No description provided for @mcpScopeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All tools'**
+  String get mcpScopeAll;
+
+  /// No description provided for @mcpScopeReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only'**
+  String get mcpScopeReadOnly;
+
+  /// No description provided for @mcpScopeReadWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Read & write'**
+  String get mcpScopeReadWrite;
+
+  /// No description provided for @mcpScopeSelectedOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected tools'**
+  String get mcpScopeSelectedOption;
+
+  /// No description provided for @mcpScopeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String mcpScopeSelected(int count);
+
+  /// No description provided for @mcpScopeToolCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} tools'**
+  String mcpScopeToolCount(int count, int total);
+
+  /// No description provided for @mcpScopeToolsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one tool.'**
+  String get mcpScopeToolsRequired;
+
+  /// No description provided for @mcpGrantScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scope'**
+  String get mcpGrantScopeLabel;
+
+  /// No description provided for @mcpGrantChangeScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Change scope'**
+  String get mcpGrantChangeScope;
+
+  /// No description provided for @mcpUnmarkedTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Includes 1 unmarked tool} other{Includes {count} unmarked tools}}'**
+  String mcpUnmarkedTools(int count);
+
+  /// No description provided for @grantsErrorChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This access changed. Check it and try again.'**
+  String get grantsErrorChanged;
+
+  /// No description provided for @mcpFieldSignInHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in host'**
+  String get mcpFieldSignInHost;
+
+  /// No description provided for @mcpFieldServerUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get mcpFieldServerUrl;
+
+  /// No description provided for @mcpErrorBehind.
+  ///
+  /// In en, this message translates to:
+  /// **'Palladin returned older data than this device has already seen. Changes are blocked.'**
+  String get mcpErrorBehind;
+
+  /// No description provided for @mcpBehindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Older data'**
+  String get mcpBehindTitle;
+
+  /// No description provided for @mcpDependentsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'These MCP servers stop working'**
+  String get mcpDependentsKey;
+
+  /// No description provided for @mcpDependentsSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents can no longer sign in to these MCP servers'**
+  String get mcpDependentsSignIn;
+
+  /// No description provided for @mcpDependentsUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Some MCP servers could not be checked.'**
+  String get mcpDependentsUnchecked;
+
+  /// No description provided for @mcpReviewServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get mcpReviewServer;
+
+  /// No description provided for @mcpAddExtraHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra headers'**
+  String get mcpAddExtraHeaders;
+
+  /// No description provided for @mcpAgentKeyChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} now uses a different key. Revoke its access first, then grant it again.'**
+  String mcpAgentKeyChanged(String agent);
+
+  /// No description provided for @mcpAgentKeyChangedAny.
+  ///
+  /// In en, this message translates to:
+  /// **'The Agent now uses a different key. Revoke its access first, then grant it again.'**
+  String get mcpAgentKeyChangedAny;
+
+  /// No description provided for @mcpGrantExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This access has expired.'**
+  String get mcpGrantExpired;
+
+  /// No description provided for @mcpAgentKeyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent key'**
+  String get mcpAgentKeyLabel;
+
+  /// No description provided for @mcpAgentKeyNotApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not approved. Revoke access, then grant it again.'**
+  String get mcpAgentKeyNotApproved;
+
+  /// No description provided for @mcpCatalogAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get mcpCatalogAdded;
+
+  /// No description provided for @mcpCatalogRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get mcpCatalogRemoved;
+
+  /// No description provided for @mcpCatalogBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get mcpCatalogBefore;
+
+  /// No description provided for @mcpCatalogAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get mcpCatalogAfter;
+
+  /// No description provided for @mcpCatalogApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve change'**
+  String get mcpCatalogApprove;
+
+  /// No description provided for @mcpCatalogReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get mcpCatalogReject;
+
+  /// No description provided for @mcpCatalogApprovedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change approved'**
+  String get mcpCatalogApprovedToast;
+
+  /// No description provided for @mcpCatalogRejectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change rejected'**
+  String get mcpCatalogRejectedToast;
+
+  /// No description provided for @mcpCatalogPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending catalog change'**
+  String get mcpCatalogPendingTitle;
+
+  /// No description provided for @mcpCatalogApprovedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved catalog'**
+  String get mcpCatalogApprovedTitle;
+
+  /// No description provided for @notifTitleMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change'**
+  String get notifTitleMcpCatalogPending;
+
+  /// No description provided for @notifSubMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected by {agent}'**
+  String notifSubMcpCatalogPending(String agent);
+
+  /// No description provided for @mcpRotationPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier access to this server has not been fully ended yet. New access is possible after that.'**
+  String get mcpRotationPending;
+
+  /// No description provided for @mcpReviewAccessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP access request'**
+  String get mcpReviewAccessTitle;
+
+  /// No description provided for @mcpReviewAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get mcpReviewAgent;
+
+  /// No description provided for @mcpReviewRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested tools'**
+  String get mcpReviewRequested;
+
+  /// No description provided for @mcpReviewAccessApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Access granted'**
+  String get mcpReviewAccessApproved;
+
+  /// No description provided for @mcpToolsNotInCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the catalog: {tools}'**
+  String mcpToolsNotInCatalog(String tools);
+
+  /// No description provided for @mcpAccessNotEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The access could not be fully ended.'**
+  String get mcpAccessNotEnded;
+
+  /// No description provided for @mcpToolUsedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by'**
+  String get mcpToolUsedBy;
+
+  /// No description provided for @mcpChipCatalogChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change'**
+  String get mcpChipCatalogChange;
+
+  /// No description provided for @mcpChipReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get mcpChipReconnect;
+
+  /// No description provided for @mcpReviewSubmissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New MCP server'**
+  String get mcpReviewSubmissionTitle;
+
+  /// No description provided for @mcpReviewGrantToAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access to {agent}'**
+  String mcpReviewGrantToAgent(String agent);
+
+  /// No description provided for @mcpAddAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get mcpAddAccount;
+
+  /// No description provided for @mcpGrantDurationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get mcpGrantDurationLabel;
+
+  /// No description provided for @mcpReviewAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get mcpReviewAccess;
+
+  /// No description provided for @mcpReviewKeySeen.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} may have seen this API key.'**
+  String mcpReviewKeySeen(String agent);
+
+  /// No description provided for @mcpAddKeyHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'API key header'**
+  String get mcpAddKeyHeader;
+
+  /// No description provided for @mcpFieldAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get mcpFieldAddress;
+
+  /// No description provided for @mcpAccountUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown account'**
+  String get mcpAccountUnknown;
+
+  /// No description provided for @mcpProvidedByAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Provided by the agent'**
+  String get mcpProvidedByAgent;
+
+  /// No description provided for @mcpReviewKeyName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} API key'**
+  String mcpReviewKeyName(String name);
+
+  /// No description provided for @auditGroupMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
+  String get auditGroupMcp;
+
+  /// No description provided for @auditEventMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool called'**
+  String get auditEventMcpToolCalled;
+
+  /// No description provided for @auditEventMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call failed'**
+  String get auditEventMcpToolFailed;
+
+  /// No description provided for @auditEventMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call blocked'**
+  String get auditEventMcpToolDenied;
+
+  /// No description provided for @auditEventMcpTokenRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Token refreshed'**
+  String get auditEventMcpTokenRefreshed;
+
+  /// No description provided for @auditEventMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get auditEventMcpReconnectRequired;
+
+  /// No description provided for @auditEventMcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog changed'**
+  String get auditEventMcpCatalogChanged;
+
+  /// No description provided for @auditEventMcpCatalogApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change approved'**
+  String get auditEventMcpCatalogApproved;
+
+  /// No description provided for @auditEventMcpConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Server connected'**
+  String get auditEventMcpConnected;
+
+  /// No description provided for @auditSentenceMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} called {tool}'**
+  String auditSentenceMcpToolCalled(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} call to {tool} failed'**
+  String auditSentenceMcpToolFailed(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} blocked from calling {tool}'**
+  String auditSentenceMcpToolDenied(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpTokenRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Token for {entry} refreshed by {actor}'**
+  String auditSentenceMcpTokenRefreshed(String actor, String entry);
+
+  /// No description provided for @auditSentenceMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'{entry} requires reconnecting'**
+  String auditSentenceMcpReconnectRequired(String entry);
+
+  /// No description provided for @auditSentenceMcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog changed · {summary}'**
+  String auditSentenceMcpCatalogChanged(String summary);
+
+  /// No description provided for @auditSentenceMcpCatalogApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change in {entry} approved by {actor}'**
+  String auditSentenceMcpCatalogApproved(String actor, String entry);
+
+  /// No description provided for @auditSentenceMcpConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'{entry} connected by {actor}'**
+  String auditSentenceMcpConnected(String actor, String entry);
+
+  /// No description provided for @auditEventMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected'**
+  String get auditEventMcpReconnected;
+
+  /// No description provided for @auditEventMcpReconnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect failed'**
+  String get auditEventMcpReconnectFailed;
+
+  /// No description provided for @auditSentenceMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected · {actor}'**
+  String auditSentenceMcpReconnected(String actor);
+
+  /// No description provided for @auditSentenceMcpReconnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect failed · {actor} · {reason}'**
+  String auditSentenceMcpReconnectFailed(String actor, String reason);
+
+  /// No description provided for @auditMcpReasonAttemptLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'attempt limit'**
+  String get auditMcpReasonAttemptLimit;
+
+  /// No description provided for @auditEventMcpSettingsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings changed'**
+  String get auditEventMcpSettingsChanged;
+
+  /// No description provided for @auditSentenceMcpSettingsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{setting}: {value} · {actor}'**
+  String auditSentenceMcpSettingsChanged(
+    String setting,
+    String value,
+    String actor,
+  );
+
+  /// No description provided for @auditValueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'on'**
+  String get auditValueOn;
+
+  /// No description provided for @auditValueOff.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get auditValueOff;
+
+  /// No description provided for @auditMcpReasonAccountUnverifiable.
+  ///
+  /// In en, this message translates to:
+  /// **'account not confirmed'**
+  String get auditMcpReasonAccountUnverifiable;
+
+  /// No description provided for @auditEventMcpToolInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted'**
+  String get auditEventMcpToolInterrupted;
+
+  /// No description provided for @auditSentenceMcpToolInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted, result unknown · {agent} · {tool}'**
+  String auditSentenceMcpToolInterrupted(String agent, String tool);
+
+  /// No description provided for @auditEventMcpCatalogRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change rejected'**
+  String get auditEventMcpCatalogRejected;
+
+  /// No description provided for @auditSentenceMcpCatalogRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change in {entry} rejected by {actor}'**
+  String auditSentenceMcpCatalogRejected(String entry, String actor);
+
+  /// No description provided for @auditEventMcpToolClassificationChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Classification changed'**
+  String get auditEventMcpToolClassificationChanged;
+
+  /// No description provided for @auditSentenceMcpToolClassificationChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{tool}: {from} → {to} · {actor}'**
+  String auditSentenceMcpToolClassificationChanged(
+    String tool,
+    String from,
+    String to,
+    String actor,
+  );
+
+  /// No description provided for @auditEventGrantUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Access changed'**
+  String get auditEventGrantUpdated;
+
+  /// No description provided for @auditSentenceGrantUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Access of {agent} to {entry}: {from} → {to}'**
+  String auditSentenceGrantUpdated(
+    String agent,
+    String entry,
+    String from,
+    String to,
+  );
+
+  /// No description provided for @auditMcpCatalogAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} added'**
+  String auditMcpCatalogAdded(int count);
+
+  /// No description provided for @auditMcpCatalogChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changed'**
+  String auditMcpCatalogChanged(int count);
+
+  /// No description provided for @auditMcpCatalogRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} removed'**
+  String auditMcpCatalogRemoved(int count);
+
+  /// No description provided for @auditDetailMcpTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool'**
+  String get auditDetailMcpTool;
+
+  /// No description provided for @auditDetailMcpReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get auditDetailMcpReason;
+
+  /// No description provided for @auditMcpReasonOutsideScope.
+  ///
+  /// In en, this message translates to:
+  /// **'outside grant scope'**
+  String get auditMcpReasonOutsideScope;
+
+  /// No description provided for @auditMcpReasonCatalogApprovalPending.
+  ///
+  /// In en, this message translates to:
+  /// **'tool change not approved'**
+  String get auditMcpReasonCatalogApprovalPending;
+
+  /// No description provided for @auditMcpReasonSecretInArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'secret in the arguments'**
+  String get auditMcpReasonSecretInArguments;
+
+  /// No description provided for @auditMcpReasonSignInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'sign-in failed'**
+  String get auditMcpReasonSignInFailed;
+
+  /// No description provided for @auditMcpReasonSignInTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'sign-in timed out'**
+  String get auditMcpReasonSignInTimeout;
+
+  /// No description provided for @auditMcpReasonProviderError.
+  ///
+  /// In en, this message translates to:
+  /// **'provider error'**
+  String get auditMcpReasonProviderError;
+
+  /// No description provided for @auditMcpReasonPkceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'provider does not support PKCE'**
+  String get auditMcpReasonPkceUnsupported;
+
+  /// No description provided for @auditMcpReasonResourceMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'different server address'**
+  String get auditMcpReasonResourceMismatch;
+
+  /// No description provided for @auditMcpReasonIssuerMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'different sign-in provider'**
+  String get auditMcpReasonIssuerMismatch;
+
+  /// No description provided for @auditMcpReasonScopeExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'different scopes'**
+  String get auditMcpReasonScopeExceeded;
+
+  /// No description provided for @auditMcpReasonAccountMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'different account'**
+  String get auditMcpReasonAccountMismatch;
+
+  /// No description provided for @auditMcpReasonSignInEntryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'sign-in credential unavailable'**
+  String get auditMcpReasonSignInEntryUnavailable;
+
+  /// No description provided for @mcpHostChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the host for {name}?'**
+  String mcpHostChangeTitle(String name);
+
+  /// No description provided for @mcpHostChangeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Current host: {current}\nNew host: {next}'**
+  String mcpHostChangeBody(String current, String next);
+
+  /// No description provided for @mcpHostChangeKey.
+  ///
+  /// In en, this message translates to:
+  /// **'The API key will be sent to the new host.'**
+  String get mcpHostChangeKey;
+
+  /// No description provided for @mcpHostHeadersKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get mcpHostHeadersKeep;
+
+  /// No description provided for @mcpHostHeadersRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get mcpHostHeadersRemove;
+
+  /// No description provided for @mcpEndPreviousSession.
+  ///
+  /// In en, this message translates to:
+  /// **'End the previous session at {server}.'**
+  String mcpEndPreviousSession(String server);
+
+  /// No description provided for @mcpErrorExtraHeadersUndecided.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose whether the extra headers go to the new host.'**
+  String get mcpErrorExtraHeadersUndecided;
+
+  /// No description provided for @mcpIconAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic icon'**
+  String get mcpIconAutomatic;
+
+  /// No description provided for @mcpAddUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL or JSON config'**
+  String get mcpAddUrlLabel;
+
+  /// No description provided for @mcpAddInvalidInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an HTTPS URL or an mcpServers JSON config.'**
+  String get mcpAddInvalidInput;
+
+  /// No description provided for @mcpAddContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get mcpAddContinue;
+
+  /// No description provided for @mcpAddDetecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Detecting'**
+  String get mcpAddDetecting;
+
+  /// No description provided for @mcpAddNewKey.
+  ///
+  /// In en, this message translates to:
+  /// **'New key'**
+  String get mcpAddNewKey;
+
+  /// No description provided for @mcpAddExistingKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing key'**
+  String get mcpAddExistingKey;
+
+  /// No description provided for @mcpAddTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get mcpAddTest;
+
+  /// No description provided for @mcpAddKeyRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The server rejected this key.'**
+  String get mcpAddKeyRejected;
+
+  /// No description provided for @mcpAddTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get mcpAddTryAgain;
+
+  /// No description provided for @mcpAddLocalAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Local and private addresses are not supported.'**
+  String get mcpAddLocalAddress;
+
+  /// No description provided for @mcpAddNoRemoteServer.
+  ///
+  /// In en, this message translates to:
+  /// **'This config has no remote server.'**
+  String get mcpAddNoRemoteServer;
+
+  /// No description provided for @mcpAddPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the placeholders in the address.'**
+  String get mcpAddPlaceholder;
+
+  /// No description provided for @mcpAddAuthNotRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This server accepts requests without signing in.'**
+  String get mcpAddAuthNotRequired;
+
+  /// No description provided for @mcpAddTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not answer in time.'**
+  String get mcpAddTimeout;
+
+  /// No description provided for @mcpAddTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The server lists too many tools.'**
+  String get mcpAddTooLarge;
+
+  /// No description provided for @mcpAddInvalidResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answer could not be read.'**
+  String get mcpAddInvalidResponse;
+
+  /// No description provided for @mcpAddOAuthRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sign-in does not meet the security rules. Use an API key.'**
+  String get mcpAddOAuthRefused;
+
+  /// No description provided for @mcpAddSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get mcpAddSignIn;
+
+  /// No description provided for @mcpAddWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for sign-in'**
+  String get mcpAddWaiting;
+
+  /// No description provided for @mcpAddNotCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in not completed'**
+  String get mcpAddNotCompleted;
+
+  /// No description provided for @mcpAddUseApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an API key'**
+  String get mcpAddUseApiKey;
+
+  /// No description provided for @mcpErrorSignInUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This address offers no sign-in'**
+  String get mcpErrorSignInUnavailable;
+
   /// No description provided for @entryTypePasskey.
   ///
   /// In en, this message translates to:

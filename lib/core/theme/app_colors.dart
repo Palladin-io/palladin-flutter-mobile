@@ -398,6 +398,10 @@ abstract final class AppColors {
   static Color onSurfaceSubtle(Brightness b) =>
       b == Brightness.dark ? textTertiary : textTertiaryMobile;
 
+  /// Change / write access — web `--cv-change` (`#FBBF24` dark, `#B45309` light).
+  static Color change(Brightness b) =>
+      b == Brightness.dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+
   /// Opaque in both themes so canvas grain never shows through a field.
   static Color inputFill(Brightness b) =>
       b == Brightness.dark ? darkBackground : onBrandRed;

@@ -1,8 +1,10 @@
+import '../../../mcp/domain/entities/mcp_server.dart';
+
 /// Structural Agent submission row from the authorized submissions list. It
 /// carries no plaintext; the website host is resolved only after unlock.
 enum SubmissionKind { newEntry, passwordUpdate, unknown }
 
-enum SubmissionEntryType { credential, key, unknown }
+enum SubmissionEntryType { credential, key, mcp, unknown }
 
 enum SubmissionListState { pending, trashed }
 
@@ -89,6 +91,7 @@ class SubmissionReview {
     this.customFields = const [],
     this.suggestedVaultId,
     this.target,
+    this.mcp,
   });
 
   final String submissionId;
@@ -117,6 +120,59 @@ class SubmissionReview {
 
   /// The update replaces a secret the Agent has probably already changed.
   final bool replacesSecret;
+
+  /// Present for a proposed MCP server, which has its own approval.
+  final McpSubmission? mcp;
+}
+
+/// A proposed MCP server as the member reviews it. Tokens, the API key and
+/// extra header values stay in the opened payload; an approval opens it again.
+class McpSubmission {
+  const McpSubmission({
+    required this.host,
+    required this.address,
+    required this.authKind,
+    required this.account,
+    required this.signInHost,
+    required this.keyHeader,
+    required this.extraHeaderNames,
+    required this.tools,
+    required this.skippedToolCount,
+    required this.agentCanReceiveAccess,
+  });
+
+  final String host;
+
+  /// Without query values, which can be private.
+  final String address;
+  final McpAuthKind authKind;
+
+  /// The account the Agent names for an OAuth sign-in; nothing confirms it.
+  /// Null when the Agent names none.
+  final String? account;
+
+  /// Only when sign-in happens on another host than the server's.
+  final String? signInHost;
+  final String? keyHeader;
+  final List<String> extraHeaderNames;
+  final List<McpTool> tools;
+  final int skippedToolCount;
+
+  /// The submitting Agent is active with a key that can receive access.
+  final bool agentCanReceiveAccess;
+}
+
+/// The access a member gives the submitting Agent with a new MCP server.
+class McpSubmissionGrant {
+  const McpSubmissionGrant({
+    required this.scope,
+    this.expiresAt,
+    this.queryLimit,
+  });
+
+  final McpGrantScope scope;
+  final DateTime? expiresAt;
+  final int? queryLimit;
 }
 
 /// Existing access of the submitting Agent to the approval target. Covered
@@ -155,6 +211,9 @@ enum SubmissionErrorKind {
 
   /// The Agent already received access concurrently.
   agentHasAccess,
+
+  /// The Agent has no current key to receive access.
+  agentUnavailable,
 
   /// Vault management permission is missing.
   forbidden,

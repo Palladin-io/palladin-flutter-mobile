@@ -598,6 +598,6 @@ void main() {
     expect(EntryType.passkey.deliveryPolicyCode(), 2);
     expect(EntryType.passkey.index, VaultEntryType.passkey.index);
     expect(EntryType.unsupported.index, VaultEntryType.unsupported.index);
-    expect(EntryTypeExtension.fromWire(5), EntryType.unsupported);
+    expect(EntryTypeExtension.fromWire(6), EntryType.unsupported);
   });
 }

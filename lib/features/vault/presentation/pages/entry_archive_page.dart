@@ -101,6 +101,7 @@ class _EntryArchivePageState extends State<EntryArchivePage> {
               CanonicalEntryDetailError.corrupt => l10n.entryCorruptProjection,
               CanonicalEntryDetailError.legacyFormat =>
                 l10n.entryErrorLegacyFormat,
+              CanonicalEntryDetailError.behind => l10n.mcpErrorBehind,
             };
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
@@ -206,6 +207,7 @@ class _ArchiveFilters extends StatelessWidget {
             (EntryType.script.toWire(), l10n.entryTypeScript),
             (EntryType.creditCard.toWire(), l10n.entryTypeCreditCard),
             (EntryType.passkey.toWire(), l10n.entryTypePasskey),
+            (EntryType.mcp.toWire(), l10n.mcpType),
           ])
             ChoiceChip(
               selected: state.typeFilter == option.$1,

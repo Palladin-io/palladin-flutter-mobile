@@ -37,6 +37,7 @@ Before UI changes read `docs/design/mobile-ui-alignment.md` → "Current approve
 | recovery | `docs/architecture/features/recovery.md` |
 | shell | `docs/architecture/features/shell.md` |
 | vault | `docs/architecture/features/vault.md` |
+| mcp | `docs/architecture/features/mcp.md` |
 | agents | `docs/architecture/features/agents.md` |
 | approval | `docs/architecture/features/approval.md` |
 | grants | `docs/architecture/features/grants.md` |
@@ -228,7 +229,7 @@ lib/
 | `AppMenuSheet` | `lib/core/widgets/app_menu_sheet.dart` | `showAppMenuSheet<T>({title, items})` — native bottom-sheet action menu (the mobile "⋯" popover). `AppMenuItem<T>(value, icon, label, trailing?, danger, dividerBefore)`. Use for row/overflow menus instead of hand-rolling a sheet |
 | `WarningZone` | `lib/core/widgets/warning_zone.dart` | Web-parity amber warning: subtle tinted fill, 30% border, 12dp padding. Params: `title` (uppercase), `message` |
 | `AppRecordRow` | `lib/core/widgets/app_record_row.dart` | Shared compact resource identity row: 40dp leading slot, name/subtitle, optional status/action; use inside AppRecordList |
-| `ConfirmationSheet` | `lib/core/widgets/confirmation_sheet.dart` | Shared destructive confirmation layout on `AppSheetFrame` with SheetActionButtons; owner keeps mutation and confirmation semantics |
+| `ConfirmationSheet` | `lib/core/widgets/confirmation_sheet.dart` | Shared destructive confirmation layout on `AppSheetFrame` with SheetActionButtons; optional `choice` below the message and `canConfirm` until it is made; owner keeps mutation and confirmation semantics |
 | `AppRecordList` | `lib/core/widgets/app_record_list.dart` | Lazy continuous record list with one neutral surface and full-width row separators; compact Entries and Agents reuse it |
 | `StatusBadge` | `lib/core/widgets/status_badge.dart` | Canonical compact neutral outlined chip, optional icon (or `leading` identity mark, with opt-in `separated` full-height icon divider used by audit chips) and semantic text color. Used by grant/team/role/import/plan labels; FilterChip and ChoiceChip use the matching AppTheme chip theme. Features own localization/status mapping; no tinted fill or pill shape |
 | `ApproveActionButton` | `lib/core/widgets/approve_action_button.dart` | Full-width neutral outlined approve CTA with green text. Params: `label`, `onPressed`, `icon` (null = label alone), `isLoading`, `height` (default 44), `transparent` (next to an outlined Cancel in a sheet footer) |

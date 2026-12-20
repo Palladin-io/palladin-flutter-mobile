@@ -31,7 +31,8 @@ final class GrantEntryLabelResolver {
 
   static GrantEntryLabelTarget? targetFor(GrantModel grant) {
     final entryId = grant.entryId;
-    if (grant.type != GrantScope.granular ||
+    if ((grant.type != GrantScope.granular &&
+            grant.type != GrantScope.mcpAccess) ||
         entryId == null ||
         entryId.isEmpty) {
       return null;

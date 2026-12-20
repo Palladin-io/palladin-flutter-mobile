@@ -97,6 +97,7 @@ class EntryListIcon extends StatelessWidget {
       EntryType.script => 'terminal',
       EntryType.creditCard => 'credit_card',
       EntryType.passkey => 'passkey',
+      EntryType.mcp => 'dns',
       EntryType.unsupported => choices.first.name,
     };
     // MemberIndex references carry the `builtin:` prefix; secrets do not.

@@ -28,12 +28,16 @@ class EntryTypeDropdown extends StatelessWidget {
     required this.onChanged,
     this.enabled = true,
     this.allowCreditCard = true,
+    this.allowMcp = false,
   });
 
   final EntryType value;
   final ValueChanged<EntryType?> onChanged;
   final bool enabled;
   final bool allowCreditCard;
+
+  /// Only creation offers an MCP server; it has its own add flow.
+  final bool allowMcp;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +62,8 @@ class EntryTypeDropdown extends StatelessWidget {
             value: EntryType.creditCard,
             child: Text(l10n.entryTypeCreditCard),
           ),
+        if (allowMcp)
+          DropdownMenuItem(value: EntryType.mcp, child: Text(l10n.mcpType)),
       ],
     );
   }

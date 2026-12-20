@@ -78,9 +78,9 @@ class EntryRepositoryImpl implements EntryRepository {
         throw const EntryException(EntryErrorKind.cryptoFailure);
       }
       final entry = matches.single;
-      final delete = entry.type == EntryType.unsupported
-          ? canonical.deleteUnsupportedEntry
-          : canonical.deleteEntry;
+      final delete = entry.type.isGeneric
+          ? canonical.deleteEntry
+          : canonical.deleteOpaqueEntry;
       await delete(
         expected: EntryEntity(
           id: entryId,
@@ -105,6 +105,8 @@ class EntryRepositoryImpl implements EntryRepository {
         CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
         CanonicalEntryDetailError.network => EntryErrorKind.networkError,
         CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
+        // Only MCP servers are checked against the floor.
+        CanonicalEntryDetailError.behind => EntryErrorKind.cryptoFailure,
       });
     } on StateError {
       throw const EntryException(EntryErrorKind.forbidden);
@@ -168,6 +170,8 @@ class EntryRepositoryImpl implements EntryRepository {
         CanonicalEntryDetailError.notFound => EntryErrorKind.notFound,
         CanonicalEntryDetailError.network => EntryErrorKind.networkError,
         CanonicalEntryDetailError.legacyFormat => EntryErrorKind.legacyFormat,
+        // Only MCP servers are checked against the floor.
+        CanonicalEntryDetailError.behind => EntryErrorKind.cryptoFailure,
       });
     }
   }

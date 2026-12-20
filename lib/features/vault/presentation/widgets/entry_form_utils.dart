@@ -123,9 +123,8 @@ class EntryFormUtils {
         fields: fields,
       ).toJson(),
       // Passkey edits keep the stored payload; see PasskeyPayload.withNotes.
-      EntryType.passkey || EntryType.unsupported => throw const FormatException(
-        'Unsupported Entry type',
-      ),
+      EntryType.passkey || EntryType.mcp || EntryType.unsupported =>
+        throw const FormatException('Unsupported Entry type'),
     };
   }
 
@@ -170,7 +169,7 @@ class EntryFormUtils {
             RegExp(r'^(0[1-9]|1[0-2])$').hasMatch(expiryMonth) &&
             RegExp(r'^\d{4}$').hasMatch(expiryYear),
       EntryType.passkey => true,
-      EntryType.unsupported => false,
+      EntryType.mcp || EntryType.unsupported => false,
     };
   }
 

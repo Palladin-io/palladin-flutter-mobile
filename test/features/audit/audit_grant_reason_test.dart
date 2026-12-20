@@ -183,4 +183,43 @@ void main() {
 
     expect(applied.single.agentReason, isNull);
   });
+
+  test(
+    'MCP tool names come only for server rows of the scoped Vault',
+    () async {
+      final index = _Index();
+      when(() => index.waitForCurrent(any())).thenAnswer((_) async {});
+      when(() => index.entries(any())).thenReturn(const []);
+      final asked = <(String, String)>[];
+      final names =
+          await LocalAuditPresentationResolver(
+            agentsRepository: _Agents(),
+            vaultListCubit: _Vaults(),
+            vaultMembersRepository: _Members(),
+            memberIndex: index,
+            mcpToolNames: (vaultId, entryId) async {
+              asked.add((vaultId, entryId));
+              return {'ref': 'query-run'};
+            },
+          ).resolveEntryNames([
+            _log('call', type: AuditEventType.mcpToolCalled, entryId: 'server'),
+            _log(
+              'again',
+              type: AuditEventType.mcpToolFailed,
+              entryId: 'server',
+            ),
+            _log('plain', entryId: 'entry-1'),
+            _log(
+              'other',
+              type: AuditEventType.mcpToolCalled,
+              vaultId: 'vault-2',
+              entryId: 'elsewhere',
+            ),
+          ], scopedVaultId: 'vault-1');
+      expect(asked, [('vault-1', 'server')]);
+      expect(names.tools, {
+        'server': {'ref': 'query-run'},
+      });
+    },
+  );
 }

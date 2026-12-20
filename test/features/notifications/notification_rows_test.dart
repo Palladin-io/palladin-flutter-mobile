@@ -187,4 +187,45 @@ void main() {
       expect(notificationAgentIconKey(n), isNull);
     });
   });
+
+  test(
+    'an MCP catalog change is an open action that collapses once decided',
+    () {
+      final item = make(
+        'mcp_catalog_pending',
+        metadata: {
+          'vaultId': 'vault',
+          'entryId': 'entry',
+          'changeId': 'change',
+          'entryLabel': 'Post\u202EgoH',
+        },
+      );
+      expect(item.isOpenAction, isTrue);
+      expect(item.changeId, 'change');
+      expect(notificationTypeName(l10n, item.type), 'Catalog change');
+      // The name comes from the local index and is still isolated.
+      expect(notificationRows(l10n, item).single.value, '\u2068PostgoH\u2069');
+      expect(
+        make(
+          'mcp_catalog_pending',
+          actionState: NotificationActionState.resolved,
+        ).isCollapsedPending,
+        isTrue,
+      );
+    },
+  );
+
+  test('an MCP access request is reviewed, an Entry request approved', () {
+    final request = make('grant_pending', metadata: {'grantId': 'grant'});
+    expect(notificationOpensReview(request, mcpAccess: true), isTrue);
+    expect(notificationOpensReview(request, mcpAccess: false), isFalse);
+    expect(
+      notificationOpensReview(make('mcp_catalog_pending'), mcpAccess: false),
+      isTrue,
+    );
+    expect(
+      notificationOpensReview(make('agent_pending'), mcpAccess: true),
+      isFalse,
+    );
+  });
 }

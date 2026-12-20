@@ -36,6 +36,7 @@ import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
+import '../../../mcp/data/services/mcp_dependency_service.dart';
 import '../widgets/confirm_entry_delete.dart';
 import '../widgets/custom_fields_editor.dart';
 import '../widgets/entry_field_row.dart';
@@ -510,6 +511,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         _expiryYearController.text = (payload['expiryYear'] as String?) ?? '';
         _billingAddressController.text =
             (payload['billingAddress'] as String?) ?? '';
+      case EntryType.mcp:
       case EntryType.passkey || EntryType.unsupported:
         break;
     }
@@ -530,6 +532,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             .where(
               (e) =>
                   e.type != EntryType.script &&
+                  e.type.isGeneric &&
                   e.type.isTransferable &&
                   e.id != widget.entry.id,
             )
@@ -1081,7 +1084,13 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await confirmEntryDelete(context);
+    final dependencies = await getIt<McpDependencyService>().of(widget.entry);
+    if (!mounted) return;
+    final confirmed = await confirmEntryDelete(
+      context,
+      type: widget.entry.type,
+      mcpDependencies: dependencies,
+    );
     if (!confirmed || !mounted) return;
     // ignore: use_build_context_synchronously
     await context.read<EditEntryCubit>().deleteEntry(
@@ -1323,6 +1332,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                 _copy(passkey.privateKey, l10n.passkeyPrivateKeyLabel),
           ),
         );
+      case EntryType.mcp:
       case EntryType.unsupported:
         break;
     }
@@ -1763,7 +1773,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             onChanged: (refs) => setState(() => _refs = refs),
           ),
       ],
-      EntryType.passkey || EntryType.unsupported => const [],
+      EntryType.passkey || EntryType.mcp || EntryType.unsupported => const [],
       EntryType.creditCard => [
         OnboardingTextField(
           label: l10n.entryCardholderNameLabel,

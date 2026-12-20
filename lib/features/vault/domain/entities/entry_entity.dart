@@ -1,3 +1,4 @@
+import '../../../../core/url/credential_host.dart';
 import 'custom_field.dart';
 import 'member_index_entry.dart';
 
@@ -26,12 +27,20 @@ enum EntryType {
   /// registration or an import, never from the Add Entry form.
   passkey,
 
+  /// Connection to a remote MCP server. It has its own detail, update and
+  /// grant flows; see [EntryTypeExtension.isGeneric].
+  mcp,
+
   /// A type introduced by a newer Palladin release. The Entry can be listed
   /// and deleted; its secret is never opened.
   unsupported,
 }
 
 extension EntryTypeExtension on EntryType {
+  /// Whether the shared create, reveal, edit, export, import, share, Script
+  /// reference and grant flows may handle this type.
+  bool get isGeneric => this != EntryType.mcp && this != EntryType.unsupported;
+
   /// Wire format used by the .NET API (int ordinal: `Key = 0`,
   /// `Credential = 1`, `Script = 2`).
   int toWire() => switch (this) {
@@ -40,6 +49,7 @@ extension EntryTypeExtension on EntryType {
     EntryType.script => 2,
     EntryType.creditCard => 3,
     EntryType.passkey => 4,
+    EntryType.mcp => 5,
     // Local only: a future ordinal here would become valid after an update.
     EntryType.unsupported => -1,
   };
@@ -49,6 +59,7 @@ extension EntryTypeExtension on EntryType {
   String deliveryPolicyWire() => switch (this) {
     EntryType.script => 'execOnly',
     EntryType.creditCard || EntryType.passkey => 'injectOnly',
+    EntryType.mcp => 'callOnly',
     EntryType.key || EntryType.credential => 'standard',
     EntryType.unsupported => throw const FormatException(
       'Unsupported Entry type has no delivery policy',
@@ -58,6 +69,7 @@ extension EntryTypeExtension on EntryType {
   int deliveryPolicyCode() => switch (this) {
     EntryType.script => 1,
     EntryType.creditCard || EntryType.passkey => 2,
+    EntryType.mcp => 3,
     EntryType.key || EntryType.credential => 0,
     EntryType.unsupported => throw const FormatException(
       'Unsupported Entry type has no delivery policy',
@@ -75,6 +87,7 @@ extension EntryTypeExtension on EntryType {
     2 => EntryType.script,
     3 => EntryType.creditCard,
     4 => EntryType.passkey,
+    5 => EntryType.mcp,
     _ => EntryType.unsupported,
   };
 
@@ -89,12 +102,34 @@ extension EntryTypeExtension on EntryType {
     'CREDIT_CARD' ||
     '3' => EntryType.creditCard,
     'Passkey' || 'passkey' || 'PASSKEY' || '4' => EntryType.passkey,
+    'Mcp' || 'mcp' || 'MCP' || '5' => EntryType.mcp,
     _ => EntryType.unsupported,
   };
 }
 
 extension MemberIndexEntryType on MemberIndexEntry {
   EntryType get type => EntryTypeExtension.fromWire(entryType);
+
+  /// The index knows no timestamps, so both are the epoch.
+  EntryEntity toEntity(String vaultId) {
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final domain = autofillDomains.firstOrNull;
+    return EntryEntity(
+      id: entryId,
+      vaultId: vaultId,
+      label: memberLabel,
+      username: username,
+      type: type,
+      icon: iconReference,
+      createdAt: epoch,
+      updatedAt: epoch,
+      urlDomain: domain == null ? null : credentialHost(domain),
+      currentRevision: revision,
+      currentKeyVersion: currentKeyVersion,
+      lifecycleState: state,
+      corrupt: corrupt,
+    );
+  }
 }
 
 /// Plaintext payload for a credit-card Entry. All values remain encrypted.

@@ -12,6 +12,7 @@ paths = [
   '''^test/fixtures/grant-payload/v2/vectors\.json$''',
   '''^test/fixtures/identity-kdf-v3/(?:v2-derivation-vectors|vectors)\.json$''',
   '''^test/fixtures/key-wrapper-v1/vectors\.json$''',
+  '''^test/fixtures/mcp-access-v1/(?:fixture|http-fixture)\.json$''',
   '''^test/fixtures/qr-sign-in-v1/vectors\.json$''',
   '''^test/fixtures/signature-suite-v1/vectors\.json$''',
   '''^test/fixtures/current_member_entry_sync_v2/(?:valid-snapshot|tombstone-reset)\.json$''',

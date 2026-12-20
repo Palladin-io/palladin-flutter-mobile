@@ -3,8 +3,22 @@ import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/utils/supplied_text.dart';
+import '../../mcp/domain/entities/mcp_server.dart';
+import '../../mcp/presentation/mcp_format.dart';
 import '../domain/entities/audit_log_entry.dart';
 import '../domain/exceptions/audit_exceptions.dart';
+
+/// [auditEventLabel] refined by the row: an interrupted tool call has an
+/// unknown result, so it is not called failed.
+String auditEntryLabel(AppLocalizations l10n, AuditLogEntry entry) =>
+    _isInterruptedCall(entry)
+    ? l10n.auditEventMcpToolInterrupted
+    : auditEventLabel(l10n, entry.eventType, entry.rawEventType);
+
+bool _isInterruptedCall(AuditLogEntry entry) =>
+    entry.eventType == AuditEventType.mcpToolFailed &&
+    entry.metadata['code'] == 'interrupted';
 
 /// Localized label for an audit [eventType]. Unknown events fall back to
 /// the raw wire string so a new backend event still reads sensibly.
@@ -23,6 +37,7 @@ String auditEventLabel(
     AuditEventType.grantConsumed => l10n.auditEventGrantConsumed,
     AuditEventType.grantExpired => l10n.auditEventGrantExpired,
     AuditEventType.grantSuperseded => l10n.auditEventGrantSuperseded,
+    AuditEventType.grantUpdated => l10n.auditEventGrantUpdated,
     AuditEventType.credentialAccessed => l10n.auditEventCredentialAccessed,
     AuditEventType.credentialAccessDenied =>
       l10n.auditEventCredentialAccessDenied,
@@ -83,6 +98,20 @@ String auditEventLabel(
       l10n.auditEventAccountSetupCompleted,
     AuditEventType.accountRecoveryCompleted =>
       l10n.auditEventAccountRecoveryCompleted,
+    AuditEventType.mcpToolCalled => l10n.auditEventMcpToolCalled,
+    AuditEventType.mcpToolFailed => l10n.auditEventMcpToolFailed,
+    AuditEventType.mcpToolDenied => l10n.auditEventMcpToolDenied,
+    AuditEventType.mcpConnected => l10n.auditEventMcpConnected,
+    AuditEventType.mcpReconnected => l10n.auditEventMcpReconnected,
+    AuditEventType.mcpReconnectRequired => l10n.auditEventMcpReconnectRequired,
+    AuditEventType.mcpReconnectFailed => l10n.auditEventMcpReconnectFailed,
+    AuditEventType.mcpTokenRefreshed => l10n.auditEventMcpTokenRefreshed,
+    AuditEventType.mcpCatalogChanged => l10n.auditEventMcpCatalogChanged,
+    AuditEventType.mcpCatalogApproved => l10n.auditEventMcpCatalogApproved,
+    AuditEventType.mcpCatalogRejected => l10n.auditEventMcpCatalogRejected,
+    AuditEventType.mcpToolClassificationChanged =>
+      l10n.auditEventMcpToolClassificationChanged,
+    AuditEventType.mcpSettingsChanged => l10n.auditEventMcpSettingsChanged,
     AuditEventType.unknown =>
       rawEventType.isEmpty ? l10n.auditEventUnknown : rawEventType,
   };
@@ -108,7 +137,11 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.orgMemberJoined ||
     AuditEventType.agentSubmissionApproved ||
     AuditEventType.agentSubmissionUsed ||
-    AuditEventType.agentSubmissionRestored => AppColors.positiveAccent,
+    AuditEventType.agentSubmissionRestored ||
+    AuditEventType.mcpToolCalled ||
+    AuditEventType.mcpConnected ||
+    AuditEventType.mcpReconnected ||
+    AuditEventType.mcpCatalogApproved => AppColors.positiveAccent,
     // Destructive / denied — red.
     AuditEventType.loginFailed ||
     AuditEventType.entryShareRevoked ||
@@ -124,7 +157,12 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.apikeyDeleted ||
     AuditEventType.orgInvitationCancelled ||
     AuditEventType.orgMemberRemoved ||
-    AuditEventType.agentSubmissionDenied => AppColors.brandRed,
+    AuditEventType.agentSubmissionDenied ||
+    AuditEventType.mcpToolFailed ||
+    AuditEventType.mcpToolDenied ||
+    AuditEventType.mcpReconnectRequired ||
+    AuditEventType.mcpReconnectFailed ||
+    AuditEventType.mcpCatalogRejected => AppColors.brandRed,
     // Pending — peach. Only an outstanding access request is "pending".
     AuditEventType.grantRequested ||
     AuditEventType.agentSubmissionSubmitted => AppColors.vaultPeach,
@@ -146,7 +184,10 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.orgInvitationRoleChanged ||
     AuditEventType.orgMemberRoleChanged ||
     AuditEventType.agentSubmissionRewrapped ||
-    AuditEventType.agentSubmissionRewrapSourceServed => AppColors.vaultBlue,
+    AuditEventType.agentSubmissionRewrapSourceServed ||
+    AuditEventType.grantUpdated ||
+    AuditEventType.mcpToolClassificationChanged ||
+    AuditEventType.mcpSettingsChanged => AppColors.vaultBlue,
     // Terminal / inert — grey.
     AuditEventType.grantConsumed ||
     AuditEventType.entryShareExpired ||
@@ -155,6 +196,8 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.grantSuperseded ||
     AuditEventType.auditExportRequested ||
     AuditEventType.agentSubmissionPurged ||
+    AuditEventType.mcpTokenRefreshed ||
+    AuditEventType.mcpCatalogChanged ||
     AuditEventType.unknown => AppColors.textTertiary,
   };
 }
@@ -175,6 +218,8 @@ IconData auditEventIcon(AuditEventType eventType) {
     AuditEventType.grantExpired ||
     AuditEventType.entryShareExpired => Icons.timer_off_outlined,
     AuditEventType.grantSuperseded => Icons.swap_horiz,
+    AuditEventType.grantUpdated ||
+    AuditEventType.mcpToolClassificationChanged => Icons.tune,
     AuditEventType.credentialAccessed => Icons.lock_open_outlined,
     AuditEventType.credentialAccessDenied => Icons.lock_outline,
     AuditEventType.vaultCreated => Icons.add_moderator_outlined,
@@ -218,6 +263,18 @@ IconData auditEventIcon(AuditEventType eventType) {
     AuditEventType.orgMemberRoleChanged => Icons.manage_accounts_outlined,
     AuditEventType.orgMemberJoined => Icons.group_add_outlined,
     AuditEventType.orgMemberRemoved => Icons.person_remove_outlined,
+    AuditEventType.mcpToolCalled => Icons.api,
+    AuditEventType.mcpToolFailed => Icons.error_outline,
+    AuditEventType.mcpToolDenied ||
+    AuditEventType.mcpCatalogRejected => Icons.block,
+    AuditEventType.mcpConnected => Icons.link,
+    AuditEventType.mcpReconnected => Icons.sync,
+    AuditEventType.mcpReconnectRequired => Icons.key_off_outlined,
+    AuditEventType.mcpReconnectFailed => Icons.sync_problem,
+    AuditEventType.mcpTokenRefreshed => Icons.autorenew,
+    AuditEventType.mcpCatalogChanged => Icons.difference_outlined,
+    AuditEventType.mcpCatalogApproved => Icons.check_circle_outline,
+    AuditEventType.mcpSettingsChanged => Icons.settings_outlined,
     AuditEventType.unknown => Icons.info_outline,
   };
 }
@@ -235,6 +292,7 @@ Color auditGroupColor(AuditEventGroup group) {
     AuditEventGroup.agentLifecycle => AppColors.vaultBlue,
     AuditEventGroup.apiKeys => AppColors.vaultBlue,
     AuditEventGroup.orgAccount => AppColors.vaultBlue,
+    AuditEventGroup.mcpServers => AppColors.positiveAccent,
   };
 }
 
@@ -249,6 +307,7 @@ IconData auditGroupIcon(AuditEventGroup group) {
     AuditEventGroup.agentLifecycle => Icons.smart_toy_outlined,
     AuditEventGroup.apiKeys => Icons.key_outlined,
     AuditEventGroup.orgAccount => Icons.corporate_fare,
+    AuditEventGroup.mcpServers => Icons.dns_outlined,
   };
 }
 
@@ -262,6 +321,7 @@ String auditGroupLabel(AppLocalizations l10n, AuditEventGroup group) {
     AuditEventGroup.agentLifecycle => l10n.auditGroupAgentLifecycle,
     AuditEventGroup.apiKeys => l10n.auditGroupApiKeys,
     AuditEventGroup.orgAccount => l10n.auditGroupOrgAccount,
+    AuditEventGroup.mcpServers => l10n.auditGroupMcp,
   };
 }
 
@@ -373,6 +433,9 @@ List<AuditSentenceSpan>? auditEventSentence(
       (entry.metadata['grantType']?.toLowerCase() == 'full' ||
           entry.vaultId != null);
   final vaultName = _mark(entry.resolvedVaultName ?? objName ?? unnamed);
+  final tool = _mark(
+    isolatedSuppliedText(entry.mcpTool(entry.metadata['toolRef'] ?? '')),
+  );
   final memberName = entry.metadata['memberName']?.trim();
   final member = _mark(
     memberName != null && memberName.isNotEmpty ? memberName : unnamed,
@@ -543,6 +606,70 @@ List<AuditSentenceSpan>? auditEventSentence(
       l10n.auditSentenceAgentSubmissionRestored(actor, agent),
     AuditEventType.agentSubmissionPurged =>
       l10n.auditSentenceAgentSubmissionPurged(agent),
+    AuditEventType.grantUpdated => l10n.auditSentenceGrantUpdated(
+      agent,
+      entryName,
+      _mark(_auditScope(l10n, entry.metadata['scopeKindFrom'])),
+      _mark(_auditScope(l10n, entry.metadata['scopeKindTo'])),
+    ),
+    AuditEventType.mcpToolCalled => l10n.auditSentenceMcpToolCalled(
+      agent,
+      tool,
+    ),
+    AuditEventType.mcpToolFailed when _isInterruptedCall(entry) =>
+      l10n.auditSentenceMcpToolInterrupted(agent, tool),
+    AuditEventType.mcpToolFailed => l10n.auditSentenceMcpToolFailed(
+      agent,
+      tool,
+    ),
+    AuditEventType.mcpToolDenied => l10n.auditSentenceMcpToolDenied(
+      agent,
+      tool,
+    ),
+    AuditEventType.mcpConnected => l10n.auditSentenceMcpConnected(
+      actor,
+      entryName,
+    ),
+    AuditEventType.mcpReconnected => l10n.auditSentenceMcpReconnected(actor),
+    AuditEventType.mcpReconnectRequired =>
+      l10n.auditSentenceMcpReconnectRequired(entryName),
+    AuditEventType.mcpReconnectFailed => l10n.auditSentenceMcpReconnectFailed(
+      actor,
+      _mark(auditMcpReason(l10n, entry.metadata['code']) ?? unnamed),
+    ),
+    AuditEventType.mcpTokenRefreshed => l10n.auditSentenceMcpTokenRefreshed(
+      actor,
+      entryName,
+    ),
+    AuditEventType.mcpCatalogChanged => l10n.auditSentenceMcpCatalogChanged(
+      _mark(auditMcpCatalogSummary(l10n, entry)),
+    ),
+    AuditEventType.mcpCatalogApproved => l10n.auditSentenceMcpCatalogApproved(
+      actor,
+      entryName,
+    ),
+    AuditEventType.mcpCatalogRejected => l10n.auditSentenceMcpCatalogRejected(
+      entryName,
+      actor,
+    ),
+    AuditEventType.mcpToolClassificationChanged =>
+      l10n.auditSentenceMcpToolClassificationChanged(
+        tool,
+        _mark(_auditAccess(l10n, entry.metadata['from'])),
+        _mark(_auditAccess(l10n, entry.metadata['to'])),
+        actor,
+      ),
+    AuditEventType.mcpSettingsChanged => l10n.auditSentenceMcpSettingsChanged(
+      switch (entry.metadata['setting']) {
+        'agentsCanReconnect' => l10n.mcpAgentsCanReconnect,
+        'autoApproveToolChanges' => l10n.mcpAutoApproveToolChanges,
+        final other => other ?? unnamed,
+      },
+      entry.metadata['enabled'] == 'true'
+          ? l10n.auditValueOn
+          : l10n.auditValueOff,
+      actor,
+    ),
     AuditEventType.unknown => null,
   };
   if (raw == null) return null;
@@ -613,6 +740,72 @@ String? _objectName(AuditLogEntry entry) {
   final id = entry.entryId ?? entry.vaultId;
   return entry.localPresentationOnly && id != null ? _shortId(id) : null;
 }
+
+/// Tool names of one kind of a catalog change, with how many the audit did
+/// not list.
+({List<String> names, int more}) auditMcpCatalogTools(
+  AuditLogEntry entry,
+  String kind,
+) {
+  final refs = (entry.metadata[kind] ?? '')
+      .split(',')
+      .where((ref) => ref.isNotEmpty)
+      .toList();
+  final count = int.tryParse(entry.metadata['${kind}Count'] ?? '') ?? 0;
+  return (
+    names: [for (final ref in refs) entry.mcpTool(ref)],
+    more: count > refs.length ? count - refs.length : 0,
+  );
+}
+
+/// "2 added, 1 changed" for an `mcp.catalog-changed` row.
+String auditMcpCatalogSummary(AppLocalizations l10n, AuditLogEntry entry) {
+  int count(String kind) =>
+      int.tryParse(entry.metadata['${kind}Count'] ?? '') ?? 0;
+  return [
+    if (count('added') case final n when n > 0) l10n.auditMcpCatalogAdded(n),
+    if (count('changed') case final n when n > 0)
+      l10n.auditMcpCatalogChanged(n),
+    if (count('removed') case final n when n > 0)
+      l10n.auditMcpCatalogRemoved(n),
+  ].join(', ');
+}
+
+/// Why a tool call was blocked or a reconnect failed; unknown codes show
+/// as sent.
+String? auditMcpReason(AppLocalizations l10n, String? code) => switch (code) {
+  // The row's label already says the result is unknown.
+  null || 'interrupted' => null,
+  'outside-scope' => l10n.auditMcpReasonOutsideScope,
+  'catalog-approval-pending' => l10n.auditMcpReasonCatalogApprovalPending,
+  'secret-in-arguments' => l10n.auditMcpReasonSecretInArguments,
+  'attempt-limit' => l10n.auditMcpReasonAttemptLimit,
+  'sign-in-failed' => l10n.auditMcpReasonSignInFailed,
+  'sign-in-timeout' => l10n.auditMcpReasonSignInTimeout,
+  'provider-error' => l10n.auditMcpReasonProviderError,
+  'mcp-pkce-unsupported' => l10n.auditMcpReasonPkceUnsupported,
+  'mcp-resource-mismatch' => l10n.auditMcpReasonResourceMismatch,
+  'mcp-issuer-mismatch' => l10n.auditMcpReasonIssuerMismatch,
+  'mcp-scope-exceeded' => l10n.auditMcpReasonScopeExceeded,
+  'mcp-account-mismatch' => l10n.auditMcpReasonAccountMismatch,
+  'mcp-account-unverifiable' => l10n.auditMcpReasonAccountUnverifiable,
+  'mcp-sign-in-entry-unavailable' => l10n.auditMcpReasonSignInEntryUnavailable,
+  final other => other,
+};
+
+/// A grant scope kind as the audit stores it, for example `ReadOnly`.
+String _auditScope(AppLocalizations l10n, String? value) {
+  if (value == null || value.isEmpty) return l10n.auditObjectUnnamed;
+  final name = '${value[0].toLowerCase()}${value.substring(1)}';
+  return McpScopeKind.values.any((kind) => kind.name == name)
+      ? mcpScopeKindLabel(l10n, McpScopeKind.values.byName(name))
+      : value;
+}
+
+String _auditAccess(AppLocalizations l10n, String? value) =>
+    McpToolAccess.values.any((access) => access.name == value)
+    ? mcpAccessLabel(l10n, McpToolAccess.values.byName(value!))
+    : value ?? l10n.auditObjectUnnamed;
 
 /// The account a failed sign-in targeted: its locally resolved name, else the
 /// shortened `targetUserId`.

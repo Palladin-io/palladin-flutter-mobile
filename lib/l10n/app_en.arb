@@ -5252,6 +5252,473 @@
   "submissionAccessFailed": "Could not check the agent's current access.",
   "submissionOpenEntry": "Open entry",
   "submissionCustomFieldsPolicy": "New custom fields are not shared with agents.",
+  "mcpType": "MCP server",
+  "mcpTabTools": "Tools",
+  "mcpFieldHost": "Host",
+  "mcpFieldAuth": "Authentication",
+  "mcpAuthOauth": "OAuth",
+  "mcpAuthApiKey": "API key",
+  "mcpFieldKeyEntry": "Key entry",
+  "mcpFieldSignInCredential": "Sign-in credential",
+  "mcpFieldReconnectByAgents": "Reconnect",
+  "mcpAgentsCanReconnect": "Agents can reconnect",
+  "mcpFieldToolChanges": "Tool changes",
+  "mcpAutoApproveToolChanges": "Auto-approve tool changes",
+  "mcpFieldStatus": "Status",
+  "mcpStatusConnected": "Connected",
+  "mcpStatusReconnectRecommended": "Reconnect recommended",
+  "mcpStatusReconnectRequired": "Reconnect required",
+  "mcpFieldLastRefresh": "Last refresh",
+  "mcpFieldRefresh": "Refresh",
+  "mcpRefreshManual": "Manual",
+  "mcpToolCount": "{count, plural, =1{1 tool} other{{count} tools}}",
+  "@mcpToolCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpErrorChanged": "This server changed. Check it and try again.",
+  "mcpErrorUnverified": "This server could not be verified.",
+  "mcpAccessRead": "Read",
+  "mcpAccessWrite": "Write",
+  "mcpAccessDestructive": "Destructive",
+  "mcpAccessUnknown": "Unknown",
+  "mcpToolsSearch": "Search tools",
+  "mcpToolsShown": "{shown} of {total}",
+  "@mcpToolsShown": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsNoMatches": "No matching tools",
+  "mcpCatalogChanged": "Changed",
+  "mcpRecentNew": "New",
+  "mcpToolClassification": "Classification",
+  "mcpAccessServerLabel": "Server label",
+  "mcpToolTextReduced": "Shortened description, not verified",
+  "mcpToolsSkipped": "{count, plural, =1{1 tool skipped} other{{count} tools skipped}}",
+  "@mcpToolsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsSelectAll": "Select all shown",
+  "mcpScopeAll": "All tools",
+  "mcpScopeReadOnly": "Read only",
+  "mcpScopeReadWrite": "Read & write",
+  "mcpScopeSelectedOption": "Selected tools",
+  "mcpScopeSelected": "{count} selected",
+  "@mcpScopeSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpScopeToolCount": "{count} of {total} tools",
+  "@mcpScopeToolCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpScopeToolsRequired": "Select at least one tool.",
+  "mcpGrantScopeLabel": "Scope",
+  "mcpGrantChangeScope": "Change scope",
+  "mcpUnmarkedTools": "{count, plural, =1{Includes 1 unmarked tool} other{Includes {count} unmarked tools}}",
+  "@mcpUnmarkedTools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "grantsErrorChanged": "This access changed. Check it and try again.",
+  "mcpFieldSignInHost": "Sign-in host",
+  "mcpFieldServerUrl": "Server URL",
+  "mcpErrorBehind": "Palladin returned older data than this device has already seen. Changes are blocked.",
+  "mcpBehindTitle": "Older data",
+  "mcpDependentsKey": "These MCP servers stop working",
+  "mcpDependentsSignIn": "Agents can no longer sign in to these MCP servers",
+  "mcpDependentsUnchecked": "Some MCP servers could not be checked.",
+  "mcpReviewServer": "Server",
+  "mcpAddExtraHeaders": "Extra headers",
+  "mcpAgentKeyChanged": "{agent} now uses a different key. Revoke its access first, then grant it again.",
+  "@mcpAgentKeyChanged": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAgentKeyChangedAny": "The Agent now uses a different key. Revoke its access first, then grant it again.",
+  "mcpGrantExpired": "This access has expired.",
+  "mcpAgentKeyLabel": "Agent key",
+  "mcpAgentKeyNotApproved": "Not approved. Revoke access, then grant it again.",
+  "mcpCatalogAdded": "Added",
+  "mcpCatalogRemoved": "Removed",
+  "mcpCatalogBefore": "Before",
+  "mcpCatalogAfter": "After",
+  "mcpCatalogApprove": "Approve change",
+  "mcpCatalogReject": "Reject",
+  "mcpCatalogApprovedToast": "Catalog change approved",
+  "mcpCatalogRejectedToast": "Catalog change rejected",
+  "mcpCatalogPendingTitle": "Pending catalog change",
+  "mcpCatalogApprovedTitle": "Approved catalog",
+  "notifTitleMcpCatalogPending": "Catalog change",
+  "notifSubMcpCatalogPending": "Detected by {agent}",
+  "@notifSubMcpCatalogPending": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpRotationPending": "Earlier access to this server has not been fully ended yet. New access is possible after that.",
+  "mcpReviewAccessTitle": "MCP access request",
+  "mcpReviewAgent": "Agent",
+  "mcpReviewRequested": "Requested tools",
+  "mcpReviewAccessApproved": "Access granted",
+  "mcpToolsNotInCatalog": "Not in the catalog: {tools}",
+  "@mcpToolsNotInCatalog": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAccessNotEnded": "The access could not be fully ended.",
+  "mcpToolUsedBy": "Used by",
+  "mcpChipCatalogChange": "Catalog change",
+  "mcpChipReconnect": "Reconnect",
+  "mcpReviewSubmissionTitle": "New MCP server",
+  "mcpReviewGrantToAgent": "Grant access to {agent}",
+  "@mcpReviewGrantToAgent": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAddAccount": "Account",
+  "mcpGrantDurationLabel": "Duration",
+  "mcpReviewAccess": "Access",
+  "mcpReviewKeySeen": "{agent} may have seen this API key.",
+  "@mcpReviewKeySeen": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpAddKeyHeader": "API key header",
+  "mcpFieldAddress": "Address",
+  "mcpAccountUnknown": "Unknown account",
+  "mcpProvidedByAgent": "Provided by the agent",
+  "mcpReviewKeyName": "{name} API key",
+  "@mcpReviewKeyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "auditGroupMcp": "MCP servers",
+  "auditEventMcpToolCalled": "Tool called",
+  "auditEventMcpToolFailed": "Tool call failed",
+  "auditEventMcpToolDenied": "Tool call blocked",
+  "auditEventMcpTokenRefreshed": "Token refreshed",
+  "auditEventMcpReconnectRequired": "Reconnect required",
+  "auditEventMcpCatalogChanged": "Catalog changed",
+  "auditEventMcpCatalogApproved": "Catalog change approved",
+  "auditEventMcpConnected": "Server connected",
+  "auditSentenceMcpToolCalled": "{agent} called {tool}",
+  "@auditSentenceMcpToolCalled": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpToolFailed": "{agent} call to {tool} failed",
+  "@auditSentenceMcpToolFailed": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpToolDenied": "{agent} blocked from calling {tool}",
+  "@auditSentenceMcpToolDenied": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpTokenRefreshed": "Token for {entry} refreshed by {actor}",
+  "@auditSentenceMcpTokenRefreshed": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpReconnectRequired": "{entry} requires reconnecting",
+  "@auditSentenceMcpReconnectRequired": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpCatalogChanged": "Catalog changed · {summary}",
+  "@auditSentenceMcpCatalogChanged": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpCatalogApproved": "Catalog change in {entry} approved by {actor}",
+  "@auditSentenceMcpCatalogApproved": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpConnected": "{entry} connected by {actor}",
+  "@auditSentenceMcpConnected": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventMcpReconnected": "Reconnected",
+  "auditEventMcpReconnectFailed": "Reconnect failed",
+  "auditSentenceMcpReconnected": "Reconnected · {actor}",
+  "@auditSentenceMcpReconnected": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditSentenceMcpReconnectFailed": "Reconnect failed · {actor} · {reason}",
+  "@auditSentenceMcpReconnectFailed": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "auditMcpReasonAttemptLimit": "attempt limit",
+  "auditEventMcpSettingsChanged": "Settings changed",
+  "auditSentenceMcpSettingsChanged": "{setting}: {value} · {actor}",
+  "@auditSentenceMcpSettingsChanged": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditValueOn": "on",
+  "auditValueOff": "off",
+  "auditMcpReasonAccountUnverifiable": "account not confirmed",
+  "auditEventMcpToolInterrupted": "Interrupted",
+  "auditSentenceMcpToolInterrupted": "Interrupted, result unknown · {agent} · {tool}",
+  "@auditSentenceMcpToolInterrupted": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventMcpCatalogRejected": "Catalog change rejected",
+  "auditSentenceMcpCatalogRejected": "Catalog change in {entry} rejected by {actor}",
+  "@auditSentenceMcpCatalogRejected": {
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventMcpToolClassificationChanged": "Classification changed",
+  "auditSentenceMcpToolClassificationChanged": "{tool}: {from} → {to} · {actor}",
+  "@auditSentenceMcpToolClassificationChanged": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEventGrantUpdated": "Access changed",
+  "auditSentenceGrantUpdated": "Access of {agent} to {entry}: {from} → {to}",
+  "@auditSentenceGrantUpdated": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      },
+      "entry": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "auditMcpCatalogAdded": "{count} added",
+  "@auditMcpCatalogAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditMcpCatalogChanged": "{count} changed",
+  "@auditMcpCatalogChanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditMcpCatalogRemoved": "{count} removed",
+  "@auditMcpCatalogRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditDetailMcpTool": "Tool",
+  "auditDetailMcpReason": "Reason",
+  "auditMcpReasonOutsideScope": "outside grant scope",
+  "auditMcpReasonCatalogApprovalPending": "tool change not approved",
+  "auditMcpReasonSecretInArguments": "secret in the arguments",
+  "auditMcpReasonSignInFailed": "sign-in failed",
+  "auditMcpReasonSignInTimeout": "sign-in timed out",
+  "auditMcpReasonProviderError": "provider error",
+  "auditMcpReasonPkceUnsupported": "provider does not support PKCE",
+  "auditMcpReasonResourceMismatch": "different server address",
+  "auditMcpReasonIssuerMismatch": "different sign-in provider",
+  "auditMcpReasonScopeExceeded": "different scopes",
+  "auditMcpReasonAccountMismatch": "different account",
+  "auditMcpReasonSignInEntryUnavailable": "sign-in credential unavailable",
+  "mcpHostChangeTitle": "Change the host for {name}?",
+  "@mcpHostChangeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpHostChangeBody": "Current host: {current}\nNew host: {next}",
+  "@mcpHostChangeBody": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpHostChangeKey": "The API key will be sent to the new host.",
+  "mcpHostHeadersKeep": "Keep",
+  "mcpHostHeadersRemove": "Remove",
+  "mcpEndPreviousSession": "End the previous session at {server}.",
+  "@mcpEndPreviousSession": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpErrorExtraHeadersUndecided": "Choose whether the extra headers go to the new host.",
+  "mcpIconAutomatic": "Automatic icon",
+  "mcpAddUrlLabel": "Server URL or JSON config",
+  "mcpAddInvalidInput": "Enter an HTTPS URL or an mcpServers JSON config.",
+  "mcpAddContinue": "Continue",
+  "mcpAddDetecting": "Detecting",
+  "mcpAddNewKey": "New key",
+  "mcpAddExistingKey": "Existing key",
+  "mcpAddTest": "Test connection",
+  "mcpAddKeyRejected": "The server rejected this key.",
+  "mcpAddTryAgain": "Try again",
+  "mcpAddLocalAddress": "Local and private addresses are not supported.",
+  "mcpAddNoRemoteServer": "This config has no remote server.",
+  "mcpAddPlaceholder": "Replace the placeholders in the address.",
+  "mcpAddAuthNotRequired": "This server accepts requests without signing in.",
+  "mcpAddTimeout": "The server did not answer in time.",
+  "mcpAddTooLarge": "The server lists too many tools.",
+  "mcpAddInvalidResponse": "The server answer could not be read.",
+  "mcpAddOAuthRefused": "The server sign-in does not meet the security rules. Use an API key.",
+  "mcpAddSignIn": "Sign in",
+  "mcpAddWaiting": "Waiting for sign-in",
+  "mcpAddNotCompleted": "Sign-in not completed",
+  "mcpAddUseApiKey": "Use an API key",
+  "mcpErrorSignInUnavailable": "This address offers no sign-in",
   "entryTypePasskey": "Passkey",
   "entryFilterCredentials": "Logins",
   "entryFilterPasskeys": "Passkeys",

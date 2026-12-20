@@ -17,10 +17,16 @@ import 'package:mobile_palladin/core/crypto/vault_session_store.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_protocol/vault_protocol_envelope_service.dart';
 import 'package:mobile_palladin/features/vault/data/services/vault_rotation_crypto_service.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_plaintext.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
+import 'package:mobile_palladin/features/mcp/data/services/mcp_crypto_service.dart';
+import 'package:mobile_palladin/features/mcp/data/services/mcp_server_edit_secret.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
+
+import '../../../../support/mcp_fixture.dart' show MemoryRevisionFloors;
 import '../../../../support/vector_helpers.dart';
 
 const _org = '11111111-1111-4111-8111-111111111111';
@@ -39,7 +45,7 @@ Uint8List _futureIndex(String type) => canonicalVaultJson({
   'description': null,
   'icon': null,
   'color': null,
-  'username': 'alice',
+  'username': type == 'mcp' ? null : 'alice',
   'urlDomain': 'vpn.example.com',
   'customIndex': <Object>[],
 });
@@ -63,6 +69,7 @@ void main() {
   late _VaultCrypto vaultCrypto;
   late CanonicalEntryDetailService service;
   late core.SecretKeyHandle openedVaultKey;
+  late MemoryRevisionFloors floors;
 
   Map<String, dynamic> wire(Map<String, Object?> value) =>
       jsonDecode(jsonEncode(value)) as Map<String, dynamic>;
@@ -92,7 +99,11 @@ void main() {
   }
 
   /// Revision 7 of an Entry written by a newer client.
-  Future<Map<String, dynamic>> head({String type = 'futureType'}) async {
+  Future<Map<String, dynamic>> head({
+    String type = 'futureType',
+    Uint8List? secret,
+    Object state = 'active',
+  }) async {
     final bundle = await crypto.seal(
       organizationId: _org,
       vaultId: _vault,
@@ -159,9 +170,10 @@ void main() {
       'organizationId': _org,
       'vaultId': _vault,
       'id': _entry,
-      'state': 'active',
+      'state': state,
       'currentRevision': '7',
       'memberIndexRevision': '7',
+      'agentDiscoveryRevisionHighWatermark': '7',
       'currentKeyVersion': 2,
       'entryKey': entryKey,
       'memberIndex': await replace(
@@ -172,7 +184,7 @@ void main() {
       'memberSecret': await replace(
         bundle.memberSecret,
         EnvelopePurpose.memberSecret,
-        Uint8List.fromList(utf8.encode(_futureSecret)),
+        secret ?? Uint8List.fromList(utf8.encode(_futureSecret)),
       ),
     };
   }
@@ -189,7 +201,7 @@ void main() {
   );
 
   Future<void> delete({bool Function()? isSessionCurrent}) =>
-      service.deleteUnsupportedEntry(
+      service.deleteOpaqueEntry(
         expected: expected,
         memberPrivateKey: testSessionMemberKey(organizationId: _org),
         isSessionCurrent: isSessionCurrent ?? () => true,
@@ -223,7 +235,9 @@ void main() {
     openedVaultKey = testVaultKey();
     final vaults = _Vaults();
     final keys = _Keys();
+    floors = MemoryRevisionFloors();
     service = CanonicalEntryDetailService(
+      revisionFloors: floors,
       entries: entries,
       vaults: vaults,
       keys: keys,
@@ -414,5 +428,281 @@ void main() {
         fails(CanonicalEntryDetailError.corrupt),
       );
     }
+  });
+
+  group('MCP server', () {
+    final secret = canonicalVaultJson(
+      ((readJsonFixture('test/fixtures/mcp-access-v1/fixture.json')['entry']
+                  as Map)['memberSecrets']
+              as Map)['oauth']
+          as Map<String, dynamic>,
+    );
+
+    test('is deleted with its keys unchanged', () async {
+      serve(await head(type: 'mcp', secret: secret));
+      await delete();
+      final body =
+          verify(
+                () => entries.deleteEntry(
+                  _vault,
+                  _entry,
+                  captureAny(),
+                  isSessionCurrent: any(named: 'isSessionCurrent'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(
+        await open(
+          wire(body['newEntryKey'] as Map<String, Object?>),
+          wire(body['memberSecret'] as Map<String, Object?>),
+          EnvelopePurpose.memberSecret,
+        ),
+        secret,
+      );
+    });
+
+    Future<void> restore({
+      MemberEntryState state = MemberEntryState.deleted,
+      String revision = '7',
+    }) => service.restoreRecoverable(
+      vaultId: _vault,
+      entry: MemberIndexEntry(
+        entryId: _entry,
+        entryType: EntryType.mcp.toWire(),
+        memberLabel: 'Company VPN',
+        searchFields: const [],
+        revision: revision,
+        currentKeyVersion: 2,
+        state: state,
+      ),
+      memberPrivateKey: testSessionMemberKey(organizationId: _org),
+    );
+
+    setUp(() {
+      when(() => entries.restoreCanonicalEntry(any(), any(), any())).thenAnswer(
+        (_) async => Response(
+          requestOptions: RequestOptions(path: '/restore'),
+          statusCode: 200,
+        ),
+      );
+    });
+
+    for (final state in [MemberEntryState.deleted, MemberEntryState.archived]) {
+      test('comes back from ${state.name} with its keys unchanged', () async {
+        final current = await head(
+          type: 'mcp',
+          secret: secret,
+          state: state.name,
+        );
+        serve(current);
+        await restore(state: state);
+        final body =
+            verify(
+                  () => entries.restoreCanonicalEntry(
+                    _vault,
+                    _entry,
+                    captureAny(),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(body['baseRevision'], '7');
+        expect(body, isNot(contains('newEntryKey')));
+        expect(body['grantEnvelopes'], isEmpty);
+        final sealed = wire(body['memberSecret'] as Map<String, Object?>);
+        final entryKey = current['entryKey'] as Map<String, dynamic>;
+        expect(
+          await open(entryKey, sealed, EnvelopePurpose.memberSecret),
+          secret,
+        );
+        expect((sealed['descriptor'] as Map)['resourceRevision'], '8');
+        expect((sealed['descriptor'] as Map)['binding'], {'operation': 4});
+
+        // Agents find the server and its catalog again.
+        final discovery = wire(body['agentDiscovery'] as Map<String, Object?>);
+        final projection =
+            jsonDecode(
+                  utf8.decode(
+                    await suite.open(
+                      descriptor: entryEnvelopeDescriptorFromJson(
+                        discovery['descriptor'] as Map<String, dynamic>,
+                        EnvelopePurpose.agentDiscovery,
+                      ),
+                      rootKey: testVaultDiscoveryKey(),
+                      payload: EncodedSuitePayload.fromBase64Url(
+                        discovery['encodedSuitePayload'] as String,
+                      ),
+                    ),
+                  ),
+                )
+                as Map<String, dynamic>;
+        expect(projection['entryType'], 'mcp');
+        expect(
+          [for (final field in projection['fields'] as List) field['id']],
+          ['mcp.authKind', 'mcp.catalogKey', 'mcp.host'],
+        );
+        expect(openedVaultKey.isDisposed, isTrue);
+      });
+    }
+
+    test(
+      'an older revision than this device opened is not sealed again',
+      () async {
+        serve(await head(type: 'mcp', secret: secret, state: 'deleted'));
+        await floors.raise(_vault, {_entry: '8'});
+        await expectLater(restore(), fails(CanonicalEntryDetailError.behind));
+        await expectLater(delete(), fails(CanonicalEntryDetailError.behind));
+        verifyNever(() => entries.restoreCanonicalEntry(any(), any(), any()));
+        verifyNothingSent();
+      },
+    );
+
+    group('the next revision of an MCP server', () {
+      final server = EntryEntity(
+        id: _entry,
+        vaultId: _vault,
+        label: 'Company VPN',
+        type: EntryType.mcp,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+        currentRevision: '7',
+        currentKeyVersion: 2,
+      );
+
+      Uint8List withNewCatalogKey(Uint8List current) {
+        final json = jsonDecode(utf8.decode(current)) as Map<String, dynamic>;
+        final content = json['content'] as Map<String, dynamic>;
+        final fresh =
+            jsonDecode(core.mcpGenerateKeys()) as Map<String, dynamic>;
+        content['catalogKey'] = fresh['catalogKey'];
+        return canonicalVaultJson(json);
+      }
+
+      test('a state key rotation passes the key check', () async {
+        serve(await head(type: 'mcp', secret: secret));
+        final prepared = await service.prepareMcpUpdate(
+          expected: server,
+          memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          next: McpCryptoService.rotatedMemberSecret,
+        );
+        expect(prepared.revision, '8');
+        // Agents discover nothing new: the catalog key stays.
+        expect(prepared.body['agentDiscoveryChanged'], isFalse);
+        expect(prepared.body.containsKey('agentDiscovery'), isFalse);
+        prepared.secret.fillRange(0, prepared.secret.length, 0);
+      });
+
+      test('the numeric active state is accepted', () async {
+        serve(await head(type: 'mcp', secret: secret, state: 1));
+        final prepared = await service.prepareMcpUpdate(
+          expected: server,
+          memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          next: (current) => canonicalVaultJson(
+            editedMcpServerSecret(
+              jsonDecode(utf8.decode(current)) as Map<String, dynamic>,
+              const McpServerEdit(name: 'Analytics', description: ''),
+            ),
+          ),
+        );
+        expect(prepared.revision, '8');
+        prepared.secret.fillRange(0, prepared.secret.length, 0);
+      });
+
+      test('a new name changes what Agents discover', () async {
+        serve(await head(type: 'mcp', secret: secret));
+        final renamed = await service.prepareMcpUpdate(
+          expected: server,
+          memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          next: (current) => canonicalVaultJson(
+            editedMcpServerSecret(
+              jsonDecode(utf8.decode(current)) as Map<String, dynamic>,
+              const McpServerEdit(name: 'Analytics', description: ''),
+            ),
+          ),
+        );
+        expect(renamed.body['agentDiscoveryChanged'], isTrue);
+        // The new Agent-visible projection travels with the flag.
+        expect(renamed.body['agentDiscovery'], isA<Map<String, dynamic>>());
+        renamed.secret.fillRange(0, renamed.secret.length, 0);
+      });
+
+      test('any other key change is refused and nothing is sent', () async {
+        serve(await head(type: 'mcp', secret: secret));
+        await expectLater(
+          service.prepareMcpUpdate(
+            expected: server,
+            memberPrivateKey: testSessionMemberKey(organizationId: _org),
+            next: withNewCatalogKey,
+          ),
+          throwsA(
+            isA<core.PalladinCryptoException>().having(
+              (error) => error.message,
+              'message',
+              'mcp-keys-changed',
+            ),
+          ),
+        );
+        verifyNothingSent();
+      });
+    });
+
+    test('the generic update never writes an MCP server', () async {
+      final mcp = EntryEntity(
+        id: _entry,
+        vaultId: _vault,
+        label: 'Company VPN',
+        type: EntryType.mcp,
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      for (final (shown, type) in [
+        (mcp, EntryType.key),
+        (expected, EntryType.mcp),
+      ]) {
+        await expectLater(
+          service.update(
+            snapshot: const CanonicalEntrySnapshot(
+              entry: {},
+              payload: {},
+              secret: {},
+            ),
+            expected: shown,
+            label: 'x',
+            description: '',
+            icon: '',
+            type: type,
+            content: const {},
+            memberPrivateKey: testSessionMemberKey(organizationId: _org),
+          ),
+          fails(CanonicalEntryDetailError.corrupt),
+        );
+      }
+      verifyNever(() => entries.getCanonicalEntry(any(), any()));
+      verifyNothingSent();
+    });
+
+    test('without an account id nothing is sealed again', () async {
+      serve(await head(type: 'mcp', secret: secret, state: 'deleted'));
+      floors.accountUnknown = true;
+      await expectLater(restore(), fails(CanonicalEntryDetailError.behind));
+      await expectLater(delete(), fails(CanonicalEntryDetailError.behind));
+      verifyNever(() => entries.restoreCanonicalEntry(any(), any(), any()));
+      verifyNothingSent();
+    });
+
+    test('is not restored from another revision, state or type', () async {
+      serve(await head(type: 'mcp', secret: secret, state: 'deleted'));
+      await expectLater(
+        restore(revision: '8'),
+        fails(CanonicalEntryDetailError.conflict),
+      );
+      await expectLater(
+        restore(state: MemberEntryState.archived),
+        fails(CanonicalEntryDetailError.corrupt),
+      );
+      openedVaultKey = testVaultKey();
+      serve(await head(state: 'deleted'));
+      await expectLater(restore(), fails(CanonicalEntryDetailError.corrupt));
+      verifyNever(() => entries.restoreCanonicalEntry(any(), any(), any()));
+    });
   });
 }

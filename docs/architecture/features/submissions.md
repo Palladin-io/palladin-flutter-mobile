@@ -58,4 +58,16 @@ key. A member with `GrantManage` reviews and decides it on-device.
   reviewer can turn it off. New custom fields are never shared with Agents.
 - A local duplicate (same HTTPS host and username in the unlocked Member index)
   is shown as a hint; the Agent never receives the match.
+- **New MCP server** (`entryType` 5, payload v3): `open` adds `McpSubmission`
+  (host, address without query values, auth kind, the account the Agent names,
+  header names, tools, whether the Agent can receive access); tokens, the API
+  key and header values never leave the opened payload. The generic new-Entry
+  path refuses it. `SubmissionReviewPage` shows `McpSubmissionReviewBody`;
+  approval needs VaultManage and GrantManage. `approveNewMcp` opens the payload
+  again, checks the OAuth resource, creates fresh state, catalog and policy keys
+  (`newMcpServerSecret`), the Key Entry of an API key (not discoverable), the
+  first catalog, default policy and token state (`sealNewObjects`, which proves
+  the tokens' issuer and server), and with access the first package for the
+  Agent's current key (`McpGrantService.sealNewServerGrant`), all in one
+  `approve-new-mcp` request. Every API key counts as seen by the Agent.
 - **Deny** moves the submission to the 30-day trash; **Restore** returns it.

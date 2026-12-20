@@ -1,4 +1,5 @@
 import '../../../../core/crypto/signature/signature_suite.dart';
+import '../../../mcp/domain/entities/mcp_server.dart';
 import '../../domain/entities/grant.dart';
 
 /// DTO for a grant returned by the .NET backend.
@@ -27,6 +28,8 @@ class GrantModel {
     this.entryScopes = const [],
     this.scriptScopes = const [],
     this.scriptPackageRevision,
+    this.packageRevision,
+    this.memberScope,
     this.vaultName,
     this.entryId,
     this.reason,
@@ -73,6 +76,11 @@ class GrantModel {
   final List<GrantEntryScope> entryScopes;
   final List<ScriptExecutionGrantScope> scriptScopes;
   final String? scriptPackageRevision;
+
+  /// Revision of an active `mcpAccess` package and the encrypted Member copy
+  /// of its tool scope.
+  final String? packageRevision;
+  final Map<String, dynamic>? memberScope;
   final String? vaultName;
   final Object? status;
   final GrantScope type;
@@ -143,6 +151,8 @@ class GrantModel {
           .toList(growable: false),
       scriptScopes: _scriptScopes(json['scriptScopes']),
       scriptPackageRevision: json['scriptPackageRevision'] as String?,
+      packageRevision: json['packageRevision'] as String?,
+      memberScope: json['memberScope'] as Map<String, dynamic>?,
       vaultName: json['vaultName'] as String?,
       status: json['status'],
       type: GrantScope.fromWire(json['type']),
@@ -197,6 +207,7 @@ class GrantModel {
   Grant toEntity({
     String? resolvedReason,
     String? resolvedEntryLabel,
+    McpGrantScope? mcpScope,
     bool entryTransferable = true,
   }) {
     DateTime? parse(String? raw) =>
@@ -216,6 +227,9 @@ class GrantModel {
       entryScopes: entryScopes,
       scriptScopes: scriptScopes,
       scriptPackageRevision: scriptPackageRevision,
+      mcpScope: mcpScope,
+      mcpPackageRevision: packageRevision,
+      allowsMcpCalls: allowsMcpCalls(methods),
       vaultName: vaultName,
       status: GrantStatus.fromWire(status),
       scope: type,

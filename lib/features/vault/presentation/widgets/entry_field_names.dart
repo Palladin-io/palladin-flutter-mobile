@@ -26,6 +26,7 @@ List<WellKnownField> wellKnownFieldsFor(EntryType type, AppLocalizations l10n) {
     // independently from the Entry type.
     EntryType.creditCard ||
     EntryType.passkey ||
+    EntryType.mcp ||
     EntryType.unsupported => const [],
   };
 }

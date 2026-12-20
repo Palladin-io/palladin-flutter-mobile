@@ -20,12 +20,19 @@ import '../utils/app_logger.dart';
 ///
 /// The token is opaque and single-use server-side; it is never logged.
 class DeepLinkService {
-  DeepLinkService({AppLinks? appLinks, String? webOrigin})
-    : _appLinks = appLinks ?? AppLinks(),
-      _webOrigin = webOrigin == null ? null : Uri.tryParse(webOrigin);
+  DeepLinkService({
+    AppLinks? appLinks,
+    String? webOrigin,
+    this._consume,
+  }) : _appLinks = appLinks ?? AppLinks(),
+       _webOrigin = webOrigin == null ? null : Uri.tryParse(webOrigin);
 
   final AppLinks _appLinks;
   final Uri? _webOrigin;
+
+  /// Takes a link before routing, e.g. an MCP sign-in callback, which is
+  /// never an in-app route.
+  final bool Function(Uri uri)? _consume;
   StreamSubscription<Uri>? _subscription;
 
   static const _scheme = 'palladin';
@@ -36,7 +43,10 @@ class DeepLinkService {
       final uri = await _appLinks.getInitialLink();
       return uri == null ? null : _routeFor(uri);
     } catch (e) {
-      AppLogger.w('DeepLink', 'Initial link resolution failed: ${e.runtimeType}');
+      AppLogger.w(
+        'DeepLink',
+        'Initial link resolution failed: ${e.runtimeType}',
+      );
       return null;
     }
   }
@@ -48,6 +58,7 @@ class DeepLinkService {
     _subscription?.cancel();
     _subscription = _appLinks.uriLinkStream.listen(
       (uri) {
+        if (_consume?.call(uri) ?? false) return;
         final route = _routeFor(uri);
         if (route != null) onRoute(route);
       },
@@ -64,7 +75,9 @@ class DeepLinkService {
     if (uri.scheme != _scheme) return _webRouteFor(uri);
     // Both `palladin://verify-email?token=…` (host) and
     // `palladin:///verify-email?token=…` (path) shapes are tolerated.
-    final target = uri.host.isNotEmpty ? uri.host : uri.pathSegments.firstOrNull;
+    final target = uri.host.isNotEmpty
+        ? uri.host
+        : uri.pathSegments.firstOrNull;
     switch (target) {
       case 'verify-email':
         final token = uri.queryParameters['token'];

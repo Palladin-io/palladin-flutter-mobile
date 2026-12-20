@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/grant.dart';
 import '../../domain/exceptions/grants_exceptions.dart';
 
 /// Resolves a localized message for a [GrantsErrorKind]. Keeps user-facing
 /// text out of the data/domain layer.
-String grantsErrorMessage(AppLocalizations l10n, GrantsErrorKind kind) {
+String grantsErrorMessage(
+  AppLocalizations l10n,
+  GrantsErrorKind kind, {
+  String? agentName,
+}) {
   return switch (kind) {
     GrantsErrorKind.notFound => l10n.grantsErrorNotFound,
     GrantsErrorKind.forbidden => l10n.grantsErrorForbidden,
     GrantsErrorKind.validation => l10n.grantsErrorValidation,
+    GrantsErrorKind.changed => l10n.grantsErrorChanged,
+    GrantsErrorKind.olderData => l10n.mcpErrorBehind,
+    GrantsErrorKind.agentKeyChanged =>
+      agentName == null || agentName.isEmpty
+          ? l10n.mcpAgentKeyChangedAny
+          : l10n.mcpAgentKeyChanged(isolatedSuppliedText(agentName)),
+    GrantsErrorKind.expired => l10n.mcpGrantExpired,
+    GrantsErrorKind.accessNotEnded => l10n.mcpAccessNotEnded,
     GrantsErrorKind.networkError => l10n.grantsErrorNetwork,
     GrantsErrorKind.cryptoFailure => l10n.grantsErrorCrypto,
     GrantsErrorKind.unknown => l10n.grantsErrorUnknown,
@@ -53,6 +66,7 @@ String grantScopeLabel(AppLocalizations l10n, GrantScope scope) {
     GrantScope.full => l10n.grantScopeFull,
     GrantScope.granular => l10n.grantScopeGranular,
     GrantScope.scriptExecution => l10n.grantScopeScriptExecution,
+    GrantScope.mcpAccess => l10n.mcpType,
     GrantScope.unknown => l10n.responseUnknownValue,
   };
 }

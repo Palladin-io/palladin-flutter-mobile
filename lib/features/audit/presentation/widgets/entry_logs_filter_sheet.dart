@@ -34,22 +34,29 @@ class EntryLogsFilterSheet extends StatefulWidget {
     super.key,
     required this.initial,
     required this.agents,
+    this.eventTypes = AuditEventType.entryRelevant,
   });
 
   final EntryLogsFilter initial;
   final List<AgentOption> agents;
+  final List<AuditEventType> eventTypes;
 
   static Future<EntryLogsFilter?> show(
     BuildContext context, {
     required EntryLogsFilter initial,
     required List<AgentOption> agents,
+    List<AuditEventType> eventTypes = AuditEventType.entryRelevant,
   }) {
     return showModalBottomSheet<EntryLogsFilter>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => EntryLogsFilterSheet(initial: initial, agents: agents),
+      builder: (_) => EntryLogsFilterSheet(
+        initial: initial,
+        agents: agents,
+        eventTypes: eventTypes,
+      ),
     );
   }
 
@@ -138,6 +145,7 @@ class _EntryLogsFilterSheetState extends State<EntryLogsFilterSheet> {
           _SectionLabel(text: l10n.auditFilterEventTypes),
           const SizedBox(height: AppSpacing.innerGap),
           _EventTypeGrid(
+            types: widget.eventTypes,
             selected: _eventTypes,
             onToggle: _toggle,
             brightness: brightness,
@@ -216,11 +224,13 @@ class _SectionLabel extends StatelessWidget {
 
 class _EventTypeGrid extends StatelessWidget {
   const _EventTypeGrid({
+    required this.types,
     required this.selected,
     required this.onToggle,
     required this.brightness,
   });
 
+  final List<AuditEventType> types;
   final Set<AuditEventType> selected;
   final ValueChanged<AuditEventType> onToggle;
   final Brightness brightness;
@@ -231,7 +241,7 @@ class _EventTypeGrid extends StatelessWidget {
     return Wrap(
       runSpacing: AppSpacing.chipGap,
       children: [
-        for (final type in AuditEventType.entryRelevant)
+        for (final type in types)
           FractionallySizedBox(
             widthFactor: 0.5,
             child: Padding(

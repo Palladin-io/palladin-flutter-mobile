@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'dart:async';
@@ -33,6 +34,25 @@ import '../../features/secret_key/presentation/cubit/device_transfer_sender_cubi
 import '../../features/secret_key/presentation/cubit/secret_key_acquisition_cubit.dart';
 import '../../features/secret_key/data/services/emergency_kit_pdf_service.dart';
 
+import '../../features/vault/domain/entities/entry_entity.dart';
+import '../../features/mcp/data/datasources/mcp_remote_datasource.dart';
+import '../../features/mcp/data/repositories/mcp_repository_impl.dart';
+import '../../features/mcp/data/services/mcp_entry_reader.dart';
+import '../../features/mcp/data/services/mcp_dependency_service.dart';
+import '../../features/mcp/data/services/mcp_grant_service.dart';
+import '../../features/mcp/data/repositories/mcp_add_repository_impl.dart';
+import '../../features/mcp/data/services/mcp_new_server_sealer.dart';
+import '../../features/mcp/data/services/mcp_edit_sign_in.dart';
+import '../../features/mcp/data/services/mcp_session_revoker.dart';
+import '../../features/mcp/data/upstream/mcp_oauth_callbacks.dart';
+import '../../features/mcp/data/upstream/mcp_oauth_client.dart';
+import '../../features/mcp/data/upstream/mcp_upstream.dart';
+import '../../features/mcp/domain/repositories/mcp_add_repository.dart';
+import '../../features/mcp/data/services/mcp_server_editing.dart';
+import '../../features/mcp/data/services/mcp_state_key_rotation.dart';
+import '../../features/mcp/domain/repositories/mcp_repository.dart';
+import '../../features/mcp/presentation/cubit/mcp_server_cubit.dart';
+import '../../features/mcp/presentation/cubit/mcp_server_states_cubit.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -161,6 +181,7 @@ import '../../features/vault/data/export/protected_export_staging.dart';
 import '../../features/vault/data/export/export_serializers.dart';
 import '../../features/vault/data/export/canonical_export_service.dart';
 import '../../features/vault/data/services/encrypted_presentation_asset_service.dart';
+import '../../features/vault/data/services/entry_revision_floors.dart';
 import '../../features/vault/data/services/member_sync_cache.dart';
 import '../../features/vault/data/services/member_sync_service.dart';
 import '../../features/vault/data/services/member_sync_session_authority_provider.dart';
@@ -394,8 +415,22 @@ void configureDependencies(EnvConfig config) {
   // Custom-scheme and verified https app links. Singleton — owns the link
   // stream subscription for the whole session; the app-level listener routes
   // resolved links via GoRouter.
+  // The MCP sign-in callback is a verified https link on the same host; a
+  // missing host offers no sign-in.
+  getIt.registerLazySingleton<McpOAuthCallbacks>(
+    () => McpOAuthCallbacks(
+      redirectUri: switch (Uri.tryParse(config.sharingWebOrigin)) {
+        final origin? when origin.scheme == 'https' && origin.host.isNotEmpty =>
+          Uri.parse('${origin.origin}/oauth/mcp/callback'),
+        _ => null,
+      },
+    ),
+  );
   getIt.registerLazySingleton<DeepLinkService>(
-    () => DeepLinkService(webOrigin: config.sharingWebOrigin),
+    () => DeepLinkService(
+      webOrigin: config.sharingWebOrigin,
+      consume: getIt<McpOAuthCallbacks>().accept,
+    ),
   );
 
   // Default Vault provisioning
@@ -556,6 +591,18 @@ void configureDependencies(EnvConfig config) {
           : null,
     ),
   );
+  getIt.registerLazySingleton<SqliteEntryRevisionFloors>(
+    () => SqliteEntryRevisionFloors(
+      apiBaseUrl: config.apiBaseUrl,
+      accountId: () => getIt<SecureTokenStorage>().userId,
+    ),
+  );
+  getIt.registerLazySingleton<EntryRevisionFloors>(
+    () => getIt<SqliteEntryRevisionFloors>(),
+  );
+  getIt.registerLazySingleton<RevokedMcpGrants>(
+    () => getIt<SqliteEntryRevisionFloors>(),
+  );
   getIt.registerLazySingleton<MemberSyncSessionAuthorityProvider>(
     () => MemberSyncSessionAuthorityProvider(getIt<SecureTokenStorage>()),
   );
@@ -650,6 +697,7 @@ void configureDependencies(EnvConfig config) {
       autoFillMutationNotifier: getIt<AutoFillMutationNotifier>(),
       scriptPackages: getIt<ScriptExecutionPackageService>(),
       signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
+      revisionFloors: getIt<EntryRevisionFloors>(),
     ),
   );
   getIt.registerLazySingleton<ScriptAccessImpactService>(
@@ -761,6 +809,109 @@ void configureDependencies(EnvConfig config) {
       canonicalAdapter: getIt<CanonicalEntryDetailService>(),
     ),
   );
+  getIt.registerLazySingleton<McpEntryReader>(
+    () => McpEntryReader(
+      index: getIt<MemberSyncService>(),
+      entries: getIt<LocalCurrentEntryService>(),
+      sessions: getIt<VaultSessionStore>(),
+      floors: getIt<EntryRevisionFloors>(),
+      indexUpdates: getIt<MemberSyncService>().indexUpdates,
+    ),
+  );
+  getIt.registerLazySingleton<McpRemoteDatasource>(
+    () => McpRemoteDatasource(getIt<Dio>()),
+  );
+  getIt.registerLazySingleton<McpDependencyService>(
+    () => McpDependencyService(
+      remote: getIt<McpRemoteDatasource>(),
+      reader: getIt<McpEntryReader>(),
+      index: getIt<MemberSyncService>(),
+    ),
+  );
+  getIt.registerLazySingleton<McpGrantService>(
+    () => McpGrantService(
+      remote: getIt<McpRemoteDatasource>(),
+      grants: getIt<GrantsRemoteDatasource>(),
+      vaults: getIt<VaultRemoteDatasource>(),
+      keys: getIt<VaultRotationCryptoService>(),
+      reader: getIt<McpEntryReader>(),
+      discovery: getIt<AgentDiscoveryRemoteDatasource>(),
+      revoked: getIt<RevokedMcpGrants>(),
+    ),
+  );
+  getIt.registerLazySingleton<McpStateKeyRotation>(
+    () => McpStateKeyRotation(
+      remote: getIt<McpRemoteDatasource>(),
+      reader: getIt<McpEntryReader>(),
+      grants: getIt<McpGrantService>(),
+      canonical: getIt<CanonicalEntryDetailService>(),
+      floors: getIt<EntryRevisionFloors>(),
+      revoked: getIt<RevokedMcpGrants>(),
+    ),
+  );
+  getIt.registerLazySingleton<McpOAuthClient>(
+    () => McpOAuthClient(
+      upstream: McpUpstream(),
+      callbacks: getIt<McpOAuthCallbacks>(),
+      // The system browser, never a view inside the app (RFC 8252).
+      launch: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
+      clientName: 'Palladin',
+    ),
+  );
+  getIt.registerLazySingleton<McpRepository>(
+    () => McpRepositoryImpl(
+      editing: McpServerEditing(
+        remote: getIt<McpRemoteDatasource>(),
+        reader: getIt<McpEntryReader>(),
+        grants: getIt<McpGrantService>(),
+        canonical: getIt<CanonicalEntryDetailService>(),
+        floors: getIt<EntryRevisionFloors>(),
+        revoked: getIt<RevokedMcpGrants>(),
+        signIn: McpEditSignIn(
+          remote: getIt<McpRemoteDatasource>(),
+          oauth: getIt<McpOAuthClient>(),
+          revoker: McpSessionRevoker(),
+        ),
+      ),
+      rotation: getIt<McpStateKeyRotation>(),
+      revoked: getIt<RevokedMcpGrants>(),
+      remote: getIt<McpRemoteDatasource>(),
+      reader: getIt<McpEntryReader>(),
+      grants: getIt<McpGrantService>(),
+      canRepairGrants: () async {
+        const needed = Permissions.vaultManage | Permissions.grantManage;
+        final permissions = await getIt<AuthRepository>().getPermissions();
+        return (permissions & needed) == needed;
+      },
+    ),
+  );
+  getIt.registerLazySingleton<McpAddRepository>(
+    () => McpAddRepositoryImpl(
+      remote: getIt<McpRemoteDatasource>(),
+      reader: getIt<McpEntryReader>(),
+      vaults: getIt<VaultRemoteDatasource>(),
+      entries: getIt<EntryRemoteDatasource>(),
+      vaultCrypto: getIt<VaultCryptoService>(),
+      sealer: McpNewServerSealer(
+        entryCrypto: getIt<EntryV2CryptoService>(),
+        grants: getIt<McpGrantService>(),
+      ),
+      oauth: getIt<McpOAuthClient>(),
+      revoker: McpSessionRevoker(),
+    ),
+  );
+  getIt.registerLazySingleton<McpServerStatesCubit>(
+    () => McpServerStatesCubit(repository: getIt<McpRepository>()),
+  );
+  getIt.registerFactoryParam<McpServerCubit, EntryEntity, void>(
+    (entry, _) => McpServerCubit(
+      repository: getIt<McpRepository>(),
+      vaultId: entry.vaultId,
+      entryId: entry.id,
+      indexUpdates: getIt<MemberSyncService>().indexUpdates,
+      grants: getIt<GrantsRepository>(),
+    ),
+  );
   getIt.registerLazySingleton<SignInCandidateService>(
     () => SignInCandidateService(
       index: getIt<MemberSyncService>(),
@@ -851,6 +1002,7 @@ void configureDependencies(EnvConfig config) {
       index: getIt<MemberSyncService>(),
       sync: getIt<MemberEntryListService>(),
       restorer: getIt<CanonicalEntryDetailService>(),
+      mcp: getIt<McpRepository>(),
     ),
   );
   getIt.registerFactoryParam<RecentlyDeletedCubit, String, void>(
@@ -1025,6 +1177,10 @@ void configureDependencies(EnvConfig config) {
       canonical: getIt<CanonicalEntryDetailService>(),
       index: getIt<MemberSyncService>(),
       autoFill: getIt<AutoFillMutationNotifier>(),
+      mcpSealer: McpNewServerSealer(
+        entryCrypto: getIt<EntryV2CryptoService>(),
+        grants: getIt<McpGrantService>(),
+      ),
     ),
   );
   getIt.registerLazySingleton<SubmissionsCubit>(
@@ -1127,13 +1283,17 @@ void configureDependencies(EnvConfig config) {
       reasonResolver: getIt<GrantReasonResolver>(),
       entryLabelResolver: getIt<GrantEntryLabelResolver>(),
       vaultSessionStore: getIt<VaultSessionStore>(),
+      mcpGrants: getIt<McpGrantService>(),
     ),
   );
 
   // OrgGrantsCubit: factory per Approvals "history" segment mount so filter /
   // search state never leaks across visits.
   getIt.registerFactory<OrgGrantsCubit>(
-    () => OrgGrantsCubit(repository: getIt<GrantsRepository>()),
+    () => OrgGrantsCubit(
+      repository: getIt<GrantsRepository>(),
+      mcp: getIt<McpRepository>(),
+    ),
   );
 
   // Audit — data layer.
@@ -1151,6 +1311,9 @@ void configureDependencies(EnvConfig config) {
       vaultMembersRepository: getIt<VaultMembersRepository>(),
       memberIndex: getIt<MemberSyncService>(),
       grantsRepository: getIt<GrantsRepository>(),
+      // Resolved lazily: most logs have no MCP rows.
+      mcpToolNames: (vaultId, entryId) =>
+          getIt<McpRepository>().toolNames(vaultId, entryId),
     ),
   );
 

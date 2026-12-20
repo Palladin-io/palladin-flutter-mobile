@@ -572,6 +572,7 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
             onCopy: () => _copy(passkey.privateKey),
           ),
         );
+      case EntryType.mcp:
       case EntryType.unsupported:
         break;
     }
@@ -867,6 +868,7 @@ String _typeLabel(AppLocalizations l10n, EntryType type) => switch (type) {
   EntryType.script => l10n.entryTypeScript,
   EntryType.creditCard => l10n.entryTypeCreditCard,
   EntryType.passkey => l10n.entryTypePasskey,
+  EntryType.mcp => l10n.mcpType,
   EntryType.unsupported => l10n.entryTypeUnsupported,
 };
 

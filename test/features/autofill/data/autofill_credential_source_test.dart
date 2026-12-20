@@ -41,19 +41,23 @@ void main() {
     validateRequest: guard,
   );
 
-  test('a passkey or newer type is never a password candidate', () async {
-    index.values = [
-      syntheticAutoFillEntry('passkey', type: 4),
-      syntheticAutoFillEntry('future', type: -1),
-      syntheticAutoFillEntry('chosen'),
-    ];
-    expect((await candidates()).map((c) => c.entryId), ['chosen']);
-    final manual = await source.manualCandidates(
-      vaultIds: ['vault'],
-      validateRequest: guard,
-    );
-    expect(manual.map((c) => c.entryId), ['chosen']);
-  });
+  test(
+    'a passkey, an MCP server or a newer type is never a password candidate',
+    () async {
+      index.values = [
+        syntheticAutoFillEntry('passkey', type: 4),
+        syntheticAutoFillEntry('future', type: -1),
+        syntheticAutoFillEntry('mcp', type: 5),
+        syntheticAutoFillEntry('chosen'),
+      ];
+      expect((await candidates()).map((c) => c.entryId), ['chosen']);
+      final manual = await source.manualCandidates(
+        vaultIds: ['vault'],
+        validateRequest: guard,
+      );
+      expect(manual.map((c) => c.entryId), ['chosen']);
+    },
+  );
 
   for (final change in ['lease', 'entry', 'request']) {
     test(

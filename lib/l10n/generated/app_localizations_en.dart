@@ -6308,6 +6308,644 @@ class AppLocalizationsEn extends AppLocalizations {
       'New custom fields are not shared with agents.';
 
   @override
+  String get mcpType => 'MCP server';
+
+  @override
+  String get mcpTabTools => 'Tools';
+
+  @override
+  String get mcpFieldHost => 'Host';
+
+  @override
+  String get mcpFieldAuth => 'Authentication';
+
+  @override
+  String get mcpAuthOauth => 'OAuth';
+
+  @override
+  String get mcpAuthApiKey => 'API key';
+
+  @override
+  String get mcpFieldKeyEntry => 'Key entry';
+
+  @override
+  String get mcpFieldSignInCredential => 'Sign-in credential';
+
+  @override
+  String get mcpFieldReconnectByAgents => 'Reconnect';
+
+  @override
+  String get mcpAgentsCanReconnect => 'Agents can reconnect';
+
+  @override
+  String get mcpFieldToolChanges => 'Tool changes';
+
+  @override
+  String get mcpAutoApproveToolChanges => 'Auto-approve tool changes';
+
+  @override
+  String get mcpFieldStatus => 'Status';
+
+  @override
+  String get mcpStatusConnected => 'Connected';
+
+  @override
+  String get mcpStatusReconnectRecommended => 'Reconnect recommended';
+
+  @override
+  String get mcpStatusReconnectRequired => 'Reconnect required';
+
+  @override
+  String get mcpFieldLastRefresh => 'Last refresh';
+
+  @override
+  String get mcpFieldRefresh => 'Refresh';
+
+  @override
+  String get mcpRefreshManual => 'Manual';
+
+  @override
+  String mcpToolCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpErrorChanged => 'This server changed. Check it and try again.';
+
+  @override
+  String get mcpErrorUnverified => 'This server could not be verified.';
+
+  @override
+  String get mcpAccessRead => 'Read';
+
+  @override
+  String get mcpAccessWrite => 'Write';
+
+  @override
+  String get mcpAccessDestructive => 'Destructive';
+
+  @override
+  String get mcpAccessUnknown => 'Unknown';
+
+  @override
+  String get mcpToolsSearch => 'Search tools';
+
+  @override
+  String mcpToolsShown(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get mcpToolsNoMatches => 'No matching tools';
+
+  @override
+  String get mcpCatalogChanged => 'Changed';
+
+  @override
+  String get mcpRecentNew => 'New';
+
+  @override
+  String get mcpToolClassification => 'Classification';
+
+  @override
+  String get mcpAccessServerLabel => 'Server label';
+
+  @override
+  String get mcpToolTextReduced => 'Shortened description, not verified';
+
+  @override
+  String mcpToolsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools skipped',
+      one: '1 tool skipped',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpToolsSelectAll => 'Select all shown';
+
+  @override
+  String get mcpScopeAll => 'All tools';
+
+  @override
+  String get mcpScopeReadOnly => 'Read only';
+
+  @override
+  String get mcpScopeReadWrite => 'Read & write';
+
+  @override
+  String get mcpScopeSelectedOption => 'Selected tools';
+
+  @override
+  String mcpScopeSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String mcpScopeToolCount(int count, int total) {
+    return '$count of $total tools';
+  }
+
+  @override
+  String get mcpScopeToolsRequired => 'Select at least one tool.';
+
+  @override
+  String get mcpGrantScopeLabel => 'Scope';
+
+  @override
+  String get mcpGrantChangeScope => 'Change scope';
+
+  @override
+  String mcpUnmarkedTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Includes $count unmarked tools',
+      one: 'Includes 1 unmarked tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get grantsErrorChanged =>
+      'This access changed. Check it and try again.';
+
+  @override
+  String get mcpFieldSignInHost => 'Sign-in host';
+
+  @override
+  String get mcpFieldServerUrl => 'Server URL';
+
+  @override
+  String get mcpErrorBehind =>
+      'Palladin returned older data than this device has already seen. Changes are blocked.';
+
+  @override
+  String get mcpBehindTitle => 'Older data';
+
+  @override
+  String get mcpDependentsKey => 'These MCP servers stop working';
+
+  @override
+  String get mcpDependentsSignIn =>
+      'Agents can no longer sign in to these MCP servers';
+
+  @override
+  String get mcpDependentsUnchecked => 'Some MCP servers could not be checked.';
+
+  @override
+  String get mcpReviewServer => 'Server';
+
+  @override
+  String get mcpAddExtraHeaders => 'Extra headers';
+
+  @override
+  String mcpAgentKeyChanged(String agent) {
+    return '$agent now uses a different key. Revoke its access first, then grant it again.';
+  }
+
+  @override
+  String get mcpAgentKeyChangedAny =>
+      'The Agent now uses a different key. Revoke its access first, then grant it again.';
+
+  @override
+  String get mcpGrantExpired => 'This access has expired.';
+
+  @override
+  String get mcpAgentKeyLabel => 'Agent key';
+
+  @override
+  String get mcpAgentKeyNotApproved =>
+      'Not approved. Revoke access, then grant it again.';
+
+  @override
+  String get mcpCatalogAdded => 'Added';
+
+  @override
+  String get mcpCatalogRemoved => 'Removed';
+
+  @override
+  String get mcpCatalogBefore => 'Before';
+
+  @override
+  String get mcpCatalogAfter => 'After';
+
+  @override
+  String get mcpCatalogApprove => 'Approve change';
+
+  @override
+  String get mcpCatalogReject => 'Reject';
+
+  @override
+  String get mcpCatalogApprovedToast => 'Catalog change approved';
+
+  @override
+  String get mcpCatalogRejectedToast => 'Catalog change rejected';
+
+  @override
+  String get mcpCatalogPendingTitle => 'Pending catalog change';
+
+  @override
+  String get mcpCatalogApprovedTitle => 'Approved catalog';
+
+  @override
+  String get notifTitleMcpCatalogPending => 'Catalog change';
+
+  @override
+  String notifSubMcpCatalogPending(String agent) {
+    return 'Detected by $agent';
+  }
+
+  @override
+  String get mcpRotationPending =>
+      'Earlier access to this server has not been fully ended yet. New access is possible after that.';
+
+  @override
+  String get mcpReviewAccessTitle => 'MCP access request';
+
+  @override
+  String get mcpReviewAgent => 'Agent';
+
+  @override
+  String get mcpReviewRequested => 'Requested tools';
+
+  @override
+  String get mcpReviewAccessApproved => 'Access granted';
+
+  @override
+  String mcpToolsNotInCatalog(String tools) {
+    return 'Not in the catalog: $tools';
+  }
+
+  @override
+  String get mcpAccessNotEnded => 'The access could not be fully ended.';
+
+  @override
+  String get mcpToolUsedBy => 'Used by';
+
+  @override
+  String get mcpChipCatalogChange => 'Catalog change';
+
+  @override
+  String get mcpChipReconnect => 'Reconnect';
+
+  @override
+  String get mcpReviewSubmissionTitle => 'New MCP server';
+
+  @override
+  String mcpReviewGrantToAgent(String agent) {
+    return 'Grant access to $agent';
+  }
+
+  @override
+  String get mcpAddAccount => 'Account';
+
+  @override
+  String get mcpGrantDurationLabel => 'Duration';
+
+  @override
+  String get mcpReviewAccess => 'Access';
+
+  @override
+  String mcpReviewKeySeen(String agent) {
+    return '$agent may have seen this API key.';
+  }
+
+  @override
+  String get mcpAddKeyHeader => 'API key header';
+
+  @override
+  String get mcpFieldAddress => 'Address';
+
+  @override
+  String get mcpAccountUnknown => 'Unknown account';
+
+  @override
+  String get mcpProvidedByAgent => 'Provided by the agent';
+
+  @override
+  String mcpReviewKeyName(String name) {
+    return '$name API key';
+  }
+
+  @override
+  String get auditGroupMcp => 'MCP servers';
+
+  @override
+  String get auditEventMcpToolCalled => 'Tool called';
+
+  @override
+  String get auditEventMcpToolFailed => 'Tool call failed';
+
+  @override
+  String get auditEventMcpToolDenied => 'Tool call blocked';
+
+  @override
+  String get auditEventMcpTokenRefreshed => 'Token refreshed';
+
+  @override
+  String get auditEventMcpReconnectRequired => 'Reconnect required';
+
+  @override
+  String get auditEventMcpCatalogChanged => 'Catalog changed';
+
+  @override
+  String get auditEventMcpCatalogApproved => 'Catalog change approved';
+
+  @override
+  String get auditEventMcpConnected => 'Server connected';
+
+  @override
+  String auditSentenceMcpToolCalled(String agent, String tool) {
+    return '$agent called $tool';
+  }
+
+  @override
+  String auditSentenceMcpToolFailed(String agent, String tool) {
+    return '$agent call to $tool failed';
+  }
+
+  @override
+  String auditSentenceMcpToolDenied(String agent, String tool) {
+    return '$agent blocked from calling $tool';
+  }
+
+  @override
+  String auditSentenceMcpTokenRefreshed(String actor, String entry) {
+    return 'Token for $entry refreshed by $actor';
+  }
+
+  @override
+  String auditSentenceMcpReconnectRequired(String entry) {
+    return '$entry requires reconnecting';
+  }
+
+  @override
+  String auditSentenceMcpCatalogChanged(String summary) {
+    return 'Catalog changed · $summary';
+  }
+
+  @override
+  String auditSentenceMcpCatalogApproved(String actor, String entry) {
+    return 'Catalog change in $entry approved by $actor';
+  }
+
+  @override
+  String auditSentenceMcpConnected(String actor, String entry) {
+    return '$entry connected by $actor';
+  }
+
+  @override
+  String get auditEventMcpReconnected => 'Reconnected';
+
+  @override
+  String get auditEventMcpReconnectFailed => 'Reconnect failed';
+
+  @override
+  String auditSentenceMcpReconnected(String actor) {
+    return 'Reconnected · $actor';
+  }
+
+  @override
+  String auditSentenceMcpReconnectFailed(String actor, String reason) {
+    return 'Reconnect failed · $actor · $reason';
+  }
+
+  @override
+  String get auditMcpReasonAttemptLimit => 'attempt limit';
+
+  @override
+  String get auditEventMcpSettingsChanged => 'Settings changed';
+
+  @override
+  String auditSentenceMcpSettingsChanged(
+    String setting,
+    String value,
+    String actor,
+  ) {
+    return '$setting: $value · $actor';
+  }
+
+  @override
+  String get auditValueOn => 'on';
+
+  @override
+  String get auditValueOff => 'off';
+
+  @override
+  String get auditMcpReasonAccountUnverifiable => 'account not confirmed';
+
+  @override
+  String get auditEventMcpToolInterrupted => 'Interrupted';
+
+  @override
+  String auditSentenceMcpToolInterrupted(String agent, String tool) {
+    return 'Interrupted, result unknown · $agent · $tool';
+  }
+
+  @override
+  String get auditEventMcpCatalogRejected => 'Catalog change rejected';
+
+  @override
+  String auditSentenceMcpCatalogRejected(String entry, String actor) {
+    return 'Catalog change in $entry rejected by $actor';
+  }
+
+  @override
+  String get auditEventMcpToolClassificationChanged => 'Classification changed';
+
+  @override
+  String auditSentenceMcpToolClassificationChanged(
+    String tool,
+    String from,
+    String to,
+    String actor,
+  ) {
+    return '$tool: $from → $to · $actor';
+  }
+
+  @override
+  String get auditEventGrantUpdated => 'Access changed';
+
+  @override
+  String auditSentenceGrantUpdated(
+    String agent,
+    String entry,
+    String from,
+    String to,
+  ) {
+    return 'Access of $agent to $entry: $from → $to';
+  }
+
+  @override
+  String auditMcpCatalogAdded(int count) {
+    return '$count added';
+  }
+
+  @override
+  String auditMcpCatalogChanged(int count) {
+    return '$count changed';
+  }
+
+  @override
+  String auditMcpCatalogRemoved(int count) {
+    return '$count removed';
+  }
+
+  @override
+  String get auditDetailMcpTool => 'Tool';
+
+  @override
+  String get auditDetailMcpReason => 'Reason';
+
+  @override
+  String get auditMcpReasonOutsideScope => 'outside grant scope';
+
+  @override
+  String get auditMcpReasonCatalogApprovalPending => 'tool change not approved';
+
+  @override
+  String get auditMcpReasonSecretInArguments => 'secret in the arguments';
+
+  @override
+  String get auditMcpReasonSignInFailed => 'sign-in failed';
+
+  @override
+  String get auditMcpReasonSignInTimeout => 'sign-in timed out';
+
+  @override
+  String get auditMcpReasonProviderError => 'provider error';
+
+  @override
+  String get auditMcpReasonPkceUnsupported => 'provider does not support PKCE';
+
+  @override
+  String get auditMcpReasonResourceMismatch => 'different server address';
+
+  @override
+  String get auditMcpReasonIssuerMismatch => 'different sign-in provider';
+
+  @override
+  String get auditMcpReasonScopeExceeded => 'different scopes';
+
+  @override
+  String get auditMcpReasonAccountMismatch => 'different account';
+
+  @override
+  String get auditMcpReasonSignInEntryUnavailable =>
+      'sign-in credential unavailable';
+
+  @override
+  String mcpHostChangeTitle(String name) {
+    return 'Change the host for $name?';
+  }
+
+  @override
+  String mcpHostChangeBody(String current, String next) {
+    return 'Current host: $current\nNew host: $next';
+  }
+
+  @override
+  String get mcpHostChangeKey => 'The API key will be sent to the new host.';
+
+  @override
+  String get mcpHostHeadersKeep => 'Keep';
+
+  @override
+  String get mcpHostHeadersRemove => 'Remove';
+
+  @override
+  String mcpEndPreviousSession(String server) {
+    return 'End the previous session at $server.';
+  }
+
+  @override
+  String get mcpErrorExtraHeadersUndecided =>
+      'Choose whether the extra headers go to the new host.';
+
+  @override
+  String get mcpIconAutomatic => 'Automatic icon';
+
+  @override
+  String get mcpAddUrlLabel => 'Server URL or JSON config';
+
+  @override
+  String get mcpAddInvalidInput =>
+      'Enter an HTTPS URL or an mcpServers JSON config.';
+
+  @override
+  String get mcpAddContinue => 'Continue';
+
+  @override
+  String get mcpAddDetecting => 'Detecting';
+
+  @override
+  String get mcpAddNewKey => 'New key';
+
+  @override
+  String get mcpAddExistingKey => 'Existing key';
+
+  @override
+  String get mcpAddTest => 'Test connection';
+
+  @override
+  String get mcpAddKeyRejected => 'The server rejected this key.';
+
+  @override
+  String get mcpAddTryAgain => 'Try again';
+
+  @override
+  String get mcpAddLocalAddress =>
+      'Local and private addresses are not supported.';
+
+  @override
+  String get mcpAddNoRemoteServer => 'This config has no remote server.';
+
+  @override
+  String get mcpAddPlaceholder => 'Replace the placeholders in the address.';
+
+  @override
+  String get mcpAddAuthNotRequired =>
+      'This server accepts requests without signing in.';
+
+  @override
+  String get mcpAddTimeout => 'The server did not answer in time.';
+
+  @override
+  String get mcpAddTooLarge => 'The server lists too many tools.';
+
+  @override
+  String get mcpAddInvalidResponse => 'The server answer could not be read.';
+
+  @override
+  String get mcpAddOAuthRefused =>
+      'The server sign-in does not meet the security rules. Use an API key.';
+
+  @override
+  String get mcpAddSignIn => 'Sign in';
+
+  @override
+  String get mcpAddWaiting => 'Waiting for sign-in';
+
+  @override
+  String get mcpAddNotCompleted => 'Sign-in not completed';
+
+  @override
+  String get mcpAddUseApiKey => 'Use an API key';
+
+  @override
+  String get mcpErrorSignInUnavailable => 'This address offers no sign-in';
+
+  @override
   String get entryTypePasskey => 'Passkey';
 
   @override

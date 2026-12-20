@@ -202,7 +202,8 @@ class ImportCsvParser {
         final type = row['type']?.trim() ?? '';
         return row.containsKey('historical') &&
             type.isNotEmpty &&
-            !EntryTypeExtension.parse(type).isTransferable;
+            !(EntryTypeExtension.parse(type).isGeneric &&
+                EntryTypeExtension.parse(type).isTransferable);
       },
     ),
     // Generic / Chromium fallback — name,url,username,password[,note].

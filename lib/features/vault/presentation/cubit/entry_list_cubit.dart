@@ -7,7 +7,6 @@ import '../../domain/exceptions/entry_exceptions.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../../data/services/member_entry_list_service.dart';
 import 'entry_list_state.dart';
-import '../../../../core/url/credential_host.dart';
 
 export 'entry_list_state.dart';
 
@@ -52,27 +51,10 @@ class EntryListCubit extends Cubit<EntryListState> {
         vaultId: vaultId,
         memberPrivateKey: memberPrivateKey,
       );
-      final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
       emit(
         EntryListLoaded(
           indexed
-              .map(
-                (entry) => EntryEntity(
-                  id: entry.entryId,
-                  vaultId: vaultId,
-                  label: entry.memberLabel,
-                  icon: entry.iconReference,
-                  type: EntryTypeExtension.fromWire(entry.entryType),
-                  urlDomain: _hostname(entry.autofillDomains.firstOrNull),
-                  username: entry.username,
-                  createdAt: epoch,
-                  updatedAt: epoch,
-                  lifecycleState: entry.state,
-                  currentRevision: entry.revision,
-                  currentKeyVersion: entry.currentKeyVersion,
-                  corrupt: entry.corrupt,
-                ),
-              )
+              .map((entry) => entry.toEntity(vaultId))
               .toList(growable: false),
         ),
       );
@@ -87,11 +69,6 @@ class EntryListCubit extends Cubit<EntryListState> {
       );
       emit(const EntryListError(EntryErrorKind.unknown));
     }
-  }
-
-  static String? _hostname(String? url) {
-    if (url == null || url.isEmpty) return null;
-    return credentialHost(url);
   }
 
   void lock() {
@@ -159,7 +136,7 @@ class EntryListCubit extends Cubit<EntryListState> {
       return;
     }
     if (current.entries.any(
-      (entry) => entry.id == entryId && entry.type == EntryType.unsupported,
+      (entry) => entry.id == entryId && !entry.type.isGeneric,
     )) {
       return;
     }

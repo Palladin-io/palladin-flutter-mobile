@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../mcp/presentation/cubit/mcp_server_states_cubit.dart';
+import '../../../mcp/presentation/widgets/mcp_attention_badge.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../passkey_subtitle.dart';
@@ -26,6 +29,7 @@ class EntryListCard extends StatelessWidget {
     this.enabled = true,
     this.loadUsername,
     this.compact = false,
+    this.mcpStates,
   }) : selectionOnly = false,
        selected = false;
 
@@ -46,7 +50,8 @@ class EntryListCard extends StatelessWidget {
        onToggleFieldReveal = null,
        onCopy = null,
        onShare = null,
-       vaultName = null;
+       vaultName = null,
+       mcpStates = null;
 
   final bool compact;
   final EntryEntity entry;
@@ -64,6 +69,9 @@ class EntryListCard extends StatelessWidget {
   final bool selected;
   final Future<String?> Function()? loadUsername;
 
+  /// Attention badges of MCP server rows; null where the member cannot see
+  /// server states.
+  final McpServerStatesCubit? mcpStates;
   bool get _showsUsername =>
       entry.type == EntryType.credential || entry.type == EntryType.passkey;
 
@@ -91,8 +99,12 @@ class EntryListCard extends StatelessWidget {
         entry.lifecycleState == MemberEntryState.active &&
         !entry.corrupt;
     final unsupported = entry.type == EntryType.unsupported;
+    // A cut MCP host could read as a known service; it wraps instead.
+    final wrapHost = entry.type == EntryType.mcp;
     final title = entry.corrupt && entry.label.isEmpty
         ? l10n.entryUnreadable
+        : entry.type == EntryType.mcp
+        ? isolatedSuppliedText(entry.label)
         : entry.label;
     final meta = entry.corrupt
         ? l10n.entryCorruptProjection
@@ -100,7 +112,10 @@ class EntryListCard extends StatelessWidget {
         ? l10n.entryTypeUnsupported
         : switch (entry.lifecycleState) {
             MemberEntryState.active =>
-              (_showsUsername ? null : vaultName) ??
+              // An MCP server is recognised by its host, as a login by its account.
+              (_showsUsername || entry.type == EntryType.mcp
+                      ? null
+                      : vaultName) ??
                   entry.urlDomain ??
                   entry.description ??
                   '',
@@ -145,15 +160,28 @@ class EntryListCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.onSurface(brightness),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.onSurface(brightness),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (mcpStates case final states?
+                                    when entry.type == EntryType.mcp &&
+                                        interactive)
+                                  McpAttentionBadge(
+                                    states: states,
+                                    entryId: entry.id,
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: AppSpacing.xs),
                             if (_showsUsername &&
@@ -175,8 +203,10 @@ class EntryListCard extends StatelessWidget {
                             else
                               Text(
                                 meta.isEmpty ? '—' : meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                maxLines: wrapHost ? null : 1,
+                                overflow: wrapHost
+                                    ? null
+                                    : TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.onSurfaceSubtle(brightness),
                                   fontSize: 12,
@@ -252,8 +282,10 @@ class EntryListCard extends StatelessWidget {
                             else
                               Text(
                                 meta.isEmpty ? '—' : meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                maxLines: wrapHost ? null : 1,
+                                overflow: wrapHost
+                                    ? null
+                                    : TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.onSurfaceMuted(brightness),
                                   fontSize: compact ? 12 : 13,
@@ -268,8 +300,8 @@ class EntryListCard extends StatelessWidget {
                                   : (entry.urlDomain?.isNotEmpty == true
                                         ? entry.urlDomain!
                                         : '—'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: wrapHost ? null : 1,
+                              overflow: wrapHost ? null : TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: AppColors.onSurfaceSubtle(brightness),
                                 fontSize: 12,

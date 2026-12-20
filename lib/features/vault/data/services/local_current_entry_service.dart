@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
@@ -101,40 +103,25 @@ class LocalCurrentEntryService {
     Map<String, dynamic>? adaptedPayload;
     var returningSnapshot = false;
     try {
-      if (expected?.type == EntryType.unsupported) {
-        throw const FormatException('Unsupported Entry type');
+      if (expected?.type.isGeneric == false) {
+        throw const FormatException('Entry type has its own read flow');
       }
       preparationAuthority?.requireProvider(_authorityProvider);
       final authority =
           preparationAuthority?.claims ?? await _authorityProvider.current();
-      final material = await _reader.readCurrent(
+      final material = await _readActive(
         vaultId: vaultId,
         entryId: entryId,
         authority: authority,
+        expected: expected,
+        onRead: preparationAuthority?.validateCurrent,
       );
-      preparationAuthority?.validateCurrent();
-      if (material == null) {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.notFound,
-        );
-      }
       final item = material.item;
-      if ((expected != null &&
-              (item.currentRevision != expected.currentRevision ||
-                  item.currentKeyVersion != expected.currentKeyVersion)) ||
-          item.state != 'active') {
-        throw const CanonicalEntryDetailException(
-          CanonicalEntryDetailError.conflict,
-        );
-      }
-      vaultKey = await _vaultKeys.openMemberVaultKey(
-        material.memberVaultKey,
+      vaultKey = await _openVaultKey(
+        vaultId,
+        material,
+        authority,
         memberPrivateKey,
-        memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
-        expectedOrganizationId: authority.organizationId,
-        expectedVaultId: vaultId,
-        expectedVaultKeyVersion: material.accessContext.vaultKeyVersion,
-        expectedMemberKeyGeneration: material.accessContext.memberKeyGeneration,
       );
       preparationAuthority?.validateCurrent();
       canonical = await _entryCrypto.openMemberSecret(
@@ -204,4 +191,106 @@ class LocalCurrentEntryService {
       vaultKey?.dispose();
     }
   }
+
+  /// Opens the current MemberSecret as bytes, only at exactly the revision and
+  /// key version of [expected]. The caller wipes the returned buffer.
+  Future<Uint8List> openSecretBytes({
+    required EntryEntity expected,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async {
+    core.SecretKeyHandle? vaultKey;
+    Uint8List? bytes;
+    try {
+      final authority = await _authorityProvider.current();
+      final material = await _readActive(
+        vaultId: expected.vaultId,
+        entryId: expected.id,
+        authority: authority,
+        expected: expected,
+      );
+      vaultKey = await _openVaultKey(
+        expected.vaultId,
+        material,
+        authority,
+        memberPrivateKey,
+      );
+      bytes = await _entryCrypto.openMemberSecretBytes(
+        entryKey: material.item.entryKey!,
+        memberSecret: material.item.memberSecret!,
+        vaultKey: vaultKey,
+        organizationId: authority.organizationId,
+        vaultId: expected.vaultId,
+        entryId: expected.id,
+      );
+      await _reader.revalidateCurrent(
+        vaultId: expected.vaultId,
+        entryId: expected.id,
+        material: material,
+        authority: authority,
+      );
+      final result = bytes;
+      bytes = null;
+      return result;
+    } on LocalMemberEntryReadInvalidatedException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.conflict,
+      );
+    } on FormatException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } on EnvelopeException {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.corrupt,
+      );
+    } finally {
+      bytes?.fillRange(0, bytes.length, 0);
+      vaultKey?.dispose();
+    }
+  }
+
+  Future<LocalMemberEntryMaterial> _readActive({
+    required String vaultId,
+    required String entryId,
+    required MemberSyncSessionAuthority authority,
+    EntryEntity? expected,
+    void Function()? onRead,
+  }) async {
+    final material = await _reader.readCurrent(
+      vaultId: vaultId,
+      entryId: entryId,
+      authority: authority,
+    );
+    onRead?.call();
+    if (material == null) {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.notFound,
+      );
+    }
+    final item = material.item;
+    if ((expected != null &&
+            (item.currentRevision != expected.currentRevision ||
+                item.currentKeyVersion != expected.currentKeyVersion)) ||
+        item.state != 'active') {
+      throw const CanonicalEntryDetailException(
+        CanonicalEntryDetailError.conflict,
+      );
+    }
+    return material;
+  }
+
+  Future<core.SecretKeyHandle> _openVaultKey(
+    String vaultId,
+    LocalMemberEntryMaterial material,
+    MemberSyncSessionAuthority authority,
+    core.SecretKeyHandle memberPrivateKey,
+  ) => _vaultKeys.openMemberVaultKey(
+    material.memberVaultKey,
+    memberPrivateKey,
+    memberKeyVersion: MemberKeyAuthority.of(memberPrivateKey).keyVersion,
+    expectedOrganizationId: authority.organizationId,
+    expectedVaultId: vaultId,
+    expectedVaultKeyVersion: material.accessContext.vaultKeyVersion,
+    expectedMemberKeyGeneration: material.accessContext.memberKeyGeneration,
+  );
 }

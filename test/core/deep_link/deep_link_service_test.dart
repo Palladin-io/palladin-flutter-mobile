@@ -1,3 +1,6 @@
+import 'package:mocktail/mocktail.dart';
+import 'package:app_links/app_links.dart';
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/deep_link/deep_link_service.dart';
 
@@ -24,8 +27,9 @@ void main() {
   });
 
   test('ignores an unknown host', () {
-    final route =
-        service.routeForUri(Uri.parse('palladin://something-else?token=abc'));
+    final route = service.routeForUri(
+      Uri.parse('palladin://something-else?token=abc'),
+    );
     expect(route, isNull);
   });
 
@@ -71,4 +75,32 @@ void main() {
       );
     });
   });
+
+  test(
+    'a consumed link, such as a sign-in callback, is never routed',
+    () async {
+      final links = StreamController<Uri>();
+      final appLinks = _AppLinks();
+      when(() => appLinks.uriLinkStream).thenAnswer((_) => links.stream);
+      final callback = Uri.parse(
+        'https://palladin.example/oauth/mcp/callback?code=c&state=s',
+      );
+      final service = DeepLinkService(
+        appLinks: appLinks,
+        webOrigin: 'https://palladin.example',
+        consume: (uri) => uri.path == '/oauth/mcp/callback',
+      );
+      final routes = <String>[];
+      service.listen(routes.add);
+      links
+        ..add(callback)
+        ..add(Uri.parse('palladin://verify-email?token=t'));
+      await pumpEventQueue();
+      expect(routes, ['/verify-email?token=t']);
+      service.dispose();
+      await links.close();
+    },
+  );
 }
+
+class _AppLinks extends Mock implements AppLinks {}

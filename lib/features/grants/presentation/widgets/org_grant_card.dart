@@ -1,3 +1,4 @@
+import '../../../../core/utils/supplied_text.dart';
 import '../../../../core/widgets/status_badge.dart';
 import 'package:flutter/material.dart';
 
@@ -6,6 +7,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/card_action_footer.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/presentation/widgets/agent_avatar.dart';
+import '../../../mcp/domain/entities/mcp_server.dart';
+import '../../../mcp/presentation/mcp_format.dart';
 import '../../domain/entities/grant.dart';
 import '../grant_method_label.dart';
 import 'grant_format.dart';
@@ -26,6 +29,11 @@ class OrgGrantCard extends StatelessWidget {
     required this.onShowActiveGrant,
     required this.onViewContext,
     this.isRevoking = false,
+    this.isChangingScope = false,
+    this.onChangeScope,
+    this.coversMcpServer = false,
+    this.canManage = true,
+    this.agentKeyNotApproved = false,
   });
 
   final Grant grant;
@@ -35,6 +43,20 @@ class OrgGrantCard extends StatelessWidget {
   final VoidCallback onShowActiveGrant;
   final VoidCallback onViewContext;
   final bool isRevoking;
+  final bool isChangingScope;
+
+  /// Offers "Change scope" next to Revoke.
+  final VoidCallback? onChangeScope;
+
+  /// The card is shown for one MCP server, so whole-Vault access is access to
+  /// all its tools.
+  final bool coversMcpServer;
+
+  /// False hides every action of a member who may not manage access.
+  final bool canManage;
+
+  /// The Agent's key is not the one a member approved; only a revoke helps.
+  final bool agentKeyNotApproved;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +64,11 @@ class OrgGrantCard extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final isFull = grant.scope == GrantScope.full;
     final reason = orgGrantContextualReason(l10n, grant);
+    final toolScope =
+        grant.mcpScope ??
+        (isFull && coversMcpServer
+            ? const McpGrantScope(McpScopeKind.all)
+            : null);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -85,6 +112,14 @@ class OrgGrantCard extends StatelessWidget {
                     label: l10n.orgGrantRowAccess,
                     value: orgGrantAccessSummary(l10n, grant),
                   ),
+                  if (toolScope != null) ...[
+                    const SizedBox(height: AppSpacing.innerGap),
+                    GrantDetailRow(
+                      label: l10n.mcpGrantScopeLabel,
+                      value: mcpScopeSummary(l10n, toolScope),
+                      maxLines: 3,
+                    ),
+                  ],
                   if (grant.methods.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.innerGap),
                     GrantDetailRow(
@@ -96,19 +131,30 @@ class OrgGrantCard extends StatelessWidget {
                   ],
                   const SizedBox(height: AppSpacing.innerGap),
                   GrantDetailRow(label: reason.label, value: reason.text),
+                  if (agentKeyNotApproved) ...[
+                    const SizedBox(height: AppSpacing.innerGap),
+                    GrantDetailRow(
+                      label: l10n.mcpAgentKeyLabel,
+                      value: l10n.mcpAgentKeyNotApproved,
+                      maxLines: null,
+                    ),
+                  ],
                 ],
               ),
             ),
-            _Footer(
-              grant: grant,
-              isRevoking: isRevoking,
-              onRevoke: onRevoke,
-              onRegrant: onRegrant,
-              onReviewPending: onReviewPending,
-              onShowActiveGrant: onShowActiveGrant,
-              onViewContext: onViewContext,
-              brightness: brightness,
-            ),
+            if (canManage)
+              _Footer(
+                grant: grant,
+                isRevoking: isRevoking,
+                isChangingScope: isChangingScope,
+                onRevoke: onRevoke,
+                onChangeScope: onChangeScope,
+                onRegrant: onRegrant,
+                onReviewPending: onReviewPending,
+                onShowActiveGrant: onShowActiveGrant,
+                onViewContext: onViewContext,
+                brightness: brightness,
+              ),
           ],
         ),
       ),
@@ -116,7 +162,13 @@ class OrgGrantCard extends StatelessWidget {
   }
 
   String _entryValue(AppLocalizations l10n) {
-    final entry = grant.entryLabel ?? l10n.grantEntryUnknown;
+    final label = grant.entryLabel;
+    // An MCP server's name may come from an Agent's submission.
+    final entry = label == null
+        ? l10n.grantEntryUnknown
+        : grant.scope == GrantScope.mcpAccess
+        ? isolatedSuppliedText(label)
+        : label;
     final vault = grant.vaultName;
     return vault != null && vault.isNotEmpty ? '$entry · $vault' : entry;
   }
@@ -259,7 +311,9 @@ class _Footer extends StatelessWidget {
   const _Footer({
     required this.grant,
     required this.isRevoking,
+    required this.isChangingScope,
     required this.onRevoke,
+    required this.onChangeScope,
     required this.onRegrant,
     required this.onReviewPending,
     required this.onShowActiveGrant,
@@ -269,7 +323,9 @@ class _Footer extends StatelessWidget {
 
   final Grant grant;
   final bool isRevoking;
+  final bool isChangingScope;
   final VoidCallback onRevoke;
+  final VoidCallback? onChangeScope;
   final VoidCallback onRegrant;
   final VoidCallback onReviewPending;
   final VoidCallback onShowActiveGrant;
@@ -293,16 +349,41 @@ class _Footer extends StatelessWidget {
     }
 
     if (grant.canRevoke) {
+      final revoke = CardRevokeButton(
+        label: l10n.grantsRevoke,
+        busy: isRevoking,
+        onPressed: onRevoke,
+      );
+      if (onChangeScope == null) return CardActionFooter(child: revoke);
       return CardActionFooter(
-        child: CardRevokeButton(
-          label: l10n.grantsRevoke,
-          busy: isRevoking,
-          onPressed: onRevoke,
+        child: Row(
+          children: [
+            Expanded(
+              child: CardFooterAction(
+                label: l10n.mcpGrantChangeScope,
+                icon: Icons.edit_outlined,
+                color: AppColors.onSurfaceMuted(brightness),
+                loading: isChangingScope,
+                onPressed: isRevoking || isChangingScope ? null : onChangeScope,
+              ),
+            ),
+            SizedBox(
+              height: AppSpacing.controlHeight,
+              child: VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: AppColors.cardBorder(brightness),
+              ),
+            ),
+            Expanded(child: revoke),
+          ],
         ),
       );
     }
 
-    if (grant.canGrantAgain && grant.scope != GrantScope.unknown) {
+    if (grant.canGrantAgain &&
+        grant.scope != GrantScope.unknown &&
+        grant.scope != GrantScope.mcpAccess) {
       return CardActionFooter(
         child: CardFooterAction(
           label: l10n.approvalRegrant,

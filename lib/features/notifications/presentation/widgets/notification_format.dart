@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/supplied_text.dart';
+
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
@@ -50,6 +52,8 @@ String notificationTypeName(AppLocalizations l10n, String type) {
       return l10n.notifTitleEntryShareReceived;
     case 'submission_pending':
       return l10n.notifTitleSubmissionPending;
+    case 'mcp_catalog_pending':
+      return l10n.notifTitleMcpCatalogPending;
     case 'submission_resolved':
       return l10n.notifTitleSubmissionResolved;
     default:
@@ -81,6 +85,8 @@ String notificationSubtitle(AppLocalizations l10n, InboxNotification n) {
       return l10n.notifSubCredentialStale(agent);
     case 'submission_pending':
       return l10n.notifSubSubmissionPending(agent);
+    case 'mcp_catalog_pending':
+      return l10n.notifSubMcpCatalogPending(agent);
     case 'submission_resolved':
       return agent;
     case 'grant_revoked':
@@ -129,6 +135,14 @@ List<({String label, String value})> notificationRows(
       ];
     case 'agent_pending':
       return _agentRows(l10n, n);
+    case 'mcp_catalog_pending':
+      // The payload carries ids only; names come from the local index.
+      return [
+        (
+          label: l10n.mcpReviewServer,
+          value: entry.isEmpty ? dash : isolatedSuppliedText(entry),
+        ),
+      ];
     case 'submission_pending':
     case 'submission_resolved':
       return [
@@ -145,6 +159,7 @@ List<({String label, String value})> notificationRows(
           value: switch (_str(n, 'submissionEntryType')) {
             'key' => l10n.submissionTypeKey,
             'credential' => l10n.submissionTypeCredential,
+            'mcp' => l10n.mcpType,
             _ => dash,
           },
         ),
@@ -299,6 +314,7 @@ bool notificationUsesAgentAvatar(InboxNotification n) {
     case 'agent_approved':
     case 'submission_pending':
     case 'submission_resolved':
+    case 'mcp_catalog_pending':
       return true;
     default:
       return false;
@@ -483,3 +499,13 @@ String _humanize(String type) {
       .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
       .join(' ');
 }
+
+/// Whether the primary action opens a review screen instead of approving at
+/// once: submissions, MCP catalog changes and MCP access requests, which the
+/// pending grant's type marks as [mcpAccess].
+bool notificationOpensReview(InboxNotification n, {required bool mcpAccess}) =>
+    switch (n.type) {
+      'submission_pending' || 'mcp_catalog_pending' => true,
+      'grant_pending' => mcpAccess,
+      _ => false,
+    };

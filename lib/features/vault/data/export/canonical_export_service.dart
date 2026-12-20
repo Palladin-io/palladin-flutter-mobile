@@ -73,7 +73,7 @@ final class CanonicalExportService {
               .toList(growable: false)
             ..sort((left, right) => left.entryId.compareTo(right.entryId));
       final selected = inScope
-          .where((entry) => entry.type.isTransferable)
+          .where((entry) => entry.type.isGeneric && entry.type.isTransferable)
           .toList(growable: false);
       if (selected.isEmpty) {
         throw ExportException(

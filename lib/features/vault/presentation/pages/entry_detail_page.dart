@@ -20,6 +20,7 @@ import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../../core/widgets/app_fab.dart';
 import '../../../approval/presentation/widgets/grant_access_sheet.dart';
 import '../../../audit/presentation/widgets/entry_logs_tab.dart';
+import '../../../mcp/presentation/pages/mcp_entry_detail_page.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/entry_agents_cubit.dart';
@@ -80,6 +81,7 @@ class EntryDetailPage extends StatelessWidget {
     required EntryEntity entry,
     String? wrappedVK,
     bool openAgentsTab = false,
+    bool openMcpTools = false,
     bool showSharing = false,
   }) {
     final inShell =
@@ -90,14 +92,20 @@ class EntryDetailPage extends StatelessWidget {
     ).push<EntryDetailResult>(
       MaterialPageRoute(
         builder: (_) {
-          final page = entry.type == EntryType.unsupported
-              ? UnsupportedEntryPage(entry: entry)
-              : EntryDetailPage(
-                  entry: entry,
-                  wrappedVK: wrappedVK,
-                  openAgentsTab: openAgentsTab,
-                  showSharing: showSharing,
-                );
+          final page = switch (entry.type) {
+            EntryType.mcp => McpEntryDetailPage(
+              entry: entry,
+              openAgentsTab: openAgentsTab,
+              openToolsTab: openMcpTools,
+            ),
+            EntryType.unsupported => UnsupportedEntryPage(entry: entry),
+            _ => EntryDetailPage(
+              entry: entry,
+              wrappedVK: wrappedVK,
+              openAgentsTab: openAgentsTab,
+              showSharing: showSharing,
+            ),
+          };
           return inShell
               ? Column(
                   children: [

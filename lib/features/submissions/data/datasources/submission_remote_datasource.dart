@@ -39,6 +39,11 @@ class SubmissionRemoteDatasource {
     Map<String, dynamic> body,
   ) => _decision(submissionId, 'approve-new', body);
 
+  Future<Response<Map<String, dynamic>>> approveNewMcp(
+    String submissionId,
+    Map<String, dynamic> body,
+  ) => _decision(submissionId, 'approve-new-mcp', body);
+
   Future<Response<Map<String, dynamic>>> approveUpdate(
     String submissionId,
     Map<String, dynamic> body,

@@ -222,6 +222,7 @@ abstract final class EntryVisuals {
   static const String defaultIconName = 'vpn_key';
   static const String defaultColorHex = '#10B981';
   static const IconData unsupportedIcon = Icons.help_outline;
+  static const IconData mcpIcon = Icons.dns;
 
   /// Preset icon name that best represents an entry [type] — used as the
   /// default when the user hasn't picked a custom icon (globe for logins,
@@ -232,6 +233,7 @@ abstract final class EntryVisuals {
     EntryType.script => 'terminal',
     EntryType.creditCard => 'credit_card',
     EntryType.passkey => 'passkey',
+    EntryType.mcp => 'dns',
     EntryType.unsupported => defaultIconName,
   };
 

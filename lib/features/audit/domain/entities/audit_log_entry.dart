@@ -63,6 +63,7 @@ enum AuditEventGroup {
   agentLifecycle,
   apiKeys,
   orgAccount,
+  mcpServers,
 }
 
 /// The catalogue of audit event types emitted by the backend. The wire
@@ -79,6 +80,7 @@ enum AuditEventType {
   grantConsumed('grant.consumed', AuditEventGroup.grants),
   grantExpired('grant.expired', AuditEventGroup.grants),
   grantSuperseded('grant.superseded', AuditEventGroup.grants),
+  grantUpdated('grant.updated', AuditEventGroup.grants),
   credentialAccessed('credential.accessed', AuditEventGroup.credentialAccess),
   credentialAccessDenied(
     'credential.access-denied',
@@ -164,6 +166,22 @@ enum AuditEventType {
     'account.recovery-completed',
     AuditEventGroup.orgAccount,
   ),
+  mcpToolCalled('mcp.tool-called', AuditEventGroup.mcpServers),
+  mcpToolFailed('mcp.tool-failed', AuditEventGroup.mcpServers),
+  mcpToolDenied('mcp.tool-denied', AuditEventGroup.mcpServers),
+  mcpConnected('mcp.connected', AuditEventGroup.mcpServers),
+  mcpReconnected('mcp.reconnected', AuditEventGroup.mcpServers),
+  mcpReconnectRequired('mcp.reconnect-required', AuditEventGroup.mcpServers),
+  mcpReconnectFailed('mcp.reconnect-failed', AuditEventGroup.mcpServers),
+  mcpTokenRefreshed('mcp.token-refreshed', AuditEventGroup.mcpServers),
+  mcpCatalogChanged('mcp.catalog-changed', AuditEventGroup.mcpServers),
+  mcpCatalogApproved('mcp.catalog-approved', AuditEventGroup.mcpServers),
+  mcpCatalogRejected('mcp.catalog-rejected', AuditEventGroup.mcpServers),
+  mcpToolClassificationChanged(
+    'mcp.tool-classification-changed',
+    AuditEventGroup.mcpServers,
+  ),
+  mcpSettingsChanged('mcp.settings-changed', AuditEventGroup.mcpServers),
   unknown('', AuditEventGroup.orgAccount);
 
   const AuditEventType(this.wire, this.group);
@@ -214,6 +232,20 @@ enum AuditEventType {
     AuditEventType.grantRevoked,
   ];
 
+  /// The filter chips of an MCP server's Logs tab: its own events, its
+  /// access and the Entry itself.
+  static List<AuditEventType> get mcpServerRelevant => [
+    ...inGroup(AuditEventGroup.mcpServers),
+    AuditEventType.grantRequested,
+    AuditEventType.grantCreated,
+    AuditEventType.grantApproved,
+    AuditEventType.grantUpdated,
+    AuditEventType.grantRevoked,
+    AuditEventType.entryCreated,
+    AuditEventType.entryUpdated,
+    AuditEventType.entryDeleted,
+  ];
+
   /// Groups available as quick-filter chips on the vault-scoped Logs tab —
   /// the security domains that can occur within a single vault.
   static const List<AuditEventGroup> vaultGroups = [
@@ -222,6 +254,7 @@ enum AuditEventType {
     AuditEventGroup.vaultEntry,
     AuditEventGroup.entrySharing,
     AuditEventGroup.agentLifecycle,
+    AuditEventGroup.mcpServers,
   ];
 
   /// Groups available as quick-filter chips on the org-wide Logs screen —
@@ -257,7 +290,20 @@ class AuditLogEntry {
     this.vaultColor,
     this.localPresentationOnly = false,
     this.metadata = const {},
+    this.mcpToolNames = const {},
   }) : occurredAt = occurredAt ?? createdAt;
+
+  /// Tool names of this row's MCP server by the keyed reference the audit
+  /// stores, resolved on this device from the server's catalog; memory only.
+  final Map<String, String> mcpToolNames;
+
+  /// The name of an MCP tool reference, or the shortened reference when this
+  /// device cannot open the server's catalog.
+  String mcpTool(String toolRef) =>
+      mcpToolNames[toolRef] ??
+      (toolRef.length <= 16
+          ? toolRef
+          : '${toolRef.substring(0, 8)}…${toolRef.substring(toolRef.length - 6)}');
 
   final String id;
 

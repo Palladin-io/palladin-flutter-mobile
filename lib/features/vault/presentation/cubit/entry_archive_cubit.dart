@@ -1,5 +1,11 @@
+import 'dart:async';
+
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/utils/app_logger.dart';
+import '../../../mcp/domain/exceptions/mcp_exceptions.dart';
+import '../../../mcp/domain/repositories/mcp_repository.dart';
 
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../data/services/member_entry_list_service.dart';
@@ -17,6 +23,7 @@ class EntryArchiveCubit extends Cubit<EntryArchiveState> {
     required this._index,
     required this._sync,
     required this._restorer,
+    this._mcp,
     this.maximumEntries = 20000,
   }) : super(const EntryArchiveInitial());
 
@@ -24,6 +31,7 @@ class EntryArchiveCubit extends Cubit<EntryArchiveState> {
   final MemberIndexReader _index;
   final MemberEntryListLoader _sync;
   final EntryArchiveRestorer _restorer;
+  final McpRepository? _mcp;
   final int maximumEntries;
 
   void loadLocal() => _emitAuthoritative(_index.entries(vaultId));
@@ -75,12 +83,27 @@ class EntryArchiveCubit extends Cubit<EntryArchiveState> {
         memberPrivateKey: memberPrivateKey,
       );
       _emitAuthoritative(authoritative);
+      if (matches.single.type == EntryType.mcp) {
+        unawaited(_renewMcpAccess(entryId));
+      }
     } on CanonicalEntryDetailException catch (error) {
       _emitTransient(error.kind);
     } on FormatException {
       _emitTransient(CanonicalEntryDetailError.corrupt);
     } catch (_) {
       _emitTransient(CanonicalEntryDetailError.network);
+    }
+  }
+
+  /// Agents kept their access to an archived server, but the restored revision
+  /// needs new packages. When this fails, opening the server does it.
+  Future<void> _renewMcpAccess(String entryId) async {
+    final mcp = _mcp;
+    if (mcp == null) return;
+    try {
+      await mcp.repairGrants(await mcp.server(vaultId, entryId));
+    } on McpException catch (error) {
+      AppLogger.w('Mcp', 'Access was not renewed: ${error.kind.name}');
     }
   }
 

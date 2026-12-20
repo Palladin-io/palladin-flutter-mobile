@@ -9,7 +9,9 @@ void requireGrantableEntryType(
   required String entryId,
 }) {
   final kind = switch (index?.entryType(vaultId, entryId)) {
-    EntryType.unsupported => ApprovalErrorKind.unsupportedEntryType,
+    // An MCP server is granted only through its own access flow.
+    EntryType.unsupported ||
+    EntryType.mcp => ApprovalErrorKind.unsupportedEntryType,
     EntryType.passkey => ApprovalErrorKind.passkeyEntry,
     _ => null,
   };

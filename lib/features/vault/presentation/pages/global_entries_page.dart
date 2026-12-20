@@ -14,6 +14,7 @@ import '../widgets/entries_list_view.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../mcp/presentation/cubit/mcp_server_states_cubit.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/vault_entity.dart';
@@ -163,6 +164,12 @@ class _GlobalEntriesPageState extends State<GlobalEntriesPage>
     await _vaults.loadVaults(auth.privateKey);
     if (mounted) await _add();
   }
+
+  // Server states need the same VaultManage boundary as sharing.
+  McpServerStatesCubit? get _mcpStates =>
+      _canShare && getIt.isRegistered<McpServerStatesCubit>()
+      ? getIt<McpServerStatesCubit>()
+      : null;
 
   bool get _canShare {
     final auth = context.read<AuthBloc>().state;
@@ -346,6 +353,9 @@ class _GlobalEntriesPageState extends State<GlobalEntriesPage>
                           row.entry.currentKeyVersion,
                         )),
                         entry: entry,
+                        mcpStates: entry.type == EntryType.mcp
+                            ? _mcpStates
+                            : null,
                         vaultName: row.vault.name,
                         loadUsername: () async {
                           final auth = context.read<AuthBloc>().state;

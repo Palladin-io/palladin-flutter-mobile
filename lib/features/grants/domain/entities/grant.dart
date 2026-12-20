@@ -11,6 +11,7 @@
 /// surfaced back into a list/detail response.
 library;
 
+import '../../../mcp/domain/entities/mcp_server.dart';
 import 'grant_method.dart';
 
 export 'grant_method.dart';
@@ -78,6 +79,9 @@ enum GrantScope {
   /// One atomic executable package for a Script and all of its references.
   scriptExecution,
 
+  /// Tools of one MCP server, created and changed only by its own flows.
+  mcpAccess,
+
   /// Future authoritative type; never routed through a known grant producer.
   unknown;
 
@@ -86,6 +90,7 @@ enum GrantScope {
       'full' || 2 => GrantScope.full,
       'granular' || 1 => GrantScope.granular,
       'scriptExecution' || 3 => GrantScope.scriptExecution,
+      'mcpAccess' || 4 => GrantScope.mcpAccess,
       String() || int() => GrantScope.unknown,
       _ => throw const FormatException('Missing grant type.'),
     };
@@ -113,6 +118,9 @@ class Grant {
     this.entryScopes = const [],
     this.scriptScopes = const [],
     this.scriptPackageRevision,
+    this.mcpScope,
+    this.mcpPackageRevision,
+    this.allowsMcpCalls = false,
     this.vaultName,
     this.entryId,
     this.entryLabel,
@@ -171,6 +179,17 @@ class Grant {
   final List<GrantEntryScope> entryScopes;
   final List<ScriptExecutionGrantScope> scriptScopes;
   final String? scriptPackageRevision;
+
+  /// Tool scope of an active [GrantScope.mcpAccess] grant, opened on this
+  /// device. Null when this member cannot open it.
+  final McpGrantScope? mcpScope;
+
+  /// The package revision [mcpScope] was opened at; a scope change replaces
+  /// exactly this one.
+  final String? mcpPackageRevision;
+
+  /// Whether a [GrantScope.full] grant also covers the Vault's MCP servers.
+  final bool allowsMcpCalls;
 
   /// Display name of the owning vault (org-wide listing only).
   final String? vaultName;

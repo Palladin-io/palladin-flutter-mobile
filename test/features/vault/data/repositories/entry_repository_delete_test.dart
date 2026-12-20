@@ -143,7 +143,7 @@ void main() {
       ),
     ]);
     when(
-      () => canonical.deleteUnsupportedEntry(
+      () => canonical.deleteOpaqueEntry(
         expected: any(named: 'expected'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
         isSessionCurrent: any(named: 'isSessionCurrent'),
@@ -158,7 +158,7 @@ void main() {
       memberIndex: index,
     ).deleteEntry(vaultId: 'vault', entryId: 'entry');
     verify(
-      () => canonical.deleteUnsupportedEntry(
+      () => canonical.deleteOpaqueEntry(
         expected: any(named: 'expected'),
         memberPrivateKey: any(named: 'memberPrivateKey'),
         isSessionCurrent: any(named: 'isSessionCurrent'),

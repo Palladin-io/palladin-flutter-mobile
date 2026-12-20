@@ -13,6 +13,7 @@ const submissionPayloadV2Schema = 'palladin.agent-submission-payload.v2';
 
 const _entryTypeKey = 0;
 const _entryTypeCredential = 1;
+const _entryTypeMcp = 5;
 
 /// The core verified this payload against the submission contract; these
 /// readers only map it. Secrets enter an Entry exactly as the Agent sent them.
@@ -22,6 +23,7 @@ final class SubmissionPayload {
       entryType = switch ((json['identity'] as Map?)?['entryType']) {
         _entryTypeKey => SubmissionEntryType.key,
         _entryTypeCredential => SubmissionEntryType.credential,
+        _entryTypeMcp => SubmissionEntryType.mcp,
         _ => SubmissionEntryType.unknown,
       },
       label = json['label'] as String?,
@@ -35,6 +37,9 @@ final class SubmissionPayload {
   final Map<String, dynamic> content;
 
   bool get isV2 => schema == submissionPayloadV2Schema;
+
+  /// An MCP server is saved only through its own approval.
+  bool get isMcp => entryType == SubmissionEntryType.mcp;
   String? get username => content['username'] as String?;
   String? get password => content['password'] as String?;
   String? get value => content['value'] as String?;
@@ -49,13 +54,13 @@ final class SubmissionPayload {
   /// A sparse v2 update can be saved as new only when every required value
   /// and label exists.
   bool get canCreateEntry =>
-      !isV2 ||
+      !isMcp && !isV2 ||
       (switch (entryType) {
             SubmissionEntryType.credential =>
               (username?.isNotEmpty ?? false) &&
                   (password?.isNotEmpty ?? false),
             SubmissionEntryType.key => value?.isNotEmpty ?? false,
-            SubmissionEntryType.unknown => false,
+            SubmissionEntryType.mcp || SubmissionEntryType.unknown => false,
           } &&
           customFields.every((field) => field['label'] is String));
 
@@ -139,9 +144,8 @@ MemberSecret newEntrySecretFromSubmission(
       notes: _nfc(payload.notes),
       customFields: custom,
     ),
-    SubmissionEntryType.unknown => throw const SubmissionException(
-      SubmissionErrorKind.unverified,
-    ),
+    SubmissionEntryType.mcp || SubmissionEntryType.unknown =>
+      throw const SubmissionException(SubmissionErrorKind.unverified),
   };
   final type = payload.entryType == SubmissionEntryType.key
       ? VaultEntryType.key

@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/widgets/app_toggle.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:mobile_palladin/features/mcp/domain/entities/mcp_server.dart';
 import 'package:mobile_palladin/features/public_asset_catalog/domain/services/website_icon_service.dart';
 import 'package:mobile_palladin/features/submissions/domain/entities/submission_review.dart';
 import 'package:mobile_palladin/features/submissions/presentation/cubit/submission_review_cubit.dart';
@@ -92,9 +94,9 @@ void main() {
 
   final navigator = GlobalKey<NavigatorState>();
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {AuthState? state}) async {
     final auth = _Auth();
-    when(() => auth.state).thenReturn(const AuthInitial());
+    when(() => auth.state).thenReturn(state ?? const AuthInitial());
     await tester.pumpWidget(
       BlocProvider<AuthBloc>.value(
         value: auth,
@@ -227,6 +229,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('alice'), findsNothing);
     expect(find.text('Inbox'), findsOneWidget);
+  });
+
+  testWidgets('a proposed MCP server has its own review and approval', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    repository.reviews['s1'] = SubmissionReview(
+      submissionId: 's1',
+      agentId: 'agent-1',
+      agentName: 'Codex',
+      kind: SubmissionKind.newEntry,
+      entryType: SubmissionEntryType.mcp,
+      createdAt: _created,
+      canCreate: false,
+      replacesSecret: false,
+      label: 'Analytics',
+      suggestedVaultId: 'vault-work',
+      mcp: McpSubmission(
+        host: 'mcp.example.com',
+        address: 'https://mcp.example.com/mcp',
+        authKind: McpAuthKind.apiKey,
+        account: null,
+        signInHost: null,
+        keyHeader: 'X-Api-Key',
+        extraHeaderNames: const [],
+        tools: const [],
+        skippedToolCount: 0,
+        agentCanReceiveAccess: true,
+      ),
+    );
+    await pump(
+      tester,
+      state: const AuthAuthenticated(
+        userId: 'user',
+        isOnboarded: true,
+        isVaultLocked: false,
+        permissions: Permissions.vaultManage | Permissions.grantManage,
+      ),
+    );
+    expect(find.text('New MCP server'), findsOneWidget);
+    // Generic Entry access is not loaded for a server.
+    expect(
+      repository.calls.where((call) => call.startsWith('access:')),
+      isEmpty,
+    );
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    expect(
+      repository.calls,
+      contains('approveMcp:s1:vault-work:Analytics API key:all:false'),
+    );
   });
 }
 
