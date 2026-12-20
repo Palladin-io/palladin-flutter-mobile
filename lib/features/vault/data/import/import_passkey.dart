@@ -12,11 +12,14 @@ enum PasskeySkipReason { algorithm, counter, invalid }
 /// A passkey from a source file: the content to store, or why it is skipped.
 /// [content] holds the PKCS#8 private key and lives only in memory.
 final class ParsedPasskey {
-  const ParsedPasskey._(this.content, this.skipReason);
+  const ParsedPasskey._(this.content, this.skipReason, [this.algorithmName]);
 
   /// Every stored passkey field except notes and custom fields.
   final Map<String, Object?>? content;
   final PasskeySkipReason? skipReason;
+
+  /// The source's name of an unsupported algorithm, when it states one.
+  final String? algorithmName;
 
   bool get supported => skipReason == null;
 
@@ -67,7 +70,15 @@ List<ParsedEntry> bitwardenPasskeys(
         _skipped(label, PasskeySkipReason.invalid, folder: folder)
       else if (_text(item['keyAlgorithm']) != 'ECDSA' ||
           _text(item['keyCurve']) != 'P-256')
-        _skipped(label, PasskeySkipReason.algorithm, folder: folder)
+        _skipped(
+          label,
+          PasskeySkipReason.algorithm,
+          folder: folder,
+          algorithmName: [
+            _text(item['keyAlgorithm']),
+            _text(item['keyCurve']),
+          ].whereType<String>().join(' '),
+        )
       // A synchronized passkey cannot keep a device counter; a used one would
       // be rejected by the service.
       else if ((item['counter'] ?? '0').toString().trim() != '0')
@@ -151,10 +162,15 @@ ParsedEntry _skipped(
   String? label,
   PasskeySkipReason reason, {
   String? folder,
+  String? algorithmName,
 }) => ParsedEntry(
   name: label,
   folder: folder,
-  passkey: ParsedPasskey._(null, reason),
+  passkey: ParsedPasskey._(
+    null,
+    reason,
+    algorithmName == null || algorithmName.isEmpty ? null : algorithmName,
+  ),
 );
 
 /// The key to store for a base64url PKCS#8 key, as the shared core accepts it.
