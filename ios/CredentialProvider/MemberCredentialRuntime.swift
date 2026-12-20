@@ -11,20 +11,24 @@ final class MemberCredentialRuntime {
     private var channel: FlutterMethodChannel?
     private var opening: [String: Any]?
     private var onRows: (([SharedMemberCandidate]) -> Void)?
-    private var onFailure: (() -> Void)?
+    private var onFailure: ((SharedMemberRuntimeFailure) -> Void)?
     private let handoff: (String, String) throws -> Void
     private let passkeyHandoff: (SharedPasskeyAssertion) throws -> Void
+    private let registrationHandoff: (Data, Data) throws -> Void
     private var closed = false
     private var attempt: UUID?
     private var accountSecretReadable = false
 
     init(request: SharedMemberCredentialRequest, handoff: @escaping (String, String) throws -> Void,
-         passkeyHandoff: @escaping (SharedPasskeyAssertion) throws -> Void = { _ in throw SharedMemberSourceError.invalid }) {
+         passkeyHandoff: @escaping (SharedPasskeyAssertion) throws -> Void = { _ in throw SharedMemberSourceError.invalid },
+         registrationHandoff: @escaping (Data, Data) throws -> Void = { _, _ in throw SharedMemberSourceError.invalid }) {
         self.request = request; self.handoff = handoff; self.passkeyHandoff = passkeyHandoff
+        self.registrationHandoff = registrationHandoff
     }
 
     func open(databaseURL: URL, masterPassword: String?, masterKey: Data?,
-              rows: @escaping ([SharedMemberCandidate]) -> Void, failure: @escaping () -> Void) throws {
+              rows: @escaping ([SharedMemberCandidate]) -> Void,
+              failure: @escaping (SharedMemberRuntimeFailure) -> Void) throws {
         guard engine == nil, !closed, (masterPassword != nil) != (masterKey != nil) else { throw SharedMemberSourceError.stale }
         attempt = try request.beginAuthentication()
         var arguments: [String: Any] = ["databasePath": databaseURL.path, "request": request.arguments,
@@ -56,7 +60,9 @@ final class MemberCredentialRuntime {
     func select(_ candidate: SharedMemberCandidate, host: String, manualConfirmed: Bool) throws {
         let selection = try request.prepareSelection(id: candidate.id, host: host, manualConfirmed: manualConfirmed)
         guard !closed, let channel else { throw SharedMemberSourceError.stale }
-        channel.invokeMethod(request.passkey == nil ? "select" : "selectPasskey", arguments: selection) { [weak self] value in
+        let method = request.registration != nil ? "selectPasskeyRegistration"
+            : request.passkey != nil ? "selectPasskey" : "select"
+        channel.invokeMethod(method, arguments: selection) { [weak self] value in
             guard let self, !self.closed else { return }
             if value is FlutterError { self.fail() }
         }
@@ -71,6 +77,7 @@ final class MemberCredentialRuntime {
             opening = nil
             channel.invokeMethod("open", arguments: arguments) { [weak self] value in
                 guard let self, !self.closed else { return }
+                if (value as? FlutterError)?.code == "PASSKEY_DUPLICATE" { self.fail(.duplicatePasskey); return }
                 do {
                     guard let rows = value as? [[String: Any]] else { throw SharedMemberSourceError.unavailable }
                     // This callback belongs to this request's actual successful
@@ -88,13 +95,30 @@ final class MemberCredentialRuntime {
                   var secret = SharedAccountSecret.read(accountID: accountID) else { result(nil); return }
             result(FlutterStandardTypedData(bytes: secret))
             secret.resetBytes(in: 0..<secret.count)
+        case "providerKey":
+            // Only a registration, only for the snapshot's own account.
+            guard request.registration != nil, let key = try? ProviderDeviceKey(),
+                  let binding = key.binding(userId: request.snapshot.claims.principalId),
+                  let point = key.publicPoint(userId: binding.userId) else { result(nil); return }
+            var arguments = binding.arguments
+            arguments["x"] = WebAuthnBase64URL.encode(point.x)
+            arguments["y"] = WebAuthnBase64URL.encode(point.y)
+            result(arguments)
+        case "providerKeySign":
+            guard request.registration != nil, let message = call.arguments as? FlutterStandardTypedData,
+                  !message.data.isEmpty, message.data.count <= 4096, let key = try? ProviderDeviceKey(),
+                  let signature = try? key.sign(userId: request.snapshot.claims.principalId, message: message.data) else {
+                result(nil); return
+            }
+            result(FlutterStandardTypedData(bytes: signature))
         case "validateSource":
             do { try request.validate(); result(true) } catch { result(false) }
         case "complete":
             do {
                 guard let response = call.arguments as? [String: Any] else { throw SharedMemberSourceError.invalid }
-                if request.passkey == nil { try request.complete(response, handoff: handoff) }
-                else { try request.completePasskey(response, handoff: passkeyHandoff) }
+                if request.registration != nil { try request.completeRegistration(response, handoff: registrationHandoff) }
+                else if request.passkey != nil { try request.completePasskey(response, handoff: passkeyHandoff) }
+                else { try request.complete(response, handoff: handoff) }
                 result(true)
                 DispatchQueue.main.async { [weak self] in self?.close() }
             } catch { result(false); fail() }
@@ -103,10 +127,10 @@ final class MemberCredentialRuntime {
         }
     }
 
-    private func fail() {
+    private func fail(_ reason: SharedMemberRuntimeFailure = .unavailable) {
         let callback = onFailure
         close()
-        callback?()
+        callback?(reason)
     }
 
     func close() {
@@ -122,6 +146,8 @@ final class MemberCredentialRuntime {
         }
     }
 }
+
+enum SharedMemberRuntimeFailure { case unavailable, duplicatePasskey }
 
 /// Reads the app-written Secret Key item (flutter_secure_storage layout) from
 /// the dedicated per-flavor Secret Key Keychain group. That group holds no

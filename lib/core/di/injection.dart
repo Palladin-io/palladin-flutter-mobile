@@ -2,6 +2,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import 'dart:async';
 
+import '../../features/autofill/data/provider_device_key_service.dart';
 import '../../features/autofill/data/autofill_token_authority_guard.dart';
 import '../../features/autofill/data/shared_member_database.dart';
 
@@ -296,6 +297,12 @@ void configureDependencies(EnvConfig config) {
   getIt.registerLazySingleton<Dio>(
     () => createDio(config, getIt<SecureTokenStorage>()),
   );
+  getIt.registerLazySingleton<ProviderDeviceKeyService>(
+    () => ProviderDeviceKeyService(
+      dio: getIt<Dio>(),
+      apiBaseUrl: config.apiBaseUrl,
+    ),
+  );
   getIt.registerLazySingleton<OrganizationMemberDirectoryService>(
     () => OrganizationMemberDirectoryService(
       dio: getIt<Dio>(),
@@ -324,6 +331,7 @@ void configureDependencies(EnvConfig config) {
       autoFillCacheInvalidator: getIt<AutoFillCacheInvalidator>(),
       currentEntryCacheInvalidator: getIt<MemberSyncService>(),
       accountSecrets: getIt<AccountSecretStore>(),
+      providerDeviceKeys: _providerDeviceKeys(),
     ),
   );
 
@@ -813,6 +821,7 @@ void configureDependencies(EnvConfig config) {
               ),
               _ => null,
             },
+      deviceKey: _providerDeviceKeys(),
     ),
   );
   getIt.registerLazySingleton<AutoFillSourceInvalidator>(
@@ -1326,3 +1335,9 @@ void configureDependencies(EnvConfig config) {
     ),
   );
 }
+
+/// Only the iOS Credential Provider saves passkeys with a device key.
+ProviderDeviceKeyService? _providerDeviceKeys() =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+    ? getIt<ProviderDeviceKeyService>()
+    : null;

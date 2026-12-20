@@ -17,6 +17,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+import 'package:mobile_palladin/features/autofill/data/credential_provider_client.dart';
 import 'package:mobile_palladin/features/autofill/data/ios_member_source_runtime.dart';
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
 
@@ -322,6 +323,59 @@ void main() {
               ),
               throwsA(isA<IosMemberSourceException>()),
             );
+            expect(crypto.bodyOpens, 0);
+          }
+          if (usePassword) {
+            // A passkey save needs the device key of exactly this account.
+            ProviderDeviceKeyBinding binding(
+              String user,
+              String organization,
+            ) => ProviderDeviceKeyBinding(
+              keyId: '55555555-5555-4555-8555-555555555555',
+              userId: user,
+              organizationId: organization,
+              apiBaseUrl: 'https://api.example.invalid',
+              x: 'x',
+              y: 'y',
+            );
+            for (final key in [
+              null,
+              binding('66666666-6666-4666-8666-666666666666', org),
+              binding(member, '77777777-7777-4777-8777-777777777777'),
+            ]) {
+              await expectLater(
+                IosMemberSourceRuntime.open(
+                  arguments: arguments()
+                    ..['request'] = {
+                      'id': 'synthetic-registration',
+                      'remainingMs': 60000,
+                      'mode': 'PASSKEY_REGISTRATION',
+                      'registration': {
+                        'rpId': 'example.invalid',
+                        'username': 'synthetic',
+                        'userHandle': 'dXNlcg',
+                        'algorithms': [-7],
+                        'excludeCredentials': <String>[],
+                      },
+                    },
+                  validateNative: () async => true,
+                  readAccountSecret: () async => fail('must not derive keys'),
+                  readProviderKey: () async => key,
+                  signWithProviderKey: (_) async => fail('must not sign'),
+                  entryCrypto: crypto,
+                  completeNative: (_) async {
+                    fail('registration without this account key');
+                  },
+                ),
+                throwsA(
+                  isA<IosMemberSourceException>().having(
+                    (error) => error.kind,
+                    'kind',
+                    IosMemberSourceFailure.unavailable,
+                  ),
+                ),
+              );
+            }
             expect(crypto.bodyOpens, 0);
           }
           runtime = await IosMemberSourceRuntime.open(

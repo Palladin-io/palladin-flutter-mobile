@@ -10,6 +10,8 @@
 	<string>$(APP_GROUP_IDENTIFIER)</string>
 	<key>PalladinSecretKeyKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)$(PALLADIN_SECRET_KEY_KEYCHAIN_GROUP)</string>
+	<key>PalladinProviderKeyKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(PALLADIN_PROVIDER_KEY_KEYCHAIN_GROUP)</string>
 	<key>PalladinDefaultKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>NSCameraUsageDescription</key>

@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:palladin_crypto/palladin_crypto.dart';
 
+import 'features/autofill/data/credential_provider_client.dart';
 import 'features/autofill/data/ios_member_source_runtime.dart';
+import 'features/autofill/data/passkey_registration_service.dart';
 
 /// Dedicated credential-extension entrypoint: no app/account/network bootstrap.
 @pragma('vm:entry-point')
@@ -57,6 +59,27 @@ final class _AutoFillExtensionBridge {
               readAccountSecret: () async {
                 if (_closed || generation != _generation) return null;
                 return _channel.invokeMethod<Uint8List>('readAccountSecret');
+              },
+              readProviderKey: () async {
+                if (_closed || generation != _generation) return null;
+                return ProviderDeviceKeyBinding.parse(
+                  await _channel.invokeMethod<Object?>('providerKey'),
+                );
+              },
+              signWithProviderKey: (message) async {
+                if (_closed || generation != _generation) {
+                  throw const IosMemberSourceException(
+                    IosMemberSourceFailure.invalidated,
+                  );
+                }
+                final signature = await _channel.invokeMethod<Uint8List>(
+                  'providerKeySign',
+                  message,
+                );
+                return signature ??
+                    (throw const IosMemberSourceException(
+                      IosMemberSourceFailure.unavailable,
+                    ));
               },
               completeNative: (value) async {
                 if (_closed || generation != _generation) {
@@ -120,6 +143,22 @@ final class _AutoFillExtensionBridge {
           } finally {
             await runtime.close();
           }
+        case 'selectPasskeyRegistration':
+          final runtime = _runtime;
+          if (_closed || runtime == null) {
+            throw const IosMemberSourceException(
+              IosMemberSourceFailure.invalidated,
+            );
+          }
+          final arguments = call.arguments as Map;
+          try {
+            await runtime.registrationSession.select(
+              selectionId: arguments['selectionId'] as String,
+            );
+            return true;
+          } finally {
+            await runtime.close();
+          }
         case 'close':
           _closed = true;
           _generation++;
@@ -134,6 +173,14 @@ final class _AutoFillExtensionBridge {
         default:
           throw MissingPluginException();
       }
+    } on PasskeyRegistrationException catch (error) {
+      await _runtime?.close();
+      // Only the value-free reason the provider shows the user.
+      throw PlatformException(
+        code: error.kind == PasskeyRegistrationFailure.duplicate
+            ? 'PASSKEY_DUPLICATE'
+            : 'AUTOFILL_SOURCE_UNAVAILABLE',
+      );
     } catch (_) {
       await _runtime?.close();
       // Never forward exception strings, stack traces, account fields or keys.

@@ -20,6 +20,21 @@ struct SharedPasskeyAssertionRequest {
     }
 }
 
+/// An OS passkey registration. iOS has verified that the caller may use `rpId`.
+struct SharedPasskeyRegistrationRequest {
+    let rpId: String
+    let userName: String
+    let userHandle: Data
+    let clientDataHash: Data
+    let algorithms: [Int]
+    let excludedCredentials: [Data]
+
+    var arguments: [String: Any] {
+        ["rpId": rpId, "username": userName, "userHandle": WebAuthnBase64URL.encode(userHandle),
+         "algorithms": algorithms, "excludeCredentials": excludedCredentials.map(WebAuthnBase64URL.encode)]
+    }
+}
+
 /// The signed assertion, already bound to this request's rpId and client data.
 struct SharedPasskeyAssertion {
     let credentialID: Data
@@ -50,6 +65,9 @@ final class SharedMemberCredentialRequest {
     let snapshot: SharedMemberSourceSnapshot
     let verifiedHosts: Set<String>
     let passkey: SharedPasskeyAssertionRequest?
+    let registration: SharedPasskeyRegistrationRequest?
+    /// The OS-verified rpId of a passkey assertion or registration.
+    var passkeyRpId: String? { passkey?.rpId ?? registration?.rpId }
     private let started = ProcessInfo.processInfo.systemUptime
     private let lock = NSRecursiveLock()
     private var attempt: UUID?
@@ -59,7 +77,7 @@ final class SharedMemberCredentialRequest {
     private(set) var candidates: [SharedMemberCandidate] = []
 
     init(source: SharedMemberSourceFence, snapshot: SharedMemberSourceSnapshot, verifiedHosts: Set<String>) throws {
-        self.source = source; self.snapshot = snapshot; self.verifiedHosts = verifiedHosts; passkey = nil
+        self.source = source; self.snapshot = snapshot; self.verifiedHosts = verifiedHosts; passkey = nil; registration = nil
         try validate()
     }
 
@@ -68,6 +86,18 @@ final class SharedMemberCredentialRequest {
         guard AutoFillCredentialRecord.normalizeDomain(passkey.rpId) == passkey.rpId,
               passkey.clientDataHash.count == 32 else { throw SharedMemberSourceError.invalid }
         self.source = source; self.snapshot = snapshot; verifiedHosts = [passkey.rpId]; self.passkey = passkey
+        registration = nil
+        try validate()
+    }
+
+    /// A registration saves into a chosen Vault of the unlocked account; rows are Vaults.
+    init(source: SharedMemberSourceFence, snapshot: SharedMemberSourceSnapshot,
+         registration: SharedPasskeyRegistrationRequest) throws {
+        guard AutoFillCredentialRecord.normalizeDomain(registration.rpId) == registration.rpId,
+              registration.clientDataHash.count == 32, !registration.userHandle.isEmpty,
+              registration.userHandle.count <= 64, !registration.algorithms.isEmpty else { throw SharedMemberSourceError.invalid }
+        self.source = source; self.snapshot = snapshot; verifiedHosts = [registration.rpId]; passkey = nil
+        self.registration = registration
         try validate()
     }
 
@@ -76,6 +106,10 @@ final class SharedMemberCredentialRequest {
     var arguments: [String: Any] {
         if let passkey {
             return ["id": id, "remainingMs": remainingMs, "mode": "PASSKEY", "passkey": passkey.arguments]
+        }
+        if let registration {
+            return ["id": id, "remainingMs": remainingMs, "mode": "PASSKEY_REGISTRATION",
+                    "registration": registration.arguments]
         }
         return ["id": id, "remainingMs": remainingMs,
          "mode": verifiedHosts.isEmpty ? "MANUAL_NATIVE" : "WEB",
@@ -106,7 +140,7 @@ final class SharedMemberCredentialRequest {
                   seen.insert(selection).inserted, let label = row["label"] as? String,
                   let domains = row["domains"] as? [String], !domains.isEmpty,
                   verifiedHosts.isEmpty || !verifiedHosts.isDisjoint(with: domains),
-                  passkey == nil || domains == [passkey!.rpId] else { throw SharedMemberSourceError.invalid }
+                  passkeyRpId == nil || domains == [passkeyRpId!] else { throw SharedMemberSourceError.invalid }
             return SharedMemberCandidate(id: selection, label: label, domains: domains, username: row["username"] as? String)
         }
         candidates = parsed; authenticated = true; attempt = nil
@@ -125,7 +159,7 @@ final class SharedMemberCredentialRequest {
     func complete(_ response: [String: Any], handoff: (String, String) throws -> Void) throws {
         lock.lock(); defer { lock.unlock() }
         try validate()
-        guard passkey == nil, authenticated, let selected,
+        guard passkeyRpId == nil, authenticated, let selected,
               response["requestId"] as? String == id,
               response["selectionId"] as? String == selected.id,
               response["selectedHost"] as? String == selected.host,
@@ -162,6 +196,26 @@ final class SharedMemberCredentialRequest {
             canceled = true
             try handoff(SharedPasskeyAssertion(credentialID: credentialID, authenticatorData: authenticatorData,
                 signature: signature, userHandle: userHandle))
+        }
+    }
+
+    /// The Entry is already stored server-side; native rechecks the selection
+    /// and that the saving account is the one this source belongs to.
+    func completeRegistration(_ response: [String: Any], handoff: (Data, Data) throws -> Void) throws {
+        lock.lock(); defer { lock.unlock() }
+        try validate()
+        guard registration != nil, authenticated, let selected,
+              response["requestId"] as? String == id,
+              response["selectionId"] as? String == selected.id,
+              (response["organizationId"] as? String)?.lowercased() == snapshot.claims.organizationId.lowercased(),
+              let credentialID = (response["credentialId"] as? String).flatMap(WebAuthnBase64URL.decode),
+              let attestation = (response["attestationObject"] as? String).flatMap(WebAuthnBase64URL.decode),
+              !credentialID.isEmpty, !attestation.isEmpty else {
+            throw SharedMemberSourceError.stale
+        }
+        try source.withCurrentSource(snapshot, requireActive: true) {
+            canceled = true
+            try handoff(credentialID, attestation)
         }
     }
 

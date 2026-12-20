@@ -28,7 +28,9 @@ import 'autofill_extension_session.dart';
 import 'autofill_mutation_notifier.dart';
 import 'autofill_request_controller.dart';
 import 'passkey_credential_source.dart';
+import 'credential_provider_client.dart';
 import 'passkey_extension_session.dart';
+import 'passkey_registration_extension_session.dart';
 
 enum IosMemberSourceFailure { unavailable, invalidated, networkDisabled }
 
@@ -47,6 +49,14 @@ final class IosMemberSourceRuntime {
   final Dio _offlineDio;
   late final AutoFillExtensionSession session;
   PasskeyExtensionSession? _passkeySession;
+  PasskeyRegistrationExtensionSession? _registrationSession;
+
+  /// The session of a `PASSKEY_REGISTRATION` request.
+  PasskeyRegistrationExtensionSession get registrationSession =>
+      _registrationSession ??
+      (throw const IosMemberSourceException(
+        IosMemberSourceFailure.invalidated,
+      ));
 
   /// The passkey session of a `PASSKEY` request; credential requests have none.
   PasskeyExtensionSession get passkeySession =>
@@ -56,7 +66,9 @@ final class IosMemberSourceRuntime {
       ));
 
   Future<List<Map<String, Object?>>> candidates() =>
-      _passkeySession?.candidates() ?? session.candidates();
+      _registrationSession?.candidates() ??
+      _passkeySession?.candidates() ??
+      session.candidates();
   // Owned here; the session and the Member index only borrow it.
   core.SecretKeyHandle? _memberPrivateKey;
   bool _closed = false;
@@ -70,6 +82,11 @@ final class IosMemberSourceRuntime {
     /// Native read of this account's Secret Key from the dedicated shared
     /// Keychain group; used only by the password path.
     required Future<Uint8List?> Function() readAccountSecret,
+
+    /// The unlocked account's device key binding and its native signer; used
+    /// only by a passkey registration.
+    Future<ProviderDeviceKeyBinding?> Function()? readProviderKey,
+    Future<Uint8List> Function(Uint8List message)? signWithProviderKey,
     EntryV2CryptoService? entryCrypto,
   }) async {
     final incomingKey = arguments.remove('masterKey');
@@ -109,7 +126,10 @@ final class IosMemberSourceRuntime {
       final passkeyRequest = rawRequest['mode'] == 'PASSKEY'
           ? PasskeyProviderRequest.parse(rawRequest)
           : null;
-      final request = passkeyRequest == null
+      final registrationRequest = rawRequest['mode'] == 'PASSKEY_REGISTRATION'
+          ? PasskeyRegistrationProviderRequest.parse(rawRequest)
+          : null;
+      final request = passkeyRequest == null && registrationRequest == null
           ? AutoFillRequest.parse(rawRequest)
           : null;
       final rawClaims = arguments['claims'] as Map;
@@ -121,6 +141,23 @@ final class IosMemberSourceRuntime {
         offlinePolicy: rawClaims['offlinePolicy'] as String,
         offlinePolicyVersion: rawClaims['offlinePolicyVersion'] as int,
       );
+      // A passkey save needs the device key of exactly this account; check
+      // before any key is derived.
+      final binding = registrationRequest == null
+          ? null
+          : await readProviderKey?.call();
+      final sign = signWithProviderKey;
+      if (registrationRequest != null &&
+          (binding == null ||
+              sign == null ||
+              binding.userId.toLowerCase() !=
+                  claims.principalId.toLowerCase() ||
+              binding.organizationId.toLowerCase() !=
+                  claims.organizationId.toLowerCase())) {
+        throw const IosMemberSourceException(
+          IosMemberSourceFailure.unavailable,
+        );
+      }
       final account = arguments['accountUnlock'] as Map;
       // The authenticated account projection is the only Member key version
       // authority here; a record without it fails closed before any key is
@@ -241,6 +278,29 @@ final class IosMemberSourceRuntime {
           IosMemberSourceFailure.invalidated,
         );
       }
+      if (registrationRequest != null && binding != null && sign != null) {
+        owner._registrationSession = PasskeyRegistrationExtensionSession(
+          request: registrationRequest,
+          memberIndex: sync,
+          passkeys: PasskeyCredentialSource(
+            memberIndex: sync,
+            localEntries: localEntries,
+          ),
+          client: CredentialProviderClient(
+            binding: binding,
+            sign: sign,
+            principalId: claims.principalId,
+            organizationId: claims.organizationId,
+          ),
+          vaultIds: vaultIds,
+          privateKey: unlocked.privateKey,
+          validateNative: validate,
+          completeNative: completeNative,
+          clearRuntime: owner._invalidate,
+          entryCrypto: crypto,
+        );
+        return owner;
+      }
       if (passkeyRequest != null) {
         owner._passkeySession = PasskeyExtensionSession(
           request: passkeyRequest,
@@ -296,7 +356,10 @@ final class IosMemberSourceRuntime {
 
   Future<void> close() async {
     final passkey = _passkeySession;
-    if (passkey != null) {
+    final registration = _registrationSession;
+    if (registration != null) {
+      registration.close();
+    } else if (passkey != null) {
       passkey.close();
     } else {
       session.close();

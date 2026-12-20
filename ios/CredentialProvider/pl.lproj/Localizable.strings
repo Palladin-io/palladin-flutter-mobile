@@ -21,3 +21,6 @@
 "credential_provider_unlock_biometric" = "Użyj biometrii";
 "credential_provider_passkey_title" = "Zaloguj passkeyem";
 "credential_provider_passkey_unlock_choice" = "Odblokuj Palladina, aby zalogować się passkeyem.";
+"credential_provider_passkey_save_title" = "Zapisać passkey w Palladinie?";
+"credential_provider_passkey_save_unlock_choice" = "Odblokuj Palladina, aby zapisać passkey.";
+"credential_provider_passkey_duplicate" = "To konto ma już passkey w Palladinie.";

@@ -1,3 +1,4 @@
+import '../../../autofill/data/provider_device_key_service.dart';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -26,6 +27,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required this.autoFillCacheInvalidator,
     this.currentEntryCacheInvalidator,
     this.accountSecrets,
+    this.providerDeviceKeys,
     GeneratedPasswordHistoryBridge? generatedPasswordHistory,
     this.operationTimeout = const Duration(seconds: 4),
   }) : _generatedPasswordHistory =
@@ -42,6 +44,9 @@ class AuthRepositoryImpl implements AuthRepository {
   final GeneratedPasswordHistoryBridge _generatedPasswordHistory;
   final Duration operationTimeout;
   final CurrentEntryCacheInvalidator? currentEntryCacheInvalidator;
+
+  /// iOS Credential Provider device key; revoked while tokens still exist.
+  final ProviderDeviceKeyService? providerDeviceKeys;
 
   @override
   Future<void> refreshToken() async {
@@ -139,6 +144,22 @@ class AuthRepositoryImpl implements AuthRepository {
         'Auth',
         'AutoFill identity cleanup failed (best-effort): ${e.runtimeType}',
       );
+    }
+
+    final deviceKeys = providerDeviceKeys;
+    if (deviceKeys != null) {
+      try {
+        await deviceKeys
+            .revoke(userId: await tokenStorage.userId)
+            .timeout(operationTimeout);
+      } catch (e) {
+        // Logout revokes the bound session, which disables the key server-side.
+        AppLogger.w(
+          'Auth',
+          'Provider device key revocation failed (best-effort): '
+              '${e.runtimeType}',
+        );
+      }
     }
 
     // Critical local security cleanup — must always run so backend/native
