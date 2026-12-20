@@ -21,7 +21,7 @@ ParsedFile _parsed(String s) {
 
 void main() {
   test(
-    'Palladin JSON marks a passkey and an unknown type and drops its secret',
+    'Palladin JSON reads a passkey and marks an unknown type, dropping secrets',
     () {
       final result = _parsed(
         jsonEncode({
@@ -40,11 +40,14 @@ void main() {
       );
       expect(result.entries.map((e) => (e.name, e.unsupportedType)), [
         ('GitHub', false),
-        ('Passkey', true),
-        ('Exported passkey', true),
+        ('Passkey', false),
+        ('Exported passkey', false),
         ('VPN', true),
       ]);
-      expect(result.entries.last.password, isNull);
+      // A passkey without its `passkey` object is shown as skipped.
+      expect(result.entries[1].skippedPasskey, isTrue);
+      expect(result.entries[2].skippedPasskey, isTrue);
+      expect(result.entries.map((e) => e.password).skip(1), everyElement(isNull));
     },
   );
 

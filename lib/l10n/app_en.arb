@@ -5262,6 +5262,35 @@
   "passkeyAccountLabel": "Account",
   "passkeySaveTitle": "Save passkey in Palladin?",
   "passkeySignInTitle": "Sign in with a passkey",
+  "importPasskeyUnsupportedAlgorithm": "Skipped - unsupported algorithm ({algorithm})",
+  "@importPasskeyUnsupportedAlgorithm": {
+    "placeholders": {
+      "algorithm": { "type": "String" }
+    }
+  },
+  "importPasskeyAlgorithm": "Skipped - unsupported algorithm",
+  "importPasskeyCounter": "Skipped - used on one device (counter is not zero)",
+  "importPasskeyInvalid": "Skipped - incomplete passkey",
+  "importSkippedPasskeys": "{count, plural, =1{1 passkey skipped} other{{count} passkeys skipped}}",
+  "@importSkippedPasskeys": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "exportFormatCxf": "CXF",
+  "exportCxfHint": "Logins and passkeys, FIDO standard",
+  "exportCxfOmitted": "{count, plural, =1{CXF leaves out 1 Entry of another type} other{CXF leaves out {count} Entries of other types}}",
+  "@exportCxfOmitted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "exportPasskeysOmitted": "{count, plural, =1{CSV leaves out 1 passkey} other{CSV leaves out {count} passkeys}}",
+  "@exportPasskeysOmitted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "passkeySignatureLabel": "Signature",
   "passkeySignaturePostQuantum": "Post-quantum ({algorithm})",
   "@passkeySignaturePostQuantum": {"placeholders": {"algorithm": {"type": "String"}}},

@@ -1,3 +1,4 @@
+import '../../../domain/entities/totp_config.dart';
 import '../../../domain/entities/entry_share.dart';
 import '../../../domain/entities/entry_share_selection.dart';
 import '../canonical_entry_detail_service.dart';
@@ -28,7 +29,7 @@ final class EntryShareSelectionService {
       bool selectedByDefault = false,
     }) {
       if (!ids.add(id)) throw invalid;
-      final value = kind == 'totp' ? _totpUri(raw) : raw;
+      final value = kind == 'totp' ? canonicalTotpUri(raw) : raw;
       if (value is! String ||
           id.isEmpty ||
           id.length > 160 ||
@@ -101,47 +102,5 @@ final class EntryShareSelectionService {
       choices: choices,
       unsupported: unsupported,
     );
-  }
-
-  String? _totpUri(Object? raw) {
-    if (raw is! Map ||
-        raw.keys.any(
-          (key) => !{
-            'secret',
-            'algorithm',
-            'digits',
-            'period',
-            'issuer',
-            'account',
-          }.contains(key),
-        ) ||
-        raw['secret'] is! String ||
-        !RegExp(r'^[A-Z2-7]+$').hasMatch(raw['secret'] as String) ||
-        !{'SHA1', 'SHA256', 'SHA512'}.contains(raw['algorithm']) ||
-        raw['digits'] is! int ||
-        !{6, 8}.contains(raw['digits']) ||
-        raw['period'] is! int ||
-        (raw['period'] as int) < 15 ||
-        (raw['period'] as int) > 120 ||
-        (raw['issuer'] != null && raw['issuer'] is! String) ||
-        (raw['account'] != null && raw['account'] is! String)) {
-      return null;
-    }
-    final issuer = raw['issuer'] as String? ?? '';
-    final account = raw['account'] as String? ?? '';
-    final label = issuer.isEmpty ? account : '$issuer:$account';
-    return Uri(
-      scheme: 'otpauth',
-      host: 'totp',
-      pathSegments: [label],
-      queryParameters: {
-        'secret': raw['secret'] as String,
-        'algorithm': raw['algorithm'] as String,
-        'digits': '${raw['digits']}',
-        'period': '${raw['period']}',
-        // Explicit empty issuer keeps colons in issuer-less account labels.
-        'issuer': issuer,
-      },
-    ).toString();
   }
 }

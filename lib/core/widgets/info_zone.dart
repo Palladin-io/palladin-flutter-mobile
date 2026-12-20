@@ -7,10 +7,10 @@ import 'action_zone.dart';
 /// Neutral `ActionZone` that informs without alarming: plain text heading,
 /// card border, no semantic accent.
 class InfoZone extends StatelessWidget {
-  const InfoZone({super.key, required this.heading, required this.child});
+  const InfoZone({super.key, required this.heading, this.child});
 
   final String heading;
-  final Widget child;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {

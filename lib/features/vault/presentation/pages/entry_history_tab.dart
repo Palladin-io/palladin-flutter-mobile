@@ -25,6 +25,7 @@ import '../cubit/entry_history_cubit.dart';
 import '../widgets/encrypted_asset_image.dart';
 import '../widgets/entry_field_row.dart';
 import '../widgets/passkey_fields.dart';
+import '../../data/export/cxf_export.dart';
 import '../widgets/totp_display.dart';
 import '../widgets/vault_visuals.dart';
 
@@ -569,7 +570,12 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
             revealed: _mainSecretRevealed,
             onToggleReveal: () =>
                 setState(() => _mainSecretRevealed = !_mainSecretRevealed),
-            onCopy: () => _copy(passkey.privateKey),
+            onCopy: () => _copy(
+              cxfPasskeyJson(
+                secret['memberLabel'] as String? ?? widget.entry.label,
+                payload,
+              ),
+            ),
           ),
         );
       case EntryType.unsupported:

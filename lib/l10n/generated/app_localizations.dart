@@ -11051,6 +11051,60 @@ abstract class AppLocalizations {
   /// **'Sign in with a passkey'**
   String get passkeySignInTitle;
 
+  /// No description provided for @importPasskeyUnsupportedAlgorithm.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped - unsupported algorithm ({algorithm})'**
+  String importPasskeyUnsupportedAlgorithm(String algorithm);
+
+  /// No description provided for @importPasskeyAlgorithm.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped - unsupported algorithm'**
+  String get importPasskeyAlgorithm;
+
+  /// No description provided for @importPasskeyCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped - used on one device (counter is not zero)'**
+  String get importPasskeyCounter;
+
+  /// No description provided for @importPasskeyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped - incomplete passkey'**
+  String get importPasskeyInvalid;
+
+  /// No description provided for @importSkippedPasskeys.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 passkey skipped} other{{count} passkeys skipped}}'**
+  String importSkippedPasskeys(int count);
+
+  /// No description provided for @exportFormatCxf.
+  ///
+  /// In en, this message translates to:
+  /// **'CXF'**
+  String get exportFormatCxf;
+
+  /// No description provided for @exportCxfHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Logins and passkeys, FIDO standard'**
+  String get exportCxfHint;
+
+  /// No description provided for @exportCxfOmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{CXF leaves out 1 Entry of another type} other{CXF leaves out {count} Entries of other types}}'**
+  String exportCxfOmitted(int count);
+
+  /// No description provided for @exportPasskeysOmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{CSV leaves out 1 passkey} other{CSV leaves out {count} passkeys}}'**
+  String exportPasskeysOmitted(int count);
+
   /// No description provided for @passkeySignatureLabel.
   ///
   /// In en, this message translates to:

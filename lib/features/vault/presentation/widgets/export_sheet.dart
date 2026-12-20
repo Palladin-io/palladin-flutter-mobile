@@ -7,10 +7,13 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/app_toggle.dart';
+import '../../../../core/widgets/info_zone.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../data/export/export_models.dart';
+import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/member_index_entry.dart';
 import '../cubit/export_cubit.dart';
 
 /// Bottom sheet that exports a vault to a plaintext CSV/JSON file.
@@ -23,22 +26,33 @@ class ExportSheet extends StatelessWidget {
     super.key,
     required this.vaultId,
     required this.vaultName,
+    this.scope = const [],
   });
 
   final String vaultId;
   final String vaultName;
 
+
+  /// Type and lifecycle of every Entry, to count what the chosen format and
+  /// scope leave out. Metadata only.
+  final List<(EntryType, MemberEntryState)> scope;
+
   static Future<bool?> show(
     BuildContext context, {
     required String vaultId,
     required String vaultName,
+    List<(EntryType, MemberEntryState)> scope = const [],
   }) {
     return showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       useRootNavigator: true,
-      builder: (_) => ExportSheet(vaultId: vaultId, vaultName: vaultName),
+      builder: (_) => ExportSheet(
+        vaultId: vaultId,
+        vaultName: vaultName,
+        scope: scope,
+      ),
     );
   }
 
@@ -46,16 +60,25 @@ class ExportSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<ExportCubit>(
       create: (_) => getIt<ExportCubit>(),
-      child: _ExportSheetView(vaultId: vaultId, vaultName: vaultName),
+      child: _ExportSheetView(
+        vaultId: vaultId,
+        vaultName: vaultName,
+        scope: scope,
+      ),
     );
   }
 }
 
 class _ExportSheetView extends StatefulWidget {
-  const _ExportSheetView({required this.vaultId, required this.vaultName});
+  const _ExportSheetView({
+    required this.vaultId,
+    required this.vaultName,
+    required this.scope,
+  });
 
   final String vaultId;
   final String vaultName;
+  final List<(EntryType, MemberEntryState)> scope;
 
   @override
   State<_ExportSheetView> createState() => _ExportSheetViewState();
@@ -66,6 +89,25 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
   bool _includeArchived = false;
   bool _includeDeleted = false;
   bool _includeHistory = false;
+
+  Iterable<EntryType> get _scopedTypes => widget.scope
+      .where(
+        (entry) => switch (entry.$2) {
+          MemberEntryState.active => true,
+          MemberEntryState.archived => _includeArchived,
+          MemberEntryState.deleted => _includeDeleted,
+          MemberEntryState.unknown => false,
+        },
+      )
+      .map((entry) => entry.$1);
+
+  int get _passkeyCount =>
+      _scopedTypes.where((type) => type == EntryType.passkey).length;
+
+  /// Entries CXF cannot carry: everything but logins and passkeys.
+  int get _otherCount => _scopedTypes
+      .where((type) => type != EntryType.passkey && type != EntryType.credential)
+      .length;
 
   Rect? _shareOrigin() {
     final box = context.findRenderObject() as RenderBox?;
@@ -114,8 +156,12 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
           _snack(
             [
               l10n.exportSuccess(state.entryCount),
+              if (state.format == ExportFormat.csv && state.passkeyCount > 0)
+                l10n.exportPasskeysOmitted(state.passkeyCount),
               if (state.unsupportedCount > 0)
-                l10n.exportUnsupportedSkipped(state.unsupportedCount),
+                state.format == ExportFormat.cxf
+                    ? l10n.exportCxfOmitted(state.unsupportedCount)
+                    : l10n.exportUnsupportedSkipped(state.unsupportedCount),
             ].join('. '),
           );
         } else if (state is ExportFailure) {
@@ -151,6 +197,25 @@ class _ExportSheetViewState extends State<_ExportSheetView> {
                       ? null
                       : () => setState(() => _format = ExportFormat.json),
                 ),
+                const SizedBox(height: AppSpacing.cardGap),
+                _FormatOption(
+                  label: l10n.exportFormatCxf,
+                  hint: l10n.exportCxfHint,
+                  selected: _format == ExportFormat.cxf,
+                  onTap: busy
+                      ? null
+                      : () => setState(() => _format = ExportFormat.cxf),
+                ),
+                if (_format == ExportFormat.csv && _passkeyCount > 0) ...[
+                  const SizedBox(height: AppSpacing.cardGap),
+                  InfoZone(
+                    heading: l10n.exportPasskeysOmitted(_passkeyCount),
+                  ),
+                ],
+                if (_format == ExportFormat.cxf && _otherCount > 0) ...[
+                  const SizedBox(height: AppSpacing.cardGap),
+                  InfoZone(heading: l10n.exportCxfOmitted(_otherCount)),
+                ],
                 const SizedBox(height: AppSpacing.section),
                 _ScopeOption(
                   label: l10n.exportIncludeArchived,

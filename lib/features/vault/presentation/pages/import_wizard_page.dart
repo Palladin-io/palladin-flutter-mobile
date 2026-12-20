@@ -394,10 +394,15 @@ class _SuccessStep extends StatelessWidget {
               height: 1.4,
             ),
           ),
-          if (state.skippedCount > 0) ...[
+          for (final line in [
+            if (state.skippedCount > 0)
+              l10n.importSuccessSkipped(state.skippedCount),
+            if (state.skippedPasskeyCount > 0)
+              l10n.importSkippedPasskeys(state.skippedPasskeyCount),
+          ]) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
-              l10n.importSuccessSkipped(state.skippedCount),
+              line,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppColors.textTertiaryMobile,

@@ -1,6 +1,8 @@
 import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/totp_config.dart';
 import 'import_models.dart';
 import 'import_normalizer.dart';
+import 'import_passkey.dart';
 
 /// Parsers for the JSON-based export formats. Each function takes the
 /// already-decoded root object and returns login entries; detection
@@ -35,6 +37,22 @@ class ImportJsonParser {
                 .whereType<String>()
           : const <String>[];
       final folderId = item['folderId'] as String?;
+      final folder = folderId != null ? folderNames[folderId] : null;
+      // A login holding only passkeys imports as the passkeys, with its notes.
+      final passkeyOnly =
+          _list(login['fido2Credentials']).isNotEmpty &&
+          _blank(login['password']) &&
+          _blank(login['totp']);
+      final passkeys = bitwardenPasskeys(
+        item['name'] as String?,
+        login['fido2Credentials'],
+        notes: passkeyOnly ? (item['notes'] as String?)?.trim() : null,
+        folder: folder,
+      );
+      if (passkeyOnly) {
+        entries.addAll(passkeys);
+        continue;
+      }
       final entry = ImportNormalizer.build(
         name: item['name'] as String?,
         username: login['username'] as String?,
@@ -42,13 +60,14 @@ class ImportJsonParser {
         url: firstUri,
         notes: _appendUris(item['notes'] as String?, extraUris),
         rawTotp: login['totp'] as String?,
-        folder: folderId != null ? folderNames[folderId] : null,
+        folder: folder,
       );
       if (entry == null) {
         skipped++;
       } else {
         entries.add(entry);
       }
+      entries.addAll(passkeys);
     }
     return ParsedFile(
       format: ImportFormat.bitwardenJson,
@@ -193,6 +212,39 @@ class ImportJsonParser {
     );
   }
 
+  /// The earlier mobile JSON export (`format: palladin`, `formatVersion: 2`,
+  /// one `vault` and `payload` per record), read as the current schema.
+  static ParsedFile parseMobileV2(Map<String, dynamic> root) {
+    final entries = <Map<String, dynamic>>[];
+    for (final raw in _list(root['entries'])) {
+      final record = _map(raw);
+      final payload = _map(record?['payload']);
+      if (record == null || payload == null) continue;
+      final type = EntryTypeExtension.parse(record['type']);
+      entries.add({
+        'name': record['name'],
+        'type': type.toWire(),
+        'historical': record['historical'],
+        'notes': payload['notes'],
+        if (type == EntryType.passkey)
+          'passkey': payload
+        else ...{
+          'username': payload['username'],
+          'password': payload['password'],
+          'urlDomain': payload['url'],
+          'totp': payload['totp'] is String
+              ? payload['totp']
+              : canonicalTotpUri(payload['totp']),
+        },
+      });
+    }
+    return parsePalladin({
+      'vaults': [
+        {'name': _map(root['vault'])?['name'], 'entries': entries},
+      ],
+    });
+  }
+
   /// Palladin's own JSON export — `{ vaults: [{ entries: [...] }] }`.
   static ParsedFile parsePalladin(Map<String, dynamic> root) {
     final entries = <ParsedEntry>[];
@@ -203,7 +255,17 @@ class ImportJsonParser {
       for (final entryRaw in _list(vault?['entries'])) {
         final e = _map(entryRaw);
         if (e == null) continue;
+        // A previous revision is history of an Entry, not another Entry.
+        if (e['historical'] == true) {
+          skipped++;
+          continue;
+        }
         final type = e['type'];
+        if (type != null &&
+            EntryTypeExtension.parse(type) == EntryType.passkey) {
+          entries.add(palladinPasskey(e, folder: vaultName));
+          continue;
+        }
         if (type != null && !EntryTypeExtension.parse(type).isTransferable) {
           entries.add(
             ParsedEntry(
@@ -220,7 +282,7 @@ class ImportJsonParser {
           password: e['password'] as String?,
           url: e['urlDomain'] as String? ?? e['url'] as String?,
           notes: e['notes'] as String?,
-          rawTotp: e['totp'] as String?,
+          rawTotp: e['totp'] is String ? e['totp'] as String : null,
           folder: vaultName,
         );
         if (entry == null) {
@@ -236,6 +298,104 @@ class ImportJsonParser {
       skippedCount: skipped,
     );
   }
+
+  /// FIDO CXF 1.0 JSON — `{ version: { major: 1 }, accounts: [{ items }] }`.
+  /// An item's `basic-auth`/`totp`/`note` credentials form a login; each
+  /// `passkey` credential becomes its own Entry next to it.
+  static ParsedFile parseCxf(Map<String, dynamic> root) {
+    final entries = <ParsedEntry>[];
+    var skipped = 0;
+    for (final accountRaw in _list(root['accounts'])) {
+      for (final itemRaw in _list(_map(accountRaw)?['items'])) {
+        final item = _map(itemRaw);
+        if (item == null) continue;
+        final label = (item['title'] as String?)?.trim();
+        final urls = _list(_map(item['scope'])?['urls']);
+        String? username, password, totp, notes;
+        final passkeys = <Map<String, dynamic>>[];
+        for (final raw in _list(item['credentials'])) {
+          final credential = _map(raw);
+          if (credential == null) continue;
+          switch (credential['type']) {
+            case 'basic-auth':
+              username = _fieldValue(credential['username']);
+              password = _fieldValue(credential['password']);
+            case 'totp':
+              totp = _cxfTotp(credential, label);
+              // A standalone TOTP is a login of its own account.
+              final account = credential['username'];
+              if (account is String && account.trim().isNotEmpty) {
+                username ??= account.trim();
+              }
+            case 'note':
+              notes = _fieldValue(credential['content']);
+            case 'passkey':
+              passkeys.add(credential);
+          }
+        }
+        final loginOnly = passkeys.isEmpty || !_blank(password) || totp != null;
+        if (loginOnly) {
+          final entry = ImportNormalizer.build(
+            name: label,
+            username: username,
+            password: password,
+            url: urls.isNotEmpty ? urls.first as String? : null,
+            notes: notes,
+            rawTotp: totp,
+          );
+          if (entry == null) {
+            if (passkeys.isEmpty) skipped++;
+          } else {
+            entries.add(entry);
+          }
+        }
+        for (final credential in passkeys) {
+          entries.add(
+            cxfPasskey(
+              label,
+              credential,
+              item['creationAt'],
+              notes: loginOnly ? null : notes,
+            ),
+          );
+        }
+      }
+    }
+    return ParsedFile(
+      format: ImportFormat.cxfJson,
+      entries: entries,
+      skippedCount: skipped,
+    );
+  }
+
+  static String? _fieldValue(Object? field) {
+    final value = _map(field)?['value'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
+  static String? _cxfTotp(Map<String, dynamic> credential, String? label) {
+    final secret = credential['secret'];
+    if (secret is! String || secret.trim().isEmpty) return null;
+    final query = <String, String>{'secret': secret.trim()};
+    for (final key in const ['issuer', 'algorithm', 'digits', 'period']) {
+      final value = credential[key];
+      if (value is! String && value is! num) continue;
+      query[key] = key == 'algorithm'
+          ? value.toString().toUpperCase()
+          : value.toString();
+    }
+    final account = Uri.encodeComponent(
+      (credential['username'] as String?)?.trim() ?? label ?? 'Imported',
+    );
+    return Uri(
+      scheme: 'otpauth',
+      host: 'totp',
+      path: '/$account',
+      queryParameters: query,
+    ).toString();
+  }
+
+  static bool _blank(Object? value) => value is! String || value.trim().isEmpty;
 
   /// Enpass JSON — `{ items: [{ title, fields: [{ type, value }] }] }` where
   /// login/password/url/totp are distinguished by `field.type`.

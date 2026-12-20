@@ -6,6 +6,7 @@ import '../../vault/data/services/member_sync_service.dart';
 import '../../vault/domain/entities/entry_entity.dart';
 import '../../vault/domain/entities/member_index_entry.dart';
 import '../../vault/domain/entities/vault_entity.dart';
+import '../../vault/domain/entities/passkey_payload.dart';
 import '../../vault/domain/entities/vault_plaintext.dart';
 import '../domain/autofill_domain.dart';
 import 'passkey_credential_source.dart';
@@ -99,27 +100,6 @@ class PasskeyRegistrationService {
   /// Memory only, cleared on lock: the Vault the last passkey went to.
   String? _lastVaultId;
 
-  // The vector policy of the crypto contract: the runtime uses a passkey, an
-  // agent never reads it.
-  static const _agentFieldAccess = {
-    'memberLabel': AgentFieldAccess.never,
-    'agentLabel': AgentFieldAccess.discovery,
-    'description': AgentFieldAccess.never,
-    'icon': AgentFieldAccess.never,
-    'color': AgentFieldAccess.never,
-    'entryType': AgentFieldAccess.discovery,
-    'passkey.credentialId': AgentFieldAccess.onGrantRuntime,
-    'passkey.rpId': AgentFieldAccess.discovery,
-    'passkey.rpName': AgentFieldAccess.onGrantRuntime,
-    'passkey.userHandle': AgentFieldAccess.onGrantRuntime,
-    'passkey.username': AgentFieldAccess.discovery,
-    'passkey.userDisplayName': AgentFieldAccess.onGrantRuntime,
-    'passkey.algorithm': AgentFieldAccess.onGrantRuntime,
-    'passkey.privateKey': AgentFieldAccess.onGrantRuntime,
-    'passkey.createdAt': AgentFieldAccess.onGrantRuntime,
-    'notes': AgentFieldAccess.never,
-  };
-
   void clear() => _lastVaultId = null;
 
   /// The Vault preselected in the save screen. Reads metadata only.
@@ -208,7 +188,7 @@ class PasskeyRegistrationService {
     }
     validateRequest();
     Map<String, dynamic>? created;
-    Map<String, Object?>? values;
+    MemberSecret? secret;
     try {
       try {
         created = jsonDecode(
@@ -234,18 +214,7 @@ class PasskeyRegistrationService {
         );
       }
       final content = created['content'] as Map<String, dynamic>;
-      values = Map<String, Object?>.of(content)..remove('customFields');
-      final secret = MemberSecret(
-        entryType: VaultEntryType.passkey,
-        memberLabel: request.label,
-        agentLabel: request.label,
-        description: null,
-        icon: null,
-        color: null,
-        discoverable: true,
-        content: PasskeySecretContent(values: values, customFields: const []),
-        agentFieldAccess: _agentFieldAccess,
-      );
+      secret = passkeyMemberSecret(label: request.label, content: content);
       final entry = await _store(
         vaultId: vaultId,
         secret: secret,
@@ -264,7 +233,7 @@ class PasskeyRegistrationService {
         publicKeyAlgorithm: created['publicKeyAlgorithm'] as int,
       );
     } finally {
-      values?.clear();
+      clearPasskeySecret(secret);
       (created?['content'] as Map?)?.clear();
       created?.clear();
     }

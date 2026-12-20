@@ -1,3 +1,5 @@
+import 'vault_plaintext.dart';
+
 /// Signature algorithm of a stored passkey, by COSE identifier.
 enum PasskeySignature {
   mlDsa65(-49, 'ML-DSA-65', postQuantum: true),
@@ -41,4 +43,52 @@ class PasskeyPayload {
     final trimmed = notes.trim();
     return {...payload, 'notes': trimmed.isEmpty ? null : trimmed};
   }
+}
+
+/// The MemberSecret of a passkey a registration or an import stores. The
+/// Agent policy is the vector policy of the crypto contract: the runtime uses
+/// a passkey, an agent never reads its key.
+MemberSecret passkeyMemberSecret({
+  required String label,
+  required Map<String, Object?> content,
+}) {
+  final values = Map<String, Object?>.of(content)..remove('customFields');
+  values.putIfAbsent('notes', () => null);
+  return MemberSecret(
+    entryType: VaultEntryType.passkey,
+    memberLabel: label,
+    agentLabel: label,
+    description: null,
+    icon: null,
+    color: null,
+    discoverable: true,
+    content: PasskeySecretContent(values: values, customFields: const []),
+    agentFieldAccess: {
+      'memberLabel': AgentFieldAccess.never,
+      'agentLabel': AgentFieldAccess.discovery,
+      'description': AgentFieldAccess.never,
+      'icon': AgentFieldAccess.never,
+      'color': AgentFieldAccess.never,
+      'entryType': AgentFieldAccess.discovery,
+      'passkey.credentialId': AgentFieldAccess.onGrantRuntime,
+      'passkey.rpId': AgentFieldAccess.discovery,
+      'passkey.rpName': AgentFieldAccess.onGrantRuntime,
+      'passkey.userHandle': AgentFieldAccess.onGrantRuntime,
+      'passkey.username': AgentFieldAccess.discovery,
+      'passkey.userDisplayName': AgentFieldAccess.onGrantRuntime,
+      'passkey.algorithm': AgentFieldAccess.onGrantRuntime,
+      'passkey.privateKey': AgentFieldAccess.onGrantRuntime,
+      'passkey.createdAt': AgentFieldAccess.onGrantRuntime,
+      'notes': AgentFieldAccess.never,
+      if (values.containsKey('fido2Extensions'))
+        'passkey.fido2Extensions': AgentFieldAccess.never,
+    },
+  );
+}
+
+/// Drops the copied passkey content, including its private key, from a
+/// MemberSecret built by [passkeyMemberSecret] once it has been sealed.
+void clearPasskeySecret(MemberSecret? secret) {
+  final content = secret?.content;
+  if (content is PasskeySecretContent) content.values.clear();
 }
