@@ -85,3 +85,10 @@ MemberSecret passkeyMemberSecret({
     },
   );
 }
+
+/// Drops the copied passkey content, including its private key, from a
+/// MemberSecret built by [passkeyMemberSecret] once it has been sealed.
+void clearPasskeySecret(MemberSecret? secret) {
+  final content = secret?.content;
+  if (content is PasskeySecretContent) content.values.clear();
+}

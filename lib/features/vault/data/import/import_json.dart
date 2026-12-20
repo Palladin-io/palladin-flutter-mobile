@@ -1,4 +1,5 @@
 import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/totp_config.dart';
 import 'import_models.dart';
 import 'import_normalizer.dart';
 import 'import_passkey.dart';
@@ -235,7 +236,9 @@ class ImportJsonParser {
           'username': payload['username'],
           'password': payload['password'],
           'urlDomain': payload['url'],
-          'totp': payload['totp'],
+          'totp': payload['totp'] is String
+              ? payload['totp']
+              : canonicalTotpUri(payload['totp']),
         },
       });
     }
@@ -283,7 +286,7 @@ class ImportJsonParser {
           password: e['password'] as String?,
           url: e['urlDomain'] as String? ?? e['url'] as String?,
           notes: e['notes'] as String?,
-          rawTotp: e['totp'] as String?,
+          rawTotp: e['totp'] is String ? e['totp'] as String : null,
           folder: vaultName,
         );
         if (entry == null) {

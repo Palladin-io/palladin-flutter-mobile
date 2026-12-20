@@ -19,7 +19,6 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../shell/presentation/pages/app_shell.dart';
 import '../../domain/entities/entry_entity.dart';
-import '../../domain/entities/member_index_entry.dart';
 import '../../domain/entities/vault_entity.dart';
 import '../../domain/exceptions/vault_exceptions.dart';
 import '../cubit/entry_list_cubit.dart';
@@ -283,25 +282,16 @@ class _VaultDetailViewState extends State<_VaultDetailView>
     if (detailState is! VaultDetailLoaded) return;
     final vault = detailState.vault;
     final entries = context.read<EntryListCubit>().state;
-    final active = entries is EntryListLoaded
-        ? entries.entries
-              .where((entry) => entry.lifecycleState == MemberEntryState.active)
-              .toList()
-        : const <EntryEntity>[];
     await ExportSheet.show(
       context,
       vaultId: widget.vaultId,
       vaultName: vault.name,
-      passkeyCount: active
-          .where((entry) => entry.type == EntryType.passkey)
-          .length,
-      otherCount: active
-          .where(
-            (entry) =>
-                entry.type != EntryType.passkey &&
-                entry.type != EntryType.credential,
-          )
-          .length,
+      scope: entries is EntryListLoaded
+          ? [
+              for (final entry in entries.entries)
+                (entry.type, entry.lifecycleState),
+            ]
+          : const [],
     );
   }
 

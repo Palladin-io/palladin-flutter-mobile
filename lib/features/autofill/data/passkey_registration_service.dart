@@ -188,6 +188,7 @@ class PasskeyRegistrationService {
     }
     validateRequest();
     Map<String, dynamic>? created;
+    MemberSecret? secret;
     try {
       try {
         created = jsonDecode(
@@ -213,7 +214,7 @@ class PasskeyRegistrationService {
         );
       }
       final content = created['content'] as Map<String, dynamic>;
-      final secret = passkeyMemberSecret(label: request.label, content: content);
+      secret = passkeyMemberSecret(label: request.label, content: content);
       final entry = await _store(
         vaultId: vaultId,
         secret: secret,
@@ -232,6 +233,7 @@ class PasskeyRegistrationService {
         publicKeyAlgorithm: created['publicKeyAlgorithm'] as int,
       );
     } finally {
+      clearPasskeySecret(secret);
       (created?['content'] as Map?)?.clear();
       created?.clear();
     }

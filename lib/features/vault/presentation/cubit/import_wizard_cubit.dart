@@ -170,6 +170,8 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
     );
 
     final creates = <ImportEntryDraft>[];
+    // Passkeys are a separate create-only import: they are never overwritten.
+    final passkeyCreates = <ImportEntryDraft>[];
     final overwrites = <ImportEntryOverwrite>[];
     final existingLabels = _existingByLabel.keys.toSet();
     final existingPasskeyLabels = _existingPasskeysByLabel.keys.toSet();
@@ -239,7 +241,7 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
             ? _uniqueLabel(baseName, taken)
             : baseName;
         taken.add(label.trim().toLowerCase());
-        creates.add(
+        (passkey ? passkeyCreates : creates).add(
           ImportEntryDraft(
             label: _clamp(label, _maxLabel),
             description: _clampOrNull(parsed.folder, _maxDescription),
@@ -252,7 +254,7 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
       }
     }
 
-    final total = creates.length + overwrites.length;
+    final total = creates.length + overwrites.length + passkeyCreates.length;
     if (total == 0) {
       emit(const ImportWizardFailure(ImportFailureReason.noEntries));
       return;
@@ -264,21 +266,40 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
       phase: ImportProgressPhase.entries,
     );
     try {
-      final result = await repository.importEntriesEncrypted(
-        vaultId: vaultId,
-        format: current.format.id,
-        creates: creates,
-        overwrites: overwrites,
-        privateKey: privateKey,
-        onProgress: (done, t) {
-          if (_isCurrent(epoch)) {
-            _emitImportProgress(
-              done: done,
-              total: t,
-              phase: ImportProgressPhase.entries,
+      void progress(int done) {
+        if (_isCurrent(epoch)) {
+          _emitImportProgress(
+            done: done,
+            total: total,
+            phase: ImportProgressPhase.entries,
+          );
+        }
+      }
+
+      final logins = creates.isEmpty && overwrites.isEmpty
+          ? const ImportResult(createdCount: 0, updatedCount: 0)
+          : await repository.importEntriesEncrypted(
+              vaultId: vaultId,
+              format: current.format.id,
+              creates: creates,
+              overwrites: overwrites,
+              privateKey: privateKey,
+              onProgress: (done, _) => progress(done),
             );
-          }
-        },
+      if (!_isCurrent(epoch)) return;
+      final loginCount = creates.length + overwrites.length;
+      final passkeys = passkeyCreates.isEmpty
+          ? const ImportResult(createdCount: 0, updatedCount: 0)
+          : await repository.importPasskeysEncrypted(
+              vaultId: vaultId,
+              format: current.format.id,
+              creates: passkeyCreates,
+              privateKey: privateKey,
+              onProgress: (done, _) => progress(loginCount + done),
+            );
+      final result = ImportResult(
+        createdCount: logins.createdCount + passkeys.createdCount,
+        updatedCount: logins.updatedCount + passkeys.updatedCount,
       );
       if (!_isCurrent(epoch)) return;
       _clearPlaintextCaches();
@@ -305,6 +326,11 @@ class ImportWizardCubit extends Cubit<ImportWizardState> {
       _trackFailed('commit-error');
       _clearPlaintextCaches();
       emit(const ImportWizardFailure(ImportFailureReason.unknown));
+    } finally {
+      // Draft copies of imported passkey keys end with the import.
+      for (final draft in passkeyCreates) {
+        draft.payload.clear();
+      }
     }
   }
 

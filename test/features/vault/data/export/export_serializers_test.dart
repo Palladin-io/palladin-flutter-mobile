@@ -81,6 +81,101 @@ void main() {
     },
   );
 
+  test(
+    'canonical content keeps TOTP, Script source and custom fields',
+    () async {
+      const totp = {
+        'secret': 'JBSWY3DPEHPK3PXP',
+        'algorithm': 'SHA1',
+        'digits': 6,
+        'period': 30,
+        'issuer': 'GitHub',
+        'account': 'octocat',
+      };
+      final login = ExportRecord(
+        entryId: 'e-1',
+        name: 'GitHub',
+        entryType: '1',
+        lifecycle: 'active',
+        revision: '1',
+        payload: {
+          'username': 'octocat',
+          'password': 'secret',
+          'url': 'https://github.com',
+          'urlDomain': 'github.com',
+          'totp': Map<String, Object?>.of(totp),
+          'notes': null,
+          'customFields': [
+            {
+              'id': 'custom:pin',
+              'label': 'PIN',
+              'type': 'concealed',
+              'value': '0000',
+            },
+          ],
+        },
+      );
+      final script = ExportRecord(
+        entryId: 'e-2',
+        name: 'Deploy',
+        entryType: '2',
+        lifecycle: 'active',
+        revision: '1',
+        payload: {
+          'source': 'echo hi',
+          'interpreter': 'bash',
+          'customFields': <Object>[],
+        },
+      );
+      final json = _MemoryStaging();
+      final jsonWriter = ProtectedExportWriter(
+        staging: json,
+        format: ExportFormat.json,
+      );
+      await jsonWriter.start(vaultId: 'v-1', vaultName: 'Personal');
+      await jsonWriter.write(login);
+      await jsonWriter.write(script);
+      await jsonWriter.finish();
+      final entries =
+          ((jsonDecode(json.text) as Map)['vaults'] as List).single['entries']
+              as List;
+      expect(
+        entries.first['totp'],
+        startsWith('otpauth://totp/GitHub:octocat?'),
+      );
+      expect(entries.first['customFields'], [
+        {
+          'id': 'custom:pin',
+          'label': 'PIN',
+          'type': 'concealed',
+          'value': '0000',
+        },
+      ]);
+      expect(entries.last['value'], 'echo hi');
+      final imported =
+          (ImportEngine.parse(Uint8List.fromList(utf8.encode(json.text)))
+                  as ImportParsed)
+              .result;
+      expect(imported.entries.first.totp, contains('JBSWY3DPEHPK3PXP'));
+
+      final cxf = _MemoryStaging();
+      final cxfWriter = ProtectedExportWriter(
+        staging: cxf,
+        format: ExportFormat.cxf,
+      );
+      await cxfWriter.start(vaultId: 'v-1', vaultName: 'Personal');
+      await cxfWriter.write(login);
+      await cxfWriter.finish();
+      final credentials =
+          (((jsonDecode(cxf.text) as Map)['accounts'] as List).single['items']
+                      as List)
+                  .single['credentials']
+              as List;
+      expect(credentials.last, containsPair('type', 'totp'));
+      expect(credentials.last, containsPair('secret', 'JBSWY3DPEHPK3PXP'));
+    },
+  );
+
   test('the earlier mobile JSON file still imports', () {
     final passkey = _passkey();
     final file = jsonEncode({

@@ -175,6 +175,21 @@ void main() {
             ),
           ],
         );
+        List<ImportEntryDraft>? passkeyCreates;
+        when(
+          () => repository.importPasskeysEncrypted(
+            vaultId: any(named: 'vaultId'),
+            format: any(named: 'format'),
+            creates: any(named: 'creates'),
+            privateKey: any(named: 'privateKey'),
+            onProgress: any(named: 'onProgress'),
+          ),
+        ).thenAnswer((invocation) async {
+          passkeyCreates = List.of(
+            invocation.namedArguments[#creates] as List<ImportEntryDraft>,
+          );
+          return const ImportResult(createdCount: 1, updatedCount: 0);
+        });
         List<ImportEntryDraft>? creates;
         when(
           () => repository.importEntriesEncrypted(
@@ -190,7 +205,7 @@ void main() {
           creates = List.of(
             invocation.namedArguments[#creates] as List<ImportEntryDraft>,
           );
-          return const ImportResult(createdCount: 2, updatedCount: 0);
+          return const ImportResult(createdCount: 1, updatedCount: 0);
         });
         final cubit = build();
         await cubit.parseBytes(
@@ -236,11 +251,19 @@ void main() {
         cubit.setConflictStrategy(ImportConflictStrategy.overwrite);
         await cubit.import(privateKey: privateKey, untitledLabel: 'Untitled');
 
+        // Passkeys go through their own create-only import.
         expect(creates!.map((draft) => (draft.label, draft.type)), [
           ('Example', EntryType.credential),
+        ]);
+        expect(passkeyCreates!.map((draft) => (draft.label, draft.type)), [
           ('Example (2)', EntryType.passkey),
         ]);
-        expect(creates!.last.payload['privateKey'], key);
+        expect(
+          passkeyCreates!.single.payload,
+          isEmpty,
+          reason: 'the draft copy of the key is cleared after the import',
+        );
+        expect((cubit.state as ImportWizardSuccess).createdCount, 2);
         expect((cubit.state as ImportWizardSuccess).skippedPasskeyCount, 1);
         await cubit.close();
       },

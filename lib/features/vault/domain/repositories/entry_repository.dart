@@ -53,4 +53,14 @@ abstract interface class EntryRepository {
     int chunkSize,
     void Function(int done, int total)? onProgress,
   });
+
+  /// Imports passkeys as new Entries only; a stored passkey is never
+  /// overwritten, because that would destroy its key.
+  Future<ImportResult> importPasskeysEncrypted({
+    required String vaultId,
+    required String format,
+    required List<ImportEntryDraft> creates,
+    required core.SecretKeyHandle privateKey,
+    void Function(int done, int total)? onProgress,
+  });
 }

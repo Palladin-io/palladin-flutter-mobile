@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/totp_config.dart';
 import 'cxf_export.dart';
 import 'export_models.dart';
 import 'protected_export_staging.dart';
@@ -129,9 +130,10 @@ final class ProtectedExportWriter implements ExportWriter {
       if (passkey == null) ...{
         'username': payload['username'],
         'password': payload['password'],
-        'value': payload['value'],
+        // A Script's executable text is its single secret, as in the web schema.
+        'value': type == EntryType.script ? payload['source'] : payload['value'],
         'urlDomain': payload['url'],
-        'totp': payload['totp'],
+        'totp': _totpUri(payload['totp']),
         'cardholderName': payload['cardholderName'],
         'cardNumber': payload['cardNumber'],
         'cvv': payload['cvv'],
@@ -144,12 +146,18 @@ final class ProtectedExportWriter implements ExportWriter {
       },
       'notes': payload['notes'],
       'passkey': ?passkey,
-      'customFields': payload['fields'],
+      // The export session yields canonical content; `fields` is the UI shape.
+      'customFields': payload['customFields'] ?? payload['fields'],
       'state': record.lifecycle,
       'revision': record.revision,
       'historical': record.historical,
     }..removeWhere((_, value) => value == null);
   }
+
+  /// Canonical content holds TOTP as an object; both file formats carry the
+  /// `otpauth://` URI.
+  static String? _totpUri(Object? totp) =>
+      totp is String ? totp : canonicalTotpUri(totp);
 
   static CxfItem _cxfItem(ExportRecord record) {
     final payload = record.payload;
@@ -169,7 +177,7 @@ final class ProtectedExportWriter implements ExportWriter {
       password: text('password'),
       url: text('url'),
       notes: text('notes'),
-      totp: text('totp'),
+      totp: _totpUri(payload['totp']),
     );
   }
 
