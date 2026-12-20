@@ -45,7 +45,17 @@ void main() {
         scriptPackage: const {'contractVersion': 1},
       );
 
+      await datasource.approveGrant(
+        vaultId: 'vault',
+        grantId: 'pending',
+        grantEntry: const {'descriptor': <String, Object?>{}},
+      );
+
       expect(requests[0].path, '/api/vaults/vault/entries/entry/grants');
+      // Agents always get every shareable field, including ones added later.
+      expect(requests[0].data['fieldSelectionMode'], 'all');
+      expect(requests[3].path, '/api/vaults/vault/grants/pending/approve');
+      expect(requests[3].data['fieldSelectionMode'], 'all');
       expect(requests[0].data, contains('grantEntry'));
       expect(requests[0].data, isNot(contains('agentWrappedVaultKey')));
       expect(requests[1].path, '/api/vaults/vault/full-grants');

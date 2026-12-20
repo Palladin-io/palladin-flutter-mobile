@@ -2219,7 +2219,7 @@
   },
   "grantScopeGranular": "Single entry",
   "grantScopeScriptExecution": "Whole Script execution",
-  "grantAccessScriptTrustTitle": "ONE SCRIPT EXECUTION GRANT",
+  "grantAccessScriptTrustTitle": "One script execution grant",
   "grantAccessScriptTrustBody": "This grants Exec access to the complete Script package: source plus every referenced field, resolved locally in one request. Adding a reference later expands what this Agent can use. CLI parameter values never reach the backend.",
   "@grantScopeGranular": {
     "description": "Grant scope label — granular single-entry access"
@@ -2272,7 +2272,7 @@
   "@orgGrantRowAccess": {
     "description": "Org grant card row label — access policy summary"
   },
-  "orgGrantRowMethods": "Methods",
+  "orgGrantRowMethods": "Delivery",
   "@orgGrantRowMethods": {
     "description": "Org grant card row label — permitted methods"
   },
@@ -2555,31 +2555,31 @@
   "@approvalAccessType": {
     "description": "Label above the access policy selector"
   },
-  "approvalMethodsLegend": "How the agent may use it",
-  "approvalMethodWarningZone": "Warning Zone",
+  "approvalMethodsLegend": "Delivery",
+  "approvalMethodWarningZone": "The agent sees the secret",
   "@approvalMethodWarningZone": {
     "description": "Title of the amber warning box shown when the plaintext get method is selected"
   },
   "@approvalMethodsLegend": {
     "description": "Label above the grant methods selector"
   },
-  "approvalMethodNoneSelected": "Select at least one method.",
+  "approvalMethodNoneSelected": "Select at least one delivery method.",
   "@approvalMethodNoneSelected": {
     "description": "Error when no method is selected on approve"
   },
-  "approvalMethodGetLabel": "Get (plaintext)",
+  "approvalMethodGetLabel": "Direct",
   "@approvalMethodGetLabel": {
     "description": "Label for the get method"
   },
-  "approvalMethodGetWarning": "The secret enters the agent's context — on a hosted LLM it may leave the device.",
+  "approvalMethodGetWarning": "The secret enters the agent's context — on a hosted LLM it may leave the machine.",
   "@approvalMethodGetWarning": {
     "description": "Warning shown for the get method"
   },
-  "approvalMethodExecLabel": "Exec",
+  "approvalMethodExecLabel": "Script",
   "@approvalMethodExecLabel": {
     "description": "Label for the exec method"
   },
-  "approvalMethodInjectLabel": "Inject",
+  "approvalMethodInjectLabel": "Palladin extension",
   "@approvalMethodInjectLabel": {
     "description": "Label for the inject method"
   },
@@ -2758,7 +2758,7 @@
   "grantAccessConfirm": "Grant access",
   "grantAccessGranting": "Granting…",
   "grantAccessError": "Could not create the grant. Please try again.",
-  "grantAccessFullTrustTitle": "FULL VAULT TRUST",
+  "grantAccessFullTrustTitle": "Full vault trust",
   "@grantAccessFullTrustTitle": {
     "description": "Warning-zone title shown before creating a FULL vault grant"
   },
@@ -2767,10 +2767,18 @@
     "description": "Security warning explaining the cryptographic trust and revocation limit of a FULL grant"
   },
   "grantAddGrant": "Add grant",
-  "approvalMethodGetDesc": "Returns the secret as plaintext to the agent.",
-  "approvalMethodExecDesc": "Runs a command with the secret in its environment — never enters the agent's context.",
-  "approvalMethodInjectDesc": "Fills a login form in the agent's browser — never enters the agent's context.",
-  "approvalMethodsSelect": "Select methods",
+  "approvalMethodGetDesc": "The agent receives the secret.",
+  "approvalMethodExecDesc": "A command runs with the secret. The agent never sees it.",
+  "approvalMethodInjectDesc": "Palladin fills the sign-in form. The agent never sees the secret.",
+  "approvalMethodHermesLabel": "Hermes",
+  "approvalMethodHermesDesc": "Hermes receives the secret and fills the sign-in in its browser.",
+  "approvalMethodPlaywrightLabel": "Playwright",
+  "approvalMethodPlaywrightDesc": "Playwright receives the secret and fills the sign-in in its browser.",
+  "approvalMethodAllLabel": "All",
+  "approvalMethodAllDesc": "Every delivery method, including Direct.",
+  "approvalMethodAllRequestedDesc": "Every method the agent requested.",
+  "approvalMethodsInfo": "How the secret reaches the agent. The higher on the list, the less the agent sees.",
+  "approvalMethodsSelect": "Select delivery",
   "approvalMethodsDone": "Done",
   "approvalMethodRequested": "requested",
   "inboxTitle": "Inbox",
@@ -2854,7 +2862,7 @@
     }
   },
   "notifRowEntry": "Entry",
-  "notifRowMethods": "Methods",
+  "notifRowMethods": "Delivery",
   "notifRowReason": "Reason",
   "notifRowHostIp": "Host · Ip",
   "notifRowError": "Error",
@@ -3421,7 +3429,7 @@
   "@exportJsonHint": {
     "description": "Hint under the JSON export option"
   },
-  "exportWarningTitle": "PLAINTEXT EXPORT",
+  "exportWarningTitle": "Plaintext export",
   "@exportWarningTitle": {
     "description": "Title of the plaintext-secrets export warning"
   },
@@ -3574,7 +3582,7 @@
   "@authPasswordBreached": {
     "description": "HIBP breach warning message"
   },
-  "authRecoveryWarningTitle": "SAVE YOUR RECOVERY KEY",
+  "authRecoveryWarningTitle": "Save your recovery key",
   "@authRecoveryWarningTitle": {
     "description": "Warning-zone title on the register recovery backup step"
   },
@@ -3735,7 +3743,7 @@
   "@authTotpEnrollRecoverySubtitle": {
     "description": "Recovery codes screen body"
   },
-  "authTotpEnrollRecoveryWarningTitle": "SHOWN ONLY ONCE",
+  "authTotpEnrollRecoveryWarningTitle": "Shown only once",
   "@authTotpEnrollRecoveryWarningTitle": {
     "description": "Warning-zone title for recovery codes"
   },
@@ -3799,7 +3807,7 @@
   "@authChangePwSameAsCurrent": {
     "description": "Inline error when the new password equals the current one"
   },
-  "authChangePwWarningTitle": "BIOMETRIC UNLOCK",
+  "authChangePwWarningTitle": "Biometric unlock",
   "@authChangePwWarningTitle": {
     "description": "Change-password warning-zone title"
   },
@@ -4321,9 +4329,11 @@
   "teamSentLabel": "Sent",
   "teamExpiresLabel": "Expires",
   "teamInvitedByLabel": "Invited by",
-  "auditMethodGet": "Get",
-  "auditMethodExec": "Exec",
-  "auditMethodInject": "Inject",
+  "auditMethodGet": "Direct",
+  "auditMethodExec": "Script",
+  "auditMethodInject": "Palladin extension",
+  "auditMethodHermes": "Hermes",
+  "auditMethodPlaywright": "Playwright",
   "auditReasonAccess": "Access reason",
   "auditReasonRequest": "Request reason",
   "auditDetailWhen": "When",
@@ -5141,7 +5151,6 @@
   "qrSignInNetwork": "Network",
   "qrSignInTime": "Time",
   "qrSignInUnknown": "Unknown",
-  "qrSignInWarningTitle": "Warning",
   "qrSignInWarning": "Approve only a sign-in on a device in front of you.",
   "qrSignInVerifyReason": "Approve sign-in on another device",
   "qrSignInApprovedTitle": "Sign-in approved",
@@ -5155,6 +5164,18 @@
   "agentKeyProtectionHardenedHint": "The system the Agent runs on offers secure key storage, for example the macOS Keychain or a dedicated Linux account, so other programs cannot read the Agent's key. The level depends on what that system supports.",
   "agentKeyProtectionConvenienceHint": "The system the Agent runs on, for example a hosted AI sandbox, has no secure key storage, so other programs there can read the Agent's key. The level depends on what that system supports.",
   "infoZoneTitle": "Information",
+  "warningZoneShow": "Show warning",
+  "@warningZoneShow": {
+    "description": "Tooltip of the amber triangle that expands a collapsed warning zone"
+  },
+  "warningZoneHide": "Hide warning",
+  "@warningZoneHide": {
+    "description": "Tooltip of the amber triangle that collapses an expanded warning zone"
+  },
+  "warningZoneTitle": "Warning Zone",
+  "@warningZoneTitle": {
+    "description": "Amber label that opens every warning zone heading"
+  },
   "agentKeyProtectionInfoHardenedBody": "the operating system protects the Agent's key, so other programs on that computer cannot read it.",
   "agentKeyProtectionInfoConvenienceBody": "the key is stored where the Agent runs, for example in a hosted AI sandbox, so other programs in that environment can read it. Decide which credentials to grant this Agent with that in mind.",
   "agentAddTitle": "Add Agent",

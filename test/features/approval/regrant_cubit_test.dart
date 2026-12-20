@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import '../../support/vector_helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:mobile_palladin/features/approval/domain/exceptions/approval_exceptions.dart';
 import 'package:mobile_palladin/features/approval/domain/repositories/approval_repository.dart';
 import 'package:mobile_palladin/features/approval/presentation/cubit/regrant_cubit.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
@@ -99,56 +98,6 @@ void main() {
       verify(() => agentsRepository.getAgent('agent-1')).called(1);
     },
   );
-
-  test('retains restricted fields while renewing access', () async {
-    await cubit.close();
-    cubit = GranularRegrantCubit(
-      repository: repository,
-      agentsRepository: agentsRepository,
-      vaultId: args.vaultId,
-      agentId: args.agentId,
-      entryId: args.entryId,
-      selectedFieldIds: const ['credential.password'],
-    );
-    when(
-      () => repository.createGranularGrant(
-        vaultId: any(named: 'vaultId'),
-        entryId: any(named: 'entryId'),
-        selectedFieldIds: const ['credential.password'],
-        agentId: any(named: 'agentId'),
-        agentPublicKey: any(named: 'agentPublicKey'),
-        agentKeySuiteId: any(named: 'agentKeySuiteId'),
-        recipientKeyVersion: any(named: 'recipientKeyVersion'),
-        agentAccessEpoch: any(named: 'agentAccessEpoch'),
-        privateKey: any(named: 'privateKey'),
-        limit: any(named: 'limit'),
-        methods: any(named: 'methods'),
-      ),
-    ).thenAnswer((_) async {});
-
-    await cubit.submit(
-      privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3])),
-      limit: const GrantLifetime(),
-      methods: const [GrantMethod.get],
-    );
-
-    verify(
-      () => repository.createGranularGrant(
-        vaultId: 'vault-1',
-        entryId: 'entry-1',
-        selectedFieldIds: const ['credential.password'],
-        agentId: 'agent-1',
-        agentPublicKey: 'fresh-public-key',
-        agentKeySuiteId: 'palladin-xwing-v1',
-        recipientKeyVersion: 8,
-        agentAccessEpoch: 5,
-        privateKey: any(named: 'privateKey'),
-        limit: any(named: 'limit'),
-        methods: const [GrantMethod.get],
-      ),
-    ).called(1);
-    verify(() => agentsRepository.getAgent('agent-1')).called(1);
-  });
 
   test('FULL flow cannot carry an Entry contract', () async {
     await cubit.close();
@@ -252,32 +201,6 @@ void main() {
         ),
       ).called(1);
       verify(() => agentsRepository.getAgent('agent-1')).called(1);
-    },
-  );
-
-  test(
-    'an empty previous field selection is refused before any request',
-    () async {
-      final empty = GranularRegrantCubit(
-        repository: repository,
-        agentsRepository: agentsRepository,
-        vaultId: args.vaultId,
-        agentId: args.agentId,
-        entryId: args.entryId,
-        selectedFieldIds: const [],
-      );
-
-      await empty.submit(
-        privateKey: testMemberPrivateKeyFrom(Uint8List.fromList([1, 2, 3])),
-        limit: const GrantLifetime(),
-        methods: const [GrantMethod.get],
-      );
-
-      expect(empty.state.status, RegrantStatus.error);
-      expect(empty.state.error, ApprovalErrorKind.noFields);
-      verifyZeroInteractions(repository);
-      verifyNever(() => agentsRepository.getAgent(any()));
-      await empty.close();
     },
   );
 }

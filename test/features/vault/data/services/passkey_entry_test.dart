@@ -573,14 +573,15 @@ void main() {
     );
   });
 
-  test('no field can be granted or shared', () async {
+  // Passkey Agent delivery needs GrantPayload v4 (crypto 0.24), which this
+  // app does not produce; approval refuses the type before projection.
+  test('no field can be granted through v3 or shared', () async {
     await store(_secret());
     final snapshot = await service.reveal(
       expected: expected(),
       memberPrivateKey: memberKey(),
     );
     final canonical = snapshot.canonicalSecret!;
-    expect(AgentVisibilityProjector.grantableFieldIds(canonical), isEmpty);
     expect(
       () => AgentVisibilityProjector.grantPayloadV3(canonical, const [
         'passkey.privateKey',

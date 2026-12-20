@@ -13,13 +13,18 @@ import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 
 import 'package:mobile_palladin/core/analytics/analytics_service.dart';
 import 'package:mobile_palladin/features/privacy/presentation/consent_cubit.dart';
+
 import 'settings_adapters.dart';
 import 'preview_binding.dart';
 import 'phone_frame.dart';
 import 'bootstrap.dart';
 import 'activity_adapters.dart';
 import 'pairing_adapters.dart';
+
 import 'package:mobile_palladin/core/deep_link/pending_link_route.dart';
+import 'package:mobile_palladin/features/approval/presentation/widgets/approve_grant_sheet.dart';
+import 'package:mobile_palladin/features/approval/presentation/widgets/grant_access_sheet.dart';
+
 import 'submission_adapters.dart';
 import 'vault_adapters.dart';
 
@@ -48,8 +53,10 @@ class MobilePreviewApp extends StatefulWidget {
 
 class _MobilePreviewAppState extends State<MobilePreviewApp> {
   final prefs = PreviewPreferences();
+  final navigatorKey = GlobalKey<NavigatorState>();
   late final router = createRouter(
     getIt<AuthBloc>(),
+    navigatorKey: navigatorKey,
     pendingLink: PendingLinkRoute(),
   );
 
@@ -67,6 +74,23 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
     if (params.containsKey('inbox') || params.containsKey('submission')) {
       router.go('/inbox');
     }
+    // `sheet=grant-access` opens Grant access from the Work Vault Agents tab;
+    // `sheet=approve` opens the Claude Code request for the Palladin
+    // extension and Hermes above the Inbox.
+    switch (params['sheet']) {
+      case 'grant-access':
+        router.go(AppRoutes.vaultAgents('vault-work'));
+        _showAfterFirstFrame(
+          (context) =>
+              GrantAccessSheet.show(context, const GrantForVault('vault-work')),
+        );
+      case 'approve':
+        router.go('/inbox');
+        _showAfterFirstFrame(
+          (context) =>
+              ApproveGrantSheet.show(context, activityPreview.pending.first),
+        );
+    }
     final submission = params['submission'];
     if (submission != null) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -74,6 +98,13 @@ class _MobilePreviewAppState extends State<MobilePreviewApp> {
             router.push(AppRoutes.submissionReview('submission-$submission')),
       );
     }
+  }
+
+  void _showAfterFirstFrame(void Function(BuildContext context) show) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = navigatorKey.currentContext;
+      if (context != null) show(context);
+    });
   }
 
   @override
