@@ -18,11 +18,25 @@ class ProviderDeviceKeyService {
   final String _apiBaseUrl;
   final MethodChannel _channel;
   String? _enrolledThisProcess;
+  Future<void> _enrollment = Future.value();
 
   /// Registers a fresh key once per app process and account. Re-enrolling on
   /// each launch picks up server-side invalidation (membership or
   /// authorization change) without the extension ever holding app tokens.
   Future<void> ensureEnrolled({
+    required String userId,
+    required String organizationId,
+  }) {
+    // Serialized: each native create replaces the account's key, so an
+    // overlapping enrollment could bind its key ID to the other's key.
+    final next = _enrollment
+        .catchError((Object _) {})
+        .then((_) => _enroll(userId: userId, organizationId: organizationId));
+    _enrollment = next;
+    return next;
+  }
+
+  Future<void> _enroll({
     required String userId,
     required String organizationId,
   }) async {
@@ -58,6 +72,8 @@ class ProviderDeviceKeyService {
   /// Revokes the server registration (best effort, while the session still
   /// authenticates) and always removes every local key and binding.
   Future<void> revoke({required String? userId}) async {
+    // An in-flight enrollment must not recreate a key after logout cleanup.
+    await _enrollment.catchError((Object _) {});
     _enrolledThisProcess = null;
     try {
       if (userId != null) {

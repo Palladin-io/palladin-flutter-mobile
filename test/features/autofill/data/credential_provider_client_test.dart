@@ -127,6 +127,40 @@ void main() {
     }
   });
 
+  test(
+    'the proof targets the token endpoint under the API base path',
+    () async {
+      final server = _Server(
+        (options) =>
+            options.path.endsWith('/nonces') ? {'nonce': 'server-nonce'} : 401,
+      );
+      final client = CredentialProviderClient(
+        binding: const ProviderDeviceKeyBinding(
+          keyId: 'key-1',
+          userId: _user,
+          organizationId: _org,
+          apiBaseUrl: 'https://example.invalid:8443/palladin/',
+          x: 'x',
+          y: 'y',
+        ),
+        sign: (_) async => Uint8List(64),
+        principalId: _user,
+        organizationId: _org,
+        dio: Dio(BaseOptions(baseUrl: 'https://example.invalid:8443/palladin/'))
+          ..httpClientAdapter = server,
+      );
+      await expectLater(
+        client.getEncryptedVault('vault-1'),
+        throwsA(isA<CredentialProviderException>()),
+      );
+      final proof = server.requests[1].headers['DPoP'] as String;
+      expect(
+        _decodePart(proof.split('.')[1])['htu'],
+        'https://example.invalid:8443/palladin/api/credential-provider/tokens',
+      );
+    },
+  );
+
   test('refuses a token issued for another account or organization', () async {
     for (final (user, org) in [
       ('66666666-6666-4666-8666-666666666666', _org),
@@ -261,6 +295,17 @@ void main() {
         'organizationId': _org,
         'apiBaseUrl': 'https://api.example.invalid',
       });
+    });
+
+    test('overlapping enrollments run one after another', () async {
+      final server = _Server((_) => {'keyId': 'key-1'});
+      final keys = service(server);
+      await Future.wait([
+        keys.ensureEnrolled(userId: _user, organizationId: _org),
+        keys.ensureEnrolled(userId: _user, organizationId: _org),
+      ]);
+      expect(server.requests, hasLength(1));
+      expect(calls.map((c) => c.method), ['isAvailable', 'create', 'bind']);
     });
 
     test('does nothing without a Secure Enclave', () async {

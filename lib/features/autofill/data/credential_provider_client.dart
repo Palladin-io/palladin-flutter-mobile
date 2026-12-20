@@ -192,7 +192,7 @@ class CredentialProviderClient {
     final payload = {
       'jti': _encode(List<int>.generate(16, (_) => random.nextInt(256))),
       'htm': 'POST',
-      'htu': '${Uri.parse(_binding.apiBaseUrl).origin}$_tokenPath',
+      'htu': _tokenUri(),
       'iat': _now().toUtc().millisecondsSinceEpoch ~/ 1000,
       'nonce': nonce,
     };
@@ -202,6 +202,21 @@ class CredentialProviderClient {
     final signature = await _sign(Uint8List.fromList(ascii.encode(input)));
     if (signature.length != 64) throw const FormatException('Invalid proof');
     return '$input.${_encode(signature)}';
+  }
+
+  /// The token endpoint as Dio reaches it (base path kept), without query
+  /// or fragment (RFC 9449 §4.2).
+  String _tokenUri() {
+    final base = Uri.parse(_binding.apiBaseUrl);
+    final prefix = base.path.endsWith('/')
+        ? base.path.substring(0, base.path.length - 1)
+        : base.path;
+    return Uri(
+      scheme: base.scheme,
+      host: base.host,
+      port: base.hasPort ? base.port : null,
+      path: '$prefix$_tokenPath',
+    ).toString();
   }
 
   static bool _same(Object? value, String expected) =>
