@@ -162,14 +162,14 @@ void main() {
     await expectLater(more, completes);
   });
 
-  test('agent scope is retained for initial load and pagination', () async {
+  test('an Agent feed reads its own history for every page', () async {
     when(
-      () => audit.listOrgLogs(agentId: 'agent-1', cursor: null, pageSize: 50),
+      () => audit.listAgentLogs('agent-1', cursor: null, pageSize: 50),
     ).thenAnswer(
       (_) async => const AuditLogPage(entries: [], nextCursor: 'next'),
     );
     when(
-      () => audit.listOrgLogs(agentId: 'agent-1', cursor: 'next', pageSize: 50),
+      () => audit.listAgentLogs('agent-1', cursor: 'next', pageSize: 50),
     ).thenAnswer((_) async => const AuditLogPage(entries: []));
     final cubit = AuditLogCubit(
       auditRepository: audit,
@@ -182,12 +182,19 @@ void main() {
     expect(cubit.state.status, AuditLogStatus.loaded);
     await cubit.loadMore();
     verify(
-      () => audit.listOrgLogs(agentId: 'agent-1', cursor: null, pageSize: 50),
+      () => audit.listAgentLogs('agent-1', cursor: null, pageSize: 50),
     ).called(1);
     verify(
-      () => audit.listOrgLogs(agentId: 'agent-1', cursor: 'next', pageSize: 50),
+      () => audit.listAgentLogs('agent-1', cursor: 'next', pageSize: 50),
     ).called(1);
     expect(cubit.state.nextCursor, isNull);
+    verifyNever(
+      () => audit.listOrgLogs(
+        agentId: any(named: 'agentId'),
+        cursor: any(named: 'cursor'),
+        pageSize: any(named: 'pageSize'),
+      ),
+    );
     await cubit.close();
   });
 

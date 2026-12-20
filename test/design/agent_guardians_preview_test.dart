@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_palladin/features/audit/presentation/widgets/audit_log_content.dart';
+import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
 import 'package:mobile_palladin/features/agents/presentation/guardians/guardian_rows.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/agent_card.dart';
@@ -553,6 +555,19 @@ void main() {
       access: 'agentsOwn',
     );
     expect(find.byType(TabBar), findsNothing);
+  });
+
+  testWidgets('the owner reads the Agent history without AuditView', (
+    tester,
+  ) async {
+    await open(tester, 'ania', '/agents/$_shared');
+    expect(
+      preview.viewer.permissions & Permissions.auditView,
+      0,
+      reason: 'members have no organization audit access',
+    );
+    await tap(tester, 'Logs');
+    expect(find.byType(AuditLogContent), findsOneWidget);
   });
 
   testWidgets('member Agents tab marks guardianship', (tester) async {

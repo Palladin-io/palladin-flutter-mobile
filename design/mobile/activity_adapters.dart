@@ -1105,6 +1105,23 @@ class ActivityPreviewStore
         )
         .toList(),
   );
+
+  @override
+  Future<AuditLogPage> listAgentLogs(
+    String agentId, {
+    List<String> actions = const [],
+    DateTime? from,
+    DateTime? to,
+    String? cursor,
+    int pageSize = 50,
+  }) => listOrgLogs(
+    agentId: agentId,
+    actions: actions,
+    from: from,
+    to: to,
+    cursor: cursor,
+    pageSize: pageSize,
+  );
 }
 
 class PreviewApprovalReviewer implements GrantApprovalReviewer {

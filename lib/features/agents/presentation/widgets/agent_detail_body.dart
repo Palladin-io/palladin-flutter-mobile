@@ -182,6 +182,11 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
         guardianship?.canManage ?? (permissions & Permissions.agentManage) != 0;
     final canAct = canManage || (guardianship?.canDeactivate ?? false);
     final canGrant = guardians?.canGrant(widget.agent.agentId) ?? canManage;
+    // The Agent's owner and guardians read its history without AuditView.
+    final canReadLogs =
+        (permissions & (Permissions.auditView | Permissions.agentManage)) !=
+            0 ||
+        (guardianship?.isMine ?? false);
 
     final l10n = AppLocalizations.of(context)!;
 
@@ -191,8 +196,7 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
     final lockedTabs = widget.agent.isPending;
     final activeTab =
         (lockedTabs && _activeTab != _AgentDetailTab.details) ||
-            (_activeTab == _AgentDetailTab.logs &&
-                (permissions & Permissions.auditView) == 0)
+            (_activeTab == _AgentDetailTab.logs && !canReadLogs)
         ? _AgentDetailTab.details
         : _activeTab;
 
@@ -220,7 +224,7 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
           disabledIndices: {
             for (final (index, tab) in _tabOrder.indexed)
               if (tab == _AgentDetailTab.logs
-                  ? lockedTabs || (permissions & Permissions.auditView) == 0
+                  ? lockedTabs || !canReadLogs
                   : lockedTabs && tab != _AgentDetailTab.details)
                 index,
           },
