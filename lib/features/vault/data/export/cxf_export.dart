@@ -40,21 +40,38 @@ final class CxfItem {
 /// logins as `basic-auth`/`totp`/`note`, passkeys with their PKCS#8 `key`.
 String cxfJson(List<CxfItem> items, {DateTime? now}) {
   final time = now ?? DateTime.now();
-  return const JsonEncoder.withIndent('  ').convert({
-    'version': {'major': 1, 'minor': 0},
-    'exporterRpId': 'palladin.io',
-    'exporterDisplayName': 'Palladin',
-    'timestamp': time.millisecondsSinceEpoch ~/ 1000,
-    'accounts': [
-      {
-        'id': _textId('palladin'),
-        'username': '',
-        'email': '',
-        'collections': <Object>[],
-        'items': [for (final item in items) _item(item)],
-      },
-    ],
-  });
+  final serialized = [for (final item in items) _item(item)];
+  try {
+    return const JsonEncoder.withIndent('  ').convert({
+      'version': {'major': 1, 'minor': 0},
+      'exporterRpId': 'palladin.io',
+      'exporterDisplayName': 'Palladin',
+      'timestamp': time.millisecondsSinceEpoch ~/ 1000,
+      'accounts': [
+        {
+          'id': _textId('palladin'),
+          'username': '',
+          'email': '',
+          'collections': <Object>[],
+          'items': serialized,
+        },
+      ],
+    });
+  } finally {
+    serialized.forEach(clearSerializedCopies);
+  }
+}
+
+/// Drops the maps a CXF item built, which hold copied secrets such as a
+/// passkey key. Shallow on purpose: nested values still belong to the caller.
+void clearSerializedCopies(Map<String, Object?> item) {
+  final credentials = item['credentials'];
+  if (credentials is List) {
+    for (final credential in credentials) {
+      if (credential is Map) credential.clear();
+    }
+  }
+  item.clear();
 }
 
 /// One passkey as a CXF 1.0 file: what its copy action puts on the

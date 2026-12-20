@@ -38,23 +38,19 @@ class ImportJsonParser {
           : const <String>[];
       final folderId = item['folderId'] as String?;
       final folder = folderId != null ? folderNames[folderId] : null;
+      // A login holding only passkeys imports as the passkeys, with its notes.
+      final passkeyOnly =
+          _list(login['fido2Credentials']).isNotEmpty &&
+          _blank(login['password']) &&
+          _blank(login['totp']);
       final passkeys = bitwardenPasskeys(
         item['name'] as String?,
         login['fido2Credentials'],
+        notes: passkeyOnly ? (item['notes'] as String?)?.trim() : null,
         folder: folder,
       );
-      // A login holding only passkeys imports as the passkeys, with its notes.
-      if (passkeys.isNotEmpty &&
-          _blank(login['password']) &&
-          _blank(login['totp'])) {
-        entries.addAll(
-          bitwardenPasskeys(
-            item['name'] as String?,
-            login['fido2Credentials'],
-            notes: (item['notes'] as String?)?.trim(),
-            folder: folder,
-          ),
-        );
+      if (passkeyOnly) {
+        entries.addAll(passkeys);
         continue;
       }
       final entry = ImportNormalizer.build(

@@ -68,7 +68,7 @@ final class ProtectedExportWriter implements ExportWriter {
       try {
         await _append(jsonEncode(item));
       } finally {
-        _clearCopies(item);
+        clearSerializedCopies(item);
       }
       _records++;
       return;
@@ -93,7 +93,9 @@ final class ProtectedExportWriter implements ExportWriter {
       try {
         await _append(jsonEncode(entry));
       } finally {
-        _clearCopies(entry);
+        // Only the serializer's own maps; nested values belong to the record.
+        (entry['passkey'] as Map?)?.clear();
+        entry.clear();
       }
     }
     _records++;
@@ -164,21 +166,6 @@ final class ProtectedExportWriter implements ExportWriter {
       'revision': record.revision,
       'historical': record.historical,
     }..removeWhere((_, value) => value == null);
-  }
-
-  /// Drops the serializer's own maps, which hold copied secrets such as a
-  /// passkey key; the record's payload is cleared by its owner.
-  static void _clearCopies(Object? value) {
-    if (value is Map) {
-      value.values.forEach(_clearCopies);
-      try {
-        value.clear();
-      } on UnsupportedError {
-        // A constant collection holds no copied secret.
-      }
-    } else if (value is List) {
-      value.forEach(_clearCopies);
-    }
   }
 
   /// Canonical content holds TOTP as an object; both file formats carry the

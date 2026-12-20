@@ -128,7 +128,12 @@ void main() {
 
   test('a copied passkey is one CXF item that imports back unchanged', () {
     final passkey = {..._passkey(algorithm: -49), 'notes': 'Recovery'};
+    final extensions = {'prf': 'c2VjcmV0'};
+    passkey['fido2Extensions'] = extensions;
     final copied = jsonDecode(cxfPasskeyJson('Example', passkey)) as Map;
+    // Copying clears only its own maps, never the Entry shown on screen.
+    expect(passkey['privateKey'], isNotNull);
+    expect(extensions, {'prf': 'c2VjcmV0'});
     expect(copied['version'], {'major': 1, 'minor': 0});
     final items = (copied['accounts'] as List).single['items'] as List;
     final credentials = items.single['credentials'] as List;
