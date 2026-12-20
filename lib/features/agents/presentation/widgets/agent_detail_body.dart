@@ -23,13 +23,16 @@ import 'agent_metadata_card.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../approval/presentation/widgets/grant_access_sheet.dart';
 import '../../../grants/presentation/widgets/context_grants_tab.dart';
+import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
+import '../guardians/guardian_flows.dart';
+import '../guardians/guardian_sections.dart';
 import 'agent_edit_form.dart';
 import 'agent_format.dart';
 
 /// Tab segments shown on the agent detail screen — mirrors the web
 /// panel's `AgentDetail` so the two surfaces feel consistent.
-enum _AgentDetailTab { details, grants, logs }
+enum _AgentDetailTab { details, guardians, grants, vaults, logs }
 
 /// Scrollable detail body for a single agent.
 ///
@@ -66,9 +69,32 @@ class AgentDetailBody extends StatefulWidget {
 
 class _AgentDetailBodyState extends State<AgentDetailBody>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  final AgentGuardians? _guardians = AgentGuardians.maybeInstance;
+  late final List<_AgentDetailTab> _tabOrder = [
+    _AgentDetailTab.details,
+    if (_guardians != null) _AgentDetailTab.guardians,
+    _AgentDetailTab.grants,
+    if (_guardians != null) _AgentDetailTab.vaults,
+    _AgentDetailTab.logs,
+  ];
+  late final TabController _tabs = TabController(
+    length: _tabOrder.length,
+    vsync: this,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _guardians?.addListener(_onGuardiansChanged);
+  }
+
+  void _onGuardiansChanged() {
+    if (mounted) setState(() => _grantsRefresh++);
+  }
+
   @override
   void dispose() {
+    _guardians?.removeListener(_onGuardiansChanged);
     _tabs.dispose();
     super.dispose();
   }
@@ -115,7 +141,8 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                 final canEdit =
                     session is AuthAuthenticated &&
                     !session.isVaultLocked &&
-                    (session.permissions & Permissions.agentManage) != 0 &&
+                    (_guardians?.of(widget.agent.agentId).canManage ??
+                        (session.permissions & Permissions.agentManage) != 0) &&
                     current?.isActive == true;
                 return AgentEditForm(
                   agent: current ?? widget.agent,
@@ -149,7 +176,17 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
     final permissions = authState is AuthAuthenticated
         ? authState.permissions
         : 0;
-    final canManage = (permissions & Permissions.agentManage) != 0;
+    final guardians = _guardians;
+    final guardianship = guardians?.of(widget.agent.agentId);
+    final canManage =
+        guardianship?.canManage ?? (permissions & Permissions.agentManage) != 0;
+    final canAct = canManage || (guardianship?.canDeactivate ?? false);
+    final canGrant = guardians?.canGrant(widget.agent.agentId) ?? canManage;
+    // The Agent's owner and guardians read its history without AuditView.
+    final canReadLogs =
+        (permissions & (Permissions.auditView | Permissions.agentManage)) !=
+            0 ||
+        (guardianship?.isMine ?? false);
 
     final l10n = AppLocalizations.of(context)!;
 
@@ -159,15 +196,14 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
     final lockedTabs = widget.agent.isPending;
     final activeTab =
         (lockedTabs && _activeTab != _AgentDetailTab.details) ||
-            (_activeTab == _AgentDetailTab.logs &&
-                (permissions & Permissions.auditView) == 0)
+            (_activeTab == _AgentDetailTab.logs && !canReadLogs)
         ? _AgentDetailTab.details
         : _activeTab;
 
     if (_activeTab != activeTab) {
       _activeTab = activeTab;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _tabs.index = _activeTab.index;
+        if (mounted) _tabs.index = _tabOrder.indexOf(_activeTab);
       });
     }
 
@@ -180,15 +216,19 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
           controller: _tabs,
           tabs: [
             Tab(text: l10n.agentsTabDetails),
+            if (guardians != null) Tab(text: l10n.guardiansTitle),
             Tab(text: l10n.agentsTabGrants),
+            if (guardians != null) Tab(text: l10n.agentsTabVisibleVaults),
             Tab(text: l10n.agentsTabLogs),
           ],
           disabledIndices: {
-            if (lockedTabs) 1,
-            if (lockedTabs || (permissions & Permissions.auditView) == 0) 2,
+            for (final (index, tab) in _tabOrder.indexed)
+              if (tab == _AgentDetailTab.logs
+                  ? lockedTabs || !canReadLogs
+                  : lockedTabs && tab != _AgentDetailTab.details)
+                index,
           },
-          onSelected: (index) =>
-              setState(() => _activeTab = _AgentDetailTab.values[index]),
+          onSelected: (index) => setState(() => _activeTab = _tabOrder[index]),
         ),
         Expanded(
           child: switch (activeTab) {
@@ -207,7 +247,8 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                     ),
                     children: [
                       _MetadataList(agent: widget.agent),
-                      if (canManage) ...[
+                      if (canAct &&
+                          (canManage || !widget.agent.isDeactivated)) ...[
                         const SizedBox(height: AppSpacing.section),
                         _ActionZone(
                           agent: widget.agent,
@@ -215,6 +256,16 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                           onApprove: widget.onApprove,
                           onDeactivate: widget.onDeactivate,
                           onReactivate: widget.onReactivate,
+                          // A deactivated Agent without an owner gets one
+                          // before it may work again.
+                          onChooseOwner:
+                              guardianship != null && guardianship.owner == null
+                              ? GuardianFlows(
+                                  context,
+                                  guardians!,
+                                  widget.agent,
+                                ).changeOwner
+                              : null,
                         ),
                       ],
                     ],
@@ -232,6 +283,14 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                   ),
               ],
             ),
+            _AgentDetailTab.guardians => GuardiansSection(
+              guardians: guardians!,
+              agent: widget.agent,
+            ),
+            _AgentDetailTab.vaults => AgentVaultsTab(
+              guardians: guardians!,
+              agent: widget.agent,
+            ),
             _AgentDetailTab.grants => Stack(
               children: [
                 ContextGrantsTab(
@@ -241,14 +300,14 @@ class _AgentDetailBodyState extends State<AgentDetailBody>
                     AppSpacing.screenH,
                     AppSpacing.section,
                     AppSpacing.screenH,
-                    canManage
+                    canGrant
                         ? AppFab.scrollClearance(context)
                         : AppSpacing.section,
                   ),
                   emptyTitle: l10n.agentGrantsEmptyTitle,
                   emptyHint: l10n.agentGrantsEmptyHint,
                 ),
-                if (canManage)
+                if (canGrant)
                   Positioned(
                     right: AppSpacing.screenH,
                     bottom: AppFab.overlayInset(context),
@@ -370,6 +429,7 @@ class _ActionZone extends StatelessWidget {
     required this.onApprove,
     required this.onDeactivate,
     required this.onReactivate,
+    this.onChooseOwner,
   });
 
   final Agent agent;
@@ -377,6 +437,7 @@ class _ActionZone extends StatelessWidget {
   final VoidCallback onApprove;
   final VoidCallback onDeactivate;
   final VoidCallback onReactivate;
+  final VoidCallback? onChooseOwner;
 
   @override
   Widget build(BuildContext context) {
@@ -394,6 +455,12 @@ class _ActionZone extends StatelessWidget {
         heading: l10n.agentsDeactivate,
         icon: Icons.block,
         onPressed: isMutating ? null : onDeactivate,
+      ),
+      AgentStatus.deactivated when onChooseOwner != null => _PositiveZone(
+        title: l10n.agentsReactivateZone,
+        actionLabel: l10n.guardiansSetOwner,
+        isLoading: false,
+        onPressed: isMutating ? null : onChooseOwner,
       ),
       AgentStatus.deactivated => _PositiveZone(
         title: l10n.agentsReactivateZone,
@@ -414,14 +481,14 @@ class _ActionZone extends StatelessWidget {
 class _PositiveZone extends StatelessWidget {
   const _PositiveZone({
     required this.title,
-    required this.hint,
+    this.hint,
     required this.actionLabel,
     required this.isLoading,
     required this.onPressed,
   });
 
   final String title;
-  final String hint;
+  final String? hint;
   final String actionLabel;
   final bool isLoading;
   final VoidCallback? onPressed;
@@ -435,15 +502,17 @@ class _PositiveZone extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            hint,
-            style: TextStyle(
-              color: AppColors.onSurfaceSubtle(brightness),
-              fontSize: 12,
-              height: 1.4,
+          if (hint case final hint?) ...[
+            Text(
+              hint,
+              style: TextStyle(
+                color: AppColors.onSurfaceSubtle(brightness),
+                fontSize: 12,
+                height: 1.4,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.fieldGap),
+            const SizedBox(height: AppSpacing.fieldGap),
+          ],
           ApproveActionButton(
             label: actionLabel,
             onPressed: onPressed,

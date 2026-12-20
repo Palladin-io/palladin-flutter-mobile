@@ -4661,7 +4661,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get permissionVaultManage => 'Zarządzanie sejfami';
 
   @override
-  String get permissionAgentManage => 'Zarządzanie agentami';
+  String get permissionAgentManage => 'Administracja agentami';
 
   @override
   String get permissionGrantManage => 'Zarządzanie dostępami';
@@ -6423,4 +6423,423 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get approvalErrorPasskey =>
       'Agenci nie mogą jeszcze używać passkeyów.';
+
+  @override
+  String get guardiansTitle => 'Opiekunowie';
+
+  @override
+  String get guardiansVaultsTab => 'Sejfy';
+
+  @override
+  String get guardiansOwner => 'Właściciel';
+
+  @override
+  String get guardiansGuardian => 'Opiekun';
+
+  @override
+  String guardiansOwnerNamed(String name) {
+    return 'Właściciel: $name';
+  }
+
+  @override
+  String get guardiansNoOwner => 'Brak właściciela';
+
+  @override
+  String guardiansYou(String name) {
+    return '$name · Ty';
+  }
+
+  @override
+  String get guardiansMine => 'Moi';
+
+  @override
+  String get guardiansAll => 'Wszyscy';
+
+  @override
+  String get guardiansNoneMine => 'Nie masz swoich agentów';
+
+  @override
+  String get guardiansAdd => 'Dodaj opiekuna';
+
+  @override
+  String get guardiansNext => 'Dalej';
+
+  @override
+  String get guardiansAddConfirm => 'Dodaj';
+
+  @override
+  String get guardiansTransfer => 'Przekaż';
+
+  @override
+  String get guardiansChangeOwner => 'Zmień właściciela';
+
+  @override
+  String get guardiansSetOwner => 'Wskaż właściciela';
+
+  @override
+  String get guardiansPreviousOwner => 'Dotychczasowy właściciel';
+
+  @override
+  String get guardiansNewOwnerVaults => 'Sejfy nowego właściciela';
+
+  @override
+  String get guardiansVaultsHidden => 'Ukryte';
+
+  @override
+  String get guardiansRemove => 'Usuń';
+
+  @override
+  String get guardiansResign => 'Zrezygnuj';
+
+  @override
+  String get guardiansRemoveTitle => 'Usuń opiekuna';
+
+  @override
+  String get guardiansResignTitle => 'Zrezygnuj z opieki nad agentem';
+
+  @override
+  String get guardiansSearch => 'Szukaj osób…';
+
+  @override
+  String get guardiansNoPeople => 'Brak osób do wyboru';
+
+  @override
+  String guardiansVaultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sejfów',
+      many: '$count sejfów',
+      few: '$count sejfy',
+      one: '1 sejf',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansAccessCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dostępów',
+      many: '$count dostępów',
+      few: '$count dostępy',
+      one: '1 dostęp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansVisibleVaults => 'Widoczne sejfy';
+
+  @override
+  String guardiansVaultsAll(int count) {
+    return 'Wszystkie ($count)';
+  }
+
+  @override
+  String guardiansVaultsSome(int shown, int total) {
+    return '$shown z $total';
+  }
+
+  @override
+  String get guardiansVaultsNone => 'Żaden';
+
+  @override
+  String get guardiansShowAll => 'Pokaż wszystkie';
+
+  @override
+  String get guardiansHideAll => 'Ukryj wszystkie';
+
+  @override
+  String guardiansShownBy(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pokazują $names',
+      one: 'Pokazuje $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansShownAlsoBy(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pokazują też $names',
+      one: 'Pokazuje też $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansOtherVaults => 'Sejfy innych osób';
+
+  @override
+  String get guardiansNoVisibleVaults => 'Brak widocznych sejfów';
+
+  @override
+  String get guardiansHide => 'Ukryj sejf';
+
+  @override
+  String guardiansRevoked(int count) {
+    return 'Cofane dostępy: $count';
+  }
+
+  @override
+  String get guardiansNamesRiskTitle => 'Nazwy wpisów';
+
+  @override
+  String guardiansNamesRisk(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$names mogą przez agenta poznać nazwy wpisów z widocznych sejfów.',
+      one: '$names może przez agenta poznać nazwy wpisów z widocznych sejfów.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansRotationTitle => 'Zalecana rotacja kluczy';
+
+  @override
+  String guardiansRotationBody(int count, String agent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$agent nie widzi już tych sejfów, ale mógł zachować ich klucze. Zrotujesz je w panelu webowym.',
+      one:
+          '$agent nie widzi już tego sejfu, ale mógł zachować jego klucze. Zrotujesz je w panelu webowym.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansLosesCare => 'Przestaje być opiekunem';
+
+  @override
+  String guardiansRotationSubtitle(String agent) {
+    return '$agent stracił dostęp';
+  }
+
+  @override
+  String get guardiansRotationWhere => 'Rotacja';
+
+  @override
+  String get guardiansRotationWeb => 'W panelu webowym';
+
+  @override
+  String get guardiansForeignVault => 'Sejf, do którego nie masz dostępu';
+
+  @override
+  String get guardiansAgentsSection => 'Agenci';
+
+  @override
+  String guardiansOwnerOf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Właściciel $count agentów',
+      one: 'Właściciel 1 agenta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansAllChoice => 'Wszyscy';
+
+  @override
+  String get guardiansDeactivate => 'Dezaktywuj';
+
+  @override
+  String get guardiansRemoveMember => 'Usuń z organizacji';
+
+  @override
+  String get guardiansOneByOne => 'Każdy agent osobno';
+
+  @override
+  String get guardiansVisibleTo => 'Widoczny dla agentów';
+
+  @override
+  String get guardiansMixed => 'Różnie dla agentów';
+
+  @override
+  String guardiansMoreCount(int count) {
+    return '+$count';
+  }
+
+  @override
+  String get teamMemberAgentsTab => 'Agenci';
+
+  @override
+  String get teamMemberAgentsEmpty => 'Brak agentów';
+
+  @override
+  String get guardiansRemoveAgentsHint =>
+      'Agenci, których właścicielem jest ta osoba. Dezaktywowany agent traci wszystkie dostępy. Przekazany agent działa dalej z nowym właścicielem. Agenci już dezaktywowani zostaną usunięci.';
+
+  @override
+  String get guardiansRemoveVaultsHint =>
+      'Dostępy tej osoby do sejfów zostaną cofnięte, a pozostali członkowie dostaną przypomnienie o rotacji kluczy. Każdy użytkownik ma swój sejf Personal. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.';
+
+  @override
+  String get agentsTabVisibleVaults => 'Widoczne sejfy';
+
+  @override
+  String get guardiansShowVaults => 'Pokaż';
+
+  @override
+  String get guardiansRoleOwnerHint =>
+      'Dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.';
+
+  @override
+  String get guardiansRoleGuardianHint =>
+      'Decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.';
+
+  @override
+  String guardiansLosesForeignVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Agent straci dostęp do $count sejfów, do których nie masz dostępu',
+      one: 'Agent straci dostęp do 1 sejfu, do którego nie masz dostępu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansLosesEntries(String names) {
+    return 'Agent straci dostęp do: $names';
+  }
+
+  @override
+  String guardiansConfirmCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get guardiansRevokedLabel => 'Cofane dostępy';
+
+  @override
+  String get guardiansPersonOnlyVaultsLabel => 'Sejfy tylko tej osoby';
+
+  @override
+  String get permissionAgentOwn => 'Zarządzanie agentami';
+
+  @override
+  String get permissionAgentOwnHint =>
+      'Łącz własnych agentów i zarządzaj agentami, których jesteś właścicielem lub opiekunem.';
+
+  @override
+  String get permissionAgentManageHint =>
+      'Widzisz wszystkich agentów, odcinasz dowolnego i wskazujesz właściciela.';
+
+  @override
+  String get auditGroupAgentGuardians => 'Właściciele i opiekunowie agentów';
+
+  @override
+  String get auditEventAgentOwnerChanged => 'Zmieniono właściciela agenta';
+
+  @override
+  String get auditEventAgentGuardianAdded => 'Dodano opiekuna';
+
+  @override
+  String get auditEventAgentGuardianRemoved => 'Usunięto opiekuna';
+
+  @override
+  String get auditEventAgentVaultShown => 'Pokazano sejf agentowi';
+
+  @override
+  String get auditEventAgentVaultHidden => 'Ukryto sejf przed agentem';
+
+  @override
+  String auditSentenceAgentOwnerHandedOver(
+    String actor,
+    String agent,
+    String member,
+  ) {
+    return '$actor przekazał $agent osobie $member';
+  }
+
+  @override
+  String auditSentenceAgentOwnerReassigned(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor wskazał $member jako właściciela $agent';
+  }
+
+  @override
+  String auditSentenceAgentOwnerAfterMemberRemoved(
+    String member,
+    String agent,
+  ) {
+    return '$member przejął $agent po usunięciu właściciela';
+  }
+
+  @override
+  String auditSentenceAgentOwnerless(String agent, String member) {
+    return '$agent nie ma właściciela po usunięciu $member';
+  }
+
+  @override
+  String auditSentenceAgentGuardianAdded(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor dodał opiekuna $member do $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianRemoved(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor usunął opiekuna $member z $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianResigned(String member, String agent) {
+    return '$member przestał być opiekunem $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianMemberRemoved(String member, String agent) {
+    return '$member przestał być opiekunem $agent po usunięciu z organizacji';
+  }
+
+  @override
+  String auditSentenceAgentVaultShown(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor pokazał sejf $vault agentowi $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultHidden(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor ukrył sejf $vault przed $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultNoLongerShownBy(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor przestał pokazywać sejf $vault agentowi $agent';
+  }
 }

@@ -7,6 +7,8 @@ import '../../../../core/permissions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/domain/agent_guardians.dart';
+import '../../../agents/presentation/guardians/remove_member_sheet.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../domain/entities/vault_member.dart';
 import '../../domain/repositories/vault_members_repository.dart';
@@ -160,6 +162,16 @@ class _MemberCard extends StatelessWidget {
     String name,
   ) async {
     final l10n = AppLocalizations.of(context)!;
+    if (AgentGuardians.maybeInstance case final guardians?) {
+      final removed = await RemoveMemberSheet.show(context, guardians, (
+        id: member.id,
+        name: name,
+      ));
+      if (removed && context.mounted) {
+        await context.read<VaultMembersCubit>().load(preserveContent: true);
+      }
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(

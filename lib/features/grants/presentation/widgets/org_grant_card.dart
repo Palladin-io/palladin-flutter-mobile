@@ -24,16 +24,20 @@ class OrgGrantCard extends StatelessWidget {
     required this.onRegrant,
     required this.onReviewPending,
     required this.onShowActiveGrant,
-    required this.onViewContext,
+    this.onViewContext,
     this.isRevoking = false,
+    this.vaultAccessible = true,
   });
 
+  /// `false` when the caller is not in the Vault: its names stay unknown and
+  /// no action is offered.
+  final bool vaultAccessible;
   final Grant grant;
   final VoidCallback onRevoke;
   final VoidCallback onRegrant;
   final VoidCallback onReviewPending;
   final VoidCallback onShowActiveGrant;
-  final VoidCallback onViewContext;
+  final VoidCallback? onViewContext;
   final bool isRevoking;
 
   @override
@@ -65,7 +69,13 @@ class OrgGrantCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isFull)
+                  if (!vaultAccessible)
+                    GrantDetailRow(
+                      label: l10n.orgGrantRowVault,
+                      value: l10n.guardiansForeignVault,
+                      maxLines: 2,
+                    )
+                  else if (isFull)
                     GrantDetailRow(
                       label: l10n.orgGrantRowVault,
                       value: grant.vaultName ?? l10n.approvalVaultUnknown,
@@ -94,21 +104,24 @@ class OrgGrantCard extends StatelessWidget {
                           .join(' · '),
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.innerGap),
-                  GrantDetailRow(label: reason.label, value: reason.text),
+                  if (vaultAccessible) ...[
+                    const SizedBox(height: AppSpacing.innerGap),
+                    GrantDetailRow(label: reason.label, value: reason.text),
+                  ],
                 ],
               ),
             ),
-            _Footer(
-              grant: grant,
-              isRevoking: isRevoking,
-              onRevoke: onRevoke,
-              onRegrant: onRegrant,
-              onReviewPending: onReviewPending,
-              onShowActiveGrant: onShowActiveGrant,
-              onViewContext: onViewContext,
-              brightness: brightness,
-            ),
+            if (vaultAccessible)
+              _Footer(
+                grant: grant,
+                isRevoking: isRevoking,
+                onRevoke: onRevoke,
+                onRegrant: onRegrant,
+                onReviewPending: onReviewPending,
+                onShowActiveGrant: onShowActiveGrant,
+                onViewContext: onViewContext,
+                brightness: brightness,
+              ),
           ],
         ),
       ),
@@ -273,7 +286,7 @@ class _Footer extends StatelessWidget {
   final VoidCallback onRegrant;
   final VoidCallback onReviewPending;
   final VoidCallback onShowActiveGrant;
-  final VoidCallback onViewContext;
+  final VoidCallback? onViewContext;
   final Brightness brightness;
 
   @override
@@ -351,7 +364,9 @@ class _FooterInfoAction extends StatelessWidget {
   final Color color;
   final String message;
   final String actionLabel;
-  final VoidCallback onPressed;
+
+  /// Null hides the action, e.g. for an Agent the caller may not open.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -371,19 +386,21 @@ class _FooterInfoAction extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.chipGap),
-        TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.brandRed,
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        if (onPressed != null) ...[
+          const SizedBox(width: AppSpacing.chipGap),
+          TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.brandRed,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
           ),
-          child: Text(
-            actionLabel,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-        ),
+        ],
       ],
     );
   }

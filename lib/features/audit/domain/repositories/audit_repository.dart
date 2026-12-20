@@ -44,4 +44,15 @@ abstract interface class AuditRepository {
     String? cursor,
     int pageSize,
   });
+
+  /// Returns one page of a single Agent's history, newest-first. Its owner,
+  /// guardians, Agent administration and AuditView may read it.
+  Future<AuditLogPage> listAgentLogs(
+    String agentId, {
+    List<String> actions,
+    DateTime? from,
+    DateTime? to,
+    String? cursor,
+    int pageSize,
+  });
 }

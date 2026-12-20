@@ -108,7 +108,23 @@ final class LocalAuditPresentationResolver
     required this._vaultMembersRepository,
     required this._memberIndex,
     this._grantsRepository,
+    this._resolveMemberNames,
   });
+
+  /// Organization member directory; names the people in Agent guardianship
+  /// events, which carry only their ids.
+  final Future<Map<String, String>> Function(Set<String> userIds)?
+  _resolveMemberNames;
+
+  /// The person an Agent guardianship event is about, besides its actor.
+  static String? guardianshipMemberId(AuditLogEntry entry) =>
+      switch (entry.eventType) {
+        AuditEventType.agentOwnerChanged =>
+          entry.metadata['newOwnerId'] ?? entry.metadata['previousOwnerId'],
+        AuditEventType.agentGuardianAdded ||
+        AuditEventType.agentGuardianRemoved => entry.metadata['guardianId'],
+        _ => null,
+      };
 
   final AgentsRepository _agentsRepository;
   final AgentsCubit? _agentsCubit;
@@ -179,6 +195,21 @@ final class LocalAuditPresentationResolver
         } catch (_) {
           AppLogger.w('Audit', 'Local member-name resolution failed');
         }
+      }
+    }
+    final resolveMemberNames = _resolveMemberNames;
+    final guardianshipIds = {
+      for (final entry in page)
+        if (entry.eventType.group == AuditEventGroup.agentGuardians) ...[
+          ?entry.userId,
+          ?guardianshipMemberId(entry),
+        ],
+    }..removeAll(members.keys);
+    if (resolveMemberNames != null && guardianshipIds.isNotEmpty) {
+      try {
+        members.addAll(await resolveMemberNames(guardianshipIds));
+      } catch (_) {
+        AppLogger.w('Audit', 'Member directory resolution failed');
       }
     }
     return AuditPresentationNames(
@@ -364,7 +395,13 @@ final class LocalAuditPresentationResolver
           vaultColor: vaultIcon?.color,
           agentReason: names.reasons[entry.id],
           localPresentationOnly: true,
-          metadata: entry.metadata,
+          metadata: switch (guardianshipMemberId(entry)) {
+            final id? when names.members[id] != null => {
+              ...entry.metadata,
+              'memberName': names.members[id]!,
+            },
+            _ => entry.metadata,
+          },
         );
       })
       .toList(growable: false);

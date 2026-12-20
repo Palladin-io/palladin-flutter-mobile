@@ -232,11 +232,16 @@ class AuditLogCubit extends Cubit<AuditLogState> {
         pageSize: _pageSize,
       );
     }
-    return auditRepository.listOrgLogs(
-      agentId: agentId,
-      cursor: cursor,
-      pageSize: _pageSize,
-    );
+    // An Agent's own feed is readable by its owner and guardians, who may
+    // lack AuditView for the organization log.
+    if (agentId case final agentId?) {
+      return auditRepository.listAgentLogs(
+        agentId,
+        cursor: cursor,
+        pageSize: _pageSize,
+      );
+    }
+    return auditRepository.listOrgLogs(cursor: cursor, pageSize: _pageSize);
   }
 
   String? get _scopedVaultId =>

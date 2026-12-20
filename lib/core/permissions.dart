@@ -21,8 +21,13 @@ abstract final class Permissions {
   /// Manage organization vaults.
   static const int vaultManage = 8;
 
-  /// Manage agents — approve, deactivate, reactivate and edit agents.
+  /// Agent administration — see every agent, cut off any agent and assign an
+  /// owner.
   static const int agentManage = 16;
+
+  /// Agent management — connect own agents and manage those one owns or
+  /// guards.
+  static const int agentOwn = 1024;
 
   /// Manage grants — list, view, approve, deny and revoke agent grants.
   static const int grantManage = 32;
@@ -37,9 +42,8 @@ abstract final class Permissions {
   static const int readApiKey = 4096;
   static const int writeApiKey = 8192;
 
-  /// Mirrors web `canPairAgent`: Agent management plus a way to bind an API
-  /// key (an existing readable key or a new one). The backend re-checks.
+  /// Mirrors web `canPairAgent`: Agent management or administration. Choosing
+  /// an existing API key also needs ReadApiKey; the backend re-checks.
   static bool canPairAgent(int permissions) =>
-      (permissions & agentManage) != 0 &&
-      (permissions & (readApiKey | writeApiKey)) != 0;
+      (permissions & (agentOwn | agentManage)) != 0;
 }

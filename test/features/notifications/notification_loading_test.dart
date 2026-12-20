@@ -248,7 +248,10 @@ void main() {
         resolver: NotificationPresentationResolver(
           index: index,
           grants: grants,
-          agents: AgentsRepositoryImpl(AgentsRemoteDataSource(dio)),
+          agents: AgentsRepositoryImpl(
+            AgentsRemoteDataSource(dio),
+            permissions: () async => 0,
+          ),
         ),
       );
       cubit.configureUnlockedResolution(

@@ -23,6 +23,7 @@ import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
 import '../bloc/agents_cubit.dart';
 import '../widgets/agent_card.dart';
@@ -96,6 +97,9 @@ class _AgentsViewState extends State<_AgentsView> {
 
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  final AgentGuardians? _guardians = AgentGuardians.maybeInstance;
+  bool _filtersOpen = false;
+  bool _showAll = false;
 
   /// Cached so [FabRegistrar] does not re-register on every rebuild.
   Widget? _cachedFab;
@@ -181,6 +185,19 @@ class _AgentsViewState extends State<_AgentsView> {
     super.dispose();
   }
 
+  /// Administrators start with their own Agents; others only receive Agents
+  /// they may see. Pending Agents wait for an administrator.
+  List<Agent> _scoped(List<Agent> agents) {
+    final guardians = _guardians;
+    if (guardians == null || !guardians.isAdministrator || _showAll) {
+      return agents;
+    }
+    return [
+      for (final agent in agents)
+        if (agent.isPending || guardians.listed(agent.agentId).isMine) agent,
+    ];
+  }
+
   List<Agent> _filter(List<Agent> agents) {
     if (_query.isEmpty) return agents;
     final needle = _query.toLowerCase();
@@ -208,12 +225,16 @@ class _AgentsViewState extends State<_AgentsView> {
 
     return BlocBuilder<AgentsCubit, AgentsState>(
       builder: (context, state) {
-        final total = state.agents.length;
+        final scoped = _scoped(state.agents);
+        final total = scoped.length;
         final showSummary = state.status == AgentsStatus.loaded && total > 0;
         return AppScreen.titled(
           title: l10n.agentsScreenTitle,
           subtitle: showSummary
-              ? l10n.agentsListSummary(total, state.activeCount)
+              ? l10n.agentsListSummary(
+                  total,
+                  scoped.where((agent) => agent.isActive).length,
+                )
               : null,
           floatingActionButton: FabRegistrar(
             fab: Permissions.canPairAgent(_permissions)
@@ -245,7 +266,19 @@ class _AgentsViewState extends State<_AgentsView> {
                   selectedAgentId: isSplit ? _selectedAgentId : null,
                   onOpenAgent: (id) => _openAgent(id, isSplit),
                   searchController: _searchController,
-                  filtered: _filter(state.agents),
+                  agents: scoped,
+                  filtered: _filter(scoped),
+                  guardians: _guardians,
+                  filters: _guardians?.isAdministrator ?? false
+                      ? (
+                          open: _filtersOpen,
+                          showAll: _showAll,
+                          onToggle: () =>
+                              setState(() => _filtersOpen = !_filtersOpen),
+                          onChanged: (value) =>
+                              setState(() => _showAll = value),
+                        )
+                      : null,
                 ),
               );
               if (!isSplit) return list;
@@ -283,14 +316,20 @@ class _Body extends StatelessWidget {
     required this.selectedAgentId,
     required this.onOpenAgent,
     required this.searchController,
+    required this.agents,
     required this.filtered,
+    this.guardians,
+    this.filters,
   });
 
   final AgentsState state;
   final String? selectedAgentId;
   final ValueChanged<String> onOpenAgent;
   final TextEditingController searchController;
+  final List<Agent> agents;
   final List<Agent> filtered;
+  final AgentGuardians? guardians;
+  final _AgentFilters? filters;
 
   @override
   Widget build(BuildContext context) {
@@ -309,9 +348,33 @@ class _Body extends StatelessWidget {
               AppSpacing.screenH,
               AppSpacing.fieldGap,
             ),
-            child: AppSearchField(
-              controller: searchController,
-              hint: l10n.agentsSearchHint,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppSearchField(
+                  controller: searchController,
+                  hint: l10n.agentsSearchHint,
+                  filterActive: filters?.open ?? false,
+                  onToggleFilter: filters?.onToggle,
+                ),
+                if (filters case final filters? when filters.open) ...[
+                  const SizedBox(height: AppSpacing.innerGap),
+                  Wrap(
+                    spacing: AppSpacing.chipGap,
+                    children: [
+                      for (final (label, all) in [
+                        (l10n.guardiansMine, false),
+                        (l10n.guardiansAll, true),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: filters.showAll == all,
+                          onSelected: (_) => filters.onChanged(all),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -326,7 +389,7 @@ class _Body extends StatelessWidget {
           ],
           AgentsStatus.loaded => _agentsSlivers(
             context,
-            agents: state.agents,
+            agents: agents,
             filtered: filtered,
             selectedAgentId: selectedAgentId,
             onOpenAgent: onOpenAgent,
@@ -334,6 +397,15 @@ class _Body extends StatelessWidget {
         },
       ],
     );
+  }
+
+  String? _ownerName(AppLocalizations l10n, Agent agent) {
+    final data = agent.isPending ? null : guardians?.listed(agent.agentId);
+    if (data == null || data.isOwner) return null;
+    return switch (data.owner) {
+      final owner? => owner.name,
+      null => l10n.guardiansNoOwner,
+    };
   }
 
   List<Widget> _agentsSlivers(
@@ -346,6 +418,22 @@ class _Body extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
 
+    if (agents.isEmpty && state.agents.isNotEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Text(
+              l10n.guardiansNoneMine,
+              style: TextStyle(
+                color: AppColors.onSurfaceSubtle(brightness),
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
     if (agents.isEmpty) {
       return const [
         SliverFillRemaining(hasScrollBody: false, child: _AgentsEmpty()),
@@ -382,6 +470,7 @@ class _Body extends StatelessWidget {
             return AgentCard(
               compact: true,
               agent: agent,
+              ownerName: _ownerName(l10n, agent),
               selected: agent.agentId == selectedAgentId,
               onTap: () => onOpenAgent(agent.agentId),
             );
@@ -391,6 +480,13 @@ class _Body extends StatelessWidget {
     ];
   }
 }
+
+typedef _AgentFilters = ({
+  bool open,
+  bool showAll,
+  VoidCallback onToggle,
+  ValueChanged<bool> onChanged,
+});
 
 /// Detail pane of the split view — resolves the selected agent from the
 /// [AgentsCubit] and renders [AgentDetailBody], or a prompt when nothing
