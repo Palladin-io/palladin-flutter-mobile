@@ -93,7 +93,9 @@ and the first field of the details sheet. Rows show one line, and tapping opens 
 with the full
 localized sentence, exact date and metadata. Chip expansion remains independent.
 
-Agent Details uses AuditLogContent/AuditLogList with an immutable server-side agentId scope on AuditLogCubit, retained for pagination. It requires AuditView and replaces the separate lifecycle-date timeline. The offline preview uses the same feed with its local audit adapter.
+Agent Details uses AuditLogContent/AuditLogList with an immutable server-side agentId scope on AuditLogCubit, retained for pagination. It reads `GET api/agents/{id}/audit-logs`, which the backend opens to the owner, guardians and Agent administrators without AuditView; the organization feed stays AuditView-only. It replaces the separate lifecycle-date timeline. The offline preview uses the same feed with its local audit adapter.
+
+When the client-side filter or search matches nothing on the loaded pages, AuditLogContent keeps requesting the next page until a match, the last page or the cubit's page bound; an empty screen is never mistaken for the end of the feed.
 
 AuditLogCubit fences fetch, name resolution and pagination completions by its
 load generation and closed state, so leaving Agent Logs cannot publish stale

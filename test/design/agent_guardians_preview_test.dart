@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_palladin/features/audit/presentation/widgets/audit_log_content.dart';
 import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/di/injection.dart';
+import 'package:mobile_palladin/core/widgets/sheet_action_buttons.dart';
 import 'package:mobile_palladin/features/agents/presentation/guardians/guardian_rows.dart';
 import 'package:mobile_palladin/features/agents/presentation/widgets/agent_card.dart';
 import 'package:mobile_palladin/features/auth/presentation/bloc/auth_bloc.dart';
@@ -336,6 +337,47 @@ void main() {
     await toBottom();
     expect(find.text('Choose owner'), findsNothing);
     expect(find.text('Reactivate Agent'), findsOneWidget);
+  });
+
+  group('a failed preview blocks the change it describes', () {
+    const offline =
+        'Cannot connect to server. Check your connection and try again.';
+    VoidCallback? confirm(WidgetTester tester) => tester
+        .widget<SheetActionButtons>(find.byType(SheetActionButtons).last)
+        .onConfirm;
+
+    testWidgets('member removal keeps no stale plan', (tester) async {
+      await open(tester, 'patryk', '/settings/team/demo-marta');
+      await tester.tap(find.byIcon(Icons.person_remove_outlined));
+      await tester.pumpAndSettle();
+      expect(confirm(tester), isNotNull);
+      preview.previewsFail = true;
+      await tap(tester, 'Raporty tygodniowe');
+      await tap(tester, 'Owner: Piotr Nowak');
+      expect(find.text(offline), findsOneWidget);
+      expect(confirm(tester), isNull);
+      expect(preview.of('demo-agent-reports').owner?.name, 'Marta Zielińska');
+    });
+
+    testWidgets('a new owner is not chosen blind', (tester) async {
+      await open(tester, 'patryk', '/agents/$_shared');
+      await tap(tester, 'Guardians');
+      preview.previewsFail = true;
+      await tapTip(tester, 'Hand over');
+      await tap(tester, 'Marta Zielińska');
+      expect(find.text(offline), findsOneWidget);
+      expect(confirm(tester), isNull);
+    });
+
+    testWidgets('a Vault stays visible', (tester) async {
+      await open(tester, 'patryk', '/agents/$_personal');
+      await tap(tester, 'Visible Vaults');
+      preview.previewsFail = true;
+      await hideVault(tester, 'Kadry');
+      expect(find.text(offline), findsOneWidget);
+      expect(find.text('Key rotation recommended'), findsNothing);
+      expect(preview.isVaultVisible(_personal, 'demo-vault-hr'), isTrue);
+    });
   });
 
   testWidgets('a Vault of its only member leaves with that member', (

@@ -109,5 +109,9 @@ in `design/mobile/guardians_adapters.dart`.
   (Vault settings) and `GuardianFlows` (pickers, visible-Vault confirmation,
   previews, rotation advice). Only an administrator, the owner or a guardian
   opens an Agent (`AgentGuardians.canOpen`).
+- **Previews gate changes:** every change with consequences (hiding a Vault,
+  removing a guardian, choosing an owner, removing a member) is confirmed only
+  against a successful preview of the current choice. A failed or outdated
+  preview shows its error and keeps Confirm disabled (`PreviewGatedFooter`).
 - **Discovery:** provisioning a Vault the Agent does not see returns 409; the
   reconciler skips it.

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
@@ -10,6 +12,8 @@ import 'package:mobile_palladin/features/audit/domain/exceptions/audit_exception
 import 'package:mobile_palladin/features/audit/domain/repositories/audit_repository.dart';
 import 'package:mobile_palladin/features/audit/presentation/audit_presentation_resolver.dart';
 import 'package:mobile_palladin/features/audit/presentation/cubit/audit_log_cubit.dart';
+import 'package:mobile_palladin/features/audit/presentation/widgets/audit_log_content.dart';
+import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_member.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/vault_members_repository.dart';
@@ -196,6 +200,49 @@ void main() {
       ),
     );
     await cubit.close();
+  });
+
+  testWidgets('a feed keeps paging while no loaded page matches', (
+    tester,
+  ) async {
+    for (final (cursor, next) in [(null, 'p2'), ('p2', 'p3'), ('p3', null)]) {
+      when(
+        () => audit.listAgentLogs('agent-1', cursor: cursor, pageSize: 50),
+      ).thenAnswer(
+        (_) async => AuditLogPage(entries: const [], nextCursor: next),
+      );
+    }
+    final cubit = AuditLogCubit(
+      auditRepository: audit,
+      presentationResolver: presentationResolver(),
+      scope: AuditLogScope.org,
+      agentId: 'agent-1',
+      entryNameRefreshDelay: Duration.zero,
+    );
+    addTearDown(cubit.close);
+    await cubit.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const AuditLogContent(
+              groups: AuditEventType.orgGroups,
+              showVaultFilter: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+    verify(
+      () => audit.listAgentLogs('agent-1', cursor: 'p3', pageSize: 50),
+    ).called(1);
+    expect(cubit.state.nextCursor, isNull);
   });
 
   group('vault scope', () {

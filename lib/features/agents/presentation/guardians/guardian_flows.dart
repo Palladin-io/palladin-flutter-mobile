@@ -9,6 +9,7 @@ import '../../../vault/domain/entities/vault_entity.dart';
 import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../domain/agent_guardians.dart';
 import '../../domain/entities/agent.dart';
+import '../../domain/exceptions/agents_exceptions.dart';
 import '../bloc/agents_cubit.dart';
 import '../widgets/agent_avatar.dart';
 import '../widgets/agent_format.dart';
@@ -27,10 +28,35 @@ class GuardianFlows {
 
   AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
+  /// Runs a request; on failure tells the person why and returns `null`, so
+  /// no step continues without the answer it depends on.
+  Future<T?> _reporting<T>(Future<T> request) async {
+    try {
+      return await request;
+    } on Exception catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                error is AgentsException
+                    ? agentsErrorMessage(_l10n, error.kind)
+                    : _l10n.settingsErrorUnknown,
+              ),
+            ),
+          );
+      }
+      return null;
+    }
+  }
+
   Future<void> addGuardians() async {
     final current = guardians.of(agent.agentId);
-    final people = await guardians.candidates(agent.agentId, owner: false);
-    if (!context.mounted) return;
+    final people = await _reporting(
+      guardians.candidates(agent.agentId, owner: false),
+    );
+    if (people == null || !context.mounted) return;
     await _choosePeople(
       current,
       title: _l10n.guardiansAdd,
@@ -54,8 +80,10 @@ class GuardianFlows {
     final owner = current.owner;
     final handsOver = current.isOwner;
     final guardianIds = {for (final person in current.guardians) person.id};
-    final people = await guardians.candidates(agent.agentId, owner: true);
-    if (!context.mounted) return;
+    final people = await _reporting(
+      guardians.candidates(agent.agentId, owner: true),
+    );
+    if (people == null || !context.mounted) return;
     // One count per candidate, kept while the picker rebuilds.
     final counts = <String, Future<int>>{};
     await _choosePeople(
@@ -128,12 +156,10 @@ class GuardianFlows {
 
   Future<void> removeGuardian(GuardianPerson person) async {
     final resigning = person.id == guardians.me.id;
-    final revoked = await guardians.removeGuardian(
-      agent.agentId,
-      person.id,
-      dryRun: true,
+    final revoked = await _reporting(
+      guardians.removeGuardian(agent.agentId, person.id, dryRun: true),
     );
-    if (!context.mounted) return;
+    if (revoked == null || !context.mounted) return;
     final confirmed = await showGuardianSheet<bool>(
       context,
       GuardianConfirmSheet(
@@ -195,8 +221,8 @@ class GuardianFlows {
   Future<void> setVaultShown(VaultEntity vault, bool shown) async {
     Future<RevokedAccess> change({bool dryRun = false}) =>
         guardians.setVaultShown(agent.agentId, vault.id, shown, dryRun: dryRun);
-    final revoked = await change(dryRun: true);
-    if (!context.mounted) return;
+    final revoked = await _reporting(change(dryRun: true));
+    if (revoked == null || !context.mounted) return;
     if (revoked.count > 0) {
       final confirmed = await showGuardianSheet<bool>(
         context,
@@ -298,7 +324,8 @@ class GuardianFlows {
     final root = Navigator.of(context, rootNavigator: true);
     final router = GoRouter.maybeOf(context);
     final agents = getIt<AgentsCubit>();
-    final revoked = await apply();
+    final revoked = await _reporting(apply());
+    if (revoked == null) return;
     await agents.refresh(ensureFresh: true);
     await getIt<NotificationCenterCubit>().refresh();
     if (agents.state.agentById(agent.agentId) == null) {

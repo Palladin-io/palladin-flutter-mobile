@@ -11,6 +11,7 @@ import 'package:mobile_palladin/core/permissions.dart';
 import 'package:mobile_palladin/core/theme/app_colors.dart';
 import 'package:mobile_palladin/features/agents/domain/agent_guardians.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
+import 'package:mobile_palladin/features/agents/domain/exceptions/agents_exceptions.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
 import 'package:mobile_palladin/features/agents/presentation/bloc/agents_cubit.dart';
 import 'package:mobile_palladin/features/approval/data/services/grant_approval_review_service.dart';
@@ -142,6 +143,9 @@ typedef _Request = ({
 });
 
 class GuardiansPreview extends AgentGuardians {
+  /// Error state: every preview fails, as when the connection drops.
+  bool previewsFail = false;
+
   GuardiansPreview({
     this.viewerId = 'demo-user',
     bool many = false,
@@ -467,6 +471,7 @@ class GuardiansPreview extends AgentGuardians {
           person,
     ];
   }
+
   @override
   bool get isAdministrator => viewerId == 'demo-user';
 
@@ -625,6 +630,9 @@ class GuardiansPreview extends AgentGuardians {
   /// Applies [change], revokes access in Vaults nobody shows any more and
   /// recommends their rotation: seeing a Vault already gave the Agent its keys.
   RevokedAccess _apply(void Function() change, {required bool dryRun}) {
+    if (dryRun && previewsFail) {
+      throw const AgentsException(AgentsErrorKind.networkError);
+    }
     final before = {
       for (final entry in guards.entries) entry.key: entry.value.copy(),
     };

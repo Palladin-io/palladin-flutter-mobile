@@ -11,6 +11,8 @@ import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
 import '../../domain/agent_guardians.dart';
+import '../../domain/exceptions/agents_exceptions.dart';
+import '../widgets/agent_format.dart';
 import '../widgets/agent_metadata_card.dart';
 import 'guardian_rows.dart';
 
@@ -43,30 +45,64 @@ const guardianSheetBodyPadding = EdgeInsets.fromLTRB(
   AppSpacing.lg,
 );
 
-/// The warning for a previewed change, once the preview arrives. A failed
-/// preview shows nothing; the change itself still reports its own errors.
-class RevokedZonePreview extends StatelessWidget {
-  const RevokedZonePreview({super.key, required this.revoked, this.builder});
+/// Footer of a change that has a preview: the zone shows what the preview
+/// reports and Confirm stays disabled until it has arrived. A failed preview
+/// shows its error and keeps Confirm disabled, so nothing is changed blind.
+class PreviewGatedFooter extends StatelessWidget {
+  const PreviewGatedFooter({
+    super.key,
+    required this.preview,
+    required this.actions,
+    this.zone,
+  });
 
-  final Future<RevokedAccess> revoked;
+  /// `null` when the change has nothing to preview.
+  final Future<RevokedAccess>? preview;
+  final Widget Function(bool previewReady) actions;
 
   /// Replaces the default revoked-access zone.
-  final Widget Function(RevokedAccess revoked)? builder;
+  final Widget? Function(RevokedAccess revoked)? zone;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<RevokedAccess>(
-    future: revoked,
-    builder: (context, snapshot) => switch (snapshot.data) {
-      final revoked? =>
-        builder?.call(revoked) ??
-            GuardianSheetFooter.revokedZone(
-              AppLocalizations.of(context)!,
-              revoked,
-            ) ??
-            const SizedBox.shrink(),
-      null => const SizedBox.shrink(),
-    },
-  );
+  Widget build(BuildContext context) {
+    final preview = this.preview;
+    if (preview == null) {
+      return GuardianSheetFooter(zone: null, actions: actions(true));
+    }
+    return FutureBuilder<RevokedAccess>(
+      future: preview,
+      builder: (context, snapshot) {
+        final l10n = AppLocalizations.of(context)!;
+        final revoked = snapshot.data;
+        return GuardianSheetFooter(
+          zone: snapshot.hasError
+              ? GuardianPreviewError(error: snapshot.error)
+              : revoked == null
+              ? null
+              : zone != null
+              ? zone!(revoked)
+              : GuardianSheetFooter.revokedZone(l10n, revoked),
+          actions: actions(revoked != null),
+        );
+      },
+    );
+  }
+}
+
+/// Why a preview failed; the change cannot be confirmed without it.
+class GuardianPreviewError extends StatelessWidget {
+  const GuardianPreviewError({super.key, required this.error});
+
+  final Object? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Text(switch (error) {
+      AgentsException(:final kind) => agentsErrorMessage(l10n, kind),
+      _ => l10n.settingsErrorUnknown,
+    }, style: const TextStyle(fontSize: 12, color: AppColors.brandRed));
+  }
 }
 
 /// Sheet actions with consequences pinned above them, so a long list cannot
@@ -216,6 +252,21 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
     super.dispose();
   }
 
+  Future<RevokedAccess>? _previewFuture;
+  T? _previewOf;
+
+  /// One preview per chosen item, kept while the sheet rebuilds.
+  Future<RevokedAccess>? _preview() {
+    final revokedBy = widget.revokedBy;
+    if (revokedBy == null || _selected.isEmpty) return null;
+    final item = _selected.first;
+    if (_previewFuture == null || _previewOf != item) {
+      _previewOf = item;
+      _previewFuture = revokedBy(item);
+    }
+    return _previewFuture;
+  }
+
   void _toggle(T item) => setState(() {
     if (widget.confirmLabel == null) {
       Navigator.of(context).pop([item]);
@@ -313,17 +364,11 @@ class _PickerSheetState<T> extends State<PickerSheet<T>> {
       ),
       footer: switch (widget.confirmLabel) {
         null => null,
-        final confirmLabel => GuardianSheetFooter(
-          zone: switch (widget.revokedBy) {
-            final revokedBy? when _selected.isNotEmpty => RevokedZonePreview(
-              key: ValueKey(_selected.first),
-              revoked: revokedBy(_selected.first),
-            ),
-            _ => null,
-          },
-          actions: SheetActionButtons(
+        final confirmLabel => PreviewGatedFooter(
+          preview: _preview(),
+          actions: (previewReady) => SheetActionButtons(
             onCancel: () => Navigator.of(context).pop(),
-            onConfirm: _selected.isEmpty
+            onConfirm: _selected.isEmpty || !previewReady
                 ? null
                 : () => Navigator.of(context).pop(_selected.toList()),
             cancelLabel: l10n.vaultCancel,
@@ -484,26 +529,26 @@ class _VisibleVaultsSheetState extends State<VisibleVaultsSheet> {
 
   Widget _confirmation(AppLocalizations l10n, bool anyVisible) {
     final preview = _previewFor(_hidden);
-    return GuardianSheetFooter(
-      zone: RevokedZonePreview(
-        key: ValueKey(_previewKey),
-        revoked: preview,
-        builder: anyVisible
-            ? (revoked) => WarningZone(
-                title: l10n.guardiansNamesRiskTitle.toUpperCase(),
-                message: [
-                  l10n.guardiansNamesRisk(
-                    widget.newcomers.length,
-                    cappedNames(l10n, widget.newcomers.map((p) => p.name)),
-                  ),
-                  if (revoked.count > 0) revokedAccessMessage(l10n, revoked),
-                ].join('\n'),
-              )
-            : null,
-      ),
-      actions: SheetActionButtons(
+    return PreviewGatedFooter(
+      key: ValueKey(_previewKey),
+      preview: preview,
+      zone: anyVisible
+          ? (revoked) => WarningZone(
+              title: l10n.guardiansNamesRiskTitle.toUpperCase(),
+              message: [
+                l10n.guardiansNamesRisk(
+                  widget.newcomers.length,
+                  cappedNames(l10n, widget.newcomers.map((p) => p.name)),
+                ),
+                if (revoked.count > 0) revokedAccessMessage(l10n, revoked),
+              ].join('\n'),
+            )
+          : null,
+      actions: (previewReady) => SheetActionButtons(
         onCancel: () => Navigator.of(context).pop(),
-        onConfirm: () => Navigator.of(context).pop(_hidden),
+        onConfirm: previewReady
+            ? () => Navigator.of(context).pop(_hidden)
+            : null,
         cancelLabel: l10n.vaultCancel,
         confirmLabel: widget.confirmLabel!,
         confirmColor: AppColors.primaryAction,

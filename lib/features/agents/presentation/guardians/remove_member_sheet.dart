@@ -72,6 +72,10 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
   /// The last preview stays on screen while the next one loads.
   MemberRemovalPreview? _plan;
   String? _previewKey;
+
+  /// The choice [_plan] describes; Confirm waits until it is the current one.
+  String? _planKey;
+  Object? _error;
   bool _busy = false;
 
   void _preview() {
@@ -80,19 +84,37 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
     ].join(',');
     if (key == _previewKey) return;
     _previewKey = key;
-    widget.guardians.previewMemberRemoval(widget.person.id, _successors).then((
-      plan,
-    ) {
-      if (mounted && _previewKey == key) setState(() => _plan = plan);
-    }, onError: (Object _) {});
+    _error = null;
+    widget.guardians
+        .previewMemberRemoval(widget.person.id, _successors)
+        .then(
+          (plan) {
+            if (!mounted || _previewKey != key) return;
+            setState(() {
+              _plan = plan;
+              _planKey = key;
+            });
+          },
+          onError: (Object error) {
+            if (mounted && _previewKey == key) setState(() => _error = error);
+          },
+        );
   }
 
   Future<void> _confirm() async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await widget.guardians.removeMember(widget.person.id, _successors);
-    } on Exception {
-      if (mounted) setState(() => _busy = false);
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = error;
+        });
+      }
       return;
     }
     getIt<AgentsCubit>().refresh(ensureFresh: true);
@@ -167,15 +189,21 @@ class _RemoveMemberSheetState extends State<RemoveMemberSheet> {
           const SizedBox(height: AppSpacing.section),
         ],
       ),
-      footer: SheetActionButtons(
-        onCancel: () => Navigator.of(context).pop(false),
-        // The member's Agents are known only once the first preview arrives.
-        onConfirm: _busy || _plan == null ? null : _confirm,
-        busy: _busy,
-        cancelLabel: l10n.vaultCancel,
-        confirmLabel: l10n.guardiansRemove,
-        confirmColor: AppColors.primaryAction,
-        equalActions: true,
+      footer: GuardianSheetFooter(
+        zone: _error == null ? null : GuardianPreviewError(error: _error),
+        actions: SheetActionButtons(
+          onCancel: () => Navigator.of(context).pop(false),
+          // Removal is confirmed only against the preview of the current
+          // choice, never a stale or failed one.
+          onConfirm: _busy || _error != null || _planKey != _previewKey
+              ? null
+              : _confirm,
+          busy: _busy,
+          cancelLabel: l10n.vaultCancel,
+          confirmLabel: l10n.guardiansRemove,
+          confirmColor: AppColors.primaryAction,
+          equalActions: true,
+        ),
       ),
     );
   }
