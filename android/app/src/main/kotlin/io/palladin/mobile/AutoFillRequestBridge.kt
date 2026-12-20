@@ -60,6 +60,20 @@ internal class AutoFillRequestBridge(private val activity: FragmentActivity, mes
                             args["consentToken"] as? String, number("effectiveNotAfterMillis"), number("sourceEpoch"), args["username"] as? String ?: "", args["password"] as? String ?: "")
                         result.success(completed)
                     }
+                    "setPasskeyHints" -> {
+                        val hints = (args["hints"] as? List<*> ?: throw IllegalArgumentException("Missing hints")).map { raw ->
+                            val hint = raw as? Map<*, *> ?: throw IllegalArgumentException("Invalid hint")
+                            fun text(key: String) = hint[key] as? String ?: throw IllegalArgumentException("Invalid hint")
+                            PasskeyAccountHint(text("vaultId"), text("entryId"), text("rpId").also {
+                                require(AutoFillCacheStore.normalizeDomain(it) == it) }, text("username"), text("label"))
+                        }
+                        AutoFillRequestBroker.setPasskeyHints(string("sessionId"), hints)
+                        result.success(null)
+                    }
+                    "beginPasskeyRegistration" -> result.success(AutoFillRequestBroker.beginPasskeyRegistration(string("id"),
+                        string("bindingToken"), string("authorizationToken"), string("selectedHost")))
+                    "completePasskey" -> result.success(AutoFillRequestBroker.completePasskey(string("id"), string("bindingToken"),
+                        string("authorizationToken"), selection(), number("effectiveNotAfterMillis"), number("sourceEpoch"), string("response")))
                     "cancel" -> { val canceled = AutoFillRequestBroker.cancel(string("id")); result.success(null); if (canceled) activity.moveTaskToBack(true) }
                     else -> result.notImplemented()
                 }

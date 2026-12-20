@@ -6332,6 +6332,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passkeyAccountLabel => 'Account';
 
   @override
+  String get passkeySaveTitle => 'Save passkey in Palladin?';
+
+  @override
+  String get passkeySignInTitle => 'Sign in with a passkey';
+
+  @override
   String get passkeySignatureLabel => 'Signature';
 
   @override

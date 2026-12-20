@@ -1,4 +1,5 @@
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
+
 import 'dart:async';
 
 import '../../features/autofill/data/autofill_token_authority_guard.dart';
@@ -14,6 +15,9 @@ import '../storage/protected_account_unlock_reader.dart';
 import '../../features/autofill/data/autofill_request_controller.dart';
 import '../../features/autofill/data/autofill_password_verifier.dart';
 import '../../features/autofill/data/autofill_credential_source.dart';
+import '../../features/autofill/data/passkey_credential_source.dart';
+import '../../features/autofill/data/passkey_identity_publisher.dart';
+import '../../features/autofill/data/passkey_registration_service.dart';
 import '../../features/autofill/data/autofill_source_access_service.dart';
 import '../../features/autofill/data/autofill_source_invalidator.dart';
 import '../../features/autofill/data/autofill_source_preparation_service.dart';
@@ -780,11 +784,35 @@ void configureDependencies(EnvConfig config) {
       localEntries: getIt<LocalCurrentEntryService>(),
     ),
   );
+  getIt.registerLazySingleton<PasskeyCredentialSource>(
+    () => PasskeyCredentialSource(
+      memberIndex: getIt<MemberSyncService>(),
+      localEntries: getIt<LocalCurrentEntryService>(),
+    ),
+  );
+  getIt.registerLazySingleton<PasskeyRegistrationService>(
+    () => PasskeyRegistrationService(
+      memberIndex: getIt<MemberSyncService>(),
+      passkeys: getIt<PasskeyCredentialSource>(),
+      store: getIt<KeyEntryCreationService>().createPasskey,
+    ),
+  );
   getIt.registerLazySingleton<AutoFillSourcePreparationService>(
     () => AutoFillSourcePreparationService(
       source: getIt<AutoFillSourceAccessService>(),
       metadata: getIt<MemberSyncService>(),
       authority: getIt<MemberSyncSessionAuthorityProvider>(),
+      passkeyIdentities: kIsWeb
+          ? null
+          : switch (defaultTargetPlatform) {
+              TargetPlatform.iOS => PasskeyIdentityPublisher(
+                source: getIt<PasskeyCredentialSource>(),
+              ),
+              TargetPlatform.android => PasskeyAccountHintPublisher(
+                source: getIt<PasskeyCredentialSource>(),
+              ),
+              _ => null,
+            },
     ),
   );
   getIt.registerLazySingleton<AutoFillSourceInvalidator>(

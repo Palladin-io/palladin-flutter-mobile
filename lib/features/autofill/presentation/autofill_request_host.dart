@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/di/injection.dart';
 import '../../../core/storage/biometric_key_store.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -12,7 +15,12 @@ import '../data/autofill_password_verifier.dart';
 import '../data/autofill_request_controller.dart';
 import '../data/autofill_request_session.dart';
 import '../data/autofill_source_access_service.dart';
+import '../../vault/domain/entities/vault_entity.dart';
+import '../../vault/presentation/cubit/vault_list_cubit.dart';
+import '../data/passkey_credential_source.dart';
+import '../data/passkey_registration_service.dart';
 import 'autofill_request_page.dart';
+import 'passkey_request_page.dart';
 
 /// Keeps OS request lifetime separate from the main app's navigation/session.
 class AutoFillRequestHost extends StatefulWidget {
@@ -192,17 +200,28 @@ class _AutoFillRequestHostState extends State<AutoFillRequestHost>
             MaterialPageRoute(
               builder:
                   widget.requestPageBuilder ??
-                  (_) => AutoFillRequestPage(
-                    controller: _requests,
-                    credentials: getIt<AutoFillCredentialSource>(),
-                    access: _source,
-                    prepare: widget.prepare,
-                    authorizePassword: getIt<AutoFillPasswordVerifier>().verify,
-                    biometricAvailable: () async {
-                      final keys = getIt<BiometricKeyStore>();
-                      return await keys.canStore() && await keys.isEnrolled();
-                    },
-                  ),
+                  (_) => request.mode == AutoFillRequestMode.passkey
+                      ? PasskeyRequestPage(
+                          controller: _requests,
+                          passkeys: getIt<PasskeyCredentialSource>(),
+                          registrations: getIt<PasskeyRegistrationService>(),
+                          access: _source,
+                          prepare: widget.prepare,
+                          vaults: () => _vaults(unlockedKey),
+                        )
+                      : AutoFillRequestPage(
+                          controller: _requests,
+                          credentials: getIt<AutoFillCredentialSource>(),
+                          access: _source,
+                          prepare: widget.prepare,
+                          authorizePassword:
+                              getIt<AutoFillPasswordVerifier>().verify,
+                          biometricAvailable: () async {
+                            final keys = getIt<BiometricKeyStore>();
+                            return await keys.canStore() &&
+                                await keys.isEnrolled();
+                          },
+                        ),
             ),
           )
           .whenComplete(() async {
@@ -210,6 +229,18 @@ class _AutoFillRequestHostState extends State<AutoFillRequestHost>
             if (identical(_requests.request, request)) await _requests.cancel();
           }),
     );
+  }
+
+  Future<List<VaultEntity>> _vaults(Object? privateKey) async {
+    final vaults = getIt<VaultListCubit>();
+    final state = _auth.state;
+    if (state is! AuthAuthenticated ||
+        !identical(state.privateKey, privateKey)) {
+      throw const AutoFillRequestInvalidated();
+    }
+    await vaults.loadIfNeeded(state.privateKey);
+    final loaded = vaults.state;
+    return loaded is VaultListLoaded ? loaded.vaults : const [];
   }
 
   void _noticeFailure() {
@@ -225,9 +256,8 @@ class _AutoFillRequestHostState extends State<AutoFillRequestHost>
     _failedNotice = request.id;
     final copy = AppLocalizations.of(context);
     if (copy != null) {
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(copy.autofillRequestFailed)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(copy.autofillRequestFailed)));
     }
   }
 

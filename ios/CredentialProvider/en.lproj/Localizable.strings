@@ -19,3 +19,5 @@
 "credential_provider_master_password" = "Master password";
 "credential_provider_unlock_password" = "Unlock with password";
 "credential_provider_unlock_biometric" = "Use biometrics";
+"credential_provider_passkey_title" = "Sign in with a passkey";
+"credential_provider_passkey_unlock_choice" = "Unlock Palladin to sign in with a passkey.";

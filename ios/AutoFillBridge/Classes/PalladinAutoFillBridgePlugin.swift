@@ -57,6 +57,10 @@ public final class PalladinAutoFillBridgePlugin: NSObject, FlutterPlugin {
             }
             return
         }
+        if call.method == "replacePasskeyIdentities" {
+            replacePasskeyIdentities(call.arguments as? [String: Any] ?? [:], result: result)
+            return
+        }
         if call.method == "accountSecretKeychainGroups" {
             let info = Bundle.main.infoDictionary ?? [:]
             result(["shared": info["PalladinSecretKeyKeychainGroup"] as? String,
@@ -301,5 +305,39 @@ public final class PalladinAutoFillBridgePlugin: NSObject, FlutterPlugin {
         } else {
             mutationQueue.submit(action)
         }
+    }
+
+    /// Publishes metadata of passkeys for the current active source session.
+    private func replacePasskeyIdentities(_ arguments: [String: Any], result: @escaping FlutterResult) {
+        let fail = { DispatchQueue.main.async { result(FlutterError(code: "AUTOFILL_SOURCE_UNAVAILABLE", message: nil, details: nil)) } }
+        guard #available(iOS 17.0, *) else { result(nil); return }
+        guard let bridge = memberSource, let session = arguments["sessionId"] as? String,
+              let epoch = arguments["sourceEpoch"] as? Int, let rows = arguments["identities"] as? [[String: Any]],
+              rows.count <= 10_000 else { fail(); return }
+        var identities: [ASPasskeyCredentialIdentity] = []
+        for row in rows {
+            guard let rpId = row["rpId"] as? String, AutoFillCredentialRecord.normalizeDomain(rpId) == rpId,
+                  let username = row["username"] as? String, let vaultId = row["vaultId"] as? String,
+                  let entryId = row["entryId"] as? String,
+                  let credentialID = (row["credentialId"] as? String).flatMap(WebAuthnBase64URL.decode),
+                  let userHandle = (row["userHandle"] as? String).flatMap(WebAuthnBase64URL.decode),
+                  !credentialID.isEmpty, !userHandle.isEmpty else { fail(); return }
+            identities.append(ASPasskeyCredentialIdentity(relyingPartyIdentifier: rpId, userName: username,
+                credentialID: credentialID, userHandle: userHandle, recordIdentifier: "\(vaultId)/\(entryId)"))
+        }
+        let isCurrent: () -> Bool = {
+            guard (try? bridge.source.requireAppSession(session)) != nil,
+                  let captured = try? bridge.source.current(),
+                  captured.sessionID == session, captured.epoch == epoch else { return false }
+            return (try? bridge.source.withCurrentSource(captured, requireActive: true) { true }) == true
+        }
+        do {
+            AutoFillCacheStore.replacePasskeyIdentities(store: try AutoFillCacheStore(), identities: identities,
+                isCurrent: isCurrent) { error in
+                DispatchQueue.main.async {
+                    result(error == nil ? nil : FlutterError(code: "AUTOFILL_SOURCE_UNAVAILABLE", message: nil, details: nil))
+                }
+            }
+        } catch { fail() }
     }
 }
