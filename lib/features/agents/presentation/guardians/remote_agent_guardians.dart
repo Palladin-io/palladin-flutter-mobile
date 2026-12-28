@@ -53,7 +53,7 @@ class RemoteAgentGuardians extends AgentGuardians {
   Map<String, String> _names = const {};
   final _requestedNames = <String>{};
   final _snapshots = <String, AgentGuardianshipSnapshot>{};
-  final _loading = <String, Future<void>>{};
+  final _loading = <String, Future<bool>>{};
   final _visibility =
       <String, Future<List<({Agent agent, GuardedVault vault})>>>{};
   Set<String> _hiddenOnApproval = const {};
@@ -73,6 +73,7 @@ class RemoteAgentGuardians extends AgentGuardians {
       _names = const {};
       _requestedNames.clear();
       _snapshots.clear();
+      _loading.clear();
       _visibility.clear();
       _hiddenOnApproval = const {};
     }
@@ -84,6 +85,7 @@ class RemoteAgentGuardians extends AgentGuardians {
 
   void _invalidate() {
     _snapshots.clear();
+    _loading.clear();
     _visibility.clear();
     notifyListeners();
   }
@@ -178,20 +180,33 @@ class RemoteAgentGuardians extends AgentGuardians {
 
   @override
   Future<AgentGuardianship> loaded(String agentId) async {
-    if (!_snapshots.containsKey(agentId)) await _load(agentId);
+    while (!_snapshots.containsKey(agentId)) {
+      if (await _load(agentId)) break;
+    }
     return listed(agentId);
   }
 
-  Future<void> _load(String agentId) => _loading[agentId] ??= () async {
-    try {
-      _snapshots[agentId] = await _repository.guardianship(agentId);
-      notifyListeners();
-    } catch (e) {
-      AppLogger.w('AgentGuardians', 'Guardianship unavailable: $e');
-    } finally {
+  /// Completes with whether this load was still current: a load the cache
+  /// dropped meanwhile is discarded, so its answer may predate a change.
+  Future<bool> _load(String agentId) {
+    final pending = _loading[agentId];
+    if (pending != null) return pending;
+    late final Future<bool> load;
+    load = () async {
+      try {
+        final snapshot = await _repository.guardianship(agentId);
+        if (!identical(_loading[agentId], load)) return false;
+        _snapshots[agentId] = snapshot;
+        notifyListeners();
+      } catch (e) {
+        if (!identical(_loading[agentId], load)) return false;
+        AppLogger.w('AgentGuardians', 'Guardianship unavailable: $e');
+      }
       _loading.remove(agentId);
-    }
-  }();
+      return true;
+    }();
+    return _loading[agentId] = load;
+  }
 
   @override
   Future<List<({Agent agent, GuardedVault vault})>> agentsForVault(
@@ -341,8 +356,9 @@ class RemoteAgentGuardians extends AgentGuardians {
     };
     await change();
     _snapshots.remove(agentId);
+    _loading.remove(agentId);
     _visibility.clear();
-    await _load(agentId);
+    await loaded(agentId);
     final after = {
       for (final item in of(agentId).vaults)
         if (item.isVisible) item.vault.id,

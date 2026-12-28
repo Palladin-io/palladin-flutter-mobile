@@ -130,6 +130,28 @@ void main() {
     expect(guardians.canGrant('agent-1', vaultId: 'vault-a'), isTrue);
   });
 
+  test('a load started before the Agents refreshed is discarded', () async {
+    final stale = Completer<void>();
+    repository.gate = stale;
+    guardians.of('agent-1');
+    await pumpEventQueue();
+    repository.hideB = true;
+    await agents.load();
+    await pumpEventQueue();
+
+    final data = guardians.loaded('agent-1');
+    await pumpEventQueue();
+    stale.complete();
+    final fresh = await data;
+    await pumpEventQueue();
+
+    bool visible(AgentGuardianship guardianship) => guardianship.vaults
+        .firstWhere((item) => item.vault.id == 'vault-b')
+        .isVisible;
+    expect(visible(fresh), isFalse);
+    expect(visible(guardians.of('agent-1')), isFalse);
+  });
+
   test('hidden Vaults survive a failed approval attempt', () {
     guardians.hideOnApproval({'vault-b'});
 
@@ -163,9 +185,16 @@ class _Guardianship implements AgentGuardianshipRepository {
   bool hideB = false;
   bool hideBOnChange = false;
 
+  /// Holds the next guardianship answer, taken before it waits.
+  Completer<void>? gate;
+
   @override
   Future<AgentGuardianshipSnapshot> guardianship(String agentId) async {
     calls.add('guardianship $agentId');
+    final hideB = this.hideB;
+    final gate = this.gate;
+    this.gate = null;
+    await gate?.future;
     return AgentGuardianshipSnapshot(
       agentId: agentId,
       ownerId: 'user-ania',
