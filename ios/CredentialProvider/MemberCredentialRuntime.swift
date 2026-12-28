@@ -13,12 +13,14 @@ final class MemberCredentialRuntime {
     private var onRows: (([SharedMemberCandidate]) -> Void)?
     private var onFailure: (() -> Void)?
     private let handoff: (String, String) throws -> Void
+    private let passkeyHandoff: (SharedPasskeyAssertion) throws -> Void
     private var closed = false
     private var attempt: UUID?
     private var accountSecretReadable = false
 
-    init(request: SharedMemberCredentialRequest, handoff: @escaping (String, String) throws -> Void) {
-        self.request = request; self.handoff = handoff
+    init(request: SharedMemberCredentialRequest, handoff: @escaping (String, String) throws -> Void,
+         passkeyHandoff: @escaping (SharedPasskeyAssertion) throws -> Void = { _ in throw SharedMemberSourceError.invalid }) {
+        self.request = request; self.handoff = handoff; self.passkeyHandoff = passkeyHandoff
     }
 
     func open(databaseURL: URL, masterPassword: String?, masterKey: Data?,
@@ -54,7 +56,7 @@ final class MemberCredentialRuntime {
     func select(_ candidate: SharedMemberCandidate, host: String, manualConfirmed: Bool) throws {
         let selection = try request.prepareSelection(id: candidate.id, host: host, manualConfirmed: manualConfirmed)
         guard !closed, let channel else { throw SharedMemberSourceError.stale }
-        channel.invokeMethod("select", arguments: selection) { [weak self] value in
+        channel.invokeMethod(request.passkey == nil ? "select" : "selectPasskey", arguments: selection) { [weak self] value in
             guard let self, !self.closed else { return }
             if value is FlutterError { self.fail() }
         }
@@ -91,7 +93,8 @@ final class MemberCredentialRuntime {
         case "complete":
             do {
                 guard let response = call.arguments as? [String: Any] else { throw SharedMemberSourceError.invalid }
-                try request.complete(response, handoff: handoff)
+                if request.passkey == nil { try request.complete(response, handoff: handoff) }
+                else { try request.completePasskey(response, handoff: passkeyHandoff) }
                 result(true)
                 DispatchQueue.main.async { [weak self] in self?.close() }
             } catch { result(false); fail() }

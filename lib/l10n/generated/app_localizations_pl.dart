@@ -6392,6 +6392,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get passkeyAccountLabel => 'Konto';
 
   @override
+  String get passkeySaveTitle => 'Zapisać passkey w Palladinie?';
+
+  @override
+  String get passkeySignInTitle => 'Zaloguj passkeyem';
+
+  @override
   String get passkeySignatureLabel => 'Podpis';
 
   @override

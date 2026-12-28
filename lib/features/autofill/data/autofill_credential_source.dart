@@ -78,6 +78,21 @@ final class AutoFillUsernamePreview {
   final void Function() validateCurrent;
 }
 
+/// A provider may release a secret only within its current offline lease.
+void validateAutoFillLease(MemberOfflineAccessContext context, DateTime now) {
+  final utc = now.toUtc();
+  if (context.offlinePolicy == 'disabled' ||
+      utc.add(memberLeaseClockTolerance).isBefore(context.issuedAt) ||
+      !utc.isBefore(context.notAfter)) {
+    if (kDebugMode) {
+      debugPrint(
+        'AUTOFILL_CREDENTIAL LEASE disabled=${context.offlinePolicy == 'disabled'} beforeIssued=${utc.isBefore(context.issuedAt)} expired=${!utc.isBefore(context.notAfter)}',
+      );
+    }
+    throw const AutoFillCredentialException(AutoFillCredentialFailure.expired);
+  }
+}
+
 class AutoFillCredentialSource {
   AutoFillCredentialSource({
     required this._memberIndex,
@@ -194,21 +209,8 @@ class AutoFillCredentialSource {
     }
   }
 
-  void _validateLease(MemberOfflineAccessContext context) {
-    final now = _now().toUtc();
-    if (context.offlinePolicy == 'disabled' ||
-        now.add(memberLeaseClockTolerance).isBefore(context.issuedAt) ||
-        !now.isBefore(context.notAfter)) {
-      if (kDebugMode) {
-        debugPrint(
-          'AUTOFILL_CREDENTIAL LEASE disabled=${context.offlinePolicy == 'disabled'} beforeIssued=${now.isBefore(context.issuedAt)} expired=${!now.isBefore(context.notAfter)}',
-        );
-      }
-      throw const AutoFillCredentialException(
-        AutoFillCredentialFailure.expired,
-      );
-    }
-  }
+  void _validateLease(MemberOfflineAccessContext context) =>
+      validateAutoFillLease(context, _now());
 
   Future<AutoFillUsernamePreview> readUsernamePreview({
     required AutoFillCandidate candidate,

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/autofill_domain.dart';
+import 'android_passkey_request.dart';
 import 'autofill_credential_source.dart';
 import 'autofill_source_access_service.dart';
 import '../../vault/data/services/member_sync_session_authority_provider.dart';
@@ -12,7 +13,15 @@ final class AutoFillRequestInvalidated implements Exception {
   const AutoFillRequestInvalidated();
 }
 
-enum AutoFillRequestMode { web, verifiedNative, manualNative, manualWeb }
+enum AutoFillRequestMode {
+  web,
+  verifiedNative,
+  manualNative,
+  manualWeb,
+
+  /// Android Credential Manager; never fills a password.
+  passkey,
+}
 
 final class AutoFillRequest {
   AutoFillRequest._(
@@ -22,8 +31,9 @@ final class AutoFillRequest {
     this.usernameOnly,
     this._remaining,
     this.reportedHost,
-    this.destinationApp,
-  ) : _elapsed = Stopwatch()..start();
+    this.destinationApp, [
+    this.passkey,
+  ]) : _elapsed = Stopwatch()..start();
 
   final String id;
   final AutoFillRequestMode mode;
@@ -31,6 +41,9 @@ final class AutoFillRequest {
   final bool usernameOnly;
   final String? reportedHost;
   final String? destinationApp;
+
+  /// Present exactly for [AutoFillRequestMode.passkey].
+  final AndroidPasskeyRequest? passkey;
   Set<String> get matchingHosts =>
       mode == AutoFillRequestMode.manualWeb ? {reportedHost!} : verifiedHosts;
   bool get requiresConfirmation =>
@@ -51,6 +64,7 @@ final class AutoFillRequest {
       'VERIFIED_NATIVE' => AutoFillRequestMode.verifiedNative,
       'MANUAL_NATIVE' => AutoFillRequestMode.manualNative,
       'MANUAL_WEB' => AutoFillRequestMode.manualWeb,
+      'PASSKEY' => AutoFillRequestMode.passkey,
       _ => null,
     };
     if (id is! String ||
@@ -68,6 +82,26 @@ final class AutoFillRequest {
     final domains = Set<String>.unmodifiable(hosts.cast<String>());
     final reportedHost = raw['reportedHost'];
     final destinationApp = raw['destinationApp'];
+    if (mode == AutoFillRequestMode.passkey) {
+      final passkey = AndroidPasskeyRequest.parse(raw['passkey'], domains);
+      if (passkey == null ||
+          usernameOnly ||
+          reportedHost != null ||
+          destinationApp != null) {
+        throw const AutoFillRequestInvalidated();
+      }
+      return AutoFillRequest._(
+        id,
+        mode,
+        domains,
+        false,
+        Duration(milliseconds: remaining),
+        null,
+        null,
+        passkey,
+      );
+    }
+    if (raw['passkey'] != null) throw const AutoFillRequestInvalidated();
     if (mode == AutoFillRequestMode.manualWeb) {
       if (domains.isNotEmpty ||
           reportedHost is! String ||
@@ -300,14 +334,16 @@ final class AutoFillRequestController extends ChangeNotifier {
     final operation = _beginAuthentication(interactive: false);
     _authorization = null;
     try {
-      final authorization = await _channel
-          .invokeMethod<String>('authorizeUnlockedSession', {
-            'id': pending.id,
-            'bindingToken': binding,
-            'principalId': expectedPrincipalId,
-            'sessionId': ticket.sessionId,
-            'sourceEpoch': ticket.sourceEpoch,
-          });
+      final authorization = await _channel.invokeMethod<String>(
+        'authorizeUnlockedSession',
+        {
+          'id': pending.id,
+          'bindingToken': binding,
+          'principalId': expectedPrincipalId,
+          'sessionId': ticket.sessionId,
+          'sourceEpoch': ticket.sourceEpoch,
+        },
+      );
       guard();
       _source.validateTicket(ticket);
       _acceptAuthorization(generation, pending, authorization);
@@ -371,13 +407,15 @@ final class AutoFillRequestController extends ChangeNotifier {
     _authorization = null;
     Uint8List? key;
     try {
-      final raw = await _channel
-          .invokeMapMethod<dynamic, dynamic>('readBiometricMasterKey', {
-            'id': pending.id,
-            'bindingToken': binding,
-            'promptTitle': promptTitle,
-            'cancelLabel': cancelLabel,
-          });
+      final raw = await _channel.invokeMapMethod<dynamic, dynamic>(
+        'readBiometricMasterKey',
+        {
+          'id': pending.id,
+          'bindingToken': binding,
+          'promptTitle': promptTitle,
+          'cancelLabel': cancelLabel,
+        },
+      );
       final bytes = raw?['masterKey'];
       if (bytes is Uint8List) key = bytes;
       if (key == null || key.length != 32) {
@@ -486,6 +524,88 @@ final class AutoFillRequestController extends ChangeNotifier {
       // Cancellation is scoped to this original request, never a newer one.
       if (identical(_request, pending)) await cancel();
     }
+  }
+
+  /// Returns the WebAuthn response the shared core produced. Native rechecks
+  /// the caller's origin and request authority, and for a sign-in the source
+  /// epoch. A registration's own Entry write advances that epoch, so it is
+  /// bound to the request's session instead.
+  Future<void> completePasskey({
+    required String vaultId,
+    required String entryId,
+    required DateTime notAfter,
+    required String response,
+    required AutoFillSourceTicket source,
+  }) async {
+    final authGuard = captureGuard();
+    final registration = _request?.passkey?.create == true;
+    void guard() {
+      authGuard();
+      if (!registration) _source.validateTicket(source);
+    }
+
+    guard();
+    final pending = _requireRequest();
+    final passkey = pending.passkey;
+    if (_completing || passkey == null) {
+      throw const AutoFillRequestInvalidated();
+    }
+    _completing = true;
+    try {
+      final completed = await _channel.invokeMethod<bool>('completePasskey', {
+        'id': pending.id,
+        'bindingToken': _binding!,
+        'authorizationToken': _authorization!,
+        'sourceEpoch': source.sourceEpoch,
+        'vaultId': vaultId,
+        'entryId': entryId,
+        'selectedHost': passkey.rpId,
+        'effectiveNotAfterMillis': notAfter.millisecondsSinceEpoch,
+        'response': response,
+      });
+      if (completed != true) throw const AutoFillRequestInvalidated();
+    } finally {
+      _completing = false;
+      if (identical(_request, pending)) await cancel();
+    }
+  }
+
+  /// Marks an authorized registration before it stores its Entry, so the
+  /// Entry's own source mutation does not end this request.
+  Future<void> beginPasskeyRegistration() async {
+    final guard = captureGuard();
+    final pending = _requireRequest();
+    final passkey = pending.passkey;
+    if (passkey == null || !passkey.create) {
+      throw const AutoFillRequestInvalidated();
+    }
+    final accepted = await _channel.invokeMethod<bool>(
+      'beginPasskeyRegistration',
+      {
+        'id': pending.id,
+        'bindingToken': _binding!,
+        'authorizationToken': _authorization!,
+        'selectedHost': passkey.rpId,
+      },
+    );
+    guard();
+    if (accepted != true) throw const AutoFillRequestInvalidated();
+  }
+
+  /// Native still holds this request's original authority for [host].
+  Future<void> validatePasskey(AutoFillSourceTicket source) async {
+    final guard = captureGuard();
+    final pending = _requireRequest();
+    final valid = await _channel.invokeMethod<bool>('validate', {
+      'id': pending.id,
+      'bindingToken': _binding!,
+      'authorizationToken': _authorization!,
+      'sourceEpoch': source.sourceEpoch,
+      'selectedHost': pending.passkey!.rpId,
+    });
+    guard();
+    _source.validateTicket(source);
+    if (valid != true) throw const AutoFillRequestInvalidated();
   }
 
   void _acceptAuthorization(

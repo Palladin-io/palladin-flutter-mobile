@@ -23,6 +23,7 @@ class EntriesListView extends StatelessWidget {
     this.filter,
     this.filterOpen = false,
     this.onToggleFilter,
+    this.title,
   });
 
   final int count;
@@ -39,6 +40,9 @@ class EntriesListView extends StatelessWidget {
   final Widget? filter;
   final bool filterOpen;
   final VoidCallback? onToggleFilter;
+
+  /// Overrides the "Entries" title, e.g. for a system request.
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +85,7 @@ class EntriesListView extends StatelessWidget {
       ],
     );
     return AppScreen.titled(
-      title: l10n.vaultTabEntries,
+      title: title ?? l10n.vaultTabEntries,
       subtitle: l10n.vaultEntryCount(count),
       actions: actions,
       safeAreaBottom: footer == null,

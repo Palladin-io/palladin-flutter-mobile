@@ -11039,6 +11039,18 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get passkeyAccountLabel;
 
+  /// No description provided for @passkeySaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save passkey in Palladin?'**
+  String get passkeySaveTitle;
+
+  /// No description provided for @passkeySignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a passkey'**
+  String get passkeySignInTitle;
+
   /// No description provided for @passkeySignatureLabel.
   ///
   /// In en, this message translates to:

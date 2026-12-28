@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.util.Base64
 
 /** Owns OS field IDs and the original result; Flutter receives only a RAM request. */
-class SourceAutofillAuthenticationActivity : FragmentActivity() {
+class SourceAutofillAuthenticationActivity : FragmentActivity(), AutoFillRequestOwner {
     private lateinit var target: String
     private lateinit var mode: AutofillOriginMode
     private var hosts = emptySet<String>()
@@ -62,7 +62,8 @@ class SourceAutofillAuthenticationActivity : FragmentActivity() {
         } catch (_: Exception) { cancel() }
     }
 
-    internal fun originVerified(host: String): Boolean {
+    override fun ownerGone(): Boolean = isDestroyed
+    override fun originVerified(host: String): Boolean {
         if (!::target.isInitialized || !::mode.isInitialized || isFinishing || isDestroyed ||
             AutoFillCacheStore.normalizeDomain(host) != host || currentSignatures() != signatures) return false
         val verifier = AutofillOriginVerifier(this)
@@ -76,6 +77,7 @@ class SourceAutofillAuthenticationActivity : FragmentActivity() {
                 AutofillOriginPolicy.isSecureWebScheme(intent.getStringExtra(AutofillAuthenticationActivity.EXTRA_WEB_SCHEME)) &&
                 verifier.credentialFillStatus(target, host) in setOf(OriginStatus.UNVERIFIED, OriginStatus.VERIFIED)
             AutofillOriginMode.MANUAL_NATIVE -> hosts.isEmpty() && !verifier.isBrowser(target)
+            AutofillOriginMode.PASSKEY -> false
         }
     }
 
@@ -86,7 +88,7 @@ class SourceAutofillAuthenticationActivity : FragmentActivity() {
         val result = sourceAutofillResult(this, intent, usernames, passwords, datasetAuthentication, username, password, host)
         completeAutoFillResult(this, result)
     }
-    internal fun cancel() { setResult(Activity.RESULT_CANCELED); finish() }
+    override fun cancel() { setResult(Activity.RESULT_CANCELED); finish() }
     override fun onDestroy() { AutoFillRequestBroker.destroyed(this); super.onDestroy() }
     private fun ids(name: String): List<AutofillId> = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(name, AutofillId::class.java).orEmpty()
         else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra<AutofillId>(name).orEmpty()

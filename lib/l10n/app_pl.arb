@@ -1914,6 +1914,8 @@
   "entryFilterCreditCards": "Karty",
   "passkeyServiceLabel": "Serwis",
   "passkeyAccountLabel": "Konto",
+  "passkeySaveTitle": "Zapisać passkey w Palladinie?",
+  "passkeySignInTitle": "Zaloguj passkeyem",
   "passkeySignatureLabel": "Podpis",
   "passkeySignaturePostQuantum": "Postkwantowy ({algorithm})",
   "passkeySignatureStandard": "Standardowy ({algorithm})",

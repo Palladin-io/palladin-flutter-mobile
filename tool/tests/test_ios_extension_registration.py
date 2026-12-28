@@ -22,6 +22,8 @@ class IOSCredentialProviderRegistrationTest(unittest.TestCase):
         with path.open('rb') as source:
             capabilities = plistlib.load(source)['NSExtension']['NSExtensionAttributes']['ASCredentialProviderExtensionCapabilities']
         self.assertIs(capabilities.get('ProvidesPasswords'), True)
+        # iOS 17+ offers the provider for passkey requests only with this flag.
+        self.assertIs(capabilities.get('ProvidesPasskeys'), True)
 
 
 if __name__ == '__main__':

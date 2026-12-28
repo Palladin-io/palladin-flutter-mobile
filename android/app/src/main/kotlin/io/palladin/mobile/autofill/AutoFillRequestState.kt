@@ -16,6 +16,8 @@ internal class AutoFillRequestState(private val source: AutoFillSourceAuthority,
     private var authorization: String? = null
     private data class Consent(val selection: AutoFillSelection, val token: String, val epoch: Long)
     private var consent: Consent? = null
+    /** An authorized passkey registration is storing its Entry; its own mutation must not end it. */
+    private var registering: String? = null
 
     fun open(mode: AutofillOriginMode, hosts: Set<String>, usernameOnly: Boolean): String = synchronized(AutoFillMutationLock.monitor) {
         cancel()
@@ -92,6 +94,36 @@ internal class AutoFillRequestState(private val source: AutoFillSourceAuthority,
         true
     }
 
+    fun beginRegistration(id: String, binding: String, authorization: String, host: String): Boolean = synchronized(AutoFillMutationLock.monitor) {
+        try {
+            requireBinding(id, binding)
+            val current = requireRequest(id)
+            if (current.mode != AutofillOriginMode.PASSKEY || this.authorization == null || this.authorization != authorization ||
+                host !in current.hosts) return@synchronized false
+            registering = id
+            true
+        } catch (_: AutoFillSourceException) { false }
+    }
+
+    fun isRegistering(): Boolean = synchronized(AutoFillMutationLock.monitor) { registering != null && registering == request?.id }
+
+    /**
+     * Returns a passkey registration's attestation. The Entry was stored by this request's own
+     * mutation, which advances the source epoch; registration releases no stored secret, so it
+     * requires the same bound session and authorization instead of the pre-write epoch.
+     */
+    fun consumeRegistration(id: String, binding: String, authorization: String, host: String, origin: () -> Boolean, handoff: () -> Unit): Boolean = synchronized(AutoFillMutationLock.monitor) {
+        try {
+            requireBinding(id, binding)
+            val current = requireRequest(id)
+            if (current.mode != AutofillOriginMode.PASSKEY || registering != id || this.authorization == null ||
+                this.authorization != authorization || host !in current.hosts || !origin()) return@synchronized false
+            cancel()
+            handoff()
+            true
+        } catch (_: AutoFillSourceException) { false }
+    }
+
     fun sourceChanged() = synchronized(AutoFillMutationLock.monitor) { consent = null }
 
     fun sourceSessionChanged() = synchronized(AutoFillMutationLock.monitor) {
@@ -109,7 +141,7 @@ internal class AutoFillRequestState(private val source: AutoFillSourceAuthority,
 
     fun cancel(id: String? = null): Boolean = synchronized(AutoFillMutationLock.monitor) {
         if (request == null || (id != null && request?.id != id)) return@synchronized false
-        request = null; binding = null; attempt = null; authorization = null; consent = null; presentedRequest = null
+        request = null; binding = null; attempt = null; authorization = null; consent = null; presentedRequest = null; registering = null
         true
     }
 

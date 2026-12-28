@@ -20,6 +20,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     private var visibleCredentials: [SharedMemberCandidate] = []
     private var allCredentials: [SharedMemberCandidate] = []
     private var visibleServiceIdentifiers: [ASCredentialServiceIdentifier] = []
+    /// The user already chose this passkey in the system suggestions.
+    private var chosenPasskeyIdentity = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -268,7 +270,41 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     @available(iOS 17.0, *)
+    override func prepareCredentialList(
+        for serviceIdentifiers: [ASCredentialServiceIdentifier],
+        requestParameters: ASPasskeyCredentialRequestParameters
+    ) {
+        preparePasskeyRequest(SharedPasskeyAssertionRequest(
+            rpId: requestParameters.relyingPartyIdentifier,
+            clientDataHash: requestParameters.clientDataHash,
+            allowedCredentials: requestParameters.allowedCredentials
+        ), chosen: false)
+    }
+
+    /// Registration on iOS stays with the browser or system until the extension
+    /// can store the Entry before answering; declining hands it back unchanged.
+    @available(iOS 17.0, *)
+    override func prepareInterface(forPasskeyRegistration registrationRequest: any ASCredentialRequest) {
+        clearCredentials()
+        extensionContext.cancelRequest(withError: NSError(
+            domain: ASExtensionErrorDomain, code: ASExtensionError.userCanceled.rawValue))
+    }
+
+    @available(iOS 17.0, *)
     override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
+        if let passkey = credentialRequest as? ASPasskeyCredentialRequest {
+            // The identity is a suggestion only: it narrows the allowed credential,
+            // and the current Member index still decides which Entry signs.
+            guard let identity = passkey.credentialIdentity as? ASPasskeyCredentialIdentity else {
+                showUnavailableMessage(); return
+            }
+            preparePasskeyRequest(SharedPasskeyAssertionRequest(
+                rpId: identity.relyingPartyIdentifier,
+                clientDataHash: passkey.clientDataHash,
+                allowedCredentials: [identity.credentialID]
+            ), chosen: true)
+            return
+        }
         let identity = credentialRequest.credentialIdentity as? ASPasswordCredentialIdentity
         unlockAndComplete(
             recordIdentifier: identity?.recordIdentifier,
@@ -301,30 +337,50 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let bridge = try SharedMemberSourceBridge()
             let request = try SharedMemberCredentialRequest(source: bridge.source,
                 snapshot: bridge.source.current(), verifiedHosts: hosts)
-            sourceBridge = bridge; memberRequest = request
             visibleServiceIdentifiers = serviceIdentifiers
-            requestActive = true
-            statusLabel.text = NSLocalizedString("credential_provider_unlock_choice", comment: "Unlock choices")
-            let password = UITextField()
-            password.isSecureTextEntry = true
-            password.textContentType = .password
-            password.borderStyle = .roundedRect
-            password.placeholder = NSLocalizedString("credential_provider_master_password", comment: "Master password")
-            password.accessibilityLabel = password.placeholder
-            let unlock = UIButton(type: .system)
-            unlock.setTitle(NSLocalizedString("credential_provider_unlock_password", comment: "Unlock with password"), for: .normal)
-            unlock.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
-            unlock.addAction(UIAction { [weak self, weak password] _ in
-                guard let self, let value = password?.text, !value.isEmpty else { return }
-                password?.text = nil
-                self.openMemberRuntime(password: value, key: nil, request: request)
-            }, for: .touchUpInside)
-            let biometric = UIButton(type: .system)
-            biometric.setTitle(NSLocalizedString("credential_provider_unlock_biometric", comment: "Optional biometric unlock"), for: .normal)
-            biometric.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
-            biometric.addAction(UIAction { [weak self] _ in self?.unlockMemberBiometrically(request: request, bridge: bridge) }, for: .touchUpInside)
-            [password, unlock, biometric].forEach { credentialsStack.addArrangedSubview($0) }
+            presentUnlock(request: request, bridge: bridge)
         } catch { showUnavailableMessage() }
+    }
+
+    private func preparePasskeyRequest(_ passkey: SharedPasskeyAssertionRequest, chosen: Bool) {
+        loadViewIfNeeded()
+        clearCredentials()
+        do {
+            let bridge = try SharedMemberSourceBridge()
+            let request = try SharedMemberCredentialRequest(source: bridge.source,
+                snapshot: bridge.source.current(), passkey: passkey)
+            chosenPasskeyIdentity = chosen
+            presentUnlock(request: request, bridge: bridge)
+        } catch { showUnavailableMessage() }
+    }
+
+    /// Every provider use authenticates with the master password or the
+    /// enrolled biometric unlock; an unlocked app does not authorize it.
+    private func presentUnlock(request: SharedMemberCredentialRequest, bridge: SharedMemberSourceBridge) {
+        sourceBridge = bridge; memberRequest = request
+        requestActive = true
+        statusLabel.text = NSLocalizedString(
+            request.passkey == nil ? "credential_provider_unlock_choice" : "credential_provider_passkey_unlock_choice",
+            comment: "Unlock choices")
+        let password = UITextField()
+        password.isSecureTextEntry = true
+        password.textContentType = .password
+        password.borderStyle = .roundedRect
+        password.placeholder = NSLocalizedString("credential_provider_master_password", comment: "Master password")
+        password.accessibilityLabel = password.placeholder
+        let unlock = UIButton(type: .system)
+        unlock.setTitle(NSLocalizedString("credential_provider_unlock_password", comment: "Unlock with password"), for: .normal)
+        unlock.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        unlock.addAction(UIAction { [weak self, weak password] _ in
+            guard let self, let value = password?.text, !value.isEmpty else { return }
+            password?.text = nil
+            self.openMemberRuntime(password: value, key: nil, request: request)
+        }, for: .touchUpInside)
+        let biometric = UIButton(type: .system)
+        biometric.setTitle(NSLocalizedString("credential_provider_unlock_biometric", comment: "Optional biometric unlock"), for: .normal)
+        biometric.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        biometric.addAction(UIAction { [weak self] _ in self?.unlockMemberBiometrically(request: request, bridge: bridge) }, for: .touchUpInside)
+        [password, unlock, biometric].forEach { credentialsStack.addArrangedSubview($0) }
     }
 
     private func unlockMemberBiometrically(request: SharedMemberCredentialRequest, bridge: SharedMemberSourceBridge) {
@@ -360,11 +416,19 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         authenticationContext?.invalidate(); authenticationContext = nil
         credentialsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         statusLabel.text = NSLocalizedString("credential_provider_unlocking", comment: "Unlocking")
-        let runtime = MemberCredentialRuntime(request: request) { [weak self] user, password in
+        let runtime = MemberCredentialRuntime(request: request, handoff: { [weak self] user, password in
             guard let self, self.memberRequest === request, self.requestActive else { throw SharedMemberSourceError.stale }
             self.requestActive = false
             self.extensionContext.completeRequest(withSelectedCredential: ASPasswordCredential(user: user, password: password), completionHandler: nil)
-        }
+        }, passkeyHandoff: { [weak self] assertion in
+            guard #available(iOS 17.0, *), let self, let passkey = request.passkey,
+                  self.memberRequest === request, self.requestActive else { throw SharedMemberSourceError.stale }
+            self.requestActive = false
+            self.extensionContext.completeAssertionRequest(using: ASPasskeyAssertionCredential(
+                userHandle: assertion.userHandle, relyingParty: passkey.rpId, signature: assertion.signature,
+                clientDataHash: passkey.clientDataHash, authenticatorData: assertion.authenticatorData,
+                credentialID: assertion.credentialID), completionHandler: nil)
+        })
         memberRuntime = runtime
         do {
             try runtime.open(databaseURL: sourceBridge.containerURL.appendingPathComponent("member-source/vault_member_sync.db"),
@@ -372,6 +436,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                     guard let self, self.memberRequest === request, self.requestActive else { return }
                     self.allCredentials = rows
                     self.searchBar.isHidden = !request.verifiedHosts.isEmpty
+                    // Choosing the suggestion and unlocking is the user verification.
+                    if self.chosenPasskeyIdentity, rows.count == 1, let rpId = request.passkey?.rpId {
+                        self.complete(rows[0], host: rpId, manual: false)
+                        return
+                    }
                     self.renderCandidates()
                 }, failure: { [weak self] in
                     guard self?.memberRequest === request else { return }
@@ -388,14 +457,17 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         visibleCredentials = allCredentials.filter { query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) || $0.domains.contains(where: { $0.localizedCaseInsensitiveContains(query) }) }
         credentialsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let manual = memberRequest?.verifiedHosts.isEmpty == true
-        statusLabel.text = manual ? NSLocalizedString("credential_provider_manual_warning", comment: "Unverified destination warning") : nil
+        let passkey = memberRequest?.passkey != nil
+        statusLabel.text = manual ? NSLocalizedString("credential_provider_manual_warning", comment: "Unverified destination warning")
+            : passkey ? NSLocalizedString("credential_provider_passkey_title", comment: "Passkey sign-in") : nil
         if visibleCredentials.isEmpty {
             statusLabel.text = [statusLabel.text, NSLocalizedString("credential_provider_no_matches", comment: "No matches")].compactMap { $0 }.joined(separator: "\n\n")
         }
         for (index, credential) in visibleCredentials.enumerated() {
             let button = UIButton(type: .system)
-            button.setTitle("\(credential.label)\n\(credential.domains.joined(separator: ", "))", for: .normal)
-            button.setImage(UIImage(systemName: "key.fill"), for: .normal)
+            let detail = passkey ? credential.username ?? "" : credential.domains.joined(separator: ", ")
+            button.setTitle("\(credential.label)\n\(detail)", for: .normal)
+            button.setImage(UIImage(systemName: passkey ? "person.badge.key.fill" : "key.fill"), for: .normal)
             button.titleLabel?.numberOfLines = 0
             button.contentHorizontalAlignment = .leading
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
@@ -436,6 +508,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         memberRuntime?.close(); memberRuntime = nil
         memberRequest?.cancel(); memberRequest = nil; sourceBridge = nil
         visibleCredentials.removeAll(); allCredentials.removeAll(); visibleServiceIdentifiers.removeAll()
+        chosenPasskeyIdentity = false
         credentialsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         searchBar.text = nil; searchBar.isHidden = true
     }

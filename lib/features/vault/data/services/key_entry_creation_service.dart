@@ -178,6 +178,35 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     discoverDescription: discoverDescription,
   );
 
+  /// Stores a passkey a provider registration produced through the shared
+  /// core. The Entry must be stored before the service gets its credential.
+  Future<EntryEntity> createPasskey({
+    required String vaultId,
+    required MemberSecret secret,
+    required core.SecretKeyHandle memberPrivateKey,
+    bool Function()? isOperationCurrent,
+    Future<bool> Function()? validateOperation,
+  }) {
+    if (secret.entryType != VaultEntryType.passkey) {
+      throw const FormatException('Entry content type mismatch');
+    }
+    return _create(
+      vaultId: vaultId,
+      label: secret.memberLabel,
+      description: '',
+      icon: '',
+      content: const {},
+      memberPrivateKey: memberPrivateKey,
+      type: EntryType.passkey,
+      exposeUsername: false,
+      exposeDomain: false,
+      discoverDescription: false,
+      passkeySecret: secret,
+      isOperationCurrent: isOperationCurrent,
+      validateOperation: validateOperation,
+    );
+  }
+
   Future<EntryEntity> _create({
     required String vaultId,
     required String label,
@@ -190,6 +219,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     required bool exposeDomain,
     required bool discoverDescription,
     Map<String, bool> signInDiscovery = const {},
+    MemberSecret? passkeySecret,
     bool Function()? isOperationCurrent,
     Future<bool> Function()? validateOperation,
   }) async {
@@ -202,7 +232,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     }
 
     requireSession();
-    _validateContent(type, content, vaultId);
+    if (passkeySecret == null) _validateContent(type, content, vaultId);
     final sessionPrivateKey = _sessions.memberPrivateKey();
     OpenedVaultProjection? opened;
     try {
@@ -225,17 +255,19 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
       if (discoveryKey == null) {
         throw const FormatException('Vault discovery key is missing');
       }
-      final secret = _memberSecret(
-        type,
-        label,
-        description,
-        icon,
-        content,
-        signInDiscovery: signInDiscovery,
-        exposeUsername: exposeUsername,
-        exposeDomain: exposeDomain,
-        discoverDescription: discoverDescription,
-      );
+      final secret =
+          passkeySecret ??
+          _memberSecret(
+            type,
+            label,
+            description,
+            icon,
+            content,
+            signInDiscovery: signInDiscovery,
+            exposeUsername: exposeUsername,
+            exposeDomain: exposeDomain,
+            discoverDescription: discoverDescription,
+          );
       final envelopes = await _entryCrypto.seal(
         organizationId: opened.organizationId,
         vaultId: opened.vaultId,

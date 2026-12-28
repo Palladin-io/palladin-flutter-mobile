@@ -119,6 +119,7 @@ class VaultListCryptoService {
         entryCount: summary.entryCount,
         activeGrantCount: summary.activeGrantCount,
         memberCount: summary.memberCount,
+        isDefault: summary.isDefault,
       );
     } finally {
       opened?.dispose();

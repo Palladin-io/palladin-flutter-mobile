@@ -1,6 +1,11 @@
 package io.palladin.mobile.autofill
 
-internal enum class AutofillOriginMode { WEB, VERIFIED_NATIVE, MANUAL_NATIVE, MANUAL_WEB }
+internal enum class AutofillOriginMode {
+    WEB, VERIFIED_NATIVE, MANUAL_NATIVE, MANUAL_WEB,
+
+    /** A Credential Manager passkey request for exactly one authorized rpId. */
+    PASSKEY,
+}
 
 internal data class AutofillOrigin(val domains: Set<String>, val mode: AutofillOriginMode) {
     val requiresSelection: Boolean get() = mode == AutofillOriginMode.VERIFIED_NATIVE || mode == AutofillOriginMode.MANUAL_NATIVE

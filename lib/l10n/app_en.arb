@@ -5260,6 +5260,8 @@
   "entryFilterCreditCards": "Credit cards",
   "passkeyServiceLabel": "Service",
   "passkeyAccountLabel": "Account",
+  "passkeySaveTitle": "Save passkey in Palladin?",
+  "passkeySignInTitle": "Sign in with a passkey",
   "passkeySignatureLabel": "Signature",
   "passkeySignaturePostQuantum": "Post-quantum ({algorithm})",
   "@passkeySignaturePostQuantum": {"placeholders": {"algorithm": {"type": "String"}}},

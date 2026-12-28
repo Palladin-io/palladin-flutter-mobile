@@ -38,6 +38,7 @@ class VaultEntity {
     required this.activeGrantCount,
     required this.memberCount,
     this.wrappedVK,
+    this.isDefault = false,
   });
 
   /// Stable, server-issued identifier.
@@ -91,6 +92,9 @@ class VaultEntity {
   /// opaque ciphertext owned by the in-memory auth/vault state.
   final String? wrappedVK;
 
+  /// The account's default Vault, the last fallback for a new passkey.
+  final bool isDefault;
+
   VaultEntity copyWith({String? icon}) {
     return VaultEntity(
       id: id,
@@ -105,6 +109,7 @@ class VaultEntity {
       activeGrantCount: activeGrantCount,
       memberCount: memberCount,
       wrappedVK: wrappedVK,
+      isDefault: isDefault,
     );
   }
 }

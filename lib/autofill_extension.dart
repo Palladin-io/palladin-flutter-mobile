@@ -85,7 +85,7 @@ final class _AutoFillExtensionBridge {
               IosMemberSourceFailure.invalidated,
             );
           }
-          return await runtime.session.candidates();
+          return await runtime.candidates();
         case 'select':
           final runtime = _runtime;
           if (_closed || runtime == null) {
@@ -99,6 +99,22 @@ final class _AutoFillExtensionBridge {
               selectionId: arguments['selectionId'] as String,
               selectedHost: arguments['selectedHost'] as String,
               manualConfirmed: arguments['manualConfirmed'] as bool,
+            );
+            return true;
+          } finally {
+            await runtime.close();
+          }
+        case 'selectPasskey':
+          final runtime = _runtime;
+          if (_closed || runtime == null) {
+            throw const IosMemberSourceException(
+              IosMemberSourceFailure.invalidated,
+            );
+          }
+          final arguments = call.arguments as Map;
+          try {
+            await runtime.passkeySession.select(
+              selectionId: arguments['selectionId'] as String,
             );
             return true;
           } finally {

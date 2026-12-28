@@ -234,4 +234,29 @@ class AutoFillRequestStateTest {
             now + 1000, next, { true }) {})
     }
 
+    @Test fun `passkey registration survives its own Entry write but not another host or refused origin`() {
+        val binding = bind(AutofillOriginMode.PASSKEY)
+        val authorization = auth(binding)
+        fun register(host: String = "example.test", origin: Boolean = true) =
+            state.consumeRegistration(binding.id, binding.token, authorization, host, { origin }) {}
+        assertFalse("an unmarked registration cannot complete", register())
+        assertFalse(state.beginRegistration(binding.id, binding.token, authorization, "other.test"))
+        assertTrue(state.beginRegistration(binding.id, binding.token, authorization, "example.test"))
+        assertTrue(state.isRegistering())
+        source.invalidate("session", epoch)
+        assertFalse(register(host = "other.test"))
+        assertFalse(register(origin = false))
+        assertTrue(register())
+        assertFalse(register())
+    }
+    @Test fun `only a passkey request on its unlocked session can complete a registration`() {
+        val web = bind()
+        assertFalse(state.consumeRegistration(web.id, web.token, auth(web), "example.test", { true }) {})
+        assertFalse(state.beginRegistration(web.id, web.token, "x", "example.test"))
+        val locked = bind(AutofillOriginMode.PASSKEY)
+        val authorization = auth(locked)
+        assertTrue(state.beginRegistration(locked.id, locked.token, authorization, "example.test"))
+        source.lock("session")
+        assertFalse(state.consumeRegistration(locked.id, locked.token, authorization, "example.test", { true }) {})
+    }
 }
