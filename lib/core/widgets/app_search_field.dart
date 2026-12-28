@@ -24,6 +24,7 @@ class AppSearchField extends StatelessWidget {
     this.focusNode,
     this.filterActive = false,
     this.onToggleFilter,
+    this.trailing,
   });
 
   /// Text editing controller backing the field. Owned by the caller
@@ -51,6 +52,10 @@ class AppSearchField extends StatelessWidget {
   /// not rendered — use this for screens without filters.
   final VoidCallback? onToggleFilter;
 
+  /// Another trailing control in the place of the `tune` icon, e.g. an
+  /// explanation. Takes precedence over [onToggleFilter].
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
@@ -74,7 +79,14 @@ class AppSearchField extends StatelessWidget {
           ),
         ),
       ),
-      suffixIcon: onToggleFilter != null
+      suffixIcon: trailing != null
+          ? Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.fieldGap,
+              ),
+              child: trailing,
+            )
+          : onToggleFilter != null
           ? GestureDetector(
               onTap: onToggleFilter,
               behavior: HitTestBehavior.opaque,

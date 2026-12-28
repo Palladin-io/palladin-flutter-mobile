@@ -6,6 +6,7 @@ import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
 
 import 'activity_adapters.dart';
+import 'bootstrap.dart' show previewViewer;
 
 /// `?pairing=<name>` opens the approval sheet for one fixture.
 const previewPairingIds = {
@@ -15,6 +16,9 @@ const previewPairingIds = {
   'expired': '10000000-0000-4000-8000-0000000000a4',
   'unavailable': '10000000-0000-4000-8000-0000000000a5',
 };
+
+/// Runs after a pairing created an active Agent.
+void Function(String agentId)? previewAgentPaired;
 
 void registerPairingPreview() {
   final dio = Dio()..interceptors.add(_PairingFixtures());
@@ -116,12 +120,13 @@ class _PairingFixtures extends Interceptor {
         publicKeySuffix: 'Ed3k=',
         createdAt: DateTime.now(),
         enrolledAt: DateTime.now(),
-        enrolledByName: 'Alex Morgan',
+        enrolledByName: previewViewer.name,
         keyProtection: fixture == 'convenience'
             ? AgentKeyProtection.convenience
             : AgentKeyProtection.hardened,
       ),
     );
+    previewAgentPaired?.call(agentId);
     return agentId;
   }
 

@@ -57,4 +57,29 @@ void main() {
       );
     },
   );
+
+  test(
+    'an Agent feed uses the Agent audit endpoint, not the organization log',
+    () async {
+      final adapter = _RecordingAdapter();
+      final dio = Dio()..httpClientAdapter = adapter;
+
+      await AuditRemoteDatasource(dio).listAgentLogs(
+        '33333333-3333-4333-8333-333333333333',
+        actions: ['agent.guardian-added', 'agent.vault-hidden'],
+        cursor: 'opaque-cursor',
+        pageSize: 50,
+      );
+
+      expect(
+        adapter.request?.path,
+        '/api/agents/33333333-3333-4333-8333-333333333333/audit-logs',
+      );
+      expect(adapter.request?.queryParameters, {
+        'eventType': 'agent.guardian-added,agent.vault-hidden',
+        'cursor': 'opaque-cursor',
+        'pageSize': 50,
+      });
+    },
+  );
 }

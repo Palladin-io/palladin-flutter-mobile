@@ -52,6 +52,8 @@ String notificationTypeName(AppLocalizations l10n, String type) {
       return l10n.notifTitleSubmissionPending;
     case 'submission_resolved':
       return l10n.notifTitleSubmissionResolved;
+    case 'key_rotation_required':
+      return l10n.guardiansRotationTitle;
     default:
       return _humanize(type);
   }
@@ -83,6 +85,8 @@ String notificationSubtitle(AppLocalizations l10n, InboxNotification n) {
       return l10n.notifSubSubmissionPending(agent);
     case 'submission_resolved':
       return agent;
+    case 'key_rotation_required':
+      return l10n.guardiansRotationSubtitle(agent);
     case 'grant_revoked':
     case 'grant_approved':
     case 'grant_denied':
@@ -129,6 +133,11 @@ List<({String label, String value})> notificationRows(
       ];
     case 'agent_pending':
       return _agentRows(l10n, n);
+    case 'key_rotation_required':
+      return [
+        (label: l10n.guardiansVaultsTab, value: row('rotationVaults')),
+        (label: l10n.guardiansRotationWhere, value: l10n.guardiansRotationWeb),
+      ];
     case 'submission_pending':
     case 'submission_resolved':
       return [
@@ -269,6 +278,8 @@ IconData notificationIcon(InboxNotification n) {
       return Icons.smart_toy_outlined;
     case 'credential_stale':
       return Icons.error_outline;
+    case 'key_rotation_required':
+      return Icons.lock_reset;
     default:
       return Icons.notifications_outlined;
   }

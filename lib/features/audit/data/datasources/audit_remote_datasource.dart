@@ -87,6 +87,29 @@ class AuditRemoteDatasource {
     });
   }
 
+  /// One Agent's history. Its owner and guardians may read it without
+  /// AuditView.
+  Future<AuditLogModelPage> listAgentLogs(
+    String agentId, {
+    List<String> actions = const [],
+    DateTime? from,
+    DateTime? to,
+    String? cursor,
+    int pageSize = 50,
+  }) {
+    final actionsCsv = actions.isEmpty ? null : actions.join(',');
+    return _list(
+      '/api/agents/${Uri.encodeComponent(agentId)}/audit-logs',
+      <String, dynamic>{
+        'eventType': ?actionsCsv,
+        'from': ?from?.toUtc().toIso8601String(),
+        'to': ?to?.toUtc().toIso8601String(),
+        'cursor': ?cursor,
+        'pageSize': pageSize,
+      },
+    );
+  }
+
   Future<AuditLogModelPage> _list(
     String path,
     Map<String, dynamic> queryParameters,

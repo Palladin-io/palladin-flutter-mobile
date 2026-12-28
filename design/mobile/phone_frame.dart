@@ -3,8 +3,15 @@ import 'package:mobile_palladin/core/theme/app_colors.dart';
 
 /// Device-sized constraints and MediaQuery must agree, including pushed routes.
 class PreviewPhoneFrame extends StatelessWidget {
-  const PreviewPhoneFrame({super.key, required this.child});
+  const PreviewPhoneFrame({
+    super.key,
+    required this.child,
+    this.size = screenSize,
+    this.textScale = 1,
+  });
   final Widget child;
+  final Size size;
+  final double textScale;
   static const screenSize = Size(390, 844);
   static const safeInsets = EdgeInsets.only(top: 24, bottom: 24);
 
@@ -17,7 +24,7 @@ class PreviewPhoneFrame extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.contain,
           child: SizedBox.fromSize(
-            size: screenSize,
+            size: size,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(30),
               child: DecoratedBox(
@@ -26,7 +33,8 @@ class PreviewPhoneFrame extends StatelessWidget {
                 ),
                 child: MediaQuery(
                   data: MediaQuery.of(context).copyWith(
-                    size: screenSize,
+                    size: size,
+                    textScaler: TextScaler.linear(textScale),
                     padding: safeInsets,
                     viewPadding: safeInsets,
                   ),

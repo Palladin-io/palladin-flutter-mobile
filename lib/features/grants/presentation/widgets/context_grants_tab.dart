@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../approval/presentation/widgets/regrant_sheet.dart';
 import '../../../grants/presentation/widgets/revoke_grant_sheet.dart';
+import '../../../agents/domain/agent_guardians.dart';
 import '../../domain/entities/grant.dart';
 import '../../domain/exceptions/grants_exceptions.dart';
 import '../cubit/org_grants_cubit.dart';
@@ -135,10 +136,20 @@ class _ContextGrantsView extends StatelessWidget {
           onRegrant: () {},
           onReviewPending: () {},
           onShowActiveGrant: () {},
-          onViewContext: () => _viewContext(context, activeGrant),
+          onViewContext: _viewContextOf(context, activeGrant),
         ),
       ),
     );
+  }
+
+  /// Null for an Agent the caller may not open.
+  VoidCallback? _viewContextOf(BuildContext context, Grant grant) {
+    final agentId = grant.agentId;
+    if (agentId != null &&
+        !(AgentGuardians.maybeInstance?.canOpen(agentId) ?? true)) {
+      return null;
+    }
+    return () => _viewContext(context, grant);
   }
 
   void _viewContext(BuildContext context, Grant grant) {
@@ -203,14 +214,18 @@ class _ContextGrantsView extends StatelessWidget {
                           const SizedBox(height: AppSpacing.cardGap),
                       itemBuilder: (_, i) => OrgGrantCard(
                         grant: state.grants[i],
+                        vaultAccessible:
+                            AgentGuardians.maybeInstance?.hasVault(
+                              state.grants[i].vaultId,
+                            ) ??
+                            true,
                         isRevoking: state.revokingGrantId == state.grants[i].id,
                         onRevoke: () => _revoke(context, state.grants[i]),
                         onRegrant: () => _regrant(context, state.grants[i]),
                         onReviewPending: () => _reviewPending(context),
                         onShowActiveGrant: () =>
                             _showActiveGrant(context, state.grants[i]),
-                        onViewContext: () =>
-                            _viewContext(context, state.grants[i]),
+                        onViewContext: _viewContextOf(context, state.grants[i]),
                       ),
                     ),
                   ),

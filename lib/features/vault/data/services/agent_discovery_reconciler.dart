@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 
 import '../../../../core/crypto/envelope/envelope_contract.dart';
@@ -220,6 +221,10 @@ final class AgentDiscoveryReconciler {
           // Retried once the Agent and Vault message keys are on an active suite.
           continue;
         } catch (error) {
+          // The Vault is not visible to this Agent (CVT-940); nothing to do.
+          if (error is DioException && error.response?.statusCode == 409) {
+            continue;
+          }
           complete = false;
           AppLogger.w(
             'AgentDiscovery',

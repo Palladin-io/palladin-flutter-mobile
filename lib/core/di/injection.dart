@@ -82,7 +82,10 @@ import '../../features/autofill/domain/autofill_cache_invalidator.dart';
 import '../../features/onboarding/data/datasources/onboarding_remote_datasource.dart';
 import '../../features/onboarding/data/services/default_vault_provisioner.dart';
 import '../../features/api_keys/presentation/bloc/api_keys_cubit.dart';
+import '../../features/agents/data/datasources/agent_guardianship_remote_data_source.dart';
 import '../../features/agents/data/datasources/agents_remote_data_source.dart';
+import '../../features/agents/data/repositories/agent_guardianship_repository_impl.dart';
+import '../../features/agents/domain/repositories/agent_guardianship_repository.dart';
 import '../../features/agents/data/repositories/agent_pairing_repository.dart';
 import '../../features/agents/data/repositories/agents_repository_impl.dart';
 import '../../features/agents/domain/repositories/agents_repository.dart';
@@ -955,7 +958,15 @@ void configureDependencies(EnvConfig config) {
     () => AgentPairingRepository(getIt<Dio>()),
   );
   getIt.registerLazySingleton<AgentsRepository>(
-    () => AgentsRepositoryImpl(getIt<AgentsRemoteDataSource>()),
+    () => AgentsRepositoryImpl(
+      getIt<AgentsRemoteDataSource>(),
+      permissions: () => getIt<AuthRepository>().getPermissions(),
+    ),
+  );
+  getIt.registerLazySingleton<AgentGuardianshipRepository>(
+    () => AgentGuardianshipRepositoryImpl(
+      AgentGuardianshipRemoteDataSource(getIt<Dio>()),
+    ),
   );
 
   // Agents — singleton so the list page and the detail page share one
@@ -1151,6 +1162,7 @@ void configureDependencies(EnvConfig config) {
       vaultMembersRepository: getIt<VaultMembersRepository>(),
       memberIndex: getIt<MemberSyncService>(),
       grantsRepository: getIt<GrantsRepository>(),
+      resolveMemberNames: getIt<OrganizationMemberDirectoryService>().resolve,
     ),
   );
 

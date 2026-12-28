@@ -61,6 +61,7 @@ enum AuditEventGroup {
   vaultEntry,
   entrySharing,
   agentLifecycle,
+  agentGuardians,
   apiKeys,
   orgAccount,
 }
@@ -109,6 +110,14 @@ enum AuditEventType {
   agentBlocked('agent.blocked', AuditEventGroup.agentLifecycle),
   agentReactivated('agent.reactivated', AuditEventGroup.agentLifecycle),
   agentDeleted('agent.deleted', AuditEventGroup.agentLifecycle),
+  agentOwnerChanged('agent.owner-changed', AuditEventGroup.agentGuardians),
+  agentGuardianAdded('agent.guardian-added', AuditEventGroup.agentGuardians),
+  agentGuardianRemoved(
+    'agent.guardian-removed',
+    AuditEventGroup.agentGuardians,
+  ),
+  agentVaultShown('agent.vault-shown', AuditEventGroup.agentGuardians),
+  agentVaultHidden('agent.vault-hidden', AuditEventGroup.agentGuardians),
   agentSubmissionSubmitted(
     'agent-submission.submitted',
     AuditEventGroup.agentLifecycle,
@@ -222,6 +231,7 @@ enum AuditEventType {
     AuditEventGroup.vaultEntry,
     AuditEventGroup.entrySharing,
     AuditEventGroup.agentLifecycle,
+    AuditEventGroup.agentGuardians,
   ];
 
   /// Groups available as quick-filter chips on the org-wide Logs screen —

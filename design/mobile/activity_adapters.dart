@@ -24,7 +24,7 @@ import 'package:mobile_palladin/features/audit/domain/repositories/audit_reposit
 import 'package:mobile_palladin/features/audit/presentation/audit_presentation_resolver.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 
-final activityPreview = ActivityPreviewStore();
+ActivityPreviewStore activityPreview = ActivityPreviewStore();
 
 void registerActivityPreview() {
   getIt.allowReassignment = true;
@@ -1104,6 +1104,23 @@ class ActivityPreviewStore
               (to == null || !e.occurredAt.isAfter(to)),
         )
         .toList(),
+  );
+
+  @override
+  Future<AuditLogPage> listAgentLogs(
+    String agentId, {
+    List<String> actions = const [],
+    DateTime? from,
+    DateTime? to,
+    String? cursor,
+    int pageSize = 50,
+  }) => listOrgLogs(
+    agentId: agentId,
+    actions: actions,
+    from: from,
+    to: to,
+    cursor: cursor,
+    pageSize: pageSize,
   );
 }
 

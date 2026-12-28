@@ -30,6 +30,11 @@ String auditEventLabel(
     AuditEventType.agentBlocked => l10n.auditEventAgentBlocked,
     AuditEventType.agentReactivated => l10n.auditEventAgentReactivated,
     AuditEventType.agentDeleted => l10n.auditEventAgentDeleted,
+    AuditEventType.agentOwnerChanged => l10n.auditEventAgentOwnerChanged,
+    AuditEventType.agentGuardianAdded => l10n.auditEventAgentGuardianAdded,
+    AuditEventType.agentGuardianRemoved => l10n.auditEventAgentGuardianRemoved,
+    AuditEventType.agentVaultShown => l10n.auditEventAgentVaultShown,
+    AuditEventType.agentVaultHidden => l10n.auditEventAgentVaultHidden,
     AuditEventType.agentSubmissionSubmitted =>
       l10n.auditEventAgentSubmissionSubmitted,
     AuditEventType.agentSubmissionApproved =>
@@ -130,6 +135,9 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.agentSubmissionSubmitted => AppColors.vaultPeach,
     // Neutral lifecycle / creation — blue.
     AuditEventType.agentEnrolled ||
+    AuditEventType.agentOwnerChanged ||
+    AuditEventType.agentGuardianAdded ||
+    AuditEventType.agentVaultShown ||
     AuditEventType.entryShareCreated ||
     AuditEventType.entryShareProtectionChanged ||
     AuditEventType.vaultCreated ||
@@ -155,6 +163,8 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.grantSuperseded ||
     AuditEventType.auditExportRequested ||
     AuditEventType.agentSubmissionPurged ||
+    AuditEventType.agentGuardianRemoved ||
+    AuditEventType.agentVaultHidden ||
     AuditEventType.unknown => AppColors.textTertiary,
   };
 }
@@ -196,6 +206,11 @@ IconData auditEventIcon(AuditEventType eventType) {
     AuditEventType.entryShareEnded ||
     AuditEventType.entryShareSourceAccessRemoved => Icons.link_off,
     AuditEventType.agentEnrolled => Icons.smart_toy_outlined,
+    AuditEventType.agentOwnerChanged => Icons.swap_horiz,
+    AuditEventType.agentGuardianAdded => Icons.person_add_outlined,
+    AuditEventType.agentGuardianRemoved => Icons.person_remove_outlined,
+    AuditEventType.agentVaultShown => Icons.visibility_outlined,
+    AuditEventType.agentVaultHidden => Icons.visibility_off_outlined,
     AuditEventType.agentReactivated => Icons.restart_alt,
     AuditEventType.agentSubmissionSubmitted => Icons.move_to_inbox_outlined,
     AuditEventType.agentSubmissionApproved ||
@@ -233,6 +248,7 @@ Color auditGroupColor(AuditEventGroup group) {
     AuditEventGroup.vaultEntry => AppColors.vaultBlue,
     AuditEventGroup.entrySharing => AppColors.vaultBlue,
     AuditEventGroup.agentLifecycle => AppColors.vaultBlue,
+    AuditEventGroup.agentGuardians => AppColors.vaultBlue,
     AuditEventGroup.apiKeys => AppColors.vaultBlue,
     AuditEventGroup.orgAccount => AppColors.vaultBlue,
   };
@@ -247,6 +263,7 @@ IconData auditGroupIcon(AuditEventGroup group) {
     AuditEventGroup.vaultEntry => Icons.shield_outlined,
     AuditEventGroup.entrySharing => Icons.link,
     AuditEventGroup.agentLifecycle => Icons.smart_toy_outlined,
+    AuditEventGroup.agentGuardians => Icons.supervisor_account_outlined,
     AuditEventGroup.apiKeys => Icons.key_outlined,
     AuditEventGroup.orgAccount => Icons.corporate_fare,
   };
@@ -260,6 +277,7 @@ String auditGroupLabel(AppLocalizations l10n, AuditEventGroup group) {
     AuditEventGroup.vaultEntry => l10n.auditGroupVaultEntry,
     AuditEventGroup.entrySharing => l10n.auditGroupEntrySharing,
     AuditEventGroup.agentLifecycle => l10n.auditGroupAgentLifecycle,
+    AuditEventGroup.agentGuardians => l10n.auditGroupAgentGuardians,
     AuditEventGroup.apiKeys => l10n.auditGroupApiKeys,
     AuditEventGroup.orgAccount => l10n.auditGroupOrgAccount,
   };
@@ -451,6 +469,43 @@ List<AuditSentenceSpan>? auditEventSentence(
       agent,
     ),
     AuditEventType.agentDeleted => l10n.auditSentenceAgentDeleted(actor, agent),
+    AuditEventType.agentOwnerChanged => switch (entry.metadata['change']) {
+      'handed-over' => l10n.auditSentenceAgentOwnerHandedOver(
+        actor,
+        agent,
+        member,
+      ),
+      'member-removed' when entry.metadata['newOwnerId'] == null =>
+        l10n.auditSentenceAgentOwnerless(agent, member),
+      'member-removed' => l10n.auditSentenceAgentOwnerAfterMemberRemoved(
+        member,
+        agent,
+      ),
+      _ => l10n.auditSentenceAgentOwnerReassigned(actor, member, agent),
+    },
+    AuditEventType.agentGuardianAdded => l10n.auditSentenceAgentGuardianAdded(
+      actor,
+      member,
+      agent,
+    ),
+    AuditEventType.agentGuardianRemoved => switch (entry.metadata['reason']) {
+      'resigned' => l10n.auditSentenceAgentGuardianResigned(member, agent),
+      'member-removed' => l10n.auditSentenceAgentGuardianMemberRemoved(
+        member,
+        agent,
+      ),
+      _ => l10n.auditSentenceAgentGuardianRemoved(actor, member, agent),
+    },
+    AuditEventType.agentVaultShown => l10n.auditSentenceAgentVaultShown(
+      actor,
+      vaultName,
+      agent,
+    ),
+    // "true": someone else still shows the Vault, so the Agent keeps it.
+    AuditEventType.agentVaultHidden =>
+      entry.metadata['visible'] == 'true'
+          ? l10n.auditSentenceAgentVaultNoLongerShownBy(actor, vaultName, agent)
+          : l10n.auditSentenceAgentVaultHidden(actor, vaultName, agent),
     AuditEventType.vaultCreated => l10n.auditSentenceVaultCreated(
       actor,
       object,
