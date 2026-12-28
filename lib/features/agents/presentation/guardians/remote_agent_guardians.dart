@@ -53,7 +53,7 @@ class RemoteAgentGuardians extends AgentGuardians {
   Map<String, String> _names = const {};
   final _requestedNames = <String>{};
   final _snapshots = <String, AgentGuardianshipSnapshot>{};
-  final _loading = <String>{};
+  final _loading = <String, Future<void>>{};
   final _visibility =
       <String, Future<List<({Agent agent, GuardedVault vault})>>>{};
   Set<String> _hiddenOnApproval = const {};
@@ -176,8 +176,13 @@ class RemoteAgentGuardians extends AgentGuardians {
     );
   }
 
-  Future<void> _load(String agentId) async {
-    if (!_loading.add(agentId)) return;
+  @override
+  Future<AgentGuardianship> loaded(String agentId) async {
+    if (!_snapshots.containsKey(agentId)) await _load(agentId);
+    return listed(agentId);
+  }
+
+  Future<void> _load(String agentId) => _loading[agentId] ??= () async {
     try {
       _snapshots[agentId] = await _repository.guardianship(agentId);
       notifyListeners();
@@ -186,7 +191,7 @@ class RemoteAgentGuardians extends AgentGuardians {
     } finally {
       _loading.remove(agentId);
     }
-  }
+  }();
 
   @override
   Future<List<({Agent agent, GuardedVault vault})>> agentsForVault(
@@ -281,11 +286,7 @@ class RemoteAgentGuardians extends AgentGuardians {
   bool get hidesOnAgentApproval => false;
 
   @override
-  Set<String> takeHiddenOnApproval() {
-    final hidden = _hiddenOnApproval;
-    _hiddenOnApproval = const {};
-    return hidden;
-  }
+  Set<String> get hiddenOnApproval => _hiddenOnApproval;
 
   /// Names the caller's revoked Entries; Vault-wide access is named by its
   /// Vault. Without the unlocked key only the counts remain.
@@ -335,7 +336,7 @@ class RemoteAgentGuardians extends AgentGuardians {
     Future<Object?> Function() change,
   ) async {
     final before = {
-      for (final item in of(agentId).vaults)
+      for (final item in (await loaded(agentId)).vaults)
         if (item.isVisible) item.vault.id,
     };
     await change();

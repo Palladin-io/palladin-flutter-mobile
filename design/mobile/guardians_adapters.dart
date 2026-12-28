@@ -599,7 +599,7 @@ class GuardiansPreview extends AgentGuardians {
   void hideOnApproval(Set<String> vaultIds) => _hideOnApproval = vaultIds;
 
   @override
-  Set<String> takeHiddenOnApproval() => _hideOnApproval;
+  Set<String> get hiddenOnApproval => _hideOnApproval;
 
   /// The approver becomes the owner and shows every Vault not hidden before.
   ///

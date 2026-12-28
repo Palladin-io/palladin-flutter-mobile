@@ -103,6 +103,39 @@ void main() {
     ]);
     expect(revoked.hiddenVaults.map((item) => item.id), ['vault-b']);
   });
+
+  test(
+    'a change on an unopened Agent compares with its loaded Vaults',
+    () async {
+      repository.hideBOnChange = true;
+
+      final revoked = await guardians.removeGuardian('agent-1', 'user-piotr');
+
+      expect(repository.calls, [
+        'guardianship agent-1',
+        'removeGuardian agent-1 user-piotr',
+        'guardianship agent-1',
+      ]);
+      expect(revoked.hiddenVaults.map((item) => item.id), ['vault-b']);
+    },
+  );
+
+  test('loaded waits for the load already in flight', () async {
+    expect(guardians.canGrant('agent-1', vaultId: 'vault-a'), isFalse);
+
+    final data = await guardians.loaded('agent-1');
+
+    expect(repository.calls, ['guardianship agent-1']);
+    expect(data.vaults, isNotEmpty);
+    expect(guardians.canGrant('agent-1', vaultId: 'vault-a'), isTrue);
+  });
+
+  test('hidden Vaults survive a failed approval attempt', () {
+    guardians.hideOnApproval({'vault-b'});
+
+    expect(guardians.hiddenOnApproval, {'vault-b'});
+    expect(guardians.hiddenOnApproval, {'vault-b'});
+  });
 }
 
 const _names = {'user-ania': 'Ania', 'user-piotr': 'Piotr'};
@@ -128,6 +161,7 @@ class _Agents implements AgentsRepository {
 class _Guardianship implements AgentGuardianshipRepository {
   final calls = <String>[];
   bool hideB = false;
+  bool hideBOnChange = false;
 
   @override
   Future<AgentGuardianshipSnapshot> guardianship(String agentId) async {
@@ -174,6 +208,7 @@ class _Guardianship implements AgentGuardianshipRepository {
   @override
   Future<int> removeGuardian(String agentId, String userId) async {
     calls.add('removeGuardian $agentId $userId');
+    if (hideBOnChange) hideB = true;
     return 0;
   }
 

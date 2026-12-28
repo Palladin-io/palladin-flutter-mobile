@@ -308,6 +308,12 @@ class _ApprovalOwnershipCardState extends State<ApprovalOwnershipCard> {
   }
 
   @override
+  void dispose() {
+    widget.guardians.hideOnApproval(const {});
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final vaults = widget.guardians.myVaults;

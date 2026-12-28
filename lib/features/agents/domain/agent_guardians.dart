@@ -99,6 +99,9 @@ abstract class AgentGuardians extends ChangeNotifier {
   /// notifies listeners when it arrives.
   AgentGuardianship of(String agentId);
 
+  /// [of] once an unknown Agent's guardianship has arrived.
+  Future<AgentGuardianship> loaded(String agentId) async => of(agentId);
+
   /// What the Agents list already says about [agentId], without loading its
   /// Vaults; for lists that show many Agents at once.
   AgentGuardianship listed(String agentId) => of(agentId);
@@ -141,8 +144,8 @@ abstract class AgentGuardians extends ChangeNotifier {
   /// Pairing always can; otherwise the new owner hides them afterwards.
   bool get hidesOnAgentApproval => true;
 
-  /// Vaults the next approval leaves hidden; read once by the approval.
-  Set<String> takeHiddenOnApproval();
+  /// Vaults the next approval leaves hidden; kept across failed attempts.
+  Set<String> get hiddenOnApproval;
 
   Future<RevokedAccess> setVaultShown(
     String agentId,

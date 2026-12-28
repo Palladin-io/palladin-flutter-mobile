@@ -236,7 +236,10 @@ class GuardianAvatar extends StatelessWidget {
   Widget build(BuildContext context) => CircleAvatar(
     backgroundColor: AppColors.vaultBlue.withValues(alpha: 0.16),
     foregroundColor: AppColors.vaultBlue,
-    child: Text(person.name.characters.first.toUpperCase()),
+    // The directory may not have resolved the name yet.
+    child: person.name.trim().isEmpty
+        ? const Icon(Icons.person_outline, size: 18)
+        : Text(person.name.trim().characters.first.toUpperCase()),
   );
 }
 

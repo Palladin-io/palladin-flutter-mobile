@@ -119,9 +119,11 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
     try {
       final List<_Option> options;
       if (_pickAgent) {
-        final agents = await getIt<AgentsRepository>().listAgents();
-        options = agents
+        final agents = (await getIt<AgentsRepository>().listAgents())
             .where((a) => a.status == AgentStatus.active)
+            .toList(growable: false);
+        await _loadGuardianship(agents.map((a) => a.agentId));
+        options = agents
             .where((a) => _isVisible(a.agentId))
             .map((a) => (id: a.agentId, label: _agentLabel(a)))
             .toList(growable: false);
@@ -131,6 +133,9 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
           VaultListLoaded(:final vaults) => vaults,
           _ => throw StateError('Unlocked Vault projections are unavailable'),
         };
+        if (widget.mode case GrantForAgent(:final agentId)) {
+          await _loadGuardianship([agentId]);
+        }
         options = vaults
             .where((v) => _isVisible(v.id))
             .map((v) => (id: v.id, label: v.name))
@@ -148,6 +153,13 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
         _loadingOptions = false;
       });
     }
+  }
+
+  /// Visibility is known only after each Agent's guardianship has loaded.
+  Future<void> _loadGuardianship(Iterable<String> agentIds) async {
+    final guardians = AgentGuardians.maybeInstance;
+    if (guardians == null) return;
+    await Future.wait(agentIds.map(guardians.loaded));
   }
 
   /// Guardians grant access, only in Vaults visible to the Agent.

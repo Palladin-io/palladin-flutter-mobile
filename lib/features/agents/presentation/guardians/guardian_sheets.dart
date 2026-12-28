@@ -73,9 +73,11 @@ class PreviewGatedFooter extends StatelessWidget {
       future: preview,
       builder: (context, snapshot) {
         final l10n = AppLocalizations.of(context)!;
-        final revoked = snapshot.data;
+        // A new preview keeps the previous result while it waits.
+        final done = snapshot.connectionState == ConnectionState.done;
+        final revoked = done ? snapshot.data : null;
         return GuardianSheetFooter(
-          zone: snapshot.hasError
+          zone: done && snapshot.hasError
               ? GuardianPreviewError(error: snapshot.error)
               : revoked == null
               ? null
