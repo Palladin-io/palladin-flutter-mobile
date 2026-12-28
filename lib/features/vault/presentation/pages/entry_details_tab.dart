@@ -1,6 +1,7 @@
 import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_fab.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -1734,7 +1735,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         if (_returnResultToAgent) ...[
           const SizedBox(height: AppSpacing.innerGap),
           WarningZone(
-            title: l10n.entryScriptReturnResultLabel.toUpperCase(),
+            title: l10n.entryScriptReturnResultLabel,
             message: l10n.entryScriptReturnResultHint,
           ),
         ],

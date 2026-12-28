@@ -6,6 +6,7 @@ import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import '../../../../core/crypto/envelope/envelope_contract.dart';
 import '../../../../core/crypto/envelope/envelope_suite.dart';
 import '../../../../core/crypto/recipient_key_wrapper.dart';
+import '../../../grants/domain/entities/grant_method.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../models/entry_v2_contracts.dart';
 import 'vault_plaintext_codec.dart';
@@ -57,9 +58,10 @@ class EntryV2CryptoService {
     ),
   );
 
-  /// Seals the GrantPayload v3 projection of [secret]'s [approvedFieldIds]
-  /// to an Agent recipient. The core generates, uses and wraps the grant DEK,
-  /// so it never reaches Dart.
+  /// Seals the GrantPayload projection of [secret]'s [approvedFieldIds] to an
+  /// Agent recipient: v5 when [approvedMethods] include Hermes or Playwright,
+  /// which only v5 registers, otherwise v3. The core generates, uses and
+  /// wraps the grant DEK, so it never reaches Dart.
   Map<String, Object?> sealGrant({
     required String organizationId,
     required String vaultId,
@@ -106,7 +108,9 @@ class EntryV2CryptoService {
                 core.buildGrantEnvelope(
                   inputJson: input,
                   secretJson: secretJson,
-                  version: 3,
+                  version: approvedMethods & kGrantPayloadV5MethodsMask == 0
+                      ? 3
+                      : 5,
                   nowMs: 0,
                 ),
               )

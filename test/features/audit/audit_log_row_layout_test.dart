@@ -102,7 +102,7 @@ void main() {
       'GitHub',
       'alex@example.test',
       'Work',
-      'Inject',
+      'Palladin extension',
       'Member',
       'Reason',
     ]);

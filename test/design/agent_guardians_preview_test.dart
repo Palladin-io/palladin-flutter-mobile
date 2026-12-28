@@ -143,7 +143,10 @@ void main() {
     expect(preview.isVaultVisible(_shared, 'demo-vault-b'), isTrue);
 
     await hideVault(tester, 'Marketing');
-    expect(find.text('ACCESSES TO REVOKE: 1'), findsOneWidget);
+    expect(
+      find.textContaining('ACCESSES TO REVOKE: 1', findRichText: true),
+      findsOneWidget,
+    );
     await tap(tester, 'Hide vault', index: 1);
     expect(find.text('Key rotation recommended'), findsOneWidget);
     expect(preview.isVaultVisible(_shared, 'demo-vault-a'), isFalse);
@@ -157,7 +160,10 @@ void main() {
     await tap(tester, 'Visible Vaults');
     for (final name in ['Kadry', 'Umowy']) {
       await hideVault(tester, name);
-      expect(find.textContaining('ACCESSES TO REVOKE'), findsNothing);
+      expect(
+        find.textContaining('ACCESSES TO REVOKE', findRichText: true),
+        findsNothing,
+      );
       expect(find.text('Key rotation recommended'), findsOneWidget);
       await tap(tester, 'Done');
     }

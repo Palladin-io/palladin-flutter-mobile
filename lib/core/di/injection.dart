@@ -1260,7 +1260,6 @@ void configureDependencies(EnvConfig config) {
         :final vaultId,
         :final agentId,
         :final entryId,
-        :final selectedFieldIds,
       ) =>
         GranularRegrantCubit(
           repository: getIt<ApprovalRepository>(),
@@ -1268,7 +1267,6 @@ void configureDependencies(EnvConfig config) {
           vaultId: vaultId,
           agentId: agentId,
           entryId: entryId,
-          selectedFieldIds: selectedFieldIds,
         ),
       ScriptExecutionRegrantArgs(
         :final vaultId,
