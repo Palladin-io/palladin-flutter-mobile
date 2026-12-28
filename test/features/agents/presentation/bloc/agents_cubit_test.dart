@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/features/agents/domain/entities/agent.dart';
+import 'package:mobile_palladin/features/agents/domain/entities/agent_guardianship.dart';
 import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
 import 'package:mobile_palladin/features/agents/domain/exceptions/agents_exceptions.dart';
 import 'package:mobile_palladin/features/agents/domain/repositories/agents_repository.dart';
@@ -385,6 +386,47 @@ void main() {
   });
 
   group('AgentsCubit.updateAgent', () {
+    test('keeps the listed owner and guardians after an edit', () async {
+      Agent build({bool listed = false}) => Agent(
+        agentId: 'a1',
+        name: 'Sandbox',
+        status: AgentStatus.active,
+        publicKeySuffix: 'abc123',
+        createdAt: DateTime.utc(2026, 11, 1),
+        ownerId: listed ? 'user-ania' : null,
+        ownerName: listed ? 'Ania' : null,
+        guardians: listed
+            ? const [(userId: 'user-piotr', displayName: 'Piotr')]
+            : const [],
+        viewerRole: listed ? AgentViewerRole.owner : null,
+      );
+      when(
+        () => repository.listAgents(),
+      ).thenAnswer((_) async => [build(listed: true)]);
+      when(
+        () => repository.updateAgent(
+          any(),
+          name: any(named: 'name'),
+          description: any(named: 'description'),
+          iconKey: any(named: 'iconKey'),
+          iconColor: any(named: 'iconColor'),
+        ),
+      ).thenAnswer((_) async {});
+      when(() => repository.getAgent('a1')).thenAnswer((_) async => build());
+      final cubit = buildCubit();
+      addTearDown(cubit.close);
+
+      await cubit.load();
+      await cubit.updateAgent('a1', name: 'Sandbox', iconColor: '#10B981');
+
+      final edited = cubit.state.agents.single;
+      expect(edited.ownerId, 'user-ania');
+      expect(edited.ownerName, 'Ania');
+      expect(edited.guardians.single.userId, 'user-piotr');
+      expect(edited.viewerRole, AgentViewerRole.owner);
+      expect(edited.iconColor, '#10B981');
+    });
+
     test(
       'keeps key protection when an icon colour override is applied',
       () async {

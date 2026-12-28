@@ -186,6 +186,16 @@ class RemoteAgentGuardians extends AgentGuardians {
     return listed(agentId);
   }
 
+  /// `null` when the guardianship could not be loaded.
+  Future<Set<String>?> _visibleVaultIds(String agentId) async {
+    final guardianship = await loaded(agentId);
+    if (!_snapshots.containsKey(agentId)) return null;
+    return {
+      for (final item in guardianship.vaults)
+        if (item.isVisible) item.vault.id,
+    };
+  }
+
   /// Completes with whether this load was still current: a load the cache
   /// dropped meanwhile is discarded, so its answer may predate a change.
   Future<bool> _load(String agentId) {
@@ -345,31 +355,26 @@ class RemoteAgentGuardians extends AgentGuardians {
   }
 
   /// Applies a change, then reports the caller's Vaults the Agent stopped
-  /// seeing: it held their keys, so they need rotation.
+  /// seeing: it held their keys, so they need rotation. Without both
+  /// snapshots nothing is compared.
   Future<RevokedAccess> _change(
     String agentId,
     Future<Object?> Function() change,
   ) async {
-    final before = {
-      for (final item in (await loaded(agentId)).vaults)
-        if (item.isVisible) item.vault.id,
-    };
+    final before = await _visibleVaultIds(agentId);
     await change();
     _snapshots.remove(agentId);
     _loading.remove(agentId);
     _visibility.clear();
-    await loaded(agentId);
-    final after = {
-      for (final item in of(agentId).vaults)
-        if (item.isVisible) item.vault.id,
-    };
+    final after = await _visibleVaultIds(agentId);
     return (
       names: const <String>[],
       foreign: 0,
       foreignVaults: 0,
       hiddenVaults: [
-        for (final vault in myVaults)
-          if (before.contains(vault.id) && !after.contains(vault.id)) vault,
+        if (before != null && after != null)
+          for (final vault in myVaults)
+            if (before.contains(vault.id) && !after.contains(vault.id)) vault,
       ],
       byAgent: const <({String agentId, List<String> names, int foreign})>[],
     );

@@ -120,6 +120,14 @@ void main() {
     },
   );
 
+  test('a failed reload after a change gives no rotation advice', () async {
+    repository.failAfterChange = true;
+
+    final revoked = await guardians.removeGuardian('agent-1', 'user-piotr');
+
+    expect(revoked.hiddenVaults, isEmpty);
+  });
+
   test('loaded waits for the load already in flight', () async {
     expect(guardians.canGrant('agent-1', vaultId: 'vault-a'), isFalse);
 
@@ -184,6 +192,8 @@ class _Guardianship implements AgentGuardianshipRepository {
   final calls = <String>[];
   bool hideB = false;
   bool hideBOnChange = false;
+  bool failAfterChange = false;
+  bool changed = false;
 
   /// Holds the next guardianship answer, taken before it waits.
   Completer<void>? gate;
@@ -191,6 +201,7 @@ class _Guardianship implements AgentGuardianshipRepository {
   @override
   Future<AgentGuardianshipSnapshot> guardianship(String agentId) async {
     calls.add('guardianship $agentId');
+    if (failAfterChange && changed) throw StateError('offline');
     final hideB = this.hideB;
     final gate = this.gate;
     this.gate = null;
@@ -237,6 +248,7 @@ class _Guardianship implements AgentGuardianshipRepository {
   @override
   Future<int> removeGuardian(String agentId, String userId) async {
     calls.add('removeGuardian $agentId $userId');
+    changed = true;
     if (hideBOnChange) hideB = true;
     return 0;
   }
