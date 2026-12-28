@@ -712,7 +712,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.info_outline).last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(
-        find.textContaining('Every user has their own Personal Vault.'),
+        find.textContaining('can access will be deleted with them'),
         findsOneWidget,
       );
       await tester.pump(const Duration(seconds: 11));
