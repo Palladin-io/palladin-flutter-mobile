@@ -40,8 +40,9 @@ actual backend/device acceptance remains pending.
   separately fetched grant, which must name the row's grant, Vault and Agent;
   nothing is taken from the envelope. Any failure renders "Details
   unavailable", never plaintext. The row's tool name is the verified name, else
-  the shortened `toolRef`. Opened details stay in memory, are discarded when
-  the Member key session changes, and are never logged.
+  the shortened `toolRef`. Opened details live only in the mounted audit
+  view's memory, like decrypted reasons; an opening that overlaps a Member key
+  session change is discarded. They are never logged or persisted.
 - **Layering:** full data / domain / presentation split. Note `audit_log_format.dart` and `audit_filters.dart` sit directly under `presentation/`, not `presentation/widgets/`.
 - **Colors:** event colors follow the canonical Audit Log taxonomy — see the "Audit Log colors" rule in `CLAUDE.md`. Never hardcode hex; map roles to `AppColors`.
 - **Entry Logs:** fetches lazily only when the Entry Detail Logs tab
