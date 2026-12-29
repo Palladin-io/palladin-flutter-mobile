@@ -5584,6 +5584,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditDetailsZone => 'Details';
 
   @override
+  String get auditGroupMcp => 'MCP servers';
+
+  @override
+  String get auditEventMcpToolCalled => 'Tool called';
+
+  @override
+  String get auditEventMcpToolFailed => 'Tool call failed';
+
+  @override
+  String get auditEventMcpToolDenied => 'Tool call blocked';
+
+  @override
+  String auditSentenceMcpToolCalled(String agent, String tool) {
+    return '$agent called $tool';
+  }
+
+  @override
+  String auditSentenceMcpToolFailed(String agent, String tool) {
+    return '$agent call to $tool failed';
+  }
+
+  @override
+  String auditSentenceMcpToolDenied(String agent, String tool) {
+    return '$agent blocked from calling $tool';
+  }
+
+  @override
+  String get auditDetailMcpTool => 'Tool';
+
+  @override
+  String get auditMcpCallDetails => 'Call details';
+
+  @override
+  String get auditMcpArguments => 'Arguments';
+
+  @override
+  String get auditMcpArgumentsTruncated => 'Truncated';
+
+  @override
+  String get auditMcpCallDetailsUnavailable => 'Details unavailable';
+
+  @override
   String get auditDetailAccount => 'Account';
 
   @override

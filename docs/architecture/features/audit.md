@@ -31,6 +31,17 @@ actual backend/device acceptance remains pending.
   row's Entry; a row `grantType` must not contradict it). Plaintext stays in
   memory and is never logged or sent to the backend. Entry Logs uses the same
   reasons; its chips keep the generic Agent/Entry/Vault glyphs.
+- **MCP call details:** `mcp.tool-called|-failed|-denied` rows may carry the
+  Agent-sealed `encryptedDetails` envelope (tool + arguments, CVT-865).
+  `resolveMcpCallDetails` delegates to `McpCallDetailsOpener`
+  (`data/services/`), which opens it with the core `mcpOpenCallDetails`. The
+  expected organization comes from the Member key, Vault/Entry/Agent/`grantId`/
+  `eventId`/`toolRef` from the audit row, and the Agent signing key from the
+  separately fetched grant, which must name the row's grant, Vault and Agent;
+  nothing is taken from the envelope. Any failure renders "Details
+  unavailable", never plaintext. The row's tool name is the verified name, else
+  the shortened `toolRef`. Opened details stay in memory, are discarded when
+  the Member key session changes, and are never logged.
 - **Layering:** full data / domain / presentation split. Note `audit_log_format.dart` and `audit_filters.dart` sit directly under `presentation/`, not `presentation/widgets/`.
 - **Colors:** event colors follow the canonical Audit Log taxonomy — see the "Audit Log colors" rule in `CLAUDE.md`. Never hardcode hex; map roles to `AppColors`.
 - **Entry Logs:** fetches lazily only when the Entry Detail Logs tab
@@ -73,8 +84,11 @@ The metadata row anchors relative time at the trailing edge, measures shared
 StatusBadge typography with the current text scale, and displays the ordered
 chips that fit. +N expands only the remaining chips; exact date stays in a tooltip.
 Chip order: event, agent, account, user/system, member, Entry, login, Vault,
-whole-vault scope, method, API key, role, export, then Reason last; Reason folds
-into +N like any other chip. Only the event chip carries the taxonomy colour;
+whole-vault scope, method, API key, role, export, then Reason and MCP Call
+details last; both fold into +N like any other chip and expand in place,
+collapsed by default. Call details show the tool and arguments as plain
+monospace text (bidi-isolated) with a "Truncated" note when the runtime
+shortened them. Only the event chip carries the taxonomy colour;
 every other chip has neutral text. Agent, Entry and Vault chips show the
 resource's own 14dp mark (`framed: false` AgentAvatar/EntryListIcon/VaultIcon,
 falling back to the generic glyph), and every chip divides its icon from the

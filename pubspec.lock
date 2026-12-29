@@ -1065,11 +1065,11 @@ packages:
     dependency: "direct main"
     description:
       path: "dart/palladin_crypto"
-      ref: "v0.25.0"
-      resolved-ref: "19162936cfbcfe9898001d393320432432bc91c5"
+      ref: "8b621f2a2bd83b90dec24052d6a0eb5c8f6ecc28"
+      resolved-ref: "8b621f2a2bd83b90dec24052d6a0eb5c8f6ecc28"
       url: "https://github.com/Palladin-io/palladin-crypto.git"
     source: git
-    version: "0.25.0"
+    version: "0.28.0"
   path:
     dependency: "direct main"
     description:
