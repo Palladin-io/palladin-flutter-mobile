@@ -62,6 +62,7 @@ final class EntryShareSnapshot {
           'credential',
           'script',
           'creditCard',
+          'bankAccount',
         }.contains(value['entryType'])) {
       throw invalid;
     }
@@ -129,6 +130,10 @@ final class EntryShareSnapshot {
     'creditCard.expiryMonth': 'text',
     'creditCard.expiryYear': 'text',
     'creditCard.billingAddress': 'multiline',
+    'bankAccount.iban': 'text',
+    'bankAccount.accountHolder': 'text',
+    'bankAccount.bankName': 'text',
+    'bankAccount.bic': 'text',
     'notes': 'multiline',
     'description': 'multiline',
   };

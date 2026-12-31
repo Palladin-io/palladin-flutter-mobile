@@ -29,6 +29,7 @@ import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../cubit/create_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
+import '../widgets/bank_account_fields.dart';
 import '../widgets/custom_fields_editor.dart';
 import '../widgets/entry_form_utils.dart';
 import '../widgets/entry_form_widgets.dart';
@@ -147,6 +148,8 @@ class _AddEntryViewState extends State<_AddEntryView> {
   final _expiryMonthController = TextEditingController();
   final _expiryYearController = TextEditingController();
   final _billingAddressController = TextEditingController();
+
+  final _bankAccount = BankAccountControllers();
 
   EntryType _type = EntryType.credential;
   ScriptInterpreter _interpreter = ScriptInterpreter.bash;
@@ -312,6 +315,7 @@ class _AddEntryViewState extends State<_AddEntryView> {
     ]) {
       controller.dispose();
     }
+    _bankAccount.dispose();
     super.dispose();
   }
 
@@ -333,6 +337,8 @@ class _AddEntryViewState extends State<_AddEntryView> {
         cvv: _cvvController.text,
         expiryMonth: _expiryMonthController.text,
         expiryYear: _expiryYearController.text,
+        iban: _bankAccount.iban.text,
+        bic: _bankAccount.bic.text,
       );
 
   Future<void> _generateCredentialPassword() async {
@@ -417,7 +423,7 @@ class _AddEntryViewState extends State<_AddEntryView> {
       if (!mounted) return;
       setState(() {
         _vaultEntries = entries
-            .where((e) => e.type != EntryType.script && e.type.isTransferable)
+            .where((e) => e.type != EntryType.script && e.type.isGrantable)
             .toList(growable: false);
       });
     } catch (_) {
@@ -457,6 +463,10 @@ class _AddEntryViewState extends State<_AddEntryView> {
     expiryMonth: _expiryMonthController.text,
     expiryYear: _expiryYearController.text,
     billingAddress: _billingAddressController.text,
+    iban: _bankAccount.iban.text,
+    accountHolder: _bankAccount.accountHolder.text,
+    bankName: _bankAccount.bankName.text,
+    bic: _bankAccount.bic.text,
   );
 
   Widget _urlField(AppLocalizations l10n, {required bool supportsDiscovery}) =>
@@ -670,6 +680,12 @@ class _AddEntryViewState extends State<_AddEntryView> {
         OnboardingTextField(
           label: l10n.entryBillingAddressLabel,
           controller: _billingAddressController,
+        ),
+      ],
+      EntryType.bankAccount => [
+        BankAccountFormFields(
+          controllers: _bankAccount,
+          onChanged: () => setState(() {}),
         ),
       ],
       EntryType.passkey || EntryType.unsupported => const [],
@@ -914,13 +930,16 @@ class _AddEntryViewState extends State<_AddEntryView> {
                         value: _type,
                         onChanged: (next) {
                           if (next == null || next == _type) return;
-                          if (next == EntryType.creditCard) {
+                          final withoutUrl =
+                              next == EntryType.creditCard ||
+                              next == EntryType.bankAccount;
+                          if (withoutUrl) {
                             _websiteIconResolver.resolve('');
                             _urlController.clear();
                           }
                           setState(() {
                             _type = next;
-                            if (next == EntryType.creditCard) {
+                            if (withoutUrl) {
                               _urlError = null;
                             }
                             if (EntryVisuals.isCustomUrl(_icon)) return;
@@ -963,21 +982,27 @@ class _AddEntryViewState extends State<_AddEntryView> {
                         controller: _descriptionController,
                         textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
-                        suffixIcon: _discoveryButton(
-                          keyName: 'description',
-                          selected: _discoverDescription,
-                          onToggle: () => setState(
-                            () => _discoverDescription = !_discoverDescription,
-                          ),
-                          l10n: l10n,
-                        ),
+                        suffixIcon: _type == EntryType.bankAccount
+                            ? null
+                            : _discoveryButton(
+                                keyName: 'description',
+                                selected: _discoverDescription,
+                                onToggle: () => setState(
+                                  () => _discoverDescription =
+                                      !_discoverDescription,
+                                ),
+                                l10n: l10n,
+                              ),
                       ),
                       const SizedBox(height: AppSpacing.fieldGap),
                       // 4. Type-specific fields (+ URL / injected data).
                       ..._typeFields(l10n),
                       const SizedBox(height: AppSpacing.section),
-                      // 5. Two-factor authentication (not for Script).
-                      if (_type != EntryType.script) ...[
+                      // 5. Two-factor authentication (not for Script; a bank
+                      // account only shows a code it already carries).
+                      if (_type != EntryType.script &&
+                          (_type != EntryType.bankAccount ||
+                              _totpFields.isNotEmpty)) ...[
                         TotpSection(
                           onApplied: _submit,
                           disabled: isBusy,

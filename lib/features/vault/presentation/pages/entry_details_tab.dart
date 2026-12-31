@@ -37,6 +37,7 @@ import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
+import '../widgets/bank_account_fields.dart';
 import '../widgets/confirm_entry_delete.dart';
 import '../widgets/custom_fields_editor.dart';
 import '../widgets/entry_field_row.dart';
@@ -108,6 +109,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
   final _expiryMonthController = TextEditingController();
   final _expiryYearController = TextEditingController();
   final _billingAddressController = TextEditingController();
+
+  final _bankAccount = BankAccountControllers();
 
   EntryType _type = EntryType.credential;
   ScriptInterpreter _interpreter = ScriptInterpreter.bash;
@@ -370,6 +373,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     _expiryMonthController.dispose();
     _expiryYearController.dispose();
     _billingAddressController.dispose();
+    _bankAccount.dispose();
     super.dispose();
   }
 
@@ -412,6 +416,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     _expiryMonthController.clear();
     _expiryYearController.clear();
     _billingAddressController.clear();
+    _bankAccount.clear();
     _customFields = const [];
     _methodFields = const [];
     _originalMethodIds = const {};
@@ -449,7 +454,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     _type = entry.type;
     _icon =
         entry.icon ??
-        (entry.type == EntryType.passkey
+        (entry.type == EntryType.passkey || entry.type == EntryType.bankAccount
             ? EntryVisuals.defaultIconForType(entry.type)
             : EntryVisuals.defaultIconName);
     // A persisted glyph, upload, or catalog choice is authoritative. Its
@@ -511,6 +516,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         _expiryYearController.text = (payload['expiryYear'] as String?) ?? '';
         _billingAddressController.text =
             (payload['billingAddress'] as String?) ?? '';
+      case EntryType.bankAccount:
+        _bankAccount.load(payload);
       case EntryType.passkey || EntryType.unsupported:
         break;
     }
@@ -531,7 +538,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             .where(
               (e) =>
                   e.type != EntryType.script &&
-                  e.type.isTransferable &&
+                  e.type.isGrantable &&
                   e.id != widget.entry.id,
             )
             .toList(growable: false);
@@ -709,6 +716,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         cvv: _cvvController.text,
         expiryMonth: _expiryMonthController.text,
         expiryYear: _expiryYearController.text,
+        iban: _bankAccount.iban.text,
+        bic: _bankAccount.bic.text,
       );
 
   Map<String, dynamic> _buildPayload() {
@@ -739,6 +748,10 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       expiryMonth: _expiryMonthController.text,
       expiryYear: _expiryYearController.text,
       billingAddress: _billingAddressController.text,
+      iban: _bankAccount.iban.text,
+      accountHolder: _bankAccount.accountHolder.text,
+      bankName: _bankAccount.bankName.text,
+      bic: _bankAccount.bic.text,
     );
   }
 
@@ -1192,7 +1205,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       );
     }
 
-    if (entry.type != EntryType.passkey) {
+    if (entry.type != EntryType.passkey &&
+        entry.type != EntryType.bankAccount) {
       addField(
         _ReadOnlyField(
           label: l10n.entryUrlLabel,
@@ -1307,6 +1321,23 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                       })
                     : null,
                 onCopy: () => _copy(text, item.$2),
+              ),
+            ),
+          );
+        }
+      case EntryType.bankAccount:
+        for (final value in bankAccountValues(l10n, payload)) {
+          addField(
+            _ReadOnlyField(
+              label: value.label,
+              row: EntryFieldRow(
+                icon: value.icon,
+                value: value.shown,
+                isMasked: false,
+                revealed: true,
+                multiline: true,
+                onToggleReveal: null,
+                onCopy: () => _copy(value.copied, value.label),
               ),
             ),
           );
@@ -1764,6 +1795,12 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             onChanged: (refs) => setState(() => _refs = refs),
           ),
       ],
+      EntryType.bankAccount => [
+        BankAccountFormFields(
+          controllers: _bankAccount,
+          onChanged: () => setState(() {}),
+        ),
+      ],
       EntryType.passkey || EntryType.unsupported => const [],
       EntryType.creditCard => [
         OnboardingTextField(
@@ -1829,6 +1866,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     EditEntryState state,
   ) {
     final passkey = _type == EntryType.passkey;
+    final agentAccess = !passkey && _type != EntryType.bankAccount;
     final accentColor = passkey
         ? EntryVisuals.paletteColorFor(_icon)
         : VaultVisuals.colorFor(_colorHex);
@@ -1856,8 +1894,10 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                 if (!passkey) ...[
                   EntryTypeDropdown(
                     value: _type,
-                    enabled: _type != EntryType.creditCard,
-                    allowCreditCard: false,
+                    enabled:
+                        _type != EntryType.creditCard &&
+                        _type != EntryType.bankAccount,
+                    creating: false,
                     onChanged: (next) {
                       if (next == null || next == _type) return;
                       setState(() {
@@ -1890,10 +1930,9 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                         textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
                         onChanged: (_) => setState(() {}),
-                        // Agents cannot be given a passkey yet.
-                        suffixIcon: passkey
-                            ? null
-                            : _discoveryButton('agentLabel', l10n),
+                        suffixIcon: agentAccess
+                            ? _discoveryButton('agentLabel', l10n)
+                            : null,
                       ),
                     ),
                   ],
@@ -1905,15 +1944,17 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                   controller: _descriptionController,
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.next,
-                  suffixIcon: passkey
-                      ? null
-                      : _discoveryButton('description', l10n),
+                  suffixIcon: agentAccess
+                      ? _discoveryButton('description', l10n)
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.fieldGap),
                 if (!passkey) ...[
                   ..._typeFields(l10n),
                   const SizedBox(height: AppSpacing.section),
-                  if (_type != EntryType.script) ...[
+                  if (_type != EntryType.script &&
+                      (_type != EntryType.bankAccount ||
+                          _totpFields.isNotEmpty)) ...[
                     TotpSection(
                       onApplied: _submit,
                       disabled: isBusy,

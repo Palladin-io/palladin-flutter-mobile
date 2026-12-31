@@ -452,6 +452,7 @@ class _EntryShareReceiverPageState extends State<EntryShareReceiverPage>
                             'key' => l10n.entryTypeKey,
                             'credential' => l10n.entryTypeCredential,
                             'creditCard' => l10n.entryTypeCreditCard,
+                            'bankAccount' => l10n.entryTypeBankAccount,
                             'script' => l10n.entryTypeScript,
                             _ => l10n.responseUnknownValue,
                           }}',

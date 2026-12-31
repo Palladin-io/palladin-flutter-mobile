@@ -105,6 +105,14 @@ abstract final class AgentVisibilityProjector {
               'billingAddress',
             }.contains(value) =>
           'creditCard.$value',
+        (EntryType.bankAccount, final value)
+            when const {
+              'iban',
+              'accountHolder',
+              'bankName',
+              'bic',
+            }.contains(value) =>
+          'bankAccount.$value',
         (_, final value) when _isUuid(value) => 'custom:$value',
         _ => id,
       };
@@ -117,7 +125,8 @@ abstract final class AgentVisibilityProjector {
         when value.startsWith('key.') ||
             value.startsWith('credential.') ||
             value.startsWith('script.') ||
-            value.startsWith('creditCard.') =>
+            value.startsWith('creditCard.') ||
+            value.startsWith('bankAccount.') =>
       value.substring(value.indexOf('.') + 1),
     _ => id,
   };
@@ -129,6 +138,7 @@ abstract final class AgentVisibilityProjector {
         'script' => EntryType.script,
         'creditCard' => EntryType.creditCard,
         'passkey' => EntryType.passkey,
+        'bankAccount' => EntryType.bankAccount,
         _ => throw const FormatException('Unknown canonical Entry type'),
       };
 

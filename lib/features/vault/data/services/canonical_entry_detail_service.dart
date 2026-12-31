@@ -830,6 +830,7 @@ class CanonicalEntryDetailService
       'script' => EntryType.script.toWire(),
       'creditCard' => EntryType.creditCard.toWire(),
       'passkey' => EntryType.passkey.toWire(),
+      'bankAccount' => EntryType.bankAccount.toWire(),
       _ => throw const FormatException('Unknown canonical Entry type'),
     };
     final content = Map<String, dynamic>.from(value['content'] as Map);
@@ -886,6 +887,7 @@ class CanonicalEntryDetailService
         'creditCard.expiryMonth' => 'expiryMonth',
         'creditCard.expiryYear' => 'expiryYear',
         'creditCard.billingAddress' => 'billingAddress',
+        final String id when id.startsWith('bankAccount.') => id.substring(12),
         final String id when id.startsWith('custom:') => id.substring(7),
         final String id => id,
       };
@@ -1339,7 +1341,11 @@ class CanonicalEntryDetailService
         description: description.isEmpty ? null : description,
         icon: icon.isEmpty ? null : icon,
         type: type,
-        username: content['username'] as String?,
+        // A bank account lists its masked IBAN here, as the core projects it.
+        username: type == EntryType.bankAccount
+            ? VaultPlaintextCodec.memberIndex(canonicalSecret)['username']
+                  as String?
+            : content['username'] as String?,
         createdAt: expected.createdAt,
         updatedAt: DateTime.now().toUtc(),
         currentRevision: nextRevision.toString(),
@@ -1991,6 +1997,14 @@ class CanonicalEntryDetailService
         notes: content['notes'] as String?,
         customFields: custom,
       ),
+      EntryType.bankAccount => BankAccountSecretContent(
+        iban: content['iban'] as String,
+        accountHolder: content['accountHolder'] as String?,
+        bankName: content['bankName'] as String?,
+        bic: content['bic'] as String?,
+        notes: content['notes'] as String?,
+        customFields: custom,
+      ),
       EntryType.passkey => PasskeySecretContent(
         values: Map<String, Object?>.from(content)..remove('fields'),
         customFields: custom,
@@ -2055,7 +2069,7 @@ class CanonicalEntryDetailService
             ? AgentFieldAccess.onGrantDerived
             : id.startsWith('script.') && id != 'script.interpreter'
             ? AgentFieldAccess.onGrantRuntime
-            : type == EntryType.passkey
+            : type == EntryType.passkey || type == EntryType.bankAccount
             ? AgentFieldAccess.never
             : AgentFieldAccess.onGrantValue,
       );
@@ -2733,6 +2747,9 @@ class CanonicalEntryDetailService
     AgentVisibilityPolicy policy, {
     required Map<String, dynamic> previousContent,
   }) {
+    if (type == EntryType.bankAccount) {
+      return AgentVisibilityPolicy(discoverable: false, fields: const {});
+    }
     final previousFields =
         previousContent['fields'] ?? previousContent['customFields'];
     final previousIds = previousFields is List

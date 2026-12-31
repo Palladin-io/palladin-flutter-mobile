@@ -41,9 +41,10 @@ void main() {
     validateRequest: guard,
   );
 
-  test('a passkey or newer type is never a password candidate', () async {
+  test('only a login is a password candidate', () async {
     index.values = [
       syntheticAutoFillEntry('passkey', type: 4),
+      syntheticAutoFillEntry('bank', type: 7),
       syntheticAutoFillEntry('future', type: -1),
       syntheticAutoFillEntry('chosen'),
     ];

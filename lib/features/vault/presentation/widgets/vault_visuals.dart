@@ -232,6 +232,7 @@ abstract final class EntryVisuals {
     EntryType.script => 'terminal',
     EntryType.creditCard => 'credit_card',
     EntryType.passkey => 'passkey',
+    EntryType.bankAccount => 'account_balance',
     EntryType.unsupported => defaultIconName,
   };
 
@@ -269,6 +270,11 @@ abstract final class EntryVisuals {
     VaultIconChoice(
       name: 'credit_card',
       icon: Icons.credit_card,
+      paletteColor: AppColors.vaultPeach,
+    ),
+    VaultIconChoice(
+      name: 'account_balance',
+      icon: Icons.account_balance,
       paletteColor: AppColors.vaultPeach,
     ),
     VaultIconChoice(

@@ -87,6 +87,14 @@ class CreateEntryCubit extends Cubit<CreateEntryState> {
           memberPrivateKey: privateKey,
           discoverDescription: discoverDescription,
         ),
+        EntryType.bankAccount => await keyCreationService.createBankAccount(
+          vaultId: vaultId,
+          label: label.trim(),
+          description: _trimToNull(description) ?? '',
+          icon: _trimToNull(icon) ?? '',
+          content: payload,
+          memberPrivateKey: privateKey,
+        ),
         EntryType.passkey || EntryType.unsupported =>
           throw const EntryException(EntryErrorKind.validation),
       };

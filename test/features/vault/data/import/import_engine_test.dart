@@ -71,6 +71,29 @@ void main() {
     },
   );
 
+  test('a bank account is skipped like a credit card, never made a login', () {
+    final json = _parsed(
+      jsonEncode({
+        'vaults': [
+          {
+            'name': 'Dev',
+            'entries': [
+              {'type': '1', 'name': 'GitHub', 'password': 'p'},
+              {'type': '3', 'name': 'Card', 'cardNumber': '4111111111111111'},
+              {
+                'type': '7',
+                'name': 'Bank',
+                'iban': 'PL61109010140000071219812874',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(json.entries.map((e) => e.name), ['GitHub']);
+    expect(json.skippedCount, 2);
+  });
+
   test('the type column of another manager keeps its rows importable', () {
     final proton = _parsed(
       'type,name,url,email,username,password,note,totp,createTime,modifyTime\n'

@@ -62,6 +62,15 @@ abstract interface class CanonicalEntryCreator {
     required core.SecretKeyHandle memberPrivateKey,
     bool discoverDescription = false,
   });
+
+  Future<EntryEntity> createBankAccount({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+  });
 }
 
 /// Creates one canonical Key revision without exposing plaintext to the server.
@@ -176,6 +185,27 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
     exposeUsername: false,
     exposeDomain: false,
     discoverDescription: discoverDescription,
+  );
+
+  @override
+  Future<EntryEntity> createBankAccount({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) => _create(
+    vaultId: vaultId,
+    label: label,
+    description: description,
+    icon: icon,
+    content: content,
+    memberPrivateKey: memberPrivateKey,
+    type: EntryType.bankAccount,
+    exposeUsername: false,
+    exposeDomain: false,
+    discoverDescription: false,
   );
 
   /// Stores a passkey a provider registration produced through the shared
@@ -427,6 +457,14 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
         notes: raw['notes'] as String?,
         customFields: custom,
       ),
+      EntryType.bankAccount => BankAccountSecretContent(
+        iban: raw['iban'] as String,
+        accountHolder: raw['accountHolder'] as String?,
+        bankName: raw['bankName'] as String?,
+        bic: raw['bic'] as String?,
+        notes: raw['notes'] as String?,
+        customFields: custom,
+      ),
       // A passkey comes from a registration or an import, never from a form.
       EntryType.passkey || EntryType.unsupported => throw const FormatException(
         'Unsupported Entry type',
@@ -455,14 +493,15 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
             : AgentFieldAccess.never;
       }
     }
+    final discoverable = type != EntryType.bankAccount;
     return MemberSecret(
       entryType: VaultEntryType.values[type.index],
       memberLabel: label,
-      agentLabel: label,
+      agentLabel: discoverable ? label : null,
       description: description.isEmpty ? null : description,
       icon: VaultPlaintextIcon.fromReference(icon),
       color: null,
-      discoverable: true,
+      discoverable: discoverable,
       content: content,
       agentFieldAccess: fields,
     );
@@ -478,6 +517,7 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
       EntryType.credential => const {1, 'CREDENTIAL'},
       EntryType.script => const {2, 'SCRIPT'},
       EntryType.creditCard => const {3, 'CREDIT_CARD'},
+      EntryType.bankAccount => const {7, 'BANK_ACCOUNT'},
       EntryType.passkey || EntryType.unsupported => const <Object>{},
     };
     if (!acceptedType.contains(content['type'])) {
@@ -493,6 +533,9 @@ final class KeyEntryCreationService implements CanonicalEntryCreator {
             content['expiryMonth'] is! String ||
             content['expiryYear'] is! String)) {
       throw const FormatException('Malformed Credit Card content');
+    }
+    if (type == EntryType.bankAccount && content['iban'] is! String) {
+      throw const FormatException('Malformed bank account content');
     }
     if (type == EntryType.creditCard) {
       CreditCardPayload.rejectRetiredDedicatedFields(content);

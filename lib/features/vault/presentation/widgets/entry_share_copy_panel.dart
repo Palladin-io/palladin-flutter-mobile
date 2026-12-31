@@ -240,15 +240,17 @@ class _EntryShareCopyPanelState extends State<EntryShareCopyPanel> {
                       ),
                       gap,
                     ],
-                    WarningZone(
-                      title: l10n.sharingCopyAccessTitle,
-                      message: l10n.sharingCopyAccessNotice,
-                    ),
-                    if (_unavailableVaults) ...[
+                    if (widget.snapshot.entryType != 'bankAccount') ...[
+                      WarningZone(
+                        title: l10n.sharingCopyAccessTitle,
+                        message: l10n.sharingCopyAccessNotice,
+                      ),
                       gap,
-                      Text(l10n.sharingCopyCorruptVaults),
                     ],
-                    gap,
+                    if (_unavailableVaults) ...[
+                      Text(l10n.sharingCopyCorruptVaults),
+                      gap,
+                    ],
                     OnboardingTextField(
                       key: const ValueKey('sharing-copy-title'),
                       controller: _title,

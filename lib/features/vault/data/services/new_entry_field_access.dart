@@ -10,6 +10,37 @@ Map<String, AgentFieldAccess> newEntryFieldAccess(
   bool exposeDomain = false,
   Set<String> discoverableCustomFieldIds = const {},
 }) => {
+  if (type != VaultEntryType.bankAccount)
+    ..._agentFieldAccess(
+      type,
+      content,
+      discoverDescription: discoverDescription,
+      exposeUsername: exposeUsername,
+      exposeDomain: exposeDomain,
+      discoverableCustomFieldIds: discoverableCustomFieldIds,
+    )
+  else
+    for (final id in [
+      'memberLabel',
+      'agentLabel',
+      'description',
+      'icon',
+      'color',
+      'entryType',
+      ...content.fieldValues().keys,
+      for (final field in content.customFields) field.fieldId,
+    ])
+      id: AgentFieldAccess.never,
+};
+
+Map<String, AgentFieldAccess> _agentFieldAccess(
+  VaultEntryType type,
+  MemberSecretContent content, {
+  required bool discoverDescription,
+  required bool exposeUsername,
+  required bool exposeDomain,
+  required Set<String> discoverableCustomFieldIds,
+}) => {
   'memberLabel': AgentFieldAccess.never,
   'agentLabel': AgentFieldAccess.discovery,
   'description': discoverDescription

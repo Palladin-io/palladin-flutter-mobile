@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../domain/entities/bank_account_payload.dart';
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/sign_in_method.dart';
 import '../../domain/entities/entry_entity.dart';
@@ -80,7 +81,12 @@ class EntryFormUtils {
     String expiryMonth = '',
     String expiryYear = '',
     String billingAddress = '',
+    String iban = '',
+    String accountHolder = '',
+    String bankName = '',
+    String bic = '',
   }) {
+    String? orNull(String raw) => raw.isEmpty ? null : raw;
     final urlOrNull = url.trim().isEmpty ? null : url.trim();
     final notesOrNull = notes.trim().isEmpty ? null : notes.trim();
     return switch (type) {
@@ -122,6 +128,14 @@ class EntryFormUtils {
         notes: notesOrNull,
         fields: fields,
       ).toJson(),
+      EntryType.bankAccount => BankAccountPayload(
+        iban: Iban.normalize(iban),
+        accountHolder: orNull(accountHolder.trim()),
+        bankName: orNull(bankName.trim()),
+        bic: orNull(Bic.normalize(bic)),
+        notes: notesOrNull,
+        fields: fields,
+      ).toJson(),
       // Passkey edits keep the stored payload; see PasskeyPayload.withNotes.
       EntryType.passkey || EntryType.unsupported => throw const FormatException(
         'Unsupported Entry type',
@@ -147,6 +161,8 @@ class EntryFormUtils {
     String cvv = '',
     String expiryMonth = '',
     String expiryYear = '',
+    String iban = '',
+    String bic = '',
   }) {
     if (label.trim().isEmpty) return false;
     return switch (type) {
@@ -169,6 +185,9 @@ class EntryFormUtils {
             ).hasMatch(cardNumber.replaceAll(RegExp(r'[ -]'), '')) &&
             RegExp(r'^(0[1-9]|1[0-2])$').hasMatch(expiryMonth) &&
             RegExp(r'^\d{4}$').hasMatch(expiryYear),
+      EntryType.bankAccount =>
+        Iban.isValid(Iban.normalize(iban)) &&
+            (bic.trim().isEmpty || Bic.isValid(Bic.normalize(bic))),
       EntryType.passkey => true,
       EntryType.unsupported => false,
     };
