@@ -19,6 +19,9 @@ InboxNotification withSubmissionPresentation(
       submissions.pending[submissionId] ?? submissions.trashed[submissionId];
   final labels = submissions.labels[submissionId];
   final target = labels?.target;
+  // Cached names of an existing Entry outlive the Member's access to its Vault.
+  final targetRevoked =
+      target?.label != null && !vaultNames.containsKey(target!.vaultId);
   final metadata = <String, dynamic>{
     ...item.metadata,
     'submissionId': submissionId,
@@ -36,13 +39,13 @@ InboxNotification withSubmissionPresentation(
         SubmissionEntryType.unknown => null,
       },
     },
-    'entryLabel': ?labels?.entryLabel,
+    if (!targetRevoked) 'entryLabel': ?labels?.entryLabel,
     'submissionSite': ?labels?.host,
     // Only an Entry of the local index can be opened.
-    if (target != null && target.label != null) ...{
+    if (target != null && target.label != null && !targetRevoked) ...{
       'vaultId': target.vaultId,
       'entryId': target.entryId,
-      'vaultName': ?vaultNames[target.vaultId],
+      'vaultName': vaultNames[target.vaultId],
     },
   };
   final icon = submissions

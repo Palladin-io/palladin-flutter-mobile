@@ -144,7 +144,10 @@ void main() {
     });
 
     test('an update names and links only an Entry of the local index', () {
-      InboxNotification present(String? label) => withSubmissionPresentation(
+      InboxNotification present(
+        String? label, {
+        Map<String, String> vaultNames = const {'v1': 'Work'},
+      }) => withSubmissionPresentation(
         _row('s1'),
         SubmissionsState(
           loaded: true,
@@ -160,12 +163,17 @@ void main() {
             ),
           },
         ),
-        vaultNames: const {'v1': 'Work'},
+        vaultNames: vaultNames,
       );
       final known = present('GitHub');
       expect(known.metadata['vaultName'], 'Work');
       expect(known.entryId, 'e1');
       expect(present(null).entryId, isNull);
+
+      final revoked = present('GitHub', vaultNames: const {});
+      expect(revoked.metadata, isNot(contains('entryLabel')));
+      expect(revoked.vaultId, isNull);
+      expect(revoked.entryId, isNull);
     });
 
     test('before the lists load a pending row keeps its actions', () {
