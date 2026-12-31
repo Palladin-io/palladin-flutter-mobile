@@ -249,7 +249,11 @@ void main() {
           'url': 'https://example.test/login',
           'notes': 'private',
         },
-        methods: const [GrantMethod.get, GrantMethod.inject, GrantMethod.hermes],
+        methods: const [
+          GrantMethod.get,
+          GrantMethod.inject,
+          GrantMethod.hermes,
+        ],
       );
       expect(result.methods, 'Get, Inject, Hermes');
       final binding =
@@ -306,6 +310,7 @@ void main() {
   for (final (type, kind) in [
     (-1, ApprovalErrorKind.unsupportedEntryType),
     (4, ApprovalErrorKind.passkeyEntry),
+    (7, ApprovalErrorKind.bankAccountEntry),
   ]) {
     test('an Entry of type $type cannot be granted to an Agent', () async {
       final canonical = _CanonicalEntries();

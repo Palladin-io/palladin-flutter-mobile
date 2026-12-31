@@ -1,3 +1,4 @@
+import '../../../domain/entities/bank_account_payload.dart';
 import '../../../domain/entities/custom_field.dart';
 import '../../../domain/entities/entry_share.dart';
 import '../../../domain/entities/entry_share_copy.dart';
@@ -85,21 +86,31 @@ final class EntryShareCopyProjectionService {
         notes: values['notes'],
         customFields: custom,
       ),
+      'bankAccount' => BankAccountSecretContent(
+        iban: switch (completedFields['bankAccount.iban']) {
+          final String typed => Iban.normalize(typed),
+          null => values['bankAccount.iban']!,
+        },
+        accountHolder: values['bankAccount.accountHolder'],
+        bankName: values['bankAccount.bankName'],
+        bic: values['bankAccount.bic'],
+        notes: values['notes'],
+        customFields: custom,
+      ),
       _ => throw const EntryShareException(EntryShareErrorKind.invalidSnapshot),
     };
+    final entryType = VaultEntryType.parse(snapshot.entryType);
+    final discoverable = entryType != VaultEntryType.bankAccount;
     final secret = MemberSecret(
-      entryType: VaultEntryType.parse(snapshot.entryType),
+      entryType: entryType,
       memberLabel: label,
-      agentLabel: label,
+      agentLabel: discoverable ? label : null,
       description: values['description'],
       icon: null,
       color: null,
-      discoverable: true,
+      discoverable: discoverable,
       content: content,
-      agentFieldAccess: newEntryFieldAccess(
-        VaultEntryType.parse(snapshot.entryType),
-        content,
-      ),
+      agentFieldAccess: newEntryFieldAccess(entryType, content),
     );
     try {
       // Independent shared plaintext must remain readable by the canonical index.
@@ -176,6 +187,7 @@ final class EntryShareCopyProjectionService {
       'creditCard.expiryMonth',
       'creditCard.expiryYear',
     ],
+    'bankAccount' => const ['bankAccount.iban'],
     _ => throw const EntryShareException(EntryShareErrorKind.invalidSnapshot),
   };
 }

@@ -80,6 +80,7 @@ final class AgentVisibilityPolicy {
     Map<String, dynamic> content,
   ) {
     return switch (id) {
+      _ when type == EntryType.bankAccount => const {AgentFieldAccess.never},
       'agentLabel' => const {
         AgentFieldAccess.never,
         AgentFieldAccess.discovery,

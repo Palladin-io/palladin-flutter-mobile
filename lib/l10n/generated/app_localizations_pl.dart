@@ -1468,6 +1468,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entryTypeCreditCard => 'Karta płatnicza';
 
   @override
+  String get entryTypeBankAccount => 'Konto bankowe';
+
+  @override
   String get entryTypeUnsupported => 'Nieobsługiwany typ';
 
   @override
@@ -4333,6 +4336,24 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entryBillingAddressLabel => 'Adres rozliczeniowy (opcjonalnie)';
 
   @override
+  String get entryIbanLabel => 'IBAN';
+
+  @override
+  String get entryAccountHolderLabel => 'Właściciel konta';
+
+  @override
+  String get entryBankNameLabel => 'Nazwa banku';
+
+  @override
+  String get entryBicLabel => 'BIC / SWIFT';
+
+  @override
+  String get entryIbanInvalid => 'Podaj prawidłowy IBAN';
+
+  @override
+  String get entryBicInvalid => 'Podaj prawidłowy BIC (8 lub 11 znaków)';
+
+  @override
   String get settingsOrganizationTitle => 'Organizacja';
 
   @override
@@ -6428,6 +6449,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entryFilterCreditCards => 'Karty';
 
   @override
+  String get entryFilterBankAccounts => 'Konta bankowe';
+
+  @override
   String get passkeyServiceLabel => 'Serwis';
 
   @override
@@ -6465,6 +6489,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get approvalErrorPasskey =>
       'Agenci nie mogą jeszcze używać passkeyów.';
+
+  @override
+  String get approvalErrorBankAccount =>
+      'Agenci nie mogą używać kont bankowych.';
 
   @override
   String get guardiansTitle => 'Opiekunowie';

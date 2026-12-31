@@ -2516,6 +2516,12 @@ abstract class AppLocalizations {
   /// **'Credit card'**
   String get entryTypeCreditCard;
 
+  /// No description provided for @entryTypeBankAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account'**
+  String get entryTypeBankAccount;
+
   /// No description provided for @entryTypeUnsupported.
   ///
   /// In en, this message translates to:
@@ -7634,6 +7640,42 @@ abstract class AppLocalizations {
   /// **'Billing address (optional)'**
   String get entryBillingAddressLabel;
 
+  /// No description provided for @entryIbanLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IBAN'**
+  String get entryIbanLabel;
+
+  /// No description provided for @entryAccountHolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account holder'**
+  String get entryAccountHolderLabel;
+
+  /// No description provided for @entryBankNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank name'**
+  String get entryBankNameLabel;
+
+  /// No description provided for @entryBicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'BIC / SWIFT'**
+  String get entryBicLabel;
+
+  /// No description provided for @entryIbanInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid IBAN'**
+  String get entryIbanInvalid;
+
+  /// No description provided for @entryBicInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid BIC (8 or 11 characters)'**
+  String get entryBicInvalid;
+
   /// No description provided for @settingsOrganizationTitle.
   ///
   /// In en, this message translates to:
@@ -11099,6 +11141,12 @@ abstract class AppLocalizations {
   /// **'Credit cards'**
   String get entryFilterCreditCards;
 
+  /// No description provided for @entryFilterBankAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank accounts'**
+  String get entryFilterBankAccounts;
+
   /// No description provided for @passkeyServiceLabel.
   ///
   /// In en, this message translates to:
@@ -11164,6 +11212,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agents cannot use passkeys yet.'**
   String get approvalErrorPasskey;
+
+  /// No description provided for @approvalErrorBankAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents cannot use bank accounts.'**
+  String get approvalErrorBankAccount;
 
   /// No description provided for @guardiansTitle.
   ///

@@ -109,6 +109,20 @@ void main() {
     _defaultCopyPolicy(secret);
   });
 
+  test('a copied bank account stays hidden from Agents', () {
+    final secret = service.project(
+      snapshot: _snapshot('bankAccount', {'bankAccount.bankName': 'Bank'}),
+      completedFields: {
+        'bankAccount.iban': 'pl61 1090 1014 0000 0712 1981 2874',
+      },
+    );
+    expect(secret.content.toJson()['iban'], 'PL61109010140000071219812874');
+    expect(secret.content.toJson()['bic'], isNull);
+    expect(secret.discoverable, isFalse);
+    expect(secret.agentLabel, isNull);
+    expect(VaultPlaintextCodec.agentDiscovery(secret), isNull);
+  });
+
   test('omitted required data must be explicitly supplied, not guessed', () {
     final source = _snapshot('credential', {'credential.password': 'secret'});
     expect(service.missingFields(source), ['credential.username']);
@@ -561,16 +575,28 @@ void main() {
         firstKey = await crypto.openEntryDek(
           entryKey: Map<String, dynamic>.from(first.entryKey),
           vaultKey: vaultKey,
-          organizationId: entryScope(Map<String, dynamic>.from(first.entryKey)).organizationId,
-          vaultId: entryScope(Map<String, dynamic>.from(first.entryKey)).vaultId,
-          entryId: entryScope(Map<String, dynamic>.from(first.entryKey)).entryId,
+          organizationId: entryScope(
+            Map<String, dynamic>.from(first.entryKey),
+          ).organizationId,
+          vaultId: entryScope(
+            Map<String, dynamic>.from(first.entryKey),
+          ).vaultId,
+          entryId: entryScope(
+            Map<String, dynamic>.from(first.entryKey),
+          ).entryId,
         );
         secondKey = await crypto.openEntryDek(
           entryKey: Map<String, dynamic>.from(second.entryKey),
           vaultKey: vaultKey,
-          organizationId: entryScope(Map<String, dynamic>.from(second.entryKey)).organizationId,
-          vaultId: entryScope(Map<String, dynamic>.from(second.entryKey)).vaultId,
-          entryId: entryScope(Map<String, dynamic>.from(second.entryKey)).entryId,
+          organizationId: entryScope(
+            Map<String, dynamic>.from(second.entryKey),
+          ).organizationId,
+          vaultId: entryScope(
+            Map<String, dynamic>.from(second.entryKey),
+          ).vaultId,
+          entryId: entryScope(
+            Map<String, dynamic>.from(second.entryKey),
+          ).entryId,
         );
         expect(firstKey.kind, 'entry-key');
         expect(firstKey.matches(other: secondKey), isFalse);
@@ -582,9 +608,15 @@ void main() {
           entryKey: Map<String, dynamic>.from(first.entryKey),
           memberSecret: Map<String, dynamic>.from(first.memberSecret),
           vaultKey: vaultKey,
-          organizationId: entryScope(Map<String, dynamic>.from(first.entryKey)).organizationId,
-          vaultId: entryScope(Map<String, dynamic>.from(first.entryKey)).vaultId,
-          entryId: entryScope(Map<String, dynamic>.from(first.entryKey)).entryId,
+          organizationId: entryScope(
+            Map<String, dynamic>.from(first.entryKey),
+          ).organizationId,
+          vaultId: entryScope(
+            Map<String, dynamic>.from(first.entryKey),
+          ).vaultId,
+          entryId: entryScope(
+            Map<String, dynamic>.from(first.entryKey),
+          ).entryId,
         );
         // Writers normalize structural labels to NFC; values keep their bytes.
         expect(opened, {

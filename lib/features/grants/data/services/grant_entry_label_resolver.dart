@@ -84,7 +84,7 @@ final class GrantEntryLabelResolver {
               if (!entry.corrupt && entry.memberLabel.trim().isNotEmpty)
                 entry.entryId: (
                   label: entry.memberLabel.trim(),
-                  transferable: entry.type.isTransferable,
+                  transferable: entry.type.isGrantable,
                 ),
           };
           for (final grant in vault.value) {

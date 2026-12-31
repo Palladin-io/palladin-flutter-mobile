@@ -24,6 +24,7 @@ String approvalErrorMessage(AppLocalizations l10n, ApprovalErrorKind kind) {
     ApprovalErrorKind.legacyEntryFormat => l10n.approvalErrorLegacyEntryFormat,
     ApprovalErrorKind.unsupportedEntryType => l10n.entryUnsupportedUpdate,
     ApprovalErrorKind.passkeyEntry => l10n.approvalErrorPasskey,
+    ApprovalErrorKind.bankAccountEntry => l10n.approvalErrorBankAccount,
     ApprovalErrorKind.unknown => l10n.approvalErrorUnknown,
   };
 }

@@ -305,7 +305,8 @@ class EntryShareCopyService {
             deliveryPolicy: switch (secret.entryType) {
               VaultEntryType.script => 'execOnly',
               VaultEntryType.creditCard ||
-              VaultEntryType.passkey => 'injectOnly',
+              VaultEntryType.passkey ||
+              VaultEntryType.bankAccount => 'injectOnly',
               _ => 'standard',
             },
           ).toJson(),
