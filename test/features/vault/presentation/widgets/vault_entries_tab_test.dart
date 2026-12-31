@@ -170,4 +170,52 @@ void main() {
     }
     await entryList.close();
   });
+
+  testWidgets('type filter and search find a bank account by its masked IBAN', (
+    tester,
+  ) async {
+    EntryEntity entry(String label, EntryType type, String username) =>
+        EntryEntity(
+          id: label,
+          vaultId: 'vault',
+          label: label,
+          type: type,
+          username: username,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        );
+    final entryList = _EmptyEntryListCubit([
+      entry('Household', EntryType.bankAccount, 'PL61 •••• 2874'),
+      entry('GitHub', EntryType.credential, 'octocat'),
+    ]);
+    await tester.pumpWidget(
+      BlocProvider<EntryListCubit>.value(
+        value: entryList,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: VaultEntriesTab(onImport: () {})),
+        ),
+      ),
+    );
+    expect(find.text('PL61 •••• 2874'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pump();
+    await tester.ensureVisible(
+      find.widgetWithText(ChoiceChip, 'Bank accounts'),
+    );
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Bank accounts'));
+    await tester.pump();
+    expect(find.text('Household'), findsOneWidget);
+    expect(find.text('GitHub'), findsNothing);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'All types'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All types'));
+    for (final query in ['house', '2874']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Household'), findsOneWidget, reason: query);
+      expect(find.text('GitHub'), findsNothing, reason: query);
+    }
+    await entryList.close();
+  });
 }

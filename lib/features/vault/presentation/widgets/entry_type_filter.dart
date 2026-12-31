@@ -30,6 +30,7 @@ class EntryTypeFilter extends StatelessWidget {
           (EntryType.key, l10n.entryFilterKeys),
           (EntryType.script, l10n.entryFilterScripts),
           (EntryType.creditCard, l10n.entryFilterCreditCards),
+          (EntryType.bankAccount, l10n.entryFilterBankAccounts),
         ])
           ChoiceChip(
             selected: selected == option.$1,

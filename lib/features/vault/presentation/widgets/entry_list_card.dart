@@ -6,6 +6,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/member_index_entry.dart';
 import '../passkey_subtitle.dart';
+import 'bank_account_fields.dart';
 import 'entry_field_row.dart';
 import 'entry_list_icon.dart';
 import 'entry_username_label.dart';
@@ -65,7 +66,9 @@ class EntryListCard extends StatelessWidget {
   final Future<String?> Function()? loadUsername;
 
   bool get _showsUsername =>
-      entry.type == EntryType.credential || entry.type == EntryType.passkey;
+      entry.type == EntryType.credential ||
+      entry.type == EntryType.passkey ||
+      entry.type == EntryType.bankAccount;
 
   bool _labelRepeatsDomain(String domain) {
     final label = entry.label.trim().toLowerCase();
@@ -371,6 +374,7 @@ class _RevealPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final url = (payload['url'] as String?) ?? entry.urlDomain;
     return Column(
       children: [
@@ -432,6 +436,19 @@ class _RevealPanel extends StatelessWidget {
                 actionIconSize: 12,
                 onCopy: () => onCopy(payload[cardField.$1] as String),
               ),
+        ] else if (entry.type == EntryType.bankAccount) ...[
+          for (final value in bankAccountValues(l10n, payload))
+            EntryFieldRow(
+              icon: value.icon,
+              value: value.shown,
+              isMasked: false,
+              revealed: true,
+              multiline: true,
+              onToggleReveal: null,
+              valueFontSize: 10,
+              actionIconSize: 12,
+              onCopy: () => onCopy(value.copied),
+            ),
         ] else if (entry.type == EntryType.credential) ...[
           if ((payload['username'] as String?)?.isNotEmpty ?? false)
             EntryFieldRow(

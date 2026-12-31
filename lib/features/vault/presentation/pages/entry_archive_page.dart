@@ -205,6 +205,7 @@ class _ArchiveFilters extends StatelessWidget {
             (EntryType.credential.toWire(), l10n.entryTypeCredential),
             (EntryType.script.toWire(), l10n.entryTypeScript),
             (EntryType.creditCard.toWire(), l10n.entryTypeCreditCard),
+            (EntryType.bankAccount.toWire(), l10n.entryTypeBankAccount),
             (EntryType.passkey.toWire(), l10n.entryTypePasskey),
           ])
             ChoiceChip(
