@@ -57,6 +57,7 @@ final previewSubmissions = <String, SubmissionReview>{
     canCreate: true,
     replacesSecret: false,
     createdAt: DateTime.now().subtract(const Duration(hours: 26)),
+    label: 'Release token',
     value: 'preview-only-release-token',
   ),
 };
@@ -77,9 +78,20 @@ void registerSubmissionPreview() {
   _notifyPending('submission-update');
   _notifyPending('submission-new');
   _trashed.add('submission-trashed');
-  _notifyPending('submission-trashed');
-  activityPreview.notifications.first = activityPreview.notifications.first
-      .copyWith(actionState: NotificationActionState.resolved);
+  _notifyDecided('submission-trashed', 'submission_denied', const {
+    'agentId': 'agent-release',
+    'submissionKind': '1',
+  });
+  _notifyDecided('submission-approved', 'submission_approved', const {
+    'agentId': 'agent-claude',
+    'agentName': 'Claude Code',
+    'submissionKind': '2',
+    'vaultId': 'vault-work',
+    'vaultName': 'Work',
+    'entryId': 'entry-github',
+    'entryLabel': 'GitHub',
+    'entryHost': 'github.com',
+  });
 }
 
 final _trashed = <String>{};
@@ -100,6 +112,21 @@ void _notifyPending(String id) {
     ),
   );
 }
+
+void _notifyDecided(String id, String type, Map<String, dynamic> metadata) =>
+    activityPreview.notifications.insert(
+      0,
+      InboxNotification(
+        id: 'notice-$id',
+        subjectId: id,
+        type: type,
+        titleKey: type,
+        category: NotificationCategory.update,
+        actionState: NotificationActionState.none,
+        occurredAt: DateTime.now().subtract(const Duration(hours: 3)),
+        metadata: {'submissionId': id, 'actorName': 'Alex Morgan', ...metadata},
+      ),
+    );
 
 /// The backend Inbox row carries only the opaque submission id; the Inbox
 /// resolves the rest from the submission lists.
@@ -131,12 +158,18 @@ class PreviewSubmissionReviewRepository implements SubmissionReviewRepository {
   }) async => previewSubmissions[submissionId]!;
 
   @override
-  Future<Map<String, String>> sites(
+  Future<Map<String, SubmissionCardLabels>> cardLabels(
     List<String> submissionIds, {
     required core.SecretKeyHandle memberPrivateKey,
   }) async => {
     for (final id in submissionIds)
-      if (_site.containsKey(id)) id: _site[id]!,
+      id: SubmissionCardLabels(
+        entryLabel:
+            previewSubmissions[id]?.target?.label ??
+            previewSubmissions[id]?.label,
+        host: _site[id],
+        target: previewSubmissions[id]?.target,
+      ),
   };
 
   @override

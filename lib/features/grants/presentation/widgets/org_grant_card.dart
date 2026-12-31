@@ -1,3 +1,4 @@
+import '../../../../core/widgets/inline_link.dart';
 import '../../../../core/widgets/status_badge.dart';
 
 import 'package:flutter/material.dart';
@@ -200,48 +201,64 @@ class _StatusPill extends StatelessWidget {
 }
 
 /// One labelled row inside a grant card — muted fixed-width label + a
-/// single-line truncated value. Shared by the org-grant (history) card and the
-/// pending-approval card so both line up identically (web `DetailRow`).
+/// single-line value whose full text shows on long press. Shared by the
+/// org-grant (history) card and the notification card so both line up
+/// identically (web `DetailRow`).
 class GrantDetailRow extends StatelessWidget {
   const GrantDetailRow({
     super.key,
     required this.label,
     required this.value,
     this.maxLines = 1,
-    this.valueAlign = TextAlign.end,
     this.valueLeading,
+    this.onValueTap,
   });
+
+  /// Labels must fit this width at the default text scale in every language.
+  static const double labelWidth = 76;
 
   final String label;
   final String value;
-  final int? maxLines;
-  final TextAlign valueAlign;
+  final int maxLines;
 
   /// Small mark before the value, e.g. a website icon.
   final Widget? valueLeading;
 
+  /// Opens what the value names; the value then looks and acts like a link.
+  final VoidCallback? onValueTap;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final text = Text(
-      value,
-      maxLines: maxLines,
-      textAlign: valueAlign,
-      overflow: maxLines == null ? TextOverflow.visible : TextOverflow.ellipsis,
-      style: TextStyle(
-        color: AppColors.onSurfaceMuted(brightness),
-        fontSize: 11,
-        height: 1.3,
+    final onTap = onValueTap;
+    Widget text = Tooltip(
+      message: value,
+      excludeFromSemantics: true,
+      child: Text(
+        value,
+        maxLines: maxLines,
+        textAlign: TextAlign.end,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: onTap == null
+              ? AppColors.onSurfaceMuted(brightness)
+              : AppColors.onSurface(brightness),
+          fontSize: 11,
+          fontWeight: onTap == null ? null : FontWeight.w500,
+          height: 1.3,
+        ),
       ),
     );
-    final leading = valueLeading;
+    if (onTap != null) text = InlineLink(onTap: onTap, child: text);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 76,
+          width: MediaQuery.textScalerOf(context).scale(labelWidth),
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: AppColors.onSurfaceSubtle(brightness),
               fontSize: 11,
@@ -251,16 +268,16 @@ class GrantDetailRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.innerGap),
         Expanded(
-          child: leading == null
-              ? text
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    leading,
-                    const SizedBox(width: AppSpacing.xs),
-                    Flexible(child: text),
-                  ],
-                ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (valueLeading != null) ...[
+                valueLeading!,
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Flexible(child: text),
+            ],
+          ),
         ),
       ],
     );

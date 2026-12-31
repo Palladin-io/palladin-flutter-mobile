@@ -467,6 +467,8 @@ class _PalladinAppState extends State<PalladinApp> with WidgetsBindingObserver {
         // Inbox already refreshed above; nothing else to sync.
         break;
       case PushNotificationType.submissionPending:
+      case PushNotificationType.submissionApproved:
+      case PushNotificationType.submissionDenied:
         _refreshSubmissions();
       case PushNotificationType.unknown:
         break;

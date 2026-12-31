@@ -11,11 +11,16 @@ key. A member with `GrantManage` reviews and decides it on-device.
   (`/submissions/:submissionId`, full screen above the shell).
 - **Inbox:** the `submission_pending` row carries only the opaque
   `submissionId`. `withSubmissionPresentation` resolves Agent, kind and type
-  from the authorized pending/trashed lists and the website host from the
-  locally verified payload. Before the lists load a pending row stays
+  from the authorized pending/trashed lists, and the Entry name, update target
+  and website host from the locally verified payload and Member index
+  (`SubmissionCardLabels`). Before the lists load a pending row stays
   actionable; once loaded, a row whose submission is no longer pending loses its
-  actions (decided elsewhere) and a trashed one shows Restore in History. One
+  actions (decided elsewhere). `submission_denied` offers Restore while the
+  submission is in the trash; afterwards its name and website are "—". One
   unreadable submission never hides the others.
+- **Payload schemas:** v4 is v2 whose `url` may be any address. Such an address
+  is saved and shown as text; only http(s) URLs give a website host, an icon
+  lookup or `urlDomain`. v3 (MCP server) and unknown schemas are rejected.
 - **Push:** `submission_pending` is a known push type. A tap resolves the
   authoritative Inbox row (`/inbox?focus=`); the Inbox opens the review only for
   a pending row and a member with `GrantManage`. No server deep link is used.
@@ -32,7 +37,7 @@ key. A member with `GrantManage` reviews and decides it on-device.
   target. A target that moved past `expectedEntryRevision` is refused before
   sealing.
 - No plaintext cache in the repository. The decrypted review lives only in the
-  review cubit state; hosts only in `SubmissionsCubit`. Lock clears both
+  review cubit state; card labels only in `SubmissionsCubit`. Lock clears both
   (`SubmissionsCubit.lock`, review cubit closes on lock, key change or loss of
   `GrantManage`). A generation fence rejects an open that finishes after lock
   or after a decision, so a decided case is never revived. The approver
@@ -47,7 +52,7 @@ key. A member with `GrantManage` reviews and decides it on-device.
 
 - **New Entry:** creation challenge for the chosen Vault, complete canonical
   MemberSecret (`newEntrySecretFromSubmission`), public website icon, posted to
-  `approve-new`. Sparse v2 proposals cannot become a new Entry.
+  `approve-new`. Sparse v2/v4 proposals cannot become a new Entry.
 - **Update:** `CanonicalEntryDetailService.update` builds the next revision
   with every active grant and Script refresh; its `commit` hook posts that
   update body to `approve-update`. Only proposed fields change; existing custom

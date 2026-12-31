@@ -8,8 +8,11 @@ import '../../../vault/data/services/new_entry_field_access.dart';
 import '../../domain/entities/submission_review.dart';
 
 /// Frozen by palladin-protocol contracts/agent-submission; payload v2 adds
-/// typed custom fields and sparse updates.
+/// typed custom fields and sparse updates, and v4 is v2 whose `url` may be any
+/// address. v3 belongs to MCP servers, which are reviewed on the web panel.
+const submissionPayloadV1Schema = 'palladin.agent-submission-payload.v1';
 const submissionPayloadV2Schema = 'palladin.agent-submission-payload.v2';
+const submissionPayloadV4Schema = 'palladin.agent-submission-payload.v4';
 
 const _entryTypeKey = 0;
 const _entryTypeCredential = 1;
@@ -26,7 +29,11 @@ final class SubmissionPayload {
       },
       label = json['label'] as String?,
       description = json['description'] as String?,
-      content = Map<String, dynamic>.from(json['content'] as Map? ?? const {});
+      content = Map<String, dynamic>.from(json['content'] as Map? ?? const {}) {
+    if (schema != submissionPayloadV1Schema && !isSparse) {
+      throw const SubmissionException(SubmissionErrorKind.unverified);
+    }
+  }
 
   final String schema;
   final SubmissionEntryType entryType;
@@ -34,7 +41,10 @@ final class SubmissionPayload {
   final String? description;
   final Map<String, dynamic> content;
 
-  bool get isV2 => schema == submissionPayloadV2Schema;
+  /// Payloads with custom fields, a description and optional values (v2, v4).
+  bool get isSparse =>
+      schema == submissionPayloadV2Schema ||
+      schema == submissionPayloadV4Schema;
   String? get username => content['username'] as String?;
   String? get password => content['password'] as String?;
   String? get value => content['value'] as String?;
@@ -46,10 +56,10 @@ final class SubmissionPayload {
       if (field is Map) Map<String, dynamic>.from(field),
   ];
 
-  /// A sparse v2 update can be saved as new only when every required value
+  /// A sparse update can be saved as new only when every required value
   /// and label exists.
   bool get canCreateEntry =>
-      !isV2 ||
+      !isSparse ||
       (switch (entryType) {
             SubmissionEntryType.credential =>
               (username?.isNotEmpty ?? false) &&
@@ -59,7 +69,7 @@ final class SubmissionPayload {
           } &&
           customFields.every((field) => field['label'] is String));
 
-  bool get replacesSecret => !isV2 || password != null;
+  bool get replacesSecret => !isSparse || password != null;
 
   /// Proposed custom fields for review; TOTP shows its secret only.
   List<SubmissionCustomField> get reviewFields => [
@@ -150,7 +160,7 @@ MemberSecret newEntrySecretFromSubmission(
     entryType: type,
     memberLabel: name,
     agentLabel: name,
-    description: payload.isV2 ? payload.description : null,
+    description: payload.isSparse ? payload.description : null,
     icon: VaultPlaintextIcon.fromReference(iconReference),
     color: null,
     discoverable: true,
@@ -210,7 +220,7 @@ SubmissionUpdate mergeSubmissionUpdate({
     }
   }
   if (proposed.containsKey('notes')) content['notes'] = proposed['notes'];
-  if (payload.isV2) {
+  if (payload.isSparse) {
     final fields = [
       for (final field in content['fields'] as List? ?? const [])
         if (field is Map) Map<String, dynamic>.from(field),
@@ -251,7 +261,9 @@ SubmissionUpdate mergeSubmissionUpdate({
         ? currentLabel
         : unicode.nfc(rename),
     description:
-        (payload.isV2 ? payload.description : null) ?? currentDescription ?? '',
+        (payload.isSparse ? payload.description : null) ??
+        currentDescription ??
+        '',
     content: content,
     policy: currentPolicy.copyWith(fields: access),
   );

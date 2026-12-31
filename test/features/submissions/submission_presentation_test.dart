@@ -39,6 +39,9 @@ SubmissionReview _review(String id) => SubmissionReview(
   password: 'synthetic',
 );
 
+SubmissionCardLabels _labels(String host) =>
+    SubmissionCardLabels(entryLabel: 'Entry of $host', host: host);
+
 InboxNotification _row(String submissionId) => InboxNotification(
   id: 'n-$submissionId',
   subjectId: submissionId,
@@ -61,13 +64,18 @@ void main() {
   });
 
   group('Inbox submission row', () {
-    test('resolves Agent, kind, type and host from the lists', () {
+    test('resolves Agent, kind, type, Entry and host from the lists', () {
       final row = withSubmissionPresentation(
         _row('s1'),
         SubmissionsState(
           loaded: true,
           pending: {'s1': _item('s1')},
-          sites: const {'s1': 'example.com'},
+          labels: const {
+            's1': SubmissionCardLabels(
+              entryLabel: 'Example',
+              host: 'example.com',
+            ),
+          },
           siteIcons: const {'example.com': 'public-asset:a|1|u'},
         ),
       );
@@ -76,6 +84,7 @@ void main() {
       expect(row.metadata['submissionKind'], 'new');
       expect(row.metadata['submissionEntryType'], 'credential');
       expect(row.metadata['submissionSite'], 'example.com');
+      expect(row.metadata['entryLabel'], 'Example');
     });
 
     test('a case decided elsewhere loses its actions and stays hidden', () {
@@ -97,6 +106,68 @@ void main() {
       expect(row.isOpenAction, isFalse);
     });
 
+    InboxNotification decided(String type) => InboxNotification(
+      id: 'n-s1',
+      subjectId: 's1',
+      type: type,
+      titleKey: '',
+      category: NotificationCategory.update,
+      actionState: NotificationActionState.none,
+      occurredAt: _created,
+      metadata: const {'submissionId': 's1', 'agentId': 'agent-1'},
+    );
+
+    test('only a denied submission still in the trash offers Restore', () {
+      final trashed = SubmissionsState(
+        loaded: true,
+        trashed: {'s1': _item('s1')},
+        labels: {'s1': _labels('example.com')},
+      );
+      final denied = withSubmissionPresentation(
+        decided('submission_denied'),
+        trashed,
+      );
+      expect(denied.isTrashedSubmission, isTrue);
+      expect(denied.metadata['entryLabel'], 'Entry of example.com');
+      final approved = decided('submission_approved');
+      expect(
+        withSubmissionPresentation(approved, trashed).isTrashedSubmission,
+        isFalse,
+      );
+      expect(
+        withSubmissionPresentation(
+          decided('submission_denied'),
+          const SubmissionsState(loaded: true),
+        ).isTrashedSubmission,
+        isFalse,
+      );
+    });
+
+    test('an update names and links only an Entry of the local index', () {
+      InboxNotification present(String? label) => withSubmissionPresentation(
+        _row('s1'),
+        SubmissionsState(
+          loaded: true,
+          pending: {'s1': _item('s1')},
+          labels: {
+            's1': SubmissionCardLabels(
+              entryLabel: label,
+              target: SubmissionTargetEntry(
+                entryId: 'e1',
+                vaultId: 'v1',
+                label: label,
+              ),
+            ),
+          },
+        ),
+        vaultNames: const {'v1': 'Work'},
+      );
+      final known = present('GitHub');
+      expect(known.metadata['vaultName'], 'Work');
+      expect(known.entryId, 'e1');
+      expect(present(null).entryId, isNull);
+    });
+
     test('before the lists load a pending row keeps its actions', () {
       final row = withSubmissionPresentation(
         _row('s1'),
@@ -112,66 +183,84 @@ void main() {
       () async {
         final repository = FakeSubmissionRepository(
           pending: [_item('s1')],
-          siteHosts: {'s1': 'example.com'},
+          labels: {'s1': _labels('example.com')},
         );
         final icons = _Icons();
         when(() => icons.ensureOne(any())).thenAnswer((_) async => null);
         final cubit = SubmissionsCubit(repository: repository, icons: icons);
         await cubit.refresh(memberPrivateKey: key);
-        expect(cubit.state.sites, {'s1': 'example.com'});
+        expect(cubit.state.labels['s1']?.host, 'example.com');
         cubit.lock();
-        expect(cubit.state.sites, isEmpty);
+        expect(cubit.state.labels, isEmpty);
         expect(cubit.state.pending.keys, ['s1']);
         expect(repository.clears, 1);
         await cubit.close();
       },
     );
 
-    test('a decision during the site read keeps the host away', () async {
+    test('a decision during the label read keeps the host away', () async {
       final repository = FakeSubmissionRepository(
         pending: [_item('s1'), _item('s2')],
-        siteHosts: {'s1': 'one.example', 's2': 'two.example'},
-      )..sitesGate = Completer<void>();
+        labels: {'s1': _labels('one.example'), 's2': _labels('two.example')},
+      )..labelsGate = Completer<void>();
       final icons = _Icons();
       when(() => icons.ensureOne(any())).thenAnswer((_) async => null);
       final cubit = SubmissionsCubit(repository: repository, icons: icons);
       final refreshing = cubit.refresh(memberPrivateKey: key);
       await Future<void>.delayed(Duration.zero);
       cubit.removePending('s1');
-      repository.sitesGate!.complete();
+      repository.labelsGate!.complete();
       await refreshing;
-      expect(cubit.state.sites, {'s2': 'two.example'});
+      expect(cubit.state.labels.keys, ['s2']);
       verifyNever(() => icons.ensureOne('one.example'));
       await cubit.close();
     });
 
-    test('a key swap drops hosts and fences a late site read', () async {
+    test('a key swap drops hosts and fences a late label read', () async {
       final repository = FakeSubmissionRepository(
         pending: [_item('s1')],
-        siteHosts: {'s1': 'one.example'},
+        labels: {'s1': _labels('one.example')},
       );
       final icons = _Icons();
       when(() => icons.ensureOne(any())).thenAnswer((_) async => null);
       final cubit = SubmissionsCubit(repository: repository, icons: icons);
       cubit.sessionReplaced('account-a');
       await cubit.refresh(memberPrivateKey: key);
-      expect(cubit.state.sites, isNotEmpty);
+      expect(cubit.state.labels, isNotEmpty);
 
-      repository.sitesGate = Completer<void>();
-      repository.siteHosts = {'s1': 'one.example', 's2': 'two.example'};
+      repository.labelsGate = Completer<void>();
+      repository.labels = {
+        's1': _labels('one.example'),
+        's2': _labels('two.example'),
+      };
       repository.pending = [_item('s1'), _item('s2')];
       final late = cubit.refresh(memberPrivateKey: key);
       await Future<void>.delayed(Duration.zero);
       cubit.sessionReplaced('account-a');
-      expect(cubit.state.sites, isEmpty);
+      expect(cubit.state.labels, isEmpty);
       expect(cubit.state.pending, isNotEmpty);
-      repository.sitesGate!.complete();
+      repository.labelsGate!.complete();
       await late;
-      expect(cubit.state.sites, isEmpty);
+      expect(cubit.state.labels, isEmpty);
 
       cubit.sessionReplaced('account-b');
       expect(cubit.state.pending, isEmpty);
       expect(cubit.state.loaded, isFalse);
+      await cubit.close();
+    });
+
+    test('a denied submission keeps its labels until lock', () async {
+      final repository = FakeSubmissionRepository(
+        trashed: [_item('s1')],
+        labels: {'s1': _labels('one.example')},
+      );
+      final icons = _Icons();
+      when(() => icons.ensureOne(any())).thenAnswer((_) async => null);
+      final cubit = SubmissionsCubit(repository: repository, icons: icons);
+      await cubit.refresh(memberPrivateKey: key);
+      expect(cubit.state.labels.keys, ['s1']);
+      cubit.lock();
+      expect(cubit.state.labels, isEmpty);
       await cubit.close();
     });
 

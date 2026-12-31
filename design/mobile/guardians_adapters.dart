@@ -1531,7 +1531,6 @@ class GuardiansActivity extends ActivityPreviewStore {
         'actorName': ?actor,
         'host': ?agent?.lastHostname,
         'ip': '192.0.2.14',
-        'keyHint': 'DEMO0000…A12345',
       },
     );
   }

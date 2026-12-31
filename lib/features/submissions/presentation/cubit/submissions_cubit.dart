@@ -11,7 +11,7 @@ class SubmissionsState {
     this.loaded = false,
     this.pending = const {},
     this.trashed = const {},
-    this.sites = const {},
+    this.labels = const {},
     this.siteIcons = const {},
   });
 
@@ -20,23 +20,24 @@ class SubmissionsState {
   final Map<String, SubmissionListItem> pending;
   final Map<String, SubmissionListItem> trashed;
 
-  /// Website hosts from locally verified payloads; memory-only, unlock-scoped.
-  final Map<String, String> sites;
+  /// Entry names and website hosts from locally verified payloads;
+  /// memory-only, unlock-scoped.
+  final Map<String, SubmissionCardLabels> labels;
 
-  /// Public website icon references for [sites].
+  /// Public website icon references by host.
   final Map<String, String> siteIcons;
 
   SubmissionsState copyWith({
     bool? loaded,
     Map<String, SubmissionListItem>? pending,
     Map<String, SubmissionListItem>? trashed,
-    Map<String, String>? sites,
+    Map<String, SubmissionCardLabels>? labels,
     Map<String, String>? siteIcons,
   }) => SubmissionsState(
     loaded: loaded ?? this.loaded,
     pending: pending ?? this.pending,
     trashed: trashed ?? this.trashed,
-    sites: sites ?? this.sites,
+    labels: labels ?? this.labels,
     siteIcons: siteIcons ?? this.siteIcons,
   );
 }
@@ -56,7 +57,7 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
   bool _again = false;
 
   /// Refreshes both lists; concurrent callers share one request and queue at
-  /// most one trailing refresh. [memberPrivateKey] enables host resolution.
+  /// most one trailing refresh. [memberPrivateKey] enables label resolution.
   Future<void> refresh({core.SecretKeyHandle? memberPrivateKey}) {
     if (_inFlight != null) {
       _again = true;
@@ -80,19 +81,23 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
       ]);
       if (generation != _generation || isClosed) return;
       final pending = {for (final item in lists[0]) item.submissionId: item};
+      final trashed = {for (final item in lists[1]) item.submissionId: item};
       emit(
         state.copyWith(
           loaded: true,
           pending: pending,
-          trashed: {for (final item in lists[1]) item.submissionId: item},
-          sites: {
-            for (final entry in state.sites.entries)
-              if (pending.containsKey(entry.key)) entry.key: entry.value,
+          trashed: trashed,
+          labels: {
+            for (final entry in state.labels.entries)
+              if (pending.containsKey(entry.key) ||
+                  trashed.containsKey(entry.key))
+                entry.key: entry.value,
           },
         ),
       );
       if (memberPrivateKey != null) {
-        await _resolveSites(generation, memberPrivateKey);
+        await _resolveLabels(generation, memberPrivateKey, pending.keys);
+        await _resolveLabels(generation, memberPrivateKey, trashed.keys);
       }
     } on SubmissionException catch (error) {
       if (generation != _generation || isClosed) return;
@@ -104,28 +109,32 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
     }
   }
 
-  Future<void> _resolveSites(
+  Future<void> _resolveLabels(
     int generation,
     core.SecretKeyHandle memberPrivateKey,
+    Iterable<String> submissionIds,
   ) async {
+    if (generation != _generation || isClosed) return;
     final missing = [
-      for (final id in state.pending.keys)
-        if (!state.sites.containsKey(id)) id,
+      for (final id in submissionIds)
+        if (!state.labels.containsKey(id)) id,
     ];
     if (missing.isEmpty) return;
-    final resolved = await _repository.sites(
+    final resolved = await _repository.cardLabels(
       missing,
       memberPrivateKey: memberPrivateKey,
     );
     if (generation != _generation || isClosed) return;
-    // A submission decided or dropped during the read keeps no host.
-    final sites = {
+    // A submission decided or dropped during the read keeps no labels.
+    final labels = {
       for (final entry in resolved.entries)
-        if (state.pending.containsKey(entry.key)) entry.key: entry.value,
+        if (state.pending.containsKey(entry.key) ||
+            state.trashed.containsKey(entry.key))
+          entry.key: entry.value,
     };
-    if (sites.isEmpty) return;
-    emit(state.copyWith(sites: {...state.sites, ...sites}));
-    for (final host in sites.values.toSet()) {
+    if (labels.isEmpty) return;
+    emit(state.copyWith(labels: {...state.labels, ...labels}));
+    for (final host in {for (final label in labels.values) ?label.host}) {
       if (state.siteIcons.containsKey(host)) continue;
       final asset = await _icons.ensureOne(host);
       if (generation != _generation || isClosed) return;
@@ -145,12 +154,12 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
     emit(
       state.copyWith(
         pending: {...state.pending}..remove(submissionId),
-        sites: {...state.sites}..remove(submissionId),
+        labels: {...state.labels}..remove(submissionId),
       ),
     );
   }
 
-  /// The unlocked key was replaced without a lock in between: hosts verified
+  /// The unlocked key was replaced without a lock in between: labels verified
   /// with the old key are dropped, and lists of another (or an unknown
   /// previous) account too.
   void sessionReplaced(String accountId) {
@@ -163,12 +172,12 @@ class SubmissionsCubit extends Cubit<SubmissionsState> {
     }
   }
 
-  /// Lock: removes plaintext-derived hosts and fences in-flight resolution.
+  /// Lock: removes plaintext-derived labels and fences in-flight resolution.
   void lock() {
     _generation++;
     _repository.clear();
     if (!isClosed) {
-      emit(state.copyWith(sites: const {}, siteIcons: const {}));
+      emit(state.copyWith(labels: const {}, siteIcons: const {}));
     }
   }
 

@@ -27,6 +27,10 @@ enum PushNotificationType {
   /// An Agent submitted a secret that awaits review (action-required).
   submissionPending('submission_pending'),
 
+  /// A submission was decided — informational update in the inbox history.
+  submissionApproved('submission_approved'),
+  submissionDenied('submission_denied'),
+
   /// Unknown / future type — the app shows the notification but performs
   /// no deep-link navigation.
   unknown('unknown');
@@ -57,6 +61,10 @@ enum PushNotificationType {
         return PushNotificationType.credentialStale;
       case 'submission_pending':
         return PushNotificationType.submissionPending;
+      case 'submission_approved':
+        return PushNotificationType.submissionApproved;
+      case 'submission_denied':
+        return PushNotificationType.submissionDenied;
       default:
         return PushNotificationType.unknown;
     }

@@ -47,21 +47,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notifTitleEntryShareReceived => 'Odebrano udostępnioną kopię';
 
   @override
-  String get notifSubEntryShareReceived =>
-      'Aplikacja odbiorcy potwierdziła pierwsze wyświetlenie.';
-
-  @override
-  String get notifRowShare => 'Link';
-
-  @override
-  String get notifRowConfirmation => 'Odbiór';
+  String get notifSubEntryShareReceived => 'Wyświetlono w aplikacji odbiorcy';
 
   @override
   String get auditDetailSharing => 'Link';
-
-  @override
-  String get notifDisplayNotReadProof =>
-      'Potwierdzono wyświetlenie — nie przeczytanie.';
 
   @override
   String get auditEventEntryShareCreated => 'Utworzono link udostępnienia';
@@ -2446,13 +2435,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get orgGrantRowReason => 'Powód';
 
   @override
-  String get orgGrantRowDenyReason => 'Powód odmowy';
-
-  @override
   String get orgGrantSupersededReason => 'Zastąpiony przez grant FULL';
-
-  @override
-  String get orgGrantRowRevokeReason => 'Powód odebrania';
 
   @override
   String get orgGrantActorSystem => 'System';
@@ -3024,28 +3007,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notifRowReason => 'Powód';
 
   @override
-  String get notifRowHostIp => 'Host · Ip';
-
-  @override
-  String get notifRowError => 'Błąd';
-
-  @override
-  String get notifRowAttempts => 'Próby';
-
-  @override
-  String get notifRowNote => 'Notatka';
-
-  @override
-  String get notifRowAccess => 'Dostęp';
+  String get notifRowHostIp => 'Host · IP';
 
   @override
   String get notifRowBy => 'Przez';
-
-  @override
-  String get notifRowAgentId => 'Id agenta';
-
-  @override
-  String get notifRowPublicKey => 'Klucz publiczny';
 
   @override
   String get notifRowType => 'Typ';
@@ -6301,6 +6266,90 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get notifRowUsername => 'Login';
+
+  @override
+  String get notifRowAgent => 'Agent';
+
+  @override
+  String get notifRowHost => 'Host';
+
+  @override
+  String get notifRowIp => 'IP';
+
+  @override
+  String get notifRowReceived => 'Odebrano';
+
+  @override
+  String get notifRowRemoved => 'Odcięci';
+
+  @override
+  String get notifRowReady => 'Gotowe';
+
+  @override
+  String get notifRowTip => 'Wskazówka';
+
+  @override
+  String get notifRowServer => 'Serwer';
+
+  @override
+  String get notifRowChanges => 'Zmiany';
+
+  @override
+  String get notifRowStatus => 'Status';
+
+  @override
+  String get notifTitleSubmissionApproved => 'Zgłoszenie zatwierdzone';
+
+  @override
+  String get notifTitleSubmissionDenied => 'Zgłoszenie odrzucone';
+
+  @override
+  String get notifTitleAgentDeactivated => 'Agent dezaktywowany';
+
+  @override
+  String get notifTitleMcpCatalogPending => 'Zmiana katalogu';
+
+  @override
+  String get notifTitleMcpReconnectRequired => 'Wymagane ponowne połączenie';
+
+  @override
+  String get notifTitleMcpReconnected => 'Połączono ponownie serwer MCP';
+
+  @override
+  String get notifSubMcpServer => 'Serwer MCP';
+
+  @override
+  String notifSubMcpCatalogPending(String agent) {
+    return 'Zgłasza: $agent';
+  }
+
+  @override
+  String notifSubMcpReconnectRequired(String agent) {
+    return 'Zgłasza: $agent';
+  }
+
+  @override
+  String notifSubMcpReconnected(String agent) {
+    return 'Połączono ponownie: $agent';
+  }
+
+  @override
+  String get notifMcpStatusReconnect => 'Połącz ponownie';
+
+  @override
+  String get notifMcpStatusConnected => 'Połączono';
+
+  @override
+  String get notifFailureLoginRejected => 'Logowanie odrzucone';
+
+  @override
+  String get notifFailureAuthFailed => 'Błąd uwierzytelnienia';
+
+  @override
+  String get notifFailureManual => 'Zgłoszone przez agenta';
+
+  @override
   String get notifRowProposal => 'Propozycja';
 
   @override
@@ -6737,9 +6786,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String guardiansRotationSubtitle(String agent) {
     return '$agent stracił dostęp';
   }
-
-  @override
-  String get guardiansRotationWhere => 'Rotacja';
 
   @override
   String get guardiansRotationWeb => 'W panelu webowym';

@@ -167,32 +167,14 @@ abstract class AppLocalizations {
   /// No description provided for @notifSubEntryShareReceived.
   ///
   /// In en, this message translates to:
-  /// **'The recipient’s app confirmed the first display.'**
+  /// **'Displayed in the recipient’s app'**
   String get notifSubEntryShareReceived;
-
-  /// No description provided for @notifRowShare.
-  ///
-  /// In en, this message translates to:
-  /// **'Link'**
-  String get notifRowShare;
-
-  /// No description provided for @notifRowConfirmation.
-  ///
-  /// In en, this message translates to:
-  /// **'Receipt'**
-  String get notifRowConfirmation;
 
   /// No description provided for @auditDetailSharing.
   ///
   /// In en, this message translates to:
   /// **'Link'**
   String get auditDetailSharing;
-
-  /// No description provided for @notifDisplayNotReadProof.
-  ///
-  /// In en, this message translates to:
-  /// **'Display confirmed — not proof of reading.'**
-  String get notifDisplayNotReadProof;
 
   /// No description provided for @auditEventEntryShareCreated.
   ///
@@ -4340,23 +4322,11 @@ abstract class AppLocalizations {
   /// **'Reason'**
   String get orgGrantRowReason;
 
-  /// Org grant card row label — owner's deny reason
-  ///
-  /// In en, this message translates to:
-  /// **'Deny reason'**
-  String get orgGrantRowDenyReason;
-
   /// No description provided for @orgGrantSupersededReason.
   ///
   /// In en, this message translates to:
   /// **'Replaced by a FULL grant'**
   String get orgGrantSupersededReason;
-
-  /// Org grant card row label — owner's revoke reason
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke reason'**
-  String get orgGrantRowRevokeReason;
 
   /// Fallback actor name when no user acted (e.g. automatic expiry)
   ///
@@ -5357,50 +5327,14 @@ abstract class AppLocalizations {
   /// No description provided for @notifRowHostIp.
   ///
   /// In en, this message translates to:
-  /// **'Host · Ip'**
+  /// **'Host · IP'**
   String get notifRowHostIp;
-
-  /// No description provided for @notifRowError.
-  ///
-  /// In en, this message translates to:
-  /// **'Error'**
-  String get notifRowError;
-
-  /// No description provided for @notifRowAttempts.
-  ///
-  /// In en, this message translates to:
-  /// **'Attempts'**
-  String get notifRowAttempts;
-
-  /// No description provided for @notifRowNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Note'**
-  String get notifRowNote;
-
-  /// No description provided for @notifRowAccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Access'**
-  String get notifRowAccess;
 
   /// No description provided for @notifRowBy.
   ///
   /// In en, this message translates to:
   /// **'By'**
   String get notifRowBy;
-
-  /// No description provided for @notifRowAgentId.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent Id'**
-  String get notifRowAgentId;
-
-  /// No description provided for @notifRowPublicKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Public key'**
-  String get notifRowPublicKey;
 
   /// No description provided for @notifRowType.
   ///
@@ -10877,6 +10811,162 @@ abstract class AppLocalizations {
   /// **'{agent} proposed a secret'**
   String notifSubSubmissionPending(String agent);
 
+  /// No description provided for @notifRowUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get notifRowUsername;
+
+  /// No description provided for @notifRowAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get notifRowAgent;
+
+  /// No description provided for @notifRowHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get notifRowHost;
+
+  /// No description provided for @notifRowIp.
+  ///
+  /// In en, this message translates to:
+  /// **'IP'**
+  String get notifRowIp;
+
+  /// No description provided for @notifRowReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get notifRowReceived;
+
+  /// No description provided for @notifRowRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get notifRowRemoved;
+
+  /// No description provided for @notifRowReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get notifRowReady;
+
+  /// No description provided for @notifRowTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip'**
+  String get notifRowTip;
+
+  /// No description provided for @notifRowServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get notifRowServer;
+
+  /// No description provided for @notifRowChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
+  String get notifRowChanges;
+
+  /// No description provided for @notifRowStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get notifRowStatus;
+
+  /// No description provided for @notifTitleSubmissionApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission approved'**
+  String get notifTitleSubmissionApproved;
+
+  /// No description provided for @notifTitleSubmissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission denied'**
+  String get notifTitleSubmissionDenied;
+
+  /// No description provided for @notifTitleAgentDeactivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent deactivated'**
+  String get notifTitleAgentDeactivated;
+
+  /// No description provided for @notifTitleMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change'**
+  String get notifTitleMcpCatalogPending;
+
+  /// No description provided for @notifTitleMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get notifTitleMcpReconnectRequired;
+
+  /// No description provided for @notifTitleMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server reconnected'**
+  String get notifTitleMcpReconnected;
+
+  /// No description provided for @notifSubMcpServer.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get notifSubMcpServer;
+
+  /// No description provided for @notifSubMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected by {agent}'**
+  String notifSubMcpCatalogPending(String agent);
+
+  /// No description provided for @notifSubMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by {agent}'**
+  String notifSubMcpReconnectRequired(String agent);
+
+  /// No description provided for @notifSubMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected by {agent}'**
+  String notifSubMcpReconnected(String agent);
+
+  /// No description provided for @notifMcpStatusReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get notifMcpStatusReconnect;
+
+  /// No description provided for @notifMcpStatusConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get notifMcpStatusConnected;
+
+  /// No description provided for @notifFailureLoginRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Login rejected'**
+  String get notifFailureLoginRejected;
+
+  /// No description provided for @notifFailureAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed'**
+  String get notifFailureAuthFailed;
+
+  /// No description provided for @notifFailureManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by the agent'**
+  String get notifFailureManual;
+
   /// No description provided for @notifRowProposal.
   ///
   /// In en, this message translates to:
@@ -11560,12 +11650,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{agent} lost access'**
   String guardiansRotationSubtitle(String agent);
-
-  /// No description provided for @guardiansRotationWhere.
-  ///
-  /// In en, this message translates to:
-  /// **'Rotation'**
-  String get guardiansRotationWhere;
 
   /// No description provided for @guardiansRotationWeb.
   ///

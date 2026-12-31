@@ -103,29 +103,6 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        final timestamp = find.descendant(
-          of: find.byType(NotificationCard),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is Text && widget.style?.fontSize == 10,
-          ),
-        );
-        expect(
-          tester.getTopLeft(timestamp).dy,
-          greaterThanOrEqualTo(
-            tester.getBottomLeft(find.text(l10n.notifSubEntryShareReceived)).dy,
-          ),
-        );
-        for (final text in [
-          l10n.notifTitleEntryShareReceived,
-          l10n.notifSubEntryShareReceived,
-        ]) {
-          expect(
-            tester
-                .renderObject<RenderParagraph>(find.text(text))
-                .didExceedMaxLines,
-            false,
-          );
-        }
         final auditText = find.descendant(
           of: find.byType(AuditLogRow),
           matching: find.byWidgetPredicate(
@@ -134,23 +111,21 @@ void main() {
         );
         // The row sentence is capped at two lines; tapping opens details.
         expect(tester.widget<Text>(auditText).maxLines, 2);
-        final proofText = find.text(l10n.notifDisplayNotReadProof);
-        final proof = tester.renderObject<RenderParagraph>(proofText);
-        expect(proof.didExceedMaxLines, false);
-        expect(tester.widget<Text>(proofText).maxLines, isNull);
-        expect(
-          tester
-              .widget<Text>(find.text(l10n.notifSubEntryShareReceived))
-              .maxLines,
-          isNull,
-        );
+        for (final text in tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(NotificationCard),
+            matching: find.byType(Text),
+          ),
+        )) {
+          expect(text.maxLines ?? 1, 1);
+        }
         expect(find.text('Not the sender'), findsNothing);
         await tester.tap(find.text(l10n.notifTitleEntryShareReceived));
         expect(taps, 1);
         await tester.ensureVisible(find.byType(AuditLogRow));
         await tester.tap(find.byType(AuditLogRow));
         await tester.pumpAndSettle();
-        expect(find.text('00112233…ddeeff'), findsNWidgets(2));
+        expect(find.text('00112233…ddeeff'), findsOneWidget);
         expect(find.text('00112233-4455-4677-8899-aabbccddeeff'), findsNothing);
         final dir = Platform.environment['PALLADIN_SHARING_VISUAL_DIR'];
         if (dir != null) {
