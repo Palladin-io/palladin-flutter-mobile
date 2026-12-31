@@ -111,10 +111,9 @@ void main() {
 
   test('a copied bank account stays hidden from Agents', () {
     final secret = service.project(
-      snapshot: _snapshot('bankAccount', {'bankAccount.bankName': 'Bank'}),
-      completedFields: {
-        'bankAccount.iban': 'pl61 1090 1014 0000 0712 1981 2874',
-      },
+      snapshot: _snapshot('bankAccount', {
+        'bankAccount.iban': 'PL61109010140000071219812874',
+      }),
     );
     expect(secret.content.toJson()['iban'], 'PL61109010140000071219812874');
     expect(secret.content.toJson()['bic'], isNull);

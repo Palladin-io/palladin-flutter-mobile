@@ -1,4 +1,3 @@
-import '../../../domain/entities/bank_account_payload.dart';
 import '../../../domain/entities/custom_field.dart';
 import '../../../domain/entities/entry_share.dart';
 import '../../../domain/entities/entry_share_copy.dart';
@@ -87,10 +86,7 @@ final class EntryShareCopyProjectionService {
         customFields: custom,
       ),
       'bankAccount' => BankAccountSecretContent(
-        iban: switch (completedFields['bankAccount.iban']) {
-          final String typed => Iban.normalize(typed),
-          null => values['bankAccount.iban']!,
-        },
+        iban: values['bankAccount.iban']!,
         accountHolder: values['bankAccount.accountHolder'],
         bankName: values['bankAccount.bankName'],
         bic: values['bankAccount.bic'],
