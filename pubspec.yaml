@@ -47,7 +47,7 @@ dependencies:
   palladin_crypto:
     git:
       url: https://github.com/Palladin-io/palladin-crypto.git
-      ref: v0.30.0
+      ref: v0.32.0
       path: dart/palladin_crypto
 
   # BIP-39 mnemonic for recovery key
