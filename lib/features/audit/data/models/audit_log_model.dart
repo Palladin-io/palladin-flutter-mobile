@@ -20,6 +20,7 @@ class AuditLogModel {
     this.vaultId,
     this.entryId,
     this.metadata = const {},
+    this.encryptedDetails,
   });
 
   final String id;
@@ -36,6 +37,9 @@ class AuditLogModel {
   final String? entryId;
   final Map<String, String> metadata;
 
+  /// Client-encrypted MCP call details, returned only to Vault members.
+  final Map<String, dynamic>? encryptedDetails;
+
   factory AuditLogModel.fromJson(Map<String, dynamic> json) {
     return AuditLogModel(
       id: json['id'] as String,
@@ -51,6 +55,10 @@ class AuditLogModel {
       vaultId: json['vaultId'] as String?,
       entryId: json['entryId'] as String?,
       metadata: _metadata(json['metadata']),
+      encryptedDetails: switch (json['encryptedDetails']) {
+        final Map<String, dynamic> envelope => envelope,
+        _ => null,
+      },
     );
   }
 
@@ -74,6 +82,7 @@ class AuditLogModel {
       entryId: entryId,
       metadata: metadata,
       localPresentationOnly: true,
+      encryptedMcpDetails: encryptedDetails,
     );
   }
 

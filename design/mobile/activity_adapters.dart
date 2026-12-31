@@ -22,6 +22,7 @@ import 'package:mobile_palladin/features/notifications/domain/entities/notificat
 import 'package:mobile_palladin/features/notifications/domain/repositories/notification_center_repository.dart';
 import 'package:mobile_palladin/features/notifications/presentation/cubit/notification_center_cubit.dart';
 import 'package:mobile_palladin/features/audit/domain/entities/audit_log_entry.dart';
+import 'package:mobile_palladin/features/audit/domain/entities/mcp_call_details.dart';
 import 'package:mobile_palladin/features/audit/domain/repositories/audit_repository.dart';
 import 'package:mobile_palladin/features/audit/presentation/audit_presentation_resolver.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
@@ -529,6 +530,21 @@ class ActivityPreviewStore
         'jobId': 'export-job-1',
       },
     );
+    _log(
+      AuditEventType.mcpToolCalled,
+      entryId: 'entry-api',
+      actorType: AuditActorType.agent,
+      occurredAt: at(),
+      metadata: const {
+        'grantId': 'grant-mcp',
+        'toolRef': 'AAECAwQFBgcICQoLDA0ODw',
+      },
+      mcpCallDetails: const OpenedMcpCallDetails(
+        tool: 'exec',
+        arguments: '{\n  "command": "posthog query run"\n}',
+        truncated: false,
+      ),
+    );
   }
 
   static AuditActorType _defaultActor(AuditEventType type) => switch (type) {
@@ -555,6 +571,7 @@ class ActivityPreviewStore
     String? method,
     String? login,
     Map<String, String> metadata = const {},
+    McpCallDetails? mcpCallDetails,
   }) {
     final actor = actorType ?? _defaultActor(type);
     final agent = agentId == null ? null : _agentName(agentId);
@@ -611,6 +628,7 @@ class ActivityPreviewStore
           ...?connection,
           ...metadata,
         },
+        mcpCallDetails: mcpCallDetails,
       ),
     );
     logs.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
@@ -1186,6 +1204,11 @@ class PreviewAuditNames implements AuditPresentationResolver {
     List<AuditLogEntry> page, {
     String? scopedVaultId,
   }) async => {for (final entry in page) entry.id: ?entry.agentReason};
+  @override
+  Future<Map<String, McpCallDetails>> resolveMcpCallDetails(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  }) async => {for (final entry in page) entry.id: ?entry.mcpCallDetails};
   @override
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,

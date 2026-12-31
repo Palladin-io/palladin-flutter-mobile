@@ -100,6 +100,7 @@ import '../../features/approval/presentation/cubit/grant_access_cubit.dart';
 import '../../features/approval/presentation/cubit/grant_approval_cubit.dart';
 import '../../features/approval/presentation/cubit/pending_grants_cubit.dart';
 import '../../features/approval/presentation/cubit/regrant_cubit.dart';
+import '../../features/audit/data/services/mcp_call_details_opener.dart';
 import '../../features/audit/data/datasources/audit_remote_datasource.dart';
 import '../../features/audit/data/repositories/audit_repository_impl.dart';
 import '../../features/audit/domain/repositories/audit_repository.dart';
@@ -1163,6 +1164,12 @@ void configureDependencies(EnvConfig config) {
       memberIndex: getIt<MemberSyncService>(),
       grantsRepository: getIt<GrantsRepository>(),
       resolveMemberNames: getIt<OrganizationMemberDirectoryService>().resolve,
+      mcpCallDetails: McpCallDetailsOpener(
+        vaults: getIt<VaultRemoteDatasource>(),
+        grants: getIt<GrantsRemoteDatasource>(),
+        keys: getIt<VaultRotationCryptoService>(),
+        session: getIt<VaultSessionStore>(),
+      ),
     ),
   );
 

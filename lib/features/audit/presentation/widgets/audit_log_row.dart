@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/action_zone.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../core/widgets/app_sheet_frame.dart';
+import '../../../../core/utils/supplied_text.dart';
 import '../../../agents/presentation/widgets/agent_avatar.dart';
 import '../../../api_keys/presentation/widgets/api_key_format.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
@@ -17,6 +19,7 @@ import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/audit_log_entry.dart';
+import '../../domain/entities/mcp_call_details.dart';
 import '../../../notifications/data/services/notification_presentation_resolver.dart';
 import '../../../vault/presentation/pages/entry_detail_page.dart';
 import '../audit_filters.dart';
@@ -27,8 +30,8 @@ import '../pages/global_audit_log_page.dart';
 /// of chips that collapses into "+N", and the time. Only the event chip
 /// carries a semantic colour; Agent, Entry and Vault chips show the resource's
 /// own icon. The Reason chip comes last, folds into "+N" like the others and
-/// expands the agent's reason in place; tapping the row opens the details
-/// sheet.
+/// expands the agent's reason in place; an MCP call's details chip does the
+/// same for its tool and arguments. Tapping the row opens the details sheet.
 class AuditLogRow extends StatefulWidget {
   const AuditLogRow({
     super.key,
@@ -48,6 +51,7 @@ class AuditLogRow extends StatefulWidget {
 class _AuditLogRowState extends State<AuditLogRow> {
   bool _chipsExpanded = false;
   bool _reasonOpen = false;
+  bool _mcpDetailsOpen = false;
 
   @override
   void initState() {
@@ -72,6 +76,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
     final actor = auditActorName(l10n, entry, widget.agentNames);
     final reason = entry.agentReason;
     final hasReason = reason != null && reason.isNotEmpty;
+    final mcpDetails = entry.mcpCallDetails;
 
     return Material(
       color: AppColors.transparent,
@@ -111,7 +116,11 @@ class _AuditLogRowState extends State<AuditLogRow> {
                   ),
                 ),
               const SizedBox(height: AppSpacing.innerGap),
-              _chipRow(context, [..._chips(context), ?_reasonChip(context)]),
+              _chipRow(context, [
+                ..._chips(context),
+                ?_reasonChip(context),
+                ?_mcpDetailsChip(context),
+              ]),
               if (hasReason)
                 AnimatedSize(
                   duration: _motion(context),
@@ -126,6 +135,20 @@ class _AuditLogRowState extends State<AuditLogRow> {
                             heading: _reasonLabel(l10n, entry),
                             reason: reason,
                           ),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              if (mcpDetails != null)
+                AnimatedSize(
+                  duration: _motion(context),
+                  curve: Curves.easeOut,
+                  alignment: Alignment.topCenter,
+                  child: _mcpDetailsOpen
+                      ? Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.innerGap,
+                          ),
+                          child: _McpCallZone(details: mcpDetails),
                         )
                       : const SizedBox(width: double.infinity),
                 ),
@@ -252,6 +275,19 @@ class _AuditLogRowState extends State<AuditLogRow> {
           : AppColors.onSurfaceMuted(brightness),
       icon: _reasonOpen ? Icons.expand_less : Icons.chat_bubble_outline,
       onTap: () => setState(() => _reasonOpen = !_reasonOpen),
+    );
+  }
+
+  _AuditChip? _mcpDetailsChip(BuildContext context) {
+    if (widget.entry.mcpCallDetails == null) return null;
+    final brightness = Theme.of(context).brightness;
+    return _AuditChip(
+      AppLocalizations.of(context)!.auditMcpCallDetails,
+      _mcpDetailsOpen
+          ? AppColors.onSurface(brightness)
+          : AppColors.onSurfaceMuted(brightness),
+      icon: _mcpDetailsOpen ? Icons.expand_less : Icons.data_object,
+      onTap: () => setState(() => _mcpDetailsOpen = !_mcpDetailsOpen),
     );
   }
 
@@ -540,6 +576,7 @@ class _AuditLogRowState extends State<AuditLogRow> {
       ),
     ];
     final reason = entry.agentReason;
+    final mcpDetails = entry.mcpCallDetails;
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -569,6 +606,10 @@ class _AuditLogRowState extends State<AuditLogRow> {
               if (reason != null && reason.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.section),
                 _ReasonZone(heading: _reasonLabel(l10n, entry), reason: reason),
+              ],
+              if (mcpDetails != null) ...[
+                const SizedBox(height: AppSpacing.section),
+                _McpCallZone(details: mcpDetails),
               ],
               const SizedBox(height: AppSpacing.section),
               // "When" always spans the full width so the exact timestamp
@@ -709,6 +750,64 @@ class _ReasonZone extends StatelessWidget {
           height: 1.45,
         ),
       ),
+    );
+  }
+}
+
+/// An MCP call's tool and arguments as plain monospace text, shared by the
+/// row and the details sheet.
+class _McpCallZone extends StatelessWidget {
+  const _McpCallZone({required this.details});
+
+  final McpCallDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final brightness = Theme.of(context).brightness;
+    final labelStyle = TextStyle(
+      color: AppColors.onSurfaceSubtle(brightness),
+      fontSize: 11,
+    );
+    final valueStyle = TextStyle(
+      color: AppColors.onSurface(brightness),
+      fontFamily: AppFonts.monospace,
+      fontFamilyFallback: AppFonts.monospaceFallback,
+      fontSize: 12,
+      height: 1.45,
+    );
+    return ActionZone(
+      title: l10n.auditDetailsZone,
+      heading: l10n.auditMcpCallDetails,
+      semanticColor: AppColors.onSurface(brightness),
+      headingColor: AppColors.onSurfaceMuted(brightness),
+      borderColor: AppColors.cardBorder(brightness),
+      child: switch (details) {
+        OpenedMcpCallDetails(:final tool, :final arguments, :final truncated) =>
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.auditDetailMcpTool, style: labelStyle),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(isolatedSuppliedText(tool), style: valueStyle),
+              const SizedBox(height: AppSpacing.innerGap),
+              Text(l10n.auditMcpArguments, style: labelStyle),
+              const SizedBox(height: AppSpacing.xxs),
+              Text(isolatedSuppliedText(arguments), style: valueStyle),
+              if (truncated) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(l10n.auditMcpArgumentsTruncated, style: labelStyle),
+              ],
+            ],
+          ),
+        UnavailableMcpCallDetails() => Text(
+          l10n.auditMcpCallDetailsUnavailable,
+          style: TextStyle(
+            color: AppColors.onSurfaceMuted(brightness),
+            fontSize: 13,
+          ),
+        ),
+      },
     );
   }
 }
