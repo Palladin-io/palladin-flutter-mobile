@@ -21,12 +21,28 @@ class _History extends MockCubit<EntryHistoryState>
     implements EntryHistoryCubit {}
 
 void main() {
-  for (final (openAgentsTab, showSharing) in [
-    (false, false),
-    (true, false),
-    (false, true),
+  for (final (type, openAgentsTab, showSharing, subtitle, tabs) in [
+    for (final (agents, sharing) in [
+      (false, false),
+      (true, false),
+      (false, true),
+    ])
+      (
+        EntryType.passkey,
+        agents,
+        sharing,
+        'Passkey · alice@example.com',
+        ['Details', 'Logs', 'History'],
+      ),
+    (
+      EntryType.bankAccount,
+      true,
+      false,
+      null,
+      ['Details', 'Sharing', 'Logs', 'History'],
+    ),
   ]) {
-    testWidgets('a passkey has no Agents or Sharing tab '
+    testWidgets('a ${type.name} shows only its tabs '
         '(agents=$openAgentsTab, sharing=$showSharing)', (tester) async {
       final auth = _Auth();
       final edit = _Edit();
@@ -67,7 +83,7 @@ void main() {
                 vaultId: 'vault',
                 label: 'Example',
                 username: 'alice@example.com',
-                type: EntryType.passkey,
+                type: type,
                 createdAt: DateTime.utc(2026),
                 updatedAt: DateTime.utc(2026),
               ),
@@ -77,9 +93,9 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Passkey · alice@example.com'), findsOneWidget);
-      expect(find.byType(Tab), findsNWidgets(3));
-      for (final tab in ['Details', 'Logs', 'History']) {
+      if (subtitle != null) expect(find.text(subtitle), findsOneWidget);
+      expect(find.byType(Tab), findsNWidgets(tabs.length));
+      for (final tab in tabs) {
         expect(find.text(tab), findsOneWidget, reason: tab);
       }
       expect(tester.takeException(), isNull);

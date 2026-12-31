@@ -23,6 +23,7 @@ import '../../domain/entities/passkey_payload.dart';
 import '../../domain/entities/totp_config.dart';
 import '../cubit/entry_history_cubit.dart';
 import '../widgets/encrypted_asset_image.dart';
+import '../widgets/bank_account_fields.dart';
 import '../widgets/entry_field_row.dart';
 import '../widgets/passkey_fields.dart';
 import '../widgets/totp_display.dart';
@@ -560,6 +561,17 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
           payload['billingAddress'],
           Icons.home,
         );
+      case EntryType.bankAccount:
+        for (final value in bankAccountValues(l10n, payload)) {
+          _addText(
+            add,
+            value.label,
+            value.shown,
+            value.icon,
+            multiline: true,
+            copied: value.copied,
+          );
+        }
       case EntryType.passkey:
         final passkey = PasskeyPayload.fromJson(payload);
         passkeyIdentityFields(l10n, passkey).forEach(addRow);
@@ -632,6 +644,7 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
     Object? raw,
     IconData icon, {
     bool multiline = false,
+    String? copied,
   }) {
     if (raw is! String || raw.isEmpty) return;
     add(
@@ -642,7 +655,7 @@ class _HistoricalEntryViewState extends State<_HistoricalEntryView> {
         isMasked: false,
         revealed: true,
         onToggleReveal: null,
-        onCopy: () => _copy(raw),
+        onCopy: () => _copy(copied ?? raw),
         multiline: multiline,
       ),
     );
@@ -867,6 +880,7 @@ String _typeLabel(AppLocalizations l10n, EntryType type) => switch (type) {
   EntryType.script => l10n.entryTypeScript,
   EntryType.creditCard => l10n.entryTypeCreditCard,
   EntryType.passkey => l10n.entryTypePasskey,
+  EntryType.bankAccount => l10n.entryTypeBankAccount,
   EntryType.unsupported => l10n.entryTypeUnsupported,
 };
 
