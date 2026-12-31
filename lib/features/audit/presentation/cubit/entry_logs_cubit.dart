@@ -6,6 +6,7 @@ import '../../../vault/data/services/member_sync_service.dart';
 import '../../../vault/domain/repositories/vault_members_repository.dart';
 import '../../../vault/presentation/cubit/vault_list_cubit.dart';
 import '../../domain/entities/audit_log_entry.dart';
+import '../../domain/entities/mcp_call_details.dart';
 import '../../domain/exceptions/audit_exceptions.dart';
 import '../../domain/repositories/audit_repository.dart';
 import '../audit_presentation_resolver.dart';
@@ -53,6 +54,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
         page.entries,
         names,
         await _resolveReasons(page.entries),
+        await _resolveMcpCallDetails(page.entries),
       );
       AppLogger.i('Audit', 'Loaded ${entries.length} entry audit logs');
       emit(
@@ -113,6 +115,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
           entry: state.entries.isEmpty ? null : state.entries.first.entryLabel,
         ),
         await _resolveReasons(page.entries),
+        await _resolveMcpCallDetails(page.entries),
       ).take(remaining).toList(growable: false);
       final reachedLimit = more.length >= remaining;
 
@@ -220,6 +223,7 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
     })
     names,
     Map<String, String> reasons,
+    Map<String, McpCallDetails> mcpCallDetails,
   ) => page
       .map((item) {
         if (item.vaultId != vaultId || item.entryId != entryId) {
@@ -250,12 +254,23 @@ class EntryLogsCubit extends Cubit<EntryLogsState> {
           agentReason: reasons[item.id],
           localPresentationOnly: true,
           metadata: item.metadata,
+          encryptedMcpDetails: item.encryptedMcpDetails,
+          mcpCallDetails: mcpCallDetails[item.id],
         );
       })
       .toList(growable: false);
 
   Future<Map<String, String>> _resolveReasons(List<AuditLogEntry> page) async =>
       await presentationResolver?.resolveReasons(
+        page,
+        scopedVaultId: vaultId,
+      ) ??
+      const {};
+
+  Future<Map<String, McpCallDetails>> _resolveMcpCallDetails(
+    List<AuditLogEntry> page,
+  ) async =>
+      await presentationResolver?.resolveMcpCallDetails(
         page,
         scopedVaultId: vaultId,
       ) ??

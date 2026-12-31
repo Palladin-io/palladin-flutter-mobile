@@ -2,10 +2,12 @@
 ///
 /// An audit log entry is an immutable, append-only record of a security-
 /// relevant action (credential access, grant lifecycle, entry CRUD…).
-/// Entries carry **metadata only** — never plaintext credentials,
-/// ciphertext, keys or nonces. The backend strips all secrets before the
-/// row is ever persisted, so nothing here is sensitive to display.
+/// Entries carry **metadata only** — never plaintext credentials, keys or
+/// nonces. The one exception is the client-encrypted MCP call details
+/// envelope, which only a member of the row's Vault can open on-device.
 library;
+
+import 'mcp_call_details.dart';
 
 /// Who performed the action recorded by an audit entry. Mirrors the
 /// backend `AuditActorType` enum (serialized as an int ordinal or a
@@ -64,6 +66,7 @@ enum AuditEventGroup {
   agentGuardians,
   apiKeys,
   orgAccount,
+  mcpServers,
 }
 
 /// The catalogue of audit event types emitted by the backend. The wire
@@ -173,6 +176,9 @@ enum AuditEventType {
     'account.recovery-completed',
     AuditEventGroup.orgAccount,
   ),
+  mcpToolCalled('mcp.tool-called', AuditEventGroup.mcpServers),
+  mcpToolFailed('mcp.tool-failed', AuditEventGroup.mcpServers),
+  mcpToolDenied('mcp.tool-denied', AuditEventGroup.mcpServers),
   unknown('', AuditEventGroup.orgAccount);
 
   const AuditEventType(this.wire, this.group);
@@ -232,6 +238,7 @@ enum AuditEventType {
     AuditEventGroup.entrySharing,
     AuditEventGroup.agentLifecycle,
     AuditEventGroup.agentGuardians,
+    AuditEventGroup.mcpServers,
   ];
 
   /// Groups available as quick-filter chips on the org-wide Logs screen —
@@ -267,6 +274,8 @@ class AuditLogEntry {
     this.vaultColor,
     this.localPresentationOnly = false,
     this.metadata = const {},
+    this.encryptedMcpDetails,
+    this.mcpCallDetails,
   }) : occurredAt = occurredAt ?? createdAt;
 
   final String id;
@@ -339,4 +348,12 @@ class AuditLogEntry {
 
   /// Non-sensitive contextual key/values (grant id, method, ip, device…).
   final Map<String, String> metadata;
+
+  /// The Agent-sealed envelope of an MCP call's tool and arguments, verbatim
+  /// from the server; opaque until a Vault member opens it on-device.
+  final Map<String, dynamic>? encryptedMcpDetails;
+
+  /// [encryptedMcpDetails] as opened on this device; memory only. Null when
+  /// this surface did not try to open it.
+  final McpCallDetails? mcpCallDetails;
 }

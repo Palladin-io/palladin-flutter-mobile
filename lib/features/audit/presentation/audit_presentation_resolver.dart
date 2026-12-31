@@ -8,7 +8,9 @@ import '../../vault/data/services/member_sync_service.dart';
 import '../../vault/domain/entities/vault_entity.dart';
 import '../../vault/domain/repositories/vault_members_repository.dart';
 import '../../vault/presentation/cubit/vault_list_cubit.dart';
+import '../data/services/mcp_call_details_opener.dart';
 import '../domain/entities/audit_log_entry.dart';
+import '../domain/entities/mcp_call_details.dart';
 
 /// A resource's chosen icon reference and optional `#RRGGBB` colour.
 typedef AuditIdentityIcon = ({String? icon, String? color});
@@ -24,6 +26,7 @@ final class AuditPresentationNames {
     this.vaultIcons = const {},
     this.entryIcons = const {},
     this.reasons = const {},
+    this.mcpCallDetails = const {},
   });
 
   final Map<String, String> agents;
@@ -38,6 +41,9 @@ final class AuditPresentationNames {
   /// Decrypted Agent request reasons keyed by audit log id; memory only.
   final Map<String, String> reasons;
 
+  /// Opened MCP call details keyed by audit log id; memory only.
+  final Map<String, McpCallDetails> mcpCallDetails;
+
   AuditPresentationNames merge(AuditPresentationNames other) =>
       AuditPresentationNames(
         agents: {...agents, ...other.agents},
@@ -49,6 +55,7 @@ final class AuditPresentationNames {
         vaultIcons: {...vaultIcons, ...other.vaultIcons},
         entryIcons: {...entryIcons, ...other.entryIcons},
         reasons: {...reasons, ...other.reasons},
+        mcpCallDetails: {...mcpCallDetails, ...other.mcpCallDetails},
       );
 
   AuditPresentationNames retain({
@@ -70,6 +77,7 @@ final class AuditPresentationNames {
       vaultIcons: only(vaultIcons, vaultIds),
       entryIcons: only(entryIcons, entryIds),
       reasons: only(reasons, auditIds),
+      mcpCallDetails: only(mcpCallDetails, auditIds),
     );
   }
 }
@@ -93,6 +101,12 @@ abstract interface class AuditPresentationResolver {
     String? scopedVaultId,
   });
 
+  /// Opens MCP call details for rows that carry them, keyed by audit id.
+  Future<Map<String, McpCallDetails>> resolveMcpCallDetails(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  });
+
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,
     AuditPresentationNames names,
@@ -109,6 +123,7 @@ final class LocalAuditPresentationResolver
     required this._memberIndex,
     this._grantsRepository,
     this._resolveMemberNames,
+    this._mcpCallDetails,
   });
 
   /// Organization member directory; names the people in Agent guardianship
@@ -132,6 +147,7 @@ final class LocalAuditPresentationResolver
   final VaultMembersRepository _vaultMembersRepository;
   final MemberIndexReader _memberIndex;
   final GrantsRepository? _grantsRepository;
+  final McpCallDetailsOpener? _mcpCallDetails;
 
   static const _reasonEvents = {
     AuditEventType.credentialAccessed,
@@ -342,6 +358,14 @@ final class LocalAuditPresentationResolver
   }
 
   @override
+  Future<Map<String, McpCallDetails>> resolveMcpCallDetails(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  }) async =>
+      await _mcpCallDetails?.open(page, scopedVaultId: scopedVaultId) ??
+      const {};
+
+  @override
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,
     AuditPresentationNames names,
@@ -402,6 +426,8 @@ final class LocalAuditPresentationResolver
             },
             _ => entry.metadata,
           },
+          encryptedMcpDetails: entry.encryptedMcpDetails,
+          mcpCallDetails: names.mcpCallDetails[entry.id],
         );
       })
       .toList(growable: false);

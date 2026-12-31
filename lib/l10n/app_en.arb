@@ -5024,6 +5024,36 @@
   },
   "auditObjectUnnamed": "(unnamed)",
   "auditDetailsZone": "Details",
+  "auditGroupMcp": "MCP servers",
+  "auditEventMcpToolCalled": "Tool called",
+  "auditEventMcpToolFailed": "Tool call failed",
+  "auditEventMcpToolDenied": "Tool call blocked",
+  "auditSentenceMcpToolCalled": "{agent} called {tool}",
+  "@auditSentenceMcpToolCalled": {
+    "placeholders": {
+      "agent": {"type": "String"},
+      "tool": {"type": "String"}
+    }
+  },
+  "auditSentenceMcpToolFailed": "{agent} call to {tool} failed",
+  "@auditSentenceMcpToolFailed": {
+    "placeholders": {
+      "agent": {"type": "String"},
+      "tool": {"type": "String"}
+    }
+  },
+  "auditSentenceMcpToolDenied": "{agent} blocked from calling {tool}",
+  "@auditSentenceMcpToolDenied": {
+    "placeholders": {
+      "agent": {"type": "String"},
+      "tool": {"type": "String"}
+    }
+  },
+  "auditDetailMcpTool": "Tool",
+  "auditMcpCallDetails": "Call details",
+  "auditMcpArguments": "Arguments",
+  "auditMcpArgumentsTruncated": "Truncated",
+  "auditMcpCallDetailsUnavailable": "Details unavailable",
   "auditDetailAccount": "Account",
   "@auditSentenceLoginFailed": {
     "placeholders": {

@@ -9773,6 +9773,78 @@ abstract class AppLocalizations {
   /// **'Details'**
   String get auditDetailsZone;
 
+  /// No description provided for @auditGroupMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
+  String get auditGroupMcp;
+
+  /// No description provided for @auditEventMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool called'**
+  String get auditEventMcpToolCalled;
+
+  /// No description provided for @auditEventMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call failed'**
+  String get auditEventMcpToolFailed;
+
+  /// No description provided for @auditEventMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call blocked'**
+  String get auditEventMcpToolDenied;
+
+  /// No description provided for @auditSentenceMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} called {tool}'**
+  String auditSentenceMcpToolCalled(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} call to {tool} failed'**
+  String auditSentenceMcpToolFailed(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} blocked from calling {tool}'**
+  String auditSentenceMcpToolDenied(String agent, String tool);
+
+  /// No description provided for @auditDetailMcpTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool'**
+  String get auditDetailMcpTool;
+
+  /// No description provided for @auditMcpCallDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Call details'**
+  String get auditMcpCallDetails;
+
+  /// No description provided for @auditMcpArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments'**
+  String get auditMcpArguments;
+
+  /// No description provided for @auditMcpArgumentsTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Truncated'**
+  String get auditMcpArgumentsTruncated;
+
+  /// No description provided for @auditMcpCallDetailsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Details unavailable'**
+  String get auditMcpCallDetailsUnavailable;
+
   /// No description provided for @auditDetailAccount.
   ///
   /// In en, this message translates to:

@@ -5665,6 +5665,48 @@ class AppLocalizationsPl extends AppLocalizations {
   String get auditDetailsZone => 'Szczegóły';
 
   @override
+  String get auditGroupMcp => 'Serwery MCP';
+
+  @override
+  String get auditEventMcpToolCalled => 'Wywołanie narzędzia';
+
+  @override
+  String get auditEventMcpToolFailed => 'Błąd wywołania';
+
+  @override
+  String get auditEventMcpToolDenied => 'Zablokowane wywołanie';
+
+  @override
+  String auditSentenceMcpToolCalled(String agent, String tool) {
+    return 'Wywołanie $tool · $agent';
+  }
+
+  @override
+  String auditSentenceMcpToolFailed(String agent, String tool) {
+    return 'Błąd wywołania $tool · $agent';
+  }
+
+  @override
+  String auditSentenceMcpToolDenied(String agent, String tool) {
+    return 'Zablokowano wywołanie $tool · $agent';
+  }
+
+  @override
+  String get auditDetailMcpTool => 'Narzędzie';
+
+  @override
+  String get auditMcpCallDetails => 'Szczegóły wywołania';
+
+  @override
+  String get auditMcpArguments => 'Argumenty';
+
+  @override
+  String get auditMcpArgumentsTruncated => 'Ucięto';
+
+  @override
+  String get auditMcpCallDetailsUnavailable => 'Szczegóły niedostępne';
+
+  @override
   String get auditDetailAccount => 'Konto';
 
   @override

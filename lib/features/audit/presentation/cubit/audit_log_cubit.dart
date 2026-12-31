@@ -258,7 +258,13 @@ class AuditLogCubit extends Cubit<AuditLogState> {
       page,
       scopedVaultId: _scopedVaultId,
     );
-    return names.merge(AuditPresentationNames(reasons: reasons));
+    final mcpCallDetails = await presentationResolver.resolveMcpCallDetails(
+      page,
+      scopedVaultId: _scopedVaultId,
+    );
+    return names.merge(
+      AuditPresentationNames(reasons: reasons, mcpCallDetails: mcpCallDetails),
+    );
   }
 
   AuditPresentationNames _namesFromState() => AuditPresentationNames(
@@ -268,6 +274,9 @@ class AuditLogCubit extends Cubit<AuditLogState> {
     entryLogins: state.entryLogins,
     members: state.memberNames,
     reasons: {for (final entry in state.entries) entry.id: ?entry.agentReason},
+    mcpCallDetails: {
+      for (final entry in state.entries) entry.id: ?entry.mcpCallDetails,
+    },
   );
 
   AuditPresentationNames _mergeNames(
