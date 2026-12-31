@@ -10,20 +10,20 @@ class FakeSubmissionRepository implements SubmissionReviewRepository {
     this.pending = const [],
     this.trashed = const [],
     this.reviews = const {},
-    this.siteHosts = const {},
+    this.labels = const {},
     this.access = SubmissionAgentAccess.none,
   });
 
   List<SubmissionListItem> pending;
   List<SubmissionListItem> trashed;
   Map<String, SubmissionReview> reviews;
-  Map<String, String> siteHosts;
+  Map<String, SubmissionCardLabels> labels;
   SubmissionAgentAccess access;
 
   /// Thrown by the next open, approval or deny when set.
   SubmissionException? failure;
   Completer<void>? openGate;
-  Completer<void>? sitesGate;
+  Completer<void>? labelsGate;
   final calls = <String>[];
   int clears = 0;
 
@@ -43,14 +43,14 @@ class FakeSubmissionRepository implements SubmissionReviewRepository {
   }
 
   @override
-  Future<Map<String, String>> sites(
+  Future<Map<String, SubmissionCardLabels>> cardLabels(
     List<String> submissionIds, {
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
-    await sitesGate?.future;
+    await labelsGate?.future;
     return {
       for (final id in submissionIds)
-        if (siteHosts.containsKey(id)) id: siteHosts[id]!,
+        if (labels.containsKey(id)) id: labels[id]!,
     };
   }
 

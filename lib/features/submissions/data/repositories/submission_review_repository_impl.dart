@@ -142,7 +142,7 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
   }
 
   @override
-  Future<Map<String, String>> sites(
+  Future<Map<String, SubmissionCardLabels>> cardLabels(
     List<String> submissionIds, {
     required core.SecretKeyHandle memberPrivateKey,
   }) async {
@@ -150,23 +150,34 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
     final clears = _clears;
     final versions = {for (final id in submissionIds) id: _version(id)};
     final authority = await _authority(memberPrivateKey);
-    final pending = await _guard(
-      () => _remote.list(SubmissionListState.pending),
-    );
+    final listed = [
+      for (final state in SubmissionListState.values)
+        ...await _guard(() => _remote.list(state)),
+    ];
     final keys = await _guard(() => _openApproverKeys(authority));
-    final sites = <String, String>{};
+    final labels = <String, SubmissionCardLabels>{};
     try {
       for (final id in submissionIds) {
         try {
           final opened = await _guard(
-            () => _open(id, authority, pendingList: pending, sharedKeys: keys),
+            () => _open(id, authority, listedItems: listed, sharedKeys: keys),
           );
-          final host = submissionHost(opened.payload.url);
-          if (host != null) sites[id] = host;
+          final target = opened.isUpdate
+              ? await _targetPresentation(opened.target)
+              : null;
+          labels[id] = SubmissionCardLabels(
+            entryLabel: target?.label ?? opened.payload.label,
+            host: submissionHost(opened.payload.url),
+            target: target,
+          );
         } on SubmissionException catch (error) {
           if (error.kind == SubmissionErrorKind.locked) rethrow;
+          if (error.kind == SubmissionErrorKind.unverified ||
+              error.kind == SubmissionErrorKind.decided) {
+            labels[id] = const SubmissionCardLabels();
+          }
           // One unreadable submission never hides the rest of the list.
-          AppLogger.w('Submissions', 'Submission site unavailable');
+          AppLogger.w('Submissions', 'Submission labels unavailable');
         }
       }
     } finally {
@@ -175,9 +186,9 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
     if (clears != _clears) {
       throw const SubmissionException(SubmissionErrorKind.locked);
     }
-    // A submission decided while its site was read never gets it back.
-    sites.removeWhere((id, _) => _version(id) != versions[id]);
-    return sites;
+    // A submission decided while its labels were read never gets them back.
+    labels.removeWhere((id, _) => _version(id) != versions[id]);
+    return labels;
   }
 
   @override
@@ -390,6 +401,8 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
           icon: snapshot.secret['iconReference'] as String? ?? '',
           type: type,
           content: merged.content,
+          // A bare or non-web address must not gain an AutoFill domain.
+          useContentUrlDomain: true,
           agentVisibilityPolicy: merged.policy,
           memberPrivateKey: memberPrivateKey,
           commit: (prepared) async {
@@ -439,20 +452,19 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
     _decided(submissionId);
   }
 
-  /// Opens one pending submission. The pending list authorizes the Agent
-  /// identity; the core verifies the Agent signature over the target and the
-  /// payload against the contract before returning plaintext.
+  /// Opens one submission from [listedItems], by default the pending list. The
+  /// authorized list names the Agent identity; the core verifies the Agent
+  /// signature over the target and the payload against the contract before
+  /// returning plaintext.
   Future<_OpenedSubmission> _open(
     String submissionId,
     _SessionAuthority authority, {
-    List<Map<String, dynamic>>? pendingList,
+    List<Map<String, dynamic>>? listedItems,
     _ApproverKeys? sharedKeys,
   }) async {
-    final pending =
-        pendingList ?? await _remote.list(SubmissionListState.pending);
-    final listed = pending.where(
-      (item) => item['submissionId'] == submissionId,
-    );
+    final items =
+        listedItems ?? await _remote.list(SubmissionListState.pending);
+    final listed = items.where((item) => item['submissionId'] == submissionId);
     if (listed.length != 1 || listed.single['agentId'] is! String) {
       throw const SubmissionException(SubmissionErrorKind.decided);
     }

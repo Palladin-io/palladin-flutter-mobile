@@ -47,21 +47,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifTitleEntryShareReceived => 'Shared copy received';
 
   @override
-  String get notifSubEntryShareReceived =>
-      'The recipient’s app confirmed the first display.';
-
-  @override
-  String get notifRowShare => 'Link';
-
-  @override
-  String get notifRowConfirmation => 'Receipt';
+  String get notifSubEntryShareReceived => 'Displayed in the recipient’s app';
 
   @override
   String get auditDetailSharing => 'Link';
-
-  @override
-  String get notifDisplayNotReadProof =>
-      'Display confirmed — not proof of reading.';
 
   @override
   String get auditEventEntryShareCreated => 'Sharing link created';
@@ -2421,13 +2410,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orgGrantRowReason => 'Reason';
 
   @override
-  String get orgGrantRowDenyReason => 'Deny reason';
-
-  @override
   String get orgGrantSupersededReason => 'Replaced by a FULL grant';
-
-  @override
-  String get orgGrantRowRevokeReason => 'Revoke reason';
 
   @override
   String get orgGrantActorSystem => 'System';
@@ -2999,28 +2982,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifRowReason => 'Reason';
 
   @override
-  String get notifRowHostIp => 'Host · Ip';
-
-  @override
-  String get notifRowError => 'Error';
-
-  @override
-  String get notifRowAttempts => 'Attempts';
-
-  @override
-  String get notifRowNote => 'Note';
-
-  @override
-  String get notifRowAccess => 'Access';
+  String get notifRowHostIp => 'Host · IP';
 
   @override
   String get notifRowBy => 'By';
-
-  @override
-  String get notifRowAgentId => 'Agent Id';
-
-  @override
-  String get notifRowPublicKey => 'Public key';
 
   @override
   String get notifRowType => 'Type';
@@ -6240,6 +6205,90 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notifRowUsername => 'Username';
+
+  @override
+  String get notifRowAgent => 'Agent';
+
+  @override
+  String get notifRowHost => 'Host';
+
+  @override
+  String get notifRowIp => 'IP';
+
+  @override
+  String get notifRowReceived => 'Received';
+
+  @override
+  String get notifRowRemoved => 'Revoked';
+
+  @override
+  String get notifRowReady => 'Ready';
+
+  @override
+  String get notifRowTip => 'Tip';
+
+  @override
+  String get notifRowServer => 'Server';
+
+  @override
+  String get notifRowChanges => 'Changes';
+
+  @override
+  String get notifRowStatus => 'Status';
+
+  @override
+  String get notifTitleSubmissionApproved => 'Submission approved';
+
+  @override
+  String get notifTitleSubmissionDenied => 'Submission denied';
+
+  @override
+  String get notifTitleAgentDeactivated => 'Agent deactivated';
+
+  @override
+  String get notifTitleMcpCatalogPending => 'Catalog change';
+
+  @override
+  String get notifTitleMcpReconnectRequired => 'Reconnect required';
+
+  @override
+  String get notifTitleMcpReconnected => 'MCP server reconnected';
+
+  @override
+  String get notifSubMcpServer => 'MCP server';
+
+  @override
+  String notifSubMcpCatalogPending(String agent) {
+    return 'Detected by $agent';
+  }
+
+  @override
+  String notifSubMcpReconnectRequired(String agent) {
+    return 'Reported by $agent';
+  }
+
+  @override
+  String notifSubMcpReconnected(String agent) {
+    return 'Reconnected by $agent';
+  }
+
+  @override
+  String get notifMcpStatusReconnect => 'Reconnect required';
+
+  @override
+  String get notifMcpStatusConnected => 'Connected';
+
+  @override
+  String get notifFailureLoginRejected => 'Login rejected';
+
+  @override
+  String get notifFailureAuthFailed => 'Authentication failed';
+
+  @override
+  String get notifFailureManual => 'Reported by the agent';
+
+  @override
   String get notifRowProposal => 'Proposal';
 
   @override
@@ -6659,9 +6708,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String guardiansRotationSubtitle(String agent) {
     return '$agent lost access';
   }
-
-  @override
-  String get guardiansRotationWhere => 'Rotation';
 
   @override
   String get guardiansRotationWeb => 'In the web panel';

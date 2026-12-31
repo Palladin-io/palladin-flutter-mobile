@@ -366,9 +366,9 @@ void main() {
     }
   });
 
-  test('a decision during the site read drops its host', () async {
+  test('a decision during the label read drops its labels', () async {
     remote.detailGate = Completer<void>();
-    final reading = repository.sites([
+    final reading = repository.cardLabels([
       _submissionId,
     ], memberPrivateKey: memberKey);
     await Future<void>.delayed(Duration.zero);
@@ -377,16 +377,17 @@ void main() {
     expect(await reading, isEmpty);
   });
 
-  test('one unreadable submission does not hide the other sites', () async {
+  test('one unreadable submission does not hide the others', () async {
     remote.pending.add({
       'submissionId': '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f',
       'agentId': _agentId,
     });
-    final sites = await repository.sites([
+    final labels = await repository.cardLabels([
       '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f',
       _submissionId,
     ], memberPrivateKey: memberKey);
-    expect(sites, {_submissionId: 'login.example.com'});
+    expect(labels[_submissionId]?.host, 'login.example.com');
+    expect(labels['0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f']?.host, isNull);
   });
 }
 
@@ -485,8 +486,10 @@ class _Canonical extends Mock implements CanonicalEntryDetailService {
     required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
+    bool useContentUrlDomain = false,
     CanonicalUpdateCommitter? commit,
   }) async {
+    expect(useContentUrlDomain, isTrue);
     this.content = content;
     final response = await commit!(
       CanonicalPreparedUpdate(

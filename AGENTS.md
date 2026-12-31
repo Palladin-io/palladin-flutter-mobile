@@ -287,6 +287,7 @@ These belong conceptually to `core` but currently sit in a feature folder. Reuse
 | `ApiKeyStatusBadge` | `lib/features/api_keys/presentation/widgets/api_key_status_badge.dart` | Outlined status badge (active/revoked), composed from `StatusBadge` |
 | `AgentCard` | `lib/features/agents/presentation/widgets/agent_card.dart` | Tappable agent identity/type/status row; lifecycle dates belong in Details |
 | `AgentKeyProtectionHint` + `agentKeyProtectionText` | `lib/features/agents/presentation/widgets/agent_key_protection_row.dart` | Localized key-protection tier (Hardened/Convenience) and tap-to-explain Tooltip. Used by Agent details and Agent approval (not grant approval); informational only, never a grant restriction |
+| `InlineLink` | `lib/core/widgets/inline_link.dart` | Makes a name or avatar inside a card open what it names. Used by `GrantDetailRow`, `NotificationCard` |
 | `GrantDetailRow` | `lib/features/grants/presentation/widgets/org_grant_card.dart` (exported) | Fixed 76px label column + value text row. Used by `OrgGrantCard`, `NotificationCard` |
 | `EmergencyKitStep` | `lib/features/secret_key/presentation/widgets/emergency_kit_step.dart` | Mandatory save-your-Emergency-Kit step (local PDF + share sheet, confirm before Continue). Reused by registration and recovery |
 

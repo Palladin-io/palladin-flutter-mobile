@@ -299,7 +299,8 @@ class ActivityPreviewStore
     'entry-api': 'exec',
   };
   static const _demoReasons = {
-    'entry-github': 'Deploy to staging after PR #42 merged - I need to run gh release create and publish the build artifacts for version 0.16.0.',
+    'entry-github':
+        'Deploy to staging after PR #42 merged - I need to run gh release create and publish the build artifacts for version 0.16.0.',
     'entry-notion': 'Update the sprint planning page with the release notes.',
     'entry-api': 'Scheduled API key smoke test for today.',
   };
@@ -683,7 +684,6 @@ class ActivityPreviewStore
           'reason': 'Sign in to complete the requested workspace task.',
           'host': 'studio-mac',
           'ip': '192.0.2.14',
-          'keyHint': 'DEMOREVW…C12345',
         },
       ),
     );

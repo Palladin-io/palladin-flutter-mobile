@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 
 import '../../../../config/env_config.dart';
@@ -112,7 +113,7 @@ class NotificationSignalRService {
         .withAutomaticReconnect()
         .build();
 
-    connection.on('ReceiveNotification', _handleNotification);
+    connection.on('ReceiveNotification', handleNotification);
     connection.on('ReceiveVaultSyncInvalidation', _handleVaultSyncInvalidation);
     connection.onreconnected(({connectionId}) => onReconnected?.call());
 
@@ -142,31 +143,18 @@ class NotificationSignalRService {
     }
   }
 
-  void _handleNotification(List<Object?>? arguments) {
-    // arguments: [type (String), payload (Map: type/title/body/data/timestamp)]
-    if (arguments == null || arguments.isEmpty) return;
-
-    final typeFromArg = arguments[0] is String ? arguments[0] as String : null;
-    final payload = arguments.length > 1 ? arguments[1] : null;
-
-    final data = <String, dynamic>{};
-    String? type = typeFromArg;
-    if (payload is Map) {
-      type ??= payload['type'] as String?;
-      final rawData = payload['data'];
-      if (rawData is Map) {
-        rawData.forEach((key, value) {
-          if (value != null) data['$key'] = value;
-        });
-      }
-    }
-    if (type == null) return;
-
-    // Reuse the same mapping as FCM (type lives at the top level here, so we
-    // fold it into the data map that PushMessage.fromData reads). Title/body
-    // are carried through so the app can surface a visible in-app banner —
-    // SignalR has no OS-level notification of its own (unlike FCM).
-    final message = PushMessage.fromData({...data, 'type': type});
+  /// Handles `ReceiveNotification(type, payload)`. The structural fields sit at
+  /// the top level of the payload; `titleKey` and `metadata` are never used.
+  @visibleForTesting
+  void handleNotification(List<Object?>? arguments) {
+    if (arguments == null || arguments.length < 2) return;
+    final payload = arguments[1];
+    if (payload is! Map) return;
+    final message = PushMessage.fromData({
+      'type': arguments[0],
+      for (final key in const ['category', 'subjectId', 'occurredAt'])
+        key: payload[key],
+    });
     if (message == null) return;
     AppLogger.d('SignalR', 'Structural notification received');
     onNotification?.call(message);

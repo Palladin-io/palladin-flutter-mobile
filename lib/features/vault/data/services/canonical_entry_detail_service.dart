@@ -1041,6 +1041,7 @@ class CanonicalEntryDetailService
     required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
+    bool useContentUrlDomain = false,
     CanonicalUpdateCommitter? commit,
   }) async {
     core.SecretKeyHandle? vaultKey;
@@ -1132,6 +1133,7 @@ class CanonicalEntryDetailService
           content: content,
           policyOverride: agentVisibilityPolicy,
           agentLabelOverride: agentLabel,
+          useContentUrlDomain: useContentUrlDomain,
           organizationId: organizationId,
           generation: generation,
           epoch: epoch,
@@ -1172,6 +1174,7 @@ class CanonicalEntryDetailService
     required Map<String, dynamic> content,
     required AgentVisibilityPolicy? policyOverride,
     required String? agentLabelOverride,
+    required bool useContentUrlDomain,
     required String organizationId,
     required int generation,
     required Map<String, dynamic> epoch,
@@ -1236,6 +1239,7 @@ class CanonicalEntryDetailService
         color: colorOverride ?? snapshot.secret['color'] as String?,
         content: content,
         policy: policy,
+        useContentUrlDomain: useContentUrlDomain,
       );
       final previous = snapshot.canonicalSecret;
       final nextDiscovery = VaultPlaintextCodec.agentDiscovery(canonicalSecret);
@@ -1916,6 +1920,7 @@ class CanonicalEntryDetailService
     String? color,
     required Map<String, dynamic> content,
     required AgentVisibilityPolicy policy,
+    bool useContentUrlDomain = false,
   }) {
     if (type == EntryType.script) {
       final execution = content['execution'];
@@ -1960,7 +1965,9 @@ class CanonicalEntryDetailService
         username: content['username'] as String,
         password: content['password'] as String,
         url: content['url'] as String?,
-        urlDomain: _domain(content['url'] as String? ?? ''),
+        urlDomain: useContentUrlDomain
+            ? content['urlDomain'] as String?
+            : _domain(content['url'] as String? ?? ''),
         totp: switch (content['totp']) {
           null => null,
           final Map config => CredentialSecretContent.canonicalTotp(config),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mobile_palladin/core/theme/app_colors.dart';
 import 'package:mobile_palladin/features/notifications/data/services/notification_presentation_resolver.dart';
@@ -13,6 +14,8 @@ import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 class _Index extends Mock implements MemberIndexReader {}
 
 void main() {
+  setUpAll(initializeDateFormatting);
+
   test(
     'receipt labels resolve only from the active local index and redact on lock',
     () async {
@@ -112,17 +115,18 @@ void main() {
               ? 'Shared copy received'
               : 'Odebrano udostępnioną kopię',
         );
-        expect(notificationSubtitle(l10n, receipt), isNotEmpty);
+        expect(notificationSubtitle(l10n, receipt), (
+          before: locale == 'en'
+              ? 'Displayed in the recipient’s app'
+              : 'Wyświetlono w aplikacji odbiorcy',
+          agent: null,
+          after: '',
+        ));
         final rows = notificationRows(l10n, receipt);
         expect(rows, hasLength(4));
-        expect(rows.first.value, 'Local entry · Local vault');
-        expect(rows[2].value, '00112233…ddeeff');
-        expect(
-          rows.last.value,
-          locale == 'en'
-              ? 'Display confirmed — not proof of reading.'
-              : 'Potwierdzono wyświetlenie — nie przeczytanie.',
-        );
+        expect(rows.first.value, 'Local entry');
+        expect(rows[2].value, 'Local vault');
+        expect(rows.last.value, contains('2026'));
         expect(
           rows.map((row) => row.value),
           isNot(contains('Must not appear')),

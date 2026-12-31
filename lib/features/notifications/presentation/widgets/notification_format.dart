@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../agents/presentation/widgets/agent_format.dart';
 import '../../../grants/domain/entities/grant_method.dart';
 import '../../../grants/presentation/grant_method_label.dart';
 import '../../../grants/presentation/widgets/grant_format.dart';
@@ -23,10 +25,13 @@ const notificationFilterTypes = <String>[
   'grant_pending',
   'agent_pending',
   'credential_stale',
+  'submission_approved',
+  'submission_denied',
   'grant_approved',
   'grant_denied',
   'grant_revoked',
   'agent_approved',
+  'agent_deactivated',
   'entry_share_received',
 ];
 
@@ -40,6 +45,8 @@ String notificationTypeName(AppLocalizations l10n, String type) {
       return l10n.notifTitleAgentPending;
     case 'agent_approved':
       return l10n.notifTitleAgentApproved;
+    case 'agent_deactivated':
+      return l10n.notifTitleAgentDeactivated;
     case 'grant_revoked':
       return l10n.notifTitleGrantRevoked;
     case 'grant_approved':
@@ -54,6 +61,16 @@ String notificationTypeName(AppLocalizations l10n, String type) {
       return l10n.notifTitleSubmissionPending;
     case 'submission_resolved':
       return l10n.notifTitleSubmissionResolved;
+    case 'submission_approved':
+      return l10n.notifTitleSubmissionApproved;
+    case 'submission_denied':
+      return l10n.notifTitleSubmissionDenied;
+    case 'mcp_catalog_pending':
+      return l10n.notifTitleMcpCatalogPending;
+    case 'mcp_reconnect_required':
+      return l10n.notifTitleMcpReconnectRequired;
+    case 'mcp_reconnected':
+      return l10n.notifTitleMcpReconnected;
     case 'key_rotation_required':
       return l10n.guardiansRotationTitle;
     default:
@@ -66,199 +83,233 @@ String notificationTypeName(AppLocalizations l10n, String type) {
 String notificationTitle(AppLocalizations l10n, InboxNotification n) =>
     notificationTypeName(l10n, n.type);
 
-/// Subtitle under the type title — carries the agent name / context. Agent-
-/// centric cards fall back to "Unknown agent" when the name is empty (e.g.
-/// agent registered via `search`); grant cards use the softer "An agent".
-String notificationSubtitle(AppLocalizations l10n, InboxNotification n) {
-  final agent = _name(n, 'agentName', l10n.notifUnnamedAgent);
-  final agentOrUnknown = _name(n, 'agentName', l10n.notifUnknownAgent);
+/// Subtitle under the type title, split around the Agent name so the card can
+/// emphasize and link it. [agent] is null when the subtitle names no Agent.
+/// Agent-centric cards fall back to "Unknown agent" when the name is empty;
+/// the others use the softer "An agent".
+({String before, String? agent, String after}) notificationSubtitle(
+  AppLocalizations l10n,
+  InboxNotification n,
+) {
+  final name = _str(n, 'agentName');
+  final agent = name ?? l10n.notifUnnamedAgent;
+  ({String before, String? agent, String after}) around(
+    String Function(String agent) text, [
+    String? label,
+  ]) {
+    const mark = '\u0000';
+    final parts = text(mark).split(mark);
+    return (before: parts.first, agent: label ?? agent, after: parts.last);
+  }
+
+  ({String before, String? agent, String after}) plain(String text) =>
+      (before: text, agent: null, after: '');
+
   switch (n.type) {
     case 'entry_share_received':
-      return l10n.notifSubEntryShareReceived;
+      return plain(l10n.notifSubEntryShareReceived);
     case 'grant_pending':
-      return l10n.notifSubGrantPending(agent);
+      return around(l10n.notifSubGrantPending);
     case 'agent_pending':
-      return l10n.notifSubAgentPending(agentOrUnknown);
+      return around(l10n.notifSubAgentPending, name ?? l10n.notifUnknownAgent);
     case 'agent_approved':
-      return l10n.notifSubAgentApproved(agentOrUnknown);
+    case 'agent_deactivated':
+      return around(l10n.notifSubAgentApproved, name ?? l10n.notifUnknownAgent);
     case 'credential_stale':
-      return l10n.notifSubCredentialStale(agent);
+      return around(l10n.notifSubCredentialStale);
     case 'submission_pending':
-      return l10n.notifSubSubmissionPending(agent);
+    case 'submission_approved':
+    case 'submission_denied':
+      return around(l10n.notifSubSubmissionPending);
     case 'submission_resolved':
-      return agent;
-    case 'key_rotation_required':
-      return l10n.guardiansRotationSubtitle(agent);
     case 'grant_revoked':
     case 'grant_approved':
     case 'grant_denied':
-      return l10n.notifSubGrantUpdate(agent);
+      return around(l10n.notifSubGrantUpdate);
+    case 'key_rotation_required':
+      return around(l10n.guardiansRotationSubtitle);
+    case 'mcp_catalog_pending':
+      return name == null
+          ? plain(l10n.notifSubMcpServer)
+          : around(l10n.notifSubMcpCatalogPending);
+    case 'mcp_reconnect_required':
+      return name == null
+          ? plain(l10n.notifSubMcpServer)
+          : around(l10n.notifSubMcpReconnectRequired);
+    case 'mcp_reconnected':
+      return name == null
+          ? plain(l10n.notifSubMcpServer)
+          : around(l10n.notifSubMcpReconnected);
     default:
-      return '';
+      return plain('');
   }
 }
 
-/// Detail rows shown inside the card body, label → value, value names bold.
+/// What a card row's value opens when the target is known.
+enum NotificationRowLink { agent, entry }
+
+/// One detail row of a notification card.
+class NotificationRow {
+  const NotificationRow(
+    this.label,
+    this.value, {
+    this.link,
+    this.isWebsite = false,
+  });
+
+  final String label;
+  final String value;
+  final NotificationRowLink? link;
+
+  /// The value is a website host and may carry its icon.
+  final bool isWebsite;
+}
+
+/// Detail rows shown inside the card body, label → value.
 ///
 /// Every card renders EXACTLY 4 rows with a fixed label set per type, so all
 /// cards line up at the same height. A missing value shows the "—" placeholder
-/// rather than dropping the row.
-List<({String label, String value})> notificationRows(
+/// rather than dropping the row, and never an id.
+List<NotificationRow> notificationRows(
   AppLocalizations l10n,
   InboxNotification n,
 ) {
   final dash = l10n.notifPlaceholder;
-  String row(String key) => _str(n, key) ?? dash;
-  String methods() {
+  NotificationRow row(String label, String key) =>
+      NotificationRow(label, _str(n, key) ?? dash);
+
+  final vault = _str(n, 'vaultName');
+  final entry = _str(n, 'entryLabel');
+  final entryLink = entry == null ? null : NotificationRowLink.entry;
+  final entryAndVault = NotificationRow(
+    l10n.notifRowEntry,
+    [entry ?? dash, ?vault].join(' · '),
+    link: entryLink,
+  );
+  final username = row(l10n.notifRowUsername, 'entryUsername');
+  final vaultRow = row(l10n.orgGrantRowVault, 'vaultName');
+  final reason = row(l10n.notifRowReason, 'reason');
+  final by = row(l10n.notifRowBy, 'actorName');
+  final hostIp = NotificationRow(l10n.notifRowHostIp, _hostIp(n) ?? dash);
+
+  NotificationRow methods() {
     final parsed = parseGrantMethods(_str(n, 'methods'));
-    return parsed.isEmpty ? row('methods') : grantMethodsSummary(l10n, parsed);
+    return parsed.isEmpty
+        ? row(l10n.notifRowMethods, 'methods')
+        : NotificationRow(
+            l10n.notifRowMethods,
+            grantMethodsSummary(l10n, parsed),
+          );
   }
 
-  final entry = _entryLabel(l10n, n);
+  NotificationRow agent() => NotificationRow(
+    l10n.notifRowAgent,
+    _str(n, 'agentName') ?? l10n.notifUnknownAgent,
+    link: NotificationRowLink.agent,
+  );
+  NotificationRow agentType() => NotificationRow(
+    l10n.notifRowType,
+    agentTypeLabel(l10n, _str(n, 'agentType')) ?? dash,
+  );
+  NotificationRow proposal() => NotificationRow(
+    l10n.notifRowProposal,
+    switch (_str(n, 'submissionKind')) {
+      'update' || '2' => l10n.submissionKindUpdate,
+      'new' || '1' => l10n.submissionKindNew,
+      _ => dash,
+    },
+  );
+  NotificationRow website() => NotificationRow(
+    l10n.notifRowWebsite,
+    _str(n, 'submissionSite') ?? _str(n, 'entryHost') ?? dash,
+    isWebsite: true,
+  );
+  NotificationRow server() =>
+      NotificationRow(l10n.notifRowServer, entry ?? dash, link: entryLink);
 
-  switch (n.type) {
-    case 'entry_share_received':
-      final shareId = _str(n, 'shareId');
-      return [
-        (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
-        (
-          label: l10n.notifRowShare,
-          value: shareId == null ? dash : _shortId(shareId),
-        ),
-        (
-          label: l10n.notifRowConfirmation,
-          value: l10n.notifDisplayNotReadProof,
-        ),
-      ];
-    case 'grant_pending':
-      return [
-        (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
-        (label: l10n.notifRowMethods, value: methods()),
-        (label: l10n.notifRowReason, value: row('reason')),
-      ];
-    case 'agent_pending':
-      return _agentRows(l10n, n);
-    case 'key_rotation_required':
-      return [
-        (label: l10n.guardiansVaultsTab, value: row('rotationVaults')),
-        (label: l10n.guardiansRotationWhere, value: l10n.guardiansRotationWeb),
-      ];
-    case 'submission_pending':
-    case 'submission_resolved':
-      return [
-        (
-          label: l10n.notifRowProposal,
-          value: switch (_str(n, 'submissionKind')) {
-            'update' => l10n.submissionKindUpdate,
-            'new' => l10n.submissionKindNew,
-            _ => dash,
-          },
-        ),
-        (
-          label: l10n.notifRowType,
-          value: switch (_str(n, 'submissionEntryType')) {
-            'key' => l10n.submissionTypeKey,
-            'credential' => l10n.submissionTypeCredential,
-            _ => dash,
-          },
-        ),
-        (label: l10n.notifRowWebsite, value: row('submissionSite')),
-      ];
-    case 'agent_approved':
-      // Approved record (web parity): Agent Id first, no public key, type,
-      // host·ip, approver ("By") last.
-      return [
-        (label: l10n.notifRowAgentId, value: _str(n, 'agentId') ?? dash),
-        (label: l10n.notifRowType, value: row('agentType')),
-        (label: l10n.notifRowHostIp, value: _hostIp(n) ?? dash),
-        (label: l10n.notifRowBy, value: row('actorName')),
-      ];
-    case 'credential_stale':
-      // Backend sends `errorHint` (human-readable failure reason), optional
-      // `note` (agent's free-text) and `host` (where it failed). The agent is
-      // already in the subtitle ("reported by …"), so Host · Ip is the useful
-      // fourth field rather than a duplicate Agent row.
-      return [
-        (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.notifRowReason, value: row('errorHint')),
-        (label: l10n.notifRowNote, value: row('note')),
-        (label: l10n.notifRowHostIp, value: _hostIp(n) ?? dash),
-      ];
-    case 'grant_approved':
-      return [
-        (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.notifRowMethods, value: methods()),
-        (label: l10n.notifRowReason, value: row('reason')),
-        (label: l10n.notifRowBy, value: row('actorName')),
-      ];
-    case 'grant_denied':
-      return [
-        (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.notifRowMethods, value: methods()),
-        (label: l10n.notifRowReason, value: row('denyReason')),
-        (label: l10n.notifRowBy, value: row('actorName')),
-      ];
-    case 'grant_revoked':
-      return [
-        (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
-        (label: l10n.notifRowReason, value: row('reason')),
-        (label: l10n.notifRowBy, value: row('actorName')),
-      ];
-    default:
-      return [
-        (label: l10n.notifRowEntry, value: entry.isEmpty ? dash : entry),
-        (label: l10n.entryUsernameLabel, value: row('entryUsername')),
-        (label: l10n.notifRowReason, value: row('reason')),
-        (label: l10n.notifRowBy, value: row('actorName')),
-      ];
-  }
+  return switch (n.type) {
+    'entry_share_received' => [
+      NotificationRow(l10n.notifRowEntry, entry ?? dash, link: entryLink),
+      username,
+      vaultRow,
+      NotificationRow(
+        l10n.notifRowReceived,
+        DateFormat.yMMMd(l10n.localeName).format(n.occurredAt.toLocal()),
+      ),
+    ],
+    'grant_pending' => [entryAndVault, username, methods(), reason],
+    'grant_approved' => [entryAndVault, methods(), reason, by],
+    'grant_denied' => [
+      entryAndVault,
+      methods(),
+      row(l10n.notifRowReason, 'denyReason'),
+      by,
+    ],
+    'agent_pending' => [
+      agent(),
+      agentType(),
+      row(l10n.notifRowHost, 'host'),
+      row(l10n.notifRowIp, 'ip'),
+    ],
+    'agent_approved' ||
+    'agent_deactivated' => [agent(), agentType(), hostIp, by],
+    'credential_stale' => [
+      entryAndVault,
+      username,
+      NotificationRow(l10n.notifRowReason, switch (_str(n, 'errorHint')) {
+        'login_rejected' => l10n.notifFailureLoginRejected,
+        'auth_failed' => l10n.notifFailureAuthFailed,
+        'manual' => l10n.notifFailureManual,
+        _ => dash,
+      }),
+      hostIp,
+    ],
+    'submission_pending' || 'submission_resolved' => [
+      entryAndVault,
+      proposal(),
+      NotificationRow(l10n.notifRowType, switch (_str(
+        n,
+        'submissionEntryType',
+      )) {
+        'key' => l10n.submissionTypeKey,
+        'credential' => l10n.submissionTypeCredential,
+        _ => dash,
+      }),
+      website(),
+    ],
+    'submission_approved' ||
+    'submission_denied' => [entryAndVault, proposal(), website(), by],
+    'key_rotation_required' => [
+      row(l10n.notifRowRemoved, 'agentName'),
+      row(l10n.guardiansVaultsTab, 'rotationVaults'),
+      NotificationRow(l10n.notifRowReady, dash),
+      NotificationRow(l10n.notifRowTip, l10n.guardiansRotationWeb),
+    ],
+    'mcp_catalog_pending' => [
+      server(),
+      row(l10n.notifRowHost, 'entryHost'),
+      NotificationRow(l10n.notifRowChanges, dash),
+      vaultRow,
+    ],
+    'mcp_reconnect_required' || 'mcp_reconnected' => [
+      server(),
+      row(l10n.notifRowHost, 'entryHost'),
+      NotificationRow(
+        l10n.notifRowStatus,
+        n.type == 'mcp_reconnected'
+            ? l10n.notifMcpStatusConnected
+            : l10n.notifMcpStatusReconnect,
+      ),
+      vaultRow,
+    ],
+    _ => [entryAndVault, username, reason, by],
+  };
 }
 
-/// Agent identity rows (web parity) — Public key → Agent Id → Type →
-/// Host · Ip. Missing values fall back to the "—" placeholder so the card
-/// stays a fixed height. The public key surfaces under a "Public key" label,
-/// never a vague "key".
-List<({String label, String value})> _agentRows(
-  AppLocalizations l10n,
-  InboxNotification n,
-) {
-  final dash = l10n.notifPlaceholder;
-  return [
-    (label: l10n.notifRowPublicKey, value: _keyHint(n) ?? dash),
-    (label: l10n.notifRowAgentId, value: _str(n, 'agentId') ?? dash),
-    (label: l10n.notifRowType, value: _str(n, 'agentType') ?? dash),
-    (label: l10n.notifRowHostIp, value: _hostIp(n) ?? dash),
-  ];
-}
-
-/// Combines host + IP into one "host · ip" value (host shortened so a long
-/// FQDN never floods the row). Returns just whichever part is present, or null
-/// when neither is. Uses the "·" separator (same idiom as entry rows).
+/// Combines host + IP into one "host · ip" value, or whichever is present.
 String? _hostIp(InboxNotification n) {
-  final host = _str(n, 'host');
-  final ip = _str(n, 'ip');
-  final shortHost = host == null
-      ? null
-      : (host.length <= 28 ? host : '${host.substring(0, 27)}…');
-  if (shortHost != null && ip != null) return '$shortHost · $ip';
-  return shortHost ?? ip;
-}
-
-/// Public-key hint for display. The backend sends `keyHint` already shortened
-/// to the `prefix…suffix` form (root CLAUDE.md key-shortening standard), so it
-/// is rendered as-is. Falls back to shortening a raw `agentPublicKey` only if
-/// the backend ever sends the full key.
-String? _keyHint(InboxNotification n) {
-  final hint = _str(n, 'keyHint');
-  if (hint != null) return hint;
-  final key = _str(n, 'agentPublicKey');
-  if (key == null) return null;
-  return key.length <= 16
-      ? key
-      : '${key.substring(0, 8)}…${key.substring(key.length - 6)}';
+  final parts = [?_str(n, 'host'), ?_str(n, 'ip')];
+  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 /// Relative "5 min" style timestamp — reuses the grants formatter.
@@ -282,11 +333,16 @@ IconData notificationIcon(InboxNotification n) {
       return Icons.vpn_key_outlined;
     case 'agent_pending':
     case 'agent_approved':
+    case 'agent_deactivated':
       return Icons.smart_toy_outlined;
     case 'credential_stale':
       return Icons.error_outline;
     case 'key_rotation_required':
       return Icons.lock_reset;
+    case 'mcp_catalog_pending':
+    case 'mcp_reconnect_required':
+    case 'mcp_reconnected':
+      return Icons.dns_outlined;
     default:
       return Icons.notifications_outlined;
   }
@@ -315,8 +371,11 @@ bool notificationUsesAgentAvatar(InboxNotification n) {
     case 'grant_denied':
     case 'agent_pending':
     case 'agent_approved':
+    case 'agent_deactivated':
     case 'submission_pending':
     case 'submission_resolved':
+    case 'submission_approved':
+    case 'submission_denied':
       return true;
     default:
       return false;
@@ -404,6 +463,10 @@ NotificationDestination? notificationDeepLink(InboxNotification n) {
           return null;
       }
     case 'credential_stale':
+    case 'submission_approved':
+    case 'mcp_catalog_pending':
+    case 'mcp_reconnect_required':
+    case 'mcp_reconnected':
       final vaultId = _str(n, 'vaultId');
       final entryId = _str(n, 'entryId');
       return vaultId == null || entryId == null
@@ -428,6 +491,7 @@ NotificationViewTarget? notificationViewTarget(InboxNotification n) {
       return NotificationViewTarget.sharing;
     case 'agent_pending':
     case 'agent_approved':
+    case 'agent_deactivated':
       return NotificationViewTarget.agent;
     case 'grant_pending':
     case 'grant_denied':
@@ -443,6 +507,10 @@ NotificationViewTarget? notificationViewTarget(InboxNotification n) {
         _ => NotificationViewTarget.access,
       };
     case 'credential_stale':
+    case 'submission_approved':
+    case 'mcp_catalog_pending':
+    case 'mcp_reconnect_required':
+    case 'mcp_reconnected':
       return NotificationViewTarget.entry;
     default:
       return null;
@@ -474,24 +542,10 @@ String notificationErrorMessage(
 
 // ── helpers ─────────────────────────────────────────────────────────────
 
-String _entryLabel(AppLocalizations l10n, InboxNotification n) {
-  final entry = _str(n, 'entryLabel');
-  final vault = _str(n, 'vaultName');
-  if (entry == null) return '';
-  return vault == null ? entry : '$entry · $vault';
-}
-
 String? _str(InboxNotification n, String key) {
   final value = n.metadata[key];
   return value is String && value.trim().isNotEmpty ? value.trim() : null;
 }
-
-String _name(InboxNotification n, String key, String fallback) =>
-    _str(n, key) ?? fallback;
-
-String _shortId(String value) => value.length <= 15
-    ? value
-    : '${value.substring(0, 8)}…${value.substring(value.length - 6)}';
 
 String _humanize(String type) {
   return type

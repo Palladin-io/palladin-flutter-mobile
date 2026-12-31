@@ -1,8 +1,9 @@
-import '../../../../core/widgets/card_action_footer.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/card_action_footer.dart';
+import '../../../../core/widgets/inline_link.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../agents/presentation/widgets/agent_avatar.dart';
 import '../../../grants/presentation/widgets/org_grant_card.dart'
@@ -31,6 +32,8 @@ class NotificationCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.onTap,
+    this.onOpenAgent,
+    this.onOpenEntry,
     this.onPrimary,
     this.onSecondary,
     this.primaryLabel,
@@ -44,6 +47,10 @@ class NotificationCard extends StatelessWidget {
 
   final InboxNotification item;
   final VoidCallback onTap;
+
+  /// Opens the Agent or Entry the card names; null when it is not known.
+  final VoidCallback? onOpenAgent;
+  final VoidCallback? onOpenEntry;
 
   /// Primary footer button (Approve). Text-only — no icon, to avoid an
   /// icon/text mix across the footer actions.
@@ -102,7 +109,11 @@ class NotificationCard extends StatelessWidget {
                     AppSpacing.cardPadding,
                     AppSpacing.md,
                   ),
-                  child: _Header(item: item, glyphTint: glyphTint),
+                  child: _Header(
+                    item: item,
+                    glyphTint: glyphTint,
+                    onOpenAgent: onOpenAgent,
+                  ),
                 ),
               ),
             ),
@@ -127,7 +138,12 @@ class NotificationCard extends StatelessWidget {
                       GrantDetailRow(
                         label: rows[i].label,
                         value: rows[i].value,
-                        valueLeading: siteIcon != null && i == rows.length - 1
+                        onValueTap: switch (rows[i].link) {
+                          NotificationRowLink.agent => onOpenAgent,
+                          NotificationRowLink.entry => onOpenEntry,
+                          null => null,
+                        },
+                        valueLeading: siteIcon != null && rows[i].isWebsite
                             ? EntryListIcon.reference(
                                 icon: siteIcon,
                                 type: EntryType.credential,
@@ -137,9 +153,6 @@ class NotificationCard extends StatelessWidget {
                                 framed: false,
                               )
                             : null,
-                        maxLines: item.type == 'entry_share_received'
-                            ? null
-                            : 1,
                       ),
                     ],
                   ],
@@ -166,22 +179,48 @@ class NotificationCard extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.item, required this.glyphTint});
+  const _Header({
+    required this.item,
+    required this.glyphTint,
+    required this.onOpenAgent,
+  });
 
   final InboxNotification item;
   final Color glyphTint;
+  final VoidCallback? onOpenAgent;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final subtitle = notificationSubtitle(l10n, item);
-    final isSharingReceipt = item.type == 'entry_share_received';
-    final timestamp = Text(
-      notificationRelativeTime(l10n, item),
+    final onOpenAgent = this.onOpenAgent;
+    Widget agentLink(Widget child) => onOpenAgent == null
+        ? child
+        : InlineLink(onTap: onOpenAgent, child: child);
+    final subtitleText =
+        '${subtitle.before}${subtitle.agent ?? ''}${subtitle.after}';
+    final subtitleLine = Text.rich(
+      TextSpan(
+        text: subtitle.before,
+        children: [
+          TextSpan(
+            text: subtitle.agent,
+            style: onOpenAgent == null
+                ? null
+                : TextStyle(
+                    color: AppColors.onSurface(brightness),
+                    fontWeight: FontWeight.w500,
+                  ),
+          ),
+          TextSpan(text: subtitle.after),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: AppColors.onSurfaceSubtle(brightness),
-        fontSize: 10,
+        fontSize: 11,
       ),
     );
 
@@ -192,12 +231,14 @@ class _Header extends StatelessWidget {
         // deterministic tint) so the icon and color match the Agents screen;
         // non-agent cards (credential_stale) keep a tinted glyph chip.
         if (notificationUsesAgentAvatar(item))
-          AgentAvatar(
-            agentId: notificationAgentId(item),
-            name: notificationAgentName(item),
-            iconKey: notificationAgentIconKey(item),
-            iconColor: notificationAgentIconColor(item),
-            size: 36,
+          agentLink(
+            AgentAvatar(
+              agentId: notificationAgentId(item),
+              name: notificationAgentName(item),
+              iconKey: notificationAgentIconKey(item),
+              iconColor: notificationAgentIconColor(item),
+              size: 36,
+            ),
           )
         else
           Container(
@@ -218,41 +259,35 @@ class _Header extends StatelessWidget {
             children: [
               Text(
                 notificationTitle(l10n, item),
-                maxLines: isSharingReceipt ? null : 1,
-                overflow: isSharingReceipt
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: AppColors.onSurface(brightness),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (subtitle.isNotEmpty) ...[
+              if (subtitleText.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  subtitle,
-                  maxLines: isSharingReceipt ? null : 1,
-                  overflow: isSharingReceipt
-                      ? TextOverflow.visible
-                      : TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.onSurfaceSubtle(brightness),
-                    fontSize: 11,
-                  ),
+                Tooltip(
+                  message: subtitleText,
+                  excludeFromSemantics: true,
+                  child: subtitle.agent == null
+                      ? subtitleLine
+                      : agentLink(subtitleLine),
                 ),
-              ],
-              if (isSharingReceipt) ...[
-                const SizedBox(height: AppSpacing.innerGap),
-                timestamp,
               ],
             ],
           ),
         ),
-        if (!isSharingReceipt) ...[
-          const SizedBox(width: AppSpacing.innerGap),
-          timestamp,
-        ],
+        const SizedBox(width: AppSpacing.innerGap),
+        Text(
+          notificationRelativeTime(l10n, item),
+          style: TextStyle(
+            color: AppColors.onSurfaceSubtle(brightness),
+            fontSize: 10,
+          ),
+        ),
       ],
     );
   }

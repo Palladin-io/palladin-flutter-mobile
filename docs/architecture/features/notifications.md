@@ -15,12 +15,8 @@ select the same resource; Android controls its displayed tint.
 details. It uses the existing card and success token, not an Agent avatar or
 approval actions. Source Entry/Vault labels come only from the existing unlocked
 local resolver; forged presentation/deep links are ignored and lock redacts
-labels and destination ids. The share id is shown as `prefix…suffix`.
-
-Receipt text distinguishes display confirmation from proof of human reading.
-It wraps fully at 320px/150% text scale; the date sits below the subtitle so it
-cannot squeeze the explanation. `GrantDetailRow` allows unlimited lines for
-these details without changing other cards.
+labels and destination ids. The card shows Entry, Login, Vault and Received;
+the subtitle only says that the copy was displayed in the recipient's app.
 
 The backend creates this sender-only Inbox item after the first confirmed receipt
 only when selected by the sender. This adds no push, SignalR or email channel;
@@ -48,11 +44,33 @@ Details. Tests cover mounted EN/PL Inbox-to-tab navigation without initializing
 the secret editor, substituted Member loading and delayed security transitions;
 these are not real backend/device delivery tests.
 
+## Card properties (CVT-984)
+
+Every card shows exactly four one-line properties, defined per type in
+`notificationRows` and shared with the web panel and the extension. Names only:
+an unresolved value is "—" (or "Unknown agent"), never an id. Labels fit the
+76 px column in EN and PL (measured in Inter by `notification_card_test`); the
+column grows with the text scale. A cut value shows its full text on long press.
+
+The Agent name, avatar and Agent row open the Agent when `AgentsCubit` knows it;
+the Entry opens when its label came from the local Member index. The resolver
+takes Agent name, icon, type, host, IP and the approver of `agent_*` rows from
+the Agent directory. `submission_approved` / `submission_denied` carry an opaque
+`decidedBy`, resolved through the shared member directory with the same single
+repair as grant actors.
+
+MCP rows (`mcp_catalog_pending`, `mcp_reconnect_required`, `mcp_reconnected`)
+show only what the local index knows; the catalog change itself is reviewed on
+the web panel. The hub payload (`ReceiveNotification(type, payload)`) carries
+`category`, `subjectId` and `occurredAt` at its top level; `titleKey` and
+`metadata` are never read from it.
+
 ## Agent submissions
 
 `submission_pending` rows are resolved and decided by the submissions feature;
 see [submissions.md](submissions.md). Review / Deny act on pending rows,
-Restore on trashed ones. A decision collapses the card and badge locally with
+Restore on denied ones still in the trash. A decided submission stays in
+History as `submission_approved` or `submission_denied`; approved opens its Entry. A decision collapses the card and badge locally with
 `markResolvedLocally`; the authoritative refresh follows.
 
 ## Foreground repair and session fencing
