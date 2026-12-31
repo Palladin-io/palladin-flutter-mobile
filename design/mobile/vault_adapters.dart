@@ -532,6 +532,7 @@ class _Canonical with _Unsupported implements CanonicalEntryDetailService {
     required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
+    bool useContentUrlDomain = false,
     CanonicalUpdateCommitter? commit,
   }) async {
     if (agentVisibilityPolicy != null) {

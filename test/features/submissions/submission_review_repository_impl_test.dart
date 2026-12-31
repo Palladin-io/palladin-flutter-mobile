@@ -486,8 +486,10 @@ class _Canonical extends Mock implements CanonicalEntryDetailService {
     required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
+    bool useContentUrlDomain = false,
     CanonicalUpdateCommitter? commit,
   }) async {
+    expect(useContentUrlDomain, isTrue);
     this.content = content;
     final response = await commit!(
       CanonicalPreparedUpdate(

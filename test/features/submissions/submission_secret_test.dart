@@ -241,6 +241,19 @@ void main() {
       },
     );
 
+    test('only a web address changes the AutoFill domain', () {
+      String? domain(String url) =>
+          merge(_payload(content: {'url': url})).content['urlDomain']
+              as String?;
+      expect(domain('https://example.com/login'), 'example.com');
+      expect(domain('example.com'), isNull);
+      expect(domain('vnc://example.com'), isNull);
+      expect(
+        merge(_payload(content: {'password': 'new'})).content,
+        isNot(contains('urlDomain')),
+      );
+    });
+
     test('refuses a proposal for another Entry type', () {
       expect(
         () => merge(_payload(entryType: 0, content: {'value': 'v'})),

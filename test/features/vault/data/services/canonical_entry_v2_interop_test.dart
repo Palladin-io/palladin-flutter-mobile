@@ -984,7 +984,9 @@ void main() {
       description: '',
       icon: '',
       type: EntryType.credential,
-      content: {...payload, 'notes': 'edited'},
+      // An Agent submission decides the AutoFill domain of a bare address.
+      content: {...payload, 'url': 'example.com', 'urlDomain': null},
+      useContentUrlDomain: true,
       memberPrivateKey: testSessionMemberKeyFrom(
         Uint8List(32),
         organizationId: orgId,
@@ -1015,6 +1017,9 @@ void main() {
             as MemberSecret;
     expect(sealed.discoverable, isFalse);
     expect(sealed.agentLabel, isNull);
+    final content = sealed.toJson()['content'] as Map;
+    expect(content['url'], 'example.com');
+    expect(content['urlDomain'], isNull);
   });
 
   test('legacy mobile custom field shape is rewritten canonically', () {

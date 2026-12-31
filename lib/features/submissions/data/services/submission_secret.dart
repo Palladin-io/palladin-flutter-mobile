@@ -214,6 +214,9 @@ SubmissionUpdate mergeSubmissionUpdate({
   }
   if (proposed.containsKey('url')) {
     content['url'] = proposed['url'];
+    if (currentType == SubmissionEntryType.credential) {
+      content['urlDomain'] = submissionHost(payload.url);
+    }
     // A submission never widens Agent access to a newly added Key URL.
     if (currentType == SubmissionEntryType.key) {
       access.putIfAbsent('url', () => visibility.AgentFieldAccess.never);

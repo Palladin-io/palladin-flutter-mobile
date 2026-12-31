@@ -401,6 +401,8 @@ class SubmissionReviewRepositoryImpl implements SubmissionReviewRepository {
           icon: snapshot.secret['iconReference'] as String? ?? '',
           type: type,
           content: merged.content,
+          // A bare or non-web address must not gain an AutoFill domain.
+          useContentUrlDomain: true,
           agentVisibilityPolicy: merged.policy,
           memberPrivateKey: memberPrivateKey,
           commit: (prepared) async {
