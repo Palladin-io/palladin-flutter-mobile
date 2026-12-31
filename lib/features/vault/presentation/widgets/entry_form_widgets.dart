@@ -27,13 +27,16 @@ class EntryTypeDropdown extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.enabled = true,
-    this.allowCreditCard = true,
+    this.creating = true,
   });
 
   final EntryType value;
   final ValueChanged<EntryType?> onChanged;
   final bool enabled;
-  final bool allowCreditCard;
+
+  /// An existing Entry cannot be converted to or from a credit card or a bank
+  /// account.
+  final bool creating;
 
   @override
   Widget build(BuildContext context) {
@@ -53,10 +56,15 @@ class EntryTypeDropdown extends StatelessWidget {
           value: EntryType.script,
           child: Text(l10n.entryTypeScript),
         ),
-        if (allowCreditCard || value == EntryType.creditCard)
+        if (creating || value == EntryType.creditCard)
           DropdownMenuItem(
             value: EntryType.creditCard,
             child: Text(l10n.entryTypeCreditCard),
+          ),
+        if (creating || value == EntryType.bankAccount)
+          DropdownMenuItem(
+            value: EntryType.bankAccount,
+            child: Text(l10n.entryTypeBankAccount),
           ),
       ],
     );
