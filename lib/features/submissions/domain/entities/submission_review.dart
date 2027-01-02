@@ -1,3 +1,6 @@
+import '../../../vault/domain/entities/custom_field.dart';
+import '../../../vault/domain/entities/totp_config.dart';
+
 /// Structural Agent submission row from the authorized submissions list. It
 /// carries no plaintext; the website host is resolved only after unlock.
 enum SubmissionKind { newEntry, passwordUpdate, unknown }
@@ -31,18 +34,20 @@ class SubmissionCustomField {
   const SubmissionCustomField({
     required this.id,
     required this.type,
-    required this.value,
+    this.value = '',
+    this.totp,
     this.label,
   });
 
   final String id;
-  final String? label;
 
-  /// `text`, `multiline`, `concealed` or `totp` (value is the TOTP secret).
-  final String type;
+  /// Null when an update changes an existing field without renaming it.
+  final String? label;
+  final CustomFieldType type;
   final String value;
 
-  bool get concealed => type == 'concealed' || type == 'totp';
+  /// Set only for [CustomFieldType.totp].
+  final TotpConfig? totp;
 }
 
 /// The Entry an update submission targets, as signed by the Agent and

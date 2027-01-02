@@ -11237,11 +11237,11 @@ abstract class AppLocalizations {
   /// **'Open entry'**
   String get submissionOpenEntry;
 
-  /// No description provided for @submissionCustomFieldsPolicy.
+  /// No description provided for @submissionExistingField.
   ///
   /// In en, this message translates to:
-  /// **'New custom fields are not shared with agents.'**
-  String get submissionCustomFieldsPolicy;
+  /// **'Existing field'**
+  String get submissionExistingField;
 
   /// No description provided for @entryTypePasskey.
   ///

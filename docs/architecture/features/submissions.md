@@ -61,6 +61,8 @@ key. A member with `GrantManage` reviews and decides it on-device.
   without expiry or use limit, unless an active FULL or Entry grant already
   covers the target (shown, never revoked here) or the Agent is inactive. The
   reviewer can turn it off. New custom fields are never shared with Agents.
+- **Custom fields** use the same rows as Entry details: TOTP shows the live code,
+  never its seed, and an unnamed update field is labelled "Existing field".
 - A local duplicate (same HTTPS host and username in the unlocked Member index)
   is shown as a hint; the Agent never receives the match.
 - **Deny** moves the submission to the 30-day trash; **Restore** returns it.

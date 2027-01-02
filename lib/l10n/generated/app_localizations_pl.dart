@@ -6503,8 +6503,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get submissionOpenEntry => 'Otwórz wpis';
 
   @override
-  String get submissionCustomFieldsPolicy =>
-      'Nowe pola własne nie są udostępniane agentom.';
+  String get submissionExistingField => 'Istniejące pole';
 
   @override
   String get entryTypePasskey => 'Passkey';
