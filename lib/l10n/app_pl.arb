@@ -482,23 +482,6 @@
   "entryScriptParameterTypeBoolean": "Wartość logiczna",
   "entryScriptReturnResultLabel": "Zwróć wynik Agentowi",
   "entryScriptReturnResultHint": "Standardowe wyjście skryptu trafi do Agenta lub LLM. Sekrety pozostają wstrzyknięte lokalnie i nie powinny być wypisywane.",
-  "entryScriptImpactTitle": "Agenci otrzymają tę zmianę",
-  "entryScriptImpactMessage": "Ten skrypt jest dostępny dla {effective} agentów: {direct} bezpośrednio i {full} przez dostęp FULL Exec. Zapis odświeży ich pakiet wykonawczy. Nowo wskazane sekrety będą dostępne wyłącznie podczas lokalnego wykonania.",
-  "@entryScriptImpactMessage": {
-    "placeholders": {
-      "effective": {
-        "type": "int"
-      },
-      "direct": {
-        "type": "int"
-      },
-      "full": {
-        "type": "int"
-      }
-    }
-  },
-  "entryScriptImpactConfirm": "Zapisz i odśwież dostęp",
-  "entryScriptImpactCheckFailed": "Nie udało się sprawdzić, którzy agenci używają tego skryptu. Nic nie zapisano.",
   "entryAddRefAction": "Dodaj odwołanie",
   "entryRefEnvLabel": "Zmienna środowiskowa",
   "entryRefEnvHint": "np. GITHUB_TOKEN",

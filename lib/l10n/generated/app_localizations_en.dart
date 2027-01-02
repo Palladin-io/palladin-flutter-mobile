@@ -1697,21 +1697,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The script\'s standard output becomes available to the Agent or LLM. Secrets remain injected locally and must not be printed.';
 
   @override
-  String get entryScriptImpactTitle => 'Agents will receive this change';
-
-  @override
-  String entryScriptImpactMessage(int effective, int direct, int full) {
-    return 'This Script is available to $effective Agents: $direct directly and $full through FULL Exec access. Saving refreshes their executable package. Newly referenced secrets become available only inside local execution.';
-  }
-
-  @override
-  String get entryScriptImpactConfirm => 'Save and refresh access';
-
-  @override
-  String get entryScriptImpactCheckFailed =>
-      'Could not verify which Agents use this Script. Nothing was saved.';
-
-  @override
   String get entryAddRefAction => 'Add reference';
 
   @override

@@ -298,10 +298,9 @@ unchanged** on save so an older client never drops a newer client's fields.
   Locked Value Pattern (concealed/totp masked until revealed).
 - **Script UI**: `ScriptRefsEditor` (env ← entry.fieldId rows),
   `ScriptParametersEditor`, a result-delivery toggle and a warning explaining
-  that stdout can reach the Agent/LLM. Before saving a changed Script, the
-  value-free access-impact endpoint returns effective/direct/FULL Agent counts;
-  the user must confirm and a failed impact check blocks the save. Script
-  entries hide URL and use the `terminal` glyph.
+  that stdout can reach the Agent/LLM. A changed Script saves without an access
+  confirmation, like any other Entry. Script entries hide URL and use the
+  `terminal` glyph.
 - **Crypto:** Script metadata remains inside the canonical MemberSecret and its
   value-free subset enters AgentDiscovery. Direct execution additionally uses
   one Agent-sealed Script execution package; parameter values remain local to

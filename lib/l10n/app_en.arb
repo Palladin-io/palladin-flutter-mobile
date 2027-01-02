@@ -1354,23 +1354,6 @@
   "entryScriptParameterTypeBoolean": "Boolean",
   "entryScriptReturnResultLabel": "Return result to the Agent",
   "entryScriptReturnResultHint": "The script's standard output becomes available to the Agent or LLM. Secrets remain injected locally and must not be printed.",
-  "entryScriptImpactTitle": "Agents will receive this change",
-  "entryScriptImpactMessage": "This Script is available to {effective} Agents: {direct} directly and {full} through FULL Exec access. Saving refreshes their executable package. Newly referenced secrets become available only inside local execution.",
-  "@entryScriptImpactMessage": {
-    "placeholders": {
-      "effective": {
-        "type": "int"
-      },
-      "direct": {
-        "type": "int"
-      },
-      "full": {
-        "type": "int"
-      }
-    }
-  },
-  "entryScriptImpactConfirm": "Save and refresh access",
-  "entryScriptImpactCheckFailed": "Could not verify which Agents use this Script. Nothing was saved.",
   "entryAddRefAction": "Add reference",
   "@entryAddRefAction": {
     "description": "Button that appends a new credential reference to a script"

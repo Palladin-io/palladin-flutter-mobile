@@ -2,7 +2,6 @@ import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_fab.dart';
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -27,7 +26,6 @@ import '../../../public_asset_catalog/presentation/website_icon_auto_resolver.da
 import '../../../public_asset_catalog/presentation/widgets/public_asset_picker_sheet.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../data/services/encrypted_presentation_asset_service.dart';
-import '../../data/services/script_access_impact_service.dart';
 import '../../data/services/sign_in_candidate_service.dart';
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/agent_visibility_policy.dart';
@@ -967,12 +965,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       _showSnackBar(AppLocalizations.of(context)!.entryTooLarge);
       return;
     }
-    if ((widget.entry.type == EntryType.script || _type == EntryType.script) &&
-        jsonEncode(payload) != jsonEncode(_payload) &&
-        !await _confirmScriptImpact()) {
-      return;
-    }
-    if (!mounted) return;
 
     final hasCustomFile = _icon.startsWith('file://');
     final iconForApi = hasCustomFile ? null : _icon;
@@ -1053,45 +1045,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     // Refresh the form from the authoritative encrypted head so the UI never
     // misreports that short cache-lag window as a decryption failure.
     await _requestReveal(expected: entry, forceRemote: true);
-  }
-
-  Future<bool> _confirmScriptImpact() async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final impact = await getIt<ScriptAccessImpactService>().get(
-        vaultId: widget.entry.vaultId,
-        scriptEntryId: widget.entry.id,
-      );
-      if (!mounted || impact.effectiveAgentCount == 0) return mounted;
-      return await showDialog<bool>(
-            context: context,
-            barrierDismissible: false,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(l10n.entryScriptImpactTitle),
-              content: Text(
-                l10n.entryScriptImpactMessage(
-                  impact.effectiveAgentCount,
-                  impact.directAgentCount,
-                  impact.fullAgentCount,
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(l10n.approvalCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(l10n.entryScriptImpactConfirm),
-                ),
-              ],
-            ),
-          ) ??
-          false;
-    } catch (_) {
-      if (mounted) _showSnackBar(l10n.entryScriptImpactCheckFailed);
-      return false;
-    }
   }
 
   Future<void> _confirmDelete() async {
