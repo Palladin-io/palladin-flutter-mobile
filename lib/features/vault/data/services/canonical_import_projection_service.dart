@@ -3,6 +3,7 @@ import 'package:unorm_dart/unorm_dart.dart' as unicode;
 
 import '../../domain/entities/entry_entity.dart';
 import '../../domain/entities/import_draft.dart';
+import '../../domain/entities/passkey_payload.dart';
 import '../../domain/entities/totp_config.dart';
 import '../../domain/entities/vault_plaintext.dart';
 import '../import/import_normalizer.dart';
@@ -53,6 +54,39 @@ class CanonicalImportProjectionService {
     required List<String> entryIds,
     required List<ImportEntryDraft> drafts,
     required core.SecretKeyHandle memberPrivateKey,
+  }) => _prepareBatch(
+    vaultId: vaultId,
+    entryIds: entryIds,
+    drafts: drafts,
+    memberPrivateKey: memberPrivateKey,
+    type: EntryType.credential,
+    secretFor: _credentialSecret,
+  );
+
+  /// Imported passkeys: the shared core already checked each private key on
+  /// parse, and each gets the registration's Agent policy. Never overwrites.
+  Future<List<Map<String, dynamic>>> preparePasskeyBatch({
+    required String vaultId,
+    required List<String> entryIds,
+    required List<ImportEntryDraft> drafts,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) => _prepareBatch(
+    vaultId: vaultId,
+    entryIds: entryIds,
+    drafts: drafts,
+    memberPrivateKey: memberPrivateKey,
+    type: EntryType.passkey,
+    secretFor: (draft) =>
+        passkeyMemberSecret(label: draft.label, content: draft.payload),
+  );
+
+  Future<List<Map<String, dynamic>>> _prepareBatch({
+    required String vaultId,
+    required List<String> entryIds,
+    required List<ImportEntryDraft> drafts,
+    required core.SecretKeyHandle memberPrivateKey,
+    required EntryType type,
+    required MemberSecret Function(ImportEntryDraft) secretFor,
   }) async {
     if (entryIds.length != drafts.length ||
         drafts.isEmpty ||
@@ -134,13 +168,13 @@ class CanonicalImportProjectionService {
       final output = <Map<String, dynamic>>[];
       for (var index = 0; index < drafts.length; index++) {
         final draft = drafts[index];
-        if (draft.type != EntryType.credential) {
+        if (draft.type != type) {
           throw const FormatException('Import type is not supported');
         }
 
         late final MemberSecret secret;
         try {
-          secret = _credentialSecret(draft);
+          secret = secretFor(draft);
         } catch (error) {
           throw CanonicalImportPreparationException(
             CanonicalImportPreparationStage.entryPlaintext,
@@ -168,6 +202,8 @@ class CanonicalImportProjectionService {
             CanonicalImportPreparationStage.entrySeal,
             error.runtimeType.toString(),
           );
+        } finally {
+          clearPasskeySecret(secret);
         }
 
         output.add({

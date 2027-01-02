@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../domain/entities/entry_entity.dart';
+import '../../domain/entities/totp_config.dart';
+import 'cxf_export.dart';
 import 'export_models.dart';
 import 'protected_export_staging.dart';
 
@@ -40,10 +43,18 @@ final class ProtectedExportWriter implements ExportWriter {
       await _append(
         'entryId,name,type,lifecycle,revision,historical,payload\r\n',
       );
+    } else if (_format == ExportFormat.cxf) {
+      await _append(cxfEnvelope().$1);
     } else {
+      // The web panel's Palladin JSON (schema v1), so every client imports it.
+      final header = jsonEncode({
+        'version': 1,
+        'exportedAt': DateTime.now().toUtc().toIso8601String(),
+        'encrypted': false,
+      });
       await _append(
-        '{"format":"palladin","formatVersion":2,'
-        '"lifecycleSchemaVersion":1,"vault":${jsonEncode({'id': vaultId, 'name': vaultName})},'
+        '${header.substring(0, header.length - 1)},"vaults":['
+        '${jsonEncode({'id': vaultId, 'name': vaultName}).replaceFirst(RegExp(r'}$'), '')},'
         '"entries":[',
       );
     }
@@ -51,6 +62,17 @@ final class ProtectedExportWriter implements ExportWriter {
 
   @override
   Future<void> write(ExportRecord record) async {
+    if (_format == ExportFormat.cxf) {
+      if (_records > 0) await _append(',');
+      final item = cxfItem(_cxfItem(record));
+      try {
+        await _append(jsonEncode(item));
+      } finally {
+        clearSerializedCopies(item);
+      }
+      _records++;
+      return;
+    }
     if (_format == ExportFormat.csv) {
       final metadata = [
         record.entryId,
@@ -67,24 +89,22 @@ final class ProtectedExportWriter implements ExportWriter {
       await _append('\r\n');
     } else {
       if (_records > 0) await _append(',');
-      await _append(
-        jsonEncode({
-          'entryId': record.entryId,
-          'name': record.name,
-          'type': record.entryType,
-          'lifecycle': record.lifecycle,
-          'revision': record.revision,
-          'historical': record.historical,
-          'payload': record.payload,
-        }),
-      );
+      final entry = _palladinEntry(record);
+      try {
+        await _append(jsonEncode(entry));
+      } finally {
+        // Only the serializer's own maps; nested values belong to the record.
+        (entry['passkey'] as Map?)?.clear();
+        entry.clear();
+      }
     }
     _records++;
   }
 
   @override
   Future<String> finish() async {
-    if (_format == ExportFormat.json) await _append(']}');
+    if (_format == ExportFormat.json) await _append(']}]}');
+    if (_format == ExportFormat.cxf) await _append(cxfEnvelope().$2);
     return (_sink ?? (throw StateError('Writer not started'))).finish();
   }
 
@@ -102,6 +122,77 @@ final class ProtectedExportWriter implements ExportWriter {
     } finally {
       bytes.fillRange(0, bytes.length, 0);
     }
+  }
+
+  /// One Entry as the web panel writes it; a passkey keeps every stored
+  /// field in `passkey`, as in the web export.
+  static Map<String, Object?> _palladinEntry(ExportRecord record) {
+    final payload = record.payload;
+    final type = EntryTypeExtension.parse(record.entryType);
+    final passkey = type == EntryType.passkey
+        ? (Map<String, Object?>.of(payload)
+            ..remove('notes')
+            ..remove('fields')
+            ..remove('customFields'))
+        : null;
+    return {
+      'id': record.entryId,
+      'name': record.name,
+      'type': type.toWire(),
+      if (passkey == null) ...{
+        'username': payload['username'],
+        'password': payload['password'],
+        // A Script's executable text is its single secret, as in the web schema.
+        'value': type == EntryType.script
+            ? payload['source']
+            : payload['value'],
+        'urlDomain': payload['url'],
+        'totp': _totpUri(payload['totp']),
+        'cardholderName': payload['cardholderName'],
+        'cardNumber': payload['cardNumber'],
+        'cvv': payload['cvv'],
+        'expiryMonth': payload['expiryMonth'],
+        'expiryYear': payload['expiryYear'],
+        'billingAddress': payload['billingAddress'],
+        'interpreter': payload['interpreter'],
+        'execution': payload['execution'],
+        'refs': payload['refs'],
+      },
+      'notes': payload['notes'],
+      'passkey': ?passkey,
+      // The export session yields canonical content; `fields` is the UI shape.
+      'customFields': payload['customFields'] ?? payload['fields'],
+      'state': record.lifecycle,
+      'revision': record.revision,
+      'historical': record.historical,
+    }..removeWhere((_, value) => value == null);
+  }
+
+  /// Canonical content holds TOTP as an object; both file formats carry the
+  /// `otpauth://` URI.
+  static String? _totpUri(Object? totp) =>
+      totp is String ? totp : canonicalTotpUri(totp);
+
+  static CxfItem _cxfItem(ExportRecord record) {
+    final payload = record.payload;
+    String? text(String key) => payload[key] as String?;
+    if (EntryTypeExtension.parse(record.entryType) == EntryType.passkey) {
+      return CxfItem.passkey(
+        id: record.entryId,
+        title: record.name,
+        passkey: payload,
+        notes: text('notes'),
+      );
+    }
+    return CxfItem.login(
+      id: record.entryId,
+      title: record.name,
+      username: text('username'),
+      password: text('password'),
+      url: text('url'),
+      notes: text('notes'),
+      totp: _totpUri(payload['totp']),
+    );
   }
 
   static String _neutraliseFormula(String value) =>

@@ -172,3 +172,47 @@ class TotpConfig {
     return fallback;
   }
 }
+
+/// The `otpauth://` URI of a canonical MemberSecret TOTP object, or null when
+/// it is not a valid contract TOTP.
+String? canonicalTotpUri(Object? raw) {
+  if (raw is! Map ||
+      raw.keys.any(
+        (key) => !{
+          'secret',
+          'algorithm',
+          'digits',
+          'period',
+          'issuer',
+          'account',
+        }.contains(key),
+      ) ||
+      raw['secret'] is! String ||
+      !RegExp(r'^[A-Z2-7]+$').hasMatch(raw['secret'] as String) ||
+      !{'SHA1', 'SHA256', 'SHA512'}.contains(raw['algorithm']) ||
+      raw['digits'] is! int ||
+      !{6, 8}.contains(raw['digits']) ||
+      raw['period'] is! int ||
+      (raw['period'] as int) < 15 ||
+      (raw['period'] as int) > 120 ||
+      (raw['issuer'] != null && raw['issuer'] is! String) ||
+      (raw['account'] != null && raw['account'] is! String)) {
+    return null;
+  }
+  final issuer = raw['issuer'] as String? ?? '';
+  final account = raw['account'] as String? ?? '';
+  final label = issuer.isEmpty ? account : '$issuer:$account';
+  return Uri(
+    scheme: 'otpauth',
+    host: 'totp',
+    pathSegments: [label],
+    queryParameters: {
+      'secret': raw['secret'] as String,
+      'algorithm': raw['algorithm'] as String,
+      'digits': '${raw['digits']}',
+      'period': '${raw['period']}',
+      // Explicit empty issuer keeps colons in issuer-less account labels.
+      'issuer': issuer,
+    },
+  ).toString();
+}

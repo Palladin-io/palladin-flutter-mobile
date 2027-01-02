@@ -189,6 +189,26 @@ class EntryRepositoryImpl implements EntryRepository {
     privateKey: privateKey,
     chunkSize: chunkSize.clamp(1, 50),
     onProgress: onProgress,
+    prepare: canonicalImport.prepareCredentialBatch,
+  );
+
+  @override
+  Future<ImportResult> importPasskeysEncrypted({
+    required String vaultId,
+    required String format,
+    required List<ImportEntryDraft> creates,
+    required core.SecretKeyHandle privateKey,
+    void Function(int done, int total)? onProgress,
+  }) => _importCanonical(
+    vaultId: vaultId,
+    format: format,
+    creates: creates,
+    overwrites: const [],
+    privateKey: privateKey,
+    chunkSize: 50,
+    onProgress: onProgress,
+    prepare: canonicalImport.preparePasskeyBatch,
+    progressKey: '$vaultId/passkeys',
   );
 
   Future<ImportResult> _importCanonical({
@@ -199,16 +219,25 @@ class EntryRepositoryImpl implements EntryRepository {
     required core.SecretKeyHandle privateKey,
     required int chunkSize,
     void Function(int done, int total)? onProgress,
+    required Future<List<Map<String, dynamic>>> Function({
+      required String vaultId,
+      required List<String> entryIds,
+      required List<ImportEntryDraft> drafts,
+      required core.SecretKeyHandle memberPrivateKey,
+    })
+    prepare,
+    String? progressKey,
   }) async {
+    final key = progressKey ?? vaultId;
     if (overwrites.isNotEmpty) {
       throw const EntryException(EntryErrorKind.validation);
     }
-    var progress = _canonicalImports[vaultId];
+    var progress = _canonicalImports[key];
     if (progress == null ||
         progress.format != format ||
         progress.total != creates.length) {
       progress = _CanonicalImportProgress(format, creates.length);
-      _canonicalImports[vaultId] = progress;
+      _canonicalImports[key] = progress;
     }
     var start = progress.committedRows;
     AutoFillMutationLease? autoFillMutation;
@@ -232,7 +261,7 @@ class EntryRepositoryImpl implements EntryRepository {
             vaultId,
             count: end - start,
           );
-          final payloads = await canonicalImport.prepareCredentialBatch(
+          final payloads = await prepare(
             vaultId: vaultId,
             entryIds: ids,
             drafts: creates.sublist(start, end),
@@ -269,7 +298,7 @@ class EntryRepositoryImpl implements EntryRepository {
         start = end;
         onProgress?.call(start, creates.length);
       }
-      _canonicalImports.remove(vaultId);
+      _canonicalImports.remove(key);
       return ImportResult(createdCount: creates.length, updatedCount: 0);
     } on CanonicalImportPreparationException catch (error) {
       AppLogger.e(

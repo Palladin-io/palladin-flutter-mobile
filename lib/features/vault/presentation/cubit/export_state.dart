@@ -17,9 +17,13 @@ final class ExportSuccess extends ExportState {
     required this.entryCount,
     required this.format,
     this.unsupportedCount = 0,
+    this.passkeyCount = 0,
   });
   final int entryCount;
   final int unsupportedCount;
+
+  /// Passkeys in the exported scope; CSV leaves them out.
+  final int passkeyCount;
   final ExportFormat format;
 }
 

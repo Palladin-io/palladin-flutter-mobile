@@ -28,6 +28,7 @@ class ImportWizardCopy {
         ImportFormat.roboformCsv => 'RoboForm',
         ImportFormat.palladinJson => 'Palladin',
         ImportFormat.palladinCsv => 'Palladin',
+        ImportFormat.cxfJson => 'CXF',
         ImportFormat.manualCsv => l10n.importFormatManual,
       };
 

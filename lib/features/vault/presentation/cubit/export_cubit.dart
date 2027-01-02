@@ -54,6 +54,7 @@ class ExportCubit extends Cubit<ExportState> {
             entryCount: result.entryCount,
             format: options.format,
             unsupportedCount: result.unsupportedCount,
+            passkeyCount: result.passkeyCount,
           ),
         );
       }

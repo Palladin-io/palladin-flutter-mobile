@@ -281,10 +281,17 @@ class _VaultDetailViewState extends State<_VaultDetailView>
     final detailState = context.read<VaultDetailCubit>().state;
     if (detailState is! VaultDetailLoaded) return;
     final vault = detailState.vault;
+    final entries = context.read<EntryListCubit>().state;
     await ExportSheet.show(
       context,
       vaultId: widget.vaultId,
       vaultName: vault.name,
+      scope: entries is EntryListLoaded
+          ? [
+              for (final entry in entries.entries)
+                (entry.type, entry.lifecycleState),
+            ]
+          : const [],
     );
   }
 

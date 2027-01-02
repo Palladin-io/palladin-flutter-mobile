@@ -109,34 +109,49 @@ void main() {
     verify(() => session.close()).called(1);
   });
 
-  test('a passkey or newer type is counted and never opened', () async {
-    final passkey = _entry('p', MemberEntryState.active, type: 4);
-    final known = _entry('a', MemberEntryState.active);
-    final unsupported = _entry('b', MemberEntryState.active, type: -1);
-    final archived = _entry('c', MemberEntryState.archived, type: -1);
-    when(
-      () => index.load(
-        vaultId: 'v',
-        memberPrivateKey: any(named: 'memberPrivateKey'),
-      ),
-    ).thenAnswer((_) async => [known, unsupported, passkey, archived]);
-    when(
-      () => session.revealCurrent(known),
-    ).thenAnswer((_) async => _snapshot(known));
-    when(() => writer.write(any())).thenAnswer((_) async {});
+  for (final (format, written, leftOut) in [
+    (ExportFormat.json, 2, 1),
+    (ExportFormat.csv, 1, 1),
+    (ExportFormat.cxf, 2, 1),
+  ]) {
+    test(
+      '${format.name}: passkeys are counted on their own, newer types never opened',
+      () async {
+        final passkey = _entry('p', MemberEntryState.active, type: 4);
+        final known = _entry('a', MemberEntryState.active);
+        final unsupported = _entry('b', MemberEntryState.active, type: -1);
+        final archived = _entry('c', MemberEntryState.archived, type: -1);
+        when(
+          () => index.load(
+            vaultId: 'v',
+            memberPrivateKey: any(named: 'memberPrivateKey'),
+          ),
+        ).thenAnswer((_) async => [known, unsupported, passkey, archived]);
+        when(
+          () => session.revealCurrent(known),
+        ).thenAnswer((_) async => _snapshot(known));
+        when(
+          () => session.revealCurrent(passkey),
+        ).thenAnswer((_) async => _snapshot(passkey));
+        when(() => writer.write(any())).thenAnswer((_) async {});
 
-    final result = await service.export(
-      vaultId: 'v',
-      vaultName: 'Vault',
-      options: const ExportOptions(format: ExportFormat.json),
-      memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        final result = await service.export(
+          vaultId: 'v',
+          vaultName: 'Vault',
+          options: ExportOptions(format: format),
+          memberPrivateKey: testMemberPrivateKeyFrom(Uint8List(32)),
+        );
+
+        expect(result.entryCount, written);
+        expect(result.passkeyCount, 1);
+        expect(result.unsupportedCount, leftOut);
+        verifyNever(() => session.revealCurrent(unsupported));
+        if (format == ExportFormat.csv) {
+          verifyNever(() => session.revealCurrent(passkey));
+        }
+      },
     );
-
-    expect(result.entryCount, 1);
-    expect(result.unsupportedCount, 2);
-    verifyNever(() => session.revealCurrent(unsupported));
-    verifyNever(() => session.revealCurrent(passkey));
-  });
+  }
 
   for (final (name, loaded, count) in [
     ('an empty Vault', <MemberIndexEntry>[], 0),
