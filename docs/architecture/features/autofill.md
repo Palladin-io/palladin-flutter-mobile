@@ -1143,8 +1143,32 @@ selected, request-scoped MemberSecret, which is cleared after use.
   match signs right after unlock. The app publishes `ASPasskeyCredentialIdentity`
   suggestions (rpId, username, credential ID, user handle; no secret) after
   each source preparation, only while the source session is active;
-  revocation clears them. Registration on iOS is declined until the extension
-  can store an Entry itself (it has no API session).
+  revocation clears them.
+- **iOS registration** (`SharedMemberCredentialRequest` variant
+  `PASSKEY_REGISTRATION`, `PasskeyRegistrationExtensionSession`). The
+  extension has no app session, so it uses a separate device credential:
+  - After each source preparation the app enrolls a fresh P-256 key once per
+    process (`ProviderDeviceKeyService`). The key is generated in the Secure
+    Enclave, non-exportable, `WhenUnlockedThisDeviceOnly` and never
+    synchronized, in a dedicated per-flavor `.provider-key` Keychain group
+    shared only by Runner and the extension. The server stores only its
+    public JWK, bound to the account, organization and logical refresh
+    session. A binding item beside the key records key ID, account,
+    organization and API origin; it holds no token.
+  - After the provider unlock the extension signs an RFC 9449 style proof
+    (`dpop+jwt`, ES256) over a single-use 60-second server nonce and receives
+    a 120-second token whose only scope is `passkey.create`
+    (`CredentialProviderClient`). The token is bound to the key (`cnf.jkt`):
+    every resource request sends `Authorization: DPoP` plus a fresh proof
+    for its method and target with `ath`, and the server rejects a repeated
+    `jti`. It refuses a token for another account or organization. The token works only on `api/credential-provider/vaults/…`
+    (Vault projection, one creation challenge, an `injectOnly` Entry).
+  - Rows are the account's Vaults, default first (account login, last Vault,
+    default Vault); a duplicate passkey is refused before any key is made.
+    The service receives the attestation only after the Entry is stored.
+  - Logout revokes the key on the server (best effort) and deletes every
+    local key; logout, password change, recovery and membership changes also
+    invalidate it server-side through its session and authorization version.
 - **Android:** `PasskeyProviderService` (Credential Manager) sits beside
   `PalladinAutofillService`, which keeps passwords. While the app's source
   session is unlocked, Dart publishes passkey metadata (Vault/Entry IDs, rpId,

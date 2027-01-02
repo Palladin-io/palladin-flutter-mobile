@@ -285,9 +285,24 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     /// can store the Entry before answering; declining hands it back unchanged.
     @available(iOS 17.0, *)
     override func prepareInterface(forPasskeyRegistration registrationRequest: any ASCredentialRequest) {
+        loadViewIfNeeded()
         clearCredentials()
-        extensionContext.cancelRequest(withError: NSError(
-            domain: ASExtensionErrorDomain, code: ASExtensionError.userCanceled.rawValue))
+        guard let passkey = registrationRequest as? ASPasskeyCredentialRequest,
+              let identity = passkey.credentialIdentity as? ASPasskeyCredentialIdentity else {
+            showUnavailableMessage(); return
+        }
+        var excluded: [Data] = []
+        if #available(iOS 18.0, *) { excluded = passkey.excludedCredentials?.map(\.credentialID) ?? [] }
+        do {
+            let bridge = try SharedMemberSourceBridge()
+            let request = try SharedMemberCredentialRequest(source: bridge.source, snapshot: bridge.source.current(),
+                registration: SharedPasskeyRegistrationRequest(
+                    rpId: identity.relyingPartyIdentifier, userName: identity.userName,
+                    userHandle: identity.userHandle, clientDataHash: passkey.clientDataHash,
+                    algorithms: passkey.supportedAlgorithms.map { Int($0.rawValue) },
+                    excludedCredentials: excluded))
+            presentUnlock(request: request, bridge: bridge)
+        } catch { showUnavailableMessage() }
     }
 
     @available(iOS 17.0, *)
@@ -360,7 +375,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         sourceBridge = bridge; memberRequest = request
         requestActive = true
         statusLabel.text = NSLocalizedString(
-            request.passkey == nil ? "credential_provider_unlock_choice" : "credential_provider_passkey_unlock_choice",
+            request.registration != nil ? "credential_provider_passkey_save_unlock_choice"
+                : request.passkey == nil ? "credential_provider_unlock_choice" : "credential_provider_passkey_unlock_choice",
             comment: "Unlock choices")
         let password = UITextField()
         password.isSecureTextEntry = true
@@ -428,6 +444,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 userHandle: assertion.userHandle, relyingParty: passkey.rpId, signature: assertion.signature,
                 clientDataHash: passkey.clientDataHash, authenticatorData: assertion.authenticatorData,
                 credentialID: assertion.credentialID), completionHandler: nil)
+        }, registrationHandoff: { [weak self] credentialID, attestation in
+            guard #available(iOS 17.0, *), let self, let registration = request.registration,
+                  self.memberRequest === request, self.requestActive else { throw SharedMemberSourceError.stale }
+            self.requestActive = false
+            // The Entry is already stored; the service receives the credential only now.
+            self.extensionContext.completeRegistrationRequest(using: ASPasskeyRegistrationCredential(
+                relyingParty: registration.rpId, clientDataHash: registration.clientDataHash,
+                credentialID: credentialID, attestationObject: attestation), completionHandler: nil)
         })
         memberRuntime = runtime
         do {
@@ -442,9 +466,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                         return
                     }
                     self.renderCandidates()
-                }, failure: { [weak self] in
+                }, failure: { [weak self] reason in
                     guard self?.memberRequest === request else { return }
-                    self?.showUnavailableMessage()
+                    if reason == .duplicatePasskey { self?.showDuplicatePasskeyMessage() }
+                    else { self?.showUnavailableMessage() }
                 })
         } catch { showUnavailableMessage() }
     }
@@ -457,8 +482,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         visibleCredentials = allCredentials.filter { query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) || $0.domains.contains(where: { $0.localizedCaseInsensitiveContains(query) }) }
         credentialsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let manual = memberRequest?.verifiedHosts.isEmpty == true
-        let passkey = memberRequest?.passkey != nil
+        let passkey = memberRequest?.passkeyRpId != nil
+        let registration = memberRequest?.registration != nil
         statusLabel.text = manual ? NSLocalizedString("credential_provider_manual_warning", comment: "Unverified destination warning")
+            : registration ? NSLocalizedString("credential_provider_passkey_save_title", comment: "Passkey save")
             : passkey ? NSLocalizedString("credential_provider_passkey_title", comment: "Passkey sign-in") : nil
         if visibleCredentials.isEmpty {
             statusLabel.text = [statusLabel.text, NSLocalizedString("credential_provider_no_matches", comment: "No matches")].compactMap { $0 }.joined(separator: "\n\n")
@@ -467,7 +494,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let button = UIButton(type: .system)
             let detail = passkey ? credential.username ?? "" : credential.domains.joined(separator: ", ")
             button.setTitle("\(credential.label)\n\(detail)", for: .normal)
-            button.setImage(UIImage(systemName: passkey ? "person.badge.key.fill" : "key.fill"), for: .normal)
+            button.setImage(UIImage(systemName: registration ? "shield.fill"
+                : passkey ? "person.badge.key.fill" : "key.fill"), for: .normal)
             button.titleLabel?.numberOfLines = 0
             button.contentHorizontalAlignment = .leading
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
@@ -526,6 +554,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         statusLabel.text = NSLocalizedString(
             "credential_provider_locked",
             comment: "Message shown when Palladin must be unlocked."
+        )
+    }
+
+    private func showDuplicatePasskeyMessage() {
+        clearCredentials()
+        statusLabel.text = NSLocalizedString(
+            "credential_provider_passkey_duplicate",
+            comment: "Shown when the account already has a passkey."
         )
     }
 

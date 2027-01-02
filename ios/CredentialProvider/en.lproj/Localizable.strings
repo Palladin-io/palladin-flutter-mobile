@@ -21,3 +21,6 @@
 "credential_provider_unlock_biometric" = "Use biometrics";
 "credential_provider_passkey_title" = "Sign in with a passkey";
 "credential_provider_passkey_unlock_choice" = "Unlock Palladin to sign in with a passkey.";
+"credential_provider_passkey_save_title" = "Save passkey in Palladin?";
+"credential_provider_passkey_save_unlock_choice" = "Unlock Palladin to save a passkey.";
+"credential_provider_passkey_duplicate" = "This account already has a passkey in Palladin.";

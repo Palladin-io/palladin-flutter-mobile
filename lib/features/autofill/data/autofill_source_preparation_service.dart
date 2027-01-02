@@ -7,6 +7,7 @@ import '../../vault/data/services/member_sync_session_authority_provider.dart';
 import '../domain/autofill_cache_invalidator.dart';
 import 'autofill_source_access_service.dart';
 import 'passkey_identity_publisher.dart';
+import 'provider_device_key_service.dart';
 
 /// Authorizes the canonical ciphertext source after existing Member sync.
 /// Does not open Entry secrets or create a second credential database.
@@ -17,12 +18,14 @@ final class AutoFillSourcePreparationService
     required this._metadata,
     required this._authority,
     this._passkeyIdentities,
+    this._deviceKey,
   });
 
   final AutoFillSourceAccessService _source;
   final MemberAutoFillMetadataReader _metadata;
   final MemberSyncSessionAuthorityProvider _authority;
   final PasskeySuggestionPublisher? _passkeyIdentities;
+  final ProviderDeviceKeyService? _deviceKey;
   final List<AutoFillSourceMutation> _failedRepairs = [];
 
   List<String>? _preparedVaultIds;
@@ -94,6 +97,19 @@ final class AutoFillSourcePreparationService
                 vaultIds: List.of(snapshot.vaults.keys),
                 ticket: ticket,
                 validate: validate,
+              )
+              .catchError((Object _) {}),
+        );
+      }
+      // Lets the iOS provider save passkeys later without app tokens; a
+      // failure only leaves saving unavailable until the next attempt.
+      final deviceKey = _deviceKey;
+      if (deviceKey != null) {
+        unawaited(
+          deviceKey
+              .ensureEnrolled(
+                userId: authority.claims.principalId,
+                organizationId: authority.claims.organizationId,
               )
               .catchError((Object _) {}),
         );
