@@ -5304,7 +5304,7 @@
   "@submissionAccessEntry": {"placeholders": {"agent": {"type": "String"}}},
   "submissionAccessFailed": "Could not check the agent's current access.",
   "submissionOpenEntry": "Open entry",
-  "submissionCustomFieldsPolicy": "New custom fields are not shared with agents.",
+  "submissionExistingField": "Existing field",
   "entryTypePasskey": "Passkey",
   "entryFilterCredentials": "Logins",
   "entryFilterPasskeys": "Passkeys",

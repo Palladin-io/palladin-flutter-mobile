@@ -6442,8 +6442,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get submissionOpenEntry => 'Open entry';
 
   @override
-  String get submissionCustomFieldsPolicy =>
-      'New custom fields are not shared with agents.';
+  String get submissionExistingField => 'Existing field';
 
   @override
   String get entryTypePasskey => 'Passkey';

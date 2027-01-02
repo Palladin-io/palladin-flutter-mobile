@@ -21,12 +21,14 @@ import '../../../agents/presentation/widgets/agent_metadata_card.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../onboarding/presentation/widgets/onboarding_text_field.dart';
 import '../../../public_asset_catalog/domain/services/website_icon_service.dart';
+import '../../../vault/domain/entities/custom_field.dart';
 import '../../../vault/domain/entities/entry_entity.dart';
 import '../../../vault/domain/entities/vault_entity.dart';
 import '../../../vault/presentation/cubit/vault_list_cubit.dart';
 import '../../../vault/presentation/widgets/choose_entry_vault_sheet.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../vault/presentation/widgets/entry_list_icon.dart';
+import '../../../vault/presentation/widgets/totp_display.dart';
 import '../../../vault/presentation/widgets/vault_card.dart';
 import '../../data/services/submission_secret.dart';
 import '../../domain/entities/submission_review.dart';
@@ -459,11 +461,32 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
     if (review.url case final url?) _copyRow(l10n.entryUrlLabel, url),
     if (review.notes case final notes?)
       _multilineRow(l10n.entryNotesLabel, notes),
-    for (final field in review.customFields)
-      field.concealed
-          ? _secretRow('custom:${field.id}', field.label ?? '', field.value)
-          : _copyRow(field.label ?? '', field.value),
+    for (final field in review.customFields) _customRow(l10n, field),
   ];
+
+  Widget _customRow(AppLocalizations l10n, SubmissionCustomField field) {
+    final label = field.label ?? l10n.submissionExistingField;
+    if (field.totp case final totp?) {
+      return TotpDisplay(
+        config: totp,
+        onCopy: SecureClipboard.copy,
+        label: label,
+      );
+    }
+    return switch (field.type) {
+      CustomFieldType.text => _copyRow(
+        label,
+        field.value,
+        multiline: field.value.contains(RegExp(r'[\r\n]')),
+      ),
+      CustomFieldType.multiline => _copyRow(
+        label,
+        field.value,
+        multiline: true,
+      ),
+      _ => _secretRow('custom:${field.id}', label, field.value),
+    };
+  }
 
   Widget _plainRow(String label, String value, {Widget? trailing}) =>
       EntryFieldRow(
@@ -486,14 +509,16 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
     multiline: true,
   ).labeled(label);
 
-  Widget _copyRow(String label, String value) => EntryFieldRow(
-    icon: Icons.content_copy,
-    value: value,
-    isMasked: false,
-    revealed: true,
-    onToggleReveal: null,
-    onCopy: () => SecureClipboard.copy(value),
-  ).labeled(label);
+  Widget _copyRow(String label, String value, {bool multiline = false}) =>
+      EntryFieldRow(
+        icon: Icons.content_copy,
+        value: value,
+        isMasked: false,
+        revealed: true,
+        onToggleReveal: null,
+        onCopy: () => SecureClipboard.copy(value),
+        multiline: multiline,
+      ).labeled(label);
 
   Widget _secretRow(String id, String label, String value) => EntryFieldRow(
     icon: Icons.password,
@@ -574,8 +599,6 @@ class _AccessZone extends StatelessWidget {
                 : l10n.submissionAccessNone(agentName),
             style: style,
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(l10n.submissionCustomFieldsPolicy, style: style),
         ],
       ),
     };

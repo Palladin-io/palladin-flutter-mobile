@@ -1934,7 +1934,7 @@
   "submissionAccessEntry": "{agent} ma już dostęp do tego wpisu. Zatwierdzenie go nie zmienia.",
   "submissionAccessFailed": "Nie udało się sprawdzić obecnego dostępu agenta.",
   "submissionOpenEntry": "Otwórz wpis",
-  "submissionCustomFieldsPolicy": "Nowe pola własne nie są udostępniane agentom.",
+  "submissionExistingField": "Istniejące pole",
   "entryTypePasskey": "Passkey",
   "entryFilterCredentials": "Loginy",
   "entryFilterPasskeys": "Passkeye",

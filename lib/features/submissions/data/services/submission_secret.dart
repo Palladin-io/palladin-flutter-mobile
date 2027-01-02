@@ -3,6 +3,8 @@ import 'package:unorm_dart/unorm_dart.dart' as unicode;
 import '../../../../core/url/credential_host.dart';
 import '../../../vault/domain/entities/agent_visibility_policy.dart'
     as visibility;
+import '../../../vault/domain/entities/custom_field.dart';
+import '../../../vault/domain/entities/totp_config.dart';
 import '../../../vault/domain/entities/vault_plaintext.dart';
 import '../../../vault/data/services/new_entry_field_access.dart';
 import '../../domain/entities/submission_review.dart';
@@ -71,18 +73,17 @@ final class SubmissionPayload {
 
   bool get replacesSecret => !isSparse || password != null;
 
-  /// Proposed custom fields for review; TOTP shows its secret only.
+  /// Proposed custom fields for review.
   List<SubmissionCustomField> get reviewFields => [
     for (final field in customFields)
       SubmissionCustomField(
         id: field['id'] as String,
         label: field['label'] as String?,
-        type: field['type'] as String,
-        value: switch (field['value']) {
-          final String value => value,
-          final Map totp => totp['secret'] as String? ?? '',
-          _ => '',
-        },
+        type: CustomFieldType.fromWire(field['type'] as String?),
+        value: field['value'] is String ? field['value'] as String : '',
+        totp: field['value'] is Map
+            ? TotpConfig.fromJson(Map<String, dynamic>.from(field['value']))
+            : null,
       ),
   ];
 

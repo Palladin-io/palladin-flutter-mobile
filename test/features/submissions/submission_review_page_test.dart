@@ -12,9 +12,12 @@ import 'package:mobile_palladin/features/submissions/domain/entities/submission_
 import 'package:mobile_palladin/features/submissions/presentation/cubit/submission_review_cubit.dart';
 import 'package:mobile_palladin/features/submissions/presentation/pages/submission_review_page.dart';
 import 'package:mobile_palladin/features/vault/data/services/member_sync_service.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/custom_field.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/member_index_entry.dart';
+import 'package:mobile_palladin/features/vault/domain/entities/totp_config.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/vault_entity.dart';
 import 'package:mobile_palladin/features/vault/presentation/cubit/vault_list_cubit.dart';
+import 'package:mobile_palladin/features/vault/presentation/widgets/totp_display.dart';
 import 'package:mobile_palladin/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:palladin_crypto/test_vectors.dart' as vectors;
@@ -26,6 +29,7 @@ final _created = DateTime.utc(2026, 12, 11, 10);
 SubmissionReview _review({
   SubmissionKind kind = SubmissionKind.newEntry,
   SubmissionTargetEntry? target,
+  List<SubmissionCustomField> customFields = const [],
 }) => SubmissionReview(
   submissionId: 's1',
   agentId: 'agent-1',
@@ -40,6 +44,7 @@ SubmissionReview _review({
   password: 'synthetic-secret',
   suggestedVaultId: 'vault-work',
   target: target,
+  customFields: customFields,
 );
 
 final _vaults = [
@@ -132,6 +137,57 @@ void main() {
     await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(repository.calls, contains('approveNew:s1:Example:vault-work:true'));
+  });
+
+  testWidgets('custom fields read like Entry details, without IDs or seeds', (
+    tester,
+  ) async {
+    const seed = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    repository = FakeSubmissionRepository(
+      reviews: {
+        's1': _review(
+          customFields: const [
+            SubmissionCustomField(
+              id: 'custom:code',
+              label: 'Admin code',
+              type: CustomFieldType.totp,
+              totp: TotpConfig(secret: seed),
+            ),
+            SubmissionCustomField(
+              id: 'custom:note',
+              type: CustomFieldType.text,
+              value: 'first\nsecond',
+            ),
+            SubmissionCustomField(
+              id: 'custom:pin',
+              label: 'PIN',
+              type: CustomFieldType.concealed,
+              value: '4821',
+            ),
+          ],
+        ),
+      },
+    );
+    await pump(tester);
+    final code = find.byType(TotpDisplay, skipOffstage: false);
+    await tester.ensureVisible(code);
+    expect(find.text('Admin code'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: code,
+        matching: find.textContaining(RegExp(r'^\d{3} \d{3}$')),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Existing field', skipOffstage: false), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('first\nsecond', skipOffstage: false)),
+      isNot(isA<Text>().having((text) => text.maxLines, 'maxLines', 1)),
+    );
+    expect(find.text('4821', skipOffstage: false), findsNothing);
+    for (final hidden in [seed, 'custom:']) {
+      expect(find.textContaining(hidden, skipOffstage: false), findsNothing);
+    }
   });
 
   testWidgets('the reviewer can withhold Agent access', (tester) async {
