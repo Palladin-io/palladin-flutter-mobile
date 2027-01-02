@@ -11,6 +11,8 @@ import 'package:mobile_palladin/features/autofill/data/provider_device_key_servi
 
 const _user = '44444444-4444-4444-8444-444444444444';
 const _org = '11111111-1111-4111-8111-111111111111';
+const _hybridJwk = {'kty': 'AKP', 'alg': 'ML-DSA-65-ES256', 'pub': 'pubkey'};
+const _p256Jwk = {'kty': 'EC', 'crv': 'P-256', 'x': 'xcoord', 'y': 'ycoord'};
 
 final class _Server implements HttpClientAdapter {
   _Server(this.respond);
@@ -51,12 +53,15 @@ void main() {
     userId: _user,
     organizationId: _org,
     apiBaseUrl: 'https://api.example.invalid',
-    x: 'xcoord',
-    y: 'ycoord',
+    jwk: _hybridJwk,
   );
 
   ({CredentialProviderClient client, _Server server, List<Uint8List> signed})
-  build({String user = _user, String org = _org}) {
+  build({
+    String user = _user,
+    String org = _org,
+    ProviderDeviceKeyBinding? key,
+  }) {
     final signed = <Uint8List>[];
     final server = _Server((options) {
       return switch (options.path) {
@@ -77,10 +82,10 @@ void main() {
     final dio = Dio(BaseOptions(baseUrl: binding.apiBaseUrl))
       ..httpClientAdapter = server;
     final client = CredentialProviderClient(
-      binding: binding,
+      binding: key ?? binding,
       sign: (message) async {
         signed.add(message);
-        return Uint8List(64);
+        return Uint8List(3381);
       },
       principalId: _user,
       organizationId: _org,
@@ -110,9 +115,10 @@ void main() {
     expect(parts, hasLength(3));
     expect(_decodePart(parts[0]), {
       'typ': 'dpop+jwt',
-      'alg': 'ES256',
-      'jwk': {'kty': 'EC', 'crv': 'P-256', 'x': 'xcoord', 'y': 'ycoord'},
+      'alg': 'ML-DSA-65-ES256',
+      'jwk': _hybridJwk,
     });
+    expect(base64Url.decode(base64Url.normalize(parts[2])), hasLength(3381));
     final payload = _decodePart(parts[1]);
     expect(payload['htm'], 'POST');
     expect(
@@ -164,8 +170,7 @@ void main() {
           userId: _user,
           organizationId: _org,
           apiBaseUrl: 'https://example.invalid:8443/palladin/',
-          x: 'x',
-          y: 'y',
+          jwk: _hybridJwk,
         ),
         sign: (_) async => Uint8List(64),
         principalId: _user,
@@ -184,6 +189,25 @@ void main() {
       );
     },
   );
+
+  test('a P-256 key alone signs ES256 proofs', () async {
+    final (:client, :server, signed: _) = build(
+      key: const ProviderDeviceKeyBinding(
+        keyId: '55555555-5555-4555-8555-555555555555',
+        userId: _user,
+        organizationId: _org,
+        apiBaseUrl: 'https://api.example.invalid',
+        jwk: _p256Jwk,
+      ),
+    );
+    await client.issueCreationChallenge('vault-1');
+    final proof = server.requests[1].headers['DPoP'] as String;
+    expect(_decodePart(proof.split('.')[0]), {
+      'typ': 'dpop+jwt',
+      'alg': 'ES256',
+      'jwk': _p256Jwk,
+    });
+  });
 
   test('refuses a token issued for another account or organization', () async {
     for (final (user, org) in [
@@ -273,17 +297,19 @@ void main() {
     const channel = MethodChannel('test/provider-device-key');
     late List<MethodCall> calls;
     late bool available;
+    late Map<String, String> jwk;
 
     setUp(() {
       TestWidgetsFlutterBinding.ensureInitialized();
       calls = [];
       available = true;
+      jwk = _hybridJwk;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call);
             return switch (call.method) {
               'isAvailable' => available,
-              'create' => {'x': 'xcoord', 'y': 'ycoord'},
+              'create' => jwk,
               'binding' => {'keyId': 'key-1'},
               _ => null,
             };
@@ -304,14 +330,7 @@ void main() {
       await keys.ensureEnrolled(userId: _user, organizationId: _org);
       await keys.ensureEnrolled(userId: _user, organizationId: _org);
 
-      expect(server.requests.single.data, {
-        'publicKeyJwk': {
-          'kty': 'EC',
-          'crv': 'P-256',
-          'x': 'xcoord',
-          'y': 'ycoord',
-        },
-      });
+      expect(server.requests.single.data, {'publicKeyJwk': _hybridJwk});
       expect(calls.map((c) => c.method), ['isAvailable', 'create', 'bind']);
       expect(calls.last.arguments, {
         'keyId': 'key-1',
@@ -319,6 +338,29 @@ void main() {
         'organizationId': _org,
         'apiBaseUrl': 'https://api.example.invalid',
       });
+    });
+
+    test('registers the P-256 key of hardware without ML-DSA', () async {
+      jwk = _p256Jwk;
+      final server = _Server((_) => {'keyId': 'key-1'});
+      await service(server).ensureEnrolled(userId: _user, organizationId: _org);
+      expect(server.requests.single.data, {'publicKeyJwk': _p256Jwk});
+    });
+
+    test('a failed registration keeps the current key and retries', () async {
+      var status = 503;
+      final server = _Server(
+        (_) => status == 503 ? status : {'keyId': 'key-1'},
+      );
+      final keys = service(server);
+      await expectLater(
+        keys.ensureEnrolled(userId: _user, organizationId: _org),
+        throwsA(isA<DioException>()),
+      );
+      expect(calls.map((c) => c.method), ['isAvailable', 'create']);
+      status = 200;
+      await keys.ensureEnrolled(userId: _user, organizationId: _org);
+      expect(calls.last.method, 'bind');
     });
 
     test('overlapping enrollments run one after another', () async {

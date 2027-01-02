@@ -335,8 +335,7 @@ void main() {
               userId: user,
               organizationId: organization,
               apiBaseUrl: 'https://api.example.invalid',
-              x: 'x',
-              y: 'y',
+              jwk: const {'kty': 'EC'},
             );
             for (final key in [
               null,

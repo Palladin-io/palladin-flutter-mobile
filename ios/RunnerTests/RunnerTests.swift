@@ -709,4 +709,45 @@ final class RunnerTests: XCTestCase {
         manifest["vaults"] = vaults
         return manifest
     }
+
+    func testProviderDeviceKeySignsWithBothSecureEnclaveComponents() throws {
+        guard #available(iOS 26.0, *), SecureEnclave.isAvailable else { throw XCTSkip("needs iOS 26 Secure Enclave") }
+        let material = try ProviderDeviceKeyMaterial.generate(replacesHybrid: false)
+        let jwk = try material.publicJwk()
+        let pub = try XCTUnwrap(jwk["pub"].flatMap(WebAuthnBase64URL.decode))
+        let message = Data("header.payload".utf8)
+        let signature = try material.sign(message)
+
+        XCTAssertEqual(jwk["kty"], "AKP")
+        XCTAssertEqual(jwk["alg"], "ML-DSA-65-ES256")
+        XCTAssertEqual(pub.count, 2017)
+        let label = Data("COMPSIG-MLDSA65-ECDSA-P256-SHA512".utf8)
+        let representative = Data("CompositeAlgorithmSignatures2025".utf8) + label + Data([0])
+            + Data(SHA512.hash(data: message))
+        XCTAssertTrue(try MLDSA65.PublicKey(rawRepresentation: pub.prefix(1952))
+            .isValidSignature(signature.prefix(3309), for: representative, context: label))
+        XCTAssertTrue(try P256.Signing.PublicKey(x963Representation: pub.suffix(65))
+            .isValidSignature(.init(derRepresentation: signature.dropFirst(3309)), for: representative))
+    }
+
+    func testProviderDeviceKeyFallsBackOnlyWhenHardwareLacksMlDsa() throws {
+        struct Failure: Error {}
+        let blob = Data([1])
+        var attempts = 0
+        let unsupported = try ProviderDeviceKeyMaterial.generate(
+            replacesHybrid: false, makeP256: { blob }, makeMlDsa65: { attempts += 1; throw Failure() })
+        XCTAssertNil(unsupported.mlDsa65)
+        XCTAssertEqual(attempts, 2)
+
+        attempts = 0
+        let transient = try ProviderDeviceKeyMaterial.generate(
+            replacesHybrid: false, makeP256: { blob },
+            makeMlDsa65: { attempts += 1; if attempts == 1 { throw Failure() }; return blob })
+        XCTAssertEqual(transient.mlDsa65, blob)
+
+        XCTAssertThrowsError(try ProviderDeviceKeyMaterial.generate(
+            replacesHybrid: true, makeP256: { blob }, makeMlDsa65: { throw Failure() }))
+        XCTAssertThrowsError(try ProviderDeviceKeyMaterial.generate(
+            replacesHybrid: false, makeP256: { throw Failure() }, makeMlDsa65: { blob }))
+    }
 }

@@ -27,7 +27,7 @@ class ProviderDeviceKeyService {
     required String userId,
     required String organizationId,
   }) {
-    // Serialized: each native create replaces the account's key, so an
+    // Serialized: each native create replaces the pending key, so an
     // overlapping enrollment could bind its key ID to the other's key.
     final next = _enrollment
         .catchError((Object _) {})
@@ -43,23 +43,18 @@ class ProviderDeviceKeyService {
     final scope = '$userId/$organizationId';
     if (_enrolledThisProcess == scope) return;
     if (await _channel.invokeMethod<bool>('isAvailable') != true) return;
-    final point = await _channel.invokeMapMethod<String, String>('create', {
+    // The native side keeps the current key until `bind`, so a failed
+    // registration never leaves the extension without a working key.
+    final jwk = await _channel.invokeMapMethod<String, String>('create', {
       'userId': userId,
     });
-    final x = point?['x'];
-    final y = point?['y'];
-    if (x == null || y == null) return;
+    if (jwk == null) return;
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/credential-provider/device-keys',
-      data: {
-        'publicKeyJwk': {'kty': 'EC', 'crv': 'P-256', 'x': x, 'y': y},
-      },
+      data: {'publicKeyJwk': jwk},
     );
     final keyId = response.data?['keyId'];
-    if (keyId is! String) {
-      await _channel.invokeMethod<void>('delete', {'userId': userId});
-      return;
-    }
+    if (keyId is! String) return;
     await _channel.invokeMethod<void>('bind', {
       'keyId': keyId,
       'userId': userId,

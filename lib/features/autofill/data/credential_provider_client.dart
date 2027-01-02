@@ -13,16 +13,16 @@ final class ProviderDeviceKeyBinding {
     required this.userId,
     required this.organizationId,
     required this.apiBaseUrl,
-    required this.x,
-    required this.y,
+    required this.jwk,
   });
 
   final String keyId;
   final String userId;
   final String organizationId;
   final String apiBaseUrl;
-  final String x;
-  final String y;
+
+  /// The registered public key; `alg` is absent for a P-256 key alone.
+  final Map<String, String> jwk;
 
   static ProviderDeviceKeyBinding? parse(Object? raw) {
     if (raw is! Map) return null;
@@ -31,10 +31,10 @@ final class ProviderDeviceKeyBinding {
       raw['userId'],
       raw['organizationId'],
       raw['apiBaseUrl'],
-      raw['x'],
-      raw['y'],
     ];
     if (values.any((value) => value is! String || value.isEmpty)) return null;
+    final jwk = raw['jwk'];
+    if (jwk is! Map || jwk.isEmpty) return null;
     final api = Uri.tryParse(raw['apiBaseUrl'] as String);
     if (api == null || !api.hasScheme || api.host.isEmpty) return null;
     return ProviderDeviceKeyBinding(
@@ -42,8 +42,7 @@ final class ProviderDeviceKeyBinding {
       userId: values[1] as String,
       organizationId: values[2] as String,
       apiBaseUrl: values[3] as String,
-      x: values[4] as String,
-      y: values[5] as String,
+      jwk: jwk.cast<String, String>(),
     );
   }
 }
@@ -80,7 +79,7 @@ class CredentialProviderClient {
 
   final ProviderDeviceKeyBinding _binding;
 
-  /// Native ES256 signature (r||s) by the Secure Enclave key.
+  /// Native JWS signature by the Secure Enclave key for its `alg`.
   final Future<Uint8List> Function(Uint8List message) _sign;
 
   /// The unlocked account; a token for any other account is refused.
@@ -207,8 +206,8 @@ class CredentialProviderClient {
   }) async {
     final header = {
       'typ': 'dpop+jwt',
-      'alg': 'ES256',
-      'jwk': {'kty': 'EC', 'crv': 'P-256', 'x': _binding.x, 'y': _binding.y},
+      'alg': _binding.jwk['alg'] ?? 'ES256',
+      'jwk': _binding.jwk,
     };
     final random = Random.secure();
     final payload = {
@@ -224,7 +223,7 @@ class CredentialProviderClient {
         '${_encode(utf8.encode(jsonEncode(header)))}.'
         '${_encode(utf8.encode(jsonEncode(payload)))}';
     final signature = await _sign(Uint8List.fromList(ascii.encode(input)));
-    if (signature.length != 64) throw const FormatException('Invalid proof');
+    if (signature.isEmpty) throw const FormatException('Invalid proof');
     return '$input.${_encode(signature)}';
   }
 

@@ -6,6 +6,7 @@ import Foundation
 /// Signing is reserved to the Credential Provider runtime.
 final class ProviderDeviceKeyPlugin: NSObject, FlutterPlugin {
     private let key = try? ProviderDeviceKey()
+    private var pending: (userId: String, material: ProviderDeviceKeyMaterial)?
 
     static func register(with registrar: FlutterPluginRegistrar) {
         registrar.addMethodCallDelegate(ProviderDeviceKeyPlugin(), channel: FlutterMethodChannel(
@@ -23,20 +24,24 @@ final class ProviderDeviceKeyPlugin: NSObject, FlutterPlugin {
             case "isAvailable":
                 result(true)
             case "create":
-                let point = try key.create(userId: arguments["userId"] as? String ?? "")
-                result(["x": WebAuthnBase64URL.encode(point.x), "y": WebAuthnBase64URL.encode(point.y)])
+                let userId = arguments["userId"] as? String ?? ""
+                let material = try key.generate(userId: userId)
+                let jwk = try material.publicJwk()
+                pending = (userId, material)
+                result(jwk)
             case "bind":
                 guard let keyId = arguments["keyId"] as? String, let userId = arguments["userId"] as? String,
                       let organizationId = arguments["organizationId"] as? String,
-                      let apiBaseUrl = arguments["apiBaseUrl"] as? String else { throw ProviderDeviceKeyError.invalid }
+                      let apiBaseUrl = arguments["apiBaseUrl"] as? String,
+                      let pending, pending.userId == userId else { throw ProviderDeviceKeyError.invalid }
                 try key.bind(ProviderDeviceKeyBinding(keyId: keyId, userId: userId,
-                    organizationId: organizationId, apiBaseUrl: apiBaseUrl))
+                    organizationId: organizationId, apiBaseUrl: apiBaseUrl), material: pending.material)
+                self.pending = nil
                 result(nil)
             case "binding":
                 result(key.binding(userId: arguments["userId"] as? String ?? "")?.arguments)
-            case "delete":
-                key.delete(userId: arguments["userId"] as? String ?? ""); result(nil)
             case "deleteAll":
+                pending = nil
                 key.deleteAll(); result(nil)
             default:
                 result(FlutterMethodNotImplemented)

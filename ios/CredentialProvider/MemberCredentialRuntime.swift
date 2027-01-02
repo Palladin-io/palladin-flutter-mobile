@@ -99,14 +99,13 @@ final class MemberCredentialRuntime {
             // Only a registration, only for the snapshot's own account.
             guard request.registration != nil, let key = try? ProviderDeviceKey(),
                   let binding = key.binding(userId: request.snapshot.claims.principalId),
-                  let point = key.publicPoint(userId: binding.userId) else { result(nil); return }
+                  let jwk = try? key.publicJwk(userId: binding.userId) else { result(nil); return }
             var arguments = binding.arguments
-            arguments["x"] = WebAuthnBase64URL.encode(point.x)
-            arguments["y"] = WebAuthnBase64URL.encode(point.y)
+            arguments["jwk"] = jwk
             result(arguments)
         case "providerKeySign":
             guard request.registration != nil, let message = call.arguments as? FlutterStandardTypedData,
-                  !message.data.isEmpty, message.data.count <= 4096, let key = try? ProviderDeviceKey(),
+                  !message.data.isEmpty, message.data.count <= 8192, let key = try? ProviderDeviceKey(),
                   let signature = try? key.sign(userId: request.snapshot.claims.principalId, message: message.data) else {
                 result(nil); return
             }

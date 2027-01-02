@@ -1147,16 +1147,28 @@ selected, request-scoped MemberSecret, which is cleared after use.
 - **iOS registration** (`SharedMemberCredentialRequest` variant
   `PASSKEY_REGISTRATION`, `PasskeyRegistrationExtensionSession`). The
   extension has no app session, so it uses a separate device credential:
-  - After each source preparation the app enrolls a fresh P-256 key once per
+  - After each source preparation the app enrolls a fresh key once per
     process (`ProviderDeviceKeyService`). The key is generated in the Secure
     Enclave, non-exportable, `WhenUnlockedThisDeviceOnly` and never
     synchronized, in a dedicated per-flavor `.provider-key` Keychain group
     shared only by Runner and the extension. The server stores only its
     public JWK, bound to the account, organization and logical refresh
-    session. A binding item beside the key records key ID, account,
-    organization and API origin; it holds no token.
+    session. One Keychain item holds the Secure Enclave key blobs with their
+    binding (key ID, account, organization, API origin); it holds no token.
+  - On iOS 26+ the key is the pair ML-DSA-65 + P-256, both in the Secure
+    Enclave and both required (`ML-DSA-65-ES256`, see the backend Identity
+    README). iOS 17–25 has no Secure Enclave ML-DSA and keeps P-256 alone.
+    The same applies to iOS 26 hardware that makes a P-256 key but twice
+    fails to make an ML-DSA one: CryptoKit reports no "unsupported" error.
+    Any other failure, or a device that already had the pair, throws and is
+    retried at the next preparation; there is no software key and no return
+    from the pair to P-256 alone (the server also refuses it with 409).
+  - A new key replaces the current one only in `bind`, after the server
+    accepted it, so a failed enrollment leaves passkey saving working. A key
+    enrolled by an older app (a permanent P-256 Keychain key) stays usable
+    until the first enrollment after the update. Ship the backend first.
   - After the provider unlock the extension signs an RFC 9449 style proof
-    (`dpop+jwt`, ES256) over a single-use 60-second server nonce and receives
+    (`dpop+jwt`, `alg` of the registered key) over a single-use 60-second server nonce and receives
     a 120-second token whose only scope is `passkey.create`
     (`CredentialProviderClient`). The token is bound to the key (`cnf.jkt`):
     every resource request sends `Authorization: DPoP` plus a fresh proof
