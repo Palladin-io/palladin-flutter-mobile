@@ -116,6 +116,116 @@ void main() {
   });
   tearDown(() => cubit.close());
 
+  InboxNotification decided(String type, Map<String, dynamic> metadata) =>
+      InboxNotification(
+        id: type,
+        subjectId: type,
+        type: type,
+        category: NotificationCategory.update,
+        titleKey: 'notification.$type.title',
+        metadata: {
+          'submissionId': type,
+          'agentId': 'agent',
+          'submissionKind': '1',
+          'actorName': 'FORGED',
+          'entryHost': 'forged.example',
+          ...metadata,
+        },
+        actionState: NotificationActionState.none,
+        occurredAt: DateTime(2026),
+      );
+
+  void stubLocalData() {
+    when(() => agents.listAgents()).thenAnswer(
+      (_) async => [
+        Agent(
+          agentId: 'agent',
+          name: 'Local Agent',
+          status: AgentStatus.deactivated,
+          publicKeySuffix: 'suffix',
+          createdAt: DateTime(2026),
+          type: 'ci',
+          lastHostname: 'studio',
+          lastIp: '192.0.2.1',
+          deactivatedByName: 'Local Admin',
+        ),
+      ],
+    );
+    when(() => index.waitForCurrent('vault')).thenAnswer((_) async {});
+    when(() => index.entries('vault')).thenReturn(const [
+      MemberIndexEntry(
+        entryId: 'entry',
+        entryType: 1,
+        memberLabel: 'Local Entry',
+        searchFields: [],
+        autofillDomains: ['local.example'],
+        revision: '1',
+        state: MemberEntryState.active,
+      ),
+    ]);
+  }
+
+  test(
+    'decided submissions name the reviewer with one directory repair',
+    () async {
+      stubLocalData();
+      members.read = () async => [
+        if (members.calls > 1) ...[
+          {'userId': 'member-1', 'displayName': 'First Reviewer'},
+          {'userId': 'member-2', 'displayName': 'Former Reviewer'},
+        ],
+      ];
+      when(() => repository.list()).thenAnswer(
+        (_) async => NotificationPage(
+          items: [
+            decided('submission_approved', {
+              'decidedBy': 'member-1',
+              'vaultId': 'vault',
+              'entryId': 'entry',
+            }),
+            decided('submission_denied', {'decidedBy': 'member-2'}),
+          ],
+        ),
+      );
+      await cubit.load();
+      final [approved, denied] = cubit.state.items;
+      expect(approved.metadata['actorName'], 'First Reviewer');
+      expect(approved.metadata['entryLabel'], 'Local Entry');
+      expect(approved.metadata['entryHost'], 'local.example');
+      expect(approved.metadata['agentName'], 'Local Agent');
+      expect(denied.metadata['actorName'], 'Former Reviewer');
+      expect(denied.metadata['entryHost'], isNull);
+      expect(members.calls, 2);
+
+      cubit.lock();
+      for (final item in cubit.state.items) {
+        for (final key in [
+          'actorName',
+          'entryLabel',
+          'entryHost',
+          'agentName',
+          'vaultName',
+        ]) {
+          expect(item.metadata[key], isNull, reason: key);
+        }
+      }
+    },
+  );
+
+  test('an Agent card is presented from the Agent directory', () async {
+    stubLocalData();
+    when(() => repository.list()).thenAnswer(
+      (_) async =>
+          NotificationPage(items: [decided('agent_deactivated', const {})]),
+    );
+    await cubit.load();
+    final metadata = cubit.state.items.single.metadata;
+    expect(metadata['agentName'], 'Local Agent');
+    expect(metadata['agentType'], 'ci');
+    expect(metadata['host'], 'studio');
+    expect(metadata['actorName'], 'Local Admin');
+  });
+
   for (final start in ['cold', 'after lock']) {
     test(
       'foreground refresh $start publishes ready rows before slow names',
@@ -248,7 +358,10 @@ void main() {
         resolver: NotificationPresentationResolver(
           index: index,
           grants: grants,
-          agents: AgentsRepositoryImpl(AgentsRemoteDataSource(dio)),
+          agents: AgentsRepositoryImpl(
+            AgentsRemoteDataSource(dio),
+            permissions: () async => 0,
+          ),
         ),
       );
       cubit.configureUnlockedResolution(

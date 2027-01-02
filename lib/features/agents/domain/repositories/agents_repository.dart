@@ -7,8 +7,8 @@ import '../entities/agent.dart';
 /// presentation layer can render localized error messages without
 /// leaking transport details.
 abstract interface class AgentsRepository {
-  /// Returns every agent (pending, active and deactivated) for the
-  /// organization.
+  /// Returns the agents the caller may see: every agent with Agent
+  /// administration, otherwise those the caller owns or guards.
   Future<List<Agent>> listAgents();
 
   /// Fetches a single agent by id.

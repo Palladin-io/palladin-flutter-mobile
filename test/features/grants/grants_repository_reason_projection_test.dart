@@ -350,7 +350,7 @@ void main() {
     session.clear();
   });
 
-  test('a passkey grant cannot be granted again', () async {
+  test('a passkey or bank account grant cannot be granted again', () async {
     final remote = _Remote();
     final entries = _Entries();
     final session = VaultSessionStore();
@@ -365,7 +365,9 @@ void main() {
       canGrantAgain: true,
     );
     when(() => remote.listOrgGrants(pageSize: 50)).thenAnswer(
-      (_) async => GrantPage(grants: [denied('login'), denied('passkey')]),
+      (_) async => GrantPage(
+        grants: [denied('login'), denied('passkey'), denied('bank')],
+      ),
     );
     when(
       () => entries.load(
@@ -374,7 +376,7 @@ void main() {
       ),
     ).thenAnswer(
       (_) async => [
-        for (final (id, type) in [('login', 1), ('passkey', 4)])
+        for (final (id, type) in [('login', 1), ('passkey', 4), ('bank', 7)])
           MemberIndexEntry(
             entryId: id,
             entryType: type,
@@ -395,7 +397,7 @@ void main() {
 
     expect(
       page.grants.map((grant) => (grant.entryLabel, grant.canGrantAgain)),
-      [('login', true), ('passkey', false)],
+      [('login', true), ('passkey', false), ('bank', false)],
     );
     session.clear();
   });

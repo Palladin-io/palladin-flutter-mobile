@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/supplied_text.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/entities/audit_log_entry.dart';
+import '../domain/entities/mcp_call_details.dart';
 import '../domain/exceptions/audit_exceptions.dart';
 
 /// Localized label for an audit [eventType]. Unknown events fall back to
@@ -30,6 +32,11 @@ String auditEventLabel(
     AuditEventType.agentBlocked => l10n.auditEventAgentBlocked,
     AuditEventType.agentReactivated => l10n.auditEventAgentReactivated,
     AuditEventType.agentDeleted => l10n.auditEventAgentDeleted,
+    AuditEventType.agentOwnerChanged => l10n.auditEventAgentOwnerChanged,
+    AuditEventType.agentGuardianAdded => l10n.auditEventAgentGuardianAdded,
+    AuditEventType.agentGuardianRemoved => l10n.auditEventAgentGuardianRemoved,
+    AuditEventType.agentVaultShown => l10n.auditEventAgentVaultShown,
+    AuditEventType.agentVaultHidden => l10n.auditEventAgentVaultHidden,
     AuditEventType.agentSubmissionSubmitted =>
       l10n.auditEventAgentSubmissionSubmitted,
     AuditEventType.agentSubmissionApproved =>
@@ -83,6 +90,9 @@ String auditEventLabel(
       l10n.auditEventAccountSetupCompleted,
     AuditEventType.accountRecoveryCompleted =>
       l10n.auditEventAccountRecoveryCompleted,
+    AuditEventType.mcpToolCalled => l10n.auditEventMcpToolCalled,
+    AuditEventType.mcpToolFailed => l10n.auditEventMcpToolFailed,
+    AuditEventType.mcpToolDenied => l10n.auditEventMcpToolDenied,
     AuditEventType.unknown =>
       rawEventType.isEmpty ? l10n.auditEventUnknown : rawEventType,
   };
@@ -108,7 +118,8 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.orgMemberJoined ||
     AuditEventType.agentSubmissionApproved ||
     AuditEventType.agentSubmissionUsed ||
-    AuditEventType.agentSubmissionRestored => AppColors.positiveAccent,
+    AuditEventType.agentSubmissionRestored ||
+    AuditEventType.mcpToolCalled => AppColors.positiveAccent,
     // Destructive / denied — red.
     AuditEventType.loginFailed ||
     AuditEventType.entryShareRevoked ||
@@ -124,12 +135,17 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.apikeyDeleted ||
     AuditEventType.orgInvitationCancelled ||
     AuditEventType.orgMemberRemoved ||
-    AuditEventType.agentSubmissionDenied => AppColors.brandRed,
+    AuditEventType.agentSubmissionDenied ||
+    AuditEventType.mcpToolFailed ||
+    AuditEventType.mcpToolDenied => AppColors.brandRed,
     // Pending — peach. Only an outstanding access request is "pending".
     AuditEventType.grantRequested ||
     AuditEventType.agentSubmissionSubmitted => AppColors.vaultPeach,
     // Neutral lifecycle / creation — blue.
     AuditEventType.agentEnrolled ||
+    AuditEventType.agentOwnerChanged ||
+    AuditEventType.agentGuardianAdded ||
+    AuditEventType.agentVaultShown ||
     AuditEventType.entryShareCreated ||
     AuditEventType.entryShareProtectionChanged ||
     AuditEventType.vaultCreated ||
@@ -155,6 +171,8 @@ Color auditEventColor(AuditEventType eventType) {
     AuditEventType.grantSuperseded ||
     AuditEventType.auditExportRequested ||
     AuditEventType.agentSubmissionPurged ||
+    AuditEventType.agentGuardianRemoved ||
+    AuditEventType.agentVaultHidden ||
     AuditEventType.unknown => AppColors.textTertiary,
   };
 }
@@ -196,6 +214,11 @@ IconData auditEventIcon(AuditEventType eventType) {
     AuditEventType.entryShareEnded ||
     AuditEventType.entryShareSourceAccessRemoved => Icons.link_off,
     AuditEventType.agentEnrolled => Icons.smart_toy_outlined,
+    AuditEventType.agentOwnerChanged => Icons.swap_horiz,
+    AuditEventType.agentGuardianAdded => Icons.person_add_outlined,
+    AuditEventType.agentGuardianRemoved => Icons.person_remove_outlined,
+    AuditEventType.agentVaultShown => Icons.visibility_outlined,
+    AuditEventType.agentVaultHidden => Icons.visibility_off_outlined,
     AuditEventType.agentReactivated => Icons.restart_alt,
     AuditEventType.agentSubmissionSubmitted => Icons.move_to_inbox_outlined,
     AuditEventType.agentSubmissionApproved ||
@@ -218,6 +241,9 @@ IconData auditEventIcon(AuditEventType eventType) {
     AuditEventType.orgMemberRoleChanged => Icons.manage_accounts_outlined,
     AuditEventType.orgMemberJoined => Icons.group_add_outlined,
     AuditEventType.orgMemberRemoved => Icons.person_remove_outlined,
+    AuditEventType.mcpToolCalled => Icons.api,
+    AuditEventType.mcpToolFailed => Icons.error_outline,
+    AuditEventType.mcpToolDenied => Icons.block,
     AuditEventType.unknown => Icons.info_outline,
   };
 }
@@ -233,8 +259,10 @@ Color auditGroupColor(AuditEventGroup group) {
     AuditEventGroup.vaultEntry => AppColors.vaultBlue,
     AuditEventGroup.entrySharing => AppColors.vaultBlue,
     AuditEventGroup.agentLifecycle => AppColors.vaultBlue,
+    AuditEventGroup.agentGuardians => AppColors.vaultBlue,
     AuditEventGroup.apiKeys => AppColors.vaultBlue,
     AuditEventGroup.orgAccount => AppColors.vaultBlue,
+    AuditEventGroup.mcpServers => AppColors.positiveAccent,
   };
 }
 
@@ -247,8 +275,10 @@ IconData auditGroupIcon(AuditEventGroup group) {
     AuditEventGroup.vaultEntry => Icons.shield_outlined,
     AuditEventGroup.entrySharing => Icons.link,
     AuditEventGroup.agentLifecycle => Icons.smart_toy_outlined,
+    AuditEventGroup.agentGuardians => Icons.supervisor_account_outlined,
     AuditEventGroup.apiKeys => Icons.key_outlined,
     AuditEventGroup.orgAccount => Icons.corporate_fare,
+    AuditEventGroup.mcpServers => Icons.dns_outlined,
   };
 }
 
@@ -260,8 +290,10 @@ String auditGroupLabel(AppLocalizations l10n, AuditEventGroup group) {
     AuditEventGroup.vaultEntry => l10n.auditGroupVaultEntry,
     AuditEventGroup.entrySharing => l10n.auditGroupEntrySharing,
     AuditEventGroup.agentLifecycle => l10n.auditGroupAgentLifecycle,
+    AuditEventGroup.agentGuardians => l10n.auditGroupAgentGuardians,
     AuditEventGroup.apiKeys => l10n.auditGroupApiKeys,
     AuditEventGroup.orgAccount => l10n.auditGroupOrgAccount,
+    AuditEventGroup.mcpServers => l10n.auditGroupMcp,
   };
 }
 
@@ -373,6 +405,10 @@ List<AuditSentenceSpan>? auditEventSentence(
       (entry.metadata['grantType']?.toLowerCase() == 'full' ||
           entry.vaultId != null);
   final vaultName = _mark(entry.resolvedVaultName ?? objName ?? unnamed);
+  final toolName = auditMcpToolName(entry);
+  final tool = _mark(
+    toolName.isEmpty ? unnamed : isolatedSuppliedText(toolName),
+  );
   final memberName = entry.metadata['memberName']?.trim();
   final member = _mark(
     memberName != null && memberName.isNotEmpty ? memberName : unnamed,
@@ -451,6 +487,43 @@ List<AuditSentenceSpan>? auditEventSentence(
       agent,
     ),
     AuditEventType.agentDeleted => l10n.auditSentenceAgentDeleted(actor, agent),
+    AuditEventType.agentOwnerChanged => switch (entry.metadata['change']) {
+      'handed-over' => l10n.auditSentenceAgentOwnerHandedOver(
+        actor,
+        agent,
+        member,
+      ),
+      'member-removed' when entry.metadata['newOwnerId'] == null =>
+        l10n.auditSentenceAgentOwnerless(agent, member),
+      'member-removed' => l10n.auditSentenceAgentOwnerAfterMemberRemoved(
+        member,
+        agent,
+      ),
+      _ => l10n.auditSentenceAgentOwnerReassigned(actor, member, agent),
+    },
+    AuditEventType.agentGuardianAdded => l10n.auditSentenceAgentGuardianAdded(
+      actor,
+      member,
+      agent,
+    ),
+    AuditEventType.agentGuardianRemoved => switch (entry.metadata['reason']) {
+      'resigned' => l10n.auditSentenceAgentGuardianResigned(member, agent),
+      'member-removed' => l10n.auditSentenceAgentGuardianMemberRemoved(
+        member,
+        agent,
+      ),
+      _ => l10n.auditSentenceAgentGuardianRemoved(actor, member, agent),
+    },
+    AuditEventType.agentVaultShown => l10n.auditSentenceAgentVaultShown(
+      actor,
+      vaultName,
+      agent,
+    ),
+    // "true": someone else still shows the Vault, so the Agent keeps it.
+    AuditEventType.agentVaultHidden =>
+      entry.metadata['visible'] == 'true'
+          ? l10n.auditSentenceAgentVaultNoLongerShownBy(actor, vaultName, agent)
+          : l10n.auditSentenceAgentVaultHidden(actor, vaultName, agent),
     AuditEventType.vaultCreated => l10n.auditSentenceVaultCreated(
       actor,
       object,
@@ -543,10 +616,32 @@ List<AuditSentenceSpan>? auditEventSentence(
       l10n.auditSentenceAgentSubmissionRestored(actor, agent),
     AuditEventType.agentSubmissionPurged =>
       l10n.auditSentenceAgentSubmissionPurged(agent),
+    AuditEventType.mcpToolCalled => l10n.auditSentenceMcpToolCalled(
+      agent,
+      tool,
+    ),
+    AuditEventType.mcpToolFailed => l10n.auditSentenceMcpToolFailed(
+      agent,
+      tool,
+    ),
+    AuditEventType.mcpToolDenied => l10n.auditSentenceMcpToolDenied(
+      agent,
+      tool,
+    ),
     AuditEventType.unknown => null,
   };
   if (raw == null) return null;
   return _splitSentence(raw);
+}
+
+/// The tool an MCP call row is about: its verified name from the opened
+/// details, else the shortened keyed reference the audit stores.
+String auditMcpToolName(AuditLogEntry entry) {
+  if (entry.mcpCallDetails case OpenedMcpCallDetails(:final tool)) return tool;
+  final toolRef = entry.metadata['toolRef'] ?? '';
+  return toolRef.length <= 16
+      ? toolRef
+      : '${toolRef.substring(0, 8)}…${toolRef.substring(toolRef.length - 6)}';
 }
 
 List<AuditSentenceSpan> _splitSentence(String raw) {
@@ -630,16 +725,20 @@ String _shortId(String value) => value.length <= 15
 
 String? auditMethodLabel(AppLocalizations l10n, String? method) =>
     switch (method?.toLowerCase()) {
-      'get' => l10n.auditMethodGet,
-      'exec' => l10n.auditMethodExec,
       'inject' => l10n.auditMethodInject,
+      'exec' => l10n.auditMethodExec,
+      'hermes' => l10n.auditMethodHermes,
+      'playwright' => l10n.auditMethodPlaywright,
+      'get' => l10n.auditMethodGet,
       _ => null,
     };
 
 IconData? auditMethodIcon(String? method) => switch (method?.toLowerCase()) {
-  'get' => Icons.visibility_outlined,
+  'inject' => Icons.extension_outlined,
   'exec' => Icons.terminal,
-  'inject' => Icons.input,
+  'hermes' => Icons.smart_toy_outlined,
+  'playwright' => Icons.language,
+  'get' => Icons.visibility_outlined,
   _ => null,
 };
 

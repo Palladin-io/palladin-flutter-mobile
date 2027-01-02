@@ -1,4 +1,6 @@
+import '../../../../core/widgets/inline_link.dart';
 import '../../../../core/widgets/status_badge.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -24,16 +26,20 @@ class OrgGrantCard extends StatelessWidget {
     required this.onRegrant,
     required this.onReviewPending,
     required this.onShowActiveGrant,
-    required this.onViewContext,
+    this.onViewContext,
     this.isRevoking = false,
+    this.vaultAccessible = true,
   });
 
+  /// `false` when the caller is not in the Vault: its names stay unknown and
+  /// no action is offered.
+  final bool vaultAccessible;
   final Grant grant;
   final VoidCallback onRevoke;
   final VoidCallback onRegrant;
   final VoidCallback onReviewPending;
   final VoidCallback onShowActiveGrant;
-  final VoidCallback onViewContext;
+  final VoidCallback? onViewContext;
   final bool isRevoking;
 
   @override
@@ -65,7 +71,13 @@ class OrgGrantCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isFull)
+                  if (!vaultAccessible)
+                    GrantDetailRow(
+                      label: l10n.orgGrantRowVault,
+                      value: l10n.guardiansForeignVault,
+                      maxLines: 2,
+                    )
+                  else if (isFull)
                     GrantDetailRow(
                       label: l10n.orgGrantRowVault,
                       value: grant.vaultName ?? l10n.approvalVaultUnknown,
@@ -89,26 +101,27 @@ class OrgGrantCard extends StatelessWidget {
                     const SizedBox(height: AppSpacing.innerGap),
                     GrantDetailRow(
                       label: l10n.orgGrantRowMethods,
-                      value: grant.methods
-                          .map((m) => grantMethodLabel(l10n, m))
-                          .join(' · '),
+                      value: grantMethodsSummary(l10n, grant.methods),
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.innerGap),
-                  GrantDetailRow(label: reason.label, value: reason.text),
+                  if (vaultAccessible) ...[
+                    const SizedBox(height: AppSpacing.innerGap),
+                    GrantDetailRow(label: reason.label, value: reason.text),
+                  ],
                 ],
               ),
             ),
-            _Footer(
-              grant: grant,
-              isRevoking: isRevoking,
-              onRevoke: onRevoke,
-              onRegrant: onRegrant,
-              onReviewPending: onReviewPending,
-              onShowActiveGrant: onShowActiveGrant,
-              onViewContext: onViewContext,
-              brightness: brightness,
-            ),
+            if (vaultAccessible)
+              _Footer(
+                grant: grant,
+                isRevoking: isRevoking,
+                onRevoke: onRevoke,
+                onRegrant: onRegrant,
+                onReviewPending: onReviewPending,
+                onShowActiveGrant: onShowActiveGrant,
+                onViewContext: onViewContext,
+                brightness: brightness,
+              ),
           ],
         ),
       ),
@@ -188,48 +201,64 @@ class _StatusPill extends StatelessWidget {
 }
 
 /// One labelled row inside a grant card — muted fixed-width label + a
-/// single-line truncated value. Shared by the org-grant (history) card and the
-/// pending-approval card so both line up identically (web `DetailRow`).
+/// single-line value whose full text shows on long press. Shared by the
+/// org-grant (history) card and the notification card so both line up
+/// identically (web `DetailRow`).
 class GrantDetailRow extends StatelessWidget {
   const GrantDetailRow({
     super.key,
     required this.label,
     required this.value,
     this.maxLines = 1,
-    this.valueAlign = TextAlign.end,
     this.valueLeading,
+    this.onValueTap,
   });
+
+  /// Labels must fit this width at the default text scale in every language.
+  static const double labelWidth = 76;
 
   final String label;
   final String value;
-  final int? maxLines;
-  final TextAlign valueAlign;
+  final int maxLines;
 
   /// Small mark before the value, e.g. a website icon.
   final Widget? valueLeading;
 
+  /// Opens what the value names; the value then looks and acts like a link.
+  final VoidCallback? onValueTap;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final text = Text(
-      value,
-      maxLines: maxLines,
-      textAlign: valueAlign,
-      overflow: maxLines == null ? TextOverflow.visible : TextOverflow.ellipsis,
-      style: TextStyle(
-        color: AppColors.onSurfaceMuted(brightness),
-        fontSize: 11,
-        height: 1.3,
+    final onTap = onValueTap;
+    Widget text = Tooltip(
+      message: value,
+      excludeFromSemantics: true,
+      child: Text(
+        value,
+        maxLines: maxLines,
+        textAlign: TextAlign.end,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: onTap == null
+              ? AppColors.onSurfaceMuted(brightness)
+              : AppColors.onSurface(brightness),
+          fontSize: 11,
+          fontWeight: onTap == null ? null : FontWeight.w500,
+          height: 1.3,
+        ),
       ),
     );
-    final leading = valueLeading;
+    if (onTap != null) text = InlineLink(onTap: onTap, child: text);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 76,
+          width: MediaQuery.textScalerOf(context).scale(labelWidth),
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: AppColors.onSurfaceSubtle(brightness),
               fontSize: 11,
@@ -239,16 +268,16 @@ class GrantDetailRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.innerGap),
         Expanded(
-          child: leading == null
-              ? text
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    leading,
-                    const SizedBox(width: AppSpacing.xs),
-                    Flexible(child: text),
-                  ],
-                ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (valueLeading != null) ...[
+                valueLeading!,
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Flexible(child: text),
+            ],
+          ),
         ),
       ],
     );
@@ -273,7 +302,7 @@ class _Footer extends StatelessWidget {
   final VoidCallback onRegrant;
   final VoidCallback onReviewPending;
   final VoidCallback onShowActiveGrant;
-  final VoidCallback onViewContext;
+  final VoidCallback? onViewContext;
   final Brightness brightness;
 
   @override
@@ -351,7 +380,9 @@ class _FooterInfoAction extends StatelessWidget {
   final Color color;
   final String message;
   final String actionLabel;
-  final VoidCallback onPressed;
+
+  /// Null hides the action, e.g. for an Agent the caller may not open.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -371,19 +402,21 @@ class _FooterInfoAction extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.chipGap),
-        TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.brandRed,
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        if (onPressed != null) ...[
+          const SizedBox(width: AppSpacing.chipGap),
+          TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.brandRed,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
           ),
-          child: Text(
-            actionLabel,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-        ),
+        ],
       ],
     );
   }

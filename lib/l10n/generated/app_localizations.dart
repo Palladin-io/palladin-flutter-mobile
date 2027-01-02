@@ -167,32 +167,14 @@ abstract class AppLocalizations {
   /// No description provided for @notifSubEntryShareReceived.
   ///
   /// In en, this message translates to:
-  /// **'The recipient’s app confirmed the first display.'**
+  /// **'Displayed in the recipient’s app'**
   String get notifSubEntryShareReceived;
-
-  /// No description provided for @notifRowShare.
-  ///
-  /// In en, this message translates to:
-  /// **'Link'**
-  String get notifRowShare;
-
-  /// No description provided for @notifRowConfirmation.
-  ///
-  /// In en, this message translates to:
-  /// **'Receipt'**
-  String get notifRowConfirmation;
 
   /// No description provided for @auditDetailSharing.
   ///
   /// In en, this message translates to:
   /// **'Link'**
   String get auditDetailSharing;
-
-  /// No description provided for @notifDisplayNotReadProof.
-  ///
-  /// In en, this message translates to:
-  /// **'Display confirmed — not proof of reading.'**
-  String get notifDisplayNotReadProof;
 
   /// No description provided for @auditEventEntryShareCreated.
   ///
@@ -2516,6 +2498,12 @@ abstract class AppLocalizations {
   /// **'Credit card'**
   String get entryTypeCreditCard;
 
+  /// No description provided for @entryTypeBankAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account'**
+  String get entryTypeBankAccount;
+
   /// No description provided for @entryTypeUnsupported.
   ///
   /// In en, this message translates to:
@@ -3001,30 +2989,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The script\'s standard output becomes available to the Agent or LLM. Secrets remain injected locally and must not be printed.'**
   String get entryScriptReturnResultHint;
-
-  /// No description provided for @entryScriptImpactTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents will receive this change'**
-  String get entryScriptImpactTitle;
-
-  /// No description provided for @entryScriptImpactMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'This Script is available to {effective} Agents: {direct} directly and {full} through FULL Exec access. Saving refreshes their executable package. Newly referenced secrets become available only inside local execution.'**
-  String entryScriptImpactMessage(int effective, int direct, int full);
-
-  /// No description provided for @entryScriptImpactConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Save and refresh access'**
-  String get entryScriptImpactConfirm;
-
-  /// No description provided for @entryScriptImpactCheckFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not verify which Agents use this Script. Nothing was saved.'**
-  String get entryScriptImpactCheckFailed;
 
   /// Button that appends a new credential reference to a script
   ///
@@ -4241,7 +4205,7 @@ abstract class AppLocalizations {
   /// No description provided for @grantAccessScriptTrustTitle.
   ///
   /// In en, this message translates to:
-  /// **'ONE SCRIPT EXECUTION GRANT'**
+  /// **'One script execution grant'**
   String get grantAccessScriptTrustTitle;
 
   /// No description provided for @grantAccessScriptTrustBody.
@@ -4325,7 +4289,7 @@ abstract class AppLocalizations {
   /// Org grant card row label — permitted methods
   ///
   /// In en, this message translates to:
-  /// **'Methods'**
+  /// **'Delivery'**
   String get orgGrantRowMethods;
 
   /// Org grant card row label — agent's access request reason
@@ -4334,23 +4298,11 @@ abstract class AppLocalizations {
   /// **'Reason'**
   String get orgGrantRowReason;
 
-  /// Org grant card row label — owner's deny reason
-  ///
-  /// In en, this message translates to:
-  /// **'Deny reason'**
-  String get orgGrantRowDenyReason;
-
   /// No description provided for @orgGrantSupersededReason.
   ///
   /// In en, this message translates to:
   /// **'Replaced by a FULL grant'**
   String get orgGrantSupersededReason;
-
-  /// Org grant card row label — owner's revoke reason
-  ///
-  /// In en, this message translates to:
-  /// **'Revoke reason'**
-  String get orgGrantRowRevokeReason;
 
   /// Fallback actor name when no user acted (e.g. automatic expiry)
   ///
@@ -4691,43 +4643,43 @@ abstract class AppLocalizations {
   /// Label above the grant methods selector
   ///
   /// In en, this message translates to:
-  /// **'How the agent may use it'**
+  /// **'Delivery'**
   String get approvalMethodsLegend;
 
   /// Title of the amber warning box shown when the plaintext get method is selected
   ///
   /// In en, this message translates to:
-  /// **'Warning Zone'**
+  /// **'The agent sees the secret'**
   String get approvalMethodWarningZone;
 
   /// Error when no method is selected on approve
   ///
   /// In en, this message translates to:
-  /// **'Select at least one method.'**
+  /// **'Select at least one delivery method.'**
   String get approvalMethodNoneSelected;
 
   /// Label for the get method
   ///
   /// In en, this message translates to:
-  /// **'Get (plaintext)'**
+  /// **'Direct'**
   String get approvalMethodGetLabel;
 
   /// Warning shown for the get method
   ///
   /// In en, this message translates to:
-  /// **'The secret enters the agent\'s context — on a hosted LLM it may leave the device.'**
+  /// **'The secret enters the agent\'s context — on a hosted LLM it may leave the machine.'**
   String get approvalMethodGetWarning;
 
   /// Label for the exec method
   ///
   /// In en, this message translates to:
-  /// **'Exec'**
+  /// **'Script'**
   String get approvalMethodExecLabel;
 
   /// Label for the inject method
   ///
   /// In en, this message translates to:
-  /// **'Inject'**
+  /// **'Palladin extension'**
   String get approvalMethodInjectLabel;
 
   /// Approve button label while submitting
@@ -4997,7 +4949,7 @@ abstract class AppLocalizations {
   /// Warning-zone title shown before creating a FULL vault grant
   ///
   /// In en, this message translates to:
-  /// **'FULL VAULT TRUST'**
+  /// **'Full vault trust'**
   String get grantAccessFullTrustTitle;
 
   /// Security warning explaining the cryptographic trust and revocation limit of a FULL grant
@@ -5015,25 +4967,73 @@ abstract class AppLocalizations {
   /// No description provided for @approvalMethodGetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Returns the secret as plaintext to the agent.'**
+  /// **'The agent receives the secret.'**
   String get approvalMethodGetDesc;
 
   /// No description provided for @approvalMethodExecDesc.
   ///
   /// In en, this message translates to:
-  /// **'Runs a command with the secret in its environment — never enters the agent\'s context.'**
+  /// **'A command runs with the secret. The agent never sees it.'**
   String get approvalMethodExecDesc;
 
   /// No description provided for @approvalMethodInjectDesc.
   ///
   /// In en, this message translates to:
-  /// **'Fills a login form in the agent\'s browser — never enters the agent\'s context.'**
+  /// **'Palladin fills the sign-in form. The agent never sees the secret.'**
   String get approvalMethodInjectDesc;
+
+  /// No description provided for @approvalMethodHermesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes'**
+  String get approvalMethodHermesLabel;
+
+  /// No description provided for @approvalMethodHermesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes receives the secret and fills the sign-in in its browser.'**
+  String get approvalMethodHermesDesc;
+
+  /// No description provided for @approvalMethodPlaywrightLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Playwright'**
+  String get approvalMethodPlaywrightLabel;
+
+  /// No description provided for @approvalMethodPlaywrightDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Playwright receives the secret and fills the sign-in in its browser.'**
+  String get approvalMethodPlaywrightDesc;
+
+  /// No description provided for @approvalMethodAllLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get approvalMethodAllLabel;
+
+  /// No description provided for @approvalMethodAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every delivery method, including Direct.'**
+  String get approvalMethodAllDesc;
+
+  /// No description provided for @approvalMethodAllRequestedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every method the agent requested.'**
+  String get approvalMethodAllRequestedDesc;
+
+  /// No description provided for @approvalMethodsInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'How the secret reaches the agent. The higher on the list, the less the agent sees.'**
+  String get approvalMethodsInfo;
 
   /// No description provided for @approvalMethodsSelect.
   ///
   /// In en, this message translates to:
-  /// **'Select methods'**
+  /// **'Select delivery'**
   String get approvalMethodsSelect;
 
   /// No description provided for @approvalMethodsDone.
@@ -5291,7 +5291,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifRowMethods.
   ///
   /// In en, this message translates to:
-  /// **'Methods'**
+  /// **'Delivery'**
   String get notifRowMethods;
 
   /// No description provided for @notifRowReason.
@@ -5303,50 +5303,14 @@ abstract class AppLocalizations {
   /// No description provided for @notifRowHostIp.
   ///
   /// In en, this message translates to:
-  /// **'Host · Ip'**
+  /// **'Host · IP'**
   String get notifRowHostIp;
-
-  /// No description provided for @notifRowError.
-  ///
-  /// In en, this message translates to:
-  /// **'Error'**
-  String get notifRowError;
-
-  /// No description provided for @notifRowAttempts.
-  ///
-  /// In en, this message translates to:
-  /// **'Attempts'**
-  String get notifRowAttempts;
-
-  /// No description provided for @notifRowNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Note'**
-  String get notifRowNote;
-
-  /// No description provided for @notifRowAccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Access'**
-  String get notifRowAccess;
 
   /// No description provided for @notifRowBy.
   ///
   /// In en, this message translates to:
   /// **'By'**
   String get notifRowBy;
-
-  /// No description provided for @notifRowAgentId.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent Id'**
-  String get notifRowAgentId;
-
-  /// No description provided for @notifRowPublicKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Public key'**
-  String get notifRowPublicKey;
 
   /// No description provided for @notifRowType.
   ///
@@ -6527,7 +6491,7 @@ abstract class AppLocalizations {
   /// Title of the plaintext-secrets export warning
   ///
   /// In en, this message translates to:
-  /// **'PLAINTEXT EXPORT'**
+  /// **'Plaintext export'**
   String get exportWarningTitle;
 
   /// Body of the plaintext-secrets export warning
@@ -6743,7 +6707,7 @@ abstract class AppLocalizations {
   /// Warning-zone title on the register recovery backup step
   ///
   /// In en, this message translates to:
-  /// **'SAVE YOUR RECOVERY KEY'**
+  /// **'Save your recovery key'**
   String get authRecoveryWarningTitle;
 
   /// Verify-email gate body with the user's email
@@ -6977,7 +6941,7 @@ abstract class AppLocalizations {
   /// Warning-zone title for recovery codes
   ///
   /// In en, this message translates to:
-  /// **'SHOWN ONLY ONCE'**
+  /// **'Shown only once'**
   String get authTotpEnrollRecoveryWarningTitle;
 
   /// Warning-zone body for recovery codes
@@ -7073,7 +7037,7 @@ abstract class AppLocalizations {
   /// Change-password warning-zone title
   ///
   /// In en, this message translates to:
-  /// **'BIOMETRIC UNLOCK'**
+  /// **'Biometric unlock'**
   String get authChangePwWarningTitle;
 
   /// Change-password warning-zone body
@@ -7585,6 +7549,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Billing address (optional)'**
   String get entryBillingAddressLabel;
+
+  /// No description provided for @entryIbanLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IBAN'**
+  String get entryIbanLabel;
+
+  /// No description provided for @entryAccountHolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account holder'**
+  String get entryAccountHolderLabel;
+
+  /// No description provided for @entryBankNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank name'**
+  String get entryBankNameLabel;
+
+  /// No description provided for @entryBicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'BIC / SWIFT'**
+  String get entryBicLabel;
+
+  /// No description provided for @entryIbanInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid IBAN'**
+  String get entryIbanInvalid;
+
+  /// No description provided for @entryBicInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid BIC (8 or 11 characters)'**
+  String get entryBicInvalid;
 
   /// No description provided for @settingsOrganizationTitle.
   ///
@@ -8189,7 +8189,7 @@ abstract class AppLocalizations {
   /// No description provided for @permissionAgentManage.
   ///
   /// In en, this message translates to:
-  /// **'Manage agents'**
+  /// **'Administer agents'**
   String get permissionAgentManage;
 
   /// No description provided for @permissionGrantManage.
@@ -9047,20 +9047,32 @@ abstract class AppLocalizations {
   /// No description provided for @auditMethodGet.
   ///
   /// In en, this message translates to:
-  /// **'Get'**
+  /// **'Direct'**
   String get auditMethodGet;
 
   /// No description provided for @auditMethodExec.
   ///
   /// In en, this message translates to:
-  /// **'Exec'**
+  /// **'Script'**
   String get auditMethodExec;
 
   /// No description provided for @auditMethodInject.
   ///
   /// In en, this message translates to:
-  /// **'Inject'**
+  /// **'Palladin extension'**
   String get auditMethodInject;
+
+  /// No description provided for @auditMethodHermes.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes'**
+  String get auditMethodHermes;
+
+  /// No description provided for @auditMethodPlaywright.
+  ///
+  /// In en, this message translates to:
+  /// **'Playwright'**
+  String get auditMethodPlaywright;
 
   /// No description provided for @auditReasonAccess.
   ///
@@ -9670,6 +9682,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Details'**
   String get auditDetailsZone;
+
+  /// No description provided for @auditGroupMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
+  String get auditGroupMcp;
+
+  /// No description provided for @auditEventMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool called'**
+  String get auditEventMcpToolCalled;
+
+  /// No description provided for @auditEventMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call failed'**
+  String get auditEventMcpToolFailed;
+
+  /// No description provided for @auditEventMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call blocked'**
+  String get auditEventMcpToolDenied;
+
+  /// No description provided for @auditSentenceMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} called {tool}'**
+  String auditSentenceMcpToolCalled(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} call to {tool} failed'**
+  String auditSentenceMcpToolFailed(String agent, String tool);
+
+  /// No description provided for @auditSentenceMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} blocked from calling {tool}'**
+  String auditSentenceMcpToolDenied(String agent, String tool);
+
+  /// No description provided for @auditDetailMcpTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool'**
+  String get auditDetailMcpTool;
+
+  /// No description provided for @auditMcpCallDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Call details'**
+  String get auditMcpCallDetails;
+
+  /// No description provided for @auditMcpArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments'**
+  String get auditMcpArguments;
+
+  /// No description provided for @auditMcpArgumentsTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Truncated'**
+  String get auditMcpArgumentsTruncated;
+
+  /// No description provided for @auditMcpCallDetailsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Details unavailable'**
+  String get auditMcpCallDetailsUnavailable;
 
   /// No description provided for @auditDetailAccount.
   ///
@@ -10373,12 +10457,6 @@ abstract class AppLocalizations {
   /// **'Unknown'**
   String get qrSignInUnknown;
 
-  /// No description provided for @qrSignInWarningTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Warning'**
-  String get qrSignInWarningTitle;
-
   /// No description provided for @qrSignInWarning.
   ///
   /// In en, this message translates to:
@@ -10456,6 +10534,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Information'**
   String get infoZoneTitle;
+
+  /// Tooltip of the amber triangle that expands a collapsed warning zone
+  ///
+  /// In en, this message translates to:
+  /// **'Show warning'**
+  String get warningZoneShow;
+
+  /// Tooltip of the amber triangle that collapses an expanded warning zone
+  ///
+  /// In en, this message translates to:
+  /// **'Hide warning'**
+  String get warningZoneHide;
+
+  /// Amber label that opens every warning zone heading
+  ///
+  /// In en, this message translates to:
+  /// **'Warning Zone'**
+  String get warningZoneTitle;
 
   /// No description provided for @agentKeyProtectionInfoHardenedBody.
   ///
@@ -10690,6 +10786,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{agent} proposed a secret'**
   String notifSubSubmissionPending(String agent);
+
+  /// No description provided for @notifRowUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get notifRowUsername;
+
+  /// No description provided for @notifRowAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get notifRowAgent;
+
+  /// No description provided for @notifRowHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get notifRowHost;
+
+  /// No description provided for @notifRowIp.
+  ///
+  /// In en, this message translates to:
+  /// **'IP'**
+  String get notifRowIp;
+
+  /// No description provided for @notifRowReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get notifRowReceived;
+
+  /// No description provided for @notifRowRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get notifRowRemoved;
+
+  /// No description provided for @notifRowReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get notifRowReady;
+
+  /// No description provided for @notifRowTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip'**
+  String get notifRowTip;
+
+  /// No description provided for @notifRowServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get notifRowServer;
+
+  /// No description provided for @notifRowChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
+  String get notifRowChanges;
+
+  /// No description provided for @notifRowStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get notifRowStatus;
+
+  /// No description provided for @notifTitleSubmissionApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission approved'**
+  String get notifTitleSubmissionApproved;
+
+  /// No description provided for @notifTitleSubmissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Submission denied'**
+  String get notifTitleSubmissionDenied;
+
+  /// No description provided for @notifTitleAgentDeactivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent deactivated'**
+  String get notifTitleAgentDeactivated;
+
+  /// No description provided for @notifTitleMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog change'**
+  String get notifTitleMcpCatalogPending;
+
+  /// No description provided for @notifTitleMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get notifTitleMcpReconnectRequired;
+
+  /// No description provided for @notifTitleMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server reconnected'**
+  String get notifTitleMcpReconnected;
+
+  /// No description provided for @notifSubMcpServer.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get notifSubMcpServer;
+
+  /// No description provided for @notifSubMcpCatalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected by {agent}'**
+  String notifSubMcpCatalogPending(String agent);
+
+  /// No description provided for @notifSubMcpReconnectRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by {agent}'**
+  String notifSubMcpReconnectRequired(String agent);
+
+  /// No description provided for @notifSubMcpReconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnected by {agent}'**
+  String notifSubMcpReconnected(String agent);
+
+  /// No description provided for @notifMcpStatusReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect required'**
+  String get notifMcpStatusReconnect;
+
+  /// No description provided for @notifMcpStatusConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get notifMcpStatusConnected;
+
+  /// No description provided for @notifFailureLoginRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Login rejected'**
+  String get notifFailureLoginRejected;
+
+  /// No description provided for @notifFailureAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed'**
+  String get notifFailureAuthFailed;
+
+  /// No description provided for @notifFailureManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by the agent'**
+  String get notifFailureManual;
 
   /// No description provided for @notifRowProposal.
   ///
@@ -11027,6 +11279,12 @@ abstract class AppLocalizations {
   /// **'Credit cards'**
   String get entryFilterCreditCards;
 
+  /// No description provided for @entryFilterBankAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank accounts'**
+  String get entryFilterBankAccounts;
+
   /// No description provided for @passkeyServiceLabel.
   ///
   /// In en, this message translates to:
@@ -11092,6 +11350,570 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agents cannot use passkeys yet.'**
   String get approvalErrorPasskey;
+
+  /// No description provided for @approvalErrorBankAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents cannot use bank accounts.'**
+  String get approvalErrorBankAccount;
+
+  /// No description provided for @guardiansTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardians'**
+  String get guardiansTitle;
+
+  /// No description provided for @guardiansVaultsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults'**
+  String get guardiansVaultsTab;
+
+  /// No description provided for @guardiansOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get guardiansOwner;
+
+  /// No description provided for @guardiansGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian'**
+  String get guardiansGuardian;
+
+  /// No description provided for @guardiansOwnerNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner: {name}'**
+  String guardiansOwnerNamed(String name);
+
+  /// No description provided for @guardiansNoOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'No owner'**
+  String get guardiansNoOwner;
+
+  /// No description provided for @guardiansYou.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · You'**
+  String guardiansYou(String name);
+
+  /// No description provided for @guardiansMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Mine'**
+  String get guardiansMine;
+
+  /// No description provided for @guardiansAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone\'s'**
+  String get guardiansAll;
+
+  /// No description provided for @guardiansNoneMine.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no agents'**
+  String get guardiansNoneMine;
+
+  /// No description provided for @guardiansAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add guardian'**
+  String get guardiansAdd;
+
+  /// No description provided for @guardiansNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get guardiansNext;
+
+  /// No description provided for @guardiansAddConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get guardiansAddConfirm;
+
+  /// No description provided for @guardiansTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over'**
+  String get guardiansTransfer;
+
+  /// No description provided for @guardiansChangeOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Change owner'**
+  String get guardiansChangeOwner;
+
+  /// No description provided for @guardiansSetOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose owner'**
+  String get guardiansSetOwner;
+
+  /// No description provided for @guardiansPreviousOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous owner'**
+  String get guardiansPreviousOwner;
+
+  /// No description provided for @guardiansNewOwnerVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'New owner\'s vaults'**
+  String get guardiansNewOwnerVaults;
+
+  /// No description provided for @guardiansVaultsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get guardiansVaultsHidden;
+
+  /// No description provided for @guardiansRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get guardiansRemove;
+
+  /// No description provided for @guardiansResign.
+  ///
+  /// In en, this message translates to:
+  /// **'Step down'**
+  String get guardiansResign;
+
+  /// No description provided for @guardiansRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove guardian'**
+  String get guardiansRemoveTitle;
+
+  /// No description provided for @guardiansResignTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Step down as guardian'**
+  String get guardiansResignTitle;
+
+  /// No description provided for @guardiansSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search people…'**
+  String get guardiansSearch;
+
+  /// No description provided for @guardiansNoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'No people to choose'**
+  String get guardiansNoPeople;
+
+  /// No description provided for @guardiansVaultCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vault} other{{count} vaults}}'**
+  String guardiansVaultCount(int count);
+
+  /// No description provided for @guardiansAccessCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 access} other{{count} accesses}}'**
+  String guardiansAccessCount(int count);
+
+  /// No description provided for @guardiansVisibleVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible vaults'**
+  String get guardiansVisibleVaults;
+
+  /// No description provided for @guardiansVaultsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
+  String guardiansVaultsAll(int count);
+
+  /// No description provided for @guardiansVaultsSome.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String guardiansVaultsSome(int shown, int total);
+
+  /// No description provided for @guardiansVaultsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get guardiansVaultsNone;
+
+  /// No description provided for @guardiansShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get guardiansShowAll;
+
+  /// No description provided for @guardiansHideAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide all'**
+  String get guardiansHideAll;
+
+  /// No description provided for @guardiansShownBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown by {names}'**
+  String guardiansShownBy(int count, String names);
+
+  /// No description provided for @guardiansShownAlsoBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Also shown by {names}'**
+  String guardiansShownAlsoBy(int count, String names);
+
+  /// No description provided for @guardiansOtherVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Other people\'s vaults'**
+  String get guardiansOtherVaults;
+
+  /// No description provided for @guardiansNoVisibleVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'No visible vaults'**
+  String get guardiansNoVisibleVaults;
+
+  /// No description provided for @guardiansHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide vault'**
+  String get guardiansHide;
+
+  /// No description provided for @guardiansRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Accesses to revoke: {count}'**
+  String guardiansRevoked(int count);
+
+  /// No description provided for @guardiansNamesRiskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry names'**
+  String get guardiansNamesRiskTitle;
+
+  /// No description provided for @guardiansNamesRisk.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{names} can learn the names of entries in the visible vaults through the agent.} other{{names} can learn the names of entries in the visible vaults through the agent.}}'**
+  String guardiansNamesRisk(int count, String names);
+
+  /// No description provided for @guardiansRotationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key rotation recommended'**
+  String get guardiansRotationTitle;
+
+  /// No description provided for @guardiansRotationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{agent} no longer sees this vault, but may have kept its keys. Rotate them in the web panel.} other{{agent} no longer sees these vaults, but may have kept their keys. Rotate them in the web panel.}}'**
+  String guardiansRotationBody(int count, String agent);
+
+  /// No description provided for @guardiansLosesCare.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer looks after the agent'**
+  String get guardiansLosesCare;
+
+  /// No description provided for @guardiansRotationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} lost access'**
+  String guardiansRotationSubtitle(String agent);
+
+  /// No description provided for @guardiansRotationWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'In the web panel'**
+  String get guardiansRotationWeb;
+
+  /// No description provided for @guardiansForeignVault.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault you have no access to'**
+  String get guardiansForeignVault;
+
+  /// No description provided for @guardiansAgentsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get guardiansAgentsSection;
+
+  /// No description provided for @guardiansOwnerOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Owner of 1 Agent} other{Owner of {count} Agents}}'**
+  String guardiansOwnerOf(int count);
+
+  /// No description provided for @guardiansAllChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get guardiansAllChoice;
+
+  /// No description provided for @guardiansDeactivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivate'**
+  String get guardiansDeactivate;
+
+  /// No description provided for @guardiansRemoveMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from organization'**
+  String get guardiansRemoveMember;
+
+  /// No description provided for @guardiansOneByOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Each agent'**
+  String get guardiansOneByOne;
+
+  /// No description provided for @guardiansVisibleTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible to agents'**
+  String get guardiansVisibleTo;
+
+  /// No description provided for @guardiansMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Different per agent'**
+  String get guardiansMixed;
+
+  /// No description provided for @guardiansMoreCount.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count}'**
+  String guardiansMoreCount(int count);
+
+  /// No description provided for @teamMemberAgentsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents'**
+  String get teamMemberAgentsTab;
+
+  /// No description provided for @teamMemberAgentsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No Agents'**
+  String get teamMemberAgentsEmpty;
+
+  /// No description provided for @guardiansRemoveAgentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Agents this person owns. A deactivated Agent loses all its access. A handed-over Agent keeps working with its new owner. Agents that are already deactivated will be deleted.'**
+  String get guardiansRemoveAgentsHint;
+
+  /// No description provided for @guardiansRemoveVaultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This person\'s access to Vaults will be revoked, and the other members will be reminded to rotate keys. Vaults only this person can access will be deleted with them.'**
+  String get guardiansRemoveVaultsHint;
+
+  /// No description provided for @agentsTabVisibleVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible Vaults'**
+  String get agentsTabVisibleVaults;
+
+  /// No description provided for @guardiansShowVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get guardiansShowVaults;
+
+  /// No description provided for @guardiansRoleOwnerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.'**
+  String get guardiansRoleOwnerHint;
+
+  /// No description provided for @guardiansRoleGuardianHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Decides on the Agent\'s requests in their own Vaults and can show it their Vaults.'**
+  String get guardiansRoleGuardianHint;
+
+  /// No description provided for @guardiansLosesForeignVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The Agent will lose access to 1 vault you are not in} other{The Agent will lose access to {count} vaults you are not in}}'**
+  String guardiansLosesForeignVaults(int count);
+
+  /// No description provided for @guardiansLosesEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'The Agent will lose access to: {names}'**
+  String guardiansLosesEntries(String names);
+
+  /// No description provided for @guardiansConfirmCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({count})'**
+  String guardiansConfirmCount(String label, int count);
+
+  /// No description provided for @guardiansRevokedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Accesses to revoke'**
+  String get guardiansRevokedLabel;
+
+  /// No description provided for @guardiansPersonOnlyVaultsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults only this person can access'**
+  String get guardiansPersonOnlyVaultsLabel;
+
+  /// No description provided for @permissionAgentOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage agents'**
+  String get permissionAgentOwn;
+
+  /// No description provided for @permissionAgentOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your own Agents and manage the Agents you own or look after.'**
+  String get permissionAgentOwnHint;
+
+  /// No description provided for @permissionAgentManageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'See all Agents, cut off any Agent and choose its owner.'**
+  String get permissionAgentManageHint;
+
+  /// No description provided for @auditGroupAgentGuardians.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent owners and guardians'**
+  String get auditGroupAgentGuardians;
+
+  /// No description provided for @auditEventAgentOwnerChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent owner changed'**
+  String get auditEventAgentOwnerChanged;
+
+  /// No description provided for @auditEventAgentGuardianAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian added'**
+  String get auditEventAgentGuardianAdded;
+
+  /// No description provided for @auditEventAgentGuardianRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian removed'**
+  String get auditEventAgentGuardianRemoved;
+
+  /// No description provided for @auditEventAgentVaultShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault shown to agent'**
+  String get auditEventAgentVaultShown;
+
+  /// No description provided for @auditEventAgentVaultHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault hidden from agent'**
+  String get auditEventAgentVaultHidden;
+
+  /// No description provided for @auditSentenceAgentOwnerHandedOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} handed {agent} over to {member}'**
+  String auditSentenceAgentOwnerHandedOver(
+    String actor,
+    String agent,
+    String member,
+  );
+
+  /// No description provided for @auditSentenceAgentOwnerReassigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} made {member} the owner of {agent}'**
+  String auditSentenceAgentOwnerReassigned(
+    String actor,
+    String member,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentOwnerAfterMemberRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} took over {agent} after its owner was removed'**
+  String auditSentenceAgentOwnerAfterMemberRemoved(String member, String agent);
+
+  /// No description provided for @auditSentenceAgentOwnerless.
+  ///
+  /// In en, this message translates to:
+  /// **'{agent} has no owner after {member} was removed'**
+  String auditSentenceAgentOwnerless(String agent, String member);
+
+  /// No description provided for @auditSentenceAgentGuardianAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} added {member} as a guardian of {agent}'**
+  String auditSentenceAgentGuardianAdded(
+    String actor,
+    String member,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentGuardianRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} removed guardian {member} from {agent}'**
+  String auditSentenceAgentGuardianRemoved(
+    String actor,
+    String member,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentGuardianResigned.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} stepped down as guardian of {agent}'**
+  String auditSentenceAgentGuardianResigned(String member, String agent);
+
+  /// No description provided for @auditSentenceAgentGuardianMemberRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{member} is no longer a guardian of {agent} after leaving the organization'**
+  String auditSentenceAgentGuardianMemberRemoved(String member, String agent);
+
+  /// No description provided for @auditSentenceAgentVaultShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} showed vault {vault} to {agent}'**
+  String auditSentenceAgentVaultShown(String actor, String vault, String agent);
+
+  /// No description provided for @auditSentenceAgentVaultHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} hid vault {vault} from {agent}'**
+  String auditSentenceAgentVaultHidden(
+    String actor,
+    String vault,
+    String agent,
+  );
+
+  /// No description provided for @auditSentenceAgentVaultNoLongerShownBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} stopped showing vault {vault} to {agent}'**
+  String auditSentenceAgentVaultNoLongerShownBy(
+    String actor,
+    String vault,
+    String agent,
+  );
 }
 
 class _AppLocalizationsDelegate

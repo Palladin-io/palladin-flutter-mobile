@@ -90,8 +90,9 @@ void main() {
     addTearDown(subscription.cancel);
     vaultKey = testVaultKey(4);
     discoveryKey = testVaultDiscoveryKey(5);
-    when(() => vaults.getEncryptedVault(vaultId))
-        .thenAnswer((_) async => {'opaque': true});
+    when(
+      () => vaults.getEncryptedVault(vaultId),
+    ).thenAnswer((_) async => {'opaque': true});
     when(() => entries.issueCreationChallenge(vaultId)).thenAnswer((_) async {
       if (lockAt == 'challenge') sessions.clear();
       return entryId;
@@ -676,6 +677,57 @@ void main() {
     );
   });
 
+  test('creates a bank account no Agent can see', () async {
+    await service().createBankAccount(
+      vaultId: vaultId,
+      label: 'Household',
+      description: 'Shared account',
+      icon: '',
+      content: {
+        'type': 'BANK_ACCOUNT',
+        'iban': 'PL61109010140000071219812874',
+        'bic': 'WBKPPLPP',
+        'fields': [
+          {
+            'id': '44444455-6677-4889-9aab-ccddeeff0011',
+            'label': 'Branch',
+            'type': 'text',
+            'value': '7',
+            'agentVisible': true,
+          },
+        ],
+      },
+      memberPrivateKey: memberKey,
+    );
+
+    final secret =
+        verify(
+              () => entryCrypto.seal(
+                organizationId: any(named: 'organizationId'),
+                vaultId: any(named: 'vaultId'),
+                entryId: any(named: 'entryId'),
+                revision: any(named: 'revision'),
+                vaultKeyVersion: any(named: 'vaultKeyVersion'),
+                vdkVersion: any(named: 'vdkVersion'),
+                memberKeyGeneration: any(named: 'memberKeyGeneration'),
+                operation: any(named: 'operation'),
+                secret: captureAny(named: 'secret'),
+                vaultKey: any(named: 'vaultKey'),
+                vaultDiscoveryKey: any(named: 'vaultDiscoveryKey'),
+              ),
+            ).captured.single
+            as MemberSecret;
+
+    // The core refuses an invalid document, so this also checks the contract.
+    final index = VaultPlaintextCodec.memberIndex(secret);
+    expect(index['username'], 'PL61 •••• 2874');
+    expect(secret.discoverable, isFalse);
+    expect(secret.agentLabel, isNull);
+    expect(secret.agentFieldAccess.values.toSet(), {AgentFieldAccess.never});
+    expect(secret.content.toJson()['accountHolder'], isNull);
+    expect(VaultPlaintextCodec.agentDiscovery(secret), isNull);
+  });
+
   test('Agent visibility of custom fields is Discovery access only', () async {
     const visibleId = '44444455-6677-4889-9aab-ccddeeff0021';
     const hiddenId = '44444455-6677-4889-9aab-ccddeeff0022';
@@ -748,8 +800,9 @@ void main() {
       AgentFieldAccess.onGrantValue,
     );
     expect(
-      MemberIndex.fromJson(VaultPlaintextCodec.memberIndex(secret)).customIndex
-          .map((field) => field.id),
+      MemberIndex.fromJson(
+        VaultPlaintextCodec.memberIndex(secret),
+      ).customIndex.map((field) => field.id),
       ['custom:$visibleId', 'custom:$hiddenId'],
     );
     expect(

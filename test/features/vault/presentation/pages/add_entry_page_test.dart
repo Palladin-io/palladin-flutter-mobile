@@ -114,6 +114,44 @@ void main() {
     await tester.pump();
     expect(isObscured(l10n.entryCvvLabel), isFalse);
   });
+  testWidgets('a pasted IBAN is grouped and a wrong one shows an error', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: AddEntryPage(vaultId: 'vault'),
+      ),
+    );
+    await tester.tap(find.text(l10n.entryTypeCredential));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.entryTypeBankAccount).last);
+    await tester.pumpAndSettle();
+
+    Finder finder(String label) => find.byWidgetPredicate(
+      (widget) => widget is OnboardingTextField && widget.label == label,
+    );
+    OnboardingTextField field(String label) => tester.widget(finder(label));
+    final iban = find.descendant(
+      of: finder(l10n.entryIbanLabel),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(iban, 'pl61109010140000071219812875');
+    await tester.pump();
+    expect(find.text('PL61 1090 1014 0000 0712 1981 2875'), findsOneWidget);
+    expect(field(l10n.entryIbanLabel).feedbackVisible, isTrue);
+
+    await tester.enterText(iban, 'pl61 1090 10140000071219812874');
+    await tester.pump();
+    expect(find.text('PL61 1090 1014 0000 0712 1981 2874'), findsOneWidget);
+    expect(field(l10n.entryIbanLabel).feedbackVisible, isFalse);
+    expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
+    expect(find.text(l10n.totpAdd), findsNothing);
+    expect(find.text(l10n.entryUrlLabel), findsNothing);
+  });
+
   testWidgets(
     'OAuth-only creation adds distinct accounts and last removal restores validation',
     (tester) async {

@@ -98,12 +98,16 @@ class InboxNotification {
   /// `actionRequired` from the backend, but they have no inline action on
   /// mobile — they are notifications, not To-do items — so they are
   /// excluded here and surface in All / History with a "View" link only.
+  ///
+  /// `key_rotation_required` waits for this person but runs in the web panel,
+  /// so its card has no inline action.
   bool get isOpenAction =>
       category == NotificationCategory.actionRequired &&
       actionState == NotificationActionState.pending &&
       (type == 'grant_pending' ||
           type == 'agent_pending' ||
-          type == 'submission_pending');
+          type == 'submission_pending' ||
+          type == 'key_rotation_required');
 
   /// A pending-request type (grant/agent) that has since been resolved. The
   /// backend collapses these server-side; the client hides them too as

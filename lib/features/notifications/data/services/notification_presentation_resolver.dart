@@ -1,5 +1,6 @@
 import '../../../../core/identity/organization_member_directory_service.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../agents/domain/entities/agent.dart';
 import '../../../agents/domain/repositories/agents_repository.dart';
 import '../../../grants/domain/entities/grant.dart';
 import '../../../grants/domain/repositories/grants_repository.dart';
@@ -57,7 +58,7 @@ final class NotificationPresentationResolver {
       return _generic(items);
     }
     final prepared = prepare(items: items, activeVaults: activeVaults);
-    var agentNames = const <String, String>{};
+    var agents = const <String, Agent>{};
     final missingActors = <int, String>{};
     Future<MemberDirectorySnapshot>? memberSnapshot;
     final grants = <(String, String), Future<Grant?>>{};
@@ -89,7 +90,7 @@ final class NotificationPresentationResolver {
         final item = prepared[position];
         final metadata = Map<String, dynamic>.from(item.metadata);
         final vaultId = _string(metadata, 'vaultId');
-        String? actorId;
+        String? actorId = _decidedBy(item.type, metadata);
         if (vaultId != null) {
           final grant = await _grantFor(
             item,
@@ -110,6 +111,8 @@ final class NotificationPresentationResolver {
               if (entry.username != null) {
                 metadata['entryUsername'] = entry.username;
               }
+              final host = entry.autofillDomains.firstOrNull;
+              if (host != null) metadata['entryHost'] = host;
             }
           }
           if (grant != null) {
@@ -119,16 +122,15 @@ final class NotificationPresentationResolver {
             }
             actorId = _actorId(item.type, grant);
           }
-          final agentId = _string(metadata, 'agentId');
-          final agentName = agentNames[agentId];
-          if (agentName != null) metadata['agentName'] = agentName;
         }
+        final agent = agents[_string(metadata, 'agentId')];
+        if (agent != null) metadata.addAll(_agentPresentation(item, agent));
         final resolved = _withMetadata(item, metadata);
         output[position] = resolved;
         onResolved?.call(resolved);
-        if (actorId != null && vaultId != null) {
+        final actor = actorId;
+        if (actor != null) {
           final slot = nextActorWorker++ % actorWorkers.length;
-          final actor = actorId;
           actorWorkers[slot] = actorWorkers[slot].then(
             (_) => resolveActor(position, actor),
           );
@@ -136,15 +138,14 @@ final class NotificationPresentationResolver {
       }
     }
 
-    Future<void> resolveAgentNames() async {
-      agentNames = await _agentNames();
+    Future<void> resolveAgents() async {
+      agents = await _agentsById();
       for (var i = 0; i < output.length; i++) {
         final item = output[i];
-        if (item.vaultId == null) continue;
-        final name = agentNames[item.agentId];
-        if (name == null) continue;
+        final agent = agents[item.agentId];
+        if (agent == null) continue;
         final resolved = item.copyWith(
-          metadata: {...item.metadata, 'agentName': name},
+          metadata: {...item.metadata, ..._agentPresentation(item, agent)},
         );
         output[i] = resolved;
         onResolved?.call(resolved);
@@ -153,7 +154,7 @@ final class NotificationPresentationResolver {
 
     // Directory reads cannot occupy the bounded per-row HTTP/crypto workers.
     await Future.wait([
-      resolveAgentNames(),
+      resolveAgents(),
       ...List.generate(items.length.clamp(0, 4), (_) => worker()),
     ]);
     await Future.wait(actorWorkers);
@@ -281,24 +282,43 @@ final class NotificationPresentationResolver {
       'actionDeepLink',
       'reason',
       'denyReason',
+      'entryHost',
+      'submissionSite',
     ]) {
       copy.remove(key);
     }
     return copy;
   }
 
-  Future<Map<String, String>> _agentNames() async {
+  /// Current Agent identity. Agent cards also show its type, last connection
+  /// and who decided, which the directory knows better than the event.
+  Map<String, dynamic> _agentPresentation(InboxNotification item, Agent agent) {
+    final name = agent.name?.trim();
+    return {
+      if (name != null && name.isNotEmpty) 'agentName': name,
+      'agentIconKey': ?agent.iconKey,
+      'agentIconColor': ?agent.iconColor,
+      if (item.type.startsWith('agent_')) ...{
+        'agentType': ?agent.type,
+        'host': ?agent.lastHostname,
+        'ip': ?agent.lastIp,
+        'actorName': ?switch (item.type) {
+          'agent_approved' => agent.enrolledByName,
+          'agent_deactivated' => agent.deactivatedByName,
+          _ => null,
+        },
+      },
+    };
+  }
+
+  Future<Map<String, Agent>> _agentsById() async {
     final repository = _agents;
     if (repository == null) return const {};
     try {
       final agents = await repository.listAgents();
-      return {
-        for (final agent in agents)
-          if (agent.name?.trim().isNotEmpty == true)
-            agent.agentId: agent.name!.trim(),
-      };
+      return {for (final agent in agents) agent.agentId: agent};
     } catch (_) {
-      AppLogger.w('Notifications', 'Local agent-name resolution failed');
+      AppLogger.w('Notifications', 'Local Agent resolution failed');
       return const {};
     }
   }
@@ -383,6 +403,11 @@ final class NotificationPresentationResolver {
       return null;
     }
   }
+
+  String? _decidedBy(String type, Map<String, dynamic> metadata) =>
+      type == 'submission_approved' || type == 'submission_denied'
+      ? _string(metadata, 'decidedBy')
+      : null;
 
   String? _actorId(String type, Grant grant) => switch (type) {
     'grant_approved' => grant.createdBy,

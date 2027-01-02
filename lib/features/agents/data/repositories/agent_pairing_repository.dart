@@ -33,18 +33,21 @@ class AgentPairingRepository {
       _post(pairingId, 'display-name/reserve', {'displayName': displayName});
 
   /// Activates the Agent bound to an existing API key; returns its id. A
-  /// null [type] keeps the type the runtime declared at pairing.
+  /// null [type] keeps the type the runtime declared at pairing. The new
+  /// Agent sees every Vault of its owner except [hiddenVaultIds].
   Future<String> approveWithExistingKey(
     String pairingId, {
     required String displayName,
     required String apiKeyId,
     String? type,
     String? iconKey,
+    Set<String> hiddenVaultIds = const {},
   }) => _approve(pairingId, 'approve', {
     'displayName': displayName,
     'apiKeyId': apiKeyId,
     'type': ?type,
     'iconKey': ?iconKey,
+    if (hiddenVaultIds.isNotEmpty) 'hiddenVaultIds': [...hiddenVaultIds],
   });
 
   /// Activates the Agent with a newly created API key; returns its id.
@@ -54,11 +57,13 @@ class AgentPairingRepository {
     required String newApiKeyName,
     String? type,
     String? iconKey,
+    Set<String> hiddenVaultIds = const {},
   }) => _approve(pairingId, 'approve-with-new-key', {
     'displayName': displayName,
     'newApiKeyName': newApiKeyName,
     'type': ?type,
     'iconKey': ?iconKey,
+    if (hiddenVaultIds.isNotEmpty) 'hiddenVaultIds': [...hiddenVaultIds],
   });
 
   Future<void> reject(String pairingId) => _post(pairingId, 'reject', {});

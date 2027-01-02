@@ -232,11 +232,16 @@ class AuditLogCubit extends Cubit<AuditLogState> {
         pageSize: _pageSize,
       );
     }
-    return auditRepository.listOrgLogs(
-      agentId: agentId,
-      cursor: cursor,
-      pageSize: _pageSize,
-    );
+    // An Agent's own feed is readable by its owner and guardians, who may
+    // lack AuditView for the organization log.
+    if (agentId case final agentId?) {
+      return auditRepository.listAgentLogs(
+        agentId,
+        cursor: cursor,
+        pageSize: _pageSize,
+      );
+    }
+    return auditRepository.listOrgLogs(cursor: cursor, pageSize: _pageSize);
   }
 
   String? get _scopedVaultId =>
@@ -253,7 +258,13 @@ class AuditLogCubit extends Cubit<AuditLogState> {
       page,
       scopedVaultId: _scopedVaultId,
     );
-    return names.merge(AuditPresentationNames(reasons: reasons));
+    final mcpCallDetails = await presentationResolver.resolveMcpCallDetails(
+      page,
+      scopedVaultId: _scopedVaultId,
+    );
+    return names.merge(
+      AuditPresentationNames(reasons: reasons, mcpCallDetails: mcpCallDetails),
+    );
   }
 
   AuditPresentationNames _namesFromState() => AuditPresentationNames(
@@ -263,6 +274,9 @@ class AuditLogCubit extends Cubit<AuditLogState> {
     entryLogins: state.entryLogins,
     members: state.memberNames,
     reasons: {for (final entry in state.entries) entry.id: ?entry.agentReason},
+    mcpCallDetails: {
+      for (final entry in state.entries) entry.id: ?entry.mcpCallDetails,
+    },
   );
 
   AuditPresentationNames _mergeNames(

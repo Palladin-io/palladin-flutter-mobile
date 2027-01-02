@@ -26,7 +26,7 @@ deadlines survive mounting and can only shorten. Save/account continuation,
 native domain/provisioning and real HTTP/device acceptance remain open; see the sharing
 document for the native plugin-retention boundary and verification limits.
 The received-copy projector now prepares private canonical plaintext for all
-four Entry types, with explicit missing-field completion and strict TOTP handling;
+shareable Entry types, with explicit missing-field completion and strict TOTP handling;
 its copy service and Cubit now compose canonical creation with scoped destination
 crypto, an account-bound isolated transport and byte-identical encrypted retries.
 The receiver now wires a Save CTA for an already authenticated, verified and
@@ -119,11 +119,29 @@ while revealed (product-owner decision of 2026-12-15).
 Edit changes only the name, icon, description and notes.
 `PasskeySecretContent` carries every other content field and the field policy
 unchanged, so data this app never shows (for example `fido2Extensions`)
-survives. `EntryType.isTransferable` gates what the shared core refuses for a
-passkey: sharing, Agent grants, Script references and, until they are
-implemented, export (counted as skipped) and import. Its Details page
+survives. `EntryType.isTransferable` gates sharing and, until they are
+implemented for passkeys, export (counted as skipped) and import;
+`EntryType.isGrantable` gates Agent grants and Script references. Its Details page
 therefore has no Agents or Sharing tab, and System AutoFill offers only
 Credentials.
+
+### Bank accounts
+
+A bank account (`EntryType.bankAccount`, wire `7`; `6` is reserved) holds an IBAN
+and optional account holder, bank name, BIC, notes and custom fields. It is for
+Members only: every field has the `never` Agent policy, the Entry is not
+discoverable and has no Agent label, and the shared core refuses any other
+document. `EntryType.isGrantable` therefore keeps it out of Agent grants and
+Script references, its Details page has no Agents tab and its forms have no
+Agent visibility controls. A FULL grant wraps only the Vault key, so a Vault with
+bank accounts can still be granted.
+
+`Iban` and `Bic` (`bank_account_payload.dart`) mirror the format rules of the
+core, which exposes no validator to Dart; the core checks them again when it
+encodes. Forms and details show the IBAN in groups of four; it is stored and
+copied without spaces. Lists show the masked IBAN that the core projects as the
+MemberIndex `username`. Sharing, history and export support the type; import
+skips it, as it does credit cards.
 
 ### Entry types from newer releases
 
@@ -280,10 +298,9 @@ unchanged** on save so an older client never drops a newer client's fields.
   Locked Value Pattern (concealed/totp masked until revealed).
 - **Script UI**: `ScriptRefsEditor` (env ← entry.fieldId rows),
   `ScriptParametersEditor`, a result-delivery toggle and a warning explaining
-  that stdout can reach the Agent/LLM. Before saving a changed Script, the
-  value-free access-impact endpoint returns effective/direct/FULL Agent counts;
-  the user must confirm and a failed impact check blocks the save. Script
-  entries hide URL and use the `terminal` glyph.
+  that stdout can reach the Agent/LLM. A changed Script saves without an access
+  confirmation, like any other Entry. Script entries hide URL and use the
+  `terminal` glyph.
 - **Crypto:** Script metadata remains inside the canonical MemberSecret and its
   value-free subset enters AgentDiscovery. Direct execution additionally uses
   one Agent-sealed Script execution package; parameter values remain local to

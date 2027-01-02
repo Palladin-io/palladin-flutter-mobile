@@ -15,9 +15,10 @@ abstract interface class SubmissionReviewRepository {
     required core.SecretKeyHandle memberPrivateKey,
   });
 
-  /// Website host of each listed pending submission this member can open.
-  /// One unreadable submission never hides the others.
-  Future<Map<String, String>> sites(
+  /// Card labels of each listed submission. A submission this member cannot
+  /// open has empty labels; one that could not be fetched is absent. Neither
+  /// hides the others.
+  Future<Map<String, SubmissionCardLabels>> cardLabels(
     List<String> submissionIds, {
     required core.SecretKeyHandle memberPrivateKey,
   });

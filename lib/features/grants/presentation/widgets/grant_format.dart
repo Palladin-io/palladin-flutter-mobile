@@ -107,7 +107,7 @@ String orgGrantAccessSummary(AppLocalizations l10n, Grant grant) {
 ) {
   if (grant.status == GrantStatus.denied &&
       (grant.denyReason?.trim().isNotEmpty ?? false)) {
-    return (label: l10n.orgGrantRowDenyReason, text: grant.denyReason!.trim());
+    return (label: l10n.orgGrantRowReason, text: grant.denyReason!.trim());
   }
   if (grant.status == GrantStatus.superseded) {
     return (label: l10n.orgGrantRowReason, text: l10n.orgGrantSupersededReason);

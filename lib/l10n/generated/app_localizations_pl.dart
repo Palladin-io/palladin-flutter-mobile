@@ -47,21 +47,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notifTitleEntryShareReceived => 'Odebrano udostępnioną kopię';
 
   @override
-  String get notifSubEntryShareReceived =>
-      'Aplikacja odbiorcy potwierdziła pierwsze wyświetlenie.';
-
-  @override
-  String get notifRowShare => 'Link';
-
-  @override
-  String get notifRowConfirmation => 'Odbiór';
+  String get notifSubEntryShareReceived => 'Wyświetlono w aplikacji odbiorcy';
 
   @override
   String get auditDetailSharing => 'Link';
-
-  @override
-  String get notifDisplayNotReadProof =>
-      'Potwierdzono wyświetlenie — nie przeczytanie.';
 
   @override
   String get auditEventEntryShareCreated => 'Utworzono link udostępnienia';
@@ -1468,6 +1457,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entryTypeCreditCard => 'Karta płatnicza';
 
   @override
+  String get entryTypeBankAccount => 'Konto bankowe';
+
+  @override
   String get entryTypeUnsupported => 'Nieobsługiwany typ';
 
   @override
@@ -1725,21 +1717,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get entryScriptReturnResultHint =>
       'Standardowe wyjście skryptu trafi do Agenta lub LLM. Sekrety pozostają wstrzyknięte lokalnie i nie powinny być wypisywane.';
-
-  @override
-  String get entryScriptImpactTitle => 'Agenci otrzymają tę zmianę';
-
-  @override
-  String entryScriptImpactMessage(int effective, int direct, int full) {
-    return 'Ten skrypt jest dostępny dla $effective agentów: $direct bezpośrednio i $full przez dostęp FULL Exec. Zapis odświeży ich pakiet wykonawczy. Nowo wskazane sekrety będą dostępne wyłącznie podczas lokalnego wykonania.';
-  }
-
-  @override
-  String get entryScriptImpactConfirm => 'Zapisz i odśwież dostęp';
-
-  @override
-  String get entryScriptImpactCheckFailed =>
-      'Nie udało się sprawdzić, którzy agenci używają tego skryptu. Nic nie zapisano.';
 
   @override
   String get entryAddRefAction => 'Dodaj odwołanie';
@@ -2393,7 +2370,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get grantScopeScriptExecution => 'Wykonanie całego skryptu';
 
   @override
-  String get grantAccessScriptTrustTitle => 'JEDEN GRANT WYKONANIA SKRYPTU';
+  String get grantAccessScriptTrustTitle => 'Jeden grant wykonania skryptu';
 
   @override
   String get grantAccessScriptTrustBody =>
@@ -2437,19 +2414,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get orgGrantRowAccess => 'Dostęp';
 
   @override
-  String get orgGrantRowMethods => 'Metody';
+  String get orgGrantRowMethods => 'Przekazanie';
 
   @override
   String get orgGrantRowReason => 'Powód';
 
   @override
-  String get orgGrantRowDenyReason => 'Powód odmowy';
-
-  @override
   String get orgGrantSupersededReason => 'Zastąpiony przez grant FULL';
-
-  @override
-  String get orgGrantRowRevokeReason => 'Powód odebrania';
 
   @override
   String get orgGrantActorSystem => 'System';
@@ -2638,26 +2609,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get approvalAccessType => 'Typ dostępu';
 
   @override
-  String get approvalMethodsLegend => 'Jak agent może użyć';
+  String get approvalMethodsLegend => 'Sposób przekazania';
 
   @override
-  String get approvalMethodWarningZone => 'Strefa ostrzeżenia';
+  String get approvalMethodWarningZone => 'Agent widzi sekret';
 
   @override
-  String get approvalMethodNoneSelected => 'Wybierz co najmniej jedną metodę.';
+  String get approvalMethodNoneSelected =>
+      'Wybierz co najmniej jeden sposób przekazania.';
 
   @override
-  String get approvalMethodGetLabel => 'Get (plaintext)';
+  String get approvalMethodGetLabel => 'Bezpośrednio';
 
   @override
   String get approvalMethodGetWarning =>
-      'Sekret trafia do kontekstu agenta — na hostowanym LLM może opuścić urządzenie.';
+      'Sekret trafia do kontekstu agenta — na hostowanym LLM może opuścić maszynę.';
 
   @override
-  String get approvalMethodExecLabel => 'Exec';
+  String get approvalMethodExecLabel => 'Skrypt';
 
   @override
-  String get approvalMethodInjectLabel => 'Inject';
+  String get approvalMethodInjectLabel => 'Wtyczka Palladin';
 
   @override
   String get approvalApproving => 'Zatwierdzanie…';
@@ -2818,7 +2790,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się utworzyć grantu. Spróbuj ponownie.';
 
   @override
-  String get grantAccessFullTrustTitle => 'PEŁNE ZAUFANIE DO SEJFU';
+  String get grantAccessFullTrustTitle => 'Pełne zaufanie do sejfu';
 
   @override
   String get grantAccessFullTrustBody =>
@@ -2828,18 +2800,47 @@ class AppLocalizationsPl extends AppLocalizations {
   String get grantAddGrant => 'Dodaj grant';
 
   @override
-  String get approvalMethodGetDesc => 'Zwraca sekret jako plaintext do agenta.';
+  String get approvalMethodGetDesc => 'Agent dostaje sekret.';
 
   @override
   String get approvalMethodExecDesc =>
-      'Uruchamia komendę z sekretem w środowisku — nie trafia do kontekstu agenta.';
+      'Polecenie działa z sekretem. Agent go nie widzi.';
 
   @override
   String get approvalMethodInjectDesc =>
-      'Wypełnia formularz logowania w przeglądarce agenta — nie trafia do kontekstu agenta.';
+      'Palladin wpisuje dane logowania. Agent nie widzi sekretu.';
 
   @override
-  String get approvalMethodsSelect => 'Wybierz metody';
+  String get approvalMethodHermesLabel => 'Hermes';
+
+  @override
+  String get approvalMethodHermesDesc =>
+      'Hermes dostaje sekret i wpisuje dane logowania w swojej przeglądarce.';
+
+  @override
+  String get approvalMethodPlaywrightLabel => 'Playwright';
+
+  @override
+  String get approvalMethodPlaywrightDesc =>
+      'Playwright dostaje sekret i wpisuje dane logowania w swojej przeglądarce.';
+
+  @override
+  String get approvalMethodAllLabel => 'Wszystkie';
+
+  @override
+  String get approvalMethodAllDesc =>
+      'Każdy sposób przekazania, także Bezpośrednio.';
+
+  @override
+  String get approvalMethodAllRequestedDesc =>
+      'Każdy sposób, o który prosi agent.';
+
+  @override
+  String get approvalMethodsInfo =>
+      'Jak sekret trafia do agenta. Im wyżej na liście, tym mniej agent widzi.';
+
+  @override
+  String get approvalMethodsSelect => 'Wybierz sposób przekazania';
 
   @override
   String get approvalMethodsDone => 'Gotowe';
@@ -2985,34 +2986,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notifRowEntry => 'Wpis';
 
   @override
-  String get notifRowMethods => 'Metody';
+  String get notifRowMethods => 'Przekazanie';
 
   @override
   String get notifRowReason => 'Powód';
 
   @override
-  String get notifRowHostIp => 'Host · Ip';
-
-  @override
-  String get notifRowError => 'Błąd';
-
-  @override
-  String get notifRowAttempts => 'Próby';
-
-  @override
-  String get notifRowNote => 'Notatka';
-
-  @override
-  String get notifRowAccess => 'Dostęp';
+  String get notifRowHostIp => 'Host · IP';
 
   @override
   String get notifRowBy => 'Przez';
-
-  @override
-  String get notifRowAgentId => 'Id agenta';
-
-  @override
-  String get notifRowPublicKey => 'Klucz publiczny';
 
   @override
   String get notifRowType => 'Typ';
@@ -3698,7 +3681,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Pełny format Palladin — bezstratny ponowny import.';
 
   @override
-  String get exportWarningTitle => 'EKSPORT W POSTACI JAWNEJ';
+  String get exportWarningTitle => 'Eksport w postaci jawnej';
 
   @override
   String get exportWarningBody =>
@@ -3828,7 +3811,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Hasło znaleziono w wycieku - wybierz inne.';
 
   @override
-  String get authRecoveryWarningTitle => 'ZAPISZ KLUCZ ODZYSKIWANIA';
+  String get authRecoveryWarningTitle => 'Zapisz klucz odzyskiwania';
 
   @override
   String authVerifyGateSubtitle(String email) {
@@ -3958,7 +3941,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przechowuj je w bezpiecznym miejscu. Każdego kodu można użyć raz, jeśli utracisz aplikację uwierzytelniającą.';
 
   @override
-  String get authTotpEnrollRecoveryWarningTitle => 'POKAZANE TYLKO RAZ';
+  String get authTotpEnrollRecoveryWarningTitle => 'Pokazane tylko raz';
 
   @override
   String get authTotpEnrollRecoveryWarning =>
@@ -4010,7 +3993,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get authChangePwSameAsCurrent => 'Wybierz hasło inne niż obecne.';
 
   @override
-  String get authChangePwWarningTitle => 'ODBLOKOWANIE BIOMETRYCZNE';
+  String get authChangePwWarningTitle => 'Odblokowanie biometryczne';
 
   @override
   String get authChangePwWarning =>
@@ -4301,6 +4284,24 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get entryBillingAddressLabel => 'Adres rozliczeniowy (opcjonalnie)';
+
+  @override
+  String get entryIbanLabel => 'IBAN';
+
+  @override
+  String get entryAccountHolderLabel => 'Właściciel konta';
+
+  @override
+  String get entryBankNameLabel => 'Nazwa banku';
+
+  @override
+  String get entryBicLabel => 'BIC / SWIFT';
+
+  @override
+  String get entryIbanInvalid => 'Podaj prawidłowy IBAN';
+
+  @override
+  String get entryBicInvalid => 'Podaj prawidłowy BIC (8 lub 11 znaków)';
 
   @override
   String get settingsOrganizationTitle => 'Organizacja';
@@ -4661,7 +4662,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get permissionVaultManage => 'Zarządzanie sejfami';
 
   @override
-  String get permissionAgentManage => 'Zarządzanie agentami';
+  String get permissionAgentManage => 'Administracja agentami';
 
   @override
   String get permissionGrantManage => 'Zarządzanie dostępami';
@@ -5155,13 +5156,19 @@ class AppLocalizationsPl extends AppLocalizations {
   String get teamInvitedByLabel => 'Zaprosił';
 
   @override
-  String get auditMethodGet => 'Odczyt';
+  String get auditMethodGet => 'Bezpośrednio';
 
   @override
-  String get auditMethodExec => 'Polecenie';
+  String get auditMethodExec => 'Skrypt';
 
   @override
-  String get auditMethodInject => 'Formularz';
+  String get auditMethodInject => 'Wtyczka Palladin';
+
+  @override
+  String get auditMethodHermes => 'Hermes';
+
+  @override
+  String get auditMethodPlaywright => 'Playwright';
 
   @override
   String get auditReasonAccess => 'Powód dostępu';
@@ -5608,6 +5615,48 @@ class AppLocalizationsPl extends AppLocalizations {
   String get auditDetailsZone => 'Szczegóły';
 
   @override
+  String get auditGroupMcp => 'Serwery MCP';
+
+  @override
+  String get auditEventMcpToolCalled => 'Wywołanie narzędzia';
+
+  @override
+  String get auditEventMcpToolFailed => 'Błąd wywołania';
+
+  @override
+  String get auditEventMcpToolDenied => 'Zablokowane wywołanie';
+
+  @override
+  String auditSentenceMcpToolCalled(String agent, String tool) {
+    return 'Wywołanie $tool · $agent';
+  }
+
+  @override
+  String auditSentenceMcpToolFailed(String agent, String tool) {
+    return 'Błąd wywołania $tool · $agent';
+  }
+
+  @override
+  String auditSentenceMcpToolDenied(String agent, String tool) {
+    return 'Zablokowano wywołanie $tool · $agent';
+  }
+
+  @override
+  String get auditDetailMcpTool => 'Narzędzie';
+
+  @override
+  String get auditMcpCallDetails => 'Szczegóły wywołania';
+
+  @override
+  String get auditMcpArguments => 'Argumenty';
+
+  @override
+  String get auditMcpArgumentsTruncated => 'Ucięto';
+
+  @override
+  String get auditMcpCallDetailsUnavailable => 'Szczegóły niedostępne';
+
+  @override
   String get auditDetailAccount => 'Konto';
 
   @override
@@ -6011,9 +6060,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get qrSignInUnknown => 'Nieznane';
 
   @override
-  String get qrSignInWarningTitle => 'Ostrzeżenie';
-
-  @override
   String get qrSignInWarning =>
       'Zatwierdzaj tylko logowanie na urządzeniu, które masz przed sobą.';
 
@@ -6056,6 +6102,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get infoZoneTitle => 'Informacja';
+
+  @override
+  String get warningZoneShow => 'Pokaż ostrzeżenie';
+
+  @override
+  String get warningZoneHide => 'Ukryj ostrzeżenie';
+
+  @override
+  String get warningZoneTitle => 'Strefa ostrzeżenia';
 
   @override
   String get agentKeyProtectionInfoHardenedBody =>
@@ -6194,6 +6249,90 @@ class AppLocalizationsPl extends AppLocalizations {
   String notifSubSubmissionPending(String agent) {
     return '$agent proponuje sekret';
   }
+
+  @override
+  String get notifRowUsername => 'Login';
+
+  @override
+  String get notifRowAgent => 'Agent';
+
+  @override
+  String get notifRowHost => 'Host';
+
+  @override
+  String get notifRowIp => 'IP';
+
+  @override
+  String get notifRowReceived => 'Odebrano';
+
+  @override
+  String get notifRowRemoved => 'Odcięci';
+
+  @override
+  String get notifRowReady => 'Gotowe';
+
+  @override
+  String get notifRowTip => 'Wskazówka';
+
+  @override
+  String get notifRowServer => 'Serwer';
+
+  @override
+  String get notifRowChanges => 'Zmiany';
+
+  @override
+  String get notifRowStatus => 'Status';
+
+  @override
+  String get notifTitleSubmissionApproved => 'Zgłoszenie zatwierdzone';
+
+  @override
+  String get notifTitleSubmissionDenied => 'Zgłoszenie odrzucone';
+
+  @override
+  String get notifTitleAgentDeactivated => 'Agent dezaktywowany';
+
+  @override
+  String get notifTitleMcpCatalogPending => 'Zmiana katalogu';
+
+  @override
+  String get notifTitleMcpReconnectRequired => 'Wymagane ponowne połączenie';
+
+  @override
+  String get notifTitleMcpReconnected => 'Połączono ponownie serwer MCP';
+
+  @override
+  String get notifSubMcpServer => 'Serwer MCP';
+
+  @override
+  String notifSubMcpCatalogPending(String agent) {
+    return 'Zgłasza: $agent';
+  }
+
+  @override
+  String notifSubMcpReconnectRequired(String agent) {
+    return 'Zgłasza: $agent';
+  }
+
+  @override
+  String notifSubMcpReconnected(String agent) {
+    return 'Połączono ponownie: $agent';
+  }
+
+  @override
+  String get notifMcpStatusReconnect => 'Połącz ponownie';
+
+  @override
+  String get notifMcpStatusConnected => 'Połączono';
+
+  @override
+  String get notifFailureLoginRejected => 'Logowanie odrzucone';
+
+  @override
+  String get notifFailureAuthFailed => 'Błąd uwierzytelnienia';
+
+  @override
+  String get notifFailureManual => 'Zgłoszone przez agenta';
 
   @override
   String get notifRowProposal => 'Propozycja';
@@ -6386,6 +6525,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get entryFilterCreditCards => 'Karty';
 
   @override
+  String get entryFilterBankAccounts => 'Konta bankowe';
+
+  @override
   String get passkeyServiceLabel => 'Serwis';
 
   @override
@@ -6423,4 +6565,424 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get approvalErrorPasskey =>
       'Agenci nie mogą jeszcze używać passkeyów.';
+
+  @override
+  String get approvalErrorBankAccount =>
+      'Agenci nie mogą używać kont bankowych.';
+
+  @override
+  String get guardiansTitle => 'Opiekunowie';
+
+  @override
+  String get guardiansVaultsTab => 'Sejfy';
+
+  @override
+  String get guardiansOwner => 'Właściciel';
+
+  @override
+  String get guardiansGuardian => 'Opiekun';
+
+  @override
+  String guardiansOwnerNamed(String name) {
+    return 'Właściciel: $name';
+  }
+
+  @override
+  String get guardiansNoOwner => 'Brak właściciela';
+
+  @override
+  String guardiansYou(String name) {
+    return '$name · Ty';
+  }
+
+  @override
+  String get guardiansMine => 'Moi';
+
+  @override
+  String get guardiansAll => 'Wszyscy';
+
+  @override
+  String get guardiansNoneMine => 'Nie masz swoich agentów';
+
+  @override
+  String get guardiansAdd => 'Dodaj opiekuna';
+
+  @override
+  String get guardiansNext => 'Dalej';
+
+  @override
+  String get guardiansAddConfirm => 'Dodaj';
+
+  @override
+  String get guardiansTransfer => 'Przekaż';
+
+  @override
+  String get guardiansChangeOwner => 'Zmień właściciela';
+
+  @override
+  String get guardiansSetOwner => 'Wskaż właściciela';
+
+  @override
+  String get guardiansPreviousOwner => 'Dotychczasowy właściciel';
+
+  @override
+  String get guardiansNewOwnerVaults => 'Sejfy nowego właściciela';
+
+  @override
+  String get guardiansVaultsHidden => 'Ukryte';
+
+  @override
+  String get guardiansRemove => 'Usuń';
+
+  @override
+  String get guardiansResign => 'Zrezygnuj';
+
+  @override
+  String get guardiansRemoveTitle => 'Usuń opiekuna';
+
+  @override
+  String get guardiansResignTitle => 'Zrezygnuj z opieki nad agentem';
+
+  @override
+  String get guardiansSearch => 'Szukaj osób…';
+
+  @override
+  String get guardiansNoPeople => 'Brak osób do wyboru';
+
+  @override
+  String guardiansVaultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sejfów',
+      many: '$count sejfów',
+      few: '$count sejfy',
+      one: '1 sejf',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansAccessCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dostępów',
+      many: '$count dostępów',
+      few: '$count dostępy',
+      one: '1 dostęp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansVisibleVaults => 'Widoczne sejfy';
+
+  @override
+  String guardiansVaultsAll(int count) {
+    return 'Wszystkie ($count)';
+  }
+
+  @override
+  String guardiansVaultsSome(int shown, int total) {
+    return '$shown z $total';
+  }
+
+  @override
+  String get guardiansVaultsNone => 'Żaden';
+
+  @override
+  String get guardiansShowAll => 'Pokaż wszystkie';
+
+  @override
+  String get guardiansHideAll => 'Ukryj wszystkie';
+
+  @override
+  String guardiansShownBy(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pokazują $names',
+      one: 'Pokazuje $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansShownAlsoBy(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pokazują też $names',
+      one: 'Pokazuje też $names',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansOtherVaults => 'Sejfy innych osób';
+
+  @override
+  String get guardiansNoVisibleVaults => 'Brak widocznych sejfów';
+
+  @override
+  String get guardiansHide => 'Ukryj sejf';
+
+  @override
+  String guardiansRevoked(int count) {
+    return 'Cofane dostępy: $count';
+  }
+
+  @override
+  String get guardiansNamesRiskTitle => 'Nazwy wpisów';
+
+  @override
+  String guardiansNamesRisk(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$names mogą przez agenta poznać nazwy wpisów z widocznych sejfów.',
+      one: '$names może przez agenta poznać nazwy wpisów z widocznych sejfów.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansRotationTitle => 'Zalecana rotacja kluczy';
+
+  @override
+  String guardiansRotationBody(int count, String agent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$agent nie widzi już tych sejfów, ale mógł zachować ich klucze. Zrotujesz je w panelu webowym.',
+      one:
+          '$agent nie widzi już tego sejfu, ale mógł zachować jego klucze. Zrotujesz je w panelu webowym.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansLosesCare => 'Przestaje być opiekunem';
+
+  @override
+  String guardiansRotationSubtitle(String agent) {
+    return '$agent stracił dostęp';
+  }
+
+  @override
+  String get guardiansRotationWeb => 'W panelu webowym';
+
+  @override
+  String get guardiansForeignVault => 'Sejf, do którego nie masz dostępu';
+
+  @override
+  String get guardiansAgentsSection => 'Agenci';
+
+  @override
+  String guardiansOwnerOf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Właściciel $count agentów',
+      one: 'Właściciel 1 agenta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get guardiansAllChoice => 'Wszyscy';
+
+  @override
+  String get guardiansDeactivate => 'Dezaktywuj';
+
+  @override
+  String get guardiansRemoveMember => 'Usuń z organizacji';
+
+  @override
+  String get guardiansOneByOne => 'Każdy agent osobno';
+
+  @override
+  String get guardiansVisibleTo => 'Widoczny dla agentów';
+
+  @override
+  String get guardiansMixed => 'Różnie dla agentów';
+
+  @override
+  String guardiansMoreCount(int count) {
+    return '+$count';
+  }
+
+  @override
+  String get teamMemberAgentsTab => 'Agenci';
+
+  @override
+  String get teamMemberAgentsEmpty => 'Brak agentów';
+
+  @override
+  String get guardiansRemoveAgentsHint =>
+      'Agenci, których właścicielem jest ta osoba. Dezaktywowany agent traci wszystkie dostępy. Przekazany agent działa dalej z nowym właścicielem. Agenci już dezaktywowani zostaną usunięci.';
+
+  @override
+  String get guardiansRemoveVaultsHint =>
+      'Dostępy tej osoby do sejfów zostaną cofnięte, a pozostali członkowie dostaną przypomnienie o rotacji kluczy. Sejfy, do których dostęp ma tylko ta osoba, zostaną usunięte razem z nią.';
+
+  @override
+  String get agentsTabVisibleVaults => 'Widoczne sejfy';
+
+  @override
+  String get guardiansShowVaults => 'Pokaż';
+
+  @override
+  String get guardiansRoleOwnerHint =>
+      'Dodaje opiekunów i może przekazać agenta. Jego sejfy są domyślnie widoczne dla agenta. Usunięcie właściciela z organizacji dezaktywuje agenta.';
+
+  @override
+  String get guardiansRoleGuardianHint =>
+      'Decyduje o prośbach agenta w swoich sejfach i może pokazać mu swoje sejfy.';
+
+  @override
+  String guardiansLosesForeignVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Agent straci dostęp do $count sejfów, do których nie masz dostępu',
+      one: 'Agent straci dostęp do 1 sejfu, do którego nie masz dostępu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guardiansLosesEntries(String names) {
+    return 'Agent straci dostęp do: $names';
+  }
+
+  @override
+  String guardiansConfirmCount(String label, int count) {
+    return '$label ($count)';
+  }
+
+  @override
+  String get guardiansRevokedLabel => 'Cofane dostępy';
+
+  @override
+  String get guardiansPersonOnlyVaultsLabel => 'Sejfy tylko tej osoby';
+
+  @override
+  String get permissionAgentOwn => 'Zarządzanie agentami';
+
+  @override
+  String get permissionAgentOwnHint =>
+      'Łącz własnych agentów i zarządzaj agentami, których jesteś właścicielem lub opiekunem.';
+
+  @override
+  String get permissionAgentManageHint =>
+      'Widzisz wszystkich agentów, odcinasz dowolnego i wskazujesz właściciela.';
+
+  @override
+  String get auditGroupAgentGuardians => 'Właściciele i opiekunowie agentów';
+
+  @override
+  String get auditEventAgentOwnerChanged => 'Zmieniono właściciela agenta';
+
+  @override
+  String get auditEventAgentGuardianAdded => 'Dodano opiekuna';
+
+  @override
+  String get auditEventAgentGuardianRemoved => 'Usunięto opiekuna';
+
+  @override
+  String get auditEventAgentVaultShown => 'Pokazano sejf agentowi';
+
+  @override
+  String get auditEventAgentVaultHidden => 'Ukryto sejf przed agentem';
+
+  @override
+  String auditSentenceAgentOwnerHandedOver(
+    String actor,
+    String agent,
+    String member,
+  ) {
+    return '$actor przekazał $agent osobie $member';
+  }
+
+  @override
+  String auditSentenceAgentOwnerReassigned(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor wskazał $member jako właściciela $agent';
+  }
+
+  @override
+  String auditSentenceAgentOwnerAfterMemberRemoved(
+    String member,
+    String agent,
+  ) {
+    return '$member przejął $agent po usunięciu właściciela';
+  }
+
+  @override
+  String auditSentenceAgentOwnerless(String agent, String member) {
+    return '$agent nie ma właściciela po usunięciu $member';
+  }
+
+  @override
+  String auditSentenceAgentGuardianAdded(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor dodał opiekuna $member do $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianRemoved(
+    String actor,
+    String member,
+    String agent,
+  ) {
+    return '$actor usunął opiekuna $member z $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianResigned(String member, String agent) {
+    return '$member przestał być opiekunem $agent';
+  }
+
+  @override
+  String auditSentenceAgentGuardianMemberRemoved(String member, String agent) {
+    return '$member przestał być opiekunem $agent po usunięciu z organizacji';
+  }
+
+  @override
+  String auditSentenceAgentVaultShown(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor pokazał sejf $vault agentowi $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultHidden(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor ukrył sejf $vault przed $agent';
+  }
+
+  @override
+  String auditSentenceAgentVaultNoLongerShownBy(
+    String actor,
+    String vault,
+    String agent,
+  ) {
+    return '$actor przestał pokazywać sejf $vault agentowi $agent';
+  }
 }

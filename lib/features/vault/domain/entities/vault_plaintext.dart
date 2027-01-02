@@ -15,6 +15,7 @@ enum VaultEntryType {
   script,
   creditCard,
   passkey,
+  bankAccount,
 
   /// Reported by the core for an unknown type in a MemberIndex only; no
   /// encoder accepts it.
@@ -26,6 +27,7 @@ enum VaultEntryType {
     'script' => script,
     'creditCard' => creditCard,
     'passkey' => passkey,
+    'bankAccount' => bankAccount,
     _ => throw VaultPlaintextFormatException('Unknown entryType.'),
   };
 }
@@ -519,6 +521,38 @@ final class CreditCardSecretContent extends MemberSecretContent {
   };
 }
 
+final class BankAccountSecretContent extends MemberSecretContent {
+  const BankAccountSecretContent({
+    required this.iban,
+    required this.accountHolder,
+    required this.bankName,
+    required this.bic,
+    required this.notes,
+    required super.customFields,
+  });
+  final String iban;
+  final String? accountHolder, bankName, bic, notes;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'iban': iban,
+    'accountHolder': accountHolder,
+    'bankName': bankName,
+    'bic': bic,
+    'notes': notes,
+    'customFields': customFields.map((field) => field.toJson()).toList(),
+  };
+
+  @override
+  Map<String, Object?> fieldValues() => {
+    'bankAccount.iban': iban,
+    'bankAccount.accountHolder': accountHolder,
+    'bankAccount.bankName': bankName,
+    'bankAccount.bic': bic,
+    'notes': notes,
+  };
+}
+
 /// Passkey content is carried as read: an edit changes only the notes, so every
 /// other field, including ones the UI never shows, is written back unchanged.
 final class PasskeySecretContent extends MemberSecretContent {
@@ -630,6 +664,9 @@ final class MemberSecret {
 
   void _validateMode(String id, AgentFieldAccess access) {
     final allowed = switch (id) {
+      _ when entryType == VaultEntryType.bankAccount => {
+        AgentFieldAccess.never,
+      },
       'creditCard.cvv' || 'passkey.fido2Extensions' => {AgentFieldAccess.never},
       'memberLabel' || 'icon' || 'color' => {AgentFieldAccess.never},
       'description' => {AgentFieldAccess.never, AgentFieldAccess.discovery},

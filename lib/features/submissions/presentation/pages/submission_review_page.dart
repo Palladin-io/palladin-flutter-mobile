@@ -28,6 +28,7 @@ import '../../../vault/presentation/widgets/choose_entry_vault_sheet.dart';
 import '../../../vault/presentation/widgets/entry_field_row.dart';
 import '../../../vault/presentation/widgets/entry_list_icon.dart';
 import '../../../vault/presentation/widgets/vault_card.dart';
+import '../../data/services/submission_secret.dart';
 import '../../domain/entities/submission_review.dart';
 import '../cubit/submission_review_cubit.dart';
 
@@ -91,7 +92,9 @@ class _SubmissionReviewViewState extends State<_SubmissionReviewView> {
       }
     }
     // Only the public hostname leaves the device for the icon lookup.
-    final asset = await getIt<WebsiteIconService>().ensureOne(review.url);
+    final asset = await getIt<WebsiteIconService>().ensureOne(
+      submissionHost(review.url),
+    );
     if (mounted && asset != null) {
       setState(() => _websiteIcon = asset.reference);
     }

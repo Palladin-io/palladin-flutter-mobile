@@ -11,6 +11,7 @@ void requireGrantableEntryType(
   final kind = switch (index?.entryType(vaultId, entryId)) {
     EntryType.unsupported => ApprovalErrorKind.unsupportedEntryType,
     EntryType.passkey => ApprovalErrorKind.passkeyEntry,
+    EntryType.bankAccount => ApprovalErrorKind.bankAccountEntry,
     _ => null,
   };
   if (kind != null) throw ApprovalException(kind);

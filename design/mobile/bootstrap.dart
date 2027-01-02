@@ -127,18 +127,37 @@ class _PreviewWebKey implements core.SecretKeyHandle {
   bool get isDisposed => _disposed;
 }
 
-AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
-  userId: 'demo-user',
+/// Signed-in person of the preview; guardian fixtures switch between people.
+typedef PreviewViewer = ({
+  String id,
+  String name,
+  String email,
+  int permissions,
+});
+
+PreviewViewer previewViewer = (
+  id: 'demo-user',
+  name: 'Alex Morgan',
   email: 'alex@example.com',
+  permissions: 0x7fffffff,
+);
+
+AuthAuthenticated demoSession({bool locked = false}) => AuthAuthenticated(
+  userId: previewViewer.id,
+  email: previewViewer.email,
   isOnboarded: true,
   isVaultLocked: locked,
-  permissions: 0x7fffffff,
+  permissions: previewViewer.permissions,
   authProvider: 'password',
   masterKey: locked ? null : previewMasterKey(),
   privateKey: locked ? null : previewMemberPrivateKey(),
 );
 
 class PreviewAuth extends Bloc<AuthEvent, AuthState> implements AuthBloc {
+  /// Signs in the current [previewViewer] in place.
+  // ignore: invalid_use_of_visible_for_testing_member
+  void switchViewer() => emit(demoSession());
+
   PreviewAuth()
     : super(
         Uri.base.queryParameters['screen'] == 'startup'

@@ -211,29 +211,38 @@ class AgentsCubit extends Cubit<AgentsState> {
       _evictIconCache(iconKeyDisplay);
       final fresh = await repository.getAgent(agentId);
       final effectiveIconKey = iconKeyDisplay ?? iconKey ?? fresh.iconKey;
-      final needsOverride =
-          iconColor != null ||
-          (effectiveIconKey != null && effectiveIconKey != fresh.iconKey);
-      final withColor = needsOverride
-          ? Agent(
-              agentId: fresh.agentId,
-              name: fresh.name,
-              status: fresh.status,
-              publicKeySuffix: fresh.publicKeySuffix,
-              createdAt: fresh.createdAt,
-              type: fresh.type,
-              iconKey: effectiveIconKey,
-              iconColor: iconColor ?? fresh.iconColor,
-              publicKeyPrefix: fresh.publicKeyPrefix,
-              publicKey: fresh.publicKey,
-              enrolledAt: fresh.enrolledAt,
-              enrolledByName: fresh.enrolledByName,
-              deactivatedAt: fresh.deactivatedAt,
-              deactivatedByName: fresh.deactivatedByName,
-              description: fresh.description,
-              keyProtection: fresh.keyProtection,
-            )
-          : fresh;
+      // The single-Agent read omits the owner and guardians the list gave.
+      final listed = state.agentById(agentId);
+      final withColor = Agent(
+        agentId: fresh.agentId,
+        name: fresh.name,
+        status: fresh.status,
+        publicKeySuffix: fresh.publicKeySuffix,
+        createdAt: fresh.createdAt,
+        type: fresh.type,
+        iconKey: effectiveIconKey,
+        iconColor: iconColor ?? fresh.iconColor,
+        publicKeyPrefix: fresh.publicKeyPrefix,
+        publicKey: fresh.publicKey,
+        keySuiteId: fresh.keySuiteId,
+        recipientKeyVersion: fresh.recipientKeyVersion,
+        accessEpoch: fresh.accessEpoch,
+        enrolledAt: fresh.enrolledAt,
+        enrolledByName: fresh.enrolledByName,
+        deactivatedAt: fresh.deactivatedAt,
+        deactivatedByName: fresh.deactivatedByName,
+        description: fresh.description,
+        lastAccessAt: fresh.lastAccessAt,
+        lastIp: fresh.lastIp,
+        lastHostname: fresh.lastHostname,
+        keyProtection: fresh.keyProtection,
+        ownerId: fresh.ownerId ?? listed?.ownerId,
+        ownerName: fresh.ownerName ?? listed?.ownerName,
+        guardians: fresh.viewerRole != null
+            ? fresh.guardians
+            : listed?.guardians ?? fresh.guardians,
+        viewerRole: fresh.viewerRole ?? listed?.viewerRole,
+      );
       final updated = state.agents
           .map((a) => a.agentId == agentId ? withColor : a)
           .toList(growable: false);

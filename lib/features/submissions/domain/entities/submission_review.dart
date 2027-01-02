@@ -65,6 +65,18 @@ class SubmissionTargetEntry {
   final String? icon;
 }
 
+/// Names of one submission for its Inbox card, read from the verified payload
+/// and the local Member index. Memory-only, unlock-scoped.
+class SubmissionCardLabels {
+  const SubmissionCardLabels({this.entryLabel, this.host, this.target});
+
+  final String? entryLabel;
+  final String? host;
+
+  /// The existing Entry an update proposes to change.
+  final SubmissionTargetEntry? target;
+}
+
 /// Locally verified and decrypted Agent submission, held in memory only for
 /// the review screen. Plaintext never leaves the device or reaches logs.
 class SubmissionReview {

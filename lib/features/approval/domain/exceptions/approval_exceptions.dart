@@ -58,6 +58,9 @@ enum ApprovalErrorKind {
   /// A passkey cannot be granted to an Agent yet.
   passkeyEntry,
 
+  /// A bank account is never available to an Agent.
+  bankAccountEntry,
+
   /// Any other unexpected failure.
   unknown,
 }

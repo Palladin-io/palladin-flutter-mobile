@@ -43,6 +43,43 @@ void main() {
     });
   });
 
+  test('a bank account is normalized and its empty fields are left out', () {
+    final payload = EntryFormUtils.buildPayload(
+      type: EntryType.bankAccount,
+      iban: ' pl61 1090 1014 0000 0712 1981 2874 ',
+      accountHolder: ' Alice Example ',
+      bankName: '  ',
+      bic: 'wbkpplpp ',
+    );
+    expect(payload['iban'], 'PL61109010140000071219812874');
+    expect(payload['accountHolder'], 'Alice Example');
+    expect(payload['bic'], 'WBKPPLPP');
+    expect(payload, isNot(contains('bankName')));
+    expect(payload, isNot(contains('notes')));
+  });
+
+  for (final (iban, bic, valid) in [
+    ('PL61 1090 1014 0000 0712 1981 2874', '', true),
+    ('pl61109010140000071219812874', 'WBKPPLPPXXX', true),
+    ('PL61 1090 1014 0000 0712 1981 2875', '', false),
+    ('PL61', '', false),
+    ('', '', false),
+    ('PL61 1090 1014 0000 0712 1981 2874', 'WBKPPLP', false),
+    ('PL61 1090 1014 0000 0712 1981 2874', 'WBKP12PP', false),
+  ]) {
+    test('bank account "$iban" with BIC "$bic" can be saved: $valid', () {
+      expect(
+        EntryFormUtils.canSubmit(
+          type: EntryType.bankAccount,
+          label: 'Household',
+          iban: iban,
+          bic: bic,
+        ),
+        valid,
+      );
+    });
+  }
+
   test('Script reference environments reject process-control variables', () {
     expect(isAllowedScriptReferenceEnvironment('DB_PASSWORD'), isTrue);
     expect(isAllowedScriptReferenceEnvironment('NODE_OPTIONS'), isFalse);

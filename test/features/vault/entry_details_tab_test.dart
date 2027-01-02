@@ -11,6 +11,8 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:mobile_palladin/core/widgets/app_toggle.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/entry_form_widgets.dart';
+import 'package:mobile_palladin/features/vault/presentation/widgets/entry_field_row.dart';
+import 'package:mobile_palladin/features/onboarding/presentation/widgets/onboarding_text_field.dart';
 import 'package:mobile_palladin/features/vault/presentation/widgets/passkey_fields.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/entry_entity.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
@@ -91,9 +93,11 @@ void main() {
           'schemaVersion': 1,
           'agentLabel': savedAgentLabel ?? entry.label,
           'agentVisibilityPolicy': {
-            'discoverable': true,
+            'discoverable': entry.type != EntryType.bankAccount,
             'fields': {
-              'agentLabel': 'discovery',
+              'agentLabel': entry.type == EntryType.bankAccount
+                  ? 'never'
+                  : 'discovery',
               if (entry.type == EntryType.credential) ...{
                 'username': 'discovery',
                 'urlDomain': 'never',
@@ -212,6 +216,109 @@ void main() {
     await tester.tap(find.byIcon(Icons.visibility));
     await tester.pump();
     expect(find.text(secret), findsOneWidget);
+  });
+
+  group('bank account', () {
+    const iban = 'PL61109010140000071219812874';
+    const grouped = 'PL61 1090 1014 0000 0712 1981 2874';
+    final entry = EntryEntity(
+      id: 'e1',
+      vaultId: 'v1',
+      label: 'Household',
+      type: EntryType.bankAccount,
+      createdAt: DateTime.utc(2026, 6, 1),
+      updatedAt: DateTime.utc(2026, 6, 2),
+    );
+    const payload = {'iban': iban, 'accountHolder': 'Alice Example'};
+
+    testWidgets('shows the grouped IBAN, copies it without spaces and hides '
+        'empty fields', (tester) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 1200);
+      addTearDown(tester.view.reset);
+      await pumpTab(tester, entry: entry, payload: payload);
+      final row = find.ancestor(
+        of: find.text(grouped),
+        matching: find.byType(EntryFieldRow),
+      );
+      expect(row, findsOneWidget);
+      expect(find.text('Alice Example'), findsOneWidget);
+      expect(find.text('Bank name'), findsNothing);
+      expect(find.text('BIC / SWIFT'), findsNothing);
+      expect(find.text('URL'), findsNothing);
+      await tester.tap(
+        find.descendant(of: row, matching: find.byIcon(Icons.content_copy)),
+      );
+      await tester.pump();
+      expect(copied, iban);
+      await tester.pump(const Duration(minutes: 2));
+    });
+
+    testWidgets('edits without Agent visibility and clears optional fields', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 1600);
+      addTearDown(tester.view.reset);
+      final (:cubit, :canonical) = await pumpTab(
+        tester,
+        entry: entry,
+        payload: payload,
+      );
+      Object? written;
+      when(
+        () => canonical.update(
+          snapshot: any(named: 'snapshot'),
+          expected: any(named: 'expected'),
+          label: any(named: 'label'),
+          description: any(named: 'description'),
+          icon: any(named: 'icon'),
+          type: any(named: 'type'),
+          content: any(named: 'content'),
+          memberPrivateKey: any(named: 'memberPrivateKey'),
+          agentVisibilityPolicy: any(named: 'agentVisibilityPolicy'),
+          agentLabel: any(named: 'agentLabel'),
+        ),
+      ).thenAnswer((call) async {
+        written = call.namedArguments[#content];
+        return entry;
+      });
+      await enterEdit(tester);
+      expect(
+        tester
+            .widgetList<OnboardingTextField>(find.byType(OnboardingTextField))
+            .where((field) => field.suffixIcon != null),
+        isEmpty,
+      );
+      final ibanField = find.widgetWithText(TextField, grouped);
+      await tester.enterText(ibanField, 'PL61');
+      await tester.pump();
+      await tester.tap(find.byType(EntrySaveButton));
+      await tester.pump();
+      expect(written, isNull);
+
+      await tester.enterText(find.widgetWithText(TextField, 'PL61'), iban);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Alice Example'),
+        ' ',
+      );
+      await tester.pump();
+      await tester.tap(find.byType(EntrySaveButton));
+      await tester.pumpAndSettle();
+      expect(written, {'v': 2, 'type': 'BANK_ACCOUNT', 'iban': iban});
+      expect(cubit.state, isNot(isA<EditEntryError>()));
+    });
   });
 
   group('passkey', () {
@@ -485,6 +592,67 @@ void main() {
         agentLabel: any(named: 'agentLabel'),
       ),
     ).called(1);
+  });
+
+  testWidgets('saves a changed Script directly, without a confirmation', (
+    tester,
+  ) async {
+    final entry = EntryEntity(
+      id: 'e1',
+      vaultId: 'v1',
+      label: 'Deploy',
+      type: EntryType.script,
+      createdAt: DateTime.utc(2026, 6, 1),
+      updatedAt: DateTime.utc(2026, 6, 2),
+    );
+    final harness = await pumpTab(
+      tester,
+      entry: entry,
+      payload: {
+        'script': 'echo one',
+        'interpreter': 'bash',
+        'execution': {
+          'contractVersion': 1,
+          'description': 'Deploys the app',
+          'parameters': <Object?>[],
+          'returnResultToAgent': false,
+        },
+      },
+    );
+    Object? saved;
+    when(
+      () => harness.canonical.update(
+        snapshot: any(named: 'snapshot'),
+        expected: any(named: 'expected'),
+        label: any(named: 'label'),
+        description: any(named: 'description'),
+        icon: any(named: 'icon'),
+        type: any(named: 'type'),
+        content: any(named: 'content'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        agentVisibilityPolicy: any(named: 'agentVisibilityPolicy'),
+        agentLabel: any(named: 'agentLabel'),
+      ),
+    ).thenAnswer((call) async {
+      saved = (call.namedArguments[#content] as Map)['script'];
+      return entry;
+    });
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await enterEdit(tester);
+    await tester.enterText(find.byType(TextField).at(1), 'Deploys the app');
+    final script = find.widgetWithText(TextField, 'echo one');
+    await tester.ensureVisible(script);
+    await tester.enterText(script, 'echo two');
+    await tester.pumpAndSettle();
+    final save = find.text(l10n.entrySaveAction);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(saved, 'echo two');
+    expect(find.text(l10n.entryChangesSaved), findsOneWidget);
   });
 
   testWidgets('applying TOTP saves the canonical entry without a second Save', (

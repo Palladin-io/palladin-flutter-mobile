@@ -81,6 +81,32 @@ class AuditRepositoryImpl implements AuditRepository {
     }
   }
 
+  @override
+  Future<AuditLogPage> listAgentLogs(
+    String agentId, {
+    List<String> actions = const [],
+    DateTime? from,
+    DateTime? to,
+    String? cursor,
+    int pageSize = 50,
+  }) async {
+    try {
+      AppLogger.d('Audit', 'GET /api/agents/{agentId}/audit-logs');
+      final page = await _dataSource.listAgentLogs(
+        agentId,
+        actions: actions,
+        from: from,
+        to: to,
+        cursor: cursor,
+        pageSize: pageSize,
+      );
+      return _mapPage(page);
+    } on DioException catch (e, s) {
+      AppLogger.e('Audit', 'listAgentLogs failed', error: e, stackTrace: s);
+      throw AuditException(_classifyError(e));
+    }
+  }
+
   AuditLogPage _mapPage(AuditLogModelPage page) {
     return AuditLogPage(
       entries: page.items.map((m) => m.toEntity()).toList(growable: false),

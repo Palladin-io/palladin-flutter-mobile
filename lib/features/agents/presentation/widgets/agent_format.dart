@@ -30,6 +30,7 @@ String agentsErrorMessage(AppLocalizations l10n, AgentsErrorKind kind) {
     AgentsErrorKind.notFound => l10n.settingsErrorNotFound,
     AgentsErrorKind.forbidden => l10n.settingsErrorForbidden,
     AgentsErrorKind.validation => l10n.settingsErrorValidation,
+    AgentsErrorKind.conflict => l10n.settingsErrorConflict,
     AgentsErrorKind.networkError => l10n.errorCannotConnectToServer,
     AgentsErrorKind.unknown => l10n.settingsErrorUnknown,
   };

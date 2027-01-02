@@ -10,11 +10,8 @@
   "auditActorExternalRecipient": "External recipient",
   "auditGroupEntrySharing": "Entry sharing",
   "notifTitleEntryShareReceived": "Shared copy received",
-  "notifSubEntryShareReceived": "The recipient’s app confirmed the first display.",
-  "notifRowShare": "Link",
-  "notifRowConfirmation": "Receipt",
+  "notifSubEntryShareReceived": "Displayed in the recipient’s app",
   "auditDetailSharing": "Link",
-  "notifDisplayNotReadProof": "Display confirmed — not proof of reading.",
   "auditEventEntryShareCreated": "Sharing link created",
   "auditEventEntryShareDelivered": "Shared package delivered",
   "auditEventEntryShareConfirmed": "Display confirmed",
@@ -1085,6 +1082,7 @@
   },
   "entryTypeCredential": "Credential",
   "entryTypeCreditCard": "Credit card",
+  "entryTypeBankAccount": "Bank account",
   "entryTypeUnsupported": "Unsupported type",
   "entryUnsupportedUpdate": "Update the app to open this Entry.",
   "@entryTypeCredential": {
@@ -1356,23 +1354,6 @@
   "entryScriptParameterTypeBoolean": "Boolean",
   "entryScriptReturnResultLabel": "Return result to the Agent",
   "entryScriptReturnResultHint": "The script's standard output becomes available to the Agent or LLM. Secrets remain injected locally and must not be printed.",
-  "entryScriptImpactTitle": "Agents will receive this change",
-  "entryScriptImpactMessage": "This Script is available to {effective} Agents: {direct} directly and {full} through FULL Exec access. Saving refreshes their executable package. Newly referenced secrets become available only inside local execution.",
-  "@entryScriptImpactMessage": {
-    "placeholders": {
-      "effective": {
-        "type": "int"
-      },
-      "direct": {
-        "type": "int"
-      },
-      "full": {
-        "type": "int"
-      }
-    }
-  },
-  "entryScriptImpactConfirm": "Save and refresh access",
-  "entryScriptImpactCheckFailed": "Could not verify which Agents use this Script. Nothing was saved.",
   "entryAddRefAction": "Add reference",
   "@entryAddRefAction": {
     "description": "Button that appends a new credential reference to a script"
@@ -2219,7 +2200,7 @@
   },
   "grantScopeGranular": "Single entry",
   "grantScopeScriptExecution": "Whole Script execution",
-  "grantAccessScriptTrustTitle": "ONE SCRIPT EXECUTION GRANT",
+  "grantAccessScriptTrustTitle": "One script execution grant",
   "grantAccessScriptTrustBody": "This grants Exec access to the complete Script package: source plus every referenced field, resolved locally in one request. Adding a reference later expands what this Agent can use. CLI parameter values never reach the backend.",
   "@grantScopeGranular": {
     "description": "Grant scope label — granular single-entry access"
@@ -2272,7 +2253,7 @@
   "@orgGrantRowAccess": {
     "description": "Org grant card row label — access policy summary"
   },
-  "orgGrantRowMethods": "Methods",
+  "orgGrantRowMethods": "Delivery",
   "@orgGrantRowMethods": {
     "description": "Org grant card row label — permitted methods"
   },
@@ -2280,15 +2261,7 @@
   "@orgGrantRowReason": {
     "description": "Org grant card row label — agent's access request reason"
   },
-  "orgGrantRowDenyReason": "Deny reason",
-  "@orgGrantRowDenyReason": {
-    "description": "Org grant card row label — owner's deny reason"
-  },
   "orgGrantSupersededReason": "Replaced by a FULL grant",
-  "orgGrantRowRevokeReason": "Revoke reason",
-  "@orgGrantRowRevokeReason": {
-    "description": "Org grant card row label — owner's revoke reason"
-  },
   "orgGrantActorSystem": "System",
   "@orgGrantActorSystem": {
     "description": "Fallback actor name when no user acted (e.g. automatic expiry)"
@@ -2555,31 +2528,31 @@
   "@approvalAccessType": {
     "description": "Label above the access policy selector"
   },
-  "approvalMethodsLegend": "How the agent may use it",
-  "approvalMethodWarningZone": "Warning Zone",
+  "approvalMethodsLegend": "Delivery",
+  "approvalMethodWarningZone": "The agent sees the secret",
   "@approvalMethodWarningZone": {
     "description": "Title of the amber warning box shown when the plaintext get method is selected"
   },
   "@approvalMethodsLegend": {
     "description": "Label above the grant methods selector"
   },
-  "approvalMethodNoneSelected": "Select at least one method.",
+  "approvalMethodNoneSelected": "Select at least one delivery method.",
   "@approvalMethodNoneSelected": {
     "description": "Error when no method is selected on approve"
   },
-  "approvalMethodGetLabel": "Get (plaintext)",
+  "approvalMethodGetLabel": "Direct",
   "@approvalMethodGetLabel": {
     "description": "Label for the get method"
   },
-  "approvalMethodGetWarning": "The secret enters the agent's context — on a hosted LLM it may leave the device.",
+  "approvalMethodGetWarning": "The secret enters the agent's context — on a hosted LLM it may leave the machine.",
   "@approvalMethodGetWarning": {
     "description": "Warning shown for the get method"
   },
-  "approvalMethodExecLabel": "Exec",
+  "approvalMethodExecLabel": "Script",
   "@approvalMethodExecLabel": {
     "description": "Label for the exec method"
   },
-  "approvalMethodInjectLabel": "Inject",
+  "approvalMethodInjectLabel": "Palladin extension",
   "@approvalMethodInjectLabel": {
     "description": "Label for the inject method"
   },
@@ -2758,7 +2731,7 @@
   "grantAccessConfirm": "Grant access",
   "grantAccessGranting": "Granting…",
   "grantAccessError": "Could not create the grant. Please try again.",
-  "grantAccessFullTrustTitle": "FULL VAULT TRUST",
+  "grantAccessFullTrustTitle": "Full vault trust",
   "@grantAccessFullTrustTitle": {
     "description": "Warning-zone title shown before creating a FULL vault grant"
   },
@@ -2767,10 +2740,18 @@
     "description": "Security warning explaining the cryptographic trust and revocation limit of a FULL grant"
   },
   "grantAddGrant": "Add grant",
-  "approvalMethodGetDesc": "Returns the secret as plaintext to the agent.",
-  "approvalMethodExecDesc": "Runs a command with the secret in its environment — never enters the agent's context.",
-  "approvalMethodInjectDesc": "Fills a login form in the agent's browser — never enters the agent's context.",
-  "approvalMethodsSelect": "Select methods",
+  "approvalMethodGetDesc": "The agent receives the secret.",
+  "approvalMethodExecDesc": "A command runs with the secret. The agent never sees it.",
+  "approvalMethodInjectDesc": "Palladin fills the sign-in form. The agent never sees the secret.",
+  "approvalMethodHermesLabel": "Hermes",
+  "approvalMethodHermesDesc": "Hermes receives the secret and fills the sign-in in its browser.",
+  "approvalMethodPlaywrightLabel": "Playwright",
+  "approvalMethodPlaywrightDesc": "Playwright receives the secret and fills the sign-in in its browser.",
+  "approvalMethodAllLabel": "All",
+  "approvalMethodAllDesc": "Every delivery method, including Direct.",
+  "approvalMethodAllRequestedDesc": "Every method the agent requested.",
+  "approvalMethodsInfo": "How the secret reaches the agent. The higher on the list, the less the agent sees.",
+  "approvalMethodsSelect": "Select delivery",
   "approvalMethodsDone": "Done",
   "approvalMethodRequested": "requested",
   "inboxTitle": "Inbox",
@@ -2854,16 +2835,10 @@
     }
   },
   "notifRowEntry": "Entry",
-  "notifRowMethods": "Methods",
+  "notifRowMethods": "Delivery",
   "notifRowReason": "Reason",
-  "notifRowHostIp": "Host · Ip",
-  "notifRowError": "Error",
-  "notifRowAttempts": "Attempts",
-  "notifRowNote": "Note",
-  "notifRowAccess": "Access",
+  "notifRowHostIp": "Host · IP",
   "notifRowBy": "By",
-  "notifRowAgentId": "Agent Id",
-  "notifRowPublicKey": "Public key",
   "notifRowType": "Type",
   "notifAccessUnlimited": "Unlimited",
   "notifPlaceholder": "—",
@@ -3421,7 +3396,7 @@
   "@exportJsonHint": {
     "description": "Hint under the JSON export option"
   },
-  "exportWarningTitle": "PLAINTEXT EXPORT",
+  "exportWarningTitle": "Plaintext export",
   "@exportWarningTitle": {
     "description": "Title of the plaintext-secrets export warning"
   },
@@ -3574,7 +3549,7 @@
   "@authPasswordBreached": {
     "description": "HIBP breach warning message"
   },
-  "authRecoveryWarningTitle": "SAVE YOUR RECOVERY KEY",
+  "authRecoveryWarningTitle": "Save your recovery key",
   "@authRecoveryWarningTitle": {
     "description": "Warning-zone title on the register recovery backup step"
   },
@@ -3735,7 +3710,7 @@
   "@authTotpEnrollRecoverySubtitle": {
     "description": "Recovery codes screen body"
   },
-  "authTotpEnrollRecoveryWarningTitle": "SHOWN ONLY ONCE",
+  "authTotpEnrollRecoveryWarningTitle": "Shown only once",
   "@authTotpEnrollRecoveryWarningTitle": {
     "description": "Warning-zone title for recovery codes"
   },
@@ -3799,7 +3774,7 @@
   "@authChangePwSameAsCurrent": {
     "description": "Inline error when the new password equals the current one"
   },
-  "authChangePwWarningTitle": "BIOMETRIC UNLOCK",
+  "authChangePwWarningTitle": "Biometric unlock",
   "@authChangePwWarningTitle": {
     "description": "Change-password warning-zone title"
   },
@@ -3962,6 +3937,12 @@
   "entryExpiryMonthLabel": "Expiry month",
   "entryExpiryYearLabel": "Expiry year",
   "entryBillingAddressLabel": "Billing address (optional)",
+  "entryIbanLabel": "IBAN",
+  "entryAccountHolderLabel": "Account holder",
+  "entryBankNameLabel": "Bank name",
+  "entryBicLabel": "BIC / SWIFT",
+  "entryIbanInvalid": "Enter a valid IBAN",
+  "entryBicInvalid": "Enter a valid BIC (8 or 11 characters)",
   "settingsOrganizationTitle": "Organization",
   "settingsGeneralTitle": "General",
   "settingsGeneralSubtitle": "Organization profile",
@@ -4144,7 +4125,7 @@
   "permissionOrganizationManagement": "Manage organization",
   "permissionVaultCreate": "Create Vaults",
   "permissionVaultManage": "Manage Vaults",
-  "permissionAgentManage": "Manage agents",
+  "permissionAgentManage": "Administer agents",
   "permissionGrantManage": "Manage grants",
   "permissionAuditView": "View audit logs",
   "permissionMultipleVaults": "Multiple Vaults",
@@ -4321,9 +4302,11 @@
   "teamSentLabel": "Sent",
   "teamExpiresLabel": "Expires",
   "teamInvitedByLabel": "Invited by",
-  "auditMethodGet": "Get",
-  "auditMethodExec": "Exec",
-  "auditMethodInject": "Inject",
+  "auditMethodGet": "Direct",
+  "auditMethodExec": "Script",
+  "auditMethodInject": "Palladin extension",
+  "auditMethodHermes": "Hermes",
+  "auditMethodPlaywright": "Playwright",
   "auditReasonAccess": "Access reason",
   "auditReasonRequest": "Request reason",
   "auditDetailWhen": "When",
@@ -5007,6 +4990,36 @@
   },
   "auditObjectUnnamed": "(unnamed)",
   "auditDetailsZone": "Details",
+  "auditGroupMcp": "MCP servers",
+  "auditEventMcpToolCalled": "Tool called",
+  "auditEventMcpToolFailed": "Tool call failed",
+  "auditEventMcpToolDenied": "Tool call blocked",
+  "auditSentenceMcpToolCalled": "{agent} called {tool}",
+  "@auditSentenceMcpToolCalled": {
+    "placeholders": {
+      "agent": {"type": "String"},
+      "tool": {"type": "String"}
+    }
+  },
+  "auditSentenceMcpToolFailed": "{agent} call to {tool} failed",
+  "@auditSentenceMcpToolFailed": {
+    "placeholders": {
+      "agent": {"type": "String"},
+      "tool": {"type": "String"}
+    }
+  },
+  "auditSentenceMcpToolDenied": "{agent} blocked from calling {tool}",
+  "@auditSentenceMcpToolDenied": {
+    "placeholders": {
+      "agent": {"type": "String"},
+      "tool": {"type": "String"}
+    }
+  },
+  "auditDetailMcpTool": "Tool",
+  "auditMcpCallDetails": "Call details",
+  "auditMcpArguments": "Arguments",
+  "auditMcpArgumentsTruncated": "Truncated",
+  "auditMcpCallDetailsUnavailable": "Details unavailable",
   "auditDetailAccount": "Account",
   "@auditSentenceLoginFailed": {
     "placeholders": {
@@ -5141,7 +5154,6 @@
   "qrSignInNetwork": "Network",
   "qrSignInTime": "Time",
   "qrSignInUnknown": "Unknown",
-  "qrSignInWarningTitle": "Warning",
   "qrSignInWarning": "Approve only a sign-in on a device in front of you.",
   "qrSignInVerifyReason": "Approve sign-in on another device",
   "qrSignInApprovedTitle": "Sign-in approved",
@@ -5155,6 +5167,18 @@
   "agentKeyProtectionHardenedHint": "The system the Agent runs on offers secure key storage, for example the macOS Keychain or a dedicated Linux account, so other programs cannot read the Agent's key. The level depends on what that system supports.",
   "agentKeyProtectionConvenienceHint": "The system the Agent runs on, for example a hosted AI sandbox, has no secure key storage, so other programs there can read the Agent's key. The level depends on what that system supports.",
   "infoZoneTitle": "Information",
+  "warningZoneShow": "Show warning",
+  "@warningZoneShow": {
+    "description": "Tooltip of the amber triangle that expands a collapsed warning zone"
+  },
+  "warningZoneHide": "Hide warning",
+  "@warningZoneHide": {
+    "description": "Tooltip of the amber triangle that collapses an expanded warning zone"
+  },
+  "warningZoneTitle": "Warning Zone",
+  "@warningZoneTitle": {
+    "description": "Amber label that opens every warning zone heading"
+  },
   "agentKeyProtectionInfoHardenedBody": "the operating system protects the Agent's key, so other programs on that computer cannot read it.",
   "agentKeyProtectionInfoConvenienceBody": "the key is stored where the Agent runs, for example in a hosted AI sandbox, so other programs in that environment can read it. Decide which credentials to grant this Agent with that in mind.",
   "agentAddTitle": "Add Agent",
@@ -5197,6 +5221,35 @@
   "notifTitleSubmissionResolved": "Submission handled",
   "notifSubSubmissionPending": "{agent} proposed a secret",
   "@notifSubSubmissionPending": {"placeholders": {"agent": {"type": "String"}}},
+  "notifRowUsername": "Username",
+  "notifRowAgent": "Agent",
+  "notifRowHost": "Host",
+  "notifRowIp": "IP",
+  "notifRowReceived": "Received",
+  "notifRowRemoved": "Revoked",
+  "notifRowReady": "Ready",
+  "notifRowTip": "Tip",
+  "notifRowServer": "Server",
+  "notifRowChanges": "Changes",
+  "notifRowStatus": "Status",
+  "notifTitleSubmissionApproved": "Submission approved",
+  "notifTitleSubmissionDenied": "Submission denied",
+  "notifTitleAgentDeactivated": "Agent deactivated",
+  "notifTitleMcpCatalogPending": "Catalog change",
+  "notifTitleMcpReconnectRequired": "Reconnect required",
+  "notifTitleMcpReconnected": "MCP server reconnected",
+  "notifSubMcpServer": "MCP server",
+  "notifSubMcpCatalogPending": "Detected by {agent}",
+  "@notifSubMcpCatalogPending": {"placeholders": {"agent": {"type": "String"}}},
+  "notifSubMcpReconnectRequired": "Reported by {agent}",
+  "@notifSubMcpReconnectRequired": {"placeholders": {"agent": {"type": "String"}}},
+  "notifSubMcpReconnected": "Reconnected by {agent}",
+  "@notifSubMcpReconnected": {"placeholders": {"agent": {"type": "String"}}},
+  "notifMcpStatusReconnect": "Reconnect required",
+  "notifMcpStatusConnected": "Connected",
+  "notifFailureLoginRejected": "Login rejected",
+  "notifFailureAuthFailed": "Authentication failed",
+  "notifFailureManual": "Reported by the agent",
   "notifRowProposal": "Proposal",
   "notifRowWebsite": "Website",
   "submissionKindNew": "New entry",
@@ -5258,6 +5311,7 @@
   "entryFilterKeys": "Keys",
   "entryFilterScripts": "Scripts",
   "entryFilterCreditCards": "Credit cards",
+  "entryFilterBankAccounts": "Bank accounts",
   "passkeyServiceLabel": "Service",
   "passkeyAccountLabel": "Account",
   "passkeySaveTitle": "Save passkey in Palladin?",
@@ -5270,5 +5324,123 @@
   "passkeyCreatedLabel": "Created",
   "passkeyPrivateKeyLabel": "Private key",
   "passkeyPrivateKeyDanger": "Anyone with this key can sign in to this account.",
-  "approvalErrorPasskey": "Agents cannot use passkeys yet."
+  "approvalErrorPasskey": "Agents cannot use passkeys yet.",
+  "approvalErrorBankAccount": "Agents cannot use bank accounts.",
+  "guardiansTitle": "Guardians",
+  "guardiansVaultsTab": "Vaults",
+  "guardiansOwner": "Owner",
+  "guardiansGuardian": "Guardian",
+  "guardiansOwnerNamed": "Owner: {name}",
+  "@guardiansOwnerNamed": {"placeholders": {"name": {"type": "String"}}},
+  "guardiansNoOwner": "No owner",
+  "guardiansYou": "{name} · You",
+  "@guardiansYou": {"placeholders": {"name": {"type": "String"}}},
+  "guardiansMine": "Mine",
+  "guardiansAll": "Everyone's",
+  "guardiansNoneMine": "You have no agents",
+  "guardiansAdd": "Add guardian",
+  "guardiansNext": "Next",
+  "guardiansAddConfirm": "Add",
+  "guardiansTransfer": "Hand over",
+  "guardiansChangeOwner": "Change owner",
+  "guardiansSetOwner": "Choose owner",
+  "guardiansPreviousOwner": "Previous owner",
+  "guardiansNewOwnerVaults": "New owner's vaults",
+  "guardiansVaultsHidden": "Hidden",
+  "guardiansRemove": "Remove",
+  "guardiansResign": "Step down",
+  "guardiansRemoveTitle": "Remove guardian",
+  "guardiansResignTitle": "Step down as guardian",
+  "guardiansSearch": "Search people…",
+  "guardiansNoPeople": "No people to choose",
+  "guardiansVaultCount": "{count, plural, =1{1 vault} other{{count} vaults}}",
+  "@guardiansVaultCount": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansAccessCount": "{count, plural, =1{1 access} other{{count} accesses}}",
+  "@guardiansAccessCount": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansVisibleVaults": "Visible vaults",
+  "guardiansVaultsAll": "All ({count})",
+  "@guardiansVaultsAll": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansVaultsSome": "{shown} of {total}",
+  "@guardiansVaultsSome": {"placeholders": {"shown": {"type": "int"}, "total": {"type": "int"}}},
+  "guardiansVaultsNone": "None",
+  "guardiansShowAll": "Show all",
+  "guardiansHideAll": "Hide all",
+  "guardiansShownBy": "Shown by {names}",
+  "@guardiansShownBy": {"placeholders": {"count": {"type": "int"}, "names": {"type": "String"}}},
+  "guardiansShownAlsoBy": "Also shown by {names}",
+  "@guardiansShownAlsoBy": {"placeholders": {"count": {"type": "int"}, "names": {"type": "String"}}},
+  "guardiansOtherVaults": "Other people's vaults",
+  "guardiansNoVisibleVaults": "No visible vaults",
+  "guardiansHide": "Hide vault",
+  "guardiansRevoked": "Accesses to revoke: {count}",
+  "@guardiansRevoked": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansNamesRiskTitle": "Entry names",
+  "guardiansNamesRisk": "{count, plural, =1{{names} can learn the names of entries in the visible vaults through the agent.} other{{names} can learn the names of entries in the visible vaults through the agent.}}",
+  "@guardiansNamesRisk": {"placeholders": {"count": {"type": "int"}, "names": {"type": "String"}}},
+  "guardiansRotationTitle": "Key rotation recommended",
+  "guardiansRotationBody": "{count, plural, =1{{agent} no longer sees this vault, but may have kept its keys. Rotate them in the web panel.} other{{agent} no longer sees these vaults, but may have kept their keys. Rotate them in the web panel.}}",
+  "@guardiansRotationBody": {"placeholders": {"count": {"type": "int"}, "agent": {"type": "String"}}},
+  "guardiansLosesCare": "No longer looks after the agent",
+  "guardiansRotationSubtitle": "{agent} lost access",
+  "@guardiansRotationSubtitle": {"placeholders": {"agent": {"type": "String"}}},
+  "guardiansRotationWeb": "In the web panel",
+  "guardiansForeignVault": "A vault you have no access to",
+  "guardiansAgentsSection": "Agents",
+  "guardiansOwnerOf": "{count, plural, =1{Owner of 1 Agent} other{Owner of {count} Agents}}",
+  "@guardiansOwnerOf": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansAllChoice": "All",
+  "guardiansDeactivate": "Deactivate",
+  "guardiansRemoveMember": "Remove from organization",
+  "guardiansOneByOne": "Each agent",
+  "guardiansVisibleTo": "Visible to agents",
+  "guardiansMixed": "Different per agent",
+  "guardiansMoreCount": "+{count}",
+  "@guardiansMoreCount": {"placeholders": {"count": {"type": "int"}}},
+  "teamMemberAgentsTab": "Agents",
+  "teamMemberAgentsEmpty": "No Agents",
+  "guardiansRemoveAgentsHint": "Agents this person owns. A deactivated Agent loses all its access. A handed-over Agent keeps working with its new owner. Agents that are already deactivated will be deleted.",
+  "guardiansRemoveVaultsHint": "This person's access to Vaults will be revoked, and the other members will be reminded to rotate keys. Vaults only this person can access will be deleted with them.",
+  "agentsTabVisibleVaults": "Visible Vaults",
+  "guardiansShowVaults": "Show",
+  "guardiansRoleOwnerHint": "Adds guardians and can hand the Agent over. Their Vaults are visible to the Agent by default. Removing the owner from the organization deactivates the Agent.",
+  "guardiansRoleGuardianHint": "Decides on the Agent's requests in their own Vaults and can show it their Vaults.",
+  "guardiansLosesForeignVaults": "{count, plural, =1{The Agent will lose access to 1 vault you are not in} other{The Agent will lose access to {count} vaults you are not in}}",
+  "@guardiansLosesForeignVaults": {"placeholders": {"count": {"type": "int"}}},
+  "guardiansLosesEntries": "The Agent will lose access to: {names}",
+  "@guardiansLosesEntries": {"placeholders": {"names": {"type": "String"}}},
+  "guardiansConfirmCount": "{label} ({count})",
+  "@guardiansConfirmCount": {"placeholders": {"label": {"type": "String"}, "count": {"type": "int"}}},
+  "guardiansRevokedLabel": "Accesses to revoke",
+  "guardiansPersonOnlyVaultsLabel": "Vaults only this person can access",
+  "permissionAgentOwn": "Manage agents",
+  "permissionAgentOwnHint": "Connect your own Agents and manage the Agents you own or look after.",
+  "permissionAgentManageHint": "See all Agents, cut off any Agent and choose its owner.",
+  "auditGroupAgentGuardians": "Agent owners and guardians",
+  "auditEventAgentOwnerChanged": "Agent owner changed",
+  "auditEventAgentGuardianAdded": "Guardian added",
+  "auditEventAgentGuardianRemoved": "Guardian removed",
+  "auditEventAgentVaultShown": "Vault shown to agent",
+  "auditEventAgentVaultHidden": "Vault hidden from agent",
+  "auditSentenceAgentOwnerHandedOver": "{actor} handed {agent} over to {member}",
+  "@auditSentenceAgentOwnerHandedOver": {"placeholders": {"actor": {"type": "String"}, "agent": {"type": "String"}, "member": {"type": "String"}}},
+  "auditSentenceAgentOwnerReassigned": "{actor} made {member} the owner of {agent}",
+  "@auditSentenceAgentOwnerReassigned": {"placeholders": {"actor": {"type": "String"}, "member": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentOwnerAfterMemberRemoved": "{member} took over {agent} after its owner was removed",
+  "@auditSentenceAgentOwnerAfterMemberRemoved": {"placeholders": {"member": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentOwnerless": "{agent} has no owner after {member} was removed",
+  "@auditSentenceAgentOwnerless": {"placeholders": {"agent": {"type": "String"}, "member": {"type": "String"}}},
+  "auditSentenceAgentGuardianAdded": "{actor} added {member} as a guardian of {agent}",
+  "@auditSentenceAgentGuardianAdded": {"placeholders": {"actor": {"type": "String"}, "member": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentGuardianRemoved": "{actor} removed guardian {member} from {agent}",
+  "@auditSentenceAgentGuardianRemoved": {"placeholders": {"actor": {"type": "String"}, "member": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentGuardianResigned": "{member} stepped down as guardian of {agent}",
+  "@auditSentenceAgentGuardianResigned": {"placeholders": {"member": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentGuardianMemberRemoved": "{member} is no longer a guardian of {agent} after leaving the organization",
+  "@auditSentenceAgentGuardianMemberRemoved": {"placeholders": {"member": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentVaultShown": "{actor} showed vault {vault} to {agent}",
+  "@auditSentenceAgentVaultShown": {"placeholders": {"actor": {"type": "String"}, "vault": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentVaultHidden": "{actor} hid vault {vault} from {agent}",
+  "@auditSentenceAgentVaultHidden": {"placeholders": {"actor": {"type": "String"}, "vault": {"type": "String"}, "agent": {"type": "String"}}},
+  "auditSentenceAgentVaultNoLongerShownBy": "{actor} stopped showing vault {vault} to {agent}",
+  "@auditSentenceAgentVaultNoLongerShownBy": {"placeholders": {"actor": {"type": "String"}, "vault": {"type": "String"}, "agent": {"type": "String"}}}
 }

@@ -83,6 +83,39 @@ void main() {
     );
   });
 
+  test('a bank account can be shared only with its valid IBAN', () async {
+    EntryShareSnapshot snapshot(Map<String, String> values) =>
+        EntryShareSnapshot.fromJson({
+          'schema': EntryShareSnapshot.schema,
+          'title': 'Household',
+          'entryType': 'bankAccount',
+          'fields': [
+            for (final MapEntry(:key, :value) in values.entries)
+              {'id': key, 'label': '', 'type': 'text', 'value': value},
+          ],
+        });
+    final valid = snapshot({
+      'bankAccount.iban': 'PL61109010140000071219812874',
+      'bankAccount.bankName': 'Example Bank',
+    });
+    final shared = await service.prepare(scope: _scope(), snapshot: valid);
+    final opened = await open(
+      input: shared.packet,
+      inputKey: shared.secrets.key,
+    );
+    expect(opened.toJson(), valid.toJson());
+
+    for (final values in [
+      {'bankAccount.bankName': 'Example Bank'},
+      {'bankAccount.iban': 'PL61109010140000071219812875'},
+    ]) {
+      await expectLater(
+        service.prepare(scope: _scope(), snapshot: snapshot(values)),
+        _invalidSnapshot,
+      );
+    }
+  });
+
   test(
     'opens the independently generated web fixture without changing values',
     () async {

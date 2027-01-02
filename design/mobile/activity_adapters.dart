@@ -1,8 +1,10 @@
 // Offline, synthetic data boundaries for the production mobile UI preview.
 import 'package:palladin_crypto/palladin_crypto.dart' as core;
 import 'package:mobile_palladin/features/agents/domain/entities/agent_key_protection.dart';
+
 import 'asset_adapters.dart';
 import 'vault_adapters.dart';
+
 import 'package:mobile_palladin/features/notifications/data/services/notification_presentation_resolver.dart';
 import 'package:mobile_palladin/features/audit/presentation/cubit/entry_logs_cubit.dart';
 import 'package:mobile_palladin/features/vault/domain/repositories/vault_members_repository.dart';
@@ -20,11 +22,12 @@ import 'package:mobile_palladin/features/notifications/domain/entities/notificat
 import 'package:mobile_palladin/features/notifications/domain/repositories/notification_center_repository.dart';
 import 'package:mobile_palladin/features/notifications/presentation/cubit/notification_center_cubit.dart';
 import 'package:mobile_palladin/features/audit/domain/entities/audit_log_entry.dart';
+import 'package:mobile_palladin/features/audit/domain/entities/mcp_call_details.dart';
 import 'package:mobile_palladin/features/audit/domain/repositories/audit_repository.dart';
 import 'package:mobile_palladin/features/audit/presentation/audit_presentation_resolver.dart';
 import 'package:mobile_palladin/features/vault/domain/entities/agent_visibility_policy.dart';
 
-final activityPreview = ActivityPreviewStore();
+ActivityPreviewStore activityPreview = ActivityPreviewStore();
 
 void registerActivityPreview() {
   getIt.allowReassignment = true;
@@ -155,6 +158,10 @@ class ActivityPreviewStore
       final entry = i == 0 ? 'entry-github' : 'entry-notion';
       final agent = i == 0 ? 'agent-claude' : 'agent-codex';
       final id = 'request-${i + 1}';
+      // The first request asks for the Palladin extension and Hermes.
+      final methods = i == 0
+          ? const [GrantMethod.inject, GrantMethod.hermes]
+          : const [GrantMethod.inject];
       pending.add(
         PendingGrant(
           grantId: id,
@@ -167,7 +174,7 @@ class ActivityPreviewStore
           vaultName: 'Work',
           entryLabel: entryNames[entry],
           createdAt: DateTime.now().subtract(Duration(minutes: 5 + i * 8)),
-          requestedMethods: const [GrantMethod.inject],
+          requestedMethods: methods,
           recipientAgentKeyVersion: 1,
           agentKeyProtection: i == 0
               ? AgentKeyProtection.hardened
@@ -181,6 +188,7 @@ class ActivityPreviewStore
         entryId: entry,
         scope: GrantScope.granular,
         status: GrantStatus.pending,
+        methods: methods,
       );
       _notify(
         'grant_pending',
@@ -334,6 +342,14 @@ class ActivityPreviewStore
   void _seedChipCatalogue() {
     var minutes = 3;
     DateTime at() => DateTime.now().subtract(Duration(minutes: minutes += 11));
+    _log(
+      AuditEventType.credentialAccessed,
+      entryId: 'entry-google',
+      vaultId: 'vault-personal',
+      agentId: 'agent-claude',
+      occurredAt: DateTime.now(),
+      method: 'hermes',
+    );
     _log(
       AuditEventType.grantRequested,
       entryId: 'entry-notion',
@@ -515,6 +531,21 @@ class ActivityPreviewStore
         'jobId': 'export-job-1',
       },
     );
+    _log(
+      AuditEventType.mcpToolCalled,
+      entryId: 'entry-api',
+      actorType: AuditActorType.agent,
+      occurredAt: at(),
+      metadata: const {
+        'grantId': 'grant-mcp',
+        'toolRef': 'AAECAwQFBgcICQoLDA0ODw',
+      },
+      mcpCallDetails: const OpenedMcpCallDetails(
+        tool: 'exec',
+        arguments: '{\n  "command": "posthog query run"\n}',
+        truncated: false,
+      ),
+    );
   }
 
   static AuditActorType _defaultActor(AuditEventType type) => switch (type) {
@@ -541,6 +572,7 @@ class ActivityPreviewStore
     String? method,
     String? login,
     Map<String, String> metadata = const {},
+    McpCallDetails? mcpCallDetails,
   }) {
     final actor = actorType ?? _defaultActor(type);
     final agent = agentId == null ? null : _agentName(agentId);
@@ -597,6 +629,7 @@ class ActivityPreviewStore
           ...?connection,
           ...metadata,
         },
+        mcpCallDetails: mcpCallDetails,
       ),
     );
     logs.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
@@ -651,7 +684,6 @@ class ActivityPreviewStore
           'reason': 'Sign in to complete the requested workspace task.',
           'host': 'studio-mac',
           'ip': '192.0.2.14',
-          'keyHint': 'DEMOREVW…C12345',
         },
       ),
     );
@@ -947,7 +979,6 @@ class ActivityPreviewStore
   Future<void> createGranularGrant({
     required String vaultId,
     required String entryId,
-    List<String>? selectedFieldIds,
     required String agentId,
     required String agentPublicKey,
     required String agentKeySuiteId,
@@ -1105,6 +1136,23 @@ class ActivityPreviewStore
         )
         .toList(),
   );
+
+  @override
+  Future<AuditLogPage> listAgentLogs(
+    String agentId, {
+    List<String> actions = const [],
+    DateTime? from,
+    DateTime? to,
+    String? cursor,
+    int pageSize = 50,
+  }) => listOrgLogs(
+    agentId: agentId,
+    actions: actions,
+    from: from,
+    to: to,
+    cursor: cursor,
+    pageSize: pageSize,
+  );
 }
 
 class PreviewApprovalReviewer implements GrantApprovalReviewer {
@@ -1156,6 +1204,11 @@ class PreviewAuditNames implements AuditPresentationResolver {
     List<AuditLogEntry> page, {
     String? scopedVaultId,
   }) async => {for (final entry in page) entry.id: ?entry.agentReason};
+  @override
+  Future<Map<String, McpCallDetails>> resolveMcpCallDetails(
+    List<AuditLogEntry> page, {
+    String? scopedVaultId,
+  }) async => {for (final entry in page) entry.id: ?entry.mcpCallDetails};
   @override
   List<AuditLogEntry> applyNames(
     List<AuditLogEntry> page,

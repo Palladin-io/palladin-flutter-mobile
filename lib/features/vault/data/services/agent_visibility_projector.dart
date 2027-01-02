@@ -47,23 +47,6 @@ abstract final class AgentVisibilityProjector {
     return ids.toList()..sort();
   }
 
-  static List<String> retainGrantableFields({
-    required EntryType type,
-    required List<String> selectedFieldIds,
-    required List<String> grantableFieldIds,
-  }) {
-    final selected = selectedFieldIds
-        .map((id) => policyFieldId(type, memberSecretFieldId(type, id)))
-        .toSet();
-    return grantableFieldIds
-        .where(
-          (id) => selected.contains(
-            policyFieldId(type, memberSecretFieldId(type, id)),
-          ),
-        )
-        .toList(growable: false);
-  }
-
   /// Returns the exact field ids submitted with the Grant scope.
   ///
   /// Vault Protocol 2 carries this list structurally but does not bind it into
@@ -76,6 +59,7 @@ abstract final class AgentVisibilityProjector {
           'palladin.grant-payload.v1',
           'palladin.grant-payload.v2',
           'palladin.grant-payload.v3',
+          'palladin.grant-payload.v5',
         }.contains(payload['schema']) ||
         fields is! List) {
       throw const FormatException('Malformed production Grant payload');
@@ -121,6 +105,14 @@ abstract final class AgentVisibilityProjector {
               'billingAddress',
             }.contains(value) =>
           'creditCard.$value',
+        (EntryType.bankAccount, final value)
+            when const {
+              'iban',
+              'accountHolder',
+              'bankName',
+              'bic',
+            }.contains(value) =>
+          'bankAccount.$value',
         (_, final value) when _isUuid(value) => 'custom:$value',
         _ => id,
       };
@@ -133,7 +125,8 @@ abstract final class AgentVisibilityProjector {
         when value.startsWith('key.') ||
             value.startsWith('credential.') ||
             value.startsWith('script.') ||
-            value.startsWith('creditCard.') =>
+            value.startsWith('creditCard.') ||
+            value.startsWith('bankAccount.') =>
       value.substring(value.indexOf('.') + 1),
     _ => id,
   };
@@ -145,6 +138,7 @@ abstract final class AgentVisibilityProjector {
         'script' => EntryType.script,
         'creditCard' => EntryType.creditCard,
         'passkey' => EntryType.passkey,
+        'bankAccount' => EntryType.bankAccount,
         _ => throw const FormatException('Unknown canonical Entry type'),
       };
 

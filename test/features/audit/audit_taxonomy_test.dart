@@ -29,6 +29,18 @@ void main() {
         AuditEventType.fromWire('account.recovery-completed'),
         AuditEventType.accountRecoveryCompleted,
       );
+      expect(
+        AuditEventType.fromWire('mcp.tool-called'),
+        AuditEventType.mcpToolCalled,
+      );
+      expect(
+        AuditEventType.fromWire('mcp.tool-failed'),
+        AuditEventType.mcpToolFailed,
+      );
+      expect(
+        AuditEventType.fromWire('mcp.tool-denied'),
+        AuditEventType.mcpToolDenied,
+      );
     });
 
     test('unrecognized wire still degrades to unknown', () {
@@ -95,6 +107,7 @@ void main() {
         AuditEventType.apikeyActivated,
         AuditEventType.accountSetupCompleted,
         AuditEventType.accountRecoveryCompleted,
+        AuditEventType.mcpToolCalled,
       ]) {
         expect(
           auditEventColor(type),
@@ -116,6 +129,8 @@ void main() {
         AuditEventType.entryDeleted,
         AuditEventType.apikeyRevoked,
         AuditEventType.apikeyDeleted,
+        AuditEventType.mcpToolFailed,
+        AuditEventType.mcpToolDenied,
       ]) {
         expect(auditEventColor(type), AppColors.brandRed, reason: '$type');
       }

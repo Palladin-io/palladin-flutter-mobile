@@ -182,11 +182,14 @@ class _EntryDetailViewState extends State<_EntryDetailView>
   // Bumped after a grant is created on the Agents tab so the (self-providing) grants list remounts.
   int _grantsRefresh = 0;
 
-  /// A passkey cannot be shared or granted yet, so it has no such tabs.
+  /// Only a type that can be shared or granted has the matching tab.
   late final List<_DetailTab> _tabs = [
     for (final tab in _DetailTab.values)
-      if (widget.entry.type.isTransferable ||
-          (tab != _DetailTab.agents && tab != _DetailTab.sharing))
+      if (switch (tab) {
+        _DetailTab.agents => widget.entry.type.isGrantable,
+        _DetailTab.sharing => widget.entry.type.isTransferable,
+        _ => true,
+      })
         tab,
   ];
 

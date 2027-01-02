@@ -981,7 +981,7 @@ will be separate server gates, never encryption keys derived from a weak PIN.
 
 The plaintext has exactly `schema`, `title`, `entryType` and `fields`. Each field
 has exactly `id`, `label`, `type` and string `value`. Supported Entry types are
-`key`, `credential`, `script`, `creditCard`; field types are `text`, `multiline`,
+`key`, `credential`, `script`, `creditCard`, `bankAccount`; field types are `text`, `multiline`,
 `concealed`, `totp`. Native field IDs retain their fixed types; custom IDs start
 with `custom:`. Duplicate IDs, additional properties, empty selection and native
 field type downgrade fail closed. This is validation of independently decrypted

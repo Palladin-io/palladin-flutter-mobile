@@ -10,6 +10,7 @@ import '../../../../core/widgets/app_sheet_frame.dart';
 import '../../../../core/widgets/sheet_action_buttons.dart';
 import '../../../../core/widgets/warning_zone.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/domain/agent_guardians.dart';
 import '../../../agents/domain/entities/agent.dart';
 import '../../../agents/domain/repositories/agents_repository.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -118,9 +119,12 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
     try {
       final List<_Option> options;
       if (_pickAgent) {
-        final agents = await getIt<AgentsRepository>().listAgents();
-        options = agents
+        final agents = (await getIt<AgentsRepository>().listAgents())
             .where((a) => a.status == AgentStatus.active)
+            .toList(growable: false);
+        await _loadGuardianship(agents.map((a) => a.agentId));
+        options = agents
+            .where((a) => _isVisible(a.agentId))
             .map((a) => (id: a.agentId, label: _agentLabel(a)))
             .toList(growable: false);
       } else {
@@ -129,7 +133,11 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
           VaultListLoaded(:final vaults) => vaults,
           _ => throw StateError('Unlocked Vault projections are unavailable'),
         };
+        if (widget.mode case GrantForAgent(:final agentId)) {
+          await _loadGuardianship([agentId]);
+        }
         options = vaults
+            .where((v) => _isVisible(v.id))
             .map((v) => (id: v.id, label: v.name))
             .toList(growable: false);
       }
@@ -145,6 +153,27 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
         _loadingOptions = false;
       });
     }
+  }
+
+  /// Visibility is known only after each Agent's guardianship has loaded.
+  Future<void> _loadGuardianship(Iterable<String> agentIds) async {
+    final guardians = AgentGuardians.maybeInstance;
+    if (guardians == null) return;
+    await Future.wait(agentIds.map(guardians.loaded));
+  }
+
+  /// Guardians grant access, only in Vaults visible to the Agent.
+  bool _isVisible(String optionId) {
+    final guardians = AgentGuardians.maybeInstance;
+    return guardians == null ||
+        switch (widget.mode) {
+          GrantForAgent(:final agentId) => guardians.canGrant(
+            agentId,
+            vaultId: optionId,
+          ),
+          GrantForVault(:final vaultId) || GrantForEntry(:final vaultId) =>
+            guardians.canGrant(optionId, vaultId: vaultId),
+        };
   }
 
   String _agentLabel(Agent a) {
@@ -257,6 +286,22 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
     }
   }
 
+  WarningZone? _trustWarning(AppLocalizations l10n) {
+    if (widget.mode is! GrantForEntry) {
+      return WarningZone(
+        title: l10n.grantAccessFullTrustTitle,
+        message: l10n.grantAccessFullTrustBody,
+      );
+    }
+    if (_isScriptExecution) {
+      return WarningZone(
+        title: l10n.grantAccessScriptTrustTitle,
+        message: l10n.grantAccessScriptTrustBody,
+      );
+    }
+    return null;
+  }
+
   void _snack(String msg) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -304,22 +349,9 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
                 enabled: !state.isSubmitting,
                 brightness: brightness,
                 onChanged: (id) => setState(() => _selectedId = id),
+                warning: _trustWarning(l10n),
               ),
               // ^ null when the typed text matches no option.
-              if (widget.mode is! GrantForEntry) ...[
-                const SizedBox(height: AppSpacing.lg),
-                WarningZone(
-                  title: l10n.grantAccessFullTrustTitle,
-                  message: l10n.grantAccessFullTrustBody,
-                ),
-              ],
-              if (_isScriptExecution) ...[
-                const SizedBox(height: AppSpacing.lg),
-                WarningZone(
-                  title: l10n.grantAccessScriptTrustTitle,
-                  message: l10n.grantAccessScriptTrustBody,
-                ),
-              ],
               const SizedBox(height: AppSpacing.lg),
               Text(
                 l10n.approvalAccessType,
@@ -336,14 +368,7 @@ class _GrantAccessBodyState extends State<_GrantAccessBody> {
                 onChanged: (l) => setState(() => _limit = l),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text(
-                l10n.approvalMethodsLegend,
-                style: TextStyle(
-                  color: AppColors.onSurfaceSubtle(brightness),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              const GrantMethodsHeading(),
               const SizedBox(height: AppSpacing.innerGap),
               GrantMethodsSelector(
                 value: _methods,
@@ -379,6 +404,7 @@ class _Picker extends StatelessWidget {
     required this.enabled,
     required this.brightness,
     required this.onChanged,
+    this.warning,
   });
 
   final String label;
@@ -392,6 +418,9 @@ class _Picker extends StatelessWidget {
 
   /// Null when the typed text matches no option (forces a real pick).
   final ValueChanged<String?> onChanged;
+
+  /// Risk of the grant itself, collapsed behind a toggle after the field.
+  final WarningZone? warning;
 
   @override
   Widget build(BuildContext context) {
@@ -407,43 +436,51 @@ class _Picker extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.innerGap),
-        if (loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.innerGap),
-            child: SizedBox(
-              height: 18,
-              width: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.brandRed,
-              ),
-            ),
-          )
-        else if (loadError || options.isEmpty)
-          Text(
-            emptyText,
-            style: TextStyle(
-              color: AppColors.onSurfaceMuted(brightness),
-              fontSize: 12,
-            ),
-          )
-        else
-          // Type-to-search — the agent / vault list can be large, so a plain
-          // dropdown won't scale. Strict: clears the selection unless the text
-          // exactly matches an option label.
-          AppAutocompleteField<_Option>(
-            initialText: _labelFor(selectedId),
-            options: options,
-            enabled: enabled,
-            displayString: (o) => o.label,
-            onSelected: (o) => onChanged(o.id),
-            onTextChanged: (text) {
-              final q = text.trim().toLowerCase();
-              final match = options.where((o) => o.label.toLowerCase() == q);
-              onChanged(match.isEmpty ? null : match.first.id);
-            },
-          ),
+        WarningZoneField(warning: warning, field: _field()),
       ],
+    );
+  }
+
+  Widget _field() {
+    if (loading) {
+      return const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.innerGap),
+          child: SizedBox(
+            height: 18,
+            width: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.brandRed,
+            ),
+          ),
+        ),
+      );
+    }
+    if (loadError || options.isEmpty) {
+      return Text(
+        emptyText,
+        style: TextStyle(
+          color: AppColors.onSurfaceMuted(brightness),
+          fontSize: 12,
+        ),
+      );
+    }
+    // Type-to-search — the agent / vault list can be large, so a plain
+    // dropdown won't scale. Strict: clears the selection unless the text
+    // exactly matches an option label.
+    return AppAutocompleteField<_Option>(
+      initialText: _labelFor(selectedId),
+      options: options,
+      enabled: enabled,
+      displayString: (o) => o.label,
+      onSelected: (o) => onChanged(o.id),
+      onTextChanged: (text) {
+        final q = text.trim().toLowerCase();
+        final match = options.where((o) => o.label.toLowerCase() == q);
+        onChanged(match.isEmpty ? null : match.first.id);
+      },
     );
   }
 

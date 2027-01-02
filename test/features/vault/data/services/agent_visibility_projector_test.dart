@@ -52,28 +52,6 @@ Map<String, dynamic> _credential({
 
 void main() {
   test(
-    'retained scope normalizes payload IDs and never adds unselected fields',
-    () {
-      expect(
-        AgentVisibilityProjector.retainGrantableFields(
-          type: EntryType.credential,
-          selectedFieldIds: const ['credential.password', 'credential.totp'],
-          grantableFieldIds: const ['password', 'username'],
-        ),
-        ['password'],
-      );
-      expect(
-        AgentVisibilityProjector.retainGrantableFields(
-          type: EntryType.credential,
-          selectedFieldIds: const ['credential.totp'],
-          grantableFieldIds: const ['password', 'username'],
-        ),
-        isEmpty,
-      );
-    },
-  );
-
-  test(
     'legacy mobile GrantPayload remains a read-only compatibility vector',
     () {
       final contract =

@@ -9,13 +9,14 @@ class AppEmptyState extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.hint,
+    this.hint,
     this.actionLabel,
     this.actionIcon,
     this.onAction,
   });
   final IconData icon;
-  final String title, hint;
+  final String title;
+  final String? hint;
   final String? actionLabel;
   final IconData? actionIcon;
   final VoidCallback? onAction;
@@ -43,15 +44,17 @@ class AppEmptyState extends StatelessWidget {
                 color: AppColors.onSurface(brightness),
               ),
             ),
-            const SizedBox(height: AppSpacing.chipGap),
-            Text(
-              hint,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textTertiaryMobile,
+            if (hint != null) ...[
+              const SizedBox(height: AppSpacing.chipGap),
+              Text(
+                hint!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textTertiaryMobile,
+                ),
               ),
-            ),
+            ],
             if (actionLabel != null) ...[
               const SizedBox(height: AppSpacing.lg),
               SizedBox(

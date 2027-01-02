@@ -19,6 +19,10 @@ enum AgentsErrorKind {
   /// 400 from the backend — the submitted payload failed validation.
   validation,
 
+  /// 409 from the backend — the Agent's state does not allow the change,
+  /// e.g. a decision already made or an Agent without an owner.
+  conflict,
+
   /// Connection / timeout / send-failure on the wire.
   networkError,
 

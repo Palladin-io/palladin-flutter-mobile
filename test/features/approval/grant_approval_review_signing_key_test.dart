@@ -283,6 +283,7 @@ void main() {
   for (final (type, kind) in [
     (-1, ApprovalErrorKind.unsupportedEntryType),
     (4, ApprovalErrorKind.passkeyEntry),
+    (7, ApprovalErrorKind.bankAccountEntry),
   ]) {
     test(
       'an Entry of type $type is refused before any key is opened',

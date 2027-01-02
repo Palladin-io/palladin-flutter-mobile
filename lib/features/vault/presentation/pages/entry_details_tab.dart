@@ -1,7 +1,7 @@
 import '../../../../core/widgets/app_screen.dart';
 import '../../../../core/widgets/app_bar_title.dart';
 import '../../../../core/widgets/app_fab.dart';
-import 'dart:convert';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,7 +26,6 @@ import '../../../public_asset_catalog/presentation/website_icon_auto_resolver.da
 import '../../../public_asset_catalog/presentation/widgets/public_asset_picker_sheet.dart';
 import '../../data/services/canonical_entry_detail_service.dart';
 import '../../data/services/encrypted_presentation_asset_service.dart';
-import '../../data/services/script_access_impact_service.dart';
 import '../../data/services/sign_in_candidate_service.dart';
 import '../../domain/entities/custom_field.dart';
 import '../../domain/entities/agent_visibility_policy.dart';
@@ -36,6 +35,7 @@ import '../../domain/entities/sign_in_method.dart';
 import '../../domain/repositories/entry_repository.dart';
 import '../cubit/edit_entry_cubit.dart';
 import '../cubit/vault_list_cubit.dart';
+import '../widgets/bank_account_fields.dart';
 import '../widgets/confirm_entry_delete.dart';
 import '../widgets/custom_fields_editor.dart';
 import '../widgets/entry_field_row.dart';
@@ -107,6 +107,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
   final _expiryMonthController = TextEditingController();
   final _expiryYearController = TextEditingController();
   final _billingAddressController = TextEditingController();
+
+  final _bankAccount = BankAccountControllers();
 
   EntryType _type = EntryType.credential;
   ScriptInterpreter _interpreter = ScriptInterpreter.bash;
@@ -369,6 +371,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     _expiryMonthController.dispose();
     _expiryYearController.dispose();
     _billingAddressController.dispose();
+    _bankAccount.dispose();
     super.dispose();
   }
 
@@ -411,6 +414,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     _expiryMonthController.clear();
     _expiryYearController.clear();
     _billingAddressController.clear();
+    _bankAccount.clear();
     _customFields = const [];
     _methodFields = const [];
     _originalMethodIds = const {};
@@ -448,7 +452,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     _type = entry.type;
     _icon =
         entry.icon ??
-        (entry.type == EntryType.passkey
+        (entry.type == EntryType.passkey || entry.type == EntryType.bankAccount
             ? EntryVisuals.defaultIconForType(entry.type)
             : EntryVisuals.defaultIconName);
     // A persisted glyph, upload, or catalog choice is authoritative. Its
@@ -510,6 +514,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         _expiryYearController.text = (payload['expiryYear'] as String?) ?? '';
         _billingAddressController.text =
             (payload['billingAddress'] as String?) ?? '';
+      case EntryType.bankAccount:
+        _bankAccount.load(payload);
       case EntryType.passkey || EntryType.unsupported:
         break;
     }
@@ -530,7 +536,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             .where(
               (e) =>
                   e.type != EntryType.script &&
-                  e.type.isTransferable &&
+                  e.type.isGrantable &&
                   e.id != widget.entry.id,
             )
             .toList(growable: false);
@@ -708,6 +714,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         cvv: _cvvController.text,
         expiryMonth: _expiryMonthController.text,
         expiryYear: _expiryYearController.text,
+        iban: _bankAccount.iban.text,
+        bic: _bankAccount.bic.text,
       );
 
   Map<String, dynamic> _buildPayload() {
@@ -738,6 +746,10 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       expiryMonth: _expiryMonthController.text,
       expiryYear: _expiryYearController.text,
       billingAddress: _billingAddressController.text,
+      iban: _bankAccount.iban.text,
+      accountHolder: _bankAccount.accountHolder.text,
+      bankName: _bankAccount.bankName.text,
+      bic: _bankAccount.bic.text,
     );
   }
 
@@ -953,12 +965,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       _showSnackBar(AppLocalizations.of(context)!.entryTooLarge);
       return;
     }
-    if ((widget.entry.type == EntryType.script || _type == EntryType.script) &&
-        jsonEncode(payload) != jsonEncode(_payload) &&
-        !await _confirmScriptImpact()) {
-      return;
-    }
-    if (!mounted) return;
 
     final hasCustomFile = _icon.startsWith('file://');
     final iconForApi = hasCustomFile ? null : _icon;
@@ -1039,45 +1045,6 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     // Refresh the form from the authoritative encrypted head so the UI never
     // misreports that short cache-lag window as a decryption failure.
     await _requestReveal(expected: entry, forceRemote: true);
-  }
-
-  Future<bool> _confirmScriptImpact() async {
-    final l10n = AppLocalizations.of(context)!;
-    try {
-      final impact = await getIt<ScriptAccessImpactService>().get(
-        vaultId: widget.entry.vaultId,
-        scriptEntryId: widget.entry.id,
-      );
-      if (!mounted || impact.effectiveAgentCount == 0) return mounted;
-      return await showDialog<bool>(
-            context: context,
-            barrierDismissible: false,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(l10n.entryScriptImpactTitle),
-              content: Text(
-                l10n.entryScriptImpactMessage(
-                  impact.effectiveAgentCount,
-                  impact.directAgentCount,
-                  impact.fullAgentCount,
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(l10n.approvalCancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(l10n.entryScriptImpactConfirm),
-                ),
-              ],
-            ),
-          ) ??
-          false;
-    } catch (_) {
-      if (mounted) _showSnackBar(l10n.entryScriptImpactCheckFailed);
-      return false;
-    }
   }
 
   Future<void> _confirmDelete() async {
@@ -1191,7 +1158,8 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
       );
     }
 
-    if (entry.type != EntryType.passkey) {
+    if (entry.type != EntryType.passkey &&
+        entry.type != EntryType.bankAccount) {
       addField(
         _ReadOnlyField(
           label: l10n.entryUrlLabel,
@@ -1306,6 +1274,23 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                       })
                     : null,
                 onCopy: () => _copy(text, item.$2),
+              ),
+            ),
+          );
+        }
+      case EntryType.bankAccount:
+        for (final value in bankAccountValues(l10n, payload)) {
+          addField(
+            _ReadOnlyField(
+              label: value.label,
+              row: EntryFieldRow(
+                icon: value.icon,
+                value: value.shown,
+                isMasked: false,
+                revealed: true,
+                multiline: true,
+                onToggleReveal: null,
+                onCopy: () => _copy(value.copied, value.label),
               ),
             ),
           );
@@ -1734,7 +1719,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
         if (_returnResultToAgent) ...[
           const SizedBox(height: AppSpacing.innerGap),
           WarningZone(
-            title: l10n.entryScriptReturnResultLabel.toUpperCase(),
+            title: l10n.entryScriptReturnResultLabel,
             message: l10n.entryScriptReturnResultHint,
           ),
         ],
@@ -1762,6 +1747,12 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
             initial: _refs,
             onChanged: (refs) => setState(() => _refs = refs),
           ),
+      ],
+      EntryType.bankAccount => [
+        BankAccountFormFields(
+          controllers: _bankAccount,
+          onChanged: () => setState(() {}),
+        ),
       ],
       EntryType.passkey || EntryType.unsupported => const [],
       EntryType.creditCard => [
@@ -1828,6 +1819,7 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
     EditEntryState state,
   ) {
     final passkey = _type == EntryType.passkey;
+    final agentAccess = !passkey && _type != EntryType.bankAccount;
     final accentColor = passkey
         ? EntryVisuals.paletteColorFor(_icon)
         : VaultVisuals.colorFor(_colorHex);
@@ -1855,8 +1847,10 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                 if (!passkey) ...[
                   EntryTypeDropdown(
                     value: _type,
-                    enabled: _type != EntryType.creditCard,
-                    allowCreditCard: false,
+                    enabled:
+                        _type != EntryType.creditCard &&
+                        _type != EntryType.bankAccount,
+                    creating: false,
                     onChanged: (next) {
                       if (next == null || next == _type) return;
                       setState(() {
@@ -1889,10 +1883,9 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                         textCapitalization: TextCapitalization.sentences,
                         textInputAction: TextInputAction.next,
                         onChanged: (_) => setState(() {}),
-                        // Agents cannot be given a passkey yet.
-                        suffixIcon: passkey
-                            ? null
-                            : _discoveryButton('agentLabel', l10n),
+                        suffixIcon: agentAccess
+                            ? _discoveryButton('agentLabel', l10n)
+                            : null,
                       ),
                     ),
                   ],
@@ -1904,15 +1897,17 @@ class _EntryDetailsTabState extends State<EntryDetailsTab>
                   controller: _descriptionController,
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.next,
-                  suffixIcon: passkey
-                      ? null
-                      : _discoveryButton('description', l10n),
+                  suffixIcon: agentAccess
+                      ? _discoveryButton('description', l10n)
+                      : null,
                 ),
                 const SizedBox(height: AppSpacing.fieldGap),
                 if (!passkey) ...[
                   ..._typeFields(l10n),
                   const SizedBox(height: AppSpacing.section),
-                  if (_type != EntryType.script) ...[
+                  if (_type != EntryType.script &&
+                      (_type != EntryType.bankAccount ||
+                          _totpFields.isNotEmpty)) ...[
                     TotpSection(
                       onApplied: _submit,
                       disabled: isBusy,

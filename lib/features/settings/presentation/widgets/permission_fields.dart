@@ -79,6 +79,16 @@ class PermissionFields extends StatelessWidget {
                     _label(l10n, permissions[index].key),
                     style: const TextStyle(fontSize: 14),
                   ),
+                  subtitle: switch (_hint(l10n, permissions[index].key)) {
+                    final hint? => Text(
+                      hint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.onSurfaceMuted(brightness),
+                      ),
+                    ),
+                    null => null,
+                  },
                   onChanged: enabled && permissions[index].canAssign
                       ? (selected) {
                           final value = permissions[index].value;
@@ -97,12 +107,21 @@ class PermissionFields extends StatelessWidget {
     );
   }
 
+  /// Only the Agent permissions explain their split, as in the web panel.
+  String? _hint(AppLocalizations l10n, String key) =>
+      switch (key.toLowerCase()) {
+        'agentown' => l10n.permissionAgentOwnHint,
+        'agentmanage' => l10n.permissionAgentManageHint,
+        _ => null,
+      };
+
   String _label(AppLocalizations l10n, String key) {
     return switch (key.toLowerCase()) {
       'adduser' => l10n.permissionAddUser,
       'organizationmanagement' => l10n.permissionOrganizationManagement,
       'vaultcreate' => l10n.permissionVaultCreate,
       'vaultmanage' => l10n.permissionVaultManage,
+      'agentown' => l10n.permissionAgentOwn,
       'agentmanage' => l10n.permissionAgentManage,
       'grantmanage' => l10n.permissionGrantManage,
       'auditview' => l10n.permissionAuditView,

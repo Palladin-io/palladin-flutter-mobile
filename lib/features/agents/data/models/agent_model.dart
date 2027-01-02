@@ -1,3 +1,4 @@
+import '../../domain/entities/agent_guardianship.dart';
 import '../../domain/entities/agent_key_protection.dart';
 import '../../domain/entities/agent.dart';
 
@@ -29,7 +30,16 @@ class AgentModel {
     this.lastIp,
     this.lastHostname,
     this.keyProtection,
+    this.ownerId,
+    this.ownerName,
+    this.guardians = const [],
+    this.viewerRole,
   });
+
+  final String? ownerId;
+  final String? ownerName;
+  final List<({String userId, String displayName})> guardians;
+  final String? viewerRole;
 
   final String agentId;
   final String? name;
@@ -120,6 +130,17 @@ class AgentModel {
       lastIp: json['lastIp'] as String?,
       lastHostname: json['lastHostname'] as String?,
       keyProtection: AgentKeyProtection.fromWire(json['keyProtection']),
+      ownerId: json['ownerId'] as String?,
+      ownerName: json['ownerName'] as String?,
+      guardians: [
+        for (final raw in json['guardians'] as List<dynamic>? ?? const [])
+          if (raw is Map && raw['userId'] is String)
+            (
+              userId: raw['userId'] as String,
+              displayName: raw['displayName'] as String? ?? '',
+            ),
+      ],
+      viewerRole: json['viewerRole'] as String?,
     );
   }
 
@@ -149,6 +170,10 @@ class AgentModel {
       lastIp: lastIp,
       lastHostname: lastHostname,
       keyProtection: keyProtection,
+      ownerId: ownerId,
+      ownerName: ownerName,
+      guardians: guardians,
+      viewerRole: AgentViewerRole.parse(viewerRole),
     );
   }
 }

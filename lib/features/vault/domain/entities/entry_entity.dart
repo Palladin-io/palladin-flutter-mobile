@@ -26,6 +26,10 @@ enum EntryType {
   /// registration or an import, never from the Add Entry form.
   passkey,
 
+  /// Bank account number and its holder. For Members only: no Agent sees that
+  /// it exists or receives a value.
+  bankAccount,
+
   /// A type introduced by a newer Palladin release. The Entry can be listed
   /// and deleted; its secret is never opened.
   unsupported,
@@ -40,6 +44,8 @@ extension EntryTypeExtension on EntryType {
     EntryType.script => 2,
     EntryType.creditCard => 3,
     EntryType.passkey => 4,
+    // 6 is reserved for a future type.
+    EntryType.bankAccount => 7,
     // Local only: a future ordinal here would become valid after an update.
     EntryType.unsupported => -1,
   };
@@ -48,7 +54,9 @@ extension EntryTypeExtension on EntryType {
   /// runtime receives it only through the atomic Script execution package.
   String deliveryPolicyWire() => switch (this) {
     EntryType.script => 'execOnly',
-    EntryType.creditCard || EntryType.passkey => 'injectOnly',
+    EntryType.creditCard ||
+    EntryType.passkey ||
+    EntryType.bankAccount => 'injectOnly',
     EntryType.key || EntryType.credential => 'standard',
     EntryType.unsupported => throw const FormatException(
       'Unsupported Entry type has no delivery policy',
@@ -57,17 +65,19 @@ extension EntryTypeExtension on EntryType {
 
   int deliveryPolicyCode() => switch (this) {
     EntryType.script => 1,
-    EntryType.creditCard || EntryType.passkey => 2,
+    EntryType.creditCard || EntryType.passkey || EntryType.bankAccount => 2,
     EntryType.key || EntryType.credential => 0,
     EntryType.unsupported => throw const FormatException(
       'Unsupported Entry type has no delivery policy',
     ),
   };
 
-  /// Whether the Entry can be shared, granted to an Agent, referenced by a
-  /// Script, exported or imported.
+  /// Whether the Entry can be shared, exported or imported.
   bool get isTransferable =>
       this != EntryType.passkey && this != EntryType.unsupported;
+
+  /// Whether the Entry can be granted to an Agent or referenced by a Script.
+  bool get isGrantable => isTransferable && this != EntryType.bankAccount;
 
   static EntryType fromWire(int value) => switch (value) {
     0 => EntryType.key,
@@ -75,6 +85,7 @@ extension EntryTypeExtension on EntryType {
     2 => EntryType.script,
     3 => EntryType.creditCard,
     4 => EntryType.passkey,
+    7 => EntryType.bankAccount,
     _ => EntryType.unsupported,
   };
 
@@ -89,6 +100,10 @@ extension EntryTypeExtension on EntryType {
     'CREDIT_CARD' ||
     '3' => EntryType.creditCard,
     'Passkey' || 'passkey' || 'PASSKEY' || '4' => EntryType.passkey,
+    'BankAccount' ||
+    'bankAccount' ||
+    'BANK_ACCOUNT' ||
+    '7' => EntryType.bankAccount,
     _ => EntryType.unsupported,
   };
 }

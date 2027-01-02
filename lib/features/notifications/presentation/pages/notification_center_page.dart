@@ -19,6 +19,7 @@ import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/fab_registrar.dart';
 import '../../../../core/widgets/skeleton_box.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../agents/domain/agent_guardians.dart';
 import '../../../agents/presentation/bloc/agents_cubit.dart';
 import '../../../agents/presentation/widgets/approve_agent_sheet.dart';
 import '../../../agents/presentation/widgets/deactivate_agent_sheet.dart';
@@ -205,7 +206,6 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
         return;
       }
     }
-    if (item.type.startsWith('submission_')) return;
     await _deepLink(item);
   }
 
@@ -515,33 +515,35 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
         :final entryId,
         :final openAgentsTab,
       ):
-        final auth = context.read<AuthBloc>().state;
-        if (auth is! AuthAuthenticated || !_canOpenEntry(vaultId, auth)) {
-          return;
-        }
-        try {
-          final entry = await getIt<NotificationPresentationResolver>()
-              .resolveEntry(vaultId, entryId);
-          if (!mounted || !_canOpenEntry(vaultId, auth)) return;
-          if (entry == null) {
-            _showEntryNavigationError(
-              AppLocalizations.of(context)!.entryErrorNotFound,
-            );
-            return;
-          }
-          EntryDetailPage.push(
-            context,
-            entry: entry,
-            openAgentsTab: openAgentsTab,
-          );
-        } catch (_) {
-          if (!mounted || !_canOpenEntry(vaultId, auth)) return;
-          _showEntryNavigationError(
-            AppLocalizations.of(context)!.entryErrorUnknown,
-          );
-        }
+        await _openEntry(vaultId, entryId, openAgentsTab: openAgentsTab);
       case null:
         return;
+    }
+  }
+
+  Future<void> _openEntry(
+    String vaultId,
+    String entryId, {
+    bool openAgentsTab = false,
+  }) async {
+    final auth = context.read<AuthBloc>().state;
+    if (auth is! AuthAuthenticated || !_canOpenEntry(vaultId, auth)) return;
+    try {
+      final entry = await getIt<NotificationPresentationResolver>()
+          .resolveEntry(vaultId, entryId);
+      if (!mounted || !_canOpenEntry(vaultId, auth)) return;
+      if (entry == null) {
+        _showEntryNavigationError(
+          AppLocalizations.of(context)!.entryErrorNotFound,
+        );
+        return;
+      }
+      EntryDetailPage.push(context, entry: entry, openAgentsTab: openAgentsTab);
+    } catch (_) {
+      if (!mounted || !_canOpenEntry(vaultId, auth)) return;
+      _showEntryNavigationError(
+        AppLocalizations.of(context)!.entryErrorUnknown,
+      );
     }
   }
 
@@ -558,8 +560,9 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
   }
 
   void _showEntryNavigationError(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Secondary footer action (Deny) for the two action-required pending types.
@@ -668,6 +671,7 @@ class _NotificationCenterViewState extends State<_NotificationCenterView> {
         onTapItem: _onTap,
         onSecondary: _onSecondary,
         onRestore: _restoreSubmission,
+        onOpenEntry: _openEntry,
         header: _InboxControls(
           segment: _segment,
           searchController: _searchController,
@@ -742,6 +746,7 @@ class _Feed extends StatelessWidget {
     required this.onTapItem,
     required this.onSecondary,
     required this.onRestore,
+    required this.onOpenEntry,
     required this.header,
   });
 
@@ -750,6 +755,7 @@ class _Feed extends StatelessWidget {
   final Future<void> Function(InboxNotification) onTapItem;
   final Future<void> Function(InboxNotification) onSecondary;
   final Future<void> Function(InboxNotification) onRestore;
+  final Future<void> Function(String vaultId, String entryId) onOpenEntry;
 
   /// Scrolling header (segment row + search) rendered as the first sliver so it
   /// scrolls with the feed instead of being pinned above a separate scroll
@@ -766,6 +772,11 @@ class _Feed extends StatelessWidget {
       child: BlocBuilder<NotificationCenterCubit, NotificationCenterState>(
         builder: (context, state) {
           final submissions = context.watch<SubmissionsCubit>().state;
+          final vaults = getIt<VaultListCubit>().state;
+          final vaultNames = {
+            if (vaults is VaultListLoaded)
+              for (final vault in vaults.vaults) vault.id: vault.name,
+          };
           final contentSlivers = switch (state.status) {
             NotificationCenterStatus.initial ||
             NotificationCenterStatus.loading => const [_SkeletonSliver()],
@@ -779,7 +790,11 @@ class _Feed extends StatelessWidget {
               context,
               items: _filter([
                 for (final item in state.items)
-                  withSubmissionPresentation(item, submissions),
+                  withSubmissionPresentation(
+                    item,
+                    submissions,
+                    vaultNames: vaultNames,
+                  ),
               ]),
               isLoadingMore: state.isLoadingMore,
             ),
@@ -905,6 +920,7 @@ class _Feed extends StatelessWidget {
               onTap: () => onTapItem(items[index]),
               onSecondary: () => onSecondary(items[index]),
               onRestore: () => onRestore(items[index]),
+              onOpenEntry: onOpenEntry,
             );
           },
         ),
@@ -920,12 +936,14 @@ class _NotificationItemTile extends StatefulWidget {
     required this.onTap,
     required this.onSecondary,
     required this.onRestore,
+    required this.onOpenEntry,
   });
 
   final InboxNotification item;
   final Future<void> Function() onTap;
   final Future<void> Function() onSecondary;
   final Future<void> Function() onRestore;
+  final Future<void> Function(String vaultId, String entryId) onOpenEntry;
 
   @override
   State<_NotificationItemTile> createState() => _NotificationItemTileState();
@@ -976,13 +994,30 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
     void onTap() => _run(widget.onTap);
     void onSecondary() => _run(widget.onSecondary);
 
+    final agentId = item.agentId;
+    final agentKnown =
+        agentId != null &&
+        context.select<AgentsCubit, bool>(
+          (agents) => agents.state.agentById(agentId) != null,
+        ) &&
+        (AgentGuardians.maybeInstance?.canOpen(agentId) ?? true);
+    final onOpenAgent = agentKnown
+        ? () => context.go(AppRoutes.agentDetail(agentId))
+        : null;
+    final vaultId = item.vaultId;
+    final entryId = item.entryId;
+    final onOpenEntry = vaultId != null && entryId != null
+        ? () => unawaited(widget.onOpenEntry(vaultId, entryId))
+        : null;
     // Action-required PENDING grant/agent: the only cards with inline
     // mutating actions (Approve / Deny). Every other card is an immutable log
     // entry with at most a non-mutating "View" deep-link.
-    if (item.isOpenAction) {
+    if (item.isOpenAction && item.type != 'key_rotation_required') {
       return NotificationCard(
         item: item,
         onTap: onTap,
+        onOpenAgent: onOpenAgent,
+        onOpenEntry: onOpenEntry,
         onSecondary: onSecondary,
         secondaryLabel: l10n.approvalDeny,
         onPrimary: onTap,
@@ -1001,6 +1036,8 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
       return NotificationCard(
         item: item,
         onTap: onTap,
+        onOpenAgent: onOpenAgent,
+        onOpenEntry: onOpenEntry,
         onPrimary: () => _run(widget.onRestore),
         primaryLabel: l10n.inboxRestoreAction,
         primaryIcon: Icons.restore,
@@ -1021,6 +1058,8 @@ class _NotificationItemTileState extends State<_NotificationItemTile> {
     return NotificationCard(
       item: item,
       onTap: onTap,
+      onOpenAgent: onOpenAgent,
+      onOpenEntry: onOpenEntry,
       onView: hasView ? onTap : null,
       viewLabel: hasView ? notificationViewLabel(l10n, target) : null,
       isBusy: _busy,

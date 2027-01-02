@@ -46,6 +46,21 @@ void main() {
         );
       });
     }
+    test('only an approved submission opens its Entry', () {
+      const ids = {'vaultId': 'v-1', 'entryId': 'e-1'};
+      expect(
+        notificationDeepLink(make('submission_approved', ids)),
+        isA<NotificationEntryDestination>().having(
+          (target) => target.entryId,
+          'entryId',
+          'e-1',
+        ),
+      );
+      for (final type in ['submission_pending', 'submission_denied']) {
+        expect(notificationDeepLink(make(type, ids)), isNull);
+      }
+    });
+
     test('agent deep-link maps to agent detail', () {
       final n = make('agent_approved', {
         'agentId': 'a-1',

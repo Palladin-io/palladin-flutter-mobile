@@ -150,6 +150,17 @@ class VaultPreviewMemory implements MemberIndexReader, MemberEntryListLoader {
       );
     }
     put(
+      id: 'entry-bank',
+      vaultId: 'vault-personal',
+      label: 'Household account',
+      type: EntryType.bankAccount,
+      payload: {
+        'iban': 'PL61109010140000071219812874',
+        'accountHolder': 'Alex Example',
+        'bankName': 'Example Bank',
+      },
+    );
+    put(
       id: 'entry-api',
       vaultId: 'vault-personal',
       label: 'Development API',
@@ -195,7 +206,11 @@ class VaultPreviewMemory implements MemberIndexReader, MemberEntryListLoader {
       description: description ?? '',
       icon: icon,
       type: type,
-      username: payload['username'] as String?,
+      username: switch (payload['iban']) {
+        final String iban =>
+          '${iban.substring(0, 4)} •••• ${iban.substring(iban.length - 4)}',
+        _ => payload['username'] as String?,
+      },
       urlDomain: Uri.tryParse(payload['url'] as String? ?? '')?.host,
       createdAt: previous?.createdAt ?? DateTime.utc(2026, 11, 12, 10),
       updatedAt: DateTime.now(),
@@ -391,6 +406,17 @@ class _PreviewEntryCreator implements CanonicalEntryCreator {
     bool discoverDescription = false,
   }) async =>
       _put(vaultId, label, description, icon, EntryType.creditCard, content);
+
+  @override
+  Future<EntryEntity> createBankAccount({
+    required String vaultId,
+    required String label,
+    required String description,
+    required String icon,
+    required Map<String, dynamic> content,
+    required core.SecretKeyHandle memberPrivateKey,
+  }) async =>
+      _put(vaultId, label, description, icon, EntryType.bankAccount, content);
 }
 
 class _VaultRepository with _Unsupported implements VaultRepository {
@@ -506,6 +532,7 @@ class _Canonical with _Unsupported implements CanonicalEntryDetailService {
     required core.SecretKeyHandle memberPrivateKey,
     AgentVisibilityPolicy? agentVisibilityPolicy,
     String? agentLabel,
+    bool useContentUrlDomain = false,
     CanonicalUpdateCommitter? commit,
   }) async {
     if (agentVisibilityPolicy != null) {

@@ -66,7 +66,6 @@ import '../../features/vault/data/services/key_entry_creation_service.dart';
 import '../../features/vault/data/services/canonical_entry_detail_service.dart';
 import '../../features/vault/data/services/local_current_entry_service.dart';
 import '../../features/vault/data/services/sign_in_candidate_service.dart';
-import '../../features/vault/data/services/script_access_impact_service.dart';
 import '../../features/approval/data/services/script_execution_package_service.dart';
 import '../../features/vault/data/services/canonical_import_projection_service.dart';
 import '../../features/vault/data/services/entry_history_service.dart';
@@ -83,7 +82,10 @@ import '../../features/autofill/domain/autofill_cache_invalidator.dart';
 import '../../features/onboarding/data/datasources/onboarding_remote_datasource.dart';
 import '../../features/onboarding/data/services/default_vault_provisioner.dart';
 import '../../features/api_keys/presentation/bloc/api_keys_cubit.dart';
+import '../../features/agents/data/datasources/agent_guardianship_remote_data_source.dart';
 import '../../features/agents/data/datasources/agents_remote_data_source.dart';
+import '../../features/agents/data/repositories/agent_guardianship_repository_impl.dart';
+import '../../features/agents/domain/repositories/agent_guardianship_repository.dart';
 import '../../features/agents/data/repositories/agent_pairing_repository.dart';
 import '../../features/agents/data/repositories/agents_repository_impl.dart';
 import '../../features/agents/domain/repositories/agents_repository.dart';
@@ -98,6 +100,7 @@ import '../../features/approval/presentation/cubit/grant_access_cubit.dart';
 import '../../features/approval/presentation/cubit/grant_approval_cubit.dart';
 import '../../features/approval/presentation/cubit/pending_grants_cubit.dart';
 import '../../features/approval/presentation/cubit/regrant_cubit.dart';
+import '../../features/audit/data/services/mcp_call_details_opener.dart';
 import '../../features/audit/data/datasources/audit_remote_datasource.dart';
 import '../../features/audit/data/repositories/audit_repository_impl.dart';
 import '../../features/audit/domain/repositories/audit_repository.dart';
@@ -660,9 +663,6 @@ void configureDependencies(EnvConfig config) {
       signingKeyMigration: getIt<VaultSigningKeyMigrationService>(),
     ),
   );
-  getIt.registerLazySingleton<ScriptAccessImpactService>(
-    () => ScriptAccessImpactService(getIt<Dio>()),
-  );
   getIt.registerLazySingleton<CanonicalImportProjectionService>(
     () => CanonicalImportProjectionService(
       vaults: getIt<VaultRemoteDatasource>(),
@@ -964,7 +964,15 @@ void configureDependencies(EnvConfig config) {
     () => AgentPairingRepository(getIt<Dio>()),
   );
   getIt.registerLazySingleton<AgentsRepository>(
-    () => AgentsRepositoryImpl(getIt<AgentsRemoteDataSource>()),
+    () => AgentsRepositoryImpl(
+      getIt<AgentsRemoteDataSource>(),
+      permissions: () => getIt<AuthRepository>().getPermissions(),
+    ),
+  );
+  getIt.registerLazySingleton<AgentGuardianshipRepository>(
+    () => AgentGuardianshipRepositoryImpl(
+      AgentGuardianshipRemoteDataSource(getIt<Dio>()),
+    ),
   );
 
   // Agents — singleton so the list page and the detail page share one
@@ -1160,6 +1168,13 @@ void configureDependencies(EnvConfig config) {
       vaultMembersRepository: getIt<VaultMembersRepository>(),
       memberIndex: getIt<MemberSyncService>(),
       grantsRepository: getIt<GrantsRepository>(),
+      resolveMemberNames: getIt<OrganizationMemberDirectoryService>().resolve,
+      mcpCallDetails: McpCallDetailsOpener(
+        vaults: getIt<VaultRemoteDatasource>(),
+        grants: getIt<GrantsRemoteDatasource>(),
+        keys: getIt<VaultRotationCryptoService>(),
+        session: getIt<VaultSessionStore>(),
+      ),
     ),
   );
 
@@ -1257,7 +1272,6 @@ void configureDependencies(EnvConfig config) {
         :final vaultId,
         :final agentId,
         :final entryId,
-        :final selectedFieldIds,
       ) =>
         GranularRegrantCubit(
           repository: getIt<ApprovalRepository>(),
@@ -1265,7 +1279,6 @@ void configureDependencies(EnvConfig config) {
           vaultId: vaultId,
           agentId: agentId,
           entryId: entryId,
-          selectedFieldIds: selectedFieldIds,
         ),
       ScriptExecutionRegrantArgs(
         :final vaultId,

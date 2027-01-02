@@ -155,6 +155,15 @@ class _AuditLogContentState extends State<AuditLogContent> {
       case AuditLogStatus.loaded:
         final items = state.filtered;
         if (items.isEmpty) {
+          // Nothing on the loaded pages matches the local filter and there is
+          // nothing to scroll; keep paging until a match or the last page.
+          if (state.nextCursor != null &&
+              !state.loadingMore &&
+              !state.loadMoreError) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) context.read<AuditLogCubit>().loadMore();
+            });
+          }
           return [
             SliverFillRemaining(
               hasScrollBody: false,

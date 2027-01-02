@@ -57,7 +57,8 @@ class MemorySettingsRepository implements SettingsRepository {
     const OrganizationRole(
       id: 'role-user',
       name: 'User',
-      permissions: 12,
+      // Vaults plus Agent management (1024) for own Agents.
+      permissions: 1036,
       isSystem: true,
       canAssign: true,
       assignedMemberCount: 1,
@@ -265,6 +266,7 @@ class MemorySettingsRepository implements SettingsRepository {
         'OrganizationManagement': 2,
         'VaultCreate': 4,
         'VaultManage': 8,
+        'AgentOwn': 1024,
         'AgentManage': 16,
         'GrantManage': 32,
         'AuditView': 128,

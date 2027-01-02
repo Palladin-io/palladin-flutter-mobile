@@ -26,6 +26,80 @@ visibility.AgentVisibilityPolicy _policy() => visibility.AgentVisibilityPolicy(
 );
 
 void main() {
+  group('payload schema', () {
+    const content = {
+      'username': 'alice',
+      'password': 'pw',
+      'customFields': [
+        {
+          'id': 'custom:0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b',
+          'label': 'PIN',
+          'type': 'concealed',
+          'value': '1234',
+        },
+      ],
+    };
+
+    test('v4 maps exactly like v2', () {
+      Map<String, Object?> saved(String schema) => newEntrySecretFromSubmission(
+        _payload(schema: schema, label: 'Example', content: content),
+        label: 'Example',
+      ).toJson();
+      expect(
+        saved(submissionPayloadV4Schema),
+        saved(submissionPayloadV2Schema),
+      );
+      final sparse = _payload(
+        schema: submissionPayloadV4Schema,
+        content: {'username': 'alice'},
+      );
+      expect(sparse.canCreateEntry, isFalse);
+      expect(sparse.replacesSecret, isFalse);
+    });
+
+    test('v4 keeps any address as text but never as a website', () {
+      for (final url in [
+        'ssh://git.example.com',
+        'mailto:ops@example.com',
+        'android://hash@com.example',
+        'javascript:alert(1)',
+        'printer room 4 %zz',
+      ]) {
+        final secret = newEntrySecretFromSubmission(
+          _payload(
+            schema: submissionPayloadV4Schema,
+            content: {...content, 'url': url},
+          ),
+          label: 'Example',
+        );
+        final credential = secret.content as CredentialSecretContent;
+        expect(credential.url, url);
+        expect(credential.urlDomain, isNull, reason: url);
+        expect(submissionHost(url), isNull, reason: url);
+      }
+    });
+
+    test('unknown schemas and MCP payloads are rejected', () {
+      for (final schema in [
+        '',
+        'palladin.agent-submission-payload.v3',
+        'palladin.agent-submission-payload.v5',
+      ]) {
+        expect(
+          () => _payload(schema: schema, content: content),
+          throwsA(
+            isA<SubmissionException>().having(
+              (error) => error.kind,
+              'kind',
+              SubmissionErrorKind.unverified,
+            ),
+          ),
+          reason: schema,
+        );
+      }
+    });
+  });
+
   group('new Entry', () {
     test('builds a complete credential with the host as urlDomain', () {
       final secret = newEntrySecretFromSubmission(
@@ -166,6 +240,19 @@ void main() {
         );
       },
     );
+
+    test('only a web address changes the AutoFill domain', () {
+      String? domain(String url) =>
+          merge(_payload(content: {'url': url})).content['urlDomain']
+              as String?;
+      expect(domain('https://example.com/login'), 'example.com');
+      expect(domain('example.com'), isNull);
+      expect(domain('vnc://example.com'), isNull);
+      expect(
+        merge(_payload(content: {'password': 'new'})).content,
+        isNot(contains('urlDomain')),
+      );
+    });
 
     test('refuses a proposal for another Entry type', () {
       expect(

@@ -12,6 +12,7 @@ final class EntryShareSelectionService {
       1 => 'credential',
       2 => 'script',
       3 => 'creditCard',
+      7 => 'bankAccount',
       _ => throw invalid,
     };
     final title = source.secret['memberLabel'];
@@ -75,6 +76,11 @@ final class EntryShareSelectionService {
         native('expiryMonth', 'text');
         native('expiryYear', 'text');
         native('billingAddress', 'multiline', selected: false);
+      case 'bankAccount':
+        native('iban', 'text');
+        native('accountHolder', 'text');
+        native('bankName', 'text');
+        native('bic', 'text');
     }
     if (source.secret['description'] != null) {
       add('description', '', 'multiline', source.secret['description']);
