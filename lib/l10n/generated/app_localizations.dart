@@ -2990,30 +2990,6 @@ abstract class AppLocalizations {
   /// **'The script\'s standard output becomes available to the Agent or LLM. Secrets remain injected locally and must not be printed.'**
   String get entryScriptReturnResultHint;
 
-  /// No description provided for @entryScriptImpactTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Agents will receive this change'**
-  String get entryScriptImpactTitle;
-
-  /// No description provided for @entryScriptImpactMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'This Script is available to {effective} Agents: {direct} directly and {full} through FULL Exec access. Saving refreshes their executable package. Newly referenced secrets become available only inside local execution.'**
-  String entryScriptImpactMessage(int effective, int direct, int full);
-
-  /// No description provided for @entryScriptImpactConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Save and refresh access'**
-  String get entryScriptImpactConfirm;
-
-  /// No description provided for @entryScriptImpactCheckFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not verify which Agents use this Script. Nothing was saved.'**
-  String get entryScriptImpactCheckFailed;
-
   /// Button that appends a new credential reference to a script
   ///
   /// In en, this message translates to:

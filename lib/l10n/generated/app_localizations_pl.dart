@@ -1719,21 +1719,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Standardowe wyjście skryptu trafi do Agenta lub LLM. Sekrety pozostają wstrzyknięte lokalnie i nie powinny być wypisywane.';
 
   @override
-  String get entryScriptImpactTitle => 'Agenci otrzymają tę zmianę';
-
-  @override
-  String entryScriptImpactMessage(int effective, int direct, int full) {
-    return 'Ten skrypt jest dostępny dla $effective agentów: $direct bezpośrednio i $full przez dostęp FULL Exec. Zapis odświeży ich pakiet wykonawczy. Nowo wskazane sekrety będą dostępne wyłącznie podczas lokalnego wykonania.';
-  }
-
-  @override
-  String get entryScriptImpactConfirm => 'Zapisz i odśwież dostęp';
-
-  @override
-  String get entryScriptImpactCheckFailed =>
-      'Nie udało się sprawdzić, którzy agenci używają tego skryptu. Nic nie zapisano.';
-
-  @override
   String get entryAddRefAction => 'Dodaj odwołanie';
 
   @override

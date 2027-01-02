@@ -594,6 +594,67 @@ void main() {
     ).called(1);
   });
 
+  testWidgets('saves a changed Script directly, without a confirmation', (
+    tester,
+  ) async {
+    final entry = EntryEntity(
+      id: 'e1',
+      vaultId: 'v1',
+      label: 'Deploy',
+      type: EntryType.script,
+      createdAt: DateTime.utc(2026, 6, 1),
+      updatedAt: DateTime.utc(2026, 6, 2),
+    );
+    final harness = await pumpTab(
+      tester,
+      entry: entry,
+      payload: {
+        'script': 'echo one',
+        'interpreter': 'bash',
+        'execution': {
+          'contractVersion': 1,
+          'description': 'Deploys the app',
+          'parameters': <Object?>[],
+          'returnResultToAgent': false,
+        },
+      },
+    );
+    Object? saved;
+    when(
+      () => harness.canonical.update(
+        snapshot: any(named: 'snapshot'),
+        expected: any(named: 'expected'),
+        label: any(named: 'label'),
+        description: any(named: 'description'),
+        icon: any(named: 'icon'),
+        type: any(named: 'type'),
+        content: any(named: 'content'),
+        memberPrivateKey: any(named: 'memberPrivateKey'),
+        agentVisibilityPolicy: any(named: 'agentVisibilityPolicy'),
+        agentLabel: any(named: 'agentLabel'),
+      ),
+    ).thenAnswer((call) async {
+      saved = (call.namedArguments[#content] as Map)['script'];
+      return entry;
+    });
+
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    await enterEdit(tester);
+    await tester.enterText(find.byType(TextField).at(1), 'Deploys the app');
+    final script = find.widgetWithText(TextField, 'echo one');
+    await tester.ensureVisible(script);
+    await tester.enterText(script, 'echo two');
+    await tester.pumpAndSettle();
+    final save = find.text(l10n.entrySaveAction);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(saved, 'echo two');
+    expect(find.text(l10n.entryChangesSaved), findsOneWidget);
+  });
+
   testWidgets('applying TOTP saves the canonical entry without a second Save', (
     tester,
   ) async {
